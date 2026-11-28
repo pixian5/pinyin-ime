@@ -23,3 +23,13 @@
 - **chroot 单测前清 root 遗留文件**：用 `--userspec` 非 root 跑 `quick_input_test` 时，之前 root 跑留下的 `/tmp/test_recent.txt`、`/tmp/test_skin.ini`、`/tmp/test_user_dict.txt`、`/tmp/test_freq.txt`、`/tmp/test_cloud_cache` 权限是 root:644，会让保存类断言误报 10 个失败；`/tmp/cf_out.log`、`/tmp/fuzz_segment_test` 也会让 CLI 功能测试和 fuzz 编译失败。先删这些再跑，别误判成代码回归。
 - **shadow 逐键 CharLM 可以用后缀增量复用**：v0.9.216 把 `score()` 拆成 `ScoreSnapshot` + `scoreAppend()`，扣掉旧前缀的 `</s>` 后只算新增字符；300 组前缀追加对照 0 误差。1200 句 P95 724→648.5ms，Top1 不变。跨 trigram/4-gram 阈值必须拒绝拼接、回退整句。
 - **shadow 尾延迟不在打分条数**：中句只显示 20 条、base 初筛 200 条都把 P95 留在 723~726ms；真正成本是首次 `shadowCtx_->candidates()` 的整串枚举。优化要先拆开枚举与打分计时。
+
+## shadow 解码搬后台线程（v0.9.219）
+
+- **后台线程只解决 UI 停顿，不减少总 CPU 工作量**：2 核 VM 上 worker 与主线程/xdotool/GTK 抢 CPU，P50 仍约 488ms；P95/P99 才会明显下降（642→598、774→648ms）。
+- **不能只保留最新一条请求让 worker 跳键**：30→49 字母一次追加会让 libime 返回空候选，400 句 Top1 5.25%、候选池均值 3.0，空格最终提交拼音。跳键必须整串重建，或至少补空结果重建。
+- **静默合并的“大跳阈值”决定质量**：阈值 +4 时 wiki 100 句 Top1 从 20.00 掉到 11.00%，因为频繁整串重建把最终快照拖过提交等待；+12 并保留追加后空结果整串重建，wiki 恢复 20.00/34.00，与 v0.9.218 逐项一致。
+- **UI 只读完成快照，提交前最多等一次**：空格 `waitForShadowCurrent(50)`，数字/点击 20ms；超时就 `invalidateShadow()` 回退主 context，绝不能拿上一键候选上屏。
+- **worker 不碰 `InputContext`/`InputPanel`**：算完通过 `postShadowRefresh()` 投递 one-shot 到 fcitx 主循环，主循环里才 `syncShadowSnapshot()` + `refreshUI()`。
+- **线程生命周期**：`PinyinIMEState` 析构先置停止位、清 pending、`notify_all`、`join`，再让成员 `shadowCtx_` 析构；不要 detach，否则 worker 可能在 type() 时读悬垂 context。
+- **多输入上下文首次懒加载要加锁**：`ensureShadowIME()` 用独立 `shadowImeMutex_`，否则两个 worker 同时构造 shadow 词典/LM。

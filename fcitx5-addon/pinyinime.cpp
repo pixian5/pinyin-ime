@@ -94,6 +94,10 @@ static std::string dropLastUtf8(const std::string &s, size_t n) {
 // v0.9.217：二字词先验权重。只在 shadow 重排里使用；0.5 来自 1200 句
 // 离线特征分析，加入后 Top5 提升且 Top1 由下面的保护逻辑固定。
 constexpr float kShadowTwoCharWordBonus = 0.5f;
+// v0.9.219：shadow 解码器后台常驻，但只在 30 字母起才接管 UI。
+// 试过把预热提前到 10 字母：多算 10~29 的键，baike20 P50 554.4ms，
+// 比 30 字母的 493.5ms 更差，已撤回。
+constexpr size_t kShadowWarmFrom = 30;
 
 // v0.9.213：在独立 shadow PinyinIME 上整串批量解码并重排。
 // 只读 shadow 的词典/LM，不改主 context；返回最多 max 个覆盖整串拼音的候选。
@@ -463,6 +467,20 @@ inline void try_remember_abbr_from_full(const std::string &preedit,
 
 // ---------------- PinyinIMEState ----------------
 
+PinyinIMEState::~PinyinIMEState() {
+    // v0.9.219：先让工作线程退出，再析构它持有的 shadow context。
+    // 工作线程可能正在 type()/candidates()，必须 join，不能 detach。
+    {
+        std::lock_guard<std::mutex> lk(shadowRequestMutex_);
+        shadowStop_ = true;
+        shadowRequestPending_ = false;
+    }
+    shadowRequestCv_.notify_all();
+    if (shadowWorker_.joinable()) {
+        shadowWorker_.join();
+    }
+}
+
 PinyinIMEState::PinyinIMEState(PinyinIMEEngine *engine, InputContext *ic)
     : engine_(engine), inputContext_(ic), context_(engine->ime()) {
     for (int i = 0; i < 9; ++i) {
@@ -480,6 +498,179 @@ size_t PinyinIMEState::pageSize() const {
                                    engine_->config().pageSize.value()));
 }
 
+void PinyinIMEState::ensureShadowWorker() {
+    if (shadowWorker_.joinable()) return;
+    shadowStop_ = false;
+    shadowWorker_ = std::thread([this]() { shadowWorkerLoop(); });
+}
+
+void PinyinIMEState::requestShadowBuild(const std::string &compact) {
+    ensureShadowWorker();
+    {
+        std::lock_guard<std::mutex> lk(shadowRequestMutex_);
+        if (shadowStop_) return;
+        // v0.9.219：只保留最新 compact；工作线程等 6ms 静默后再算。
+        // 5ms/键的连续高速输入不逐键解码，避免和主线程抢 CPU 把整段
+        // 上屏延迟顶高；正常人手输入（>6ms/键）仍会逐键刷新候选。
+        shadowRequestCompact_ = compact;
+        shadowRequestGeneration_ = shadowGeneration_.load();
+        ++shadowRequestSeq_;
+        shadowRequestAt_ = std::chrono::steady_clock::now();
+        shadowRequestPending_ = true;
+    }
+    shadowRequestCv_.notify_one();
+}
+
+void PinyinIMEState::shadowWorkerLoop() {
+    uint64_t workerGeneration = 0;
+    while (true) {
+        std::string compact;
+        uint64_t generation = 0;
+        {
+            std::unique_lock<std::mutex> lk(shadowRequestMutex_);
+            shadowRequestCv_.wait(lk, [this]() {
+                return shadowStop_ || shadowRequestPending_;
+            });
+            if (shadowStop_) break;
+            // 静默窗口：期间又来新键就重新计时，只算最后一次。
+            while (shadowRequestPending_) {
+                const uint64_t seq = shadowRequestSeq_;
+                const auto deadline =
+                    shadowRequestAt_ + std::chrono::milliseconds(6);
+                if (shadowRequestCv_.wait_until(
+                        lk, deadline, [this, seq]() {
+                            return shadowStop_ || shadowRequestSeq_ != seq;
+                        })) {
+                    if (shadowStop_) return;
+                    continue;  // 新键到来，重新等静默
+                }
+                compact = shadowRequestCompact_;
+                generation = shadowRequestGeneration_;
+                shadowRequestPending_ = false;
+            }
+            if (shadowStop_) break;
+        }
+        if (compact.empty()) continue;
+
+        if (generation != shadowGeneration_.load()) continue;
+        if (compact.size() < kShadowWarmFrom || !engine_->charLM()) continue;
+        // 首次 shadow 解码器也在这里懒加载；主线程不再调用，避免 UI 线程
+        // 为创建 shadow IME 承担词典/LM 加载成本。
+        if (!engine_->ensureShadowIME()) continue;
+        if (generation != shadowGeneration_.load()) continue;
+
+        // 新句子/退格/消歧导致前缀不连续时整串重建；否则只追加新增部分。
+        // 静默合并可能一次补 3~9 个字母，超过 12 个才视为跳键重建；
+        // 追加后若解码结果为空，下面会整串重建再算一次，兼顾质量与成本。
+        const bool prefixLost =
+            !shadowCtx_ || workerGeneration != generation ||
+            compact.size() < shadowTyped_.size() ||
+            compact.compare(0, shadowTyped_.size(), shadowTyped_) != 0;
+        const bool bigJump =
+            compact.size() > shadowTyped_.size() + 12;
+        if (prefixLost || bigJump) {
+            shadowCtx_ = std::make_unique<libime::PinyinContext>(
+                engine_->shadowIME());
+            shadowTyped_.clear();
+            shadowScoreCache_.clear();
+            workerGeneration = generation;
+        }
+        if (compact.size() > shadowTyped_.size()) {
+            shadowCtx_->type(compact.substr(shadowTyped_.size()));
+            shadowTyped_ = compact;
+        }
+        auto candidates = shadowRerank(shadowCtx_.get(), engine_->charLM(),
+                                       compact, 60, &shadowScoreCache_);
+        if (candidates.empty() && !prefixLost) {
+            // libime 对一次追加过多字母偶尔会给出空候选；整串重放一次。
+            shadowCtx_ = std::make_unique<libime::PinyinContext>(
+                engine_->shadowIME());
+            shadowTyped_.clear();
+            shadowScoreCache_.clear();
+            shadowCtx_->type(compact);
+            shadowTyped_ = compact;
+            candidates = shadowRerank(shadowCtx_.get(), engine_->charLM(),
+                                      compact, 60, &shadowScoreCache_);
+        }
+        // 计算期间如果用户已清空/提交，本结果作废，不能发布旧串候选。
+        if (generation != shadowGeneration_.load()) continue;
+
+        auto snap = std::make_shared<ShadowSnapshot>();
+        snap->candidates = std::move(candidates);
+        snap->key = compact;
+        snap->generation = generation;
+        snap->active = !snap->candidates.empty();
+        {
+            std::lock_guard<std::mutex> lk(shadowSnapshotMutex_);
+            if (generation != shadowGeneration_.load()) continue;
+            shadowSnapshot_ = std::move(snap);
+        }
+        shadowResultCv_.notify_all();
+        // 工作线程绝不直接碰 InputContext/InputPanel；只投递主循环事件。
+        engine_->postShadowRefresh();
+    }
+}
+
+void PinyinIMEState::syncShadowSnapshot() {
+    std::shared_ptr<const ShadowSnapshot> snap;
+    {
+        std::lock_guard<std::mutex> lk(shadowSnapshotMutex_);
+        snap = shadowSnapshot_;
+    }
+    if (!snap || snap->generation != shadowGeneration_.load()) return;
+    if (snap->key == shadowCandsKey_ && shadowActive_ == snap->active) return;
+    shadowCands_ = snap->candidates;
+    shadowCandsKey_ = snap->key;
+    shadowActive_ = snap->active && !shadowCands_.empty();
+}
+
+bool PinyinIMEState::waitForShadowCurrent(size_t timeoutMs) {
+    if (context_.empty()) return false;
+    const std::string compact = pinyin_ime::compactPinyin(context_.preedit());
+    if (compact.size() < kShadowWarmFrom || !engine_->charLM()) return false;
+
+    const uint64_t generation = shadowGeneration_.load();
+    bool matched = false;
+    {
+        std::unique_lock<std::mutex> lk(shadowSnapshotMutex_);
+        auto isMatch = [this, generation, &compact]() {
+            return shadowSnapshot_ &&
+                   shadowSnapshot_->generation == generation &&
+                   shadowSnapshot_->key == compact;
+        };
+        if (!isMatch()) {
+            shadowResultCv_.wait_for(lk, std::chrono::milliseconds(timeoutMs),
+                                     isMatch);
+        }
+        matched = isMatch();
+    }
+    if (!matched) {
+        // 宁可回退主 context，也不能拿上一个拼音串的候选上屏。
+        invalidateShadow();
+        return false;
+    }
+    syncShadowSnapshot();
+    return shadowActive_;
+}
+
+void PinyinIMEState::invalidateShadow() {
+    // 代数加一，工作线程在飞任务的结果会自动判废；不 join、不阻塞 UI。
+    shadowGeneration_.fetch_add(1);
+    {
+        std::lock_guard<std::mutex> lk(shadowRequestMutex_);
+        shadowRequestPending_ = false;
+        ++shadowRequestSeq_;
+    }
+    {
+        std::lock_guard<std::mutex> lk(shadowSnapshotMutex_);
+        shadowSnapshot_.reset();
+    }
+    shadowCands_.clear();
+    shadowCandsKey_.clear();
+    shadowActive_ = false;
+    shadowResultCv_.notify_all();
+}
+
 void PinyinIMEState::commitText(const std::string &text) {
     inputContext_->inputPanel().reset();
     inputContext_->updatePreedit();
@@ -489,13 +680,9 @@ void PinyinIMEState::commitText(const std::string &text) {
 
 void PinyinIMEState::reset() {
     context_.clear();
-    shadowActive_ = false;
+    // v0.9.219：shadow context 归工作线程所有，主线程只作废代数并清快照。
+    invalidateShadow();
     shadowDirty_ = false;
-    shadowCands_.clear();
-    shadowCandsKey_.clear();
-    shadowScoreCache_.clear();
-    shadowCtx_.reset();
-    shadowTyped_.clear();
     rawInput_.clear();
     page_ = 0;
     boostSwap_ = 0;
@@ -530,6 +717,8 @@ private:
 };
 
 void PinyinIMEState::updateUI() {
+    // v0.9.219：先取工作线程最新完成快照，再决定是否发起新请求。
+    syncShadowSnapshot();
 
     // 表情选择态：v0.9.161 分类浏览+搜索
     if (emojiMode_) {
@@ -636,49 +825,19 @@ void PinyinIMEState::updateUI() {
         preeditText.setCursor(static_cast<int>(cursorPos));
     }
 
-    // v0.9.213：长句 shadow 候选空间。dirty 时重建；active 时整条 UI 走 shadow。
+    // v0.9.213：长句 shadow 候选空间。v0.9.219 起主线程只发请求/读快照，
+    // type()/candidates()/重排全部在 shadowWorkerLoop 内完成。
     if (shadowDirty_) {
         shadowDirty_ = false;
-        std::string compact =
+        const std::string compact =
             pinyin_ime::compactPinyin(context_.preedit());
-        if (compact.size() >= 30 && engine_->charLM() &&
-            engine_->ensureShadowIME()) {
-            // 持久 shadow context：跨过 54 字母时整串建一次，之后只增量
-            // type 新字符；退格/消歧导致前缀不符时再整串重建。
-            if (!shadowCtx_ || compact.size() < shadowTyped_.size() ||
-                compact.compare(0, shadowTyped_.size(), shadowTyped_) != 0) {
-                shadowCtx_ =
-                    std::make_unique<libime::PinyinContext>(
-                        engine_->shadowIME());
-                shadowTyped_.clear();
-            }
-            // v0.9.218：一次性追加整段新增拼音，不要逐字符 type。
-            // libime 每处理一个字符都会重算候选；逐字符追加把首次 30~53
-            // 字母的预热退化成 O(n²)，也是 P50/尾延迟的主要成本。
-            if (compact.size() > shadowTyped_.size()) {
-                shadowCtx_->type(
-                    compact.substr(shadowTyped_.size()));
-            }
-            shadowTyped_ = compact;
-            if (compact.size() >= 30) {
-                // v0.9.215：30 字母起启用 shadow。v0.9.216：同一拼音串
-                // 重绘时复用完整候选；跨键只补算新增字符的 CharLM 分数。
-                if (compact != shadowCandsKey_ || shadowCands_.empty()) {
-                    shadowCands_ = shadowRerank(shadowCtx_.get(),
-                                                engine_->charLM(), compact, 60,
-                                                &shadowScoreCache_);
-                    shadowCandsKey_ = compact;
-                }
-                shadowActive_ = !shadowCands_.empty();
-            }
+        if (compact.size() >= kShadowWarmFrom && engine_->charLM()) {
+            requestShadowBuild(compact);
         } else {
-            shadowActive_ = false;
-            shadowCands_.clear();
-            shadowCandsKey_.clear();
-            shadowScoreCache_.clear();
-            shadowCtx_.reset();
-            shadowTyped_.clear();
+            // 低于 30 字母、退格或清空：作废在飞结果，回主 context。
+            invalidateShadow();
         }
+        syncShadowSnapshot();
     }
     if (shadowActive_ && !shadowCands_.empty()) {
         const size_t sps = pageSize();
@@ -961,6 +1120,8 @@ void PinyinIMEState::kickCloudQuery() {
 }
 
 void PinyinIMEState::refreshUI() {
+    // v0.9.219：工作线程完成事件也会走这里；先同步快照再算云候选/页数。
+    syncShadowSnapshot();
     const auto &cands = context_.candidatesToCursor();
     const size_t ps = pageSize();
 
@@ -1007,6 +1168,15 @@ void PinyinIMEState::refreshUI() {
 
 void PinyinIMEState::selectCandidate(size_t idx) {
     // v0.9.213：shadow 候选直接提交，不经过主 libime context。
+    // v0.9.219：数字键/点击可能发生在工作线程刚完成但 UI 事件尚未执行时；
+    // 提交前确认快照对应当前 compact，避免拿上一键的候选上屏。
+    if (shadowActive_ && !context_.empty()) {
+        const std::string currentCompact =
+            pinyin_ime::compactPinyin(context_.preedit());
+        if (shadowCandsKey_ != currentCompact) {
+            waitForShadowCurrent(20);
+        }
+    }
     if (shadowActive_) {
         if (idx >= shadowCands_.size()) return;
         std::string pinyin;
@@ -1017,13 +1187,9 @@ void PinyinIMEState::selectCandidate(size_t idx) {
         if (undoStack_.size() > 32) undoStack_.erase(undoStack_.begin());
         context_.clear();
         rawInput_.clear();
-        shadowActive_ = false;
         shadowDirty_ = false;
-        shadowCands_.clear();
-        shadowCandsKey_.clear();
-        shadowScoreCache_.clear();
-        shadowCtx_.reset();
-        shadowTyped_.clear();
+        // 代数加一，工作线程在飞任务自动判废；不在主线程 reset context。
+        invalidateShadow();
         page_ = 0;
         maxPage_ = 0;
         candFocus_ = 0;
@@ -1285,6 +1451,9 @@ void PinyinIMEEngine::saveUserData() {
 }
 
 bool PinyinIMEEngine::ensureShadowIME() {
+    // v0.9.219：shadow 解码器可能被多个输入上下文的常驻工作线程同时
+    // 首次调用；用专用锁保护懒加载，避免重复构造/半初始化指针。
+    std::lock_guard<std::mutex> lk(shadowImeMutex_);
     if (shadowIme_) return true;
     if (lmPath_.empty() || dictPath_.empty()) return false;
     shadowIme_ = std::make_unique<libime::PinyinIME>(
@@ -1350,6 +1519,28 @@ void PinyinIMEEngine::keepCloudRefreshSource(std::unique_ptr<EventSource> source
     // 上一轮早已执行完，这里只是防止 unique_ptr 无限堆积。
     std::lock_guard<std::mutex> lk(cloudSourceMutex_);
     cloudRefreshSource_ = std::move(source);
+}
+
+void PinyinIMEEngine::keepShadowRefreshSource(std::unique_ptr<EventSource> source) {
+    // 与云候选分开持有：云查询的 one-shot 事件不能覆盖/取消 shadow 刷新事件。
+    std::lock_guard<std::mutex> lk(shadowSourceMutex_);
+    shadowRefreshSource_ = std::move(source);
+}
+
+void PinyinIMEEngine::postShadowRefresh() {
+    // 工作线程只调用这个方法。真正碰 InputContext / InputPanel 的
+    // syncShadowSnapshot()/refreshUI() 必须回到 fcitx 主循环执行。
+    Instance *inst = instance_;
+    keepShadowRefreshSource(inst->eventLoop().addPostEvent(
+        [inst, this](EventSource *) {
+            if (auto *ic = inst->mostRecentInputContext()) {
+                if (auto *st = ic->propertyFor(&factory_)) {
+                    st->syncShadowSnapshot();
+                    st->refreshUI();
+                }
+            }
+            return false;  // one-shot
+        }));
 }
 
 bool PinyinIMEEngine::cloudMarkInFlight(const std::string &py) {
@@ -2048,6 +2239,10 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
                 event.filterAndAccept();
                 return;
             }
+            // v0.9.219：空格提交前等待当前拼音串的 shadow 快照；正常情况
+            // 工作线程在 100ms settle 内已完成，不会增加提交延迟。
+            // 超时则自动作废 shadow、回退主 context，绝不拿旧串候选上屏。
+            state->waitForShadowCurrent(50);
             // v0.9.204：只在评测环境变量存在时导出候选，正常输入不增加 I/O。
             // 必须按「显示顺序」导出：重排/简拼 boost 后，实际空格选的是
             // displayToRaw_[index]，直接倒原始候选会让 top1 对不上上屏结果。

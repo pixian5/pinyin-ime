@@ -26,10 +26,14 @@
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/instance.h>
 
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -90,6 +94,16 @@ FCITX_CONFIGURATION(
 
 class PinyinIMEEngine;
 
+// v0.9.219：shadow 工作线程完成后发布给 UI 的只读快照。
+// 主线程只读快照，不碰 shadow context；线程内计算的候选/拼音串/代数
+// 一次性拷贝到这里，避免 UI 读到半成品。
+struct ShadowSnapshot {
+    std::vector<std::string> candidates;
+    std::string key;
+    uint64_t generation = 0;
+    bool active = false;
+};
+
 // v0.9.216：shadow 候选的 CharLM 分数缓存。整句分数只算一次；输入新增
 // 一个字时，用旧候选的句尾上下文只补算新增字符的 n-gram。缓存按 FIFO
 // 限制条数，避免长会话无限增长。
@@ -105,6 +119,7 @@ struct ShadowScoreCache {
 class PinyinIMEState : public InputContextProperty {
 public:
     PinyinIMEState(PinyinIMEEngine *engine, InputContext *inputContext);
+    ~PinyinIMEState() override;
 
     // 清空当前输入状态并清掉 UI。
     void reset();
@@ -172,11 +187,13 @@ public:
     bool shadowActive_ = false;
     bool shadowDirty_ = false;
     std::vector<std::string> shadowCands_;
+    // 以下三个成员只允许 shadowWorkerLoop 线程访问，主线程不得读写。
     std::unique_ptr<libime::PinyinContext> shadowCtx_;
     std::string shadowTyped_;
-    // v0.9.216：同一拼音串重绘时直接复用上次完整候选，不重复打分。
-    std::string shadowCandsKey_;
     ShadowScoreCache shadowScoreCache_;
+    // v0.9.216：同一拼音串重绘时直接复用上次完整候选，不重复打分。
+    // v0.9.219：主线程只用它判断当前显示快照是否对应最新 compact。
+    std::string shadowCandsKey_;
     // v0.9.175 云拼音：当前拼音串对应的云候选（只在第 0 页追加到本地候选之后）
     std::vector<std::string> cloudWords_;
     // 触发一次后台云查询（同一拼音在引擎层去重，不会重复发请求）
@@ -187,9 +204,37 @@ public:
     void commitPunctuation(const std::string &fullwidth);
     // 误上屏撤回（Ctrl-Z）：通知应用删除刚上屏的文本、恢复拼音重新编辑。
     void undoLastCommit();
+    // v0.9.219：把工作线程最新完成快照同步到 UI 可见字段。只在主线程调用。
+    void syncShadowSnapshot();
+    // v0.9.219：空格/数字键提交前等待当前拼音串的 shadow 快照；
+    // 返回 true 表示已拿到与当前 compact 完全一致的候选。
+    // 超时返回 false，并让调用方回退到主 context，绝不能拿旧串候选上屏。
+    bool waitForShadowCurrent(size_t timeoutMs = 50);
+    // v0.9.219：作废当前 shadow 结果并让工作线程丢弃在飞任务。
+    void invalidateShadow();
 
 private:
     void updateUI();
+    void ensureShadowWorker();
+    void requestShadowBuild(const std::string &compact);
+    void shadowWorkerLoop();
+
+    // v0.9.219：shadow 常驻工作线程与请求槽。请求只保留最新一条，
+    // 连续快速按键时旧请求会被覆盖，避免排队放大延迟。
+    std::thread shadowWorker_;
+    std::mutex shadowRequestMutex_;
+    std::condition_variable shadowRequestCv_;
+    std::string shadowRequestCompact_;
+    uint64_t shadowRequestGeneration_ = 0;
+    uint64_t shadowRequestSeq_ = 0;
+    bool shadowRequestPending_ = false;
+    std::chrono::steady_clock::time_point shadowRequestAt_;
+    bool shadowStop_ = false;
+    // 快照发布/等待用同一把锁；generation 用原子量供工作线程快速判废。
+    std::mutex shadowSnapshotMutex_;
+    std::condition_variable shadowResultCv_;
+    std::shared_ptr<const ShadowSnapshot> shadowSnapshot_;
+    std::atomic<uint64_t> shadowGeneration_{0};
 };
 
 class PinyinIMEEngine final : public InputMethodEngine {
@@ -236,6 +281,10 @@ public:
     // 结果是回调永远不触发——云候选到了也不刷新候选窗。这里由 engine 持有，
     // 后台线程写入、主线程事件循环执行，故加锁。
     void keepCloudRefreshSource(std::unique_ptr<fcitx::EventSource> source);
+    // v0.9.219：shadow 工作线程完成后把「同步快照 + 刷新候选窗」投递回主循环。
+    // 工作线程不能直接碰 InputContext / InputPanel。
+    void postShadowRefresh();
+    void keepShadowRefreshSource(std::unique_ptr<fcitx::EventSource> source);
 
 private:
     bool ensureDataLoaded();
@@ -243,6 +292,9 @@ private:
     Instance *instance_;
     std::mutex cloudSourceMutex_;
     std::unique_ptr<fcitx::EventSource> cloudRefreshSource_;
+    std::mutex shadowSourceMutex_;
+    std::unique_ptr<fcitx::EventSource> shadowRefreshSource_;
+    std::mutex shadowImeMutex_;
     PinyinIMEConfig config_;
     std::unique_ptr<libime::PinyinIME> ime_;
     std::unique_ptr<libime::PinyinIME> shadowIme_;
