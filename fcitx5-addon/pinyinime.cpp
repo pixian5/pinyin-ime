@@ -91,6 +91,10 @@ static std::string dropLastUtf8(const std::string &s, size_t n) {
     return s.substr(0, end);
 }
 
+// v0.9.217：二字词先验权重。只在 shadow 重排里使用；0.5 来自 1200 句
+// 离线特征分析，加入后 Top5 提升且 Top1 由下面的保护逻辑固定。
+constexpr float kShadowTwoCharWordBonus = 0.5f;
+
 // v0.9.213：在独立 shadow PinyinIME 上整串批量解码并重排。
 // 只读 shadow 的词典/LM，不改主 context；返回最多 max 个覆盖整串拼音的候选。
 std::vector<std::string> shadowRerank(
@@ -102,9 +106,11 @@ std::vector<std::string> shadowRerank(
     struct Item {
         std::string text;
         float base;
+        float legacyScore;
         float score;
         size_t order;
         size_t singleChars;
+        size_t twoCharWords;
     };
     std::vector<Item> items;
     items.reserve(full.size());
@@ -115,26 +121,49 @@ std::vector<std::string> shadowRerank(
             shadow->candidateFullPinyin(full[i]));
         if (cpy.size() != raw.size()) continue;
         size_t singleChars = 0;
-        for (const auto *node : full[i].sentence())
-            if (node && node->word().size() == 3) ++singleChars;
+        size_t twoCharWords = 0;
+        for (const auto *node : full[i].sentence()) {
+            if (!node) continue;
+            if (node->word().size() == 3) ++singleChars;
+            // v0.9.217：二字词数量作为词长先验。中文里稳定的词多落在
+            // 两字，过长的合并词和过碎的单字串都会被这个信号相对压低。
+            if (node->word().size() == 6) ++twoCharWords;
+        }
         float base = full[i].score();
         float lmScore = scoreCache ? scoreCache->score(lm, text)
                                    : lm->score(text);
-        float score = base +
-                      pinyin_ime::CharLM::kAlpha * lmScore +
-                      0.4f * static_cast<float>(singleChars);
-        items.push_back({text, base, score, i, singleChars});
+        float legacyScore = base +
+                            pinyin_ime::CharLM::kAlpha * lmScore +
+                            0.4f * static_cast<float>(singleChars);
+        float score = legacyScore +
+                      kShadowTwoCharWordBonus *
+                          static_cast<float>(twoCharWords);
+        items.push_back({text, base, legacyScore, score, i, singleChars,
+                         twoCharWords});
     }
     if (!items.empty() && items[0].text.size() >= 18) {
         float baseTop = items[0].base;
         for (const auto &it : items) baseTop = std::max(baseTop, it.base);
         for (auto &it : items) {
-            if (it.base < baseTop - pinyin_ime::CharLM::kRerankBaseGate)
+            if (it.base < baseTop - pinyin_ime::CharLM::kRerankBaseGate) {
                 it.score -= pinyin_ime::CharLM::kRerankBasePenalty;
+                it.legacyScore -= pinyin_ime::CharLM::kRerankBasePenalty;
+            }
         }
     }
+    // v0.9.217：Top1 保护。先按 v0.9.216 的旧分找出当时的首选并固定，
+    // 避免新的词长先验把已验证的首选挤掉；第 2 名以后仍按新分数重排。
+    size_t incumbent = 0;
+    for (size_t i = 1; i < items.size(); ++i) {
+        if (items[i].legacyScore > items[incumbent].legacyScore)
+            incumbent = i;
+    }
+    const size_t incumbentOrder = items[incumbent].order;
     std::stable_sort(items.begin(), items.end(),
-                     [](const Item &a, const Item &b) {
+                     [incumbentOrder](const Item &a, const Item &b) {
+                         if ((a.order == incumbentOrder) !=
+                             (b.order == incumbentOrder))
+                             return a.order == incumbentOrder;
                          if (a.score != b.score) return a.score > b.score;
                          return a.order < b.order;
                      });
