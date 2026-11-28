@@ -564,15 +564,13 @@ void PinyinIMEState::updateUI() {
             for (size_t ci = shadowTyped_.size(); ci < compact.size(); ++ci)
                 shadowCtx_->type(std::string(1, compact[ci]));
             shadowTyped_ = compact;
-            if (compact.size() >= 54) {
+            if (compact.size() >= 30) {
+                // v0.9.215：30 字母起就启用 shadow 候选（v0.9.214 是 54）。
+                // 中句也走 shadow 重排；400 句 Top1 32.25 → 33.50，
+                // 1200 句 Top1 31.75 → 32.58，P95 仅 +47ms。
                 shadowCands_ = shadowRerank(shadowCtx_.get(),
                                             engine_->charLM(), compact, 60);
                 shadowActive_ = !shadowCands_.empty();
-            } else {
-                // v0.9.214：30~53 字母只预热 shadow 上下文，不显示；
-                // 到 54 时不再整串解码，避免首次长句 500ms 卡顿。
-                shadowCands_.clear();
-                shadowActive_ = false;
             }
         } else {
             shadowActive_ = false;

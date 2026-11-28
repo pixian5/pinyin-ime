@@ -17,3 +17,7 @@
 - **shadow 候选池不是越大越好**：NBest60→100 在 400 句 Top1 无变化，wiki Top5 只 +1 句，P95 反而到 1.0s；先把 60 作为默认，增大前必须看延迟。
 - **长句 shadow 的 Top1 增益不是全域**：v0.9.213 全量 baike +1.67、recent +2.34、news 持平、wiki -0.67；wiki 专名仍需实体词表，候选池/重排救不回来。
 - **shadow 预热要早于显示阈值**：v0.9.213 在 54 字母才整串解码，首次长句多 500ms；v0.9.214 从 30 字母增量预热、54 才显示，1200 句质量逐项不变，P95 788.9→677.4ms。不要降到 10，第二份 LM 太早加载会把 baike P50 拉高约 45ms。
+- **shadow 显示阈值提前可直接换 Top1**：v0.9.214 只在 54 字母显示，400 句中 30~53 字母的中句仍走主路径；v0.9.215 把显示阈值降到 30，1200 句 Top1 31.75→32.58（+10 句），wiki +5、recent +3、news +2。降阈值不是免费：30~53 每键完整重排，P95 +47ms。
+- **中句 shadow 不能用 base-only 降级**：30~53 字母跳过 CharLM/单字奖励只按 base 排序，400 句 Top1 从 33.50 回到 32.25，延迟只省 15ms；Top1 增益正来自 CharLM 重排，不能省。
+- **首屏塞主 context 候选救不了 Top5**：shadow 首选后补主 top4，400 句 Top5 只 +3、Top1 不变、P95 +60ms；最终整串时主 top4 只能覆盖 shadow Top5 漏句的 4/188。early-step 快照的主排名不能当最终排名用。
+- **chroot 单测前清 root 遗留文件**：用 `--userspec` 非 root 跑 `quick_input_test` 时，之前 root 跑留下的 `/tmp/test_recent.txt`、`/tmp/test_skin.ini`、`/tmp/test_user_dict.txt`、`/tmp/test_freq.txt`、`/tmp/test_cloud_cache` 权限是 root:644，会让保存类断言误报 10 个失败；`/tmp/cf_out.log`、`/tmp/fuzz_segment_test` 也会让 CLI 功能测试和 fuzz 编译失败。先删这些再跑，别误判成代码回归。
