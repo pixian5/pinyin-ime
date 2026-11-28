@@ -93,6 +93,26 @@ public:
     // 时乘 0.4；与 scripts/train_char_lm.py 的计数口径一致。
     float score(std::string_view utf8) const;
 
+    // v0.9.216：可增量复用的评分快照。除了总分，还保存句尾的 3 个字符
+    // 上下文，供「在旧候选后面追加一个字」时只计算新增字符的 n-gram。
+    struct ScoreSnapshot {
+        float score = 0.0f;
+        uint16_t p3 = 0;  // <s>/<unk> 占位，与 score() 内部一致
+        uint16_t p2 = 0;
+        uint16_t p1 = 0;
+        size_t bytes = 0;
+        bool useQuad = false;
+    };
+
+    // 与 score() 完全同口径，额外返回句尾上下文。
+    ScoreSnapshot scoreSnapshot(std::string_view utf8) const;
+
+    // 把 suffix 追加到 prefix 后复用 prefix 的分数，只计算新增字符。
+    // totalBytes 是新整句的字节数，用于判断是否启用 4-gram；若新旧模型
+    // 口径（trigram/4-gram）不一致则返回 false，调用方回退整句 score()。
+    bool scoreAppend(const ScoreSnapshot &prefix, std::string_view suffix,
+                     size_t totalBytes, ScoreSnapshot *out) const;
+
     // 重排权重：候选最终分 = libime 原分 + alpha * score()。
     // 0.25 来自 clean_corpus（exact + 5-gram 近似去重）上的 dev 调参；
     // 文档级 split 尚未完成，不能把该值当成最终最优。

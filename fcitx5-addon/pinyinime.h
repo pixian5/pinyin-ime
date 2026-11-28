@@ -26,9 +26,11 @@
 #include <fcitx/inputmethodengine.h>
 #include <fcitx/instance.h>
 
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -87,6 +89,18 @@ FCITX_CONFIGURATION(
                                _("Cloud pinyin timeout (ms)"), 1500};);
 
 class PinyinIMEEngine;
+
+// v0.9.216：shadow 候选的 CharLM 分数缓存。整句分数只算一次；输入新增
+// 一个字时，用旧候选的句尾上下文只补算新增字符的 n-gram。缓存按 FIFO
+// 限制条数，避免长会话无限增长。
+struct ShadowScoreCache {
+    std::unordered_map<std::string, pinyin_ime::CharLM::ScoreSnapshot> entries;
+    std::deque<std::string> fifo;
+    size_t limit = 8192;
+
+    float score(pinyin_ime::CharLM *lm, const std::string &text);
+    void clear();
+};
 
 class PinyinIMEState : public InputContextProperty {
 public:
@@ -160,6 +174,9 @@ public:
     std::vector<std::string> shadowCands_;
     std::unique_ptr<libime::PinyinContext> shadowCtx_;
     std::string shadowTyped_;
+    // v0.9.216：同一拼音串重绘时直接复用上次完整候选，不重复打分。
+    std::string shadowCandsKey_;
+    ShadowScoreCache shadowScoreCache_;
     // v0.9.175 云拼音：当前拼音串对应的云候选（只在第 0 页追加到本地候选之后）
     std::vector<std::string> cloudWords_;
     // 触发一次后台云查询（同一拼音在引擎层去重，不会重复发请求）

@@ -321,6 +321,11 @@ float CharLM::logQuadProb(uint16_t p3, uint16_t p2, uint16_t p1,
 }
 
 float CharLM::score(std::string_view utf8) const {
+    return scoreSnapshot(utf8).score;
+}
+
+CharLM::ScoreSnapshot CharLM::scoreSnapshot(std::string_view utf8) const {
+    ScoreSnapshot snap;
     float total = 0.0f;
     uint16_t p3 = 0;  // <s>
     uint16_t p2 = 0;
@@ -347,6 +352,55 @@ float CharLM::score(std::string_view utf8) const {
     }
     total += useQuad ? logQuadProb(p3, p2, p1, 1)
                      : logProb(p2, p1, 1);  // </s>
-    return total;
+    snap.score = total;
+    snap.p3 = p3;
+    snap.p2 = p2;
+    snap.p1 = p1;
+    snap.bytes = utf8.size();
+    snap.useQuad = useQuad;
+    return snap;
+}
+
+bool CharLM::scoreAppend(const ScoreSnapshot &prefix, std::string_view suffix,
+                         size_t totalBytes, ScoreSnapshot *out) const {
+    if (!out || totalBytes != prefix.bytes + suffix.size()) return false;
+    const bool useQuad = version_ >= 2 && !quadCtx_.empty() &&
+                         totalBytes >= 18;
+    // 旧快照用 trigram、新整句跨过 4-gram 阈值时不能直接拼接。
+    if (useQuad != prefix.useQuad) return false;
+
+    uint16_t p3 = prefix.p3;
+    uint16_t p2 = prefix.p2;
+    uint16_t p1 = prefix.p1;
+    // 快照分数包含了 prefix 末尾的 </s>；续写后这个终止项不存在，先扣掉。
+    float total = prefix.score -
+                  (useQuad ? logQuadProb(p3, p2, p1, 1)
+                           : logProb(p2, p1, 1));
+    size_t i = 0;
+    while (i < suffix.size()) {
+        unsigned char lead = static_cast<unsigned char>(suffix[i]);
+        size_t n = 1;
+        if ((lead & 0xE0) == 0xC0) n = 2;
+        else if ((lead & 0xF0) == 0xE0) n = 3;
+        else if ((lead & 0xF8) == 0xF0) n = 4;
+        if (i + n > suffix.size()) n = 1;
+        uint16_t id = idOf(suffix.substr(i, n));
+        total += useQuad ? logQuadProb(p3, p2, p1, id)
+                         : logProb(p2, p1, id);
+        p3 = p2;
+        p2 = p1;
+        p1 = id;
+        i += n;
+    }
+    total += useQuad ? logQuadProb(p3, p2, p1, 1)
+                     : logProb(p2, p1, 1);
+
+    out->score = total;
+    out->p3 = p3;
+    out->p2 = p2;
+    out->p1 = p1;
+    out->bytes = totalBytes;
+    out->useQuad = useQuad;
+    return true;
 }
 }  // namespace pinyin_ime

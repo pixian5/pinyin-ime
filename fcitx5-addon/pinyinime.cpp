@@ -78,11 +78,24 @@ void dumpEvalCandidates(const std::string &raw,
     }
 }
 
+// v0.9.216：去掉末尾 n 个 UTF-8 字符，用于在分数缓存里找最长的旧前缀。
+static std::string dropLastUtf8(const std::string &s, size_t n) {
+    size_t end = s.size();
+    while (n > 0 && end > 0) {
+        --end;
+        while (end > 0 &&
+               (static_cast<unsigned char>(s[end]) & 0xC0) == 0x80)
+            --end;
+        --n;
+    }
+    return s.substr(0, end);
+}
+
 // v0.9.213：在独立 shadow PinyinIME 上整串批量解码并重排。
 // 只读 shadow 的词典/LM，不改主 context；返回最多 max 个覆盖整串拼音的候选。
 std::vector<std::string> shadowRerank(
     libime::PinyinContext *shadow, pinyin_ime::CharLM *lm,
-    const std::string &raw, size_t max) {
+    const std::string &raw, size_t max, ShadowScoreCache *scoreCache) {
     std::vector<std::string> out;
     if (!shadow || !lm || raw.empty() || max == 0) return out;
     const auto &full = shadow->candidates();
@@ -105,8 +118,10 @@ std::vector<std::string> shadowRerank(
         for (const auto *node : full[i].sentence())
             if (node && node->word().size() == 3) ++singleChars;
         float base = full[i].score();
+        float lmScore = scoreCache ? scoreCache->score(lm, text)
+                                   : lm->score(text);
         float score = base +
-                      pinyin_ime::CharLM::kAlpha * lm->score(text) +
+                      pinyin_ime::CharLM::kAlpha * lmScore +
                       0.4f * static_cast<float>(singleChars);
         items.push_back({text, base, score, i, singleChars});
     }
@@ -297,6 +312,51 @@ size_t utf8Len(const std::string &s) {
 
 } // namespace
 
+float ShadowScoreCache::score(pinyin_ime::CharLM *lm,
+                              const std::string &text) {
+    if (!lm || text.empty()) return 0.0f;
+    auto exact = entries.find(text);
+    if (exact != entries.end()) return exact->second.score;
+
+    // 增字场景：新候选通常是旧候选末尾多一个字。最多回溯 4 个 UTF-8
+    // 字符，命中最长旧前缀后只补算新增部分。
+    for (size_t back = 1; back <= 4 && back <= text.size(); ++back) {
+        std::string prefix = dropLastUtf8(text, back);
+        if (prefix.empty()) break;
+        auto it = entries.find(prefix);
+        if (it == entries.end()) continue;
+        pinyin_ime::CharLM::ScoreSnapshot snap;
+        if (lm->scoreAppend(it->second, text.substr(prefix.size()),
+                            text.size(), &snap)) {
+            float score = snap.score;
+            entries.emplace(text, snap);
+            fifo.push_back(text);
+            if (fifo.size() > limit) {
+                entries.erase(fifo.front());
+                fifo.pop_front();
+            }
+            return score;
+        }
+        break;  // 更长前缀也跨不过 4-gram 阈值，直接整句重算
+    }
+
+    auto snap = lm->scoreSnapshot(text);
+    float score = snap.score;
+    entries.emplace(text, snap);
+    fifo.push_back(text);
+    if (fifo.size() > limit) {
+        entries.erase(fifo.front());
+        fifo.pop_front();
+    }
+    return score;
+}
+
+void ShadowScoreCache::clear() {
+    entries.clear();
+    fifo.clear();
+}
+
+
 // v0.9.90: 检查输入是否为有效拼音（能否分解为合法音节）
 // 用于中英自动混输：无效拼音直接上屏英文
 bool is_valid_pinyin(const std::string &raw) {
@@ -403,6 +463,8 @@ void PinyinIMEState::reset() {
     shadowActive_ = false;
     shadowDirty_ = false;
     shadowCands_.clear();
+    shadowCandsKey_.clear();
+    shadowScoreCache_.clear();
     shadowCtx_.reset();
     shadowTyped_.clear();
     rawInput_.clear();
@@ -565,16 +627,21 @@ void PinyinIMEState::updateUI() {
                 shadowCtx_->type(std::string(1, compact[ci]));
             shadowTyped_ = compact;
             if (compact.size() >= 30) {
-                // v0.9.215：30 字母起就启用 shadow 候选（v0.9.214 是 54）。
-                // 中句也走 shadow 重排；400 句 Top1 32.25 → 33.50，
-                // 1200 句 Top1 31.75 → 32.58，P95 仅 +47ms。
-                shadowCands_ = shadowRerank(shadowCtx_.get(),
-                                            engine_->charLM(), compact, 60);
+                // v0.9.215：30 字母起启用 shadow。v0.9.216：同一拼音串
+                // 重绘时复用完整候选；跨键只补算新增字符的 CharLM 分数。
+                if (compact != shadowCandsKey_ || shadowCands_.empty()) {
+                    shadowCands_ = shadowRerank(shadowCtx_.get(),
+                                                engine_->charLM(), compact, 60,
+                                                &shadowScoreCache_);
+                    shadowCandsKey_ = compact;
+                }
                 shadowActive_ = !shadowCands_.empty();
             }
         } else {
             shadowActive_ = false;
             shadowCands_.clear();
+            shadowCandsKey_.clear();
+            shadowScoreCache_.clear();
             shadowCtx_.reset();
             shadowTyped_.clear();
         }
@@ -919,6 +986,8 @@ void PinyinIMEState::selectCandidate(size_t idx) {
         shadowActive_ = false;
         shadowDirty_ = false;
         shadowCands_.clear();
+        shadowCandsKey_.clear();
+        shadowScoreCache_.clear();
         shadowCtx_.reset();
         shadowTyped_.clear();
         page_ = 0;
