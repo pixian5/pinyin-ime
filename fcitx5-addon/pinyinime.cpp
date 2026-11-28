@@ -652,8 +652,13 @@ void PinyinIMEState::updateUI() {
                         engine_->shadowIME());
                 shadowTyped_.clear();
             }
-            for (size_t ci = shadowTyped_.size(); ci < compact.size(); ++ci)
-                shadowCtx_->type(std::string(1, compact[ci]));
+            // v0.9.218：一次性追加整段新增拼音，不要逐字符 type。
+            // libime 每处理一个字符都会重算候选；逐字符追加把首次 30~53
+            // 字母的预热退化成 O(n²)，也是 P50/尾延迟的主要成本。
+            if (compact.size() > shadowTyped_.size()) {
+                shadowCtx_->type(
+                    compact.substr(shadowTyped_.size()));
+            }
             shadowTyped_ = compact;
             if (compact.size() >= 30) {
                 // v0.9.215：30 字母起启用 shadow。v0.9.216：同一拼音串
