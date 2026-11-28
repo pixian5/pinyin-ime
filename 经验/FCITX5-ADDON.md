@@ -33,3 +33,12 @@
 - **worker 不碰 `InputContext`/`InputPanel`**：算完通过 `postShadowRefresh()` 投递 one-shot 到 fcitx 主循环，主循环里才 `syncShadowSnapshot()` + `refreshUI()`。
 - **线程生命周期**：`PinyinIMEState` 析构先置停止位、清 pending、`notify_all`、`join`，再让成员 `shadowCtx_` 析构；不要 detach，否则 worker 可能在 type() 时读悬垂 context。
 - **多输入上下文首次懒加载要加锁**：`ensureShadowIME()` 用独立 `shadowImeMutex_`，否则两个 worker 同时构造 shadow 词典/LM。
+
+## 长输入主 context 冻结（v0.9.220）
+
+- **单份解码上下文**：≥30 字母后主 `context_` 冻结，只追加 `longRaw_`；shadow worker 独占解码。UI 只读完成快照，`refreshUI` 长态跳过主候选枚举和云缓存。
+- **预编辑串要独立保存**：`activeInputText()` 长态返回 `longRaw_`，短态返回 `context_.preedit()`；`activeCompact()` 统一去 `'`/空格。任何提交/等待/页数计算都走这两个入口，别再直接读 `context_.preedit()`。
+- **退格跌破阈值要重建**：长态只 pop `longRaw_`；<30 时 `ctx.clear()+type(raw)` 重建主 context 并退出长态，否则主候选还停在 30 字母前缀。
+- **M3 纠错必须跳过长态**：纠错块会 `ctx.clear()+重打`，直接破坏冻结主 context。
+- **冻结捕获要处理 `ü`**：`longRawFromPreedit` 把 UTF-8 `ü/Ü` 归一为 `v`，保留字母和隔音符；漏掉会让 `lv` 长句少字母，质量掉 0.4pp。
+- **回退逐字母补齐**：shadow 超时/空候选时，从冻结前缀逐字母追加后缀；`clear()+整串 type` 与历史逐键状态不等价，但逐字母补齐只在回退路径，不影响热路径。

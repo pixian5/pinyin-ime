@@ -78,6 +78,30 @@ void dumpEvalCandidates(const std::string &raw,
     }
 }
 
+// v0.9.220：从主 context 预编辑提取长输入原始串。libime 会把 lv 的 v
+// 显示成 UTF-8 的 ü；这里必须归一回 v，否则冻结后 shadow 会丢字母，
+// 实测 1200 句会少 0.4pp Top1（v219 的 32.58 掉到 32.17）。
+static std::string longRawFromPreedit(const std::string &preedit) {
+    std::string out;
+    out.reserve(preedit.size());
+    for (size_t i = 0; i < preedit.size(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(preedit[i]);
+        if (c == 0xC3 && i + 1 < preedit.size()) {
+            const unsigned char n =
+                static_cast<unsigned char>(preedit[i + 1]);
+            if (n == 0xBC || n == 0x9C) {  // ü / Ü
+                out.push_back('v');
+                ++i;
+                continue;
+            }
+        }
+        if ((c >= 'a' && c <= 'z') || c == '\'') {
+            out.push_back(static_cast<char>(c));
+        }
+    }
+    return out;
+}
+
 // v0.9.216：去掉末尾 n 个 UTF-8 字符，用于在分数缓存里找最长的旧前缀。
 static std::string dropLastUtf8(const std::string &s, size_t n) {
     size_t end = s.size();
@@ -481,6 +505,19 @@ PinyinIMEState::~PinyinIMEState() {
     }
 }
 
+std::string PinyinIMEState::activeInputText() const {
+    return longMode_ ? longRaw_ : context_.preedit();
+}
+
+std::string PinyinIMEState::activeCompact() const {
+    return pinyin_ime::compactPinyin(activeInputText());
+}
+
+void PinyinIMEState::exitLongMode() {
+    longMode_ = false;
+    longRaw_.clear();
+}
+
 PinyinIMEState::PinyinIMEState(PinyinIMEEngine *engine, InputContext *ic)
     : engine_(engine), inputContext_(ic), context_(engine->ime()) {
     for (int i = 0; i < 9; ++i) {
@@ -624,9 +661,51 @@ void PinyinIMEState::syncShadowSnapshot() {
     shadowActive_ = snap->active && !shadowCands_.empty();
 }
 
+void PinyinIMEState::rebuildMainForLongFallback() {
+    // v0.9.220：长输入只在 shadow 不可用时回退主 context。
+    // 正常路径每键只解码一次；这里只在 shadow 空候选/超时/索引不匹配时执行。
+    if (!longMode_) return;
+    const std::string raw = longRaw_;
+    const std::string frozen = context_.preedit();
+    const std::string frozenCompact = pinyin_ime::compactPinyin(frozen);
+    // 优先从冻结的 30 字母前缀继续追加，保持与逐键输入相同的 libime
+    // 上下文；只有前缀对不上才整串重建。
+    size_t rawPrefixEnd = 0;
+    size_t letterCount = 0;
+    while (rawPrefixEnd < raw.size() && letterCount < frozenCompact.size()) {
+        const char c = raw[rawPrefixEnd];
+        if (c >= 'a' && c <= 'z') {
+            ++letterCount;
+        }
+        ++rawPrefixEnd;
+        if (letterCount >= frozenCompact.size()) break;
+    }
+    std::string rawPrefix;
+    for (size_t i = 0; i < rawPrefixEnd; ++i) {
+        const char c = raw[i];
+        if (c >= 'a' && c <= 'z') rawPrefix.push_back(c);
+    }
+    const std::string suffix = raw.substr(rawPrefixEnd);
+    exitLongMode();
+    if (rawPrefix == frozenCompact) {
+        // 回退路径逐字母补齐，模拟历史逐键输入的主 context 状态；这里
+        // 只在 shadow 超时/空候选时触发，不在正常输入热路径。
+        for (char c : suffix) context_.type(std::string(1, c));
+    } else {
+        context_.clear();
+        if (!raw.empty()) context_.type(raw);
+    }
+    rawInput_.clear();
+    for (char c : raw) {
+        if ((c >= 'a' && c <= 'z') || c == '\'') {
+            rawInput_.push_back(c);
+        }
+    }
+}
+
 bool PinyinIMEState::waitForShadowCurrent(size_t timeoutMs) {
     if (context_.empty()) return false;
-    const std::string compact = pinyin_ime::compactPinyin(context_.preedit());
+    const std::string compact = activeCompact();
     if (compact.size() < kShadowWarmFrom || !engine_->charLM()) return false;
 
     const uint64_t generation = shadowGeneration_.load();
@@ -646,10 +725,18 @@ bool PinyinIMEState::waitForShadowCurrent(size_t timeoutMs) {
     }
     if (!matched) {
         // 宁可回退主 context，也不能拿上一个拼音串的候选上屏。
+        // 长输入主 context 冻结在 30 字母，回退前必须按当前串重建一次。
         invalidateShadow();
+        rebuildMainForLongFallback();
         return false;
     }
     syncShadowSnapshot();
+    if (longMode_ && !shadowActive_) {
+        // shadow 对当前串没有候选（libime 偶发空结果）：按当前串重建主
+        // context 再走主候选，绝不能用冻结的 30 字母前缀候选上屏。
+        rebuildMainForLongFallback();
+        return false;
+    }
     return shadowActive_;
 }
 
@@ -680,6 +767,8 @@ void PinyinIMEState::commitText(const std::string &text) {
 
 void PinyinIMEState::reset() {
     context_.clear();
+    exitLongMode();
+    rawInput_.clear();
     // v0.9.219：shadow context 归工作线程所有，主线程只作废代数并清快照。
     invalidateShadow();
     shadowDirty_ = false;
@@ -812,8 +901,18 @@ void PinyinIMEState::updateUI() {
         return;
     }
 
-    // 预编辑（当前敲的拼音）+ 候选光标位置（逐词分段）
-    auto [pre, cursorPos] = context_.preeditWithCursor();
+    // 预编辑（当前敲的拼音）+ 候选光标位置（逐词分段）。
+    // v0.9.220：长输入主 context 已冻结，预编辑直接显示 longRaw_。
+    std::string pre;
+    size_t cursorPos = 0;
+    if (longMode_) {
+        pre = longRaw_;
+        cursorPos = longRaw_.size();
+    } else {
+        auto preCursor = context_.preeditWithCursor();
+        pre = preCursor.first;
+        cursorPos = preCursor.second;
+    }
     // v0.9.174: 5.1.7 的 Text 没有 applyFormat()，只能在 append 时带 TextFormatFlags；
     // 皮肤启用时给预编辑加下划线+粗体（原 applyFormat 写法在 5.1.7 头文件下编译不过）。
     TextFormatFlags preeditFlags = TextFormatFlag::NoFlag;
@@ -829,15 +928,32 @@ void PinyinIMEState::updateUI() {
     // type()/candidates()/重排全部在 shadowWorkerLoop 内完成。
     if (shadowDirty_) {
         shadowDirty_ = false;
-        const std::string compact =
-            pinyin_ime::compactPinyin(context_.preedit());
+        std::string compact = activeCompact();
         if (compact.size() >= kShadowWarmFrom && engine_->charLM()) {
+            if (!longMode_) {
+                // 第一次跨过阈值：主 context 已解码出当前前缀，从这里开始
+                // 冻结主 context，只把后续新增字母交给 shadow。
+                longRaw_ = longRawFromPreedit(context_.preedit());
+                longMode_ = true;
+                compact = pinyin_ime::compactPinyin(longRaw_);
+            }
             requestShadowBuild(compact);
         } else {
             // 低于 30 字母、退格或清空：作废在飞结果，回主 context。
+            exitLongMode();
             invalidateShadow();
         }
         syncShadowSnapshot();
+    }
+    if (longMode_ && (!shadowActive_ || shadowCandsKey_ != activeCompact())) {
+        // 长输入新键已发出、worker 快照还没到：只显示预编辑，不拿旧前缀候选
+        // 或冻结的 30 字母主候选充数。等 postShadowRefresh 回来再画候选。
+        inputContext_->inputPanel().reset();
+        inputContext_->inputPanel().setPreedit(preeditText);
+        inputContext_->updatePreedit();
+        inputContext_->updateUserInterface(
+            UserInterfaceComponent::InputPanel);
+        return;
     }
     if (shadowActive_ && !shadowCands_.empty()) {
         const size_t sps = pageSize();
@@ -1087,10 +1203,7 @@ void PinyinIMEState::kickCloudQuery() {
     auto cloud = engine_->cloudClient();
     if (!cloud) return;
 
-    std::string py;
-    for (char c : context_.preedit()) {
-        if (c != '\'' && c != ' ') py.push_back(c);
-    }
+    std::string py = activeCompact();
     if (py.size() < 2) return;
     // 已有缓存（含 cloud-cache 命中）就不必再请求
     if (!cloud->query_cache_only(py).empty()) return;
@@ -1122,8 +1235,20 @@ void PinyinIMEState::kickCloudQuery() {
 void PinyinIMEState::refreshUI() {
     // v0.9.219：工作线程完成事件也会走这里；先同步快照再算云候选/页数。
     syncShadowSnapshot();
-    const auto &cands = context_.candidatesToCursor();
     const size_t ps = pageSize();
+
+    // v0.9.220：长输入主 context 冻结，不再枚举它的候选/查云缓存；
+    // 页数直接由 shadow 快照长度决定，避免主 context 的重复枚举成本。
+    if (longMode_) {
+        cloudShift_ = 0;
+        cloudWords_.clear();
+        maxPage_ = shadowCands_.empty() ? 0 : (shadowCands_.size() - 1) / ps;
+        if (page_ > maxPage_) page_ = maxPage_;
+        updateUI();
+        return;
+    }
+
+    const auto &cands = context_.candidatesToCursor();
 
     // v0.9.175 云拼音候选：在 refreshUI 里一次算好（只读缓存，绝不阻塞输入路径），
     // updateUI 只负责把 cloudWords_ 追加到第 0 页尾部。
@@ -1171,21 +1296,19 @@ void PinyinIMEState::selectCandidate(size_t idx) {
     // v0.9.219：数字键/点击可能发生在工作线程刚完成但 UI 事件尚未执行时；
     // 提交前确认快照对应当前 compact，避免拿上一键的候选上屏。
     if (shadowActive_ && !context_.empty()) {
-        const std::string currentCompact =
-            pinyin_ime::compactPinyin(context_.preedit());
+        const std::string currentCompact = activeCompact();
         if (shadowCandsKey_ != currentCompact) {
             waitForShadowCurrent(20);
         }
     }
     if (shadowActive_) {
         if (idx >= shadowCands_.size()) return;
-        std::string pinyin;
-        for (char c : context_.preedit())
-            if (c != '\'' && c != ' ') pinyin.push_back(c);
+        const std::string pinyin = activeCompact();
         const std::string text = shadowCands_[idx];
         undoStack_.emplace_back(text, pinyin);
         if (undoStack_.size() > 32) undoStack_.erase(undoStack_.begin());
         context_.clear();
+        exitLongMode();
         rawInput_.clear();
         shadowDirty_ = false;
         // 代数加一，工作线程在飞任务自动判废；不在主线程 reset context。
@@ -1322,7 +1445,8 @@ void PinyinIMEState::undoLastCommit() {
     // 2) 把拼音恢复回候选态（与 CLI 撤回语义一致，用户可继续编辑/重上屏）。
     //    应用消歧，使撤回后预编辑与上屏前一致。
     context_.clear();
-        rawInput_.clear();
+    exitLongMode();
+    rawInput_.clear();
     page_ = 0;
     maxPage_ = 0;
     {
@@ -1919,7 +2043,28 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
     // 退格：删一个拼音字符
     if (event.key().check(FcitxKey_BackSpace)) {
         if (!ctx.empty()) {
-            ctx.backspace();
+            if (state->longMode_) {
+                // v0.9.220：长输入主 context 冻结，退格只改 longRaw_。
+                if (!state->longRaw_.empty()) {
+                    state->longRaw_.pop_back();
+                }
+                const size_t compactLen = state->activeCompact().size();
+                if (compactLen < kShadowWarmFrom) {
+                    // 跌回 30 以下：用 longRaw_ 一次性重建主 context，退出长态。
+                    const std::string raw = state->longRaw_;
+                    state->exitLongMode();
+                    ctx.clear();
+                    if (!raw.empty()) ctx.type(raw);
+                    state->rawInput_.clear();
+                    for (char c : raw) {
+                        if ((c >= 'a' && c <= 'z') || c == '\'') {
+                            state->rawInput_.push_back(c);
+                        }
+                    }
+                }
+            } else {
+                ctx.backspace();
+            }
             state->shadowDirty_ = true;
             state->candFocus_ = 0;
             state->refreshUI();
@@ -1993,7 +2138,7 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
     if (event.key().check(FcitxKey_Return)) {
         if (!ctx.empty()) {
             std::string raw;
-            for (char c : ctx.preedit()) {
+            for (char c : state->activeInputText()) {
                 if ((c >= 'a' && c <= 'z') || c == '\'') raw.push_back(c);
             }
             if (raw.empty()) raw = state->rawInput_;
@@ -2011,11 +2156,9 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
             // （ll/oo/ee/tt/ss/pp/mm/nn 等），而 hello/good/look/apple 等常见英文
             // 单词含双写。命中即判定为英文输入，跳过 M3 纠错（避免把 hello 误
             // 纠成 henli 再选中生僻候选），直接交给下方混输分支上屏英文。
-            std::string compactRaw;
-            compactRaw.reserve(state->rawInput_.size());
-            for (char c : state->rawInput_) {
-                if (c >= 'a' && c <= 'z') compactRaw.push_back(c);
-            }
+            // v0.9.220：长输入用 longRaw_ 的紧凑串，不再依赖可能滞后的
+            // rawInput_ / 冻结主 context。
+            const std::string compactRaw = state->activeCompact();
             // v0.9.113: 若命中 boost 预设（已知中文简拼，如 yyds=永远的神），
             // 不判为英文（yy 双写在 yyds/yy 中是合法简拼，不是英文双写）。
             // 注意：英文直通（hello→hello）返回值等于输入，不算 knownAbbr。
@@ -2055,7 +2198,8 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
             // M3 纠错（EnableCorrect）：全拼打错时解码前整串纠正。should_correct
             // 门控（含重错全拼扩展）保证简拼/混合输入不误伤（与 CLI --correct 语义一致）。
             // 英文输入（含双写辅音）跳过纠错。
-            if (config().enableCorrect.value() && !englishDoubled) {
+            if (config().enableCorrect.value() && !englishDoubled &&
+                !state->longMode_) {
                 std::string cont;
                 for (char c : ctx.preedit()) {
                     if (c != '\'' && c != ' ') {
@@ -2354,7 +2498,12 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
             state->singleQuoteOpen_ = !state->singleQuoteOpen_;
             state->refreshUI();
         } else {
-            ctx.type("'");
+            if (state->longMode_) {
+                state->longRaw_ += "'";
+            } else {
+                ctx.type("'");
+            }
+            state->shadowDirty_ = true;
             state->refreshUI();
         }
         event.filterAndAccept();
@@ -2366,12 +2515,18 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
         const std::string ch =
             sym == FcitxKey_apostrophe ? "'" : Key::keySymToUTF8(sym);
         if (!ch.empty()) {
-            ctx.type(ch);
+            if (state->longMode_) {
+                // v0.9.220：长输入只追加原始串，主 context 不再 type，
+                // 解码由 shadow worker 独占。
+                state->longRaw_ += ch;
+            } else {
+                ctx.type(ch);
+            }
             state->rawInput_ += ch;
             // 拼音消歧：检查当前预编辑是否需要 xian→xi'an 拆分
             // 获取当前预编辑（去除空格/隔音符），应用消歧
             std::string rawPreedit;
-            for (char c : ctx.preedit()) {
+            for (char c : state->activeInputText()) {
                 if (c >= 'a' && c <= 'z') {
                     rawPreedit.push_back(c);
                 }
@@ -2382,10 +2537,10 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
             // 极短缩写保留消歧；长输入交给 libime 自己的增量切分。实测 1200
             // 句：<=4 为 30.25/86.24，<=8 反而降到 30.08/86.18。
             std::string disambig = rawPreedit;
-            if (rawPreedit.size() <= 4) {
+            if (!state->longMode_ && rawPreedit.size() <= 4) {
                 disambig = disambiguate_if_needed(rawPreedit);
             }
-            if (disambig != rawPreedit) {
+            if (!state->longMode_ && disambig != rawPreedit) {
                 // 需要消歧：清空并重新输入拆分后的拼音
                 ctx.clear();
                 state->page_ = 0;

@@ -162,6 +162,19 @@ public:
     bool singleQuoteOpen_ = false;
     std::string engBuf_;
     std::string rawInput_;  // 原始输入（未纠错），用于中英自动混输判断
+    // v0.9.220：长输入只让 shadow context 解码。到 30 字母后主 context
+    // 冻结在阈值前缀，longRaw_ 保存之后的原始字母/隔音符，UI 预编辑、
+    // 退格和重建都读它，避免同一串拼音在主/shadow 各解码一遍。
+    bool longMode_ = false;
+    std::string longRaw_;
+    // 当前预编辑原文：长输入取 longRaw_，短输入取主 context。
+    std::string activeInputText() const;
+    // 当前紧凑拼音串（去掉 ' 和空格），供 shadow 请求/提交/云查询共用。
+    std::string activeCompact() const;
+    // 退出长输入态并清空 longRaw_；不负责重建主 context。
+    void exitLongMode();
+    // 长输入 shadow 不可用时，按 longRaw_ 从冻结前缀补齐主 context 再回退。
+    void rebuildMainForLongFallback();
     // 表情选择（Ctrl-E）：1-9 选表情，[,]/[.] 翻页，Esc/Ctrl-E 返回中文。
     bool emojiMode_ = false;
     // 双拼运行时开关（Ctrl+Shift+S 切换，初始值来自配置）
