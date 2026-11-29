@@ -54,14 +54,6 @@ jobs:
       - name: Build, test and evaluate
         run: bash scripts/ci_build.sh
 
-      # GitHub ubuntu-24.04 的 vm.mmap_rnd_bits=32 会让 TSan 报
-      # "unexpected memory mapping"；降到 28 是官方推荐的兼容做法。
-      - name: Relax ASLR for TSan
-        run: sudo sysctl -w vm.mmap_rnd_bits=28 || true
-
-      - name: Shadow worker TSan gate
-        run: bash scripts/tsan_test.sh
-
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

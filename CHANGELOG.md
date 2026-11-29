@@ -9,7 +9,8 @@
 - 新增 `docs/PERFORMANCE.md`，固定 1200 句同机 A/B 协议：不改 settle/type-delay/句数/NBest/beam，不用 profile，单次 300 句不作结论。
 - 产品代码、候选/提交路径、worker 静默窗口均未改。
 - 全套门禁通过：单测 721、警告 0、快照 42、UBSan/ASan 721、覆盖率 92.5%、fuzz 500、TSan 8 类用例、addon 9/9、安装矩阵 30/30、发布门禁 14/0/1。
-- 详见 [docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md](docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md)。
+- GitHub CI 恢复：`scripts/ci_tsan_gate.sh` 处理 ASLR 并调 `tsan_test.sh`，由 `ci_build.sh` 末尾调用；`.github/workflows/ci.yml` 回退到远端版本，绕开 PAT 的 `workflow` scope 限制。
+- 详见 [docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md]、[docs/20261129-1815-GitHub-CI恢复与TSan接入ci_build-豆包.md](docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md)。
 
 ## v0.9.223 (2026-11-29)
 

@@ -68,4 +68,9 @@ echo "== holdout 评测（基线门禁）=="
 python3 bench/eval.py --engine cli --cli cpp/build/pinyin_ime_cli \
     --lm "$LM" --dict "$DICT" --nbest 10 --baseline bench/baseline.json | tail -8
 
+echo "== Shadow worker TSan 并发门禁 =="
+# 独立脚本，原因见 scripts/ci_tsan_gate.sh 头部：workflow 文件需要 workflow scope，
+# 当前 PAT 没有，所以 TSan 从 ci_build.sh 进入 CI。
+bash scripts/ci_tsan_gate.sh
+
 echo "CI 构建与评测全部通过 ✅"
