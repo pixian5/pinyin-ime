@@ -1,5 +1,16 @@
 # pinyin-ime 发布说明
 
+## v0.9.225 (2026-11-30)
+
+### Top1 统计门禁与特征评估
+
+- 新增 `bench/stats.py`：McNemar 精确检验、配对 bootstrap 95% 置信区间、发布判词；自带 8 项自检。
+- 新增 `bench/compare_runs.py`：读两次 `eval.py --dump-hits` 的逐句命中，输出 Δ、配对格、p 值、CI 与结论；显著下降返回 2。
+- `bench/eval.py` 新增 `--dump-hits`，导出 `domain/pinyin/hit/gold_rank`，`gold_rank=-1` 表示候选池里没有正确句。
+- 新增 `bench/rerank_study.py`：固定 600/600 train/val，复现产品首选公式，扫 13 个结构特征与门限/权重。
+- 结论：所有结构特征增益落在噪声内，现行权重已是最优，本轮不改产品代码。
+- 详见 [docs/20261130-0007-v0.9.225-Top1统计门禁与特征评估-豆包.md](docs/20261130-0007-v0.9.225-Top1统计门禁与特征评估-豆包.md)。
+
 ## v0.9.224 (2026-11-29)
 
 ### P50 验收口径重设

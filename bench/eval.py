@@ -224,6 +224,8 @@ def main() -> int:
     ap.add_argument("--baseline", type=Path, default=None)
     ap.add_argument("--nbest", type=int, default=10,
                     help="传给 CLI 的候选池大小（默认 10；Top-k 固定输出前 10）")
+    ap.add_argument("--dump-hits", type=Path, default=None,
+                    help="导出逐句命中 TSV（domain\\tpinyin\\thit\\tgold_rank），供 compare_runs.py 配对检验")
     ap.add_argument("--incremental", action="store_true",
                     help="逐键刷新候选，模拟真实输入法（否则整串一次解码）")
     args = ap.parse_args()
@@ -261,6 +263,7 @@ def main() -> int:
     all_cands: list[list[str]] = []
     all_refs: list[str] = []
     errors: list[str] = []
+    hit_rows: list[str] = []
 
     for domain, rows in rows_by_domain.items():
         t0 = time.time()
@@ -276,15 +279,23 @@ def main() -> int:
         all_pairs.extend(pairs)
         all_cands.extend(cands)
         all_refs.extend(refs)
-        for (py, ref), hyp in zip(rows, hyps):
+        for (py, ref), hyp, cand in zip(rows, hyps, cands):
             if hyp != ref:
                 errors.append(f"{domain}\t{py}\t期望 {ref}\t实际 {hyp}")
+            gold_rank = cand.index(ref) if ref in cand else -1
+            hit_rows.append(f"{domain}\t{py}\t{1 if hyp == ref else 0}\t{gold_rank}")
 
     summary["overall"] = score_pairs(all_pairs)
     summary["overall"]["rank"] = rank_metrics(all_cands, all_refs)
 
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.dump_hits:
+        args.dump_hits.parent.mkdir(parents=True, exist_ok=True)
+        args.dump_hits.write_text(
+            "# domain\tpinyin\thit\tgold_rank（gold_rank=-1 表示候选池里没有正确句）\n"
+            + "\n".join(hit_rows) + "\n", encoding="utf-8")
+        print(f"逐句命中已写入 {args.dump_hits}（{len(hit_rows)} 句）")
 
     md = [f"# 评测报告 v{summary['version']} @ {summary['commit']}", "",
           f"引擎：`{summary['engine']}`　时间：{summary['generated_at']}", "",
