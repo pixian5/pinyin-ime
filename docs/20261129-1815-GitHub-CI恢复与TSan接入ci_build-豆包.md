@@ -50,7 +50,38 @@ CI 构建与评测全部通过 ✅
 
 ## GitHub Actions 结果
 
-（待回填）
+commit `bb59cac`，run [46251845893](https://github.com/pixian5/pinyin-ime/actions/runs/46251845893)：
+
+| job | 结果 | 用时 |
+|---|---|---|
+| build-eval（含 TSan） | success | 4m06s |
+| package | success | 1m58s |
+| install-matrix | success | 1m39s |
+| addon-acceptance | success | 5m34s |
+| addon-full-eval | skipped（仅定时/手动） | — |
+
+build-eval 日志末尾确认 TSan 段真实执行：
+
+```
+== Shadow worker TSan 并发门禁 ==
+TSAN warmup: ok in 21ms
+✅ 快速连续按键：最终快照等于最后一串
+✅ 6ms 合并：没有逐请求重复解码
+✅ 退格跌回 30 以下：旧快照已作废
+✅ reset：快照为空
+✅ 空格提交：已上屏
+✅ 数字键提交：等待后已上屏
+✅ 析构时 worker 正在解码：join 在 5s 内返回
+✅ 两端交替强杀/重建：完成且无挂死
+TSan 并发门禁通过 ✅
+CI 构建与评测全部通过 ✅
+```
+
+holdout 评测同 run 为 Top1 32.42% / 字级 86.4%，基线门禁通过（与本地 32.5% 同量级，属正常波动）。
+
+补充事实：本次 runner 的 `vm.mmap_rnd_bits` 已 ≤28，`ci_tsan_gate.sh` 没有打印降值日志，说明 ASLR 兼容分支只是保险，没有实际改写内核参数。
+
+GitHub `main` 现有 `d4d8e4e..bb59cac`，历史三个版本的代码与文档都已上去。
 
 ## 局限
 
