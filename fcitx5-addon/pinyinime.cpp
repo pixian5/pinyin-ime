@@ -644,7 +644,16 @@ void PinyinIMEState::shadowWorkerLoop() {
                 : 0;
         if (compact.size() > shadowTyped_.size()) {
             const auto typeStart = std::chrono::steady_clock::now();
+#ifdef PINYINIME_ENABLE_TEST_HOOKS
+            testTypeCount_.fetch_add(1, std::memory_order_relaxed);
+            testInDecode_.store(true, std::memory_order_release);
+#endif
             shadowCtx_->type(compact.substr(shadowTyped_.size()));
+#ifdef PINYINIME_ENABLE_TEST_HOOKS
+            // 仅覆盖 type() 阶段；后续 CharLM/排序同样在 worker 内，
+            // 自测用这个窗口判断“worker 正在解码”。
+            testInDecode_.store(false, std::memory_order_release);
+#endif
             typeMs = std::chrono::duration<double, std::milli>(
                          std::chrono::steady_clock::now() - typeStart)
                          .count();
@@ -815,7 +824,7 @@ void PinyinIMEState::commitText(const std::string &text) {
     inputContext_->commitString(text);
 }
 
-void PinyinIMEState::reset() {
+void PinyinIMEState::resetState() {
     context_.clear();
     exitLongMode();
     rawInput_.clear();
@@ -833,6 +842,10 @@ void PinyinIMEState::reset() {
     vMode_ = false;
     vModeSub_.clear();
     vModePage_ = 0;
+}
+
+void PinyinIMEState::reset() {
+    resetState();
     inputContext_->inputPanel().reset();
     inputContext_->updatePreedit();
     inputContext_->updateUserInterface(UserInterfaceComponent::InputPanel);

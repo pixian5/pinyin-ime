@@ -117,6 +117,11 @@ struct ShadowScoreCache {
 };
 
 class PinyinIMEState : public InputContextProperty {
+    // v0.9.222：仅 TSan 自测构建打开，允许测试夹具访问线程/请求槽内部状态。
+#ifdef PINYINIME_ENABLE_TEST_HOOKS
+    friend class PinyinIMEStateTester;
+    friend class PinyinIMEEngineTester;
+#endif
 public:
     PinyinIMEState(PinyinIMEEngine *engine, InputContext *inputContext);
     ~PinyinIMEState() override;
@@ -227,6 +232,9 @@ public:
     void invalidateShadow();
 
 private:
+    // v0.9.222：把 reset 的状态清理与 UI 刷新拆开；自测在无 InputContext
+    // 的环境下只调用 resetState()，产品 reset() 行为保持不变。
+    void resetState();
     void updateUI();
     void ensureShadowWorker();
     void requestShadowBuild(const std::string &compact);
@@ -248,9 +256,17 @@ private:
     std::condition_variable shadowResultCv_;
     std::shared_ptr<const ShadowSnapshot> shadowSnapshot_;
     std::atomic<uint64_t> shadowGeneration_{0};
+#ifdef PINYINIME_ENABLE_TEST_HOOKS
+    // 自测专用：让析构/重置用例确定 worker 已进入解码，而不是盲等。
+    std::atomic<bool> testInDecode_{false};
+    std::atomic<size_t> testTypeCount_{0};
+#endif
 };
 
 class PinyinIMEEngine final : public InputMethodEngine {
+#ifdef PINYINIME_ENABLE_TEST_HOOKS
+    friend class PinyinIMEEngineTester;
+#endif
 public:
     PinyinIMEEngine(Instance *instance);
     ~PinyinIMEEngine() override;

@@ -42,3 +42,14 @@
 - **M3 纠错必须跳过长态**：纠错块会 `ctx.clear()+重打`，直接破坏冻结主 context。
 - **冻结捕获要处理 `ü`**：`longRawFromPreedit` 把 UTF-8 `ü/Ü` 归一为 `v`，保留字母和隔音符；漏掉会让 `lv` 长句少字母，质量掉 0.4pp。
 - **回退逐字母补齐**：shadow 超时/空候选时，从冻结前缀逐字母追加后缀；`clear()+整串 type` 与历史逐键状态不等价，但逐字母补齐只在回退路径，不影响热路径。
+
+## shadow 线程的 TSan 门禁（v0.9.222）
+
+- **TSan 必须测真实 state，不要只测一个简化队列**：`shadow_tsan_test` 直接构造 `PinyinIMEEngine`/`PinyinIMEState`，走真实 `requestShadowBuild()`、`waitForShadowCurrent()`、`invalidateShadow()`、`resetState()` 和析构 join；否则测不到请求槽/快照代数/worker 生命周期的交互。
+- **测试夹具不要并发构造 `fcitx::InputContext`**：首轮 TSan 在 `libFcitx5Core` 报竞争，own 栈落在 `makeState()`；根因是两个测试线程同时 `new TestInputContext`。fcitx 的 `InputContext`/`InputContextManager` 只允许主线程构造。改成主线程建一个 IC、两个线程只并发构造/析构 `PinyinIMEState` 后干净。
+- **测试输入要同时更新 `longRaw_`**：直接 `requestShadowBuild(compact)` 只改请求槽，`waitForShadowCurrent()` 的 `activeCompact()` 仍读旧 `longRaw_`，会误报“快照丢失”。夹具必须模拟真实按键：先写 `longRaw_` 再发请求。
+- **冷启动等待不能按 native 估算**：TSan 下首轮 shadow 解码/CharLM 打分明显变慢；先做一次不计断言的 warmup，再把各用例等待放到 3s，避免把 TSan 慢速误判成产品丢快照。
+- **析构/重置用例用探针而不是 sleep**：`testInDecode_` 在 `type()` 前后置位，确保“worker 正在解码”时执行 `delete`/`reset`；仅靠 sleep 会随机测到空闲状态。
+- **测试探针只放宏内**：`PINYINIME_ENABLE_TEST_HOOKS` 默认不定义，friend/atomic 探针不进入产品 `.so`；`resetState()` 拆分保持产品 `reset()` 的 UI 行为。
+- **TSan 通过不等于可以 detach**：本轮验证的是当前 join 协议；任何把 `shadowWorker_` 改成 detach、或让 worker 直接碰 InputPanel 的改动，都要重跑 8 类用例。
+- **CI 里 TSan 放 build-eval**：GitHub 的 `build-eval` 已装 libime/fcitx5 依赖，追加 `scripts/tsan_test.sh` 即可；单独 job 会重复 apt 安装。

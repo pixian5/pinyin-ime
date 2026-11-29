@@ -66,3 +66,30 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/pinyinime.conf"
         DESTINATION "${FCITX_INSTALL_PKGDATADIR}/addon")
 install(FILES pinyinime.inputmethod
         DESTINATION "${FCITX_INSTALL_PKGDATADIR}/inputmethod")
+# v0.9.222：并发正确性门禁。默认不构建；显式 -DPINYINIME_BUILD_TSAN_TEST=ON
+# 才编出独立的 TSan 自测可执行文件，产品 .so 不定义 PINYINIME_ENABLE_TEST_HOOKS。
+option(PINYINIME_BUILD_TSAN_TEST "Build shadow worker TSan self-test" OFF)
+if(PINYINIME_BUILD_TSAN_TEST)
+  add_executable(shadow_tsan_test
+      shadow_tsan_test.cpp
+      pinyinime.cpp
+      ../cpp/pinyin_corrector.cpp
+      ../cpp/cloud_pinyin.cpp
+      ../cpp/char_lm.cpp)
+  target_compile_definitions(shadow_tsan_test PRIVATE
+      PINYINIME_ENABLE_TEST_HOOKS)
+  target_include_directories(shadow_tsan_test PRIVATE
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${CMAKE_CURRENT_SOURCE_DIR}/../cpp)
+  target_link_libraries(shadow_tsan_test PRIVATE
+      Fcitx5::Core
+      Fcitx5::Config
+      Fcitx5::Utils
+      LibIME::Pinyin
+      LibIME::Core
+      CURL::libcurl
+      Threads::Threads)
+  target_compile_options(shadow_tsan_test PRIVATE
+      -fsanitize=thread -fno-omit-frame-pointer -O1 -g)
+  target_link_options(shadow_tsan_test PRIVATE -fsanitize=thread)
+endif()

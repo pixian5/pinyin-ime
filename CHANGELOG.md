@@ -1,5 +1,18 @@
 # pinyin-ime 发布说明
 
+## v0.9.222 (2026-11-29)
+
+### shadow 常驻工作线程 TSan 并发门禁
+
+- 新增 `PINYINIME_BUILD_TSAN_TEST`（默认 OFF）与 `shadow_tsan_test` 可执行目标；`scripts/tsan_test.sh` 用 `-fsanitize=thread` 构建运行。
+- 覆盖 8 类并发路径：24 次快速连续按键、6ms 请求合并、长态退格跌回 30 以下、reset、空格提交、数字键提交、析构时 worker 正在解码、2 线程 × 40 次交替强杀/重建。
+- 连续两次 TSan 通过（单次约 62s，无 suppression）；产品 `PinyinIMEState` 请求槽/快照/代数/join 路径未报数据竞争。
+- 首轮 TSan 的竞争来自测试夹具并发构造 `fcitx::InputContext`（fcitx 只允许主线程构造），改为主线程单 IC + 并发状态对象后消失，不是产品缺陷。
+- 产品代码只做 `reset()` → `resetState()` + UI 两段拆分，行为不变；测试探针仅在 `PINYINIME_ENABLE_TEST_HOOKS` 下存在。
+- CI `build-eval` 增加 `Shadow worker TSan gate`。
+- P50/质量路径未改，不重跑 1200；444.3ms 仍判定不可由代码达成。
+- 详见 [docs/20261129-1043-v0.9.222-shadow并发TSan门禁-豆包.md](docs/20261129-1043-v0.9.222-shadow并发TSan门禁-豆包.md)。
+
 ## v0.9.221 (2026-11-29)
 
 ### shadow 阶段剖析：444.3ms 判定不可达，新增诊断开关
