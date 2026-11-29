@@ -123,6 +123,15 @@ constexpr float kShadowTwoCharWordBonus = 0.5f;
 // 比 30 字母的 493.5ms 更差，已撤回。
 constexpr size_t kShadowWarmFrom = 30;
 
+// v0.9.221 阶段剖析：仅 PINYINIME_PROFILE_SHADOW 环境变量开启时输出，
+// 用于区分 type/候选枚举/CharLM 打分/排序，正常输入零文件 I/O。
+struct ShadowStageProfile {
+    double enumMs = 0;
+    double scoreMs = 0;
+    double sortMs = 0;
+};
+thread_local ShadowStageProfile g_shadowStageProfile;
+
 // v0.9.213：在独立 shadow PinyinIME 上整串批量解码并重排。
 // 只读 shadow 的词典/LM，不改主 context；返回最多 max 个覆盖整串拼音的候选。
 std::vector<std::string> shadowRerank(
@@ -130,7 +139,12 @@ std::vector<std::string> shadowRerank(
     const std::string &raw, size_t max, ShadowScoreCache *scoreCache) {
     std::vector<std::string> out;
     if (!shadow || !lm || raw.empty() || max == 0) return out;
+    const auto enumStart = std::chrono::steady_clock::now();
     const auto &full = shadow->candidates();
+    g_shadowStageProfile.enumMs =
+        std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - enumStart)
+            .count();
     struct Item {
         std::string text;
         float base;
@@ -142,6 +156,7 @@ std::vector<std::string> shadowRerank(
     };
     std::vector<Item> items;
     items.reserve(full.size());
+    const auto scoreStart = std::chrono::steady_clock::now();
     for (size_t i = 0; i < full.size(); ++i) {
         std::string text = full[i].toString();
         if (text.empty()) continue;
@@ -169,6 +184,10 @@ std::vector<std::string> shadowRerank(
         items.push_back({text, base, legacyScore, score, i, singleChars,
                          twoCharWords});
     }
+    g_shadowStageProfile.scoreMs =
+        std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - scoreStart)
+            .count();
     if (!items.empty() && items[0].text.size() >= 18) {
         float baseTop = items[0].base;
         for (const auto &it : items) baseTop = std::max(baseTop, it.base);
@@ -187,6 +206,7 @@ std::vector<std::string> shadowRerank(
             incumbent = i;
     }
     const size_t incumbentOrder = items[incumbent].order;
+    const auto sortStart = std::chrono::steady_clock::now();
     std::stable_sort(items.begin(), items.end(),
                      [incumbentOrder](const Item &a, const Item &b) {
                          if ((a.order == incumbentOrder) !=
@@ -195,6 +215,10 @@ std::vector<std::string> shadowRerank(
                          if (a.score != b.score) return a.score > b.score;
                          return a.order < b.order;
                      });
+    g_shadowStageProfile.sortMs =
+        std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - sortStart)
+            .count();
     for (auto &it : items) {
         if (out.size() >= max) break;
         if (std::find(out.begin(), out.end(), it.text) == out.end())
@@ -612,12 +636,38 @@ void PinyinIMEState::shadowWorkerLoop() {
             shadowScoreCache_.clear();
             workerGeneration = generation;
         }
+        double typeMs = 0;
+        // 诊断字段：只有追加时才计算增量，避免 compact 变短时 size_t 下溢。
+        const size_t addLen =
+            compact.size() > shadowTyped_.size()
+                ? compact.size() - shadowTyped_.size()
+                : 0;
         if (compact.size() > shadowTyped_.size()) {
+            const auto typeStart = std::chrono::steady_clock::now();
             shadowCtx_->type(compact.substr(shadowTyped_.size()));
+            typeMs = std::chrono::duration<double, std::milli>(
+                         std::chrono::steady_clock::now() - typeStart)
+                         .count();
             shadowTyped_ = compact;
         }
+        g_shadowStageProfile = ShadowStageProfile();
+        const auto rerankStart = std::chrono::steady_clock::now();
         auto candidates = shadowRerank(shadowCtx_.get(), engine_->charLM(),
                                        compact, 60, &shadowScoreCache_);
+        const double rerankMs = std::chrono::duration<double, std::milli>(
+                                    std::chrono::steady_clock::now() -
+                                    rerankStart)
+                                    .count();
+        if (const char *dbg = std::getenv("PINYINIME_PROFILE_SHADOW")) {
+            std::ofstream pf(dbg, std::ios::app);
+            if (pf) {
+                pf << compact.size() << '\t' << addLen << '\t' << typeMs
+                   << '\t' << g_shadowStageProfile.enumMs << '\t'
+                   << g_shadowStageProfile.scoreMs << '\t'
+                   << g_shadowStageProfile.sortMs << '\t' << rerankMs
+                   << '\t' << candidates.size() << '\n';
+            }
+        }
         if (candidates.empty() && !prefixLost) {
             // libime 对一次追加过多字母偶尔会给出空候选；整串重放一次。
             shadowCtx_ = std::make_unique<libime::PinyinContext>(
