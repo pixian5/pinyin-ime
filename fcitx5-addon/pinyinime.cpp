@@ -132,6 +132,21 @@ struct ShadowStageProfile {
 };
 thread_local ShadowStageProfile g_shadowStageProfile;
 
+// v0.9.223：6ms 静默窗口产品验证用。允许用环境变量覆盖窗口长度，
+// 默认仍是 6ms；只影响 worker 的合并等待，不改变请求/快照协议。
+// 线上用户不设置该变量，行为与 v0.9.222 完全一致。
+size_t shadowDebounceMs() {
+    const char *env = std::getenv("PINYINIME_SHADOW_DEBOUNCE_MS");
+    if (!env || !*env) return 6;
+    char *end = nullptr;
+    const long v = std::strtol(env, &end, 10);
+    if (end == env || *end != '\0') return 6;
+    return static_cast<size_t>(std::max(0L, std::min(50L, v)));
+}
+
+// profile 文件被 worker 和主循环同时 append；一把短锁保证行不交错。
+std::mutex g_shadowProfileFileMutex;
+
 // v0.9.213：在独立 shadow PinyinIME 上整串批量解码并重排。
 // 只读 shadow 的词典/LM，不改主 context；返回最多 max 个覆盖整串拼音的候选。
 std::vector<std::string> shadowRerank(
@@ -587,6 +602,7 @@ void PinyinIMEState::shadowWorkerLoop() {
     while (true) {
         std::string compact;
         uint64_t generation = 0;
+        std::chrono::steady_clock::time_point requestedAt{};
         {
             std::unique_lock<std::mutex> lk(shadowRequestMutex_);
             shadowRequestCv_.wait(lk, [this]() {
@@ -597,7 +613,8 @@ void PinyinIMEState::shadowWorkerLoop() {
             while (shadowRequestPending_) {
                 const uint64_t seq = shadowRequestSeq_;
                 const auto deadline =
-                    shadowRequestAt_ + std::chrono::milliseconds(6);
+                    shadowRequestAt_ +
+                    std::chrono::milliseconds(shadowDebounceMs());
                 if (shadowRequestCv_.wait_until(
                         lk, deadline, [this, seq]() {
                             return shadowStop_ || shadowRequestSeq_ != seq;
@@ -607,6 +624,7 @@ void PinyinIMEState::shadowWorkerLoop() {
                 }
                 compact = shadowRequestCompact_;
                 generation = shadowRequestGeneration_;
+                requestedAt = shadowRequestAt_;
                 shadowRequestPending_ = false;
             }
             if (shadowStop_) break;
@@ -668,6 +686,7 @@ void PinyinIMEState::shadowWorkerLoop() {
                                     rerankStart)
                                     .count();
         if (const char *dbg = std::getenv("PINYINIME_PROFILE_SHADOW")) {
+            std::lock_guard<std::mutex> lk(g_shadowProfileFileMutex);
             std::ofstream pf(dbg, std::ios::app);
             if (pf) {
                 pf << compact.size() << '\t' << addLen << '\t' << typeMs
@@ -696,6 +715,7 @@ void PinyinIMEState::shadowWorkerLoop() {
         snap->key = compact;
         snap->generation = generation;
         snap->active = !snap->candidates.empty();
+        snap->requestedAt = requestedAt;
         {
             std::lock_guard<std::mutex> lk(shadowSnapshotMutex_);
             if (generation != shadowGeneration_.load()) continue;
@@ -704,6 +724,33 @@ void PinyinIMEState::shadowWorkerLoop() {
         shadowResultCv_.notify_all();
         // 工作线程绝不直接碰 InputContext/InputPanel；只投递主循环事件。
         engine_->postShadowRefresh();
+    }
+}
+
+void PinyinIMEState::profileShadowUiLag() {
+    // 单独开关：写盘会占用主循环，不能和 worker 阶段剖析共用同一个
+    // 环境变量；质量回归跑 PINYINIME_PROFILE_SHADOW 时不触发这里。
+    const char *dbg = std::getenv("PINYINIME_PROFILE_UI_LAG");
+    if (!dbg || !*dbg) return;
+    std::shared_ptr<const ShadowSnapshot> snap;
+    {
+        std::lock_guard<std::mutex> lk(shadowSnapshotMutex_);
+        snap = shadowSnapshot_;
+    }
+    if (!snap || snap->requestedAt.time_since_epoch().count() == 0) return;
+    // 同一个快照只记一次；refreshUI 可能被普通按键再次调用。
+    if (snap->uiProfileLogged.exchange(true, std::memory_order_relaxed)) {
+        return;
+    }
+    const double lagMs = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() -
+                              snap->requestedAt)
+                              .count();
+    std::lock_guard<std::mutex> lk(g_shadowProfileFileMutex);
+    std::ofstream pf(dbg, std::ios::app);
+    if (pf) {
+        pf << "ui_lag\t" << lagMs << '\t' << snap->key.size() << '\t'
+           << snap->candidates.size() << '\n';
     }
 }
 
@@ -1724,6 +1771,7 @@ void PinyinIMEEngine::postShadowRefresh() {
                 if (auto *st = ic->propertyFor(&factory_)) {
                     st->syncShadowSnapshot();
                     st->refreshUI();
+                    st->profileShadowUiLag();
                 }
             }
             return false;  // one-shot

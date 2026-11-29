@@ -102,6 +102,11 @@ struct ShadowSnapshot {
     std::string key;
     uint64_t generation = 0;
     bool active = false;
+    // v0.9.223：诊断用。记录发起这次 shadow 请求的单调时间，主循环
+    // 刷新完候选窗后据此算 request→UI 的端到端延迟；正常构建只多存
+    // 一个 time_point，不改变候选/提交路径。
+    std::chrono::steady_clock::time_point requestedAt{};
+    mutable std::atomic<bool> uiProfileLogged{false};
 };
 
 // v0.9.216：shadow 候选的 CharLM 分数缓存。整句分数只算一次；输入新增
@@ -224,6 +229,7 @@ public:
     void undoLastCommit();
     // v0.9.219：把工作线程最新完成快照同步到 UI 可见字段。只在主线程调用。
     void syncShadowSnapshot();
+    void profileShadowUiLag();
     // v0.9.219：空格/数字键提交前等待当前拼音串的 shadow 快照；
     // 返回 true 表示已拿到与当前 compact 完全一致的候选。
     // 超时返回 false，并让调用方回退到主 context，绝不能拿旧串候选上屏。

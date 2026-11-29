@@ -1,5 +1,18 @@
 # pinyin-ime 发布说明
 
+## v0.9.223 (2026-11-29)
+
+### 6ms 静默窗口产品验证
+
+- 新增 `PINYINIME_SHADOW_DEBOUNCE_MS` 环境变量覆盖 worker 静默窗口，默认仍为 6ms；仅用于 A/B，产品行为不变。
+- 新增 `PINYINIME_PROFILE_UI_LAG`，记录 shadow 请求到候选窗刷新完成的端到端延迟；与 `PINYINIME_PROFILE_SHADOW` 分开，避免主循环写盘干扰质量评测。
+- `ShadowSnapshot` 增加请求时间戳和一次性日志标记；不改变候选/提交路径。
+- 20 句 / 20ms 每键实测：UI 延迟 P50 10.79ms、P95 22.34ms、P99 26.35ms，约在一键间隔内。
+- 100 句同 shard A/B：v0.9.222 与 v0.9.223 逐项一致，Top1 37.0%、Top5 50.0%（该 shard 基线，不等同 1200 句 32.58%）。
+- 经验：带 worker/UI profile 跑 300 句会让 wiki/recent 质量显著下降，profile 写盘会扰动时序；质量 A/B 必须不启用 profile。
+- P50 目标未改、未用 settle/type-delay 凑数。
+- 详见 [docs/20261129-1326-v0.9.223-6ms静默窗口验证-豆包.md](docs/20261129-1326-v0.9.223-6ms静默窗口验证-豆包.md)。
+
 ## v0.9.222 (2026-11-29)
 
 ### shadow 常驻工作线程 TSan 并发门禁
