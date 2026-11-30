@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.228（2026-11-30）
+
+- 新增 addon 逐句提交的跨句上下文评测管线（`--context-pairs/--context-beta/--dump-hits`）。
+- 新增 `PINYINIME_CONTEXT_BETA`（默认 0 = 关闭）与按 IC uuid 记住上屏尾串的上下文增益。
+- 新增 `bench/make_context_eval.py`、`bench/holdout_context/lccc_pairs.tsv`（596 对连续句）。
+- 结论：beta=0.2 零变化（p=1.0），beta≥0.4 掉点；不采用。
+
 ## v0.9.227（2026-11-30）
 
 - 词表 cost 扫描（0.5~10）：cost=1.0 召回 59.17%，重排 Top1 32.00% vs 32.08%（p=1.0），词表路线关闭。

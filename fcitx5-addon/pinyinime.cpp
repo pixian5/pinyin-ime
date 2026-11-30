@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -144,14 +145,52 @@ size_t shadowDebounceMs() {
     return static_cast<size_t>(std::max(0L, std::min(50L, v)));
 }
 
+// v0.9.228：跨句上下文权重。0 表示完全关闭（默认，产品行为不变）；
+// 非 0 时把「上一句末尾两字 → 当前候选」的字符 LM 增益按该权重加进重排分。
+// 只用于 A/B 实验，读取失败一律回落到 0。
+float contextBeta() {
+    const char *env = std::getenv("PINYINIME_CONTEXT_BETA");
+    if (!env || !*env) return 0.0f;
+    char *end = nullptr;
+    const float v = std::strtof(env, &end);
+    if (end == env || *end != '\0' || !std::isfinite(v)) return 0.0f;
+    return std::max(-1.0f, std::min(1.0f, v));
+}
+
+// 跨句上下文增益：score(尾部两字 + 候选) - score(候选)。
+// textScore 是调用方已经算好的「候选单独」分数，避免重复计算；
+// 用 scoreAppend 复用尾部快照，成本约等于多算一遍候选的首字。
+float contextBonus(pinyin_ime::CharLM *lm, const std::string &tail,
+                   const std::string &text, float textScore) {
+    if (!lm || tail.empty() || text.empty()) return 0.0f;
+    const auto snap = lm->scoreSnapshot(tail);
+    pinyin_ime::CharLM::ScoreSnapshot out;
+    if (!lm->scoreAppend(snap, text, tail.size() + text.size(), &out))
+        return lm->score(tail + text) - textScore;
+    return out.score - textScore;
+}
+
 // profile 文件被 worker 和主循环同时 append；一把短锁保证行不交错。
 std::mutex g_shadowProfileFileMutex;
+
+// v0.9.228：跨句上下文诊断。设 PINYINIME_PROFILE_CONTEXT=文件路径 后，
+// 每次提交/发起 shadow 请求都追加一行，用来确认"上一句真的被记住了"。
+// 不设环境变量时零开销（一次 getenv）。
+void contextDebugLog(const std::string &tag, const std::string &tail,
+                     float beta) {
+    const char *path = std::getenv("PINYINIME_PROFILE_CONTEXT");
+    if (!path || !*path) return;
+    std::lock_guard<std::mutex> lk(g_shadowProfileFileMutex);
+    std::ofstream f(path, std::ios::app);
+    if (f) f << tag << '\t' << tail.size() << '\t' << tail << '\t' << beta << '\n';
+}
 
 // v0.9.213：在独立 shadow PinyinIME 上整串批量解码并重排。
 // 只读 shadow 的词典/LM，不改主 context；返回最多 max 个覆盖整串拼音的候选。
 std::vector<std::string> shadowRerank(
     libime::PinyinContext *shadow, pinyin_ime::CharLM *lm,
-    const std::string &raw, size_t max, ShadowScoreCache *scoreCache) {
+    const std::string &raw, size_t max, ShadowScoreCache *scoreCache,
+    const std::string &ctxTail, float ctxBeta) {
     std::vector<std::string> out;
     if (!shadow || !lm || raw.empty() || max == 0) return out;
     const auto enumStart = std::chrono::steady_clock::now();
@@ -190,9 +229,15 @@ std::vector<std::string> shadowRerank(
         float base = full[i].score();
         float lmScore = scoreCache ? scoreCache->score(lm, text)
                                    : lm->score(text);
+        // v0.9.228：上下文分直接进 legacy/score 两条线，这样 Top1 保护
+        // 固定的是「带上下文的最优」，而不是把上下文永远压在第 2 名以后。
+        const float ctxGain =
+            ctxBeta == 0.0f
+                ? 0.0f
+                : ctxBeta * contextBonus(lm, ctxTail, text, lmScore);
         float legacyScore = base +
                             pinyin_ime::CharLM::kAlpha * lmScore +
-                            0.4f * static_cast<float>(singleChars);
+                            0.4f * static_cast<float>(singleChars) + ctxGain;
         float score = legacyScore +
                       kShadowTwoCharWordBonus *
                           static_cast<float>(twoCharWords);
@@ -589,6 +634,8 @@ void PinyinIMEState::requestShadowBuild(const std::string &compact) {
         // 5ms/键的连续高速输入不逐键解码，避免和主线程抢 CPU 把整段
         // 上屏延迟顶高；正常人手输入（>6ms/键）仍会逐键刷新候选。
         shadowRequestCompact_ = compact;
+        shadowRequestContext_ = contextTail();
+        contextDebugLog("req", shadowRequestContext_, contextBeta());
         shadowRequestGeneration_ = shadowGeneration_.load();
         ++shadowRequestSeq_;
         shadowRequestAt_ = std::chrono::steady_clock::now();
@@ -601,6 +648,7 @@ void PinyinIMEState::shadowWorkerLoop() {
     uint64_t workerGeneration = 0;
     while (true) {
         std::string compact;
+        std::string ctxTail;
         uint64_t generation = 0;
         std::chrono::steady_clock::time_point requestedAt{};
         {
@@ -623,6 +671,7 @@ void PinyinIMEState::shadowWorkerLoop() {
                     continue;  // 新键到来，重新等静默
                 }
                 compact = shadowRequestCompact_;
+                ctxTail = shadowRequestContext_;
                 generation = shadowRequestGeneration_;
                 requestedAt = shadowRequestAt_;
                 shadowRequestPending_ = false;
@@ -679,8 +728,10 @@ void PinyinIMEState::shadowWorkerLoop() {
         }
         g_shadowStageProfile = ShadowStageProfile();
         const auto rerankStart = std::chrono::steady_clock::now();
+        const float ctxBeta = contextBeta();
         auto candidates = shadowRerank(shadowCtx_.get(), engine_->charLM(),
-                                       compact, 60, &shadowScoreCache_);
+                                       compact, 60, &shadowScoreCache_,
+                                       ctxTail, ctxBeta);
         const double rerankMs = std::chrono::duration<double, std::milli>(
                                     std::chrono::steady_clock::now() -
                                     rerankStart)
@@ -705,7 +756,8 @@ void PinyinIMEState::shadowWorkerLoop() {
             shadowCtx_->type(compact);
             shadowTyped_ = compact;
             candidates = shadowRerank(shadowCtx_.get(), engine_->charLM(),
-                                      compact, 60, &shadowScoreCache_);
+                                      compact, 60, &shadowScoreCache_,
+                                      ctxTail, ctxBeta);
         }
         // 计算期间如果用户已清空/提交，本结果作废，不能发布旧串候选。
         if (generation != shadowGeneration_.load()) continue;
@@ -864,7 +916,51 @@ void PinyinIMEState::invalidateShadow() {
     shadowResultCv_.notify_all();
 }
 
+void PinyinIMEEngine::noteCommit(const ICUUID &uuid, const std::string &text) {
+    if (text.empty()) return;
+    std::string key(reinterpret_cast<const char *>(uuid.data()), uuid.size());
+    std::lock_guard<std::mutex> lk(commitCtxMutex_);
+    std::string &buf = commitCtx_[key];
+    buf += text;
+    if (buf.size() > 32) {
+        buf.erase(0, buf.size() - 32);
+        // 抹掉被截断的半个 UTF-8 字符（续字节 10xxxxxx）。
+        while (!buf.empty() &&
+               (static_cast<unsigned char>(buf.front()) & 0xC0) == 0x80)
+            buf.erase(0, 1);
+    }
+    // 防止长会话下 IC 越来越多：超过 64 个上下文就清空重建。
+    if (commitCtx_.size() > 64) commitCtx_.clear();
+}
+
+std::string PinyinIMEEngine::contextTailFor(const ICUUID &uuid) const {
+    std::string key(reinterpret_cast<const char *>(uuid.data()), uuid.size());
+    std::lock_guard<std::mutex> lk(commitCtxMutex_);
+    const auto it = commitCtx_.find(key);
+    if (it == commitCtx_.end()) return {};
+    const std::string &buf = it->second;
+    std::string out;
+    size_t end = buf.size();
+    for (int n = 0; n < 2 && end > 0; ++n) {
+        size_t i = end - 1;
+        while (i > 0 && (static_cast<unsigned char>(buf[i]) & 0xC0) == 0x80)
+            --i;
+        out.insert(0, buf.substr(i, end - i));
+        end = i;
+    }
+    return out;
+}
+
+std::string PinyinIMEState::contextTail() const {
+    if (!inputContext_) return {};
+    return engine_->contextTailFor(inputContext_->uuid());
+}
+
 void PinyinIMEState::commitText(const std::string &text) {
+    // v0.9.228：跨句上下文记在 engine 上（按 IC uuid），提交后 State 被重建
+    // 也不会丢；这里只负责写入并打点。
+    if (inputContext_) engine_->noteCommit(inputContext_->uuid(), text);
+    contextDebugLog("commit", contextTail(), contextBeta());
     inputContext_->inputPanel().reset();
     inputContext_->updatePreedit();
     inputContext_->updateUserInterface(UserInterfaceComponent::InputPanel);
@@ -1123,6 +1219,9 @@ void PinyinIMEState::updateUI() {
             std::string text;
         };
         std::vector<Item> items;
+        // v0.9.228：跨句上下文（默认 beta=0，行为与 v0.9.227 完全一致）。
+        const float ctxBeta = contextBeta();
+        const std::string ctxTail = contextTail();
         std::vector<bool> used(cands.size(), false);
         for (size_t i = 0; i < pool; ++i) {
             std::string text = full[i].toString();
@@ -1142,9 +1241,14 @@ void PinyinIMEState::updateUI() {
             if (raw == cands.size()) continue;
             used[raw] = true;
             float base = full[i].score();
+            const float textScore = engine_->charLM()->score(text);
+            const float ctxGain =
+                ctxBeta == 0.0f
+                    ? 0.0f
+                    : ctxBeta * contextBonus(engine_->charLM(), ctxTail,
+                                             text, textScore);
             float score = base +
-                          pinyin_ime::CharLM::kAlpha *
-                              engine_->charLM()->score(text);
+                          pinyin_ime::CharLM::kAlpha * textScore + ctxGain;
             items.push_back({raw, base, score, i, text});
         }
         // 短候选不套门限，保持原 top1/短词规则。

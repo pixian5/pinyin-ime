@@ -205,6 +205,12 @@ def main() -> int:
     ap.add_argument("--type-delay", type=int, default=5, help="xdotool type 每键延迟 ms")
     ap.add_argument("--settle-ms", type=int, default=100, help="敲完拼音后等待 addon 处理 ms")
     ap.add_argument("--commit-timeout-ms", type=int, default=1200, help="空格后等待提交完成的上限 ms")
+    ap.add_argument("--context-pairs", action="store_true",
+                    help="跨句上下文模式：先真实提交同域上一句，再打当前句（v0.9.228）")
+    ap.add_argument("--context-beta", type=float, default=None,
+                    help="设置被测 addon 的 PINYINIME_CONTEXT_BETA（不设则沿用环境）")
+    ap.add_argument("--dump-hits", type=Path, default=None,
+                    help="导出逐句命中 TSV（domain\\tpinyin\\thit\\tgold_rank），供 compare_runs.py")
     args = ap.parse_args()
 
     repo = Path(__file__).resolve().parent.parent
@@ -259,6 +265,8 @@ def main() -> int:
         "NO_AT_BRIDGE": "1",
         "PINYINIME_EVAL_CAND": str(cand_path),
     })
+    if args.context_beta is not None:
+        env["PINYINIME_CONTEXT_BETA"] = f"{args.context_beta:g}"
     env.pop("PYTHONPATH", None)
 
     xvfb = fcitx = app = None
@@ -326,13 +334,33 @@ def main() -> int:
             app.stdin.flush()
 
         seq = 0
+        hit_rows: list[str] = []
         for domain, rows in rows_by_domain.items():
             hyps, refs, lat, cand_lists = [], [], [], []
-            for py, ref in rows:
+            for idx, (py, ref) in enumerate(rows):
                 seq += 1
                 if seq > 1:
                     cmd(f"CLEAR {seq}")
                     read_until(app_q, f"OK\t{seq}", 5)
+                ctx_text = ""
+                if args.context_pairs and idx > 0:
+                    # v0.9.228：跨句上下文。先把同域上一句完整走一遍真实
+                    # 上屏（type→空格→提交），让 addon 记住它，再打当前句。
+                    ctx_py = rows[idx - 1][0]
+                    subprocess.run(["xdotool", "type", "--clearmodifiers", "--delay",
+                                    str(args.type_delay), ctx_py], env=env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+                    time.sleep(args.settle_ms / 1000.0)
+                    subprocess.run(["xdotool", "key", "space"], env=env,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+                    deadline = time.time() + args.commit_timeout_ms / 1000.0
+                    while True:
+                        time.sleep(0.05)
+                        cmd(f"DUMP {seq}")
+                        line = read_until(app_q, f"TEXT\t{seq}\t", args.out_timeout)
+                        ctx_text = line.split("\t", 2)[2]
+                        if ctx_text or time.time() >= deadline:
+                            break
                 cand_path.unlink(missing_ok=True)
                 t0 = time.time()
                 subprocess.run(["xdotool", "type", "--clearmodifiers", "--delay",
@@ -352,6 +380,9 @@ def main() -> int:
                     hyp = line.split("\t", 2)[2]
                     if hyp or time.time() >= deadline:
                         break
+                if ctx_text and hyp.startswith(ctx_text):
+                    # 入口里前面是刚提交的上一句，只保留当前句部分。
+                    hyp = hyp[len(ctx_text):]
                 lat.append((time.time() - t0) * 1000)
                 hyps.append(hyp)
                 refs.append(ref)
@@ -361,6 +392,8 @@ def main() -> int:
                         if line.startswith("CAND\t"):
                             cands.append(line.split("\t", 1)[1])
                 cand_lists.append(cands)
+                rank = 1 if hyp == ref else -1
+                hit_rows.append(f"{domain}\t{py}\t{1 if rank == 1 else 0}\t{rank}")
                 if hyp != ref:
                     errors.append(f"{domain}\t{py}\t期望 {ref}\t实际 {hyp}")
                 if seq % 25 == 0:
@@ -383,6 +416,13 @@ def main() -> int:
         summary["overall"]["p99_ms"] = percentile(latencies, 99)
         summary["overall"].update(candidate_metrics(all_cands, all_refs))
         summary["errors"] = len(errors)
+
+        if args.dump_hits:
+            args.dump_hits.parent.mkdir(parents=True, exist_ok=True)
+            args.dump_hits.write_text(
+                "# domain\tpinyin\thit\tgold_rank（gold_rank=-1 表示首选不是正解）\n"
+                + "\n".join(hit_rows) + "\n", encoding="utf-8")
+            print(f"逐句命中已写入 {args.dump_hits}（{len(hit_rows)} 句）", flush=True)
 
         out.mkdir(parents=True, exist_ok=True)
         (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n",

@@ -223,6 +223,9 @@ public:
     void kickCloudQuery();
     // 上屏一段已提交文本（整句 / 英文整行 / 标点），清面板并 commitString。
     void commitText(const std::string &text);
+    // v0.9.228：跨句上下文。记录最近一次上屏文本的尾部两个字，作为下一句
+    // 重排的语篇条件；只在主线程读写，只在 空格/数字键提交路径上更新。
+    std::string contextTail() const;
     // 上屏中文标点：打拼音中先上屏首选，空闲直接上屏。
     void commitPunctuation(const std::string &fullwidth);
     // 误上屏撤回（Ctrl-Z）：通知应用删除刚上屏的文本、恢复拼音重新编辑。
@@ -252,6 +255,9 @@ private:
     std::mutex shadowRequestMutex_;
     std::condition_variable shadowRequestCv_;
     std::string shadowRequestCompact_;
+    // v0.9.228：发起请求时的跨句上下文尾巴。主线程写、worker 只读拷贝，
+    // 与 compact 一起受 shadowRequestMutex_ 保护。
+    std::string shadowRequestContext_;
     uint64_t shadowRequestGeneration_ = 0;
     uint64_t shadowRequestSeq_ = 0;
     bool shadowRequestPending_ = false;
@@ -297,6 +303,11 @@ public:
     // v0.9.213：长句 shadow 解码器（独立 PinyinIME，避免动主 context）。
     bool ensureShadowIME();
     libime::PinyinIME *shadowIME() { return shadowIme_.get(); }
+    // v0.9.228：跨句上下文按输入上下文（IC uuid）记住最近上屏的尾部文本。
+    // 放在 engine 上而不是 State 上：提交后 fcitx 可能重建 State，放 State
+    // 会丢上下文（v0.9.228 实测 req 的 tail 恒为空就是这个问题）。
+    void noteCommit(const ICUUID &uuid, const std::string &text);
+    std::string contextTailFor(const ICUUID &uuid) const;
     // v0.9.197：重排池大小与 libime 的 nbest 保持一致（至少 10 个整句候选）
     size_t rerankPool() const {
         return std::max<size_t>(10, config().nbest.value());
@@ -333,6 +344,10 @@ private:
     PinyinIMEConfig config_;
     std::unique_ptr<libime::PinyinIME> ime_;
     std::unique_ptr<libime::PinyinIME> shadowIme_;
+    // v0.9.228：IC uuid → 最近上屏尾部文本。只在主线程读写，一把短锁兜底
+    // （同一 engine 可能被多个 IC 共享）。
+    mutable std::mutex commitCtxMutex_;
+    std::unordered_map<std::string, std::string> commitCtx_;
     std::string lmPath_;
     std::string dictPath_;
     std::unique_ptr<pinyin_ime::CharLM> charLM_;
