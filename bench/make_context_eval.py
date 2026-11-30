@@ -48,12 +48,17 @@ def usable(text: str) -> bool:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--source", default="bench/corpus/lccc_eval.txt")
+    ap.add_argument("--corpus", default="bench/corpus",
+                    help="语料目录（v0.9.229 统一入口）")
+    ap.add_argument("--source", default="lccc_eval.txt",
+                    help="语料文件名（相对 --corpus；也可直接给绝对路径）")
     ap.add_argument("--out", default="bench/holdout_context/lccc_pairs.tsv")
     ap.add_argument("--limit", type=int, default=800)
     args = ap.parse_args()
 
     src = Path(args.source)
+    if not src.is_absolute() and not src.exists():
+        src = Path(args.corpus) / args.source
     if not src.exists():
         print(f"缺语料 {src}", file=sys.stderr)
         return 2

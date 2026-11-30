@@ -26,12 +26,18 @@ from rerank_study import Cand, add_features, load_dump, load_gold, product_top1 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dump", type=Path, default=Path("bench/results/nbest224.tsv"))
-    ap.add_argument("--holdout", type=Path, default=Path("bench/holdout"))
+    ap.add_argument("--corpus", type=Path, default=None,
+                    help="评测集目录（v0.9.229 统一入口；与 --holdout 同义）")
+    ap.add_argument("--holdout", type=Path, default=Path("bench/holdout"),
+                    help="(兼容) 同 --corpus")
+    ap.add_argument("--limit", type=int, default=0, help="只用前 N 句（0=全量）")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--topk", type=int, default=0, help="只看前 k 个候选（0=全部）")
     args = ap.parse_args()
 
-    gold = load_gold(args.holdout)
+    gold = load_gold(args.corpus or args.holdout)
+    if args.limit > 0:
+        gold = dict(list(gold.items())[: args.limit])
     rows = load_dump(args.dump)
     if not rows:
         print(f"dump 为空：{args.dump}", file=sys.stderr)

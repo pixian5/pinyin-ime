@@ -62,12 +62,18 @@ def load_holdout(holdout_dir: Path) -> list[tuple[str, str, str]]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dump", type=Path, required=True, help="引擎候选 dump（一行一条，\\t 分隔）")
-    ap.add_argument("--holdout", type=Path, default=Path(__file__).resolve().parent / "holdout")
+    ap.add_argument("--corpus", type=Path, default=None,
+                    help="评测集目录（v0.9.229 统一入口；与 --holdout 同义）")
+    ap.add_argument("--holdout", type=Path, default=Path(__file__).resolve().parent / "holdout",
+                    help="(兼容) 同 --corpus")
+    ap.add_argument("--limit", type=int, default=0, help="只用前 N 句（0=全量）")
     ap.add_argument("--ks", default="1,5,10")
     args = ap.parse_args()
 
     ks = [int(x) for x in args.ks.split(",") if x.strip()]
-    rows = load_holdout(args.holdout)
+    rows = load_holdout(args.corpus or args.holdout)
+    if args.limit > 0:
+        rows = rows[: args.limit]
     dump = [l.split("\t") for l in args.dump.read_text(encoding="utf-8").splitlines()]
     if len(dump) != len(rows):
         print(f"❌ 行数不一致：dump {len(dump)} 行，holdout {len(rows)} 行", file=sys.stderr)

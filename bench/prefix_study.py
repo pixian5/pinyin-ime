@@ -72,12 +72,17 @@ def main() -> int:
     ap.add_argument("--lm", default="/usr/share/libime/zh_CN.lm")
     ap.add_argument("--dict", default="/usr/share/libime/sc.dict")
     ap.add_argument("--dump", default="bench/results/nbest224.tsv")
-    ap.add_argument("--holdout", default="bench/holdout")
+    ap.add_argument("--corpus", default=None,
+                    help="评测集目录（v0.9.229 统一入口；与 --holdout 同义）")
+    ap.add_argument("--holdout", default="bench/holdout", help="(兼容) 同 --corpus")
+    ap.add_argument("--limit", type=int, default=0, help="只用前 N 句（0=全量）")
     args = ap.parse_args()
 
-    gold = load_gold(Path(args.holdout))
+    gold = load_gold(Path(args.corpus or args.holdout))
     rows = load_dump(Path(args.dump))
     keys = [k for k in gold if k in rows]
+    if args.limit > 0:
+        keys = keys[: args.limit]
 
     prefix_lines: list[str] = []
     kept: list[str] = []

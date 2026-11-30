@@ -72,9 +72,16 @@ def split_sentences(fields: list[list[str]]) -> list[list[list[str]]]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--lexicon", type=Path, default=Path("/tmp/corpus_lex.txt"))
+    ap.add_argument("--lexicon", type=Path, default=None,
+                    help="词表文件；不给则用 --corpus 现场挖词（v0.9.229）")
+    ap.add_argument("--corpus", type=Path, default=None,
+                    help="评测集目录（统一入口；与 --holdout 同义）")
+    ap.add_argument("--lexicon-corpus", type=Path, default=Path("bench/corpus"),
+                    help="挖词用的训练语料目录（与评测集分开，避免泄漏）")
     ap.add_argument("--pinyin", type=Path, default=Path("bench/results/all_pinyin224.txt"))
-    ap.add_argument("--holdout", type=Path, default=Path("bench/holdout"))
+    ap.add_argument("--holdout", type=Path, default=Path("bench/holdout"),
+                    help="(兼容) 同 --corpus")
+    ap.add_argument("--limit", type=int, default=0, help="只用前 N 句（0=全量）")
     ap.add_argument("--costs", default="0.5,1,3,6,10")
     ap.add_argument("--nbest", type=int, default=100)
     ap.add_argument("--out", type=Path, default=Path("bench/results/nbest100_lexc1_cost1.tsv"),
@@ -82,13 +89,32 @@ def main() -> int:
     ap.add_argument("--save-cost", type=float, default=1.0)
     args = ap.parse_args()
 
+    holdout = args.corpus or args.holdout
+    if args.lexicon is None:
+        # v0.9.229：不传词表就现场从语料挖词，换语料只要改 --lexicon-corpus。
+        import subprocess as _sp
+        tmp_lex = Path("/tmp/lex_cost_study_lex.txt")
+        _sp.run([sys.executable, str(Path(__file__).resolve().parent /
+                                     "build_corpus_lexicon.py"),
+                 "--corpus", str(args.lexicon_corpus), "--out", str(tmp_lex)],
+                check=True)
+        args.lexicon = tmp_lex
     src = args.lexicon.read_text(encoding="utf-8").splitlines()
     hold: list[str] = []
-    for f in sorted(args.holdout.glob("*.tsv")):
+    hold_py: list[str] = []
+    for f in sorted(holdout.glob("*.tsv")):
         for line in f.read_text(encoding="utf-8").splitlines():
             if line.strip():
-                hold.append(line.split("\t")[1])
+                parts = line.split("\t")
+                hold_py.append(parts[0])
+                hold.append(parts[1])
     # nbest_dump 从 stdin 读拼音，chroot 里固定用 /tmp/allp.txt
+    if args.limit > 0:
+        # v0.9.229：限制句数时，dump 的输入也要同步截断，且顺序必须与 hold 一致。
+        hold = hold[: args.limit]
+        hold_py = hold_py[: args.limit]
+        args.pinyin = Path("/tmp/lex_cost_pinyin.txt")
+        args.pinyin.write_text("\n".join(hold_py) + "\n", encoding="utf-8")
     subprocess.run(["sudo", "-n", "cp", str(args.pinyin), f"{CHROOT}/tmp/allp.txt"], check=True)
 
     for cost in [float(x) for x in args.costs.split(",") if x.strip()]:

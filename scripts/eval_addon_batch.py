@@ -197,7 +197,10 @@ def read_until(q: queue.Queue, prefix: str, timeout: float) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--holdout", type=Path, default=None)
+    ap.add_argument("--corpus", type=Path, default=None,
+                    help="评测集目录（v0.9.229 统一入口；与 --holdout 同义）")
+    ap.add_argument("--holdout", type=Path, default=None,
+                    help="(兼容) 同 --corpus")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--limit", type=int, default=0, help="每个域最多取 N 句；0=全量")
     ap.add_argument("--domains", default="", help="逗号分隔域名")
@@ -207,14 +210,15 @@ def main() -> int:
     ap.add_argument("--commit-timeout-ms", type=int, default=1200, help="空格后等待提交完成的上限 ms")
     ap.add_argument("--context-pairs", action="store_true",
                     help="跨句上下文模式：先真实提交同域上一句，再打当前句（v0.9.228）")
-    ap.add_argument("--context-beta", type=float, default=None,
-                    help="设置被测 addon 的 PINYINIME_CONTEXT_BETA（不设则沿用环境）")
+    ap.add_argument("--beta", "--context-beta", dest="context_beta", type=float,
+                    default=None,
+                    help="跨句上下文权重（设 PINYINIME_CONTEXT_BETA；不设则沿用环境）")
     ap.add_argument("--dump-hits", type=Path, default=None,
                     help="导出逐句命中 TSV（domain\\tpinyin\\thit\\tgold_rank），供 compare_runs.py")
     args = ap.parse_args()
 
     repo = Path(__file__).resolve().parent.parent
-    holdout = args.holdout or repo / "bench" / "holdout"
+    holdout = args.corpus or args.holdout or repo / "bench" / "holdout"
     out = args.out or repo / "bench" / "results" / "addon"
     domains = [d.strip() for d in args.domains.split(",") if d.strip()] or None
     rows_by_domain = load_rows(holdout, domains)

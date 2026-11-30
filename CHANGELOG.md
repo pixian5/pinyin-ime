@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.229（2026-11-30）
+
+- 新增召回路线穷尽决策文档（四组数据 + 重开条件 + 统一复跑命令）。
+- 评测脚本参数化：`--corpus` / `--limit` / `--beta`（`--holdout`、`--context-beta` 保留为兼容别名）。
+- `lex_cost_study.py` 支持不传 `--lexicon` 时从语料现场挖词。
+
 ## v0.9.228（2026-11-30）
 
 - 新增 addon 逐句提交的跨句上下文评测管线（`--context-pairs/--context-beta/--dump-hits`）。
