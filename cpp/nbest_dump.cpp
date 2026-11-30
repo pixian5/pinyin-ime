@@ -56,6 +56,9 @@ int main(int argc, char **argv) {
     std::string lmPath = argc > 1 ? argv[1] : "";
     std::string dictPath = argc > 2 ? argv[2] : "";
     int nbest = argc > 3 ? std::atoi(argv[3]) : 10;
+    // v0.9.226: 可选额外文本词典（扩词/召回实验），格式同 libime：
+    //   词<TAB>音节'音节<TAB>cost
+    std::string extraDictPath = argc > 4 ? argv[4] : "";
 
     if (lmPath.empty()) {
         lmPath = find_data({
@@ -91,6 +94,11 @@ int main(int argc, char **argv) {
                   std::make_unique<UserLanguageModel>(lmPath.c_str()));
     ime.dict()->load(PinyinDictionary::SystemDict, dictPath.c_str(),
                      PinyinDictFormat::Binary);
+    if (!extraDictPath.empty()) {
+        ime.dict()->load(PinyinDictionary::UserDict, extraDictPath.c_str(),
+                         PinyinDictFormat::Text);
+        std::cerr << "nbest_dump: 额外词典=" << extraDictPath << "\n";
+    }
     ime.setNBest(static_cast<size_t>(nbest));
     PinyinContext ctx(&ime);
 
