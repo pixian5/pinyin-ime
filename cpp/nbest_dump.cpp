@@ -21,6 +21,7 @@
 
 #include <libime/core/lattice.h>
 #include <libime/core/userlanguagemodel.h>
+#include <libime/core/historybigram.h>
 #include <libime/pinyin/pinyincontext.h>
 #include <libime/pinyin/pinyindictionary.h>
 #include <libime/pinyin/pinyinencoder.h>
@@ -53,12 +54,30 @@ bool is_pinyin_char(char ch) {
 }  // namespace
 
 int main(int argc, char **argv) {
-    std::string lmPath = argc > 1 ? argv[1] : "";
-    std::string dictPath = argc > 2 ? argv[2] : "";
-    int nbest = argc > 3 ? std::atoi(argv[3]) : 10;
+    // v0.9.230：可选「换 LM」实验参数。--adapt 给一份按空格分词的语料，
+    // 用它训练 UserLanguageModel 的历史 bigram（不联网、不更换基础模型文件），
+    // --adapt-weight 控制该 bigram 在打分里的权重。
+    // 注意：只要显式传 --adapt，即使 weight=0 也会走 UserLanguageModel 的
+    // 未知词/索引路径，dump 与原始模型不一致；做对照请完全不传 --adapt。
+    std::string adaptPath;
+    float adaptWeight = 0.0f;
+    std::vector<std::string> pos;
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--adapt" && i + 1 < argc) {
+            adaptPath = argv[++i];
+        } else if (a == "--adapt-weight" && i + 1 < argc) {
+            adaptWeight = static_cast<float>(std::atof(argv[++i]));
+        } else {
+            pos.push_back(a);
+        }
+    }
+    std::string lmPath = pos.size() > 0 ? pos[0] : "";
+    std::string dictPath = pos.size() > 1 ? pos[1] : "";
+    int nbest = pos.size() > 2 ? std::atoi(pos[2].c_str()) : 10;
     // v0.9.226: 可选额外文本词典（扩词/召回实验），格式同 libime：
     //   词<TAB>音节'音节<TAB>cost
-    std::string extraDictPath = argc > 4 ? argv[4] : "";
+    std::string extraDictPath = pos.size() > 3 ? pos[3] : "";
 
     if (lmPath.empty()) {
         lmPath = find_data({
@@ -90,8 +109,34 @@ int main(int argc, char **argv) {
         std::cerr << "nbest_dump: 未找到 char_lm，charScore 列恒为 0\n";
     }
 
-    PinyinIME ime(std::make_unique<PinyinDictionary>(),
-                  std::make_unique<UserLanguageModel>(lmPath.c_str()));
+    auto model = std::make_unique<UserLanguageModel>(lmPath.c_str());
+    if (!adaptPath.empty()) {
+        std::ifstream af(adaptPath);
+        if (!af) {
+            std::cerr << "nbest_dump: 打不开 adapt 语料 " << adaptPath << "\n";
+            return 2;
+        }
+        std::string aline;
+        size_t sent = 0;
+        while (std::getline(af, aline)) {
+            std::vector<std::string> words;
+            size_t start = 0;
+            while (start < aline.size()) {
+                size_t sp = aline.find(' ', start);
+                if (sp == std::string::npos) sp = aline.size();
+                if (sp > start) words.push_back(aline.substr(start, sp - start));
+                start = sp + 1;
+            }
+            if (!words.empty()) {
+                model->history().add(words);
+                ++sent;
+            }
+        }
+        model->setHistoryWeight(adaptWeight);
+        std::cerr << "nbest_dump: adapt=" << adaptPath << " 句=" << sent
+                  << " weight=" << adaptWeight << "\n";
+    }
+    PinyinIME ime(std::make_unique<PinyinDictionary>(), std::move(model));
     ime.dict()->load(PinyinDictionary::SystemDict, dictPath.c_str(),
                      PinyinDictFormat::Binary);
     if (!extraDictPath.empty()) {
