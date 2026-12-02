@@ -1,5 +1,5 @@
 #!/bin/bash
-# v0.9.236 真实应用矩阵：宿主机入口。
+# v0.9.237 真实应用矩阵：宿主机入口。
 #
 # chroot 内没有 /proc、/dev/pts、/dev/tty，xterm/qterminal/VS Code 无法运行。
 # 这里用 proot 5.5 把宿主机的这三项绑进 chroot，再用 script(1) 给进程一个
