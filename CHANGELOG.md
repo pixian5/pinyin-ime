@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.232（2026-12-02）
+
+- 只测量不改算法：addon 新增 `key_to_cand` / `select_to_commit` 打点（`PINYINIME_PROFILE_INPUT_LAG`），
+  长句继续用 `PINYINIME_PROFILE_UI_LAG` 的 `ui_lag`；短输入与长句分列，不混报。
+- 新增 `scripts/usability_bench.py` / `usability_bench.sh`：单字 500、长句 200、中英混输 200，
+  输出 P50/P95/P99、冷启动 3 次中位、常驻 VmRSS 到 `summary.json` 的 `observed`。
+- CI 新增 `usability-bench` job，只记录不设门禁。
+- 实测：单字 0.78/3.59/4.02 ms、长句 306.1/334.15/337.3 ms、选词上屏 0.09/2.2/2.62 ms；冷启动 429.0 ms、RSS 98.9 MB。
+
 ## v0.9.231（2026-12-02）
 
 - 排序器兑现率归因（1200 句 holdout，产品 dump：recall@100 56.42% / Top1 32.08%）：

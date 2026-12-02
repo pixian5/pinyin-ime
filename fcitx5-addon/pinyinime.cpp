@@ -779,6 +779,46 @@ void PinyinIMEState::shadowWorkerLoop() {
     }
 }
 
+// v0.9.232：日常可用性打点落盘。设 PINYINIME_PROFILE_INPUT_LAG=文件路径 后
+// 每行 "<tag>\t<ms>\t<a>\t<b>"；不设时只有一次 getenv。
+static void usabilityProfileLog(const char *tag, double ms, size_t a, size_t b) {
+    const char *path = std::getenv("PINYINIME_PROFILE_INPUT_LAG");
+    if (!path || !*path) return;
+    std::lock_guard<std::mutex> lk(g_shadowProfileFileMutex);
+    std::ofstream f(path, std::ios::app);
+    if (f) f << tag << '\t' << ms << '\t' << a << '\t' << b << '\n';
+}
+
+void PinyinIMEState::noteProfileKey() {
+    if (!std::getenv("PINYINIME_PROFILE_INPUT_LAG")) return;
+    profileKeyAt_ = std::chrono::steady_clock::now();
+    profileKeyPending_ = true;
+    profileCommitPending_ = true;
+    profileKeyLen_ = context_.preedit().size();
+}
+
+void PinyinIMEState::profileKeyLag(size_t candidates) {
+    if (!profileKeyPending_) return;
+    profileKeyPending_ = false;
+    // 长句候选由 shadow 异步刷新，统一走 ui_lag，避免把"旧快照"记成按键延迟。
+    if (longMode_) return;
+    const double ms = std::chrono::duration<double, std::milli>(
+                          std::chrono::steady_clock::now() - profileKeyAt_)
+                          .count();
+    usabilityProfileLog("key_to_cand", ms, profileKeyLen_, candidates);
+}
+
+void PinyinIMEState::profileCommitLag(size_t chars) {
+    if (!profileCommitPending_) return;
+    profileCommitPending_ = false;
+    const double ms = std::chrono::duration<double, std::milli>(
+                          std::chrono::steady_clock::now() - profileKeyAt_)
+                          .count();
+    // 鼠标点选没有新的按键起点，超过 1s 的旧起点不记，避免污染分布。
+    if (ms > 1000.0) return;
+    usabilityProfileLog("select_to_commit", ms, chars, 0);
+}
+
 void PinyinIMEState::profileShadowUiLag() {
     // 单独开关：写盘会占用主循环，不能和 worker 阶段剖析共用同一个
     // 环境变量；质量回归跑 PINYINIME_PROFILE_SHADOW 时不触发这里。
@@ -817,6 +857,8 @@ void PinyinIMEState::syncShadowSnapshot() {
     shadowCands_ = snap->candidates;
     shadowCandsKey_ = snap->key;
     shadowActive_ = snap->active && !shadowCands_.empty();
+    // v0.9.232：主线程真正拿到新快照时记一次 request→可见延迟。
+    profileShadowUiLag();
 }
 
 void PinyinIMEState::rebuildMainForLongFallback() {
@@ -964,6 +1006,7 @@ void PinyinIMEState::commitText(const std::string &text) {
     inputContext_->inputPanel().reset();
     inputContext_->updatePreedit();
     inputContext_->updateUserInterface(UserInterfaceComponent::InputPanel);
+    profileCommitLag(text.size());
     inputContext_->commitString(text);
 }
 
@@ -1459,6 +1502,10 @@ void PinyinIMEState::refreshUI() {
         maxPage_ = shadowCands_.empty() ? 0 : (shadowCands_.size() - 1) / ps;
         if (page_ > maxPage_) page_ = maxPage_;
         updateUI();
+        profileKeyLag(shadowCands_.size());
+        // 长句的 UI 刷新可能由按键路径直接同步快照触发，不经过 postShadowRefresh；
+        // 这里补一次 ui_lag，保证每条快照只记一次。
+        profileShadowUiLag();
         return;
     }
 
@@ -1503,6 +1550,7 @@ void PinyinIMEState::refreshUI() {
         page_ = maxPage_;
     }
     updateUI();
+    profileKeyLag(cands.size());
 }
 
 void PinyinIMEState::selectCandidate(size_t idx) {
@@ -1922,6 +1970,7 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
         return;
     }
     auto &ctx = state->context_;
+    state->noteProfileKey();
 
     // Ctrl-E：进入/退出 表情选择（必须在「组合键交给框架」守卫之前拦截；
     // 其余 Ctrl / Super / Alt 组合键仍交给框架）。

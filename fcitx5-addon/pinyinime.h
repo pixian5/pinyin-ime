@@ -233,6 +233,11 @@ public:
     // v0.9.219：把工作线程最新完成快照同步到 UI 可见字段。只在主线程调用。
     void syncShadowSnapshot();
     void profileShadowUiLag();
+    // v0.9.232：日常可用性测量（只打点，不改算法）。按键→候选刷新、
+    // 选词键→commitString 两段延迟；长句仍用 profileShadowUiLag 的 ui_lag。
+    void noteProfileKey();
+    void profileKeyLag(size_t candidates);
+    void profileCommitLag(size_t chars);
     // v0.9.219：空格/数字键提交前等待当前拼音串的 shadow 快照；
     // 返回 true 表示已拿到与当前 compact 完全一致的候选。
     // 超时返回 false，并让调用方回退到主 context，绝不能拿旧串候选上屏。
@@ -268,6 +273,11 @@ private:
     std::condition_variable shadowResultCv_;
     std::shared_ptr<const ShadowSnapshot> shadowSnapshot_;
     std::atomic<uint64_t> shadowGeneration_{0};
+    // v0.9.232：可用性打点状态，仅主线程读写。
+    std::chrono::steady_clock::time_point profileKeyAt_{};
+    bool profileKeyPending_ = false;
+    bool profileCommitPending_ = false;
+    size_t profileKeyLen_ = 0;
 #ifdef PINYINIME_ENABLE_TEST_HOOKS
     // 自测专用：让析构/重置用例确定 worker 已进入解码，而不是盲等。
     std::atomic<bool> testInDecode_{false};
