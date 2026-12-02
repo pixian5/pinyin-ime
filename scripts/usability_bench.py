@@ -91,6 +91,8 @@ def main() -> int:
     ap.add_argument("--commit-timeout-ms", type=int, default=1500)
     ap.add_argument("--cold-starts", type=int, default=3)
     ap.add_argument("--cold-only", action="store_true", help="只测冷启动，便于修正/复测")
+    ap.add_argument("--idle-check", action="store_true",
+                    help="v0.9.234 回归：停手后 50ms 内候选窗必须刷新（不按任何键）")
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args()
 
@@ -131,6 +133,9 @@ def main() -> int:
         "PINYINIME_PROFILE_INPUT_LAG": str(lag_path),
         "PINYINIME_PROFILE_UI_LAG": str(ui_path),
     })
+    if args.idle_check:
+        # 产品阈值 30 字母；回归用例按需求用 10 字母，测试钩子把阈值降到 10。
+        env["PINYINIME_SHADOW_MIN"] = "10"
     env.pop("PYTHONPATH", None)
     # 长句 shadow 需要 CharLM；缺它时 addon 静默退回主 context，ui_lag 会全空。
     char_lm = repo / "data" / "char_trigram.bin"
@@ -248,6 +253,49 @@ def main() -> int:
         else:
             failures.append("warmup")
 
+        idle_refresh_ms = None
+        if args.idle_check:
+            def idle_once():
+                nonlocal idle_refresh_ms
+                clear()
+                idle_text = "jintiantia"  # 10 个字母，正好命中测试阈值
+                typ(idle_text, delay=5)
+                t_last = time.time() * 1000.0
+                time.sleep(0.05)  # 停手，不再按任何键
+                nonlocal_offset = offset[0]
+                lines, offset[0] = read_new(lag_path, nonlocal_offset)
+                dbg = []
+                for ln in lines:
+                    parts = ln.split("\t")
+                    if len(parts) >= 3 and parts[0] == "long_ui_at":
+                        try:
+                            at = float(parts[1])
+                        except ValueError:
+                            continue
+                        delta = at - t_last
+                        key_len = int(parts[3]) if len(parts) > 3 else -1
+                        dbg.append((round(delta, 2), parts[2], key_len))
+                        # 最终快照的 key 必须是完整 10 字母；允许它在最后一个
+                        # 按键处理期间就已刷新（delta<0），此时停手时已是最终候选。
+                        if -50 <= delta <= 50 and int(parts[2]) > 0 and key_len == len(idle_text):
+                            idle_refresh_ms = round(max(0.0, delta), 2)
+                            break
+                key("space")
+                commit_wait(args.commit_timeout_ms)
+                if idle_refresh_ms is None:
+                    print(f"idle debug (delta_ms, cands, key_len): {dbg[-8:]}", file=sys.stderr)
+                    failures.append("idle_refresh")
+                else:
+                    print(f"idle refresh = {idle_refresh_ms} ms (10 letters, no key)")
+
+            # 先打 32 个字母预热 shadow（冷启动词典/解码不计入 50ms 断言）。
+            clear()
+            typ("jintiantianqihenhaowomenyiqiqugongyuan"[:32])
+            time.sleep(0.5)
+            key("space")
+            commit_wait(args.commit_timeout_ms)
+            idle_once()
+
         def run_key_sequence(seq_fn, n, name):
             ok = 0
             for i in range(n):
@@ -357,6 +405,7 @@ def main() -> int:
                 "cold_start_all_ms": [round(x, 1) for x in cold],
                 "first_input_ms": round(first_input_ms, 1) if first_input_ms else None,
                 "rss_kb": rss,
+                "idle_refresh_ms": idle_refresh_ms,
             },
             "note": "阈值只记录不设门禁；single/mixed 用 key_to_cand，long 用 ui_lag；"
                     "commit 为选词键→commitString，不含应用侧绘制",

@@ -1,5 +1,16 @@
 # pinyin-ime 发布说明
 
+## v0.9.234（2026-12-02）
+
+- 修复 shadow 快照发布后主线程不主动消费：`addPostEvent` 空闲不唤醒、1ms 定时器链不续期；
+  改为 pipe + `EventLoop::addIOEvent`，worker 发布后写 1 字节唤醒，主线程 IO 回调消费快照。
+- `syncShadowSnapshot()` 返回 bool，只有真的换新快照才 `refreshUI()`，pipe 与 post event
+  不重复渲染；6ms debounce、单快照策略不变。
+- 新增 `usability_bench.sh --idle-check`：10 字母停手 50ms 不按键，最终候选必须刷新；
+  冻结版三次 39.03/31.75/26.31ms，中位 31.75ms。
+- 三轮 500/200/200：单字 P95 3.57/3.57/3.58ms，长句 P95 23.58/24.03/25.09ms，
+  RSS 99.2/99.4/99.1MB，0 失败；长句较 v0.9.233 的 334ms 级降约 92.8%。
+
 ## v0.9.233（2026-12-02）
 
 - 三次 usability-bench：单字 P95 3.55/3.58/3.61ms，长句 P95 333.44/334.02/341.38ms，

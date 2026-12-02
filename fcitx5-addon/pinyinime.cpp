@@ -1,3 +1,5 @@
+#include <fcntl.h>
+#include <unistd.h>
 /*
  * pinyin-ime — Fcitx5 addon 实现。
  * 说明见 pinyinime.h。
@@ -22,6 +24,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <string>
 #include <thread>
 #include <vector>
@@ -123,6 +126,14 @@ constexpr float kShadowTwoCharWordBonus = 0.5f;
 // 试过把预热提前到 10 字母：多算 10~29 的键，baike20 P50 554.4ms，
 // 比 30 字母的 493.5ms 更差，已撤回。
 constexpr size_t kShadowWarmFrom = 30;
+
+// v0.9.234：仅供回归测试降低 shadow 触发阈值；产品正常运行不设该环境变量。
+size_t shadowWarmFrom() {
+    const char *env = std::getenv("PINYINIME_SHADOW_MIN");
+    if (!env || !*env) return kShadowWarmFrom;
+    const int v = std::atoi(env);
+    return v >= 2 && v <= 80 ? static_cast<size_t>(v) : kShadowWarmFrom;
+}
 
 // v0.9.221 阶段剖析：仅 PINYINIME_PROFILE_SHADOW 环境变量开启时输出，
 // 用于区分 type/候选枚举/CharLM 打分/排序，正常输入零文件 I/O。
@@ -642,7 +653,10 @@ void PinyinIMEState::requestShadowBuild(const std::string &compact) {
         shadowRequestPending_ = true;
     }
     shadowRequestCv_.notify_one();
+    // v0.9.234：唤醒由 worker 发布后写 pipe 完成（见 postShadowRefresh），
+    // 不再依赖空闲时不唤醒的 addPostEvent 或不可靠的定时器链。
 }
+
 
 void PinyinIMEState::shadowWorkerLoop() {
     uint64_t workerGeneration = 0;
@@ -682,7 +696,7 @@ void PinyinIMEState::shadowWorkerLoop() {
         const auto workerStartAt = std::chrono::steady_clock::now();
 
         if (generation != shadowGeneration_.load()) continue;
-        if (compact.size() < kShadowWarmFrom || !engine_->charLM()) continue;
+        if (compact.size() < shadowWarmFrom() || !engine_->charLM()) continue;
         // 首次 shadow 解码器也在这里懒加载；主线程不再调用，避免 UI 线程
         // 为创建 shadow IME 承担词典/LM 加载成本。
         if (!engine_->ensureShadowIME()) continue;
@@ -789,7 +803,9 @@ static void usabilityProfileLog(const char *tag, double ms, size_t a, size_t b) 
     if (!path || !*path) return;
     std::lock_guard<std::mutex> lk(g_shadowProfileFileMutex);
     std::ofstream f(path, std::ios::app);
-    if (f) f << tag << '\t' << ms << '\t' << a << '\t' << b << '\n';
+    if (f)
+        f << tag << '\t' << std::setprecision(17) << ms << '\t' << a << '\t'
+          << b << '\n';
 }
 
 void PinyinIMEState::noteProfileKey() {
@@ -849,14 +865,14 @@ void PinyinIMEState::profileShadowUiLag() {
     }
 }
 
-void PinyinIMEState::syncShadowSnapshot() {
+bool PinyinIMEState::syncShadowSnapshot() {
     std::shared_ptr<const ShadowSnapshot> snap;
     {
         std::lock_guard<std::mutex> lk(shadowSnapshotMutex_);
         snap = shadowSnapshot_;
     }
-    if (!snap || snap->generation != shadowGeneration_.load()) return;
-    if (snap->key == shadowCandsKey_ && shadowActive_ == snap->active) return;
+    if (!snap || snap->generation != shadowGeneration_.load()) return false;
+    if (snap->key == shadowCandsKey_ && shadowActive_ == snap->active) return false;
     shadowCands_ = snap->candidates;
     shadowCandsKey_ = snap->key;
     shadowActive_ = snap->active && !shadowCands_.empty();
@@ -874,6 +890,7 @@ void PinyinIMEState::syncShadowSnapshot() {
     }
     // v0.9.232：主线程真正拿到新快照时记一次 request→可见延迟。
     profileShadowUiLag();
+    return true;
 }
 
 void PinyinIMEState::rebuildMainForLongFallback() {
@@ -921,7 +938,7 @@ void PinyinIMEState::rebuildMainForLongFallback() {
 bool PinyinIMEState::waitForShadowCurrent(size_t timeoutMs) {
     if (context_.empty()) return false;
     const std::string compact = activeCompact();
-    if (compact.size() < kShadowWarmFrom || !engine_->charLM()) return false;
+    if (compact.size() < shadowWarmFrom() || !engine_->charLM()) return false;
 
     const uint64_t generation = shadowGeneration_.load();
     bool matched = false;
@@ -1193,7 +1210,7 @@ void PinyinIMEState::updateUI() {
     if (shadowDirty_) {
         shadowDirty_ = false;
         std::string compact = activeCompact();
-        if (compact.size() >= kShadowWarmFrom && engine_->charLM()) {
+        if (compact.size() >= shadowWarmFrom() && engine_->charLM()) {
             if (!longMode_) {
                 // 第一次跨过阈值：主 context 已解码出当前前缀，从这里开始
                 // 冻结主 context，只把后续新增字母交给 shadow。
@@ -1523,6 +1540,13 @@ void PinyinIMEState::refreshUI() {
                                .count();
         if (std::getenv("PINYINIME_PROFILE_INPUT_LAG")) {
             usabilityProfileLog("long_ui", uiMs, shadowCands_.size(), 0);
+            // 回归断言用：刷新发生时的墙钟毫秒（epoch），便于验证"停手后无键刷新"。
+            const double wallMs =
+                std::chrono::duration<double, std::milli>(
+                    std::chrono::system_clock::now().time_since_epoch())
+                    .count();
+            usabilityProfileLog("long_ui_at", wallMs, shadowCands_.size(),
+                                shadowCandsKey_.size());
         }
         profileKeyLag(shadowCands_.size());
         // 长句的 UI 刷新可能由按键路径直接同步快照触发，不经过 postShadowRefresh；
@@ -1747,8 +1771,28 @@ void PinyinIMEState::undoLastCommit() {
 
 // ---------------- PinyinIMEEngine ----------------
 
+static void usabilityProfileLog(const char *tag, double ms, size_t a, size_t b);
+
 PinyinIMEEngine::PinyinIMEEngine(Instance *instance)
     : instance_(instance) {
+    // v0.9.234：pipe 唤醒源，必须在主线程（构造函数）建立。
+    if (pipe2(shadowWakeFds_, O_NONBLOCK | O_CLOEXEC) == 0) {
+        shadowWakeSource_ = instance_->eventLoop().addIOEvent(
+            shadowWakeFds_[0], IOEventFlag::In,
+            [this](EventSourceIO *, int, IOEventFlags) {
+                char buf[64];
+                while (read(shadowWakeFds_[0], buf, sizeof(buf)) > 0) {
+                }
+                auto *ic = instance_->mostRecentInputContext();
+                auto *st = ic ? ic->propertyFor(&factory_) : nullptr;
+                const bool applied = st && st->syncShadowSnapshot();
+                usabilityProfileLog("wake_io", 0, st ? 1 : 0, applied ? 1 : 0);
+                if (applied) st->refreshUI();
+                return true;  // 保留监听
+            });
+    } else {
+        FCITX_WARN() << "pinyinime: shadow wake pipe failed";
+    }
     // 关键顺序：必须先 reloadConfig()，再 registerProperty()。
     // registerProperty 会立即为「已存在」的 InputContext 调用 factory（见
     // pinyinime.h 中 factory_ 的 lambda），factory 内部调用 ensureDataLoaded()
@@ -1768,7 +1812,12 @@ PinyinIMEEngine::PinyinIMEEngine(Instance *instance)
                                                       &factory_);
 }
 
-PinyinIMEEngine::~PinyinIMEEngine() { saveUserData(); }
+PinyinIMEEngine::~PinyinIMEEngine() {
+    saveUserData();
+    shadowWakeSource_.reset();
+    if (shadowWakeFds_[0] >= 0) close(shadowWakeFds_[0]);
+    if (shadowWakeFds_[1] >= 0) close(shadowWakeFds_[1]);
+}
 
 bool PinyinIMEEngine::ensureDataLoaded() {
     if (ime_) {
@@ -1939,14 +1988,20 @@ void PinyinIMEEngine::postShadowRefresh() {
     // 工作线程只调用这个方法。真正碰 InputContext / InputPanel 的
     // syncShadowSnapshot()/refreshUI() 必须回到 fcitx 主循环执行。
     Instance *inst = instance_;
+    if (shadowWakeFds_[1] >= 0) {
+        const char one = 1;
+        ssize_t n = write(shadowWakeFds_[1], &one, 1);
+        (void)n;  // 非阻塞；EAGAIN 说明已有未读字节，足够唤醒
+    }
     keepShadowRefreshSource(inst->eventLoop().addPostEvent(
         [inst, this](EventSource *) {
-            if (auto *ic = inst->mostRecentInputContext()) {
-                if (auto *st = ic->propertyFor(&factory_)) {
-                    st->syncShadowSnapshot();
-                    st->refreshUI();
-                    st->profileShadowUiLag();
-                }
+            auto *ic = inst->mostRecentInputContext();
+            auto *st = ic ? ic->propertyFor(&factory_) : nullptr;
+            usabilityProfileLog("post_event", 0, ic ? 1 : 0, st ? 1 : 0);
+            if (st && st->syncShadowSnapshot()) {
+                // pipe 已经消费过时 sync 返回 false，这里不再重复渲染。
+                st->refreshUI();
+                st->profileShadowUiLag();
             }
             return false;  // one-shot
         }));
@@ -2335,7 +2390,7 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
                     state->longRaw_.pop_back();
                 }
                 const size_t compactLen = state->activeCompact().size();
-                if (compactLen < kShadowWarmFrom) {
+                if (compactLen < shadowWarmFrom()) {
                     // 跌回 30 以下：用 longRaw_ 一次性重建主 context，退出长态。
                     const std::string raw = state->longRaw_;
                     state->exitLongMode();

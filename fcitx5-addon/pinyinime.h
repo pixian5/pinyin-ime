@@ -234,7 +234,8 @@ public:
     // 误上屏撤回（Ctrl-Z）：通知应用删除刚上屏的文本、恢复拼音重新编辑。
     void undoLastCommit();
     // v0.9.219：把工作线程最新完成快照同步到 UI 可见字段。只在主线程调用。
-    void syncShadowSnapshot();
+    // v0.9.234：返回 true 表示本次真的换上了新快照（调用方据此决定是否重绘）。
+    bool syncShadowSnapshot();
     void profileShadowUiLag();
     // v0.9.232：日常可用性测量（只打点，不改算法）。按键→候选刷新、
     // 选词键→commitString 两段延迟；长句仍用 profileShadowUiLag 的 ui_lag。
@@ -353,6 +354,9 @@ private:
     std::unique_ptr<fcitx::EventSource> cloudRefreshSource_;
     std::mutex shadowSourceMutex_;
     std::unique_ptr<fcitx::EventSource> shadowRefreshSource_;
+    // v0.9.234：worker 发布快照后写 pipe 唤醒主循环（addPostEvent/定时器在空闲时都不可靠）。
+    int shadowWakeFds_[2] = {-1, -1};
+    std::unique_ptr<fcitx::EventSourceIO> shadowWakeSource_;
     std::mutex shadowImeMutex_;
     PinyinIMEConfig config_;
     std::unique_ptr<libime::PinyinIME> ime_;
