@@ -168,6 +168,62 @@ jobs:
       - name: Run addon phrase acceptance
         run: bash scripts/test_addon_phrases.sh
 
+
+  usability-bench:
+    # v0.9.232：日常输入可用性测量。阈值只记录、不设门禁；连续三次稳定后再议。
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install fcitx5 runtime and bench tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            dbus \
+            dbus-x11 \
+            fcitx5 \
+            fcitx5-frontend-gtk3 \
+            gir1.2-gtk-3.0 \
+            libime-bin \
+            libime-data \
+            libime-data-language-model \
+            python3-dbus \
+            python3-gi \
+            xdotool \
+            xvfb
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: pinyin-ime-${{ github.sha }}
+          path: dist
+
+      - name: Install deb
+        run: |
+          set -e
+          sudo dpkg -i dist/pinyin-ime_*_amd64.deb || {
+            sudo apt-get -f install -y
+            sudo dpkg -i dist/pinyin-ime_*_amd64.deb
+          }
+
+      - name: Run usability bench (500 single / 200 long / 200 mixed)
+        run: |
+          bash scripts/usability_bench.sh \
+            --single 500 --long 200 --mixed 200 --cold-starts 3 \
+            --out /tmp/usability232
+
+      - name: Upload usability summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: usability-${{ github.sha }}
+          path: |
+            /tmp/usability232/summary.json
+          if-no-files-found: warn
+
   addon-full-eval:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     needs: package
