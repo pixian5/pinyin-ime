@@ -1,5 +1,20 @@
 # pinyin-ime 发布说明
 
+## v0.9.235（2026-12-02）
+
+- 新增真实应用矩阵：`scripts/real_app_matrix.py` + `test_real_app_matrix.sh`，在 Xvfb/openbox/
+  fcitx5 下覆盖 GTK3（gedit）、GTK4（gtk4-demo）、Qt5（PyQt5 QTextEdit）、X11 原生（nedit），
+  逐项验证预编辑上屏、候选翻页、停手 50ms 刷新、光标偏差 ≤4px。
+- 实测：gedit / gtk4-demo / Qt5 **PASS**（光标 0px，停手 -0.46/2.66/7.79ms）；nedit 光标偏差
+  10px + 上屏断言失败，判 FAIL。Electron（VS Code）因 chroot 无 `/proc`、xterm/qterminal 因
+  无 `/dev/pts` 跳过，均写明原因不标 PASS。
+- 新增 `scripts/test_upgrade_install.sh`：0.9.233→0.9.234 升级安装，验证 `--version`、配置、
+  用户词库 60 条、`user.dict` SHA256、首选“你好”，**5/5 通过**。
+- 门禁：单测 721/721、快照 42/42、TSan 8/8、ASan+UBSan 721/721（宿主机）、
+  UBSan-only 721/721（chroot）、addon 9/9、安装矩阵 30/30、发布 14/0/1。
+- addon 增加 `PINYINIME_PROFILE_CLIENT` 环境变量门控诊断（`client_rect` / `client_preedit`），
+  默认零开销；不改排序/解码/debounce 核心算法。
+
 ## v0.9.234（2026-12-02）
 
 - 修复 shadow 快照发布后主线程不主动消费：`addPostEvent` 空闲不唤醒、1ms 定时器链不续期；

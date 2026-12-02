@@ -1522,6 +1522,17 @@ void PinyinIMEState::kickCloudQuery() {
 }
 
 void PinyinIMEState::refreshUI() {
+    if (std::getenv("PINYINIME_PROFILE_CLIENT")) {
+        // v0.9.235 应用矩阵诊断：客户端上报的光标矩形 + preedit 长度/当前页。
+        // 只在测试环境变量开启时写盘，产品默认零开销。
+        const auto r = inputContext_->cursorRect();
+        const size_t packed =
+            (static_cast<size_t>(static_cast<uint16_t>(r.width())) << 16) |
+            static_cast<uint16_t>(r.height());
+        usabilityProfileLog("client_rect", r.left(), r.top(), packed);
+        usabilityProfileLog("client_preedit", context_.preedit().size(),
+                            shadowCands_.size(), page_);
+    }
     // v0.9.219：工作线程完成事件也会走这里；先同步快照再算云候选/页数。
     syncShadowSnapshot();
     const size_t ps = pageSize();
