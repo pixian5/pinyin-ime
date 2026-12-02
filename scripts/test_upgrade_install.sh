@@ -1,10 +1,10 @@
 #!/bin/bash
-# v0.9.235 升级安装验证：0.9.233 -> 0.9.234
+# v0.9.236 升级安装验证：0.9.235 -> 0.9.236
 # 必须在 chroot/容器内以 root 运行（dpkg）。输出 JSON 供发布检查引用。
 set -u
 DIST=${1:-/src/dist}
-OLD="$DIST/pinyin-ime_0.9.233_amd64.deb"
-NEW="$DIST/pinyin-ime_0.9.234_amd64.deb"
+OLD="${OLD_PKG:-$DIST/pinyin-ime_0.9.235_amd64.deb}"
+NEW="${NEW_PKG:-$DIST/pinyin-ime_0.9.236_amd64.deb}"
 export HOME=/tmp/upg_home
 rm -rf "$HOME"; mkdir -p "$HOME/.config/fcitx5/conf" "$HOME/.local/share/pinyin-ime"
 CFG="$HOME/.config/fcitx5/conf/pinyinime.conf"
@@ -13,7 +13,7 @@ NBest=37
 PageSize=7
 UserDataDir=~/.local/share/pinyin-ime
 EOF
-dpkg -i "$OLD" >/tmp/upg_old.log 2>&1 || { echo '{"error":"install 0.9.233 failed"}'; exit 1; }
+dpkg -i "$OLD" >/tmp/upg_old.log 2>&1 || { echo '{"error":"install old failed"}'; exit 1; }
 V0=$(pinyin_ime_cli --version 2>/dev/null | tail -1)
 WORDS=/tmp/upg_words.tsv
 : > "$WORDS"
@@ -26,7 +26,7 @@ echo dummy | pinyin_ime_cli --quiet --learn-file "$WORDS" --user-data "$HOME/.lo
 BEFORE_DUMP=$(echo dummy | pinyin_ime_cli --dump-user --user-data "$HOME/.local/share/pinyin-ime" /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict 2>/dev/null | grep -c .)
 BEFORE_SHA=$(sha256sum "$HOME/.local/share/pinyin-ime/user.dict" 2>/dev/null | cut -d' ' -f1)
 BEFORE_CFG=$(sha256sum "$CFG" | cut -d' ' -f1)
-dpkg -i "$NEW" >/tmp/upg_new.log 2>&1 || { echo '{"error":"upgrade 0.9.234 failed"}'; exit 1; }
+dpkg -i "$NEW" >/tmp/upg_new.log 2>&1 || { echo '{"error":"upgrade new failed"}'; exit 1; }
 V1=$(pinyin_ime_cli --version 2>/dev/null | tail -1)
 AFTER_DUMP=$(echo dummy | pinyin_ime_cli --dump-user --user-data "$HOME/.local/share/pinyin-ime" /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict 2>/dev/null | grep -c .)
 AFTER_SHA=$(sha256sum "$HOME/.local/share/pinyin-ime/user.dict" 2>/dev/null | cut -d' ' -f1)
@@ -36,7 +36,7 @@ CHECKS=$(python3 - "$V0" "$V1" "$BEFORE_DUMP" "$AFTER_DUMP" "$BEFORE_SHA" "$AFTE
 import json,sys
 v0,v1,bd,ad,bs,as_,bc,ac,top=sys.argv[1:]
 checks={
- "version_0.9.234": v1.endswith("0.9.234"),
+ "version_0.9.236": v1.endswith("0.9.236"),
  "config_preserved": bc==ac,
  "user_dict_count_preserved": bd==ad and int(bd)>0,
  "user_dict_sha_preserved": bool(bs) and bs==as_,

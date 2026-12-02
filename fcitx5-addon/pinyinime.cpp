@@ -1486,6 +1486,28 @@ void PinyinIMEState::updateUI() {
     }
     inputContext_->updatePreedit();
     inputContext_->updateUserInterface(UserInterfaceComponent::InputPanel);
+    // v0.9.236：X11 原生客户端（实测 nedit）的 XIM caret 高度为 0，
+    // fcitx5 classicui 会固定下移 10px（xcbinputwindow.cpp:
+    // y + (h ? h : 10 * dpi/96)）。客户端在本轮按键结束后还会写回
+    // h=0，所以同步 setCursorRect 会被覆盖；投递一个 post event，在
+    // 当前按键事件处理完之后把零高度矩形规范化为 1px，让 classicui
+    // 收到最后一次 CursorRectChanged 重排。只改候选窗锚点。
+    if (inputContext_->cursorRect().height() <= 0) {
+        Instance *inst = engine_->instance();
+        cursorFixSource_ = inst->eventLoop().addPostEvent([inst](EventSource *) {
+            if (auto *ic = inst->mostRecentInputContext()) {
+                const auto r = ic->cursorRect();
+                if (r.height() <= 0 && r.width() >= 0) {
+                    // Rect 构造参数是 (x1, y1, x2, y2)，不是宽高。
+                    ic->setCursorRect(
+                        Rect(r.left(), r.top(),
+                             r.left() + std::max(1, r.width()), r.top() + 1),
+                        ic->scaleFactor());
+                }
+            }
+            return false;  // one-shot
+        });
+    }
 }
 
 void PinyinIMEState::kickCloudQuery() {
@@ -1607,6 +1629,12 @@ void PinyinIMEState::refreshUI() {
         page_ = maxPage_;
     }
     updateUI();
+    if (std::getenv("PINYINIME_PROFILE_INPUT_LAG")) {
+        // v0.9.236：所有 UI 刷新都记墙钟，供终端类客户端（无 longMode）测停手刷新。
+        const double wallMs = std::chrono::duration<double, std::milli>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        usabilityProfileLog("ui_at", wallMs, cands.size(), 0);
+    }
     profileKeyLag(cands.size());
 }
 

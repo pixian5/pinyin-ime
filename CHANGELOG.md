@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.236（2026-12-02）
+
+- 真实应用矩阵扩到 7 客户端：gedit、gtk4-demo、Qt5 QTextEdit 通过；qterminal、nedit、xterm、VS Code 未通过（原因见 docs）。
+- nedit 候选窗 10px 偏移修复到 1px：addon 在 `updateUI()` 后用 `addPostEvent` 规范化高度为 0 的 `cursorRect`，事件源由成员持有。
+- 矩阵脚本新增环境能力检查（`/proc`、`/dev/pts`、`/dev/tty`），缺能力先挂载、失败打印 SKIP 并以 2 退出。
+- 新增 proot 5.5 入口 `scripts/run_real_app_matrix_proot.sh`。
+- 升级安装 0.9.235→0.9.236 5/5；ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30。
+
 ## v0.9.235（2026-12-02）
 
 - 新增真实应用矩阵：`scripts/real_app_matrix.py` + `test_real_app_matrix.sh`，在 Xvfb/openbox/

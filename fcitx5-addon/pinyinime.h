@@ -250,6 +250,8 @@ public:
     void invalidateShadow();
 
 private:
+    // v0.9.236：X11 零高度 caret 的延后规范化（post event 必须持有）。
+    std::unique_ptr<fcitx::EventSource> cursorFixSource_;
     // v0.9.222：把 reset 的状态清理与 UI 刷新拆开；自测在无 InputContext
     // 的环境下只调用 resetState()，产品 reset() 行为保持不变。
     void resetState();

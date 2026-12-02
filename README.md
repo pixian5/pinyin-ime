@@ -1,12 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.235`（2026-12-02）
+当前源码版本：`0.9.236`（2026-12-02）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
 
+- **v0.9.236 真实应用矩阵扩到 7 客户端（3/7 通过）**：gedit（GTK3）、gtk4-demo（GTK4）、Qt5 QTextEdit 三项 PASS，预编辑、翻页、上屏、停手刷新 -7.56/-3.48/-7.04ms、光标 0px。nedit 的候选窗 10px 偏移已修到 **1px**（PASS 光标项），但空格提交后文件为空，仍 FAIL；qterminal 在 Xvfb/proot 下只创建 1x1/3x3 未映射窗口；xterm 长句后候选窗不刷新；VS Code 能上屏但不报 preedit/cursor。四项均写清原因，未标 PASS。升级安装 0.9.235→0.9.236 **5/5**（配置、60 条用户词库、SHA256、首选“你好”不变）。门禁 ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30。详见 **[真实应用矩阵](docs/20261202-2140-v0.9.236-真实应用矩阵扩展-豆包.md)**、**[当前开发进度](docs/20261202-2140-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-2140-下一步待实现-豆包.md)**。
 - **v0.9.235 真实应用矩阵（3/4 已装客户端通过）**：在 Xvfb + openbox + fcitx5 下跑 GTK3（gedit）、GTK4（gtk4-demo textview）、Qt5（PyQt5 QTextEdit）、X11 原生（nedit）四类真实客户端。**gedit / gtk4-demo / Qt5 全部 PASS**：预编辑上屏、`Page_Down` 翻页、停手刷新 -0.46/2.66/7.79ms、光标偏差均 0px。nedit 预编辑/翻页/停手通过，但候选窗比光标低 **10px**、上屏断言未取到，判 FAIL。Electron（VS Code）因 chroot 无 `/proc` 在 renderer `thread_helpers` 崩溃；xterm/qterminal 因无 `/dev/pts` 报 `get_pty: not enough ptys`；均按 SKIP 写清原因，不标 PASS。升级安装 0.9.233→0.9.234：`--version`、配置、用户词库 60 条、`user.dict` SHA256、首选“你好” **5/5 通过**。门禁 721/721、快照 42/42、TSan 8/8、ASan+UBSan 721/721（宿主机；chroot 无 `/proc` 时降级 UBSan-only 721/721）、addon 9/9、安装矩阵 30/30。详见 **[真实应用矩阵](docs/20261202-1921-v0.9.235-真实应用矩阵-豆包.md)**、**[当前开发进度](docs/20261202-1921-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-1921-下一步待实现-豆包.md)**。
 - **v0.9.234 shadow 发布后主动唤醒主循环（长句 P95 334ms→24ms）**：根因不是解码，是 worker 发布快照后 `addPostEvent` 在用户停手时不唤醒事件循环。两版 1ms 定时器轮询均失败（旧链指针非空不重挂、`TimeCallback` 返回值语义不符），改为 **pipe + `EventLoop::addIOEvent`**：worker 发布后写 1 字节，主线程 IO 回调 `syncShadowSnapshot()` 成功才 `refreshUI()`，6ms debounce 与单快照不逐键渲染保持不变。新增回归 `usability_bench.sh --idle-check`：10 字母停手 50ms 不按键，`long_ui_at` 必须 ≤50ms 且候选数>0，本机中位 **31.75ms**（三次 26.31–39.03ms）。三轮 500/200/200：**单字 P95 3.57–3.64ms、长句 P95 23.58–25.09ms、RSS 99.1–99.4MB**，0 失败；门禁 721/721、快照 42/42、TSan 8/8、ASan+UBSan 721/721、addon 9/9、安装矩阵 30/30、发布 14/0/1。详见 **[主动消费修复](docs/20261202-1655-v0.9.234-shadow发布主动消费修复-豆包.md)**、**[当前开发进度](docs/20261202-1655-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-1655-下一步待实现-豆包.md)**。
 
@@ -14,6 +15,7 @@
 
 - **v0.9.233 可用性三次复测 + 长句耗时分解（不改算法）**：同一 VM 连跑三次 500/200/200，**单字 P95 3.55–3.61ms（极差 0.06）、长句 P95 333.44–341.38ms（极差 7.94）、RSS 99.2MB**，三场景 0 失败。warn 门禁落地：单字 P95 ≤5ms、长句 P95 ≤400ms、RSS ≤120MB，超限只打 `::warning::` 不阻断，读不到 RSS 记 unknown。长句 247ms 分解：worker 解码+候选 10ms（4.0%）、**发布→主线程消费等待 230.96ms（93.5%）**、addon UI 更新 0.007ms——瓶颈是“停手后候选窗要等下一次按键才刷新”，不是解码。GitHub token 的 30 秒操作单已单独成文，等用户换 token。详见 **[三次复测与耗时分解](docs/20261202-1610-v0.9.233-可用性三次复测与长句耗时分解-豆包.md)**、**[当前开发进度](docs/20261202-1610-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-1610-下一步待实现-豆包.md)**、**[GitHub workflow token 30 秒操作单](docs/20261202-1532-GitHub-workflow-token-30秒操作单-豆包.md)**。
 
+**v0.9.236 发布产物**：deb https://aka.doubaocdn.com/s/39jtjXrPUt · rpm https://aka.doubaocdn.com/s/vsVOykG3Db · runtime https://aka.doubaocdn.com/s/ikRJR5m4hT · SHA256SUMS https://aka.doubaocdn.com/s/D6tbZaporL
 **v0.9.235 发布产物**：deb https://aka.doubaocdn.com/s/xN6Oljkujt · rpm https://aka.doubaocdn.com/s/2gNnqMQPPV · runtime https://aka.doubaocdn.com/s/TEVMIO5qJm · SHA256SUMS https://aka.doubaocdn.com/s/hqt4QzlTpU
 
 **v0.9.234 发布产物**：deb https://aka.doubaocdn.com/s/cdYMuuOJe5 · rpm https://aka.doubaocdn.com/s/C8YOHk2HG2 · runtime https://aka.doubaocdn.com/s/3lVGuG13f2 · SHA256SUMS https://aka.doubaocdn.com/s/AoUh5tQLzJ
