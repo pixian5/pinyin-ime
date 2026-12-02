@@ -33,28 +33,102 @@ if ! command -v script >/dev/null 2>&1; then
     exit 2
 fi
 
-# qterminal 首启会扫描整套 hicolor 图标；先以 root 生成缓存，proot 内的
-# user 只读也能直接复用。没有 sudo 时保留已有缓存，矩阵仍会跑，但会记录。
+# qterminal 首启会扫描整套 hicolor 图标。缓存有三种生成路径：
+#   ICON_CACHE_MODE=auto（默认）：已有缓存直接复用；否则 root/sudo 生成；
+#                                 都不能写时复制主题到 /tmp 并用 proot 绑定。
+#   sudo：强制走 root/sudo 生成（用于“有 sudo”对照）。
+#   portable：完全不调用 sudo，复制主题到用户可写的 /tmp 再生成缓存并绑定。
+#   off：不改图标缓存。
+# 复制主题只影响测试进程的图标查找，不改安装包、不改输入法。
+ICON_CACHE_MODE=${ICON_CACHE_MODE:-auto}
 ICON_THEME="$ROOT/usr/share/icons/hicolor"
-if [ -d "$ICON_THEME" ]; then
-    if gtk-update-icon-cache -f -t "$ICON_THEME" >/tmp/matrix_icon_cache.log 2>&1; then
-        echo "icon-cache: regenerated ($(stat -c%s "$ICON_THEME/icon-theme.cache" 2>/dev/null || echo 0) bytes)"
-    elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-        if sudo chroot "$ROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor >>/tmp/matrix_icon_cache.log 2>&1; then
-            echo "icon-cache: regenerated via sudo chroot"
-        else
-            echo "icon-cache: WARN 生成失败，保留已有缓存" >&2
-        fi
-    elif [ -f "$ICON_THEME/icon-theme.cache" ]; then
-        echo "icon-cache: 使用已有缓存（无写权限/无 sudo）"
-    else
-        echo "icon-cache: WARN 缺缓存且不可写，qterminal 首启可能约 25-30s" >&2
+PORTABLE_THEME="${TMPDIR:-/tmp}/pinyin-ime-icon-theme/hicolor"
+EXTRA_BINDS=""
+
+make_portable_icon_cache() {
+    local src="$1"
+    rm -rf "$(dirname "$PORTABLE_THEME")"
+    mkdir -p "$(dirname "$PORTABLE_THEME")" || return 1
+    cp -a "$src" "$PORTABLE_THEME" || return 1
+    gtk-update-icon-cache -f -t "$PORTABLE_THEME" >/tmp/matrix_icon_cache_portable.log 2>&1
+}
+
+prepare_icon_cache() {
+    [ -d "$ICON_THEME" ] || return 0
+    if ! command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        echo "icon-cache: WARN 缺 gtk-update-icon-cache，无法生成" >&2
+        return 1
     fi
-fi
+    case "$ICON_CACHE_MODE" in
+        off)
+            echo "icon-cache: disabled"; return 0 ;;
+        portable)
+            if make_portable_icon_cache "$ICON_THEME"; then
+                EXTRA_BINDS="-b $PORTABLE_THEME:/usr/share/icons/hicolor"
+                echo "icon-cache: portable（无 sudo，用户可写主题：$PORTABLE_THEME）"
+                return 0
+            fi
+            echo "icon-cache: WARN portable 复制/生成失败" >&2
+            return 1 ;;
+        sudo)
+            if gtk-update-icon-cache -f -t "$ICON_THEME" >/tmp/matrix_icon_cache.log 2>&1; then
+                echo "icon-cache: regenerated (direct, $(stat -c%s "$ICON_THEME/icon-theme.cache" 2>/dev/null || echo 0) bytes)"
+                return 0
+            fi
+            if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null \
+               && sudo chroot "$ROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor >>/tmp/matrix_icon_cache.log 2>&1; then
+                echo "icon-cache: regenerated via sudo chroot"
+                return 0
+            fi
+            echo "icon-cache: WARN sudo 路径不可用，保留已有缓存" >&2
+            return 1 ;;
+        auto)
+            # 0.9.239：仅“文件存在且非空”不足以证明缓存有效；GTK 仍可能
+            # 重新扫描 25-40s。auto 每次优先刷新，失败再走 sudo/portable。
+            if gtk-update-icon-cache -f -t "$ICON_THEME" >/tmp/matrix_icon_cache.log 2>&1; then
+                echo "icon-cache: regenerated (direct)"
+                return 0
+            fi
+            if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null \
+               && sudo chroot "$ROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor >>/tmp/matrix_icon_cache.log 2>&1; then
+                echo "icon-cache: regenerated via sudo chroot"
+                return 0
+            fi
+            if make_portable_icon_cache "$ICON_THEME"; then
+                EXTRA_BINDS="-b $PORTABLE_THEME:/usr/share/icons/hicolor"
+                echo "icon-cache: portable fallback（无 sudo，用户可写主题：$PORTABLE_THEME）"
+                return 0
+            fi
+            echo "icon-cache: WARN 缺缓存且三条路径都失败，qterminal 首启可能约 25-30s" >&2
+            return 1 ;;
+        *)
+            echo "icon-cache: WARN 未知 ICON_CACHE_MODE=$ICON_CACHE_MODE，按 auto 处理" >&2
+            ICON_CACHE_MODE=auto; prepare_icon_cache ;;
+    esac
+}
+
+prepare_icon_cache || true
+
+# 同理，fontconfig 首次扫描也会让 qterminal 慢 30s 左右。优先用 chroot 内
+# root 的系统缓存；没有 sudo 时由 proot 里的用户 fc-cache 写 ~/.cache。
+prepare_font_cache() {
+    command -v fc-cache >/dev/null 2>&1 || return 0
+    if [ "$ICON_CACHE_MODE" = "portable" ]; then
+        echo "font-cache: portable 模式不调用 sudo，由 proot 内用户缓存"
+        return 0
+    fi
+    if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null \
+       && sudo chroot "$ROOT" fc-cache >/tmp/matrix_fc_cache.log 2>&1; then
+        echo "font-cache: regenerated via sudo chroot"
+    else
+        echo "font-cache: 无 sudo，交给 proot 内用户缓存（test_real_app_matrix.sh）"
+    fi
+}
+prepare_font_cache || true
 
 CMD="$PROOT_BIN -r $ROOT \
  -b /proc:/proc -b /dev/pts:/dev/pts -b /dev/ptmx:/dev/ptmx -b /dev/tty:/dev/tty \
- -b /dev/shm:/dev/shm -b /tmp:/tmp -w /src \
+ -b /dev/shm:/dev/shm -b /tmp:/tmp $EXTRA_BINDS -w /src \
  /bin/bash /src/scripts/test_real_app_matrix.sh"
 
 exec script -qec "$CMD" /dev/null

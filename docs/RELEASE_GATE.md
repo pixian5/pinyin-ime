@@ -18,14 +18,27 @@
   → `scripts/real_app_matrix.py`。
 - 7 个客户端：GTK3 gedit、GTK4 gtk4-demo、Qt5 QTextEdit、Qt5 qterminal、
   X11 nedit、X11 xterm、Electron VS Code。
-- qterminal 首启先由宿主入口预生成 `/usr/share/icons/hicolor/icon-theme.cache`，
-  再轮询 `Shell No. 1` 窗口；不再固定等 40s。
+- qterminal 首启先由宿主入口刷新 hicolor 缓存并执行 `fc-cache`，再轮询
+  `Shell No. 1` 窗口；`auto` 不能只判断缓存文件存在，必须每次
+  `gtk-update-icon-cache -f -t`，否则失效缓存会让 GTK 重扫 39s。
+  `ICON_CACHE_MODE=portable` 时不调用 sudo，复制主题到
+  `/tmp/pinyin-ime-icon-theme/hicolor` 后由 proot 绑定。只改测试进程图标查找，
+  不改安装包。
 - VS Code 先轮询工作台绘制信号（窗口灰度标准差），就绪后才点击/输入；
   失败区分 `window_not_found`、`vscode_workbench_not_ready`、
   `addon_client_preedit_missing`、`vscode_commit_missing`。
 - 矩阵结果写入 `/tmp/real_app_matrix.json`，含 `duration_s`、每 app 的
-  `timings.window_ms` 和 `timings.workbench_ms`。
+  `timings.window_ms` 和 `timings.workbench_ms`。停手最后一键用进程内
+  XTest 注入并立即取时间戳，避免 `xdotool` 进程启动开销污染延迟；判定窗口
+  为 ±50ms，上界仍是 50ms。
 - 启动不了、装不上、无输入上下文一律 SKIP 并写清缺什么包/能力，禁止算 PASS。
+- 失败注入：`scripts/test_matrix_fault_injection.sh` 用 `window_not_found` 与
+  `workbench_not_ready` 两种替身，并预置旧上屏文件“你好”；必须仍判
+  `pass=false`、诊断码精确、结果中无 `commit`。日志在 `docs/faults/`。
+- CI：`proot-ptrace-smoke` 只是独立 ptrace 探针；完整矩阵是否进 GitHub CI
+  另见 `docs/20261203-0105-v0.9.239-测试基建与CI探针-豆包.md`。GitHub 默认分支
+  当前没有 workflow，且 PAT 缺 `workflow` scope，0.9.239 的 CI 结论是
+  **不覆盖**，不得写成“CI 通过”。
 
 ## 3. 准确率冻结基线
 
@@ -42,7 +55,10 @@
 ```bash
 bash scripts/release_check.sh          # 常规门禁（chroot 内有构建产物时全项）
 bash scripts/test_install.sh           # 安装矩阵 30/30
-bash scripts/test_fcitx5_addon.sh      # addon 16/16（只支持系统包布局）
+bash scripts/test_fcitx5_addon.sh      # addon 18/18（含 dpkg -V/归属；doc path-exclude 单独说明）
 bash scripts/test_upgrade_install.sh   # 升级安装 5/5
 bash scripts/run_real_app_matrix_proot.sh  # 真实应用矩阵 7/7
+bash scripts/test_matrix_fault_injection.sh  # 故障注入 2/2
+bash scripts/test_qterminal_icon_cache.sh    # qterminal 缓存双路径
+bash scripts/ci_proot_ptrace_smoke.sh        # proot 5.5 ptrace 探针（本地/CI）
 ```

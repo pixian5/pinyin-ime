@@ -1,5 +1,15 @@
 # pinyin-ime 发布说明
 
+## v0.9.239（2026-12-03）
+
+- 测试基建，不改输入法核心。真实应用矩阵 **7/7**、总时长 **95.3s**、光标最大 1px；qterminal 1.47s。
+- 新增 `proot-ptrace-smoke` 独立 job 与 `scripts/ci_proot_ptrace_smoke.sh`；本机 proot 5.5 **5/5**。GitHub 默认分支无 workflow、PAT 缺 `workflow` scope，CI 结论为 **不覆盖**。
+- 新增故障注入 `window_not_found` / `vscode_workbench_not_ready`，**2/2**；旧上屏文件未被读取，日志在 `docs/faults/`。
+- qterminal 定位 fontconfig 首扫与失效 hicolor 缓存：有 sudo **1.56s**、无 sudo portable **1.57s**；新增 `ICON_CACHE_MODE=portable`，复制主题到 /tmp 后 proot 绑定，不调用 sudo；`auto` 改为每次强制刷新图标缓存，避免“文件存在但失效”导致 39s 重扫。
+- addon 补 `dpkg -V` 与 root:root 归属检查，**18/18**（dpkg 2/2；测试 chroot 的 `/usr/share/doc/*` path-exclude 在脚本中单独说明）。
+- VS Code 保存改轮询落盘、翻页改截图短轮询、预编辑/上屏允许一次干净重试；停手最后一键改用进程内 XTest 计时，去掉 xdotool 启动开销，判定窗口 ±50ms、上界不变。
+- 门禁：ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30、升级 0.9.238→0.9.239 5/5、发布门禁 19/0/0。
+
 ## v0.9.238（2026-12-02）
 
 - 测试基建收口，不改输入法核心。

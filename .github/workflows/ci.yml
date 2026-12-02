@@ -54,6 +54,18 @@ jobs:
       - name: Build, test and evaluate
         run: bash scripts/ci_build.sh
 
+  proot-ptrace-smoke:
+    # v0.9.239：独立 job 只验证 proot 5.5 在 GitHub runner 的 ptrace 稳定性；
+    # 完整真实应用矩阵仍需 chroot + Xvfb + 7 个客户端，是否进 CI 见 RELEASE_GATE。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run proot 5.5 ptrace smoke
+        run: bash scripts/ci_proot_ptrace_smoke.sh
+
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

@@ -1,13 +1,13 @@
 #!/bin/bash
-# fcitx5 addon 实机验收脚本（v0.9.238）
+# fcitx5 addon 实机验收脚本（v0.9.239）
 #
-# 只支持系统包安装布局（deb/rpm/runtime 装到 /usr）：
+# 只支持系统包安装布局（deb/rpm/runtime 装到 /usr），共 18 项：
 #   /usr/lib/<triplet>/fcitx5/libpinyinime.so
 #   /usr/share/fcitx5/addon/pinyinime.conf
 #   /usr/lib/<triplet>/libime/zh_CN.lm
 #   /usr/share/libime/sc.dict
 #
-# v0.9.238 起删除 native-build 分支：旧的 $NB/opt 布局不再维护，
+# v0.9.239 起删除 native-build 分支：旧的 $NB/opt 布局不再维护，
 # 避免“脚本通过但实际没测系统包”的误导。设置 NB 也不会改变探测路径。
 #
 # 环境能力（Xvfb / DBus）缺失时脚本自己起 xvfb-run / dbus-run-session；
@@ -35,7 +35,7 @@ first_file() {
 }
 
 if [ -n "${NB:-}" ]; then
-    echo "NOTE: 忽略 NB=$NB；本脚本只验收系统包安装布局（v0.9.238 起删除 native-build 分支）" >&2
+    echo "NOTE: 忽略 NB=$NB；本脚本只验收系统包安装布局（v0.9.239 起删除 native-build 分支）" >&2
 fi
 
 ADDON_SO=$(first_file /usr/lib/*/fcitx5/libpinyinime.so \
@@ -106,8 +106,38 @@ test -r "$LM" && test -r "$DICT"; check $? "libime 数据可读"
 echo "[8] 检查 addon 安装位置"
 test -f "$ADDON_SO"; check $? "addon 已安装"
 
-# 9. 启动 fcitx5 并等待 addon 加载
-echo "[9] 启动 fcitx5 server"
+# 9. 安装包完整性与文件归属（v0.9.239）
+echo "[9] 检查 dpkg 完整性与归属"
+DPKG_V_LOG=/tmp/fcitx5_addon_dpkgV.log
+PKG=$(dpkg-query -S "$ADDON_SO" 2>/dev/null | head -1 | cut -d: -f1)
+DPKG_V_BAD=""
+if [ -n "$PKG" ]; then
+    dpkg -V "$PKG" >"$DPKG_V_LOG" 2>&1 || true
+    # 测试 chroot 常配 path-exclude=/usr/share/doc/*；这类“文档未解包”是
+    # 安装策略，不是包内容差异。其余任何 missing/checksum 都算失败。
+    DPKG_V_BAD=$(grep -vE '^missing[[:space:]]+/usr/share/doc/' "$DPKG_V_LOG" || true)
+fi
+if [ -n "$PKG" ] && [ -z "$DPKG_V_BAD" ]; then
+    check 0 "dpkg -V $PKG 无差异（忽略 /usr/share/doc path-exclude）"
+else
+    echo "  包: ${PKG:-<未找到>}；dpkg -V 输出: $(tail -3 "$DPKG_V_LOG" 2>/dev/null | tr '\n' ' ')"
+    check 1 "dpkg -V $PKG 无差异（忽略 /usr/share/doc path-exclude）"
+fi
+OWN_BAD=""
+for f in "$ADDON_SO" "$CONF" "$LM" "$DICT"; do
+    if [ "$(stat -c '%u:%g' "$f" 2>/dev/null)" != "0:0" ] || [ -L "$f" ]; then
+        OWN_BAD="$OWN_BAD $f"
+    fi
+done
+if [ -z "$OWN_BAD" ]; then
+    check 0 "四个安装文件均为 root:root 且非符号链接"
+else
+    echo "  归属异常:$OWN_BAD"
+    check 1 "四个安装文件均为 root:root 且非符号链接"
+fi
+
+# 10. 启动 fcitx5 并等待 addon 加载
+echo "[10] 启动 fcitx5 server"
 RUNTIME=$(mktemp -d /tmp/fcitx-addon-XXXXXX)
 chmod 700 "$RUNTIME"
 export XDG_RUNTIME_DIR="$RUNTIME"
@@ -138,28 +168,28 @@ for _ in $(seq 1 60); do
 done
 sleep 0.5
 
-# 10. 验证 addon 被加载
-echo "[10] 验证 pinyinime addon 加载"
+# 11. 验证 addon 被加载
+echo "[11] 验证 pinyinime addon 加载"
 grep -q "Loaded addon pinyinime" "$LOG" 2>/dev/null; check $? "fcitx5 日志含 'Loaded addon pinyinime'"
 
-# 11. 验证 LM 和 dict 加载
-echo "[11] 验证语言模型和字典加载"
+# 12. 验证 LM 和 dict 加载
+echo "[12] 验证语言模型和字典加载"
 grep -q "pinyinime: loaded lm=" "$LOG" 2>/dev/null; check $? "fcitx5 日志含 LM 加载成功"
 
-# 12. 验证输入法注册
-echo "[12] 验证输入法注册"
+# 13. 验证输入法注册
+echo "[13] 验证输入法注册"
 grep -q "Found 1 input method(s) in addon pinyinime" "$LOG" 2>/dev/null; check $? "fcitx5 注册了 pinyinime 输入法"
 
-# 13. 验证无致命错误
-echo "[13] 验证无致命错误"
+# 14. 验证无致命错误
+echo "[14] 验证无致命错误"
 if grep -qi "FATAL\|SEGFAULT\|core dump" "$LOG" 2>/dev/null; then
     echo "  ✗ 发现致命错误"; FAIL=$((FAIL+1))
 else
     echo "  ✓ 无致命错误"; PASS=$((PASS+1))
 fi
 
-# 14. 验证 DBus 服务注册
-echo "[14] 验证 DBus 服务注册"
+# 15. 验证 DBus 服务注册
+echo "[15] 验证 DBus 服务注册"
 if busctl --user --no-pager list 2>/dev/null | grep -q "org.fcitx.Fcitx5"; then
     echo "  ✓ fcitx5 DBus 服务名已注册"; PASS=$((PASS+1))
 else
