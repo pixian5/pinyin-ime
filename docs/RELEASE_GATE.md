@@ -1,0 +1,48 @@
+# 发布门禁说明（RELEASE_GATE）
+
+本文件是 `scripts/release_check.sh` 的固定文档清单。门禁会检查本文件存在，
+并确认以下三条特殊说明没有被删掉；任何一条缺失都会阻断发布。
+
+## 1. nedit XIM shim 边界
+
+- 文件：`scripts/nedit_xim_shim.c`，仅测试矩阵使用，不进入 deb/rpm/runtime 安装包。
+- 作用：NEdit 5.7 的 `lastActionHook` 会对 `self_insert` 先调
+  `actionToString()`，提前消费 `XmImMbLookupString` 的 XIM commit；shim 只跳过
+  启动时注册的第一个 `XtActionAddHook`，让 commit 留给 `selfInsertAP()`。
+- 被测对象仍是发行版 stock nedit 二进制；没有改 NEdit 二进制、没有改输入法核心。
+- 真实应用通过数必须按“stock nedit + 外部 shim”口径记录，不得写成“XIM 协议已修”。
+
+## 2. 真实应用矩阵
+
+- 入口：`scripts/run_real_app_matrix_proot.sh` → `scripts/test_real_app_matrix.sh`
+  → `scripts/real_app_matrix.py`。
+- 7 个客户端：GTK3 gedit、GTK4 gtk4-demo、Qt5 QTextEdit、Qt5 qterminal、
+  X11 nedit、X11 xterm、Electron VS Code。
+- qterminal 首启先由宿主入口预生成 `/usr/share/icons/hicolor/icon-theme.cache`，
+  再轮询 `Shell No. 1` 窗口；不再固定等 40s。
+- VS Code 先轮询工作台绘制信号（窗口灰度标准差），就绪后才点击/输入；
+  失败区分 `window_not_found`、`vscode_workbench_not_ready`、
+  `addon_client_preedit_missing`、`vscode_commit_missing`。
+- 矩阵结果写入 `/tmp/real_app_matrix.json`，含 `duration_s`、每 app 的
+  `timings.window_ms` 和 `timings.workbench_ms`。
+- 启动不了、装不上、无输入上下文一律 SKIP 并写清缺什么包/能力，禁止算 PASS。
+
+## 3. 准确率冻结基线
+
+- `bench/baseline.json` 的冻结基线是 **v0.9.198**（clean_corpus exact+5gram
+  近似去重、alpha=0.25）；后续版本没有整体前移基线，是因为准确率主线尚未出现
+  超过噪声的净提升。
+- `release_check.sh` 读取 `_冻结基线版本`；只要 `version` 与它一致，且本文件
+  仍有“冻结基线”说明，就记为通过，不再产生“基线未随版本前移”的提醒。
+- 若未来真的前移基线，必须同时更新 `version`、`_冻结基线版本` 和本文件，
+  并附评测报告；只改其中一处会被门禁阻断。
+
+## 4. 发版命令
+
+```bash
+bash scripts/release_check.sh          # 常规门禁（chroot 内有构建产物时全项）
+bash scripts/test_install.sh           # 安装矩阵 30/30
+bash scripts/test_fcitx5_addon.sh      # addon 16/16（只支持系统包布局）
+bash scripts/test_upgrade_install.sh   # 升级安装 5/5
+bash scripts/run_real_app_matrix_proot.sh  # 真实应用矩阵 7/7
+```

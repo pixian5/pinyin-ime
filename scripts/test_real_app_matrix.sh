@@ -1,5 +1,5 @@
 #!/bin/bash
-# v0.9.237 真实应用矩阵入口。会话（Xvfb/openbox/fcitx5）由 Python 启动，
+# v0.9.238 真实应用矩阵入口。会话（Xvfb/openbox/fcitx5）由 Python 启动，
 # 本脚本只负责注入 dbus 会话和测试环境。
 set -u
 export HOME=${RAM_HOME:-/tmp/ram_home}

@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.238（2026-12-02）
+
+- 测试基建收口，不改输入法核心。
+- qterminal：宿主预生成 `/usr/share/icons/hicolor/icon-theme.cache`，Python 动态等 `Shell No. 1`；起窗实测 **30.39s → 1.36s**，删除固定 `sleep 5`。
+- VS Code：轮询窗口灰度标准差判断工作台绘制，窗口 4.47s + 工作台 4.56s；不再固定 45+12s。失败区分 `window_not_found`、`vscode_workbench_not_ready`、`addon_client_preedit_missing`、`vscode_commit_missing`。
+- `scripts/test_fcitx5_addon.sh` 删除 native-build 分支，只验收系统包布局；检查项仍 **16/16**。
+- `docs/RELEASE_GATE.md` 固定门禁清单（nedit shim 边界、真实应用矩阵口径、冻结基线）；`bench/baseline.json` 增加 `_冻结基线版本=0.9.198`；`release_check.sh` 提醒项目标 **0**。
+- 真实应用矩阵 **7/7**、总时长 **82.5s**；门禁 ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30、升级 0.9.237→0.9.238 5/5。
+
 ## v0.9.237（2026-12-02）
 
 - 真实应用矩阵 **7/7**：gedit、gtk4-demo、Qt5 QTextEdit、qterminal、nedit、xterm、VS Code；光标偏差最大 **1px**（nedit），其余 0px。

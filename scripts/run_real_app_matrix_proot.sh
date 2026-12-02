@@ -1,5 +1,5 @@
 #!/bin/bash
-# v0.9.237 真实应用矩阵：宿主机入口。
+# v0.9.238 真实应用矩阵：宿主机入口。
 #
 # chroot 内没有 /proc、/dev/pts、/dev/tty，xterm/qterminal/VS Code 无法运行。
 # 这里用 proot 5.5 把宿主机的这三项绑进 chroot，再用 script(1) 给进程一个
@@ -31,6 +31,25 @@ fi
 if ! command -v script >/dev/null 2>&1; then
     echo "SKIP: 缺 script(1)（util-linux），无法给 xterm 提供控制终端" >&2
     exit 2
+fi
+
+# qterminal 首启会扫描整套 hicolor 图标；先以 root 生成缓存，proot 内的
+# user 只读也能直接复用。没有 sudo 时保留已有缓存，矩阵仍会跑，但会记录。
+ICON_THEME="$ROOT/usr/share/icons/hicolor"
+if [ -d "$ICON_THEME" ]; then
+    if gtk-update-icon-cache -f -t "$ICON_THEME" >/tmp/matrix_icon_cache.log 2>&1; then
+        echo "icon-cache: regenerated ($(stat -c%s "$ICON_THEME/icon-theme.cache" 2>/dev/null || echo 0) bytes)"
+    elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        if sudo chroot "$ROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor >>/tmp/matrix_icon_cache.log 2>&1; then
+            echo "icon-cache: regenerated via sudo chroot"
+        else
+            echo "icon-cache: WARN 生成失败，保留已有缓存" >&2
+        fi
+    elif [ -f "$ICON_THEME/icon-theme.cache" ]; then
+        echo "icon-cache: 使用已有缓存（无写权限/无 sudo）"
+    else
+        echo "icon-cache: WARN 缺缓存且不可写，qterminal 首启可能约 25-30s" >&2
+    fi
 fi
 
 CMD="$PROOT_BIN -r $ROOT \
