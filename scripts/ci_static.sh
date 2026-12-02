@@ -23,6 +23,11 @@ for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
     check "bash -n $f" bash -n "$f"
 done
 
+if [ "${GITHUB_HEAD_REF:-}" = "test/proot-ptrace-239" ]; then
+    echo "=== 临时 PR：proot 5.5 ptrace 探针 ==="
+    bash scripts/ci_proot_ptrace_smoke.sh
+fi
+
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"
 check "VERSION 非空" test -n "$version"
