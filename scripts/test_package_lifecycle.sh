@@ -1,7 +1,7 @@
 #!/bin/bash
-# v0.9.241 包生命周期验收：deb 与 rpm 各 4 阶段。
-#   deb: 安装 0.9.240 → 升级 0.9.241 → 降级 0.9.240 → purge
-#   rpm: 安装 0.9.240 → 升级 0.9.241 → 降级 0.9.240 → erase
+# v0.9.243 包生命周期验收：deb 与 rpm 各 4 阶段。
+#   deb: 安装 0.9.242 → 升级 0.9.243 → 降级 0.9.242 → purge
+#   rpm: 安装 0.9.242 → 升级 0.9.243 → 降级 0.9.242 → erase
 #
 # 每阶段检查：CLI 版本、addon .so 可加载无缺失、addon/conf/inputmethod/
 # 字符模型/README 完整、系统配置模板校验和不变、/etc 用户配置不被覆盖。
@@ -13,7 +13,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-OLD="${OLD:-0.9.240}"
+OLD="${OLD:-0.9.242}"
 NEW="${NEW:-$(cat VERSION)}"
 DIST="${DIST:-/src/dist}"
 ARCH_DEB="${ARCH_DEB:-amd64}"
@@ -42,7 +42,7 @@ DOC="/usr/share/doc/pinyin-ime/README.md"
 ETC_MARK="/etc/fcitx5/conf/pinyinime.conf"
 
 mkdir -p /etc/fcitx5/conf
-printf 'user-marker-lifecycle-0.9.241\n' > "$ETC_MARK"
+printf 'user-marker-lifecycle-0.9.243\n' > "$ETC_MARK"
 ETC_SUM=$(sha256sum "$ETC_MARK" | awk '{print $1}')
 CONF_TPL_SUM=""
 CHECKS_PASS=0; PHASE_PASS=0; TOTAL=0; FAILED=0
@@ -54,7 +54,7 @@ ng(){ FAILED=$((FAILED+1)); log "  ❌ $*"; }
 phase(){ TOTAL=$((TOTAL+1)); log "== 阶段 $TOTAL/8: $* =="; }
 
 cleanup() {
-    # 测试失败或中途退出时，不让 chroot 停在半卸状态；最终恢复 deb 0.9.241。
+    # 测试失败或中途退出时，不让 chroot 停在半卸状态；最终恢复 deb 0.9.243。
     rpm -e pinyin-ime >/dev/null 2>&1 || true
     dpkg --purge pinyin-ime >/dev/null 2>&1 || true
     if [ -f "$DEB_NEW" ]; then
@@ -112,14 +112,14 @@ check_uninstalled() {
     for f in /usr/bin/pinyin_ime_cli "$addon" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CHAR_LM"; do
         if [ -e "$f" ] || [ -L "$f" ]; then ng "残留文件: $f"; bad=1; fi
     done
-    # 0.9.240 RPM 未声明 %dir，降级回旧包后 erase 会留下空目录；
-    # 只允许“空目录”，目录里还有文件就算残留。0.9.241 包已补 %dir。
+    # 若旧包未声明 %dir，降级回旧包后 erase 可能留下空目录；
+    # 只允许“空目录”，目录里还有文件才算残留。0.9.241 起已声明 %dir。
     for d in /usr/share/pinyin-ime /usr/share/doc/pinyin-ime; do
         if [ -d "$d" ]; then
             if find "$d" -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
                 ng "残留目录非空: $d"; bad=1
             else
-                log "  ℹ 空目录保留（旧 0.9.240 RPM 未声明 %dir）: $d"
+                log "  ℹ 空目录保留（旧包未声明 %dir）: $d"
             fi
         fi
     done

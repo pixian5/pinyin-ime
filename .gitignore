@@ -168,3 +168,6 @@ pinyin-ime-s3/
 # 本轮 Top5 合并实验的逐句分数诊断（本地生成，不入库）
 hybrid400.tsv
 topkdbg.log
+
+# 发布候选产物（release-candidate.sh 本地生成，不入库）
+/release/

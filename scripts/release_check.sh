@@ -1,5 +1,5 @@
 #!/bin/bash
-# release_check.sh — 发布前门禁（v0.9.241）
+# release_check.sh — 发布前门禁（v0.9.243）
 #
 # 把「发版前要人工确认的六处一致性」变成一条命令：
 #   VERSION ↔ CLI 二进制 / addon 配置 / CHANGELOG / README / 文档索引 / 准确率基线

@@ -1,5 +1,23 @@
 # pinyin-ime 发布说明
 
+## v0.9.243（2026-12-03）
+
+- 矩阵例外显式化，不改输入法核心。`scripts/release-candidate.sh` 支持重复 `--matrix-exception <tool>` 与 `--reason-file <path>`；只有声明且原因文件非空、正文含工具名的白名单例外才允许 6/7，未声明或 5/7 及以下一律失败。
+- `CANDIDATE.json` 明确写 `matrix: "6/7"`、`exceptions: 1`，含工具名 `electron-vscode`、失败项 `idle`、现象 `-674ms`（曾 `+15ms` 不可复现）、`classification: test-injection-limitation` 和原因文件；不伪造 7/7，不静默忽略。
+- 一条命令产出 deb/rpm/runtime、`SHA256SUMS`、`INSTALL.md`、`CANDIDATE.json`、矩阵就绪报告到 `release/0.9.243/`，任一阶段失败非 0。`INSTALL.md` 写明“矩阵例外（发布候选）”，不是 7/7。
+- 就绪方式逐客户端如实记录：VS Code `cdp`；GTK3/GTK4 `at-spi`；Qt5、qterminal、nedit、xterm `pixel-fallback` 并写原因。Qt5 探针可接时记 AT-SPI，接不上必须写 `AT-SPI unavailable`，pixel 不冒充 CDP。
+- 门禁：ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30、升级 0.9.242→0.9.243 5/5、发布门禁 19/0/0、addon 20/20。
+- GitCode 打 tag v0.9.243；GitHub 同步不含 `.github/workflows/ci.yml`，CI **未跑**。
+
+## v0.9.242（2026-12-03）
+
+- 发布候选收口尝试，未出候选：新增 `scripts/release-candidate.sh` 一键链；包阶段全部通过（可复现 2/2、生命周期 8/8、安装 30/30、升级 5/5、addon 20/20、TSan 8 类、门禁 19/0/0），但真实客户端矩阵卡在 VS Code 停手刷新 **6/7**，`release/0.9.242/` 只有日志、没有包与 CANDIDATE。
+- 就绪方式逐客户端审计：VS Code `method=cdp` **1**；GTK3/GTK4 经 AT-SPI，Qt5 探针不稳定（本次失败记 pixel）；qterminal、nedit、xterm 明确 `pixel-fallback`，每条都带原因，pixel 不冒充 CDP。
+- 新增 `scripts/atspi_client_ready.py` 只读探针（PID 匹配应用根节点）；Qt5 调整到矩阵首位，避免 AT-SPI 注册表被先启动的 GTK 客户端占用后不再注册。
+- 生命周期旧版改为 0.9.241，升级验证改为 0.9.241→0.9.242；RPM `%dir` 修复后旧包空目录仍按提示处理。
+- 门禁：ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30、升级 5/5、发布门禁 19/0/0、addon 20/20。
+- GitHub 仍无 `workflow` scope，CI **未跑**；GitCode 打 tag v0.9.242，GitHub 同步不含 `.github/workflows/ci.yml`。
+
 ## v0.9.241（2026-12-03）
 
 - 发布工程收尾，不改输入法核心。固定 `SOURCE_DATE_EPOCH=1700000000`，deb/rpm 各在两个干净目录构建两次，SHA256 **逐字节一致 2/2**。

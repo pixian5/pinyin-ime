@@ -39,6 +39,8 @@ VSCODE_DATA_DIR = os.environ.get("VSCODE_DATA_DIR", "/tmp/vscode-data")
 VSCODE_THEME = os.environ.get("VSCODE_THEME", "").strip()
 VSCODE_SCALE = os.environ.get("VSCODE_SCALE", "").strip()
 READY_ONLY = os.environ.get("REAL_APP_READY_ONLY", "") == "1"
+# AT-SPI 只读探针；超时/失败回退像素，不把 pixel 冒充 at-spi。
+AT_SPI_TIMEOUT = float(os.environ.get("AT_SPI_TIMEOUT", "5.0") or 5.0)
 
 
 def prepare_icon_cache():
@@ -93,14 +95,23 @@ def ensure_nedit_shim():
 
 # name, argv, window title, click(x,y), startup seconds, commit kind, commit file
 APPS = [
-    ("gtk3-gedit", ["gedit"], "Untitled Document 1 - gedit", (300, 200), 8,
-     "clipboard", None),
-    ("gtk4-demo", ["gtk4-demo", "--run=textview"], "Multiple Views", (150, 150), 8,
-     "clipboard", None),
+    ("electron-vscode", ["/usr/share/code/code", "--no-sandbox", "--disable-gpu",
+                         "--gtk-im-module=fcitx",
+                         "--disable-extensions", "--disable-dev-shm-usage",
+                         f"--remote-debugging-port={VSCODE_CDP_PORT}",
+                         "--remote-allow-origins=*",
+                         f"--user-data-dir={VSCODE_DATA_DIR}",
+                         "/tmp/vscode_commit.txt"],
+     "Visual Studio Code", (600, 300), 60, "save_vscode",
+     "/tmp/vscode_commit.txt"),
     ("qt5-textedit", ["python3", "/tmp/qt5_textedit.py"], "Qt5 Editor", (300, 200), 4,
      "clipboard", None),
     # qterminal 首次启动会扫描整套 hicolor 图标，Xvfb 下约 20-25s 才映射
     # 终端窗口；1x1 的 "qterminal" 是隐藏父窗口，真正可输入的是 "Shell No. 1"。
+    ("gtk3-gedit", ["gedit"], "Untitled Document 1 - gedit", (300, 200), 8,
+     "clipboard", None),
+    ("gtk4-demo", ["gtk4-demo", "--run=textview"], "Multiple Views", (150, 150), 8,
+     "clipboard", None),
     ("qt5-qterminal", ["qterminal", "-e",
                        "sh -c 'tee /tmp/qterminal_commit.txt; sleep 300'"],
      "Shell No. 1", (100, 50), 60, "terminal", "/tmp/qterminal_commit.txt"),
@@ -111,15 +122,6 @@ APPS = [
     ("x11-xterm", ["xterm", "-T", "xterm", "-e", "sh", "-c",
                    "cat > /tmp/xterm_commit.txt; sleep 300"], "xterm", (100, 50), 5,
      "terminal", "/tmp/xterm_commit.txt"),
-    ("electron-vscode", ["/usr/share/code/code", "--no-sandbox", "--disable-gpu",
-                         "--gtk-im-module=fcitx",
-                         "--disable-extensions", "--disable-dev-shm-usage",
-                         f"--remote-debugging-port={VSCODE_CDP_PORT}",
-                         "--remote-allow-origins=*",
-                         f"--user-data-dir={VSCODE_DATA_DIR}",
-                         "/tmp/vscode_commit.txt"],
-     "Visual Studio Code", (600, 300), 60, "save_vscode",
-     "/tmp/vscode_commit.txt"),
 ]
 
 
@@ -151,6 +153,37 @@ def mark_client_ready(result, method, ms, *, cdp_supported=False,
     key = "client_ready_fallback" if fallback else "client_ready"
     log(json.dumps({key: info}, ensure_ascii=False))
     return info
+
+
+def probe_atspi(pid, name=""):
+    """调用只读 AT-SPI 探针；失败返回 ready=False，不抛异常拖垮矩阵。"""
+    helper = Path(__file__).with_name("atspi_client_ready.py")
+    if not helper.exists():
+        return {"ready": False, "method": "at-spi",
+                "error": "缺探针脚本: %s" % helper, "ms": 0.0}
+    last = {"ready": False, "method": "at-spi",
+            "error": "未执行探针", "ms": 0.0}
+    attempts = 2 if name == "qt5-qterminal" else 1
+    for _ in range(attempts):
+        try:
+            p = subprocess.run(
+                [sys.executable, str(helper), "--pid", str(pid),
+                 "--timeout", str(AT_SPI_TIMEOUT), "--name", name],
+                env=ENV, capture_output=True, text=True,
+                timeout=AT_SPI_TIMEOUT + 3.0)
+            line = (p.stdout or "").strip().splitlines()
+            if not line:
+                last = {"ready": False, "method": "at-spi",
+                        "error": "探针无输出: " + (p.stderr or "")[-300:],
+                        "ms": 0.0}
+            else:
+                last = json.loads(line[-1])
+        except Exception as exc:
+            last = {"ready": False, "method": "at-spi",
+                    "error": "探针异常: %s" % exc, "ms": 0.0}
+        if last.get("ready"):
+            return last
+    return last
 
 
 def has_proc():
@@ -651,6 +684,18 @@ def prep_app(app):
 
 def app_env(app):
     env = dict(ENV)
+    # AT-SPI 探针需要客户端把可访问树注册到会话总线。
+    if app[0].startswith("gtk3-"):
+        env["GTK_MODULES"] = "gail:atk-bridge"
+        env["GTK_A11Y"] = "atspi"
+        env["NO_AT_BRIDGE"] = "0"
+    elif app[0].startswith("gtk4-"):
+        env["GTK_A11Y"] = "atspi"
+        env["NO_AT_BRIDGE"] = "0"
+    elif app[0].startswith("qt5-"):
+        env["QT_ACCESSIBILITY"] = "1"
+        env["QT_LINUX_ACCESSIBILITY_ALWAYS_ON"] = "1"
+        env["NO_AT_BRIDGE"] = "0"
     if app[0] == "electron-vscode" and FAULT != "workbench_not_ready":
         env["LD_LIBRARY_PATH"] = "/usr/share/code"
     if app[0] == "x11-nedit":
@@ -721,13 +766,31 @@ def run_app(app):
             # 立即点击会把 preedit 丢掉。给终端一次明确的 settle，再开始输入。
             time.sleep(2.0)
         if name != "electron-vscode":
-            # 原生客户端没有 Chromium CDP；显式记录像素窗口回退原因。
-            mark_client_ready(
-                result, "pixel-fallback",
-                result["timings"]["window_ms"], cdp_supported=False,
-                fallback=True,
-                reason="native GTK/Qt/X11 client has no CDP endpoint; "
-                       "window-title readiness used")
+            # X11 原生客户端没有 AT-SPI 桥接，明确记录 pixel 原因；
+            # GTK/Qt 先探 AT-SPI，成功记 at-spi，失败才回退 pixel。
+            if name in ("x11-nedit", "x11-xterm"):
+                mark_client_ready(
+                    result, "pixel-fallback",
+                    result["timings"]["window_ms"], cdp_supported=False,
+                    fallback=True,
+                    reason="X11 client has no AT-SPI bridge")
+            else:
+                atspi = probe_atspi(proc.pid, name)
+                if atspi.get("ready"):
+                    mark_client_ready(
+                        result, "at-spi", atspi.get("ms", 0.0),
+                        cdp_supported=False, fallback=False,
+                        reason="AT-SPI application tree ready "
+                               "(pid=%s, children=%s)"
+                               % (atspi.get("pid"), atspi.get("children")),
+                        atspi=atspi)
+                else:
+                    mark_client_ready(
+                        result, "pixel-fallback",
+                        result["timings"]["window_ms"], cdp_supported=False,
+                        fallback=True,
+                        reason="AT-SPI unavailable: "
+                               + (atspi.get("error") or "probe failed"))
         if name == "electron-vscode":
             result["window_name_before_workbench"] = sh(
                 ["xdotool", "getwindowname", w["id"]])
@@ -1027,18 +1090,22 @@ def main():
     def _rm(r):
         return (r.get("client_ready") or {}).get("method", "")
     cdp_clients = [r["app"] for r in rows if _rm(r) == "cdp"]
-    fallback_clients = [r["app"] for r in rows
-                        if _rm(r) in ("pixel-fallback", "pixel-fault")]
+    atspi_clients = [r["app"] for r in rows if _rm(r) == "at-spi"]
+    pixel_clients = [r["app"] for r in rows
+                     if _rm(r) in ("pixel-fallback", "pixel-fault")]
     out = {"passed": passed, "total": len(rows),
            "duration_s": round(time.time() - matrix_started, 1),
            "icon_cache": icon_cache, "capabilities": caps,
            "ready_methods": {
                "cdp": len(cdp_clients),
-               "pixel-fallback": len(fallback_clients),
-               "other": len(rows) - len(cdp_clients) - len(fallback_clients),
+               "at-spi": len(atspi_clients),
+               "pixel": len(pixel_clients),
+               "other": len(rows) - len(cdp_clients) - len(atspi_clients) - len(pixel_clients),
            },
            "cdp_clients": cdp_clients,
-           "fallback_clients": fallback_clients,
+           "atspi_clients": atspi_clients,
+           "pixel_clients": pixel_clients,
+           "fallback_clients": pixel_clients,
            "rows": rows}
     print(json.dumps(out, ensure_ascii=False))
     Path("/tmp/real_app_matrix.json").write_text(

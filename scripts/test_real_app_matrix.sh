@@ -21,7 +21,12 @@ if [ "${REAL_APP_CACHE_SOURCE:-auto}" != "refresh" ] && [ -d "$PREBUILT_FONT" ];
 elif command -v fc-cache >/dev/null 2>&1; then
     fc-cache >/tmp/real_app_fc_cache.log 2>&1 || true
 fi
-if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+# 必须用私有 DBus：宿主桌面已有 fcitx5 时，矩阵若复用宿主会话总线，
+# 新 fcitx5 会和桌面实例抢同一个名字，Electron 客户端偶发收不到按键。
+# 用 marker 防止 dbus-run-session 里再次 exec 自己。
+if [ "${REAL_APP_DBUS_SESSION:-0}" != "1" ]; then
+  export REAL_APP_DBUS_SESSION=1
+  unset DBUS_SESSION_BUS_ADDRESS
   exec dbus-run-session -- "$0" "$@"
 fi
 exec python3 "$(dirname "$0")/real_app_matrix.py"
