@@ -1,9 +1,14 @@
 #!/bin/bash
-# fcitx5 addon 实机验收脚本（v0.9.237）
+# fcitx5 addon 实机验收脚本（v0.9.238）
 #
-# 兼容两种安装布局：
-#   1) 系统包安装：/usr/lib/<triplet>/fcitx5/libpinyinime.so
-#   2) 旧 native-build：$NB/opt/fcitx5/...（保留，但不再作为唯一路径）
+# 只支持系统包安装布局（deb/rpm/runtime 装到 /usr）：
+#   /usr/lib/<triplet>/fcitx5/libpinyinime.so
+#   /usr/share/fcitx5/addon/pinyinime.conf
+#   /usr/lib/<triplet>/libime/zh_CN.lm
+#   /usr/share/libime/sc.dict
+#
+# v0.9.238 起删除 native-build 分支：旧的 $NB/opt 布局不再维护，
+# 避免“脚本通过但实际没测系统包”的误导。设置 NB 也不会改变探测路径。
 #
 # 环境能力（Xvfb / DBus）缺失时脚本自己起 xvfb-run / dbus-run-session；
 # 仍缺失则明确 SKIP 并以 2 退出，不把“环境缺失”算成通过。
@@ -29,32 +34,17 @@ first_file() {
     return 1
 }
 
-NB="${NB:-}"
-if [ -n "$NB" ] && [ -d "$NB" ]; then
-    ENV="$NB/mamba-env"
-    OPT="$NB/opt"
-    export PATH="$ENV/bin:$OPT/fcitx5-server/bin:$PATH"
-    export LD_LIBRARY_PATH="$ENV/lib:$OPT/fcitx5-server/lib:$OPT/libime/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-    export XDG_DATA_DIRS="$OPT/fcitx5-server/share:$ENV/share:/usr/share"
-    export XDG_CONFIG_DIRS="$OPT/fcitx5-server/etc/xdg:/etc/xdg"
-    ADDON_SO=$(first_file "$OPT/fcitx5/lib/fcitx5/libpinyinime.so" \
-                          "$OPT/fcitx5-server/lib/fcitx5/libpinyinime.so")
-    CONF=$(first_file "$OPT/fcitx5/share/fcitx5/addon/pinyinime.conf" \
-                      "$OPT/fcitx5-server/share/fcitx5/addon/pinyinime.conf")
-    LM=$(first_file "$OPT/libime/lib/libime/zh_CN.lm" \
-                    "$OPT/libime/share/libime/zh_CN.lm")
-    DICT=$(first_file "$OPT/libime/share/libime/sc.dict" \
-                      "$OPT/libime/lib/libime/sc.dict")
-    FCITX_BIN=$(command -v fcitx5 || true)
-else
-    ADDON_SO=$(first_file /usr/lib/*/fcitx5/libpinyinime.so \
-                          /usr/local/lib/fcitx5/libpinyinime.so)
-    CONF=$(first_file /usr/share/fcitx5/addon/pinyinime.conf \
-                      /usr/local/share/fcitx5/addon/pinyinime.conf)
-    LM=$(first_file /usr/lib/*/libime/zh_CN.lm /usr/share/libime/zh_CN.lm)
-    DICT=$(first_file /usr/share/libime/sc.dict /usr/lib/*/libime/sc.dict)
-    FCITX_BIN=$(command -v fcitx5 || true)
+if [ -n "${NB:-}" ]; then
+    echo "NOTE: 忽略 NB=$NB；本脚本只验收系统包安装布局（v0.9.238 起删除 native-build 分支）" >&2
 fi
+
+ADDON_SO=$(first_file /usr/lib/*/fcitx5/libpinyinime.so \
+                      /usr/local/lib/fcitx5/libpinyinime.so)
+CONF=$(first_file /usr/share/fcitx5/addon/pinyinime.conf \
+                  /usr/local/share/fcitx5/addon/pinyinime.conf)
+LM=$(first_file /usr/lib/*/libime/zh_CN.lm /usr/share/libime/zh_CN.lm)
+DICT=$(first_file /usr/share/libime/sc.dict /usr/lib/*/libime/sc.dict)
+FCITX_BIN=$(command -v fcitx5 || true)
 
 echo "=== fcitx5 addon 实机验收 ==="
 echo "  addon: ${ADDON_SO:-<未找到>}"

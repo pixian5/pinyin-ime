@@ -1,5 +1,5 @@
 #!/bin/bash
-# release_check.sh — 发布前门禁（v0.9.191）
+# release_check.sh — 发布前门禁（v0.9.238）
 #
 # 把「发版前要人工确认的六处一致性」变成一条命令：
 #   VERSION ↔ CLI 二进制 / addon 配置 / CHANGELOG / README / 文档索引 / 准确率基线
@@ -41,11 +41,24 @@ else
     warn "未找到 fcitx5-addon/build/pinyinime.conf，跳过 addon 版本校验"
 fi
 base_ver=$(python3 -c "import json;print(json.load(open('bench/baseline.json'))['version'])" 2>/dev/null || echo "")
+base_frozen=$(python3 -c "import json;print(json.load(open('bench/baseline.json')).get('_冻结基线版本',''))" 2>/dev/null || echo "")
 if [ -n "$base_ver" ]; then
-    if [ "$base_ver" = "$VERSION" ]; then ok "准确率基线版本=$VERSION"; else warn "基线版本为 $base_ver（未随版本前移，确认是否有意）"; fi
+    if [ "$base_ver" = "$VERSION" ]; then
+        ok "准确率基线版本=$VERSION"
+    elif [ -n "$base_frozen" ] && [ "$base_ver" = "$base_frozen" ] && grep -q '冻结基线' docs/RELEASE_GATE.md; then
+        ok "准确率基线版本=$base_ver（冻结基线，见 docs/RELEASE_GATE.md）"
+    else
+        warn "基线版本为 $base_ver（未随版本前移，确认是否有意）"
+    fi
 else
     warn "读不到 bench/baseline.json 的 version"
 fi
+
+echo "=== 门禁文档 ==="
+check "门禁清单 docs/RELEASE_GATE.md 存在" test -f docs/RELEASE_GATE.md
+check "门禁清单含 nedit shim 边界" grep -q 'nedit_xim_shim' docs/RELEASE_GATE.md
+check "门禁清单含真实应用矩阵说明" grep -q '真实应用矩阵' docs/RELEASE_GATE.md
+check "门禁清单含冻结基线说明" grep -q '冻结基线' docs/RELEASE_GATE.md
 
 echo "=== 静态检查 ==="
 check "ci_static.sh" bash scripts/ci_static.sh

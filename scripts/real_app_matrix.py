@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v0.9.237 真实应用矩阵：在 Xvfb + openbox + fcitx5 下逐客户端验收。
+"""v0.9.238 真实应用矩阵：在 Xvfb + openbox + fcitx5 下逐客户端验收。
 
 覆盖 7 个真实客户端：GTK3(gedit)、GTK4(gtk4-demo)、Qt5(PyQt5)、
 Qt5 终端(qterminal)、X11 原生(nedit)、X11 原生(xterm)、Electron(VS Code)。
@@ -25,6 +25,38 @@ DISPLAY = None
 FCITX = None
 ENV = dict(os.environ)
 NEDIT_SHIM = Path("/tmp/neditshim.so")
+ICON_THEME = Path("/usr/share/icons/hicolor")
+ICON_CACHE = ICON_THEME / "icon-theme.cache"
+
+
+def prepare_icon_cache():
+    """预生成 hicolor 图标缓存，避免 qterminal 首启扫描整套图标。
+
+    只改测试机的系统缓存，不改输入法；命令缺失或失败时返回 ok=False，
+    矩阵仍会继续，但会在结果里记录原因，避免把环境问题当成通过。
+    """
+    before = ICON_CACHE.stat().st_size if ICON_CACHE.exists() else 0
+    if not os.access(ICON_THEME, os.W_OK):
+        if ICON_CACHE.exists():
+            return {"ok": True, "ms": 0.0, "cache_bytes_before": before,
+                    "cache_bytes_after": before,
+                    "note": "cache 已存在；proot 只读，重生成由宿主入口完成"}
+        return {"ok": False, "ms": 0.0, "cache_bytes_before": 0,
+                "cache_bytes_after": 0,
+                "error": "hicolor 只读且无 icon-theme.cache；请用宿主入口预生成"}
+    t0 = time.time()
+    try:
+        p = subprocess.run(["gtk-update-icon-cache", "-f", "-t", str(ICON_THEME)],
+                           capture_output=True, text=True, timeout=30)
+        ok = p.returncode == 0
+        err = (p.stderr or p.stdout).strip()[-300:]
+    except Exception as exc:
+        ok = False
+        err = str(exc)[-300:]
+    after = ICON_CACHE.stat().st_size if ICON_CACHE.exists() else 0
+    return {"ok": ok, "ms": round((time.time() - t0) * 1000.0, 1),
+            "cache_bytes_before": before, "cache_bytes_after": after,
+            "error": "" if ok else err}
 
 
 def ensure_nedit_shim():
@@ -53,7 +85,7 @@ APPS = [
     # 终端窗口；1x1 的 "qterminal" 是隐藏父窗口，真正可输入的是 "Shell No. 1"。
     ("qt5-qterminal", ["qterminal", "-e",
                        "sh -c 'tee /tmp/qterminal_commit.txt; sleep 300'"],
-     "Shell No. 1", (100, 50), 40, "terminal", "/tmp/qterminal_commit.txt"),
+     "Shell No. 1", (100, 50), 60, "terminal", "/tmp/qterminal_commit.txt"),
     ("x11-nedit", ["nedit", "/tmp/neditcommit"], "neditcommit", (300, 200), 6,
      "save_direct", "/tmp/neditcommit"),
     # cat 收到 EOF 后 sh 退出会连带销毁 xterm 窗口；后续长句测试就无窗可测。
@@ -66,7 +98,7 @@ APPS = [
                          "--disable-extensions", "--disable-dev-shm-usage",
                          "--user-data-dir=/tmp/vscode-data",
                          "/tmp/vscode_commit.txt"],
-     "Visual Studio Code", (600, 300), 45, "save_vscode",
+     "Visual Studio Code", (600, 300), 60, "save_vscode",
      "/tmp/vscode_commit.txt"),
 ]
 
@@ -237,6 +269,43 @@ def wait_window(name, seconds):
     return None
 
 
+def window_stddev(wid):
+    """截取窗口并返回灰度标准差；全黑/未绘制窗口接近 0。"""
+    shot = "/tmp/vscode_ready.png"
+    try:
+        p = subprocess.run(["import", "-window", str(wid), shot], env=ENV,
+                           capture_output=True, timeout=4)
+        if p.returncode != 0 or not Path(shot).exists():
+            return None
+        q = subprocess.run(["identify", "-format", "%[fx:standard_deviation]", shot],
+                           env=ENV, capture_output=True, text=True, timeout=3)
+        return float(q.stdout.strip()) if q.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def wait_vscode_workbench(wid, seconds=90):
+    """轮询 VS Code 工作台绘制的可见信号，替代固定 45+12s 死等。
+
+    以窗口灰度标准差作为“已绘制”信号：Chromium 首帧前是纯黑，标准差≈0；
+    工作台出现后菜单/侧栏/编辑区带来明显方差。窗口存在但超时仍未绘制，
+    与“窗口根本没出现”分开记录，避免把 addon 问题误判成启动问题。
+    """
+    t0 = time.time()
+    samples = []
+    for _ in range(int(seconds * 2)):
+        sd = window_stddev(wid)
+        if sd is not None:
+            samples.append(round(sd, 4))
+            if sd >= 0.015:
+                return {"ready": True,
+                        "ms": round((time.time() - t0) * 1000.0, 1),
+                        "stddev": round(sd, 4), "samples": samples[-5:]}
+        time.sleep(0.5)
+    return {"ready": False, "ms": round((time.time() - t0) * 1000.0, 1),
+            "stddev": samples[-1] if samples else None, "samples": samples[-5:]}
+
+
 def save_nedit(path):
     """NEdit Save As 对话框：目录字段 + New File Name，回车保存。"""
     key("ctrl+s")
@@ -383,15 +452,23 @@ def app_env(app):
 def run_app(app):
     name, argv, title, click, startup, kind, commit_file = app
     result = {"app": name, "pass": False, "checks": {}, "reasons": []}
+    started = time.time()
     Path(LAG).write_text("")
     ensure_fcitx()
     argv = prep_app(app)
-    proc = subprocess.Popen(argv, env=app_env(app),
-                            stdout=open(f"/tmp/{name}.log", "w"),
-                            stderr=subprocess.STDOUT)
+    try:
+        proc = subprocess.Popen(argv, env=app_env(app),
+                                stdout=open(f"/tmp/{name}.log", "w"),
+                                stderr=subprocess.STDOUT)
+    except Exception as exc:
+        result["diagnosis"] = "window_not_found"
+        result["reasons"].append(f"进程启动失败: {exc}")
+        return result
     try:
         w = wait_window(title, startup)
+        result["timings"] = {"window_ms": round((time.time() - started) * 1000.0, 1)}
         if not w:
+            result["diagnosis"] = "window_not_found"
             result["reasons"].append(f"窗口未出现: {title}")
             result["debug"] = {
                 "display": ENV.get("DISPLAY"),
@@ -400,9 +477,15 @@ def run_app(app):
             }
             return result
         if name == "electron-vscode":
-            time.sleep(12)  # Chromium 首帧/工作台渲染较慢，等 UI 稳定再点
-        if name == "qt5-qterminal":
-            time.sleep(5)   # 窗口映射后终端控件还要初始化
+            ready = wait_vscode_workbench(w["id"])
+            result["timings"]["workbench_ms"] = ready["ms"]
+            result["vscode_workbench"] = ready
+            if not ready["ready"]:
+                result["diagnosis"] = "vscode_workbench_not_ready"
+                result["reasons"].append(
+                    "VS Code 窗口已出现但工作台未就绪（未绘制，stddev=%s）"
+                    % ready.get("stddev"))
+                return result
         clicks(w["id"], *click)
         clear_text(kind)
 
@@ -416,7 +499,12 @@ def run_app(app):
         checks = {}
         checks["preedit"] = bool(pre and pre[0] > 0 and pop)
         if not checks["preedit"]:
-            result["reasons"].append("预编辑/候选窗未出现")
+            if name == "electron-vscode":
+                result["diagnosis"] = "addon_client_preedit_missing"
+                result["reasons"].append(
+                    "addon 没收到 client_preedit（VS Code 工作台已就绪）")
+            else:
+                result["reasons"].append("预编辑/候选窗未出现")
         if rect and pop:
             dx = abs(pop["x"] - rect[0])
             dy = abs(pop["y"] - (rect[1] + rect[3]))
@@ -501,6 +589,8 @@ def run_app(app):
         result["commit"] = commit[:120]
         checks["commit"] = "你好" in commit
         if not checks["commit"]:
+            if name == "electron-vscode":
+                result["diagnosis"] = result.get("diagnosis") or "vscode_commit_missing"
             result["reasons"].append("上屏文本不是 你好")
         clear_text(kind)
 
@@ -575,6 +665,9 @@ def run_app(app):
 
 
 def main():
+    matrix_started = time.time()
+    icon_cache = prepare_icon_cache()
+    log(json.dumps({"icon_cache": icon_cache}, ensure_ascii=False))
     Path("/tmp/qt5_textedit.py").write_text(
         "from PyQt5.QtWidgets import QApplication,QTextEdit\n"
         "app=QApplication([]); w=QTextEdit(); w.setWindowTitle('Qt5 Editor'); "
@@ -582,7 +675,8 @@ def main():
     caps = ensure_capabilities()
     if not all(caps.values()):
         out = {"passed": 0, "total": len(APPS), "skipped": True,
-               "capabilities": caps,
+               "duration_s": round(time.time() - matrix_started, 1),
+               "icon_cache": icon_cache, "capabilities": caps,
                "reason": "missing " + ",".join(k for k, v in caps.items() if not v)}
         print(json.dumps(out, ensure_ascii=False))
         Path("/tmp/real_app_matrix.json").write_text(
@@ -608,7 +702,8 @@ def main():
             except Exception:
                 pass
     passed = sum(1 for r in rows if r["pass"])
-    out = {"passed": passed, "total": len(rows), "capabilities": caps, "rows": rows}
+    out = {"passed": passed, "total": len(rows), "duration_s": round(time.time() - matrix_started, 1),
+           "icon_cache": icon_cache, "capabilities": caps, "rows": rows}
     print(json.dumps(out, ensure_ascii=False))
     Path("/tmp/real_app_matrix.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=2))
