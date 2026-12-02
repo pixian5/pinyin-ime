@@ -1,23 +1,54 @@
 #!/usr/bin/env python3
-"""v0.9.235 真实应用矩阵：在已启动的 Xvfb+fcitx5 会话内逐客户端验收。
+"""v0.9.236 真实应用矩阵：在 Xvfb + openbox + fcitx5 下逐客户端验收。
 
-验收项：预编辑/上屏、候选翻页、停手 50ms 刷新、光标跟随（<=4px）。
-只做黑盒观测，不改输入核心算法。
+覆盖 7 个真实客户端：GTK3(gedit)、GTK4(gtk4-demo)、Qt5(PyQt5)、
+Qt5 终端(qterminal)、X11 原生(nedit)、X11 原生(xterm)、Electron(VS Code)。
+每项验证：预编辑/上屏、候选翻页、停手 50ms 内刷新、光标偏差 <=4px。
+
+环境能力（/proc、/dev/pts、/dev/tty）缺失时先尝试挂载；仍缺失则明确
+输出 SKIP 原因并以 2 退出，禁止静默跳过。推荐用
+scripts/run_real_app_matrix_proot.sh 在宿主机上运行（proot 5.5 + script
+提供 /proc、/dev/pts、/dev/tty）。
 """
-import json, os, subprocess, sys, time, hashlib
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 LAG = os.environ.get("PINYINIME_PROFILE_INPUT_LAG", "/tmp/real_app_lag.tsv")
-DISPLAY = os.environ.get("DISPLAY", ":310")
-ENV = dict(os.environ, DISPLAY=DISPLAY)
+DISPLAY = None
+FCITX = None
+ENV = dict(os.environ)
 
+# name, argv, window title, click(x,y), startup seconds, commit kind, commit file
 APPS = [
-    # name, argv, window title, click(x,y), startup seconds, settle
-    ("gtk3-gedit", ["gedit"], "Untitled Document 1 - gedit", (300, 200), 8),
-    ("gtk4-demo", ["gtk4-demo", "--run=textview"], "Multiple Views", (150, 150), 8),
-    ("qt5-textedit", ["python3", "/tmp/qt5_textedit.py"], "Qt5 Editor", (300, 200), 3),
-    ("x11-nedit", ["nedit"], "Untitled", (300, 200), 5),
+    ("gtk3-gedit", ["gedit"], "Untitled Document 1 - gedit", (300, 200), 8,
+     "clipboard", None),
+    ("gtk4-demo", ["gtk4-demo", "--run=textview"], "Multiple Views", (150, 150), 8,
+     "clipboard", None),
+    ("qt5-textedit", ["python3", "/tmp/qt5_textedit.py"], "Qt5 Editor", (300, 200), 4,
+     "clipboard", None),
+    ("qt5-qterminal", ["qterminal", "-e",
+                       "sleep 30"], "qterminal", (100, 50), 6,
+     "terminal", "/tmp/qterminal_commit.txt"),
+    ("x11-nedit", ["nedit", "/tmp/neditcommit"], "neditcommit", (300, 200), 6,
+     "save_direct", "/tmp/neditcommit"),
+    ("x11-xterm", ["xterm", "-T", "xterm", "-e", "sh", "-c",
+                   "cat > /tmp/xterm_commit.txt"], "xterm", (100, 50), 5,
+     "terminal", "/tmp/xterm_commit.txt"),
+    ("electron-vscode", ["/usr/share/code/code", "--no-sandbox", "--disable-gpu",
+                         "--disable-extensions", "--disable-dev-shm-usage",
+                         "--user-data-dir=/tmp/vscode-data",
+                         "/tmp/vscode_commit.txt"],
+     "Visual Studio Code", (600, 300), 30, "save_vscode",
+     "/tmp/vscode_commit.txt"),
 ]
+
 
 def sh(args, timeout=15):
     try:
@@ -26,26 +57,63 @@ def sh(args, timeout=15):
     except Exception:
         return ""
 
-def windows():
-    out = sh(["bash", "-lc", "for id in $(xdotool search --name '.' 2>/dev/null); do "
-              "echo \"$id|$(xdotool getwindowname $id 2>/dev/null)|\""
-              "$(xdotool getwindowgeometry --shell $id 2>/dev/null | tr '\\n' ' ')\"; done"])
-    res = []
-    for line in out.splitlines():
-        p = line.split("|")
-        if len(p) < 3: continue
-        wid, name, geo = p[0], p[1], p[2]
-        vals = dict(x.split("=") for x in geo.split() if "=" in x)
-        try:
-            w, h = int(vals["WIDTH"]), int(vals["HEIGHT"])
-        except Exception:
-            continue
-        if w <= 2 or h <= 2: continue
-        res.append({"id": wid, "name": name, "x": int(vals["X"]), "y": int(vals["Y"]), "w": w, "h": h})
-    return res
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def has_proc():
+    return Path("/proc/self/status").exists()
+
+
+def has_pty():
+    try:
+        master, slave = os.openpty()
+        os.close(master)
+        os.close(slave)
+        return True
+    except Exception:
+        return False
+
+
+def has_tty():
+    try:
+        fd = os.open("/dev/tty", os.O_RDWR)
+        os.close(fd)
+        return True
+    except Exception:
+        return False
+
+
+def try_mount(kind, target):
+    if os.geteuid() != 0:
+        return False
+    os.makedirs(target, exist_ok=True)
+    args = ["mount", "-t", "proc", "proc", target] if kind == "proc" else \
+        ["mount", "-t", "devpts", "devpts", target]
+    try:
+        return subprocess.run(args, capture_output=True, timeout=5).returncode == 0
+    except Exception:
+        return False
+
+
+def ensure_capabilities():
+    """检查/尝试补齐 /proc、/dev/pts、/dev/tty；失败返回明确原因。"""
+    if not has_proc():
+        try_mount("proc", "/proc")
+    if not has_pty():
+        try_mount("devpts", "/dev/pts")
+        try_mount("devpts", "/dev/pts")
+    caps = {"proc": has_proc(), "pts": has_pty(), "tty": has_tty()}
+    missing = [k for k, v in caps.items() if not v]
+    if missing:
+        print("SKIP: 缺少环境能力 %s（chroot 无 /proc、/dev/pts、/dev/tty 时请用 "
+              "scripts/run_real_app_matrix_proot.sh 在宿主机运行，"
+              "proot 5.5 会绑定这三项）" % ",".join(missing), flush=True)
+    return caps
+
 
 def find(name):
-    # 直接让 xdotool 按标题过滤，避免窗口名/几何解析差异。
     ids = sh(["xdotool", "search", "--onlyvisible", "--name", name]).splitlines()
     best = None
     for wid in reversed(ids):
@@ -55,13 +123,18 @@ def find(name):
             w, h = int(vals["WIDTH"]), int(vals["HEIGHT"])
         except Exception:
             continue
-        if w <= 2 or h <= 2: continue
-        cand = {"id": wid, "name": name, "x": int(vals["X"]), "y": int(vals["Y"]), "w": w, "h": h}
-        if best is None or w * h > best["w"] * best["h"]: best = cand
+        if w <= 2 or h <= 2:
+            continue
+        cand = {"id": wid, "name": name, "x": int(vals["X"]),
+                "y": int(vals["Y"]), "w": w, "h": h}
+        if best is None or w * h > best["w"] * best["h"]:
+            best = cand
     return best
+
 
 def popup():
     return find("Fcitx5 Input Window")
+
 
 def clicks(wid, x, y):
     sh(["xdotool", "windowfocus", wid])
@@ -69,180 +142,432 @@ def clicks(wid, x, y):
     sh(["xdotool", "mousemove", "--window", wid, str(x), str(y), "click", "1"])
     time.sleep(0.4)
 
+
 def key(*keys):
     for k in keys:
         sh(["xdotool", "key", "--clearmodifiers", k])
         time.sleep(0.05)
 
+
 def typ(text, delay=30):
-    subprocess.run(["xdotool", "type", "--delay", str(delay), text], env=ENV, timeout=30)
+    subprocess.run(["xdotool", "type", "--delay", str(delay), text],
+                   env=ENV, timeout=30)
+
 
 def lines(tag=None):
-    if not Path(LAG).exists(): return []
+    if not Path(LAG).exists():
+        return []
     out = []
     for ln in Path(LAG).read_text(errors="ignore").splitlines():
         p = ln.split("\t")
-        if p and (tag is None or p[0] == tag): out.append(p)
+        if p and (tag is None or p[0] == tag):
+            out.append(p)
     return out
+
 
 def last_rect():
     r = lines("client_rect")
-    if not r: return None
+    if not r:
+        return None
     p = r[-1]
-    packed = int(p[3]); return (int(p[1]), int(p[2]), packed >> 16, packed & 0xffff)
+    packed = int(p[3])
+    return (int(p[1]), int(p[2]), packed >> 16, packed & 0xffff)
+
 
 def last_preedit():
     r = lines("client_preedit")
     return tuple(map(int, r[-1][1:4])) if r else None
 
+
+def screen_hash(wid):
+    """对候选窗做 XWD 截屏哈希，用于不依赖 addon 的停手刷新测量。"""
+    import hashlib
+    p = subprocess.run(["xwd", "-id", str(wid), "-silent"], env=ENV,
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3)
+    return hashlib.sha256(p.stdout).hexdigest()
+
+
 def clipboard():
-    return sh(["xclip", "-selection", "clipboard", "-o"], 5)
+    a = sh(["xclip", "-selection", "clipboard", "-o"], 5)
+    b = sh(["xclip", "-selection", "primary", "-o"], 5)
+    return a if a else b
 
-def run_app(name, argv, title, click, startup):
-    result = {"app": name, "pass": False, "checks": {}, "reasons": []}
-    Path(LAG).write_text("")
-    proc = subprocess.Popen(argv, env=ENV, stdout=open(f"/tmp/{name}.log", "w"),
-                            stderr=subprocess.STDOUT)
+
+def read_commit(path):
     try:
-        w = None
-        for _ in range(int(startup * 5)):
-            w = find(title); time.sleep(0.2)
-            if w: break
-        if not w:
-            result["reasons"].append(f"窗口未出现: {title}")
-            result["debug"] = {"display": ENV.get("DISPLAY"), "xwin": sh(["xdotool","search","--name","."]).splitlines(), "xdpy": sh(["xdpyinfo"]).splitlines()[:1], "log": Path(f"/tmp/{name}.log").read_text(errors="ignore")[-300:]}
-            return result
-        clicks(w["id"], *click)
+        return Path(path).read_text(errors="ignore")
+    except Exception:
+        return ""
+
+
+def clear_text(kind):
+    if kind == "terminal":
+        key("ctrl+u")
+    else:
         key("ctrl+a", "BackSpace")
-        typ("nihao")
-        time.sleep(0.7)
 
-        # 1) 预编辑 + 候选窗 + 光标跟随
-        pre = last_preedit(); rect = last_rect(); pop = popup()
-        result["preedit"] = pre
-        result["rect"] = rect
-        result["popup"] = pop
-        if not pre or pre[0] <= 0:
-            result["reasons"].append("预编辑未出现")
-        if not pop:
-            result["reasons"].append("候选窗未出现")
-        dx = dy = None
-        if rect and pop:
-            dx = abs(pop["x"] - rect[0])
-            dy = abs(pop["y"] - (rect[1] + rect[3]))
-            result["cursor_dx"], result["cursor_dy"] = dx, dy
-            if dx > 4 or dy > 4:
-                result["reasons"].append(f"光标偏差 {dx}x{dy}px > 4px")
-        else:
-            result["reasons"].append("缺少光标矩形/候选窗")
 
-        # 2) 上屏
-        key("space"); time.sleep(0.3)
-        key("ctrl+a", "ctrl+c"); time.sleep(0.3)
-        clip = clipboard()
-        result["commit"] = clip[:80]
-        if "你好" not in clip:
-            result["reasons"].append("上屏文本不是 你好")
-        key("ctrl+a", "BackSpace"); time.sleep(0.2)
+def wait_window(name, seconds):
+    for _ in range(int(seconds * 5)):
+        w = find(name)
+        if w:
+            return w
+        time.sleep(0.2)
+    return None
 
-        # 3) 翻页（shi -> Page_Down，用候选窗截图哈希判定）
-        typ("shi"); time.sleep(0.7)
-        pop0 = popup()
-        shot0 = shot1 = ""
-        if pop0:
-            subprocess.run(["import", "-window", pop0["id"], "/tmp/page0.png"], env=ENV)
-            shot0 = hashlib.sha256(Path("/tmp/page0.png").read_bytes()).hexdigest() if Path("/tmp/page0.png").exists() else ""
-        key("Page_Down"); time.sleep(0.7)
-        pop1 = popup()
-        if pop1:
-            subprocess.run(["import", "-window", pop1["id"], "/tmp/page1.png"], env=ENV)
-            shot1 = hashlib.sha256(Path("/tmp/page1.png").read_bytes()).hexdigest() if Path("/tmp/page1.png").exists() else ""
-        result["page"] = {"before": shot0[:12], "after": shot1[:12], "preedit": [last_preedit()]}
-        if not (shot0 and shot1 and shot0 != shot1):
-            result["reasons"].append("候选翻页未生效")
-        key("Escape"); time.sleep(0.2)
-        key("ctrl+a", "BackSpace"); time.sleep(0.2)
 
-        # 4) 停手 50ms 内刷新（30+ 字母触发 long mode）
-        long_text = "jintiantianqibucuowomenyiqichuquwanba"
-        last_key_ms = 0.0
-        for ch in long_text:
-            subprocess.run(["xdotool", "type", "--delay", "0", ch], env=ENV, timeout=10)
-            last_key_ms = time.time() * 1000.0
-        end_ms = last_key_ms
+def save_nedit(path):
+    """NEdit Save As 对话框：目录字段 + New File Name，回车保存。"""
+    key("ctrl+s")
+    d = wait_window("Save File As", 5)
+    if not d:
+        log(json.dumps({"save_nedit": "no dialog"}, ensure_ascii=False))
+        return ""
+    log(json.dumps({"save_dialog": d}, ensure_ascii=False))
+    sh(["xdotool", "windowfocus", d["id"]])
+    time.sleep(0.2)
+    w, h = d["w"], d["h"]
+    # 目录字段（Motif 文本框不支持 Ctrl+A 全选，用 Home/Shift+End）
+    sh(["xdotool", "mousemove", "--window", d["id"],
+        str(int(w * 0.6)), str(int(h * 0.09)), "click", "1"])
+    time.sleep(0.2)
+    key("Home", "shift+End")
+    typ("/tmp")
+    key("Return")
+    time.sleep(0.8)
+    # New File Name 字段
+    sh(["xdotool", "mousemove", "--window", d["id"],
+        str(int(w * 0.6)), str(int(h * 0.785)), "click", "1"])
+    time.sleep(0.2)
+    key("Home", "shift+End")
+    typ(Path(path).name)
+    # Motif 对话框：从文件名框 Tab 到 OK 再回车；直接回车在部分焦点状态下
+    # 只会留在对话框里。
+    key("Tab", "Return")
+    time.sleep(1.2)
+    if not Path(path).exists():
+        # Motif 对话框的 OK 按钮是 227x27 行里的第一个 53x27 子窗口；
+        # 某些焦点状态下回车不触发默认按钮，直接点它的屏幕坐标。
+        tree = sh(["xwininfo", "-id", d["id"], "-tree"])
+        log(json.dumps({"save_tree": tree[-800:]}, ensure_ascii=False))
+        # 对话框截图高 482（含约 50px 标题栏），客户区高 432；
+        # OK 在客户区约 (w*0.07, h*0.907)。
+        x = int(w * 0.07)
+        y = int(h * 0.907)
+        log(json.dumps({"save_click_ok": [x, y]}, ensure_ascii=False))
+        sh(["xdotool", "mousemove", "--window", d["id"], str(x), str(y), "click", "1"])
+        time.sleep(1.2)
+    subprocess.run(["import", "-window", d["id"], "/tmp/nedit_dialog_after.png"], env=ENV)
+    # 若出现覆盖确认，默认 OK
+    ow = find("Overwrite")
+    if ow:
+        key("Return")
         time.sleep(0.6)
-        ats = [float(p[1]) for p in lines("long_ui_at")]
-        uis = [float(p[1]) for p in lines("long_ui")]
-        result["idle"] = {"end_ms": round(end_ms, 1), "last_at": round(ats[-1], 1) if ats else None,
-                          "last_ui_ms": round(uis[-1], 2) if uis else None}
-        if not ats:
-            result["reasons"].append("无 long_ui_at（未进入长句模式）")
-        else:
-            delta = ats[-1] - end_ms
-            result["idle"]["delta_ms"] = round(delta, 2)
-            if not (-30 <= delta <= 50):
-                result["reasons"].append(f"停手刷新 {delta:.1f}ms 不在 50ms 内")
-        key("Escape"); key("ctrl+a", "BackSpace")
+    return read_commit(path)
 
-        result["pass"] = not result["reasons"]
-        return result
-    finally:
-        try: proc.terminate()
-        except Exception: pass
-        time.sleep(0.4)
+
+def start_fcitx():
+    global FCITX
+    Path("/tmp/ram_fcitx.log").write_text("")
+    ENV.setdefault("XDG_RUNTIME_DIR", "/tmp/ram_home/run")
+    FCITX = subprocess.Popen(["fcitx5", "--verbose", "default=5"], env=ENV,
+                             stdout=open("/tmp/ram_fcitx.log", "w"),
+                             stderr=subprocess.STDOUT)
+    for _ in range(100):
+        try:
+            if "Loaded addon pinyinime" in Path("/tmp/ram_fcitx.log").read_text(errors="ignore"):
+                return
+        except FileNotFoundError:
+            pass
+        time.sleep(0.2)
+
+
+def ensure_fcitx():
+    if FCITX is None or FCITX.poll() is not None:
+        log(json.dumps({"fcitx": "restart"}, ensure_ascii=False))
+        start_fcitx()
+
 
 def start_session():
     global DISPLAY
     home = ENV.get("HOME", "/tmp/ram_home")
     cfg = Path(home) / ".config/fcitx5"
     cfg.mkdir(parents=True, exist_ok=True)
-    (cfg / "profile").write_text("[Groups/0]\nName=Default\nDefault Layout=us\nDefaultIM=pinyinime\n"
-                                 "[Groups/0/Items/0]\nName=pinyinime\nLayout=\n[GroupOrder]\n0=Default\n")
-    r, w = os.pipe()
-    xvfb = subprocess.Popen(["Xvfb", "-displayfd", str(w), "-screen", "0", "1280x800x24",
-                             "-ac", "-nolisten", "tcp"], env=ENV, pass_fds=(w,),
-                            stdout=open("/tmp/ram_xvfb.log", "w"), stderr=subprocess.STDOUT)
-    os.close(w)
-    num = os.read(r, 16).decode().strip()
-    os.close(r)
-    if not num:
-        raise RuntimeError("Xvfb 未返回 display")
-    DISPLAY = f":{num}"
+    (cfg / "profile").write_text(
+        "[Groups/0]\nName=Default\nDefault Layout=us\nDefaultIM=pinyinime\n"
+        "[Groups/0/Items/0]\nName=pinyinime\nLayout=\n[GroupOrder]\n0=Default\n")
+    xvfb = None
+    for num in range(120, 160):
+        if Path(f"/tmp/.X11-unix/X{num}").exists():
+            continue
+        p = subprocess.Popen(["Xvfb", f":{num}", "-screen", "0", "1280x800x24",
+                              "-ac", "-nolisten", "tcp"], env=ENV,
+                             stdout=open("/tmp/ram_xvfb.log", "w"),
+                             stderr=subprocess.STDOUT)
+        for _ in range(40):
+            if Path(f"/tmp/.X11-unix/X{num}").exists():
+                break
+            if p.poll() is not None:
+                break
+            time.sleep(0.1)
+        if Path(f"/tmp/.X11-unix/X{num}").exists():
+            DISPLAY = f":{num}"
+            xvfb = p
+            break
+        p.terminate()
+    if not xvfb:
+        raise RuntimeError("Xvfb 启动失败")
     ENV["DISPLAY"] = DISPLAY
     os.environ["DISPLAY"] = DISPLAY
-    openbox = subprocess.Popen(["openbox"], env=ENV, stdout=open("/tmp/ram_openbox.log", "w"),
+    openbox = subprocess.Popen(["openbox"], env=ENV,
+                               stdout=open("/tmp/ram_openbox.log", "w"),
                                stderr=subprocess.STDOUT)
     time.sleep(1)
-    subprocess.Popen(["fcitx5", "-D", "--verbose", "default=5"], env=ENV,
-                     stdout=open("/tmp/ram_fcitx.log", "w"), stderr=subprocess.STDOUT)
-    for _ in range(100):
-        try:
-            if "Loaded addon pinyinime" in Path("/tmp/ram_fcitx.log").read_text(errors="ignore"): break
-        except FileNotFoundError: pass
-        time.sleep(0.2)
-    print(json.dumps({"display": DISPLAY}), flush=True)
+    start_fcitx()
+    log(json.dumps({"display": DISPLAY}, ensure_ascii=False))
     return xvfb, openbox
+
+
+def prep_app(app):
+    name, argv, title, click, startup, kind, commit_file = app
+    if commit_file:
+        try:
+            Path(commit_file).unlink()
+        except FileNotFoundError:
+            pass
+    if name == "electron-vscode":
+        shutil.rmtree("/tmp/vscode-data", ignore_errors=True)
+        Path(commit_file).parent.mkdir(parents=True, exist_ok=True)
+        Path(commit_file).write_text("")
+    elif name == "x11-nedit":
+        Path(commit_file).write_text("")
+    return argv
+
+
+def app_env(app):
+    env = dict(ENV)
+    if app[0] == "electron-vscode":
+        env["LD_LIBRARY_PATH"] = "/usr/share/code"
+    return env
+
+
+def run_app(app):
+    name, argv, title, click, startup, kind, commit_file = app
+    result = {"app": name, "pass": False, "checks": {}, "reasons": []}
+    Path(LAG).write_text("")
+    ensure_fcitx()
+    argv = prep_app(app)
+    proc = subprocess.Popen(argv, env=app_env(app),
+                            stdout=open(f"/tmp/{name}.log", "w"),
+                            stderr=subprocess.STDOUT)
+    try:
+        w = wait_window(title, startup)
+        if not w:
+            result["reasons"].append(f"窗口未出现: {title}")
+            result["debug"] = {
+                "display": ENV.get("DISPLAY"),
+                "xwin": sh(["xdotool", "search", "--name", "."]).splitlines(),
+                "log": Path(f"/tmp/{name}.log").read_text(errors="ignore")[-500:],
+            }
+            return result
+        clicks(w["id"], *click)
+        clear_text(kind)
+
+        # 1) 预编辑 + 光标跟随
+        typ("nihao")
+        time.sleep(0.7)
+        pre = last_preedit()
+        rect = last_rect()
+        pop = popup()
+        result.update({"preedit": pre, "rect": rect, "popup": pop})
+        checks = {}
+        checks["preedit"] = bool(pre and pre[0] > 0 and pop)
+        if not checks["preedit"]:
+            result["reasons"].append("预编辑/候选窗未出现")
+        if rect and pop:
+            dx = abs(pop["x"] - rect[0])
+            dy = abs(pop["y"] - (rect[1] + rect[3]))
+            result["cursor_dx"], result["cursor_dy"] = dx, dy
+            checks["cursor"] = dx <= 4 and dy <= 4
+            if not checks["cursor"]:
+                result["reasons"].append(f"光标偏差 {dx}x{dy}px > 4px")
+        else:
+            checks["cursor"] = False
+            result["reasons"].append("缺少光标矩形/候选窗")
+
+        # 2) 翻页（shi -> Page_Down，候选窗截图哈希变化）
+        key("Escape")
+        clear_text(kind)
+        typ("shi")
+        time.sleep(0.7)
+        pop0 = popup()
+        shot0 = shot1 = ""
+        if pop0:
+            subprocess.run(["import", "-window", pop0["id"], "/tmp/page0.png"], env=ENV)
+            shot0 = hashlib.sha256(Path("/tmp/page0.png").read_bytes()).hexdigest() \
+                if Path("/tmp/page0.png").exists() else ""
+        key("Page_Down")
+        time.sleep(0.7)
+        pop1 = popup()
+        if pop1:
+            subprocess.run(["import", "-window", pop1["id"], "/tmp/page1.png"], env=ENV)
+            shot1 = hashlib.sha256(Path("/tmp/page1.png").read_bytes()).hexdigest() \
+                if Path("/tmp/page1.png").exists() else ""
+        checks["page"] = bool(shot0 and shot1 and shot0 != shot1)
+        result["page"] = {"before": shot0[:12], "after": shot1[:12]}
+        if not checks["page"]:
+            result["reasons"].append("候选翻页未生效")
+        key("Escape")
+        clear_text(kind)
+
+        # 3) 上屏（按客户端选择剪贴板/保存文件/终端 cat）
+        commit = ""
+        if kind == "clipboard":
+            typ("nihao")
+            key("space")
+            time.sleep(0.4)
+            key("ctrl+a", "ctrl+c")
+            time.sleep(0.3)
+            commit = clipboard()
+        elif kind == "save_nedit":
+            typ("nihao")
+            key("space")
+            time.sleep(0.4)
+            commit = save_nedit(commit_file)
+        elif kind == "save_direct":
+            typ("nihao")
+            key("space")
+            time.sleep(0.6)
+            key("ctrl+a", "ctrl+c")
+            time.sleep(0.4)
+            clip = clipboard()
+            log(json.dumps({"nedit_clip": clip[-200:]}, ensure_ascii=False))
+            commit = clip or read_commit(commit_file)
+            key("ctrl+s")
+            time.sleep(1.0)
+            if not commit:
+                commit = read_commit(commit_file)
+        elif kind == "save_vscode":
+            typ("nihao")
+            key("space")
+            time.sleep(0.5)
+            key("ctrl+s")
+            time.sleep(1.0)
+            commit = read_commit(commit_file)
+        elif kind == "terminal":
+            typ("nihao")
+            key("space")
+            time.sleep(0.4)
+            key("Return")
+            time.sleep(0.3)
+            key("ctrl+d")
+            time.sleep(0.6)
+            commit = read_commit(commit_file)
+        result["commit"] = commit[:120]
+        checks["commit"] = "你好" in commit
+        if not checks["commit"]:
+            result["reasons"].append("上屏文本不是 你好")
+        clear_text(kind)
+
+        # 4) 停手 50ms 内刷新（长句触发 shadow 模式；以最后一次按键为基准）
+        long_text = "jintiantianqibucuowomenyiqichuquwanba"
+        for ch in long_text[:-1]:
+            subprocess.run(["xdotool", "type", "--delay", "0", ch], env=ENV, timeout=10)
+        pop_before = popup()
+        hash_before = screen_hash(pop_before["id"]) if pop_before else None
+        subprocess.run(["xdotool", "type", "--delay", "0", long_text[-1]],
+                       env=ENV, timeout=10)
+        # 以最后一键真正发送完毕为基准；xdotool 子进程启动开销不计入输入延迟。
+        last_key_ms = time.time() * 1000.0
+        polled_ms = None
+        if hash_before:
+            for _ in range(30):
+                time.sleep(0.005)
+                pop_now = popup()
+                if pop_now and screen_hash(pop_now["id"]) != hash_before:
+                    polled_ms = time.time() * 1000.0 - last_key_ms
+                    break
+        time.sleep(0.6)
+        ats = [float(p[1]) for p in lines("long_ui_at")]
+        if not ats:
+            # 终端类客户端没有 longMode，退回到每次 refreshUI 的墙钟。
+            ats = [float(p[1]) for p in lines("ui_at")]
+        uis = [float(p[1]) for p in lines("long_ui")]
+        result["idle"] = {"last_key_ms": round(last_key_ms, 1),
+                          "last_at": round(max(ats), 1) if ats else None,
+                          "polled_ms": round(polled_ms, 2) if polled_ms is not None else None,
+                          "last_ui_ms": round(uis[-1], 2) if uis else None}
+        if polled_ms is not None:
+            checks["idle"] = -30.0 <= polled_ms <= 50.0
+            if not checks["idle"]:
+                result["reasons"].append(f"停手刷新 {polled_ms:.1f}ms 不在 50ms 内")
+        elif not ats:
+            checks["idle"] = False
+            result["reasons"].append("无 long_ui_at（未进入长句模式）")
+        else:
+            delta = max(ats) - last_key_ms
+            result["idle"]["delta_ms"] = round(delta, 2)
+            checks["idle"] = -30.0 <= delta <= 50.0
+            if not checks["idle"]:
+                result["reasons"].append(f"停手刷新 {delta:.1f}ms 不在 50ms 内")
+        key("Escape")
+        clear_text(kind)
+
+        result["checks"] = checks
+        result["pass"] = all(checks.values())
+        return result
+    finally:
+        try:
+            proc.terminate()
+            proc.wait(timeout=3)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+        time.sleep(0.4)
+
 
 def main():
     Path("/tmp/qt5_textedit.py").write_text(
         "from PyQt5.QtWidgets import QApplication,QTextEdit\n"
         "app=QApplication([]); w=QTextEdit(); w.setWindowTitle('Qt5 Editor'); "
         "w.resize(600,420); w.show(); app.exec_()\n")
+    caps = ensure_capabilities()
+    if not all(caps.values()):
+        out = {"passed": 0, "total": len(APPS), "skipped": True,
+               "capabilities": caps,
+               "reason": "missing " + ",".join(k for k, v in caps.items() if not v)}
+        print(json.dumps(out, ensure_ascii=False))
+        Path("/tmp/real_app_matrix.json").write_text(
+            json.dumps(out, ensure_ascii=False, indent=2))
+        return 2
     xvfb, openbox = start_session()
     rows = []
+    only = os.environ.get("REAL_APP_FILTER", "")
+    apps = [a for a in APPS if not only or a[0] in only.split(",")]
     try:
-        for name, argv, title, click, startup in APPS:
-            rows.append(run_app(name, argv, title, click, startup))
+        for app in apps:
+            rows.append(run_app(app))
             print(json.dumps(rows[-1], ensure_ascii=False))
     finally:
+        if FCITX:
+            try:
+                FCITX.terminate()
+            except Exception:
+                pass
         for p in (openbox, xvfb):
-            try: p.terminate()
-            except Exception: pass
+            try:
+                p.terminate()
+            except Exception:
+                pass
     passed = sum(1 for r in rows if r["pass"])
-    out = {"passed": passed, "total": len(rows), "rows": rows}
+    out = {"passed": passed, "total": len(rows), "capabilities": caps, "rows": rows}
     print(json.dumps(out, ensure_ascii=False))
-    Path("/tmp/real_app_matrix.json").write_text(json.dumps(out, ensure_ascii=False, indent=2))
+    Path("/tmp/real_app_matrix.json").write_text(
+        json.dumps(out, ensure_ascii=False, indent=2))
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())
