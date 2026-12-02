@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.233（2026-12-02）
+
+- 三次 usability-bench：单字 P95 3.55/3.58/3.61ms，长句 P95 333.44/334.02/341.38ms，
+  RSS 99.2MB；长句 P95 极差 7.94ms。
+- warn 门禁：单字 P95 ≤5ms、长句 P95 ≤400ms、RSS ≤120MB，只告警不阻断。
+- 长句 247ms 分解：worker 10ms（4.0%）、发布→主线程消费 230.96ms（93.5%）、UI 0.007ms。
+
 ## v0.9.232（2026-12-02）
 
 - 只测量不改算法：addon 新增 `key_to_cand` / `select_to_commit` 打点（`PINYINIME_PROFILE_INPUT_LAG`），

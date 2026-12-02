@@ -679,6 +679,7 @@ void PinyinIMEState::shadowWorkerLoop() {
             if (shadowStop_) break;
         }
         if (compact.empty()) continue;
+        const auto workerStartAt = std::chrono::steady_clock::now();
 
         if (generation != shadowGeneration_.load()) continue;
         if (compact.size() < kShadowWarmFrom || !engine_->charLM()) continue;
@@ -768,6 +769,8 @@ void PinyinIMEState::shadowWorkerLoop() {
         snap->generation = generation;
         snap->active = !snap->candidates.empty();
         snap->requestedAt = requestedAt;
+        snap->workerStartAt = workerStartAt;
+        snap->publishedAt = std::chrono::steady_clock::now();
         {
             std::lock_guard<std::mutex> lk(shadowSnapshotMutex_);
             if (generation != shadowGeneration_.load()) continue;
@@ -857,6 +860,18 @@ void PinyinIMEState::syncShadowSnapshot() {
     shadowCands_ = snap->candidates;
     shadowCandsKey_ = snap->key;
     shadowActive_ = snap->active && !shadowCands_.empty();
+    // v0.9.233：纯 profiling，把 request→主线程消费拆成排队/计算/发布后等待。
+    if (std::getenv("PINYINIME_PROFILE_INPUT_LAG") &&
+        snap->requestedAt.time_since_epoch().count() != 0 &&
+        snap->publishedAt.time_since_epoch().count() != 0) {
+        const auto now = std::chrono::steady_clock::now();
+        const auto ms = [](auto a, auto b) {
+            return std::chrono::duration<double, std::milli>(b - a).count();
+        };
+        usabilityProfileLog("long_breakdown", ms(snap->requestedAt, now),
+                            ms(snap->requestedAt, snap->workerStartAt),
+                            ms(snap->workerStartAt, snap->publishedAt));
+    }
     // v0.9.232：主线程真正拿到新快照时记一次 request→可见延迟。
     profileShadowUiLag();
 }
@@ -1501,7 +1516,14 @@ void PinyinIMEState::refreshUI() {
         cloudWords_.clear();
         maxPage_ = shadowCands_.empty() ? 0 : (shadowCands_.size() - 1) / ps;
         if (page_ > maxPage_) page_ = maxPage_;
+        const auto uiStart = std::chrono::steady_clock::now();
         updateUI();
+        const double uiMs = std::chrono::duration<double, std::milli>(
+                               std::chrono::steady_clock::now() - uiStart)
+                               .count();
+        if (std::getenv("PINYINIME_PROFILE_INPUT_LAG")) {
+            usabilityProfileLog("long_ui", uiMs, shadowCands_.size(), 0);
+        }
         profileKeyLag(shadowCands_.size());
         // 长句的 UI 刷新可能由按键路径直接同步快照触发，不经过 postShadowRefresh；
         // 这里补一次 ui_lag，保证每条快照只记一次。

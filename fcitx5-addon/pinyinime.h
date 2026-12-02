@@ -106,6 +106,9 @@ struct ShadowSnapshot {
     // 刷新完候选窗后据此算 request→UI 的端到端延迟；正常构建只多存
     // 一个 time_point，不改变候选/提交路径。
     std::chrono::steady_clock::time_point requestedAt{};
+    // v0.9.233：纯 profiling 时间戳，用于把 request→可见拆成排队/计算/等待/UI。
+    std::chrono::steady_clock::time_point workerStartAt{};
+    std::chrono::steady_clock::time_point publishedAt{};
     mutable std::atomic<bool> uiProfileLogged{false};
 };
 

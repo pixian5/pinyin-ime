@@ -316,7 +316,24 @@ def main() -> int:
             except (OSError, ValueError):
                 rss = 0
 
+        # v0.9.233：warn 门禁（只告警不阻断）。阈值来自 v0.9.232 基线 + 余量。
+        limits = {"single_p95_ms": 5.0, "long_p95_ms": 400.0, "rss_mb": 120.0}
+        gate = {
+            "single_p95_ms": {"value": percentile(scen["single_short"], 95),
+                              "limit": limits["single_p95_ms"]},
+            "long_p95_ms": {"value": percentile(scen["long_ui"], 95),
+                            "limit": limits["long_p95_ms"]},
+            "rss_mb": {"value": round(rss / 1024.0, 1) if rss else None,
+                       "limit": limits["rss_mb"]},
+        }
+        for k, g in gate.items():
+            # 读不到 RSS（如 chroot 无 /proc）时记 unknown，不误报通过/超限。
+            g["ok"] = None if g["value"] is None else (g["value"] <= g["limit"])
+            if g["ok"] is False:
+                print(f"::warning::usability {k}={g['value']} 超过 warn 阈值 {g['limit']}")
+
         summary = {
+            "gate_warn": gate,
             "version": (repo / "VERSION").read_text().strip(),
             "generated_at": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
             "samples": {
