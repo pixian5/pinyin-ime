@@ -27,8 +27,12 @@ import stat
 import sys
 import tarfile
 
-# 固定 mtime（秒），保证同一输入多次打包字节稳定；避开 0 以兼容个别挑剔的解包工具
-FIXED_MTIME = 1700000000
+# 固定 mtime（秒），保证同一输入多次打包字节稳定；避开 0 以兼容个别挑剔的解包工具。
+# v0.9.241：与 build_packages.sh 共用 SOURCE_DATE_EPOCH；ar 成员头也用它。
+try:
+    FIXED_MTIME = int(os.environ.get("SOURCE_DATE_EPOCH", "1700000000"))
+except ValueError:
+    FIXED_MTIME = 1700000000
 
 
 def _tar_filter(ti: tarfile.TarInfo) -> tarfile.TarInfo:

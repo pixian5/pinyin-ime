@@ -1,5 +1,15 @@
 # pinyin-ime 发布说明
 
+## v0.9.241（2026-12-03）
+
+- 发布工程收尾，不改输入法核心。固定 `SOURCE_DATE_EPOCH=1700000000`，deb/rpm 各在两个干净目录构建两次，SHA256 **逐字节一致 2/2**。
+- 新增包生命周期测试：deb/rpm 各 4 阶段（安装 0.9.240→升级 0.9.241→降级→purge/erase），**8/8 阶段、61 项检查**；配置模板/用户配置保留、addon 完整、卸载无文件残留。
+- 0.9.241 RPM 补 `%dir /usr/share/pinyin-ime` 与 `%dir /usr/share/doc/pinyin-ime`；旧 0.9.240 RPM 降级后 erase 仅留两个空目录，脚本单独标注。
+- 7 客户端矩阵 **7/7**：`method=cdp` **1**（VS Code），`pixel-fallback` **6**（6 个原生客户端，全部落日志）；新增 `test_cdp_matrix_coverage.sh` 断言，不允许静默回退。
+- qterminal 窗口出现后增加 2s settle，修复冷启动 preedit 丢失；本轮矩阵 130.0s，qterminal 39.3s。
+- `make fault-injection` 本地入口保留，故障注入 **2/2**；GitHub 仍无 `workflow` scope，CI **未跑**。
+- 门禁：ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30、升级 0.9.240→0.9.241 5/5、发布门禁 19/0/0、addon 20/20。
+
 ## v0.9.240（2026-12-03）
 
 - 测试基建二期，不改输入法核心。VS Code 就绪主路径改为 CDP DOM：`Runtime.evaluate` 检查 `document.readyState` 和 `.monaco-workbench` 可见高度，像素标准差只作回退；3 主题 × 2 缩放 **6/6**，workbench 1.68–2.43s。

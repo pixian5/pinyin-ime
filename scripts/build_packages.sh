@@ -39,6 +39,14 @@ cd "$PROJECT_ROOT"
 
 NB="${NB:-/workspace/native-build}"
 VERSION=$(cat VERSION)
+# v0.9.241：可复现构建。默认固定 epoch，所有 stage 文件、RPM tar、RPM 头
+# 和 deb ar/gzip 头都用同一时间，保证同一输入打两次逐字节一致。
+# 需要临时做“非固定时间”的对照包时可显式 SOURCE_DATE_EPOCH=0。
+SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1700000000}"
+case "$SOURCE_DATE_EPOCH" in
+    ''|*[!0-9]*) echo "!! SOURCE_DATE_EPOCH 必须是整数秒: $SOURCE_DATE_EPOCH"; exit 2 ;;
+esac
+export SOURCE_DATE_EPOCH
 # v0.9.187：架构自适应。以前写死 aarch64/arm64，导致 x86_64 机器上打出来的包名
 # 与 addon 安装目录全错（deb 会把 .so 放进 aarch64-linux-gnu，fcitx5 根本找不到）。
 # 需要交叉打包时用环境变量覆盖：ARCH_RPM=... ARCH_DEB=... FCITX5_LIBDIR=...
@@ -136,6 +144,8 @@ stage_rootfs() {
     install -D -m644 "$CHAR_LM" "$root/usr/share/pinyin-ime/char_trigram.bin"
     install -D -m644 "$README_FILE" "$root/usr/share/doc/pinyin-ime/README.md"
     install -D -m755 "$CLI"        "$root/usr/bin/pinyin_ime_cli"
+    # 打包输入统一时间戳；否则 install/cp 的当前时间会进 RPM/DEB 元数据。
+    find "$root" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 }
 
 build_rpm() {
@@ -144,8 +154,11 @@ build_rpm() {
     rm -rf "$top"; mkdir -p "$top"/{SPECS,SOURCES,BUILD,RPMS,SRPMS,BUILDROOT}
     local stage="$WORK/stage-rpm/pinyin-ime-$VERSION"
     stage_rootfs "$stage" "/usr/lib64/fcitx5" "$BUNDLE_RPM_DEB"
-    tar czf "$top/SOURCES/pinyin-ime-$VERSION.tar.gz" \
-        -C "$WORK/stage-rpm" "pinyin-ime-$VERSION"
+    # v0.9.241：GNU tar 固定排序/owner/mtime，gzip -n 去掉头时间；
+    # 不再用 `tar czf`（不同 tar/gzip 版本会写当前时间）。
+    tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 \
+        --numeric-owner -cf - -C "$WORK/stage-rpm" "pinyin-ime-$VERSION" \
+        | gzip -n -9 > "$top/SOURCES/pinyin-ime-$VERSION.tar.gz"
     # v0.9.187：spec 里的架构改成占位符，按本机（或 ARCH_RPM 覆盖）替换。
     # 旧 spec 写死 BuildArch: aarch64，x86_64 上 rpmbuild 直接报
     # "No compatible architectures found for build"。
@@ -160,6 +173,13 @@ build_rpm() {
         --define "__brp_strip %{nil}"
         --define "__brp_strip_comment_note %{nil}"
         --define "__brp_strip_static_archive %{nil}"
+        # v0.9.241：RPM 头/文件时间固定，构建主机名固定；不生成 build-id
+        # 链接，避免链接 mtime 或路径差异进包。
+        --define "_buildhost reproducible"
+        --define "use_source_date_epoch_as_buildtime 1"
+        --define "clamp_mtime_to_source_date_epoch 1"
+        --define "_binary_payload w9.gzdio"
+        --define "_build_id_links none"
     )
     if command -v rpmbuild >/dev/null 2>&1; then
         RB="$(command -v rpmbuild)"

@@ -15,7 +15,7 @@ PREFIX ?= /usr/local
 LIBIME_DIR ?= /workspace/native-build/opt/libime
 ENV_DIR ?= /workspace/native-build/mamba-env
 
-.PHONY: all build cli addon install test clean bench eval train help
+.PHONY: all build cli addon install test clean bench eval train help fault-injection repro lifecycle matrix-cdp
 
 all: build
 
@@ -49,6 +49,20 @@ eval: build
 
 train: build
 	@bash scripts/train_and_eval.sh bench/corpus/news.txt
+
+# v0.9.241：本地失败注入入口（CI 无 workflow scope 时仍可手动跑）。
+fault-injection:
+	@PROOT_BIN="$${PROOT_BIN:-/tmp/proot55}" bash scripts/test_matrix_fault_injection.sh
+
+# v0.9.241：发布工程收尾入口。
+repro:
+	@bash scripts/reproducible_package_test.sh
+
+lifecycle:
+	@bash scripts/test_package_lifecycle.sh
+
+matrix-cdp:
+	@PROOT_BIN="$${PROOT_BIN:-/tmp/proot55}" bash scripts/test_cdp_matrix_coverage.sh
 
 clean:
 	@rm -rf $(BUILD_DIR) fcitx5-addon/build

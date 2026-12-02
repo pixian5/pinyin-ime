@@ -30,6 +30,11 @@
   灰度标准差，结果记 `method=pixel-fallback`。失败区分 `window_not_found`、
   `vscode_workbench_not_ready`、`addon_client_preedit_missing`、
   `vscode_commit_missing`。
+- 0.9.241 起每个客户端都写 `client_ready`：原生 GTK/Qt/X11 没有 CDP 端点，
+  必须显式 `method=pixel-fallback` 并落 `client_ready_fallback` 日志；
+  只有 VS Code 可记 `method=cdp`。禁止把 6 个原生客户端伪造成 CDP。
+  汇总由 `scripts/test_cdp_matrix_coverage.sh` 断言：7/7、CDP 1、回退 6，
+  缺任何一条回退日志即失败。
 - 矩阵结果写入 `/tmp/real_app_matrix.json`，含 `duration_s`、每 app 的
   `timings.window_ms` 和 `timings.workbench_ms`。停手最后一键用进程内
   XTest 注入并立即取时间戳，避免 `xdotool` 进程启动开销污染延迟；判定窗口
@@ -41,7 +46,7 @@
 - CI：`proot-ptrace-smoke` 是独立 ptrace 探针；`fault-injection-optional` 默认
   `vars.PINYIN_IME_ENABLE_FAULT_INJECTION != true` 时 skip，开启后要求
   `[self-hosted, linux, x64, pinyin-ime-matrix]` 测试镜像。GitHub 默认分支当前
-  没有 workflow，且 PAT 缺 `workflow` scope，0.9.240 的 CI 结论是 **未跑
+  没有 workflow，且 PAT 缺 `workflow` scope，0.9.241 的 CI 结论仍是 **未跑
   （不覆盖）**，不得写成“CI 通过”。
 
 ## 3. 准确率冻结基线
@@ -58,13 +63,16 @@
 
 ```bash
 bash scripts/release_check.sh          # 常规门禁（chroot 内有构建产物时全项）
+bash scripts/reproducible_package_test.sh  # deb/rpm 双构建 SHA256 2/2
+bash scripts/test_package_lifecycle.sh      # deb/rpm 安装→升级→降级→purge 8/8
 bash scripts/test_install.sh           # 安装矩阵 30/30
 bash scripts/test_addon_packages.sh     # addon 20/20（16 基础 + deb 2 + RPM 2）
 bash scripts/prepare_real_app_test_image.sh  # 测试镜像 hicolor/fontconfig 预热（需 sudo）
 bash scripts/test_upgrade_install.sh   # 升级安装 5/5
 bash scripts/run_real_app_matrix_proot.sh  # 真实应用矩阵 7/7（CDP 主路径）
+bash scripts/test_cdp_matrix_coverage.sh    # 7 客户端就绪方式：CDP 1 / 像素回退 6
 bash scripts/test_vscode_cdp_ready.sh       # 3 主题 × 2 缩放 CDP 就绪 6/6
-bash scripts/test_matrix_fault_injection.sh  # 故障注入 2/2
+make fault-injection                        # 失败注入 2/2（保留 make 入口）
 bash scripts/test_qterminal_icon_cache.sh    # qterminal 缓存双路径
 bash scripts/ci_proot_ptrace_smoke.sh        # proot 5.5 ptrace 探针（本地/CI）
 ```

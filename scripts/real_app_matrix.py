@@ -135,6 +135,24 @@ def log(msg):
     print(msg, flush=True)
 
 
+def mark_client_ready(result, method, ms, *, cdp_supported=False,
+                      fallback=False, reason="", **extra):
+    """记录每个客户端的就绪方式；回退必须显式打日志，禁止静默。
+
+    原生 GTK/Qt/X11 客户端没有 CDP 端点，也要走这里记 pixel-fallback；
+    这不是“失败”，而是把“为什么不用 CDP”落盘，便于矩阵汇总审计。
+    """
+    info = {"app": result.get("app"), "method": method,
+            "ms": round(float(ms), 1), "cdp_supported": bool(cdp_supported),
+            "fallback": bool(fallback), "reason": reason}
+    info.update(extra)
+    result["client_ready"] = info
+    result["ready_method"] = method
+    key = "client_ready_fallback" if fallback else "client_ready"
+    log(json.dumps({key: info}, ensure_ascii=False))
+    return info
+
+
 def has_proc():
     return Path("/proc/self/status").exists()
 
@@ -698,6 +716,18 @@ def run_app(app):
                 "log": Path(f"/tmp/{name}.log").read_text(errors="ignore")[-500:],
             }
             return result
+        if name == "qt5-qterminal":
+            # qterminal 的窗口标题会先于终端控件可输入出现（冷启动约 39s）；
+            # 立即点击会把 preedit 丢掉。给终端一次明确的 settle，再开始输入。
+            time.sleep(2.0)
+        if name != "electron-vscode":
+            # 原生客户端没有 Chromium CDP；显式记录像素窗口回退原因。
+            mark_client_ready(
+                result, "pixel-fallback",
+                result["timings"]["window_ms"], cdp_supported=False,
+                fallback=True,
+                reason="native GTK/Qt/X11 client has no CDP endpoint; "
+                       "window-title readiness used")
         if name == "electron-vscode":
             result["window_name_before_workbench"] = sh(
                 ["xdotool", "getwindowname", w["id"]])
@@ -709,11 +739,18 @@ def run_app(app):
                     w["id"], seconds=FAULT_READY_TIMEOUT)
                 ready["method"] = "pixel"
                 ready["cdp_error"] = "fault_mode"
+                mark_client_ready(
+                    result, "pixel-fault", ready["ms"], cdp_supported=False,
+                    fallback=True, reason="fault injection: " + FAULT)
             else:
                 cdp = wait_vscode_cdp(seconds=20)
                 result["vscode_cdp"] = cdp
                 if cdp["ready"]:
                     ready = cdp
+                    mark_client_ready(
+                        result, "cdp", ready["ms"], cdp_supported=True,
+                        fallback=False, reason="VS Code .monaco-workbench DOM ready",
+                        cdp=ready.get("cdp"))
                 else:
                     log(json.dumps({"vscode_cdp_fallback": cdp},
                                    ensure_ascii=False))
@@ -721,6 +758,11 @@ def run_app(app):
                     ready["method"] = "pixel-fallback"
                     ready["cdp_error"] = cdp.get("error", "")
                     ready["cdp"] = cdp
+                    mark_client_ready(
+                        result, "pixel-fallback", ready["ms"],
+                        cdp_supported=True, fallback=True,
+                        reason="CDP unavailable: " + (cdp.get("error", "") or "unknown"),
+                        cdp_error=cdp.get("error", ""))
             result["timings"]["workbench_ms"] = ready["ms"]
             result["timings"]["since_launch_ms"] = round(
                 (time.time() - started) * 1000.0, 1)
@@ -982,8 +1024,22 @@ def main():
             except Exception:
                 pass
     passed = sum(1 for r in rows if r["pass"])
-    out = {"passed": passed, "total": len(rows), "duration_s": round(time.time() - matrix_started, 1),
-           "icon_cache": icon_cache, "capabilities": caps, "rows": rows}
+    def _rm(r):
+        return (r.get("client_ready") or {}).get("method", "")
+    cdp_clients = [r["app"] for r in rows if _rm(r) == "cdp"]
+    fallback_clients = [r["app"] for r in rows
+                        if _rm(r) in ("pixel-fallback", "pixel-fault")]
+    out = {"passed": passed, "total": len(rows),
+           "duration_s": round(time.time() - matrix_started, 1),
+           "icon_cache": icon_cache, "capabilities": caps,
+           "ready_methods": {
+               "cdp": len(cdp_clients),
+               "pixel-fallback": len(fallback_clients),
+               "other": len(rows) - len(cdp_clients) - len(fallback_clients),
+           },
+           "cdp_clients": cdp_clients,
+           "fallback_clients": fallback_clients,
+           "rows": rows}
     print(json.dumps(out, ensure_ascii=False))
     Path("/tmp/real_app_matrix.json").write_text(
         json.dumps(out, ensure_ascii=False, indent=2))

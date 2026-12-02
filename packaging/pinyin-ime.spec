@@ -55,7 +55,9 @@ cp -a usr %{buildroot}/usr
 /usr/share/fcitx5/addon/pinyinime.conf
 /usr/share/fcitx5/conf/pinyinime.conf
 /usr/share/fcitx5/inputmethod/pinyinime.inputmethod
+%dir /usr/share/doc/pinyin-ime
 /usr/share/doc/pinyin-ime/README.md
+%dir /usr/share/pinyin-ime
 /usr/share/pinyin-ime/char_trigram.bin
 
 %changelog
