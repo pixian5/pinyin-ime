@@ -44,6 +44,8 @@ ICON_CACHE_MODE=${ICON_CACHE_MODE:-auto}
 ICON_THEME="$ROOT/usr/share/icons/hicolor"
 PORTABLE_THEME="${TMPDIR:-/tmp}/pinyin-ime-icon-theme/hicolor"
 EXTRA_BINDS=""
+CACHE_STAMP="$ROOT/var/lib/pinyin-ime-test-cache.stamp"
+PREBUILT_FONT="$ROOT/var/cache/pinyin-ime-test/fontconfig"
 
 make_portable_icon_cache() {
     local src="$1"
@@ -58,6 +60,12 @@ prepare_icon_cache() {
     if ! command -v gtk-update-icon-cache >/dev/null 2>&1; then
         echo "icon-cache: WARN 缺 gtk-update-icon-cache，无法生成" >&2
         return 1
+    fi
+    if [ "$ICON_CACHE_MODE" = "auto" ] \
+       && [ "${REAL_APP_CACHE_SOURCE:-auto}" != "refresh" ] \
+       && [ -s "$ICON_THEME/icon-theme.cache" ] && [ -f "$CACHE_STAMP" ]; then
+        echo "icon-cache: prebuilt stamp，跳过每轮刷新（$(stat -c%s "$ICON_THEME/icon-theme.cache") bytes）"
+        return 0
     fi
     case "$ICON_CACHE_MODE" in
         off)
@@ -107,12 +115,18 @@ prepare_icon_cache() {
     esac
 }
 
+CACHE_PREP_T0=$(date +%s%3N)
 prepare_icon_cache || true
 
 # 同理，fontconfig 首次扫描也会让 qterminal 慢 30s 左右。优先用 chroot 内
 # root 的系统缓存；没有 sudo 时由 proot 里的用户 fc-cache 写 ~/.cache。
 prepare_font_cache() {
     command -v fc-cache >/dev/null 2>&1 || return 0
+    if [ "${REAL_APP_CACHE_SOURCE:-auto}" != "refresh" ] \
+       && [ -d "$PREBUILT_FONT" ] && [ -f "$CACHE_STAMP" ]; then
+        echo "font-cache: prebuilt stamp，跳过每轮 fc-cache"
+        return 0
+    fi
     if [ "$ICON_CACHE_MODE" = "portable" ]; then
         echo "font-cache: portable 模式不调用 sudo，由 proot 内用户缓存"
         return 0
@@ -125,6 +139,7 @@ prepare_font_cache() {
     fi
 }
 prepare_font_cache || true
+echo "cache-prep: $(( $(date +%s%3N) - CACHE_PREP_T0 ))ms source=${REAL_APP_CACHE_SOURCE:-auto}"
 
 CMD="$PROOT_BIN -r $ROOT \
  -b /proc:/proc -b /dev/pts:/dev/pts -b /dev/ptmx:/dev/ptmx -b /dev/tty:/dev/tty \

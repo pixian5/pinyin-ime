@@ -66,6 +66,19 @@ jobs:
       - name: Run proot 5.5 ptrace smoke
         run: bash scripts/ci_proot_ptrace_smoke.sh
 
+  fault-injection-optional:
+    # v0.9.240：失败注入是可选 job，默认跳过（变量未开启）；需要带
+    # proot 5.5 + chroot 测试镜像的自托管 runner，不在标准 GitHub runner 假跑。
+    if: ${{ vars.PINYIN_IME_ENABLE_FAULT_INJECTION == 'true' }}
+    runs-on: [self-hosted, linux, x64, pinyin-ime-matrix]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run fault injection
+        run: bash scripts/test_matrix_fault_injection.sh
+
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 25

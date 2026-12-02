@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v0.9.239 真实应用矩阵：在 Xvfb + openbox + fcitx5 下逐客户端验收。
+"""v0.9.240 真实应用矩阵：在 Xvfb + openbox + fcitx5 下逐客户端验收。
 
 覆盖 7 个真实客户端：GTK3(gedit)、GTK4(gtk4-demo)、Qt5(PyQt5)、
 Qt5 终端(qterminal)、X11 原生(nedit)、X11 原生(xterm)、Electron(VS Code)。
@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 LAG = os.environ.get("PINYINIME_PROFILE_INPUT_LAG", "/tmp/real_app_lag.tsv")
@@ -32,6 +33,12 @@ ICON_CACHE = ICON_THEME / "icon-theme.cache"
 FAULT = os.environ.get("REAL_APP_FAULT", "").strip()
 FAULT_STARTUP = float(os.environ.get("REAL_APP_FAULT_STARTUP", "2") or 2)
 FAULT_READY_TIMEOUT = float(os.environ.get("REAL_APP_READY_TIMEOUT", "90") or 90)
+# v0.9.240：VS Code 主路径改为 CDP DOM 就绪；像素启发式只作兜底。
+VSCODE_CDP_PORT = int(os.environ.get("VSCODE_CDP_PORT", "0") or 0)
+VSCODE_DATA_DIR = os.environ.get("VSCODE_DATA_DIR", "/tmp/vscode-data")
+VSCODE_THEME = os.environ.get("VSCODE_THEME", "").strip()
+VSCODE_SCALE = os.environ.get("VSCODE_SCALE", "").strip()
+READY_ONLY = os.environ.get("REAL_APP_READY_ONLY", "") == "1"
 
 
 def prepare_icon_cache():
@@ -107,7 +114,9 @@ APPS = [
     ("electron-vscode", ["/usr/share/code/code", "--no-sandbox", "--disable-gpu",
                          "--gtk-im-module=fcitx",
                          "--disable-extensions", "--disable-dev-shm-usage",
-                         "--user-data-dir=/tmp/vscode-data",
+                         f"--remote-debugging-port={VSCODE_CDP_PORT}",
+                         "--remote-allow-origins=*",
+                         f"--user-data-dir={VSCODE_DATA_DIR}",
                          "/tmp/vscode_commit.txt"],
      "Visual Studio Code", (600, 300), 60, "save_vscode",
      "/tmp/vscode_commit.txt"),
@@ -359,6 +368,107 @@ def window_stddev(wid):
         return None
 
 
+def cdp_pages(port=VSCODE_CDP_PORT, timeout=0.8):
+    """读取 Chromium CDP /json/list；端口 0 时从 user-data-dir 读实际端口。"""
+    if not port:
+        try:
+            port = int((Path(VSCODE_DATA_DIR) / "DevToolsActivePort")
+                       .read_text().splitlines()[0].strip())
+        except Exception as exc:
+            return [], f"DevToolsActivePort 未就绪: {type(exc).__name__}: {exc}"[-300:]
+    try:
+        url = f"http://127.0.0.1:{port}/json/list"
+        with urllib.request.urlopen(url, timeout=timeout) as r:
+            pages = json.loads(r.read().decode("utf-8", "replace"))
+        if not isinstance(pages, list):
+            return [], f"CDP /json/list 不是数组: {type(pages).__name__}"
+        return pages, ""
+    except Exception as exc:
+        return [], f"{type(exc).__name__}: {exc}"[-300:]
+
+
+def cdp_eval(ws_url, expression, timeout=1.5):
+    """最小 CDP WebSocket 调用，只用于 Runtime.evaluate。"""
+    try:
+        import websocket  # python3-websocket；测试镜像需预装
+    except Exception as exc:
+        raise RuntimeError(f"缺 python3-websocket: {exc}")
+    ws = websocket.create_connection(ws_url, timeout=timeout)
+    try:
+        ws.send(json.dumps({
+            "id": 1, "method": "Runtime.evaluate",
+            "params": {"expression": expression, "returnByValue": True,
+                       "awaitPromise": True},
+        }))
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            msg = json.loads(ws.recv())
+            if msg.get("id") != 1:
+                continue
+            if "error" in msg:
+                raise RuntimeError(str(msg["error"])[-300:])
+            res = msg.get("result", {})
+            if res.get("exceptionDetails"):
+                raise RuntimeError(str(res["exceptionDetails"])[-300:])
+            return res.get("result", {}).get("value")
+        raise TimeoutError("CDP Runtime.evaluate 超时")
+    finally:
+        try:
+            ws.close()
+        except Exception:
+            pass
+
+
+def wait_vscode_cdp(seconds=30):
+    """CDP DOM 就绪：.monaco-workbench 已挂载且可见。
+
+    返回 ready/method/ms/cdp；CDP 不可用时 ready=False，由调用方回退像素。
+    """
+    t0 = time.time()
+    try:
+        import websocket  # noqa: F401
+    except Exception as exc:
+        return {"ready": False, "method": "cdp",
+                "ms": 0.0, "error": f"缺 python3-websocket: {exc}"}
+    last_error = ""
+    last_targets = []
+    expression = """(() => {
+      const w = document.querySelector('.monaco-workbench');
+      const h = w ? Math.round(w.getBoundingClientRect().height) : 0;
+      return {ready: document.readyState === 'complete' && !!w && h > 100,
+              state: document.readyState, workbench: !!w, height: h};
+    })()"""
+    while time.time() - t0 < seconds:
+        pages, err = cdp_pages()
+        if err:
+            last_error = err
+        last_targets = [{"type": p.get("type"), "title": p.get("title"),
+                         "url": p.get("url")}
+                        for p in pages[:5]]
+        for page in pages:
+            ws_url = page.get("webSocketDebuggerUrl")
+            if not ws_url or page.get("type") != "page":
+                continue
+            title = (page.get("title") or "").lower()
+            url = (page.get("url") or "").lower()
+            if "vscode" not in title and "vscode_commit" not in url:
+                continue
+            try:
+                value = cdp_eval(ws_url, expression, timeout=1.2)
+                if isinstance(value, dict) and value.get("ready"):
+                    return {"ready": True, "method": "cdp",
+                            "ms": round((time.time() - t0) * 1000.0, 1),
+                            "cdp": value, "targets": last_targets}
+                last_error = f"DOM 未就绪: {value}"
+            except Exception as exc:
+                last_error = f"{type(exc).__name__}: {exc}"[-300:]
+        time.sleep(0.25)
+    return {"ready": False, "method": "cdp",
+            "ms": round((time.time() - t0) * 1000.0, 1),
+            "error": last_error or "CDP 无 VS Code page target",
+            "targets": last_targets}
+
+
 def wait_vscode_workbench(wid, seconds=90):
     """轮询 VS Code 工作台绘制的可见信号，替代固定 45+12s 死等。
 
@@ -501,7 +611,17 @@ def prep_app(app):
         except FileNotFoundError:
             pass
     if name == "electron-vscode":
-        shutil.rmtree("/tmp/vscode-data", ignore_errors=True)
+        shutil.rmtree(VSCODE_DATA_DIR, ignore_errors=True)
+        user = Path(VSCODE_DATA_DIR) / "User"
+        user.mkdir(parents=True, exist_ok=True)
+        if VSCODE_THEME or VSCODE_SCALE:
+            settings = {}
+            if VSCODE_THEME:
+                settings["workbench.colorTheme"] = VSCODE_THEME
+            if VSCODE_SCALE:
+                settings["window.zoomLevel"] = int(VSCODE_SCALE)
+            (user / "settings.json").write_text(
+                json.dumps(settings, ensure_ascii=False, indent=2))
         Path(commit_file).parent.mkdir(parents=True, exist_ok=True)
         Path(commit_file).write_text("")
     elif name == "x11-nedit":
@@ -581,17 +701,46 @@ def run_app(app):
         if name == "electron-vscode":
             result["window_name_before_workbench"] = sh(
                 ["xdotool", "getwindowname", w["id"]])
-            ready = wait_vscode_workbench(
-                w["id"], seconds=FAULT_READY_TIMEOUT if FAULT else 90)
+            # v0.9.240：CDP DOM 主路径；像素只作兜底。故障注入的
+            # workbench_not_ready 用 xterm 替身，没有 CDP，直接走像素，
+            # 保持 7s 级故障样本而不是多等 30s。
+            if FAULT:
+                ready = wait_vscode_workbench(
+                    w["id"], seconds=FAULT_READY_TIMEOUT)
+                ready["method"] = "pixel"
+                ready["cdp_error"] = "fault_mode"
+            else:
+                cdp = wait_vscode_cdp(seconds=20)
+                result["vscode_cdp"] = cdp
+                if cdp["ready"]:
+                    ready = cdp
+                else:
+                    log(json.dumps({"vscode_cdp_fallback": cdp},
+                                   ensure_ascii=False))
+                    ready = wait_vscode_workbench(w["id"], seconds=90)
+                    ready["method"] = "pixel-fallback"
+                    ready["cdp_error"] = cdp.get("error", "")
+                    ready["cdp"] = cdp
             result["timings"]["workbench_ms"] = ready["ms"]
+            result["timings"]["since_launch_ms"] = round(
+                (time.time() - started) * 1000.0, 1)
             result["vscode_workbench"] = ready
             result["window_name_after_workbench"] = sh(
                 ["xdotool", "getwindowname", w["id"]])
+            if READY_ONLY:
+                result["checks"] = {"workbench": ready["ready"]}
+                result["pass"] = bool(ready["ready"])
+                if not ready["ready"]:
+                    result["diagnosis"] = "vscode_workbench_not_ready"
+                    result["reasons"].append(
+                        "CDP/像素均未就绪: %s" % ready.get("error", ""))
+                return result
             if not ready["ready"]:
                 result["diagnosis"] = "vscode_workbench_not_ready"
                 result["reasons"].append(
-                    "VS Code 窗口已出现但工作台未就绪（未绘制，stddev=%s）"
-                    % ready.get("stddev"))
+                    "VS Code 窗口已出现但工作台未就绪（method=%s，stddev=%s，cdp=%s）"
+                    % (ready.get("method"), ready.get("stddev"),
+                       ready.get("cdp_error", "")))
                 return result
         # 1) 预编辑 + 光标跟随。Electron 首次聚焦偶尔会吃掉第一轮按键；
         # 允许一次干净重试，仍然没有 client_preedit 才判失败。

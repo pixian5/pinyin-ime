@@ -1,13 +1,14 @@
 #!/bin/bash
-# fcitx5 addon 实机验收脚本（v0.9.239）
+# fcitx5 addon 实机验收脚本（v0.9.240）
 #
-# 只支持系统包安装布局（deb/rpm/runtime 装到 /usr），共 18 项：
+# 只支持系统包安装布局（deb/runtime 装到 /usr）；16 项基础 + 2 项 deb 包检查 = 18 项：
 #   /usr/lib/<triplet>/fcitx5/libpinyinime.so
 #   /usr/share/fcitx5/addon/pinyinime.conf
 #   /usr/lib/<triplet>/libime/zh_CN.lm
 #   /usr/share/libime/sc.dict
 #
-# v0.9.239 起删除 native-build 分支：旧的 $NB/opt 布局不再维护，
+# RPM 侧的 rpm -V/归属由 test_addon_rpm_verify.sh 单独统计，不混入本脚本。
+# v0.9.240 起删除 native-build 分支：旧的 $NB/opt 布局不再维护，
 # 避免“脚本通过但实际没测系统包”的误导。设置 NB 也不会改变探测路径。
 #
 # 环境能力（Xvfb / DBus）缺失时脚本自己起 xvfb-run / dbus-run-session；
@@ -35,7 +36,7 @@ first_file() {
 }
 
 if [ -n "${NB:-}" ]; then
-    echo "NOTE: 忽略 NB=$NB；本脚本只验收系统包安装布局（v0.9.239 起删除 native-build 分支）" >&2
+    echo "NOTE: 忽略 NB=$NB；本脚本只验收系统包安装布局（v0.9.240 起删除 native-build 分支）" >&2
 fi
 
 ADDON_SO=$(first_file /usr/lib/*/fcitx5/libpinyinime.so \
@@ -106,7 +107,7 @@ test -r "$LM" && test -r "$DICT"; check $? "libime 数据可读"
 echo "[8] 检查 addon 安装位置"
 test -f "$ADDON_SO"; check $? "addon 已安装"
 
-# 9. 安装包完整性与文件归属（v0.9.239）
+# 9. 安装包完整性与文件归属（v0.9.240）
 echo "[9] 检查 dpkg 完整性与归属"
 DPKG_V_LOG=/tmp/fcitx5_addon_dpkgV.log
 PKG=$(dpkg-query -S "$ADDON_SO" 2>/dev/null | head -1 | cut -d: -f1)

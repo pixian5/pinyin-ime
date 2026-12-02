@@ -1,5 +1,15 @@
 # pinyin-ime 发布说明
 
+## v0.9.240（2026-12-03）
+
+- 测试基建二期，不改输入法核心。VS Code 就绪主路径改为 CDP DOM：`Runtime.evaluate` 检查 `document.readyState` 和 `.monaco-workbench` 可见高度，像素标准差只作回退；3 主题 × 2 缩放 **6/6**，workbench 1.68–2.43s。
+- CDP 用 `--remote-debugging-port=0` 自动分配端口，避免宿主 9222 冲突；不可用时记录 `vscode_cdp` 错误并像素兜底。故障注入 `workbench_not_ready` 不走 CDP，保持 7s 级样本。
+- 完整真实应用矩阵 **7/7、84.0s**；qterminal 1139.8ms，VS Code workbench 2188.6ms，光标最大 1px（nedit）。
+- 新增 `scripts/prepare_real_app_test_image.sh`，把 hicolor + fontconfig 缓存固化到测试镜像；cache-prep **3571ms → 16ms**，无 sudo portable 路径保留并 **2/2**（1405.1/1500.3ms）。
+- addon 补 RPM 侧 `rpm -V --nodeps` 与文件归属检查 **2/2**；新增 `test_addon_packages.sh` 汇总 deb 18 + RPM 2 = **20/20**，与 deb 的 dpkg 统计分开。
+- `.github/workflows/ci.yml` 新增 `fault-injection-optional`，默认 skip；GitHub 无 `workflow` scope，本轮 CI **未跑**。
+- 门禁：ASan+UBSan 721/721、快照 42/42、TSan 8 类、安装矩阵 30/30、升级 0.9.239→0.9.240 5/5、发布门禁 19/0/0。
+
 ## v0.9.239（2026-12-03）
 
 - 测试基建，不改输入法核心。真实应用矩阵 **7/7**、总时长 **95.3s**、光标最大 1px；qterminal 1.47s。

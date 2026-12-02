@@ -1,10 +1,10 @@
 #!/bin/bash
-# v0.9.239 升级安装验证：0.9.238 -> 0.9.239
+# v0.9.240 升级安装验证：0.9.239 -> 0.9.240
 # 必须在 chroot/容器内以 root 运行（dpkg）。输出 JSON 供发布检查引用。
 set -u
 DIST=${1:-/src/dist}
-OLD="${OLD_PKG:-$DIST/pinyin-ime_0.9.238_amd64.deb}"
-NEW_VER=${NEW_VER:-0.9.239}
+OLD="${OLD_PKG:-$DIST/pinyin-ime_0.9.239_amd64.deb}"
+NEW_VER=${NEW_VER:-0.9.240}
 NEW="${NEW_PKG:-$DIST/pinyin-ime_${NEW_VER}_amd64.deb}"
 export HOME=/tmp/upg_home
 rm -rf "$HOME"; mkdir -p "$HOME/.config/fcitx5/conf" "$HOME/.local/share/pinyin-ime"

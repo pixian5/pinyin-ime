@@ -1,5 +1,5 @@
 #!/bin/bash
-# v0.9.239 qterminal hicolor 缓存双路径验收：
+# v0.9.240 qterminal hicolor 缓存双路径验收：
 #   1) 有 sudo：sudo chroot 生成 root-owned icon-theme.cache；
 #   2) 无 sudo 可移植：复制主题到 /tmp，proot 绑定后生成用户可写缓存。
 # 只跑 qt5-qterminal，避免整矩阵；不改输入法。
