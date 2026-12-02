@@ -215,6 +215,12 @@ jobs:
             --single 500 --long 200 --mixed 200 --cold-starts 3 \
             --out /tmp/usability232
 
+      - name: Run idle refresh regression (10 letters, no key)
+        run: |
+          bash scripts/usability_bench.sh \
+            --single 0 --long 0 --mixed 0 --cold-starts 1 --idle-check \
+            --out /tmp/idle234
+
       - name: Upload usability summary
         if: always()
         uses: actions/upload-artifact@v4
