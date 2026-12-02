@@ -9,6 +9,8 @@
 
 - **v0.9.233 可用性三次复测 + 长句耗时分解（不改算法）**：同一 VM 连跑三次 500/200/200，**单字 P95 3.55–3.61ms（极差 0.06）、长句 P95 333.44–341.38ms（极差 7.94）、RSS 99.2MB**，三场景 0 失败。warn 门禁落地：单字 P95 ≤5ms、长句 P95 ≤400ms、RSS ≤120MB，超限只打 `::warning::` 不阻断，读不到 RSS 记 unknown。长句 247ms 分解：worker 解码+候选 10ms（4.0%）、**发布→主线程消费等待 230.96ms（93.5%）**、addon UI 更新 0.007ms——瓶颈是“停手后候选窗要等下一次按键才刷新”，不是解码。GitHub token 的 30 秒操作单已单独成文，等用户换 token。详见 **[三次复测与耗时分解](docs/20261202-1610-v0.9.233-可用性三次复测与长句耗时分解-豆包.md)**、**[当前开发进度](docs/20261202-1610-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-1610-下一步待实现-豆包.md)**、**[GitHub workflow token 30 秒操作单](docs/20261202-1532-GitHub-workflow-token-30秒操作单-豆包.md)**。
 
+**v0.9.234 发布产物**：deb https://aka.doubaocdn.com/s/cdYMuuOJe5 · rpm https://aka.doubaocdn.com/s/C8YOHk2HG2 · runtime https://aka.doubaocdn.com/s/3lVGuG13f2 · SHA256SUMS https://aka.doubaocdn.com/s/AoUh5tQLzJ
+
 **v0.9.233 发布产物**：deb https://aka.doubaocdn.com/s/TXCKHRQ2ey · rpm https://aka.doubaocdn.com/s/cGSxsC6CDo · runtime https://aka.doubaocdn.com/s/UO69U7aA3K · SHA256SUMS https://aka.doubaocdn.com/s/DCVMSdiHeO
 
 **v0.9.232 发布产物**：deb https://aka.doubaocdn.com/s/GSuDtK0WO9 · rpm https://aka.doubaocdn.com/s/2mTy2h9l0A · runtime https://aka.doubaocdn.com/s/Uy0ZpsA2T5 · SHA256SUMS https://aka.doubaocdn.com/s/UJLfRRQXeg
