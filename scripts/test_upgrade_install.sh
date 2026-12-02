@@ -1,10 +1,11 @@
 #!/bin/bash
-# v0.9.236 升级安装验证：0.9.235 -> 0.9.236
+# v0.9.237 升级安装验证：0.9.236 -> 0.9.237
 # 必须在 chroot/容器内以 root 运行（dpkg）。输出 JSON 供发布检查引用。
 set -u
 DIST=${1:-/src/dist}
-OLD="${OLD_PKG:-$DIST/pinyin-ime_0.9.235_amd64.deb}"
-NEW="${NEW_PKG:-$DIST/pinyin-ime_0.9.236_amd64.deb}"
+OLD="${OLD_PKG:-$DIST/pinyin-ime_0.9.236_amd64.deb}"
+NEW_VER=${NEW_VER:-0.9.237}
+NEW="${NEW_PKG:-$DIST/pinyin-ime_${NEW_VER}_amd64.deb}"
 export HOME=/tmp/upg_home
 rm -rf "$HOME"; mkdir -p "$HOME/.config/fcitx5/conf" "$HOME/.local/share/pinyin-ime"
 CFG="$HOME/.config/fcitx5/conf/pinyinime.conf"
@@ -32,11 +33,11 @@ AFTER_DUMP=$(echo dummy | pinyin_ime_cli --dump-user --user-data "$HOME/.local/s
 AFTER_SHA=$(sha256sum "$HOME/.local/share/pinyin-ime/user.dict" 2>/dev/null | cut -d' ' -f1)
 AFTER_CFG=$(sha256sum "$CFG" | cut -d' ' -f1)
 TOP1=$(echo nihao | pinyin_ime_cli --quiet --top1 --user-data "$HOME/.local/share/pinyin-ime" /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict 1 2>/dev/null | head -1)
-CHECKS=$(python3 - "$V0" "$V1" "$BEFORE_DUMP" "$AFTER_DUMP" "$BEFORE_SHA" "$AFTER_SHA" "$BEFORE_CFG" "$AFTER_CFG" "$TOP1" <<'PY'
+CHECKS=$(python3 - "$NEW_VER" "$V0" "$V1" "$BEFORE_DUMP" "$AFTER_DUMP" "$BEFORE_SHA" "$AFTER_SHA" "$BEFORE_CFG" "$AFTER_CFG" "$TOP1" <<'PY'
 import json,sys
-v0,v1,bd,ad,bs,as_,bc,ac,top=sys.argv[1:]
+ver,v0,v1,bd,ad,bs,as_,bc,ac,top=sys.argv[1:]
 checks={
- "version_0.9.236": v1.endswith("0.9.236"),
+ "version_"+ver: v1.endswith(ver),
  "config_preserved": bc==ac,
  "user_dict_count_preserved": bd==ad and int(bd)>0,
  "user_dict_sha_preserved": bool(bs) and bs==as_,

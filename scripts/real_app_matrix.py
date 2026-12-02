@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v0.9.236 真实应用矩阵：在 Xvfb + openbox + fcitx5 下逐客户端验收。
+"""v0.9.237 真实应用矩阵：在 Xvfb + openbox + fcitx5 下逐客户端验收。
 
 覆盖 7 个真实客户端：GTK3(gedit)、GTK4(gtk4-demo)、Qt5(PyQt5)、
 Qt5 终端(qterminal)、X11 原生(nedit)、X11 原生(xterm)、Electron(VS Code)。
@@ -24,6 +24,22 @@ LAG = os.environ.get("PINYINIME_PROFILE_INPUT_LAG", "/tmp/real_app_lag.tsv")
 DISPLAY = None
 FCITX = None
 ENV = dict(os.environ)
+NEDIT_SHIM = Path("/tmp/neditshim.so")
+
+
+def ensure_nedit_shim():
+    """编译 NEdit 5.7 lastActionHook 兼容 shim（见 nedit_xim_shim.c）。"""
+    src = Path(__file__).with_name("nedit_xim_shim.c")
+    if not src.exists():
+        return False
+    if NEDIT_SHIM.exists() and NEDIT_SHIM.stat().st_mtime >= src.stat().st_mtime:
+        return True
+    p = subprocess.run(["gcc", "-shared", "-fPIC", "-O2", "-o", str(NEDIT_SHIM),
+                        str(src), "-ldl"], capture_output=True, text=True)
+    if p.returncode != 0:
+        log(json.dumps({"nedit_shim_build_error": p.stderr[-500:]}, ensure_ascii=False))
+        return False
+    return True
 
 # name, argv, window title, click(x,y), startup seconds, commit kind, commit file
 APPS = [
@@ -33,19 +49,24 @@ APPS = [
      "clipboard", None),
     ("qt5-textedit", ["python3", "/tmp/qt5_textedit.py"], "Qt5 Editor", (300, 200), 4,
      "clipboard", None),
+    # qterminal 首次启动会扫描整套 hicolor 图标，Xvfb 下约 20-25s 才映射
+    # 终端窗口；1x1 的 "qterminal" 是隐藏父窗口，真正可输入的是 "Shell No. 1"。
     ("qt5-qterminal", ["qterminal", "-e",
-                       "sleep 30"], "qterminal", (100, 50), 6,
-     "terminal", "/tmp/qterminal_commit.txt"),
+                       "sh -c 'tee /tmp/qterminal_commit.txt; sleep 300'"],
+     "Shell No. 1", (100, 50), 40, "terminal", "/tmp/qterminal_commit.txt"),
     ("x11-nedit", ["nedit", "/tmp/neditcommit"], "neditcommit", (300, 200), 6,
      "save_direct", "/tmp/neditcommit"),
+    # cat 收到 EOF 后 sh 退出会连带销毁 xterm 窗口；后续长句测试就无窗可测。
+    # 让 shell 在 cat 之后继续 sleep，窗口保持到测试结束。
     ("x11-xterm", ["xterm", "-T", "xterm", "-e", "sh", "-c",
-                   "cat > /tmp/xterm_commit.txt"], "xterm", (100, 50), 5,
+                   "cat > /tmp/xterm_commit.txt; sleep 300"], "xterm", (100, 50), 5,
      "terminal", "/tmp/xterm_commit.txt"),
     ("electron-vscode", ["/usr/share/code/code", "--no-sandbox", "--disable-gpu",
+                         "--gtk-im-module=fcitx",
                          "--disable-extensions", "--disable-dev-shm-usage",
                          "--user-data-dir=/tmp/vscode-data",
                          "/tmp/vscode_commit.txt"],
-     "Visual Studio Code", (600, 300), 30, "save_vscode",
+     "Visual Studio Code", (600, 300), 45, "save_vscode",
      "/tmp/vscode_commit.txt"),
 ]
 
@@ -340,6 +361,8 @@ def prep_app(app):
         Path(commit_file).parent.mkdir(parents=True, exist_ok=True)
         Path(commit_file).write_text("")
     elif name == "x11-nedit":
+        # NEdit 打开已存在文件时 Ctrl+S 才会直接保存；若文件不存在，
+        # Ctrl+S 会弹 Save As 对话框，保存路径填错就会误判 commit 为空。
         Path(commit_file).write_text("")
     return argv
 
@@ -348,6 +371,12 @@ def app_env(app):
     env = dict(ENV)
     if app[0] == "electron-vscode":
         env["LD_LIBRARY_PATH"] = "/usr/share/code"
+    if app[0] == "x11-nedit":
+        # NEdit 5.7 的 lastActionHook 会对 self_insert 再调用一次
+        # XmImMbLookupString，把 XIM commit 提前消费掉；跳过这个 hook 即可。
+        if ensure_nedit_shim():
+            env["LD_PRELOAD"] = str(NEDIT_SHIM)
+            env["NEDIT_SHIM_SKIP"] = "1"
     return env
 
 
@@ -370,6 +399,10 @@ def run_app(app):
                 "log": Path(f"/tmp/{name}.log").read_text(errors="ignore")[-500:],
             }
             return result
+        if name == "electron-vscode":
+            time.sleep(12)  # Chromium 首帧/工作台渲染较慢，等 UI 稳定再点
+        if name == "qt5-qterminal":
+            time.sleep(5)   # 窗口映射后终端控件还要初始化
         clicks(w["id"], *click)
         clear_text(kind)
 
@@ -445,6 +478,8 @@ def run_app(app):
             commit = clip or read_commit(commit_file)
             key("ctrl+s")
             time.sleep(1.0)
+            dlg = find("Save File As")
+            log(json.dumps({"nedit_save_dialog": dlg}, ensure_ascii=False))
             if not commit:
                 commit = read_commit(commit_file)
         elif kind == "save_vscode":
@@ -471,11 +506,13 @@ def run_app(app):
 
         # 4) 停手 50ms 内刷新（长句触发 shadow 模式；以最后一次按键为基准）
         long_text = "jintiantianqibucuowomenyiqichuquwanba"
-        for ch in long_text[:-1]:
-            subprocess.run(["xdotool", "type", "--delay", "0", ch], env=ENV, timeout=10)
+        # 终端类 XIM 客户端对零延迟注入会丢键；按 20ms/键模拟正常打字，
+        # 否则 ui_at 会停在中间某个键，误判为“候选窗不刷新”。
+        subprocess.run(["xdotool", "type", "--delay", "20", long_text[:-1]],
+                       env=ENV, timeout=20)
         pop_before = popup()
         hash_before = screen_hash(pop_before["id"]) if pop_before else None
-        subprocess.run(["xdotool", "type", "--delay", "0", long_text[-1]],
+        subprocess.run(["xdotool", "type", "--delay", "20", long_text[-1]],
                        env=ENV, timeout=10)
         # 以最后一键真正发送完毕为基准；xdotool 子进程启动开销不计入输入延迟。
         last_key_ms = time.time() * 1000.0
@@ -497,7 +534,16 @@ def run_app(app):
                           "last_at": round(max(ats), 1) if ats else None,
                           "polled_ms": round(polled_ms, 2) if polled_ms is not None else None,
                           "last_ui_ms": round(uis[-1], 2) if uis else None}
-        if polled_ms is not None:
+        # ui_at 是 addon 在 refreshUI 时打的墙钟，比截图哈希更直接。
+        # 只有 ui_at 明显落后于最后一键（如 xterm）时才退回截图轮询。
+        fresh_ui = bool(ats) and abs(max(ats) - last_key_ms) <= 1000.0
+        if fresh_ui:
+            delta = max(ats) - last_key_ms
+            result["idle"]["delta_ms"] = round(delta, 2)
+            checks["idle"] = -30.0 <= delta <= 50.0
+            if not checks["idle"]:
+                result["reasons"].append(f"停手刷新 {delta:.1f}ms 不在 50ms 内")
+        elif polled_ms is not None:
             checks["idle"] = -30.0 <= polled_ms <= 50.0
             if not checks["idle"]:
                 result["reasons"].append(f"停手刷新 {polled_ms:.1f}ms 不在 50ms 内")

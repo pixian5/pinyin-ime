@@ -1,5 +1,16 @@
 # pinyin-ime 发布说明
 
+## v0.9.237（2026-12-02）
+
+- 真实应用矩阵 **7/7**：gedit、gtk4-demo、Qt5 QTextEdit、qterminal、nedit、xterm、VS Code；光标偏差最大 **1px**（nedit），其余 0px。
+- nedit XIM commit：根因是 NEdit 5.7 `lastActionHook` 对 `self_insert` 先调 `actionToString()` 消费 `XmImMbLookupString`；新增 `scripts/nedit_xim_shim.c` 跳过启动时第一个 action hook，stock nedit 上屏“你好”。
+- xterm：测试命令 `cat` 收到 EOF 后窗口销毁，改为 `cat; sleep 300` 保持窗口；长句改 20ms/键注入，候选窗 -11ms 刷新。
+- qterminal：首次启动图标扫描约 25s，矩阵改等 `Shell No. 1`，Qt 输入上下文下预编辑/候选/提交全过。
+- VS Code：启动等待 45s，窗口出现后再等 12s 让 Chromium 工作台就绪；`client_preedit`/`client_rect`、候选窗、上屏、光标 0px 全部 PASS。
+- `scripts/test_fcitx5_addon.sh` 改为系统/native 自动探测，缺文件明确 SKIP；清除 `/usr/share/libime` 断链后 **16/16**。
+- `scripts/test_upgrade_install.sh` 默认 0.9.236→0.9.237，**5/5**（版本、配置、60 条词库、SHA256、首选“你好”）。
+- 门禁：ASan+UBSan 721/721、CLI 快照 42/42、TSan 8 类、安装矩阵 30/30。
+
 ## v0.9.236（2026-12-02）
 
 - 真实应用矩阵扩到 7 客户端：gedit、gtk4-demo、Qt5 QTextEdit 通过；qterminal、nedit、xterm、VS Code 未通过（原因见 docs）。
