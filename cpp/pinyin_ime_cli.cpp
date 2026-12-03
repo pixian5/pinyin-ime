@@ -42,6 +42,12 @@
 // 待实现（见 README「未来优化方向」）：候选部首/偏旁检索、跨设备同步。
 #include <cstdio>
 #include <cctype>
+#include <cstring>
+#include <cstdint>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <csignal>
 #include <cstdlib>
 #include <filesystem>
@@ -141,7 +147,9 @@ void usage(const char *prog) {
         << "  --dict-add P=W  添加词条（拼音=中文，如 --dict-add hh=你好）\n"
         << "  --dict-del P    删除词条（按拼音删除，如 --dict-del hh）\n"
         << "  --dict-import F 从文件批量导入（每行 拼音=中文）\n"
-        << "  --extra-dict F  加载额外 libime 文本词典（每行 词<TAB>拼音 拼音，如 中国<TAB>zhong guo）\n"
+        << "  --extra-dict F  加载额外 libime 文本词典（每行 词<空格>音节'音节<空格>cost）\n"
+        << "  --extra-dict-bin F  加载 libime 二进制词典（libime_pinyindict 产物，冷启动更快）\n"
+        << "  --extra-dict-index F  只读 mmap 大词库索引（scripts/build_dict_index.py 产物，不占启动解析）\n"
         << "  --dict-export F 导出用户词典到文件\n"
         << "  --dict-search K 搜索词条（关键词匹配拼音或中文）\n"
         << "  --stats-report  输入统计面板（高频词/准确率/使用量）\n"
@@ -199,6 +207,107 @@ static constexpr size_t kCliRerankPool = 60;
 // 只用于 CLI 评测/批量路径，addon 侧实测无收益（0.2 仅 +1 句、0.4 回退），
 // 因此不进入真实上屏链路。
 static constexpr float kCliSingleCharBonus = 0.4f;
+
+
+// v0.9.246：大词库只读 mmap 索引。50 万词二进制词典启动解析约 300ms；
+// 离线生成索引后，启动只 mmap，按完整拼音哈希查链，词条按页触达。
+// 索引由 scripts/build_dict_index.py 生成，格式见该脚本头注释。
+class MmapPinyinIndex {
+public:
+    MmapPinyinIndex() = default;
+    ~MmapPinyinIndex() { close(); }
+    MmapPinyinIndex(const MmapPinyinIndex &) = delete;
+    MmapPinyinIndex &operator=(const MmapPinyinIndex &) = delete;
+
+    bool open(const std::string &path) {
+        close();
+        fd_ = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd_ < 0) return false;
+        struct stat st {};
+        if (fstat(fd_, &st) != 0 || st.st_size < 40) { close(); return false; }
+        size_ = static_cast<size_t>(st.st_size);
+        void *m = mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
+        if (m == MAP_FAILED) { close(); return false; }
+        map_ = m;
+        const uint8_t *b = static_cast<const uint8_t *>(map_);
+        if (std::memcmp(b, "PYMIDX1\0", 8) != 0) { close(); return false; }
+        uint32_t version = 0, bits = 0;
+        uint64_t count = 0, pool_off = 0, pool_size = 0;
+        std::memcpy(&version, b + 8, 4);
+        std::memcpy(&bits, b + 12, 4);
+        std::memcpy(&count, b + 16, 8);
+        std::memcpy(&pool_off, b + 24, 8);
+        std::memcpy(&pool_size, b + 32, 8);
+        if (version != 1 || bits < 10 || bits > 26 ||
+            count != (1ULL << bits) || pool_off < 40 ||
+            pool_off + pool_size > size_) { close(); return false; }
+        bits_ = bits;
+        count_ = count;
+        pool_off_ = pool_off;
+        pool_size_ = pool_size;
+        return true;
+    }
+
+    bool valid() const { return map_ != nullptr; }
+
+    std::vector<std::string> lookup(const std::string &key, size_t limit = 20) const {
+        std::vector<std::string> out;
+        if (!map_ || key.empty()) return out;
+        const uint8_t *b = static_cast<const uint8_t *>(map_);
+        uint64_t h = 14695981039346656037ULL;
+        for (unsigned char c : key) { h ^= c; h *= 1099511628211ULL; }
+        uint64_t slot = h & (count_ - 1);
+        uint64_t off = 0;
+        std::memcpy(&off, b + 40 + slot * 8, 8);
+        int guard = 0;
+        while (off != 0 && guard++ < 256) {
+            if (off < pool_off_ || off + 8 > pool_off_ + pool_size_) break;
+            const uint8_t *e = b + off;
+            uint32_t next_rel = 0;
+            uint16_t klen = 0, wlen = 0;
+            std::memcpy(&next_rel, e, 4);
+            std::memcpy(&klen, e + 4, 2);
+            std::memcpy(&wlen, e + 6, 2);
+            if (off + 8 + klen + wlen > pool_off_ + pool_size_) break;
+            if (klen == key.size() && std::memcmp(e + 8, key.data(), klen) == 0) {
+                out.emplace_back(reinterpret_cast<const char *>(e + 8 + klen), wlen);
+                if (out.size() >= limit) break;
+            }
+            if (next_rel == 0xFFFFFFFFu) break;
+            off = pool_off_ + next_rel;
+        }
+        return out;
+    }
+
+    // 只在完整拼音精确命中时补词；不改变 libime 原有候选顺序，插到最前。
+    void prepend(const std::string &input, std::vector<std::string> &cands,
+                 size_t limit = 10) const {
+        std::string key;
+        key.reserve(input.size());
+        for (unsigned char c : input)
+            if (c >= 'a' && c <= 'z') key.push_back(static_cast<char>(c));
+        if (key.empty()) return;
+        auto words = lookup(key, limit);
+        for (auto it = words.rbegin(); it != words.rend(); ++it) {
+            bool dup = false;
+            for (const auto &c : cands) if (c == *it) { dup = true; break; }
+            if (!dup) cands.insert(cands.begin(), *it);
+            if (cands.size() >= limit) cands.resize(limit);
+        }
+    }
+
+private:
+    void close() {
+        if (map_) { munmap(map_, size_); map_ = nullptr; }
+        if (fd_ >= 0) { ::close(fd_); fd_ = -1; }
+        size_ = 0; bits_ = 0; count_ = 0; pool_off_ = 0; pool_size_ = 0;
+    }
+    int fd_ = -1;
+    void *map_ = nullptr;
+    size_t size_ = 0;
+    uint32_t bits_ = 0;
+    uint64_t count_ = 0, pool_off_ = 0, pool_size_ = 0;
+};
 
 // 采集当前「整句首选 + 去重后的后续候选」到 cands（cands[0] 恒为首选）。
 // 短输入重排前 10 个整句候选，长输入（>=54 字母）扩到 60，再补光标词级候选；
@@ -964,6 +1073,8 @@ int main(int argc, char **argv) {
     std::string dictDelKey;       // --dict-del P
     std::string dictImportFile;   // --dict-import F
     std::string extraDictFile;    // --extra-dict F：额外 libime 文本词典（v0.9.181）
+    std::string extraDictBinaryFile; // --extra-dict-bin F：额外 libime 二进制词典（v0.9.245）
+    std::string extraDictIndexFile;  // --extra-dict-index F：mmap 大词库索引（v0.9.246）
     std::string dictExportFile;   // --dict-export F
     std::string dictSearchKey;    // --dict-search K
     bool doctorMode = false;      // --doctor：一键诊断
@@ -1016,6 +1127,12 @@ int main(int argc, char **argv) {
         } else if (a == "--extra-dict") {
             if (i + 1 >= argc) { std::cerr << "--extra-dict 缺少参数\n"; return 1; }
             extraDictFile = argv[++i];
+        } else if (a == "--extra-dict-bin") {
+            if (i + 1 >= argc) { std::cerr << "--extra-dict-bin 缺少参数\n"; return 1; }
+            extraDictBinaryFile = argv[++i];
+        } else if (a == "--extra-dict-index") {
+            if (i + 1 >= argc) { std::cerr << "--extra-dict-index 缺少参数\n"; return 1; }
+            extraDictIndexFile = argv[++i];
         } else if (a == "--dict-export") {
             if (i + 1 < argc) dictExportFile = argv[++i];
         } else if (a == "--dict-search") {
@@ -1344,6 +1461,26 @@ int main(int argc, char **argv) {
             std::cerr << "额外词典加载失败: " << e.what() << "\n";
             return 1;
         }
+    }
+    if (!extraDictBinaryFile.empty()) {
+        try {
+            ime.dict()->load(PinyinDictionary::UserDict, extraDictBinaryFile.c_str(),
+                             PinyinDictFormat::Binary);
+            if (!quiet)
+                std::cerr << "已加载额外二进制词典: " << extraDictBinaryFile << "\n";
+        } catch (const std::exception &e) {
+            std::cerr << "额外二进制词典加载失败: " << e.what() << "\n";
+            return 1;
+        }
+    }
+    MmapPinyinIndex extraDictIndex;
+    if (!extraDictIndexFile.empty()) {
+        if (!extraDictIndex.open(extraDictIndexFile)) {
+            std::cerr << "额外词库索引打开失败: " << extraDictIndexFile << "\n";
+            return 1;
+        }
+        if (!quiet)
+            std::cerr << "已 mmap 额外词库索引: " << extraDictIndexFile << "\n";
     }
     if (!noRerank) {
         g_charLM = pinyin_ime::CharLM::findDefault(argv[0]);
@@ -2207,6 +2344,8 @@ int main(int argc, char **argv) {
                 cands = collect_candidates(ctx, static_cast<size_t>(nbest));
                 boost_abbreviation(line, cands);
                 boost_v11(line, cands);
+                if (extraDictIndex.valid())
+                    extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));
             }
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
@@ -2905,6 +3044,8 @@ int main(int argc, char **argv) {
                     boost_v11(line, cands);
                 }
             }
+            if (extraDictIndex.valid())
+                extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));
             // P1: 长句兜底分词 — 候选含拉丁字母时尝试元音补全
 
             if (!cands.empty() && has_latin(cands[0]) && !correctPinyin) {

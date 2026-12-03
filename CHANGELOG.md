@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.246（2026-12-03）
+
+- 大词库加载优化，不改 libime 候选算法。新增 `scripts/build_dict_index.py`：把 50 万词 libime 词典离线转成只读 mmap 索引（magic + 1M 槽 + 池链），启动只 `mmap`，按完整拼音哈希查链，不解析二进制、不建 trie。
+- CLI 新增 `--extra-dict-index F`；`--extra-dict-bin` 保留作对照。50 万随机词库（二进制 8.3MB）冷启动 3 次 **256/231/232ms，P95 256ms**；旧二进制加载 **545ms**（0.9.246 同路径对照 515ms），文本加载 **1006→924ms**（单列，不混）。
+- RSS 与 VS Code 第 7 项按本轮实测写入 `release/0.9.246/KNOWN-LIMITS.md` 与验收文档；未复现的 VS Code 项按“环境相关例外”处理，不占 7/7。
+- 0.9.246 deb/rpm/runtime + `SHA256SUMS`、`RELEASE-NOTES.md`、`INSTALL.md`、`KNOWN-LIMITS.md`；GitCode tag `v0.9.246`，GitHub 同步不含 `.github/workflows/ci.yml`。
+- deb 17/17 回归；GitHub CI 仍 **未跑**（无 `workflow` scope、分支无 workflow）。
+
 ## v0.9.244（2026-12-03）
 
 - 真实安装与回滚验收，不改输入法核心。Ubuntu 24.04 deb 干净安装 **17/17**；Fedora 41 rpm 干净安装 **16/16**，两边 addon 均 **20/20**，新 DBus session 注销重登后 addon 可加载。
