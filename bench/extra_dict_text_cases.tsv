@@ -1,0 +1,12 @@
+# v0.9.248 文本词库前缀/简拼命中用例
+# input	target	kind
+xianjingshangyin	现经上因	exact
+laoshendaoran	老什到然	exact
+zhongaidangshi	种爱当时	exact
+xianxieshengyou	现些生又	exact
+tameq	它么起同	prefix
+jiyiz	己意总的	prefix
+yubaz	于把知过	prefix
+zmxg	最没想感	abbrev
+ddfm	动动法们	abbrev
+dzfg	多自法过	abbrev

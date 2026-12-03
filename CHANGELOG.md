@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.248（2026-12-03）
+
+- addon 接入文本大词库 mmap 分片，不改 libime 核心解码算法。新增 `ExtraDictText` 配置；`ensureDataLoaded()` 后启动后台线程 `open()` 文本分片，首键不等待；`updateUI()` 将完整拼音精确命中词置顶/交换到首位，单键不查避免随机词占位。
+- 50 万随机文本词库 addon 首字延迟 3 次 **9.47 / 8.75 / 8.81ms，P95 9.47ms**（目标 ≤30ms）；`user.dict` 同步加载 **1.98–2.40ms**（339B）；`extra_text_load` 后台 **43.8–45.2ms**；addon RSS 峰值 **90612kB（88.5MB）**。
+- `--extra-dict-text` 的 `MmapTextDict` 支持完整拼音、前缀、简拼；10 组用例 **10/10=100%**（完整 4/4、前缀 3/3、简拼 3/3；按候选池包含目标词计，不把未命中当通过）。
+- 桶内二级索引 26 一级桶 → 26×26 二级桶；CLI 文本快路径 3 次 **112 / 95 / 90ms，P95 112ms**，0.9.247 为 287ms，目标 ≤200ms 达成。二进制索引同机 A/B **291/295/287ms** vs 0.9.247 **292/284/287ms**，未回退；历史 235ms 在当前宿主未复现。
+- 0.9.248 deb/rpm/runtime + `SHA256SUMS`、`RELEASE-NOTES.md`、`INSTALL.md`、`KNOWN-LIMITS.md`；deb 17/17；GitCode tag `v0.9.248`，GitHub 同步不含 `.github/workflows/ci.yml`。
+- GitHub CI 仍 **未跑**（无 `workflow` scope、分支无 workflow）。
+
 ## v0.9.247（2026-12-03）
 
 - 文本大词库加载优化，不改 libime 候选算法。CLI 新增 `--extra-dict-text F`：启动只 `mmap` 文本、扫描行偏移并按拼音首字母分 26 桶；查询只解析命中桶，不再全量建 UserDict trie。

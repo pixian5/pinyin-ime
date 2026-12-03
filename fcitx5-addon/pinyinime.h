@@ -48,6 +48,7 @@
 // v0.9.175: 云拼音客户端（独立编译单元，逐步从 quick_input.h 万能头里拆出来）
 #include "cloud_pinyin.h"
 #include "char_lm.h"
+#include "mmap_text_dict.h"
 
 namespace fcitx {
 
@@ -60,6 +61,8 @@ FCITX_CONFIGURATION(
     Option<std::string> userDataDir{
         this, "UserDataDir", _("User data directory"),
         "~/.local/share/pinyin-ime"};
+    Option<std::string> extraDictText{
+        this, "ExtraDictText", _("Extra text dictionary (mmap sharded)"), ""};
     Option<bool> enableFuzzy{this, "EnableFuzzy", _("Enable fuzzy pinyin"),
                              false};
     Option<bool> fuzzyZ_ZH{this, "FuzzyZ_ZH", _("z <-> zh"), false};
@@ -330,6 +333,10 @@ public:
     }
     // 用户词库 / 自学习历史落盘（destructor 与 deactivate 时调用）。
     void saveUserData();
+    // v0.9.248：文本大词库查询。空/未就绪返回空，绝不阻塞首键。
+    std::vector<std::string> extraTextCandidates(const std::string &input,
+                                                 size_t limit = 10);
+    bool extraTextReady() const { return extraTextReady_.load(); }
 
     auto factory() { return &factory_; }
     Instance *instance() { return instance_; }
@@ -374,6 +381,14 @@ private:
     std::mutex cloudMutex_;
     std::unordered_set<std::string> cloudInFlight_;
     std::string userHistPath_, userDictPath_;
+    // v0.9.248：大文本词库后台 mmap/扫描，首键不被 50 万词阻塞。
+    std::shared_ptr<MmapTextDict> extraText_;
+    std::mutex extraTextMutex_;
+    std::thread extraTextThread_;
+    std::atomic<bool> extraTextReady_{false};
+    std::atomic<bool> extraTextStop_{false};
+    bool extraTextLoading_ = false;
+    void startExtraTextLoad(const std::string &path);
     FactoryFor<PinyinIMEState> factory_{
         [this](InputContext &ic) {
             // 关键：InputContext 创建时会为所有已注册 factory 建 property，

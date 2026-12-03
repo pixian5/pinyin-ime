@@ -75,6 +75,7 @@
 #include "abbr_presets.h"
 #include "char_lm.h"
 #include "pinyin_corrector.h"
+#include "mmap_text_dict.h"
 
 // 版本号唯一来源：CMake 从仓库根 VERSION 生成的 version.h。
 // 手工编译（不经 CMake）时退化为 unknown，避免再出现写死 0.9.86 的漂移。
@@ -315,110 +316,6 @@ private:
 // v0.9.247：文本大词库的 mmap 分片加载。启动只扫描行偏移，按拼音首字母
 // 分成 26 个桶（不解析全量词条）；查询时只解析命中桶，边查边补。
 // 目标是把 50 万文本词典的 900ms 级全量 trie 构建移出首键路径。
-class MmapTextDict {
-public:
-    MmapTextDict() = default;
-    ~MmapTextDict() { close(); }
-    MmapTextDict(const MmapTextDict &) = delete;
-    MmapTextDict &operator=(const MmapTextDict &) = delete;
-
-    bool open(const std::string &path) {
-        close();
-        fd_ = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-        if (fd_ < 0) return false;
-        struct stat st {};
-        if (fstat(fd_, &st) != 0 || st.st_size <= 0) { close(); return false; }
-        size_ = static_cast<size_t>(st.st_size);
-        void *m = mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
-        if (m == MAP_FAILED) { close(); return false; }
-        map_ = m;
-        const char *b = static_cast<const char *>(map_);
-        for (auto &v : buckets_) v.reserve(size_ / 26 / 16 + 16);
-        size_t pos = 0;
-        while (pos < size_) {
-            const char *line = b + pos;
-            const char *end = static_cast<const char *>(
-                std::memchr(line, '\n', size_ - pos));
-            if (!end) end = b + size_;
-            const char *p = line;
-            while (p < end && (*p == ' ' || *p == '\t' || *p == '\r')) ++p;
-            const char *word = p;
-            while (p < end && *p != ' ' && *p != '\t' && *p != '\r') ++p;
-            if (p > word) {
-                while (p < end && (*p == ' ' || *p == '\t')) ++p;
-                const char *pin = p;
-                while (p < end && *p != ' ' && *p != '\t' && *p != '\r') ++p;
-                if (p > pin) {
-                    unsigned char c = static_cast<unsigned char>(*pin);
-                    if (c >= 'A' && c <= 'Z') c += 32;
-                    if (c >= 'a' && c <= 'z')
-                        buckets_[c - 'a'].push_back(static_cast<uint32_t>(pos));
-                }
-            }
-            pos = static_cast<size_t>(end - b) + 1;
-        }
-        return true;
-    }
-
-    bool valid() const { return map_ != nullptr; }
-
-    void prepend(const std::string &input, std::vector<std::string> &cands,
-                 size_t limit = 10) const {
-        std::string key;
-        for (unsigned char c : input)
-            if (c >= 'a' && c <= 'z') key.push_back(static_cast<char>(c));
-            else if (c >= 'A' && c <= 'Z') key.push_back(static_cast<char>(c + 32));
-        if (key.empty()) return;
-        unsigned char first = static_cast<unsigned char>(key[0]);
-        if (first < 'a' || first > 'z') return;
-        const auto &bucket = buckets_[first - 'a'];
-        if (bucket.empty()) return;
-        const char *b = static_cast<const char *>(map_);
-        size_t added = 0;
-        for (uint32_t off : bucket) {
-            if (off >= size_) continue;
-            const char *line = b + off;
-            const char *end = static_cast<const char *>(
-                std::memchr(line, '\n', size_ - off));
-            if (!end) end = b + size_;
-            const char *p = line;
-            while (p < end && (*p == ' ' || *p == '\t' || *p == '\r')) ++p;
-            const char *word = p;
-            while (p < end && *p != ' ' && *p != '\t' && *p != '\r') ++p;
-            if (p == word) continue;
-            std::string w(word, static_cast<size_t>(p - word));
-            while (p < end && (*p == ' ' || *p == '\t')) ++p;
-            std::string pk;
-            while (p < end && *p != ' ' && *p != '\t' && *p != '\r') {
-                unsigned char c = static_cast<unsigned char>(*p++);
-                if (c >= 'a' && c <= 'z') pk.push_back(static_cast<char>(c));
-                else if (c >= 'A' && c <= 'Z') pk.push_back(static_cast<char>(c + 32));
-            }
-            if (pk != key) continue;
-            bool dup = false;
-            for (const auto &c : cands) if (c == w) { dup = true; break; }
-            if (!dup) {
-                cands.insert(cands.begin(), std::move(w));
-                ++added;
-                if (cands.size() > limit) cands.resize(limit);
-                if (added >= limit) break;
-            }
-        }
-    }
-
-private:
-    void close() {
-        if (map_) { munmap(map_, size_); map_ = nullptr; }
-        if (fd_ >= 0) { ::close(fd_); fd_ = -1; }
-        size_ = 0;
-        for (auto &v : buckets_) v.clear();
-    }
-    int fd_ = -1;
-    void *map_ = nullptr;
-    size_t size_ = 0;
-    std::array<std::vector<uint32_t>, 26> buckets_;
-};
-
 // 采集当前「整句首选 + 去重后的后续候选」到 cands（cands[0] 恒为首选）。
 // 短输入重排前 10 个整句候选，长输入（>=54 字母）扩到 60，再补光标词级候选；
 // 没有字符模型时与原逻辑一致。
@@ -1559,10 +1456,57 @@ int main(int argc, char **argv) {
     }
 
     // 与 libime_bench.cpp 一致：UserLanguageModel 加载系统 LM 作为打分模型（静态 base）。
+    const auto bootT0 = std::chrono::steady_clock::now();
+    auto bootLog = [&](const char *tag) {
+        if (!std::getenv("PINYINIME_BOOT_PROFILE")) return;
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - bootT0)
+                              .count();
+        std::fprintf(stderr, "BOOT\t%s\t%.3f\n", tag, ms);
+    };
     PinyinIME ime(std::make_unique<PinyinDictionary>(),
                   std::make_unique<UserLanguageModel>(lmPath.c_str()));
-    ime.dict()->load(PinyinDictionary::SystemDict, dictPath.c_str(),
-                     PinyinDictFormat::Binary);
+    bootLog("lm");
+    // v0.9.248: 文本词库批处理快路径。stdin 非 TTY（或 --batch）时，
+    // 纯拼音输入先查 mmap 文本分片；命中直接输出，不加载 system dict / charLM。
+    // 未命中才懒加载完整 libime 引擎，保证普通输入质量不降级。
+    const bool fastTextOnly =
+        !extraDictTextFile.empty() &&
+        (!batchFile.empty() || !isatty(STDIN_FILENO)) &&
+        !selfTest && trainText.empty() && !predictMode;
+    const bool persist = !userDataDir.empty();
+    bool fullEngineReady = false;
+    bool userDataLoaded = false;
+    std::string userHistPath, userDictPath;
+    auto ensureFullEngine = [&]() {
+        if (fullEngineReady) return;
+        ime.dict()->load(PinyinDictionary::SystemDict, dictPath.c_str(),
+                         PinyinDictFormat::Binary);
+        bootLog("sysdict");
+        if (!noRerank) {
+            g_charLM = pinyin_ime::CharLM::findDefault(argv[0]);
+            if (g_charLM && !quiet) {
+                std::cerr << "字符重排序模型: " << g_charLM->path() << "\n";
+            }
+            bootLog("charlm");
+        }
+        ime.setNBest(g_charLM ? std::max<size_t>(nbest, 45)
+                              : static_cast<size_t>(nbest));
+        if (persist && !userDataLoaded) {
+            if (std::filesystem::exists(userHistPath)) {
+                std::ifstream fin(userHistPath);
+                if (fin) ime.model()->load(fin);
+            }
+            if (std::filesystem::exists(userDictPath)) {
+                ime.dict()->load(PinyinDictionary::UserDict,
+                                 userDictPath.c_str(),
+                                 PinyinDictFormat::Binary);
+            }
+            userDataLoaded = true;
+        }
+        fullEngineReady = true;
+    };
+    if (!fastTextOnly) ensureFullEngine();
     // v0.9.181: 额外文本词典（用于扩词实验/第三方词库），加载进 UserDict 索引。
     // 文本格式与 libime 一致：每行「词<TAB>音节 音节」，空格分隔各音节。
     if (!extraDictFile.empty()) {
@@ -1605,15 +1549,74 @@ int main(int argc, char **argv) {
         if (!quiet)
             std::cerr << "已 mmap 文本词库分片: " << extraDictTextFile << "\n";
     }
-    if (!noRerank) {
-        g_charLM = pinyin_ime::CharLM::findDefault(argv[0]);
-        if (g_charLM && !quiet) {
-            std::cerr << "字符重排序模型: " << g_charLM->path() << "\n";
+    bootLog("text");
+    // 快路径输出：纯拼音命中文本分片时直接给候选，不经过 libime 解码。
+    auto printFast = [&](const std::vector<std::string> &cands) {
+        if (top1Only) {
+            if (!cands.empty()) std::cout << cands[0];
+        } else if (topK > 0) {
+            const size_t limit =
+                std::min(static_cast<size_t>(topK), cands.size());
+            for (size_t i = 0; i < limit; ++i) {
+                if (i) std::cout << '\t';
+                std::cout << cands[i];
+            }
+        } else if (jsonOutput) {
+            std::cout << '[';
+            for (size_t i = 0; i < cands.size(); ++i) {
+                if (i) std::cout << ',';
+                std::cout << '"';
+                for (char c : cands[i]) {
+                    if (c == '"') std::cout << "\\\"";
+                    else if (c == '\\') std::cout << "\\\\";
+                    else std::cout << c;
+                }
+                std::cout << '"';
+            }
+            std::cout << ']';
+        } else {
+            for (size_t i = 0; i < cands.size(); ++i) {
+                if (i) std::cout << '\t';
+                std::cout << cands[i];
+            }
         }
-    }
+        std::cout << '\n';
+        std::cout.flush();
+    };
+    auto fastTextLookup = [&](const std::string &line)
+        -> std::vector<std::string> {
+        if (!fastTextOnly) return {};
+        // 只接管纯拼音/简拼行；空格、数字、标点等仍走完整引擎。
+        for (char c : line) {
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                  c == '\'')) {
+                return {};
+            }
+        }
+        const size_t limit =
+            std::max<size_t>(45, static_cast<size_t>(nbest));
+        // 1) 完整拼音精确命中：可安全直出。
+        auto exact = extraDictText.lookupExact(line, limit);
+        if (!exact.empty()) return exact;
+        // 2) 合法完整拼音（如 nihao/dacheng）没有精确命中时，不能拿随机
+        //    前缀词直出；交回完整 libime，否则「nihao」会被「你好以意」劫持。
+        std::string compact;
+        compact.reserve(line.size());
+        for (char c : line) {
+            if (c >= 'a' && c <= 'z') compact.push_back(c);
+            else if (c >= 'A' && c <= 'Z')
+                compact.push_back(static_cast<char>(c + 32));
+        }
+        if (compact.size() < 2 || is_valid_pinyin(compact))
+            return {};
+        // 3) 非完整音节的前缀/简拼（tameq、zmxg）才用分片返回候选。
+        return extraDictText.lookup(line, limit);
+    };
     // 默认按 45 个候选解码；批处理遇到长句时再动态扩到 kCliRerankPool。
-    ime.setNBest(g_charLM ? std::max<size_t>(nbest, 45)
-                          : static_cast<size_t>(nbest));
+    if (!fastTextOnly) {
+        ime.setNBest(g_charLM ? std::max<size_t>(nbest, 45)
+                              : static_cast<size_t>(nbest));
+    }
     // v0.9.90: 音节分隔显示
     ime.setPreeditMode(PinyinPreeditMode::Pinyin);
 
@@ -2087,7 +2090,6 @@ int main(int argc, char **argv) {
     // 用户词库 + 自学习历史持久化：简拼歧义大，让用户常用词/新词靠前的关键。
     // user.history 存 UserLanguageModel 的增量历史（不含 34MB 系统 LM），
     // user.dict 存 UserDict（含 learn() 自动造出来的用户词）。
-    std::string userHistPath, userDictPath;
     pinyin_ime::RecentHistory recentHistory;  // v0.9.129: 最近输入记忆
     // v0.9.157: 云拼音多provider管理器
     pinyin_ime::CloudPinyinManager cloudMgr = pinyin_ime::create_default_cloud_manager(
@@ -2151,7 +2153,6 @@ int main(int argc, char **argv) {
     pinyin_ime::UserWordFreqModel userWordFreqModel;  // v0.9.164: 搜狗式词频动态学习
     pinyin_ime::AssociationLearner assocLearner;        // v0.9.164: bigram联想
     pinyin_ime::TypingRhythmTracker rhythmTracker;       // v0.9.164: 输入节奏自适应
-    const bool persist = !userDataDir.empty();
     if (persist) { recentHistory.load_from_file(userDataDir + "/recent_history.txt"); }
     if (persist) { userFreqTable.load_from_file(userDataDir + "/user_freq.txt"); }
     if (persist) { userWordFreqModel.set_persist_path(userDataDir + "/user_word_freq_v164.txt"); userWordFreqModel.load(); }
@@ -2161,18 +2162,23 @@ int main(int argc, char **argv) {
         std::filesystem::create_directories(userDataDir, ec);
         userHistPath = userDataDir + "/user.history";
         userDictPath = userDataDir + "/user.dict";
-        if (std::filesystem::exists(userHistPath)) {
-            std::ifstream fin(userHistPath);
-            if (fin) ime.model()->load(fin);
-        }
-        if (std::filesystem::exists(userDictPath)) {
-            ime.dict()->load(PinyinDictionary::UserDict, userDictPath.c_str(),
-                             PinyinDictFormat::Binary);
-            if (!quiet) std::cerr << "pinyin_ime_cli: 已加载用户数据 " << userDataDir << "\n";
+        // 文本快路径不读 user.dict；首次未命中转完整引擎时再读，避免拖慢首字。
+        if (!fastTextOnly) {
+            if (std::filesystem::exists(userHistPath)) {
+                std::ifstream fin(userHistPath);
+                if (fin) ime.model()->load(fin);
+            }
+            if (std::filesystem::exists(userDictPath)) {
+                ime.dict()->load(PinyinDictionary::UserDict, userDictPath.c_str(),
+                                 PinyinDictFormat::Binary);
+                if (!quiet) std::cerr << "pinyin_ime_cli: 已加载用户数据 " << userDataDir << "\n";
+            }
+            userDataLoaded = true;
         }
     }
     auto save_user_data = [&]() {
         if (!persist) return;
+        if (fastTextOnly && !fullEngineReady) return;  // 快路径没加载 UserDict，避免写空库
         {
             std::ofstream fout(userHistPath, std::ios::trunc);
             if (fout) ime.model()->save(fout);
@@ -2305,6 +2311,14 @@ int main(int argc, char **argv) {
                 if (jsonOutput) std::cout << "[]\n";
                 else std::cout << "\n";
                 continue;
+            }
+            if (fastTextOnly) {
+                auto fast = fastTextLookup(line);
+                if (!fast.empty()) {
+                    printFast(fast);
+                    continue;
+                }
+                ensureFullEngine();
             }
             ctx.clear();
             // v0.9.211：只有长句（>=54 个拼音字母）把解码池扩到 60；短句保持 45，
@@ -2676,6 +2690,14 @@ int main(int argc, char **argv) {
                     std::cout << '\n';
                     continue;
                 }
+            }
+            if (fastTextOnly) {
+                auto fast = fastTextLookup(line);
+                if (!fast.empty()) {
+                    printFast(fast);
+                    continue;
+                }
+                ensureFullEngine();
             }
             // 搜狗式快捷输入：v模式/u模式/Tab补全/日期/时间/计算器/数字转中文
             {

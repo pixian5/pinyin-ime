@@ -215,6 +215,16 @@ def main() -> int:
                     help="跨句上下文权重（设 PINYINIME_CONTEXT_BETA；不设则沿用环境）")
     ap.add_argument("--dump-hits", type=Path, default=None,
                     help="导出逐句命中 TSV（domain\\tpinyin\\thit\\tgold_rank），供 compare_runs.py")
+    ap.add_argument("--extra-dict-text", default="",
+                    help="v0.9.248 测试：写入 ExtraDictText 的文本词库路径")
+    ap.add_argument("--first-key", default="",
+                    help="v0.9.248 测试：只按这一个键，测 key_to_cand 首字延迟后退出")
+    ap.add_argument("--first-key-out", type=Path, default=None,
+                    help="首字延迟与 RSS 的 JSON 输出")
+    ap.add_argument("--user-dict", default="",
+                    help="v0.9.248 测试：复制到临时 HOME 的 user.dict，测同步加载")
+    ap.add_argument("--hold-ms", type=int, default=0,
+                    help="v0.9.248 测试：首键结果输出后保持进程 N ms，便于宿主抓 RSS")
     args = ap.parse_args()
 
     repo = Path(__file__).resolve().parent.parent
@@ -241,11 +251,20 @@ def main() -> int:
     xdg = home / ".config"
     xdg.mkdir(parents=True, exist_ok=True)
     (xdg / "fcitx5").mkdir(parents=True, exist_ok=True)
+    if args.extra_dict_text:
+        conf_dir = xdg / "fcitx5" / "conf"
+        conf_dir.mkdir(parents=True, exist_ok=True)
+        (conf_dir / "pinyinime.conf").write_text(
+            f"ExtraDictText={args.extra_dict_text}\n", encoding="utf-8")
     (xdg / "fcitx5" / "profile").write_text(
         "[Groups/0]\nName=Default\nDefault Layout=us\nDefaultIM=pinyinime\n\n"
         "[Groups/0/Items/0]\nName=pinyinime\nLayout=\n\n[GroupOrder]\n0=Default\n",
         encoding="utf-8",
     )
+    if args.user_dict:
+        ud = home / ".local" / "share" / "pinyin-ime"
+        ud.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(args.user_dict, ud / "user.dict")
     runtime = work / "runtime"
     runtime.mkdir()
     app_path = work / "addon_app.py"
@@ -261,6 +280,8 @@ def main() -> int:
     env.update({
         "DISPLAY": display,
         "HOME": str(home),
+        "PINYINIME_PROFILE_INPUT_LAG": str(work / "input_lag.tsv"),
+        "PINYINIME_BOOT_PROFILE": "1",
         "XDG_CONFIG_HOME": str(xdg),
         "XDG_RUNTIME_DIR": str(runtime),
         "GTK_IM_MODULE": "fcitx",
@@ -317,6 +338,62 @@ def main() -> int:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
         # 窗口获得焦点后 fcitx5 还要完成输入上下文切换；首句太急会原样回显拼音。
         time.sleep(0.8)
+
+        if args.first_key:
+            # 等后台文本分片 ready（日志）再敲首键；ready 前首键也应能输入。
+            if args.extra_dict_text:
+                end = time.time() + 6
+                while time.time() < end:
+                    if fcitx_log.exists() and "extra text dict ready" in fcitx_log.read_text(errors="ignore"):
+                        break
+                    time.sleep(0.2)
+            lag_file = work / "input_lag.tsv"
+            subprocess.run(["xdotool", "type", "--clearmodifiers", "--delay", "0",
+                            args.first_key], env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            time.sleep(0.35)
+            rows = []
+            if lag_file.exists():
+                for line in lag_file.read_text(errors="ignore").splitlines():
+                    if line.strip():
+                        rows.append(line.split("\t"))
+            key_rows = [r for r in rows if r and r[0] == "key_to_cand"]
+            rss_kb = 0
+            try:
+                fcitx_pid = int(subprocess.check_output(
+                    ["pgrep", "-n", "fcitx5"], text=True).strip())
+            except Exception:
+                fcitx_pid = fcitx.pid
+            status = Path(f"/proc/{fcitx_pid}/status")
+            if status.exists():
+                for line in status.read_text().splitlines():
+                    if line.startswith("VmRSS:"):
+                        rss_kb = int(line.split()[1])
+                        break
+            result = {
+                "first_key": args.first_key,
+                "key_to_cand_ms": [float(r[1]) for r in key_rows],
+                "rss_kb": rss_kb,
+                "fcitx_pid": fcitx_pid,
+                "proc_fcitx": sorted(
+                    [(pid, (Path("/proc") / pid / "comm").read_text(errors="ignore").strip()
+                      if (Path("/proc") / pid / "comm").exists() else "")
+                     for pid in os.listdir("/proc") if pid.isdigit()
+                     if (Path("/proc") / pid / "comm").exists()
+                     and "fcitx" in (Path("/proc") / pid / "comm").read_text(errors="ignore")],
+                    key=lambda x: x[0]),
+                "rows": rows,
+                "fcitx_log": str(fcitx_log),
+            }
+            if args.first_key_out:
+                args.first_key_out.parent.mkdir(parents=True, exist_ok=True)
+                args.first_key_out.write_text(
+                    json.dumps(result, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8")
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            if args.hold_ms > 0:
+                time.sleep(args.hold_ms / 1000.0)
+            return 0
 
         summary = {
             "version": (repo / "VERSION").read_text().strip() if (repo / "VERSION").exists() else "unknown",

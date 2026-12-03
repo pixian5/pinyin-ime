@@ -1407,6 +1407,36 @@ void PinyinIMEState::updateUI() {
                 cand_strs.push_back(cands[i].toString());
             boostSwap_ = pinyin_ime::lookup_suffix_boost_index(compact, cand_strs);
         }
+        // v0.9.248：文本大词库（mmap 分片）命中词插首位。只在没有内置
+        // 简拼 boost 时插入；不改变 libime 候选池，选词仍走 boostInsertWord_
+        // 的既有上屏路径。词库未就绪时直接跳过，首键不等待。
+        if (boostSwap_ == 0 && boostInsertWord_.empty() &&
+            compact.size() >= 2 && engine_->extraTextReady()) {
+            const auto extra = engine_->extraTextCandidates(compact, 4);
+            for (const auto &w : extra) {
+                // 已在候选池：用 boostSwap_ 原位移到首位；不在池中才插首位。
+                // 单键（compact.size()<2）不查文本词库，避免首键被随机词占位。
+                bool placed = false;
+                for (size_t i = begin + 1; i < end; ++i) {
+                    if (cands[i].toString() == w) {
+                        boostSwap_ = i;
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed) {
+                    for (size_t i = 1; i < cands.size(); ++i) {
+                        if (cands[i].toString() == w) {
+                            boostSwap_ = i;
+                            placed = true;
+                            break;
+                        }
+                    }
+                }
+                if (!placed) boostInsertWord_ = w;
+                if (placed || !boostInsertWord_.empty()) break;
+            }
+        }
     }
 
     // 重排与简拼 boost 的协调：pword 已在候选里时，把它挪到显示首位；
@@ -1852,6 +1882,13 @@ PinyinIMEEngine::PinyinIMEEngine(Instance *instance)
 }
 
 PinyinIMEEngine::~PinyinIMEEngine() {
+    extraTextStop_ = true;
+    if (extraTextThread_.joinable()) extraTextThread_.join();
+    {
+        std::lock_guard<std::mutex> lk(extraTextMutex_);
+        extraText_.reset();
+        extraTextReady_ = false;
+    }
     saveUserData();
     shadowWakeSource_.reset();
     if (shadowWakeFds_[0] >= 0) close(shadowWakeFds_[0]);
@@ -1916,11 +1953,25 @@ bool PinyinIMEEngine::ensureDataLoaded() {
             ime_->model()->load(fin);
         }
     }
+    const auto userDictStart = std::chrono::steady_clock::now();
     if (fileExists(userDictPath_)) {
         ime_->dict()->load(libime::PinyinDictionary::UserDict,
                            userDictPath_.c_str(),
                            libime::PinyinDictFormat::Binary);
     }
+    {
+        const double userMs = std::chrono::duration<double, std::milli>(
+                                  std::chrono::steady_clock::now() -
+                                  userDictStart)
+                                  .count();
+        std::error_code sizeEc;
+        const auto userBytes = std::filesystem::file_size(userDictPath_, sizeEc);
+        usabilityProfileLog("userdict_load", userMs,
+                            sizeEc ? 0 : static_cast<size_t>(userBytes),
+                            fileExists(userDictPath_) ? 1 : 0);
+    }
+    const std::string extraTextPath = expandHome(config().extraDictText.value());
+    if (!extraTextPath.empty()) startExtraTextLoad(extraTextPath);
     charLM_ = pinyin_ime::CharLM::findDefault();
     if (charLM_) {
         FCITX_INFO() << "pinyinime: char rerank model=" << charLM_->path()
@@ -1944,6 +1995,45 @@ void PinyinIMEEngine::saveUserData() {
     }
     ime_->dict()->save(libime::PinyinDictionary::UserDict,
                        userDictPath_.c_str(), libime::PinyinDictFormat::Binary);
+}
+
+void PinyinIMEEngine::startExtraTextLoad(const std::string &path) {
+    std::lock_guard<std::mutex> lk(extraTextMutex_);
+    if (extraTextLoading_ || extraText_) return;
+    extraTextLoading_ = true;
+    extraTextThread_ = std::thread([this, path]() {
+        auto dict = std::make_shared<MmapTextDict>();
+        const auto start = std::chrono::steady_clock::now();
+        const bool ok = dict->open(path);
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - start)
+                              .count();
+        usabilityProfileLog("extra_text_load", ms, ok ? 1 : 0, 0);
+        {
+            std::lock_guard<std::mutex> lk(extraTextMutex_);
+            extraTextLoading_ = false;
+            if (ok && !extraTextStop_) {
+                extraText_ = std::move(dict);
+                extraTextReady_ = true;
+            }
+        }
+        // 不强行刷新当前 UI：首键必须保持可用；下一次按键会读到新词库。
+        FCITX_INFO() << "pinyinime: extra text dict "
+                     << (ok ? "ready" : "failed") << " path=" << path
+                     << " open_ms=" << ms;
+    });
+}
+
+std::vector<std::string> PinyinIMEEngine::extraTextCandidates(
+    const std::string &input, size_t limit) {
+    std::shared_ptr<MmapTextDict> dict;
+    {
+        std::lock_guard<std::mutex> lk(extraTextMutex_);
+        dict = extraText_;
+    }
+    if (!dict) return {};
+    // addon 只置顶完整拼音精确命中；前缀/简拼随机词会污染正常全拼首键。
+    return dict->lookupExact(input, limit);
 }
 
 bool PinyinIMEEngine::ensureShadowIME() {
