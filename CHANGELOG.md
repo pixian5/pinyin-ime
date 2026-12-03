@@ -1,5 +1,15 @@
 # pinyin-ime 发布说明
 
+## v0.9.247（2026-12-03）
+
+- 文本大词库加载优化，不改 libime 候选算法。CLI 新增 `--extra-dict-text F`：启动只 `mmap` 文本、扫描行偏移并按拼音首字母分 26 桶；查询只解析命中桶，不再全量建 UserDict trie。
+- 50 万随机文本词库 3 次 **287 / 263 / 262ms，P95 287ms**，旧 `--extra-dict` **924ms**；二进制索引 **235 / 229 / 231ms，P95 235ms** 未回退。目标 ≤500ms 达成。
+- 0.9.246 deb 干净 chroot、fcitx5 addon 连续 20 句（长句/标点/数字混排）**0 崩溃**，首字延迟中位 5.31ms、最大 9.43ms。
+- 30 分钟长稳（空闲/输入交替）7 个 RSS 点 **59320 / 105488 / 106256 / 106256 / 106384 / 106384 / 106512 kB**；峰值 **106512 kB（104.0MB）**，目标 ≤120MB。
+- 0.9.247 deb/rpm/runtime + `SHA256SUMS`、`RELEASE-NOTES.md`、`INSTALL.md`、`KNOWN-LIMITS.md`；deb 17/17；GitCode tag `v0.9.247`，GitHub 同步不含 `.github/workflows/ci.yml`。
+- 7 客户端矩阵本轮未重跑，沿用 0.9.246 的 **6/7 + 1 条 `electron-vscode` 白名单例外**。
+- GitHub CI 仍 **未跑**（无 `workflow` scope、分支无 workflow）。
+
 ## v0.9.246（2026-12-03）
 
 - 大词库加载优化，不改 libime 候选算法。新增 `scripts/build_dict_index.py`：把 50 万词 libime 词典离线转成只读 mmap 索引（magic + 1M 槽 + 池链），启动只 `mmap`，按完整拼音哈希查链，不解析二进制、不建 trie。

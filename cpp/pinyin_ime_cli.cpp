@@ -44,6 +44,7 @@
 #include <cctype>
 #include <cstring>
 #include <cstdint>
+#include <array>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -150,6 +151,7 @@ void usage(const char *prog) {
         << "  --extra-dict F  加载额外 libime 文本词典（每行 词<空格>音节'音节<空格>cost）\n"
         << "  --extra-dict-bin F  加载 libime 二进制词典（libime_pinyindict 产物，冷启动更快）\n"
         << "  --extra-dict-index F  只读 mmap 大词库索引（scripts/build_dict_index.py 产物，不占启动解析）\n"
+        << "  --extra-dict-text F  文本大词库 mmap 分片（启动只扫行偏移，查询按拼音首字母解析）\n"
         << "  --dict-export F 导出用户词典到文件\n"
         << "  --dict-search K 搜索词条（关键词匹配拼音或中文）\n"
         << "  --stats-report  输入统计面板（高频词/准确率/使用量）\n"
@@ -307,6 +309,114 @@ private:
     size_t size_ = 0;
     uint32_t bits_ = 0;
     uint64_t count_ = 0, pool_off_ = 0, pool_size_ = 0;
+};
+
+
+// v0.9.247：文本大词库的 mmap 分片加载。启动只扫描行偏移，按拼音首字母
+// 分成 26 个桶（不解析全量词条）；查询时只解析命中桶，边查边补。
+// 目标是把 50 万文本词典的 900ms 级全量 trie 构建移出首键路径。
+class MmapTextDict {
+public:
+    MmapTextDict() = default;
+    ~MmapTextDict() { close(); }
+    MmapTextDict(const MmapTextDict &) = delete;
+    MmapTextDict &operator=(const MmapTextDict &) = delete;
+
+    bool open(const std::string &path) {
+        close();
+        fd_ = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (fd_ < 0) return false;
+        struct stat st {};
+        if (fstat(fd_, &st) != 0 || st.st_size <= 0) { close(); return false; }
+        size_ = static_cast<size_t>(st.st_size);
+        void *m = mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
+        if (m == MAP_FAILED) { close(); return false; }
+        map_ = m;
+        const char *b = static_cast<const char *>(map_);
+        for (auto &v : buckets_) v.reserve(size_ / 26 / 16 + 16);
+        size_t pos = 0;
+        while (pos < size_) {
+            const char *line = b + pos;
+            const char *end = static_cast<const char *>(
+                std::memchr(line, '\n', size_ - pos));
+            if (!end) end = b + size_;
+            const char *p = line;
+            while (p < end && (*p == ' ' || *p == '\t' || *p == '\r')) ++p;
+            const char *word = p;
+            while (p < end && *p != ' ' && *p != '\t' && *p != '\r') ++p;
+            if (p > word) {
+                while (p < end && (*p == ' ' || *p == '\t')) ++p;
+                const char *pin = p;
+                while (p < end && *p != ' ' && *p != '\t' && *p != '\r') ++p;
+                if (p > pin) {
+                    unsigned char c = static_cast<unsigned char>(*pin);
+                    if (c >= 'A' && c <= 'Z') c += 32;
+                    if (c >= 'a' && c <= 'z')
+                        buckets_[c - 'a'].push_back(static_cast<uint32_t>(pos));
+                }
+            }
+            pos = static_cast<size_t>(end - b) + 1;
+        }
+        return true;
+    }
+
+    bool valid() const { return map_ != nullptr; }
+
+    void prepend(const std::string &input, std::vector<std::string> &cands,
+                 size_t limit = 10) const {
+        std::string key;
+        for (unsigned char c : input)
+            if (c >= 'a' && c <= 'z') key.push_back(static_cast<char>(c));
+            else if (c >= 'A' && c <= 'Z') key.push_back(static_cast<char>(c + 32));
+        if (key.empty()) return;
+        unsigned char first = static_cast<unsigned char>(key[0]);
+        if (first < 'a' || first > 'z') return;
+        const auto &bucket = buckets_[first - 'a'];
+        if (bucket.empty()) return;
+        const char *b = static_cast<const char *>(map_);
+        size_t added = 0;
+        for (uint32_t off : bucket) {
+            if (off >= size_) continue;
+            const char *line = b + off;
+            const char *end = static_cast<const char *>(
+                std::memchr(line, '\n', size_ - off));
+            if (!end) end = b + size_;
+            const char *p = line;
+            while (p < end && (*p == ' ' || *p == '\t' || *p == '\r')) ++p;
+            const char *word = p;
+            while (p < end && *p != ' ' && *p != '\t' && *p != '\r') ++p;
+            if (p == word) continue;
+            std::string w(word, static_cast<size_t>(p - word));
+            while (p < end && (*p == ' ' || *p == '\t')) ++p;
+            std::string pk;
+            while (p < end && *p != ' ' && *p != '\t' && *p != '\r') {
+                unsigned char c = static_cast<unsigned char>(*p++);
+                if (c >= 'a' && c <= 'z') pk.push_back(static_cast<char>(c));
+                else if (c >= 'A' && c <= 'Z') pk.push_back(static_cast<char>(c + 32));
+            }
+            if (pk != key) continue;
+            bool dup = false;
+            for (const auto &c : cands) if (c == w) { dup = true; break; }
+            if (!dup) {
+                cands.insert(cands.begin(), std::move(w));
+                ++added;
+                if (cands.size() > limit) cands.resize(limit);
+                if (added >= limit) break;
+            }
+        }
+    }
+
+private:
+    void close() {
+        if (map_) { munmap(map_, size_); map_ = nullptr; }
+        if (fd_ >= 0) { ::close(fd_); fd_ = -1; }
+        size_ = 0;
+        for (auto &v : buckets_) v.clear();
+    }
+    int fd_ = -1;
+    void *map_ = nullptr;
+    size_t size_ = 0;
+    std::array<std::vector<uint32_t>, 26> buckets_;
 };
 
 // 采集当前「整句首选 + 去重后的后续候选」到 cands（cands[0] 恒为首选）。
@@ -1075,6 +1185,7 @@ int main(int argc, char **argv) {
     std::string extraDictFile;    // --extra-dict F：额外 libime 文本词典（v0.9.181）
     std::string extraDictBinaryFile; // --extra-dict-bin F：额外 libime 二进制词典（v0.9.245）
     std::string extraDictIndexFile;  // --extra-dict-index F：mmap 大词库索引（v0.9.246）
+    std::string extraDictTextFile;   // --extra-dict-text F：mmap 文本分片（v0.9.247）
     std::string dictExportFile;   // --dict-export F
     std::string dictSearchKey;    // --dict-search K
     bool doctorMode = false;      // --doctor：一键诊断
@@ -1133,6 +1244,9 @@ int main(int argc, char **argv) {
         } else if (a == "--extra-dict-index") {
             if (i + 1 >= argc) { std::cerr << "--extra-dict-index 缺少参数\n"; return 1; }
             extraDictIndexFile = argv[++i];
+        } else if (a == "--extra-dict-text") {
+            if (i + 1 >= argc) { std::cerr << "--extra-dict-text 缺少参数\n"; return 1; }
+            extraDictTextFile = argv[++i];
         } else if (a == "--dict-export") {
             if (i + 1 < argc) dictExportFile = argv[++i];
         } else if (a == "--dict-search") {
@@ -1481,6 +1595,15 @@ int main(int argc, char **argv) {
         }
         if (!quiet)
             std::cerr << "已 mmap 额外词库索引: " << extraDictIndexFile << "\n";
+    }
+    MmapTextDict extraDictText;
+    if (!extraDictTextFile.empty()) {
+        if (!extraDictText.open(extraDictTextFile)) {
+            std::cerr << "额外文本词库打开失败: " << extraDictTextFile << "\n";
+            return 1;
+        }
+        if (!quiet)
+            std::cerr << "已 mmap 文本词库分片: " << extraDictTextFile << "\n";
     }
     if (!noRerank) {
         g_charLM = pinyin_ime::CharLM::findDefault(argv[0]);
@@ -3046,6 +3169,8 @@ int main(int argc, char **argv) {
             }
             if (extraDictIndex.valid())
                 extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));
+            if (extraDictText.valid())
+                extraDictText.prepend(line, cands, static_cast<size_t>(nbest));
             // P1: 长句兜底分词 — 候选含拉丁字母时尝试元音补全
 
             if (!cands.empty() && has_latin(cands[0]) && !correctPinyin) {
