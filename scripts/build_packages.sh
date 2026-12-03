@@ -72,6 +72,9 @@ INPUTMETHOD="fcitx5-addon/pinyinime.inputmethod"
 CLI="${CLI:-cpp/build/pinyin_ime_cli}"
 README_FILE="README.md"
 CHAR_LM="${CHAR_LM:-data/char_trigram.bin}"
+CLASSICUI_CONF="packaging/classicui.conf"
+FONT_FILE="packaging/fonts/wqy-microhei.ttc"
+FONT_LICENSE="packaging/fonts/LICENSE-wqy-microhei.txt"
 
 # 数据文件（zh_CN.lm / sc.dict）：优先 DATA_DIR，其次系统 libime 安装路径。
 # 以前默认指向仓外快照 pinyin-ime-s3/v0.9.116，换机器就必然缺文件。
@@ -88,7 +91,7 @@ if [ -z "$LM" ]; then
     done
 fi
 
-for f in "$ADDON_SO" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CLI" "$README_FILE" "$CHAR_LM"; do
+for f in "$ADDON_SO" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CLI" "$README_FILE" "$CHAR_LM" "$CLASSICUI_CONF" "$FONT_FILE" "$FONT_LICENSE"; do
     [ -f "$f" ] || { echo "!! 缺文件: $f（先编译 addon/CLI；数据文件用 DATA_DIR 或 LM/DICT 指定）"; exit 1; }
 done
 # v0.9.190：数据文件仅在「自带数据」的模式（runtime，或 BUNDLE_DATA=1）下必需。
@@ -143,6 +146,9 @@ stage_rootfs() {
     fi
     install -D -m644 "$CHAR_LM" "$root/usr/share/pinyin-ime/char_trigram.bin"
     install -D -m644 "$README_FILE" "$root/usr/share/doc/pinyin-ime/README.md"
+    install -D -m644 "$FONT_LICENSE" "$root/usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt"
+    install -D -m644 "$CLASSICUI_CONF" "$root/etc/xdg/fcitx5/conf/classicui.conf"
+    install -D -m644 "$FONT_FILE" "$root/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc"
     install -D -m755 "$CLI"        "$root/usr/bin/pinyin_ime_cli"
     # 打包输入统一时间戳；否则 install/cp 的当前时间会进 RPM/DEB 元数据。
     find "$root" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
@@ -240,7 +246,7 @@ build_runtime() {
 set -e
 cd "$(dirname "$0")"
 [ "$(id -u)" = 0 ] || { echo "请用 root 运行：sudo sh install.sh"; exit 1; }
-tar cf - usr | tar xf - -C /
+tar cf - usr etc | tar xf - -C /
 # 记录本次安装的文件，供 uninstall.sh 精确删除（不删系统自带的同名文件）
 mkdir -p /usr/share/doc/pinyin-ime
 find usr -type f | sed 's#^#/#' > /usr/share/doc/pinyin-ime/installed-files.txt
@@ -297,6 +303,7 @@ version=$VERSION
 arch=$ARCH_RPM
 built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 addon_dir=$FCITX5_LIBDIR
+font=usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
 data=usr/share/libime/{zh_CN.lm,sc.dict} (self-contained)
 char_lm=usr/share/pinyin-ime/char_trigram.bin
 uninstall=uninstall.sh

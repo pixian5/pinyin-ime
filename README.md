@@ -1,12 +1,14 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.250`（2026-12-03）
+当前源码版本：`0.9.251`（2026-12-03）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
 
+- **v0.9.251 classicui 字体与整进程内存：RSS 78.8MB、首字 P95 5.755ms、升级/门禁全绿**：classicui 默认字体从 fontconfig 回退的 NotoSansCJK 改为随包的 WenQuanYi Micro Hei（5.0MB，Apache-2.0/GPL-3+ Font exception），`/etc/xdg/fcitx5/conf/classicui.conf` 默认生效；整进程 30 分钟每 5 分钟采 `VmRSS`，峰值 **78796kB（78.8MB）**，首字 P95 **5.755ms**（≤30ms）。测试前移除系统 `fonts-wqy-microhei`，`fc-match` 仍指向包内字体，不靠环境残留。0.9.250 欠账同步收口：`release/0.9.250` 归档、docs 三个 SHA 填实、GitCode `aac4492` + tag `v0.9.250`、GitHub `018eee6` 无 workflow。deb 18/18、`release_check` **19/0/0**；0.9.248→0.9.251 覆盖升级/回滚 **30/30**，5/5 配置保留。详见 **[classicui 字体与整进程内存](docs/20261203-2030-v0.9.251-classicui字体与整进程内存-豆包.md)**。
+  本轮进度与下一步：**[当前开发进度](docs/20261203-2030-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261203-2030-下一步待实现-豆包.md)**。
 - **v0.9.250 覆盖升级 / addon 内存 / Wayland：升级 28/28、5/5 配置保留、addon-only RSS 66.98MB、weston headless 不支持**：0.9.248 已装环境直接 `dpkg -i` 0.9.250，旧 PID 退出、新 PID 替换、第二实例被拒绝；5/5 用户配置/数据保留，`user.dict` 60 条不变；卸载 21 项包文件残留 0；坏包失败不破坏，回滚 0.9.248 后 `nihao → 你好` 可用。addon 30 分钟 5010 样本，首字 P95 **5.645ms**、窗口最大 P95 **5.734ms**、RSS 峰值 **66984kB（66.98MB，addon-only，classicui 关闭；含 UI 短测约 83.1MB）**。weston headless 只有 text-input v1、无 input-method 协议，fcitx5 waylandim 无法上屏，已明确判“当前箱内不支持”；备用 sway headless **9/9** 通过（input-method-v2 + virtual-keyboard，`wtype` 真按键，GTK3 提交“你好”，截图 1024×768）。0.9.250 deb **18/18**（17 项原有检查 + 架构）、`release_check` **19/0/0**。详见 **[覆盖升级、内存与 Wayland](docs/20261203-2005-v0.9.250-覆盖升级内存与Wayland-豆包.md)**。
   本轮进度与下一步：**[当前开发进度](docs/20261203-2005-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261203-2005-下一步待实现-豆包.md)**。
 - **v0.9.249 固定核 A/B + 真实桌面：同机 P95 +0.17%、addon 30min RSS 峰值 98952kB、GTK 5/5 Qt 3/3**：用 `taskset -c 0` 固定核，0.9.247/0.9.248 各 30 次交替，P95 **369.142 vs 369.784ms，回退 +0.17%**（≤3%）；宿主无 `cpufreq`，powersave/performance 两档未实测，已如实记录，235ms 改为历史备注、不再当硬门槛。addon 连续输入 30 分钟，首字延迟 P95 **5.798ms**（目标 ≤30ms），宿主 RSS 峰值 **98952kB（96.6MB）**、斜率 **7.7kB/min**，无泄漏：5→30 分钟净增 128kB，末 15 分钟 98952kB 持平。Xvfb + fcitx5 + xdotool 真实桌面：GTK3 **5/5 上屏、5/5 候选窗可见**，Qt5 **3/3 上屏、3/3 候选窗可见**；`tameq` 前缀、`zmxg`/`dzfg` 简拼目标进候选窗，数字键选词成功。0.9.249 deb **17/17**、`release_check` **19/0/0**。详见 **[固定核 A/B 与真实桌面](docs/20261203-1830-v0.9.249-固定核AB与真实桌面-豆包.md)**。

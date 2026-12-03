@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.251（2026-12-03）
+
+- classicui 默认字体改为随包的 WenQuanYi Micro Hei（5.0MB），`/etc/xdg/fcitx5/conf/classicui.conf` 生效，避免 fontconfig 回退 19MB NotoSansCJK；整进程 RSS 从 0.9.250 的约 83.1MB 降到 **78.8MB**（30 分钟、每 5 分钟、宿主 `VmRSS`），首字 P95 **5.755ms**。
+- 测试前移除系统 `fonts-wqy-microhei`，`fc-match` 指向 `/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc`；包内自带字体和许可证，不依赖测试机残留。
+- 0.9.250 欠账收口：`release/0.9.250/` 归档、docs 三个 SHA 填实、GitCode commit `aac4492` + tag `v0.9.250`、GitHub 同步 `018eee6`（无 workflow）。
+- 0.9.251 deb/rpm/runtime；deb 18/18（原 17 项 + 架构）；`release_check` **19/0/0**；0.9.248→0.9.251 覆盖升级/回滚 **30/30**，5/5 配置保留。GitHub Actions 未跑（无 workflow scope）。
+
 ## v0.9.250（2026-12-03）
 
 - 覆盖升级：0.9.248 已装环境直接 `dpkg -i` 0.9.250，CLI/addon 均 0.9.250；旧 fcitx5 PID 退出、新 PID 替换，第二实例被拒绝；5/5 用户配置/数据 SHA 保留，`user.dict` 60 条不变；卸载 21 项包文件残留 0；坏包 rc=1 不破坏，`--force-downgrade` 回 0.9.248 后 `nihao → 你好` 可用；`scripts/test_upgrade_250.sh` **28/28**。

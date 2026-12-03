@@ -52,9 +52,11 @@ addon 默认从 /usr/share/libime 加载数据；也可在
 rm -rf %{buildroot}
 mkdir -p %{buildroot}
 cp -a usr %{buildroot}/usr
+[ -d etc ] && cp -a etc %{buildroot}/etc
 
 %files
 %defattr(-,root,root,-)
+%config(noreplace) /etc/xdg/fcitx5/conf/classicui.conf
 /usr/bin/pinyin_ime_cli
 /usr/lib64/fcitx5/libpinyinime.so
 /usr/share/fcitx5/addon/pinyinime.conf
@@ -62,6 +64,8 @@ cp -a usr %{buildroot}/usr
 /usr/share/fcitx5/inputmethod/pinyinime.inputmethod
 %dir /usr/share/doc/pinyin-ime
 /usr/share/doc/pinyin-ime/README.md
+/usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt
+/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
 %dir /usr/share/pinyin-ime
 /usr/share/pinyin-ime/char_trigram.bin
 
