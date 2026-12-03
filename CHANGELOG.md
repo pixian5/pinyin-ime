@@ -1,5 +1,15 @@
 # pinyin-ime 发布说明
 
+## v0.9.244（2026-12-03）
+
+- 真实安装与回滚验收，不改输入法核心。Ubuntu 24.04 deb 干净安装 **17/17**；Fedora 41 rpm 干净安装 **16/16**，两边 addon 均 **20/20**，新 DBus session 注销重登后 addon 可加载。
+- 修复干净 Ubuntu 装 deb 后 addon 报 `libcurl.so.4: cannot open shared object file`：deb `Depends` 增加 `libcurl4 | libcurl4t64`。
+- 修复 Fedora 41 缺 `libcurl.so.4(CURL_OPENSSL_4)(64bit)`：RPM `Requires: libcurl`，并 `%global __requires_exclude .*CURL_OPENSSL_4.*`。
+- 0.9.241→0.9.243→回滚 0.9.241 **14/14**：配置（NBest=37/PageSize=7）、60 条用户词库条数、`user.dict` SHA256、`sogou-light/sogou-dark` 皮肤全部保留；回滚后 CLI `nihao → 你好`、addon 可加载。
+- Fedora 首次 addon 13/20 的 `Unable to request dbus name` 定位为残留 `:99`/DBus 会话竞争，`xvfb-run -n 77` 复测 20/20；`Failed to set fd limit 65536` 为容器权限限制，不计产品缺陷。
+- 0.9.244 未重跑 7 客户端矩阵，仍沿用 0.9.243 的 **6/7 + 1 条 `electron-vscode` 白名单例外**；GitHub CI **未跑**（无 `workflow` scope、分支无 workflow）。
+- `release/0.9.244/` 含 deb/rpm/runtime、`SHA256SUMS`、`RELEASE-NOTES.md`、`INSTALL.md`、`KNOWN-LIMITS.md`。
+
 ## v0.9.243（2026-12-03）
 
 - 矩阵例外显式化，不改输入法核心。`scripts/release-candidate.sh` 支持重复 `--matrix-exception <tool>` 与 `--reason-file <path>`；只有声明且原因文件非空、正文含工具名的白名单例外才允许 6/7，未声明或 5/7 及以下一律失败。

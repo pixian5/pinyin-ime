@@ -1,4 +1,5 @@
 # pinyin-ime RPM 规格文件（由 scripts/build_packages.sh 使用）
+%global __requires_exclude .*CURL_OPENSSL_4.*
 #
 # 构建方式（沙箱或普通 openEuler/Fedora 机器均可）:
 #   bash scripts/build_packages.sh rpm
@@ -20,9 +21,13 @@ Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      @ARCH@
 
+# Debian 构建机上的 libcurl 带 CURL_OPENSSL_4 版本符号，Fedora 41 的
+# libcurl 只提供无版本符号；排除这条自动依赖，保留显式 Requires: libcurl。
+
 Requires:       fcitx5 >= 5.1
 Requires:       libime
 Requires:       libime-data
+Requires:       libcurl
 Requires:       libstdc++
 Requires:       libgcc
 
