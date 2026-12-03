@@ -65,6 +65,9 @@ cp -a usr %{buildroot}/usr
 %dir /usr/share/doc/pinyin-ime
 /usr/share/doc/pinyin-ime/README.md
 /usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt
+/usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt
+/usr/share/doc/pinyin-ime/copyright
+/usr/share/doc/pinyin-ime/LICENSE
 /usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
 %dir /usr/share/pinyin-ime
 /usr/share/pinyin-ime/char_trigram.bin

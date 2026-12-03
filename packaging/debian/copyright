@@ -20,3 +20,18 @@ License: LGPL-2.1+
  You should have received a copy of the GNU Lesser General Public
  License along with this program. If not, see
  <https://www.gnu.org/licenses/>.
+
+Files: packaging/fonts/wqy-microhei.ttc
+Copyright: 2008-2009 The WenQuanYi Project Board of Trustees
+           2008-2009 Qianqian Fang (FangQ)
+           2008-2009 mozbug
+           2006-2008 Google Corporation
+           2006-2008 Steve Matteson, Ascender Corp.
+           2003-2004 Electronic Font Open Laboratory (/efont/)
+           1990-2003 Wada Laboratory, the University of Tokyo
+License: Apache-2.0
+ The TTC name table embeds "Licensed under the Apache License, Version 2.0".
+ The upstream Debian copyright records "Apache-2.0 or GPL-3+ with Font exception";
+ this distribution selects Apache-2.0 and does not use the GPL branch.
+ Full text is in packaging/fonts/LICENSE-wqy-microhei.txt and in the binary
+ package at /usr/share/doc/pinyin-ime/copyright.

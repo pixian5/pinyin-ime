@@ -1,12 +1,14 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.251`（2026-12-03）
+当前源码版本：`0.9.252`（2026-12-03）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
 
+- **v0.9.252 字体回归/许可证/性能门：12 组截图无裁切、20/20 输入、首字 P95 7.392ms、整进程 76,364kB（76.4MB），7 点无增长**：0.9.250（Noto）vs 0.9.251（WQY）在 DPI 96/120/144 × 深/浅主题下各 6 组截图，12/12 采集成功；按并集画布统计候选窗像素差 24.4%–26.7%、托盘菜单 11.0%–21.4%，深浅主题差 ≤0.2pp，文字 bbox 最小边距 5/9px，无裁切。删除包内 WQY 后 `fc-match` 落 DejaVu，但 fontconfig 回退 Noto CJK，真实输入仍可用。WQY 许可证明确为 TTC 内嵌 Apache-2.0（上游 Debian copyright 双许可，本包不采用 GPL 分支）；deb/rpm/runtime 四路径（`copyright`/`COPYRIGHT`/`LICENSE-wqy`/`LICENSE`）内容哈希一致，`copyright` 内置全文以适配 `path-exclude=/usr/share/doc/*`。真实输入 **20/20**（长句 7、翻页 3、标点 5、中英混输 3、emoji 2），221 样本首字 P95 **7.392ms**；整进程 30 分钟 RSS 76,364kB（76.4MB），7 点无增长。性能门（整进程 ≤82MB、addon ≤70MB、首字 P95 ≤8ms）负例 4/4 非 0，已接入 CI。deb 18/18、`release_check` 16/0/4、三包 SHA256 见 **[发布说明](release/0.9.252/RELEASE-NOTES.md)**；技术细节见 **[字体回归、许可证与性能门](docs/20261203-2145-v0.9.252-字体回归许可证与性能门-豆包.md)**。
+  本轮进度与下一步：**[当前开发进度](docs/20261203-2145-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261203-2145-下一步待实现-豆包.md)**。
 - **v0.9.251 classicui 字体与整进程内存：RSS 78.8MB、首字 P95 5.755ms、升级/门禁全绿**：classicui 默认字体从 fontconfig 回退的 NotoSansCJK 改为随包的 WenQuanYi Micro Hei（5.0MB，Apache-2.0/GPL-3+ Font exception），`/etc/xdg/fcitx5/conf/classicui.conf` 默认生效；整进程 30 分钟每 5 分钟采 `VmRSS`，峰值 **78796kB（78.8MB）**，首字 P95 **5.755ms**（≤30ms）。测试前移除系统 `fonts-wqy-microhei`，`fc-match` 仍指向包内字体，不靠环境残留。0.9.250 欠账同步收口：`release/0.9.250` 归档、docs 三个 SHA 填实、GitCode `aac4492` + tag `v0.9.250`、GitHub `018eee6` 无 workflow。deb 18/18、`release_check` **19/0/0**；0.9.248→0.9.251 覆盖升级/回滚 **30/30**，5/5 配置保留。详见 **[classicui 字体与整进程内存](docs/20261203-2030-v0.9.251-classicui字体与整进程内存-豆包.md)**。
   本轮进度与下一步：**[当前开发进度](docs/20261203-2030-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261203-2030-下一步待实现-豆包.md)**。
 - **v0.9.250 覆盖升级 / addon 内存 / Wayland：升级 28/28、5/5 配置保留、addon-only RSS 66.98MB、weston headless 不支持**：0.9.248 已装环境直接 `dpkg -i` 0.9.250，旧 PID 退出、新 PID 替换、第二实例被拒绝；5/5 用户配置/数据保留，`user.dict` 60 条不变；卸载 21 项包文件残留 0；坏包失败不破坏，回滚 0.9.248 后 `nihao → 你好` 可用。addon 30 分钟 5010 样本，首字 P95 **5.645ms**、窗口最大 P95 **5.734ms**、RSS 峰值 **66984kB（66.98MB，addon-only，classicui 关闭；含 UI 短测约 83.1MB）**。weston headless 只有 text-input v1、无 input-method 协议，fcitx5 waylandim 无法上屏，已明确判“当前箱内不支持”；备用 sway headless **9/9** 通过（input-method-v2 + virtual-keyboard，`wtype` 真按键，GTK3 提交“你好”，截图 1024×768）。0.9.250 deb **18/18**（17 项原有检查 + 架构）、`release_check` **19/0/0**。详见 **[覆盖升级、内存与 Wayland](docs/20261203-2005-v0.9.250-覆盖升级内存与Wayland-豆包.md)**。
@@ -73,7 +75,7 @@
 - **wiki 召回审计**：wiki 正确句仅 43% 出现在 NBest100；NBest500+beam100 在 50 难例只捞回 4 条，字符 beam 0 条；瓶颈是实体词表/领域 LM，不是候选池或重排。详见 **[wiki 召回上限分析](docs/20261127-2319-wiki召回上限分析-豆包.md)**。
 - **v0.9.211 CLI 长句候选池**：只对 `>=54` 个拼音字母的长输入把重排池从 10 扩到 60；默认 CLI 1200 句 **Top1 377→383（+6 句，31.42%→31.92%）**，42 例快照 0 差异。固定 NBest=60 虽到 386，但会把单键 `e` 从「俄」改成「娥」，故按长度动态放宽。addon 侧 50/60/70 全量均回退，默认 NBest 保持 45，指标仍为 **30.92% / 46.17% / 86.45%**。GitHub Actions run `46014311318` 四 job success、nightly skipped，安装矩阵 30/30。详见 **[v0.9.211 长句候选池](docs/20261127-2120-v0.9.211长句候选池-豆包.md)**。
 - **v0.9.210 软门限**：低于 `kRerankBaseGate=1.0` 的候选从 `-100` 硬淘汰改为 `-1` 软降权；addon 1200 句 **Top1 30.92%（持平）/ Top5 46.17%（+1.00pp）/ Top10 49.75%（+0.58pp）**，CLI nbest=45 **31.92% / 45.58%**（+0.25pp / +0.42pp）。同时把 addon 门限判断改为与 CLI 一样使用「过滤后的首个整句候选」文本长度，避免用原始 `full[0]` 的短候选误跳过门限。GitHub Actions run `46000055750` 四 job success、nightly 按预期 skipped；安装矩阵 30/30，三件套 SHA256 校验 OK。详见 **[v0.9.210 软门限与 Top5 提升](docs/20261127-2035-v0.9.210软门限与Top5提升-豆包.md)**、**[v0.9.210 CI 五 job 全绿](docs/20261127-2045-v0.9.210-CI五job全绿-豆包.md)**。
-- 当前源码版本：`0.9.244`（唯一来源见 `VERSION`）。
+- 当前源码版本：`0.9.252`（唯一来源见 `VERSION`）。
 - **v0.9.209 addon 保守重排门限**：4-gram 换位只在 libime 原始分差 `<=1.0` 的候选间进行；短候选跳过门限。addon 1200 句 **30.92% / 86.37%**，比 v0.9.207 的 30.17% 提升 **+0.75pp**，也超过 v0.9.204 的 30.25%；CLI 31.67%。GitHub Actions run `45969921394` 五 job 全绿，CI 产物已落盘 `dist/`。详见 **[addon 保守重排门限](docs/20261127-1650-addon保守重排门限-豆包.md)**、**[v0.9.209 CI 五 job 全绿](docs/20261127-1715-v0.9.209-CI五job全绿-豆包.md)**。
 - **v0.9.208 GitHub Actions 微软源 403 修复**：runner 自带 `packages.microsoft.com` apt 源返回 403，`build-eval` 在装依赖阶段失败；workflow 在 `apt-get update` 前移除该无关源。v0.9.207 的 package/install-matrix/addon-acceptance 均已通过；v0.9.208 修复后五 job 全绿。详见 **[微软源 403 修复](docs/20261127-1605-GitHubActions微软源403修复-豆包.md)**。
 - **v0.9.207 字符 4-gram 重排落地**：把 v1 trigram（0.55/0.30/0.15 插值）升级为 v2 4-gram + stupid backoff（命中 4-gram 用 `log(c4/t4)`，回退 3/2/1-gram 乘 0.4）；CLI nbest=45 全量 1200 句 Top1 从 **30.33%** 提升到 **31.58%**，字级 86.40%；addon 1200 句 30.17%，相对 30.25% 基本持平（-0.08pp，1 句）。模型 v1 仍兼容；v2 经低频剪枝后 3.17MB（原 2.9MB，仅 +0.2MB）；`ci_build.sh` 全门禁已通过。详见 **[字符 4-gram 重排落地](docs/20261127-1540-字符4gram重排落地-豆包.md)**。

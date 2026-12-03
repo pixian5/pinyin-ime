@@ -82,3 +82,22 @@ make fault-injection                        # 失败注入 2/2（保留 make 入
 bash scripts/test_qterminal_icon_cache.sh    # qterminal 缓存双路径
 bash scripts/ci_proot_ptrace_smoke.sh        # proot 5.5 ptrace 探针（本地/CI）
 ```
+
+## v0.9.252 性能门（整进程 / addon / 首字 P95）
+
+- 整进程 RSS ≤ **82,000kB（82MB）**
+- addon RSS ≤ **70,000kB（70MB）**
+- 首字 P95 ≤ **8.000ms**
+
+实现与入口：
+
+```bash
+python3 scripts/perf_gate.py --whole-rss-kb 78796 --addon-rss-kb 66984 --first-p95-ms 5.755
+bash scripts/perf_gate_check.sh release/0.9.252/perf-summary.json
+bash scripts/test_perf_gate_negatives.sh
+```
+
+- `scripts/ci_static.sh` 每次跑负例 4/4；82,001 / 70,001 / 8.001 三个负例必须非 0。
+- `scripts/release_check.sh` 读取 `release/$VERSION/perf-summary.json`（可用 `PERF_GATE_SUMMARY` 覆盖）；缺摘要直接阻断，不能用“没有数据”放行。
+- 摘要至少包含 `whole_rss_kb`、`addon_rss_kb`、`first_p95_ms`；也可用 `whole_rss_peak_kb` / `addon_rss_peak_kb` / `first_key_p95_ms` 别名。
+- 整进程与 addon 是两种口径：addon-only 关闭 classicui，整进程包含 classicui/候选窗字体，不能拿 addon 数字冒充整进程。

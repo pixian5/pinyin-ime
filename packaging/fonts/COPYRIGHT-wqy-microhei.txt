@@ -1,0 +1,27 @@
+WenQuanYi Micro Hei (文泉驿微米黑) — 版权与发行许可声明
+
+字体文件: wqy-microhei.ttc
+SHA256: 2420e8078af796b19a3f6ef13de527a1a91c1e7171eea115926c614ced1009b3
+上游版本: 0.2.0-beta
+上游来源: https://downloads.sourceforge.net/project/wqy/wqy-microhei/0.2.0-beta/wqy-microhei-0.2.0-beta.tar.gz
+上游项目: https://wenq.org/
+
+版权:
+  2008-2009, The WenQuanYi Project Board of Trustees
+  2008-2009, Qianqian Fang (FangQ)
+  2008-2009, mozbug
+  Based on Google Droid font family shipped in Android SDK (1.0),
+  including Droid Sans Fallback, Droid Sans and Droid Sans Mono:
+  2006-2008, Google Corporation
+  2006-2008, Steve Matteson, Ascender Corp.
+  Some CJK punctuations were imported from Ume-Font:
+  2003-2004, Electronic Font Open Laboratory (/efont/)
+  1990-2003, Wada Laboratory, the University of Tokyo
+
+许可（按 ttc 实际来源）:
+  ttc 的 name 表内嵌声明为 "Licensed under the Apache License, Version 2.0"。
+  上游 Debian copyright 同时记录 "Apache-2.0 or GPL-3+ with Font exception"
+  双许可；本发行包明确选择 Apache-2.0 分发，不采用 GPL 分支。
+
+完整 Apache-2.0 文本与上游 Debian copyright 见同目录
+LICENSE-wqy-microhei.txt。

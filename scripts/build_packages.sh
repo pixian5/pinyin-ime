@@ -75,6 +75,9 @@ CHAR_LM="${CHAR_LM:-data/char_trigram.bin}"
 CLASSICUI_CONF="packaging/classicui.conf"
 FONT_FILE="packaging/fonts/wqy-microhei.ttc"
 FONT_LICENSE="packaging/fonts/LICENSE-wqy-microhei.txt"
+FONT_COPYRIGHT="packaging/fonts/COPYRIGHT-wqy-microhei.txt"
+PACKAGE_COPYRIGHT="packaging/fonts/copyright"
+PROJECT_LICENSE="LICENSE"
 
 # 数据文件（zh_CN.lm / sc.dict）：优先 DATA_DIR，其次系统 libime 安装路径。
 # 以前默认指向仓外快照 pinyin-ime-s3/v0.9.116，换机器就必然缺文件。
@@ -91,7 +94,7 @@ if [ -z "$LM" ]; then
     done
 fi
 
-for f in "$ADDON_SO" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CLI" "$README_FILE" "$CHAR_LM" "$CLASSICUI_CONF" "$FONT_FILE" "$FONT_LICENSE"; do
+for f in "$ADDON_SO" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CLI" "$README_FILE" "$CHAR_LM" "$CLASSICUI_CONF" "$FONT_FILE" "$FONT_LICENSE" "$FONT_COPYRIGHT" "$PACKAGE_COPYRIGHT" "$PROJECT_LICENSE"; do
     [ -f "$f" ] || { echo "!! 缺文件: $f（先编译 addon/CLI；数据文件用 DATA_DIR 或 LM/DICT 指定）"; exit 1; }
 done
 # v0.9.190：数据文件仅在「自带数据」的模式（runtime，或 BUNDLE_DATA=1）下必需。
@@ -147,6 +150,9 @@ stage_rootfs() {
     install -D -m644 "$CHAR_LM" "$root/usr/share/pinyin-ime/char_trigram.bin"
     install -D -m644 "$README_FILE" "$root/usr/share/doc/pinyin-ime/README.md"
     install -D -m644 "$FONT_LICENSE" "$root/usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt"
+    install -D -m644 "$FONT_COPYRIGHT" "$root/usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt"
+    install -D -m644 "$PACKAGE_COPYRIGHT" "$root/usr/share/doc/pinyin-ime/copyright"
+    install -D -m644 "$PROJECT_LICENSE" "$root/usr/share/doc/pinyin-ime/LICENSE"
     install -D -m644 "$CLASSICUI_CONF" "$root/etc/xdg/fcitx5/conf/classicui.conf"
     install -D -m644 "$FONT_FILE" "$root/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc"
     install -D -m755 "$CLI"        "$root/usr/bin/pinyin_ime_cli"

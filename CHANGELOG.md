@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.252（2026-12-03）
+
+- classicui 字体替换回归：0.9.250（Noto）与 0.9.251（WQY）各 6 组截图（DPI 96/120/144 × 深/浅主题），12/12 采集成功；按并集画布 RGB 差 >12 计，候选窗像素差 24.4%–26.7%，托盘菜单 11.0%–21.4%，深浅主题差 ≤0.2pp；文字 bbox 最小边距候选窗 5px、菜单 9px，无裁切。
+- 缺字回退：删除包内 WQY 后 `fc-match` 落到 DejaVu，但 fontconfig 回退 Noto CJK，真实候选窗仍显示“你好/拟好/你号…”并可输入；测试后恢复。
+- 字体许可证收口：TTC 内嵌 Apache-2.0，上游 Debian copyright 为 `Apache-2.0 or GPL-3+ with Font exception`，本包明确选 Apache-2.0；deb/rpm/runtime 均含 `copyright`/`COPYRIGHT-wqy-microhei.txt`/`LICENSE-wqy-microhei.txt`/`LICENSE`，标准 `copyright` 内置全文以适配 `path-exclude=/usr/share/doc/*`。
+- 真实输入 20/20：长句 7、翻页 3、中文标点 5、中英混输 3、emoji/kaomoji 2；221 个首字样本 P95 **7.392ms**。
+- 新增性能门 `perf_gate.py`：整进程 ≤82MB、addon ≤70MB、首字 P95 ≤8ms；负例 4/4 非 0，接入 `ci_static.sh`/`release_check.sh`。
+- 0.9.252 整进程 30 分钟：30 分钟 7 个采样点（0/5/10/15/20/25/30）均为 **76,364kB（76.4MB）**，峰值 **76,364kB**，无增长；31 分钟 5192 样本，首字 P95 **5.878ms**，窗口最大 P95 **5.994ms**。；deb 18/18、`release_check` 16/0/4（4 项为仓库内缺构建二进制/CLI 的跳过提醒，非失败）；三包 SHA256 见 `release/0.9.252/SHA256SUMS`。
+
 ## v0.9.251（2026-12-03）
 
 - classicui 默认字体改为随包的 WenQuanYi Micro Hei（5.0MB），`/etc/xdg/fcitx5/conf/classicui.conf` 生效，避免 fontconfig 回退 19MB NotoSansCJK；整进程 RSS 从 0.9.250 的约 83.1MB 降到 **78.8MB**（30 分钟、每 5 分钟、宿主 `VmRSS`），首字 P95 **5.755ms**。
