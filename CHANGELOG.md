@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.253（2026-12-04）
+
+- 可用性打点新增强制开关 `PINYIN_PROFILE=0`，优先级高于 `PINYINIME_PROFILE_INPUT_LAG`；关闭时 `usabilityProfileLog()` 在创建 `ofstream` 前返回，`noteProfileKey()` 不启动计时，零文件 I/O。
+- 未设置 `PINYIN_PROFILE` 时保持旧行为（有日志路径才开）；发布包不设打点变量，默认关闭。
+- 验证：`PINYIN_PROFILE=0` + 日志路径时 `input_lag.tsv` 不生成，L05 单键 `refreshUI` **1.134ms**。
+- L05/E02 各 30 个独立进程，关打点首键 P95 **7.708ms / 8.699ms**；距 10ms 冷启动门 **2.292ms / 1.301ms**；E02 仍高于 8ms 热路径门 0.699ms。
+- 本轮不改门禁；现有门禁仍设置 `PINYINIME_PROFILE_INPUT_LAG`，仍在测打点路径。
+
 ## v0.9.252（2026-12-03）
 
 - classicui 字体替换回归：0.9.250（Noto）与 0.9.251（WQY）各 6 组截图（DPI 96/120/144 × 深/浅主题），12/12 采集成功；按并集画布 RGB 差 >12 计，候选窗像素差 24.4%–26.7%，托盘菜单 11.0%–21.4%，深浅主题差 ≤0.2pp；文字 bbox 最小边距候选窗 5px、菜单 9px，无裁切。

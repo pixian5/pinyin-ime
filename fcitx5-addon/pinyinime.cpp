@@ -796,9 +796,20 @@ void PinyinIMEState::shadowWorkerLoop() {
     }
 }
 
+// v0.9.253：打点运行期总开关。PINYIN_PROFILE=0 强制关闭，优先级高于
+// PINYINIME_PROFILE_INPUT_LAG；未设置时沿用旧行为（有日志路径才开）。
+// 发布包不设这两个变量，因此默认关闭；关闭路径不 open/write 任何文件。
+static bool profileEnabled() {
+    const char *sw = std::getenv("PINYIN_PROFILE");
+    if (sw && sw[0] == '0' && sw[1] == '\0') return false;
+    const char *path = std::getenv("PINYINIME_PROFILE_INPUT_LAG");
+    return path && *path;
+}
+
 // v0.9.232：日常可用性打点落盘。设 PINYINIME_PROFILE_INPUT_LAG=文件路径 后
 // 每行 "<tag>\t<ms>\t<a>\t<b>"；不设时只有一次 getenv。
 static void usabilityProfileLog(const char *tag, double ms, size_t a, size_t b) {
+    if (!profileEnabled()) return;
     const char *path = std::getenv("PINYINIME_PROFILE_INPUT_LAG");
     if (!path || !*path) return;
     std::lock_guard<std::mutex> lk(g_shadowProfileFileMutex);
@@ -809,7 +820,7 @@ static void usabilityProfileLog(const char *tag, double ms, size_t a, size_t b) 
 }
 
 void PinyinIMEState::noteProfileKey() {
-    if (!std::getenv("PINYINIME_PROFILE_INPUT_LAG")) return;
+    if (!profileEnabled()) return;
     profileKeyAt_ = std::chrono::steady_clock::now();
     profileKeyPending_ = true;
     profileCommitPending_ = true;
@@ -877,7 +888,7 @@ bool PinyinIMEState::syncShadowSnapshot() {
     shadowCandsKey_ = snap->key;
     shadowActive_ = snap->active && !shadowCands_.empty();
     // v0.9.233：纯 profiling，把 request→主线程消费拆成排队/计算/发布后等待。
-    if (std::getenv("PINYINIME_PROFILE_INPUT_LAG") &&
+    if (profileEnabled() &&
         snap->requestedAt.time_since_epoch().count() != 0 &&
         snap->publishedAt.time_since_epoch().count() != 0) {
         const auto now = std::chrono::steady_clock::now();
@@ -1617,7 +1628,7 @@ void PinyinIMEState::refreshUI() {
         const double uiMs = std::chrono::duration<double, std::milli>(
                                std::chrono::steady_clock::now() - uiStart)
                                .count();
-        if (std::getenv("PINYINIME_PROFILE_INPUT_LAG")) {
+        if (profileEnabled()) {
             usabilityProfileLog("long_ui", uiMs, shadowCands_.size(), 0);
             // 回归断言用：刷新发生时的墙钟毫秒（epoch），便于验证"停手后无键刷新"。
             const double wallMs =
@@ -1675,7 +1686,7 @@ void PinyinIMEState::refreshUI() {
         page_ = maxPage_;
     }
     updateUI();
-    if (std::getenv("PINYINIME_PROFILE_INPUT_LAG")) {
+    if (profileEnabled()) {
         // v0.9.236：所有 UI 刷新都记墙钟，供终端类客户端（无 longMode）测停手刷新。
         const double wallMs = std::chrono::duration<double, std::milli>(
             std::chrono::system_clock::now().time_since_epoch()).count();
