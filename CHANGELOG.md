@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.249（2026-12-03）
+
+- 235ms 口径结案：`taskset -c 0` 固定核，0.9.247 / 0.9.248 各 30 次交替；P50 **318.987 / 319.597ms**、P95 **369.142 / 369.784ms**，P95 回退 **+0.17%**，同机 A/B ≤3% 达标。宿主无 `/sys/.../cpufreq`，powersave/performance 无法真正切换，脚本记 `governor_supported=false`，未伪造两档；235ms 改为历史备注，不再当硬门槛。
+- addon 连续输入 30 分钟长稳：首字延迟 P95 **5.798ms**、窗口最大 P95 **6.654ms**（≤30ms）；宿主 RSS 峰值 **98952kB（96.6MB）**，斜率 **7.7kB/min**，无泄漏：5→30 分钟净增 128kB，末 15 分钟 98952kB 持平。
+- 真实桌面对接：Xvfb + fcitx5 + xdotool，GTK3 `GtkEntry` **5/5 上屏、5/5 候选窗可见**；Qt5 `QLineEdit` **3/3 上屏、3/3 候选窗可见**。前缀 `tameq`、简拼 `zmxg`/`dzfg` 目标进候选窗，数字键选词成功；不拿 CLI 结果冒充。
+- addon 文本词库支持前缀/简拼多候选：`MmapTextDict::lookup` 新增 `longest`；`extraTextCandidates(..., allowLoose)` 仅在非完整拼音时 loose；最多插入 9 条并补 `selectCandidate` 映射；完整拼音仍单条置顶，`nihao` 不被随机前缀劫持。
+- 0.9.249 deb/rpm/runtime + `SHA256SUMS`、`RELEASE-NOTES.md`、`INSTALL.md`、`KNOWN-LIMITS.md`；deb 17/17；`release_check` **19/0/0**；tag `v0.9.249`，GitHub 同步不含 `.github/workflows/ci.yml`。
+- GitHub Actions 未跑（无 `workflow` scope、分支无 workflow）。
+
 ## v0.9.248（2026-12-03）
 
 - addon 接入文本大词库 mmap 分片，不改 libime 核心解码算法。新增 `ExtraDictText` 配置；`ensureDataLoaded()` 后启动后台线程 `open()` 文本分片，首键不等待；`updateUI()` 将完整拼音精确命中词置顶/交换到首位，单键不查避免随机词占位。

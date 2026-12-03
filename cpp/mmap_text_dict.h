@@ -71,9 +71,12 @@ public:
 
     bool valid() const { return map_ != nullptr; }
 
-    // 返回命中词，顺序：完整拼音 > 前缀 > 简拼；同类按词长、文件顺序。
+    // 返回命中词，顺序：完整拼音 > 前缀 > 简拼；同类默认按词长升序、文件顺序。
+    // longest=true 时同类按词长降序（v0.9.249 addon 前缀/简拼优先更具体的长词）；
+    // 这只是排序偏好，不保证某个业务目标词一定第一。
     std::vector<std::string> lookup(const std::string &input,
-                                    size_t limit = 10) const {
+                                    size_t limit = 10,
+                                    bool longest = false) const {
         std::vector<std::string> out;
         if (!map_ || limit == 0) return out;
         const std::string key = normalize(input);
@@ -143,10 +146,13 @@ public:
         }
 
         std::stable_sort(matches.begin(), matches.end(),
-                         [](const Match &a, const Match &b) {
+                         [longest](const Match &a, const Match &b) {
                              if (a.kind != b.kind) return a.kind < b.kind;
-                             if (a.compact.size() != b.compact.size())
+                             if (a.compact.size() != b.compact.size()) {
+                                 if (longest)
+                                     return a.compact.size() > b.compact.size();
                                  return a.compact.size() < b.compact.size();
+                             }
                              return a.order < b.order;
                          });
         for (auto &m : matches) {

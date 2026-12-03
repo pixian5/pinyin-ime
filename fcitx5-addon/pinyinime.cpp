@@ -1053,6 +1053,8 @@ void PinyinIMEState::resetState() {
     page_ = 0;
     boostSwap_ = 0;
     boostInsertWord_.clear();
+    textBoostWords_.clear();
+    textBoostIdxBase_ = SIZE_MAX;
     maxPage_ = 0;
     candFocus_ = 0;
     englishMode_ = false;
@@ -1365,6 +1367,8 @@ void PinyinIMEState::updateUI() {
     // boostSwap_ 记录实际候选索引，selectCandidate 做索引映射。
     boostSwap_ = 0;
     boostInsertWord_.clear();
+    textBoostWords_.clear();
+    textBoostIdxBase_ = SIZE_MAX;
     if (page_ == 0 && end > begin + 1) {
         std::string preeditStr = context_.preedit();
         // 去掉隔音符和空格
@@ -1410,31 +1414,35 @@ void PinyinIMEState::updateUI() {
         // v0.9.248：文本大词库（mmap 分片）命中词插首位。只在没有内置
         // 简拼 boost 时插入；不改变 libime 候选池，选词仍走 boostInsertWord_
         // 的既有上屏路径。词库未就绪时直接跳过，首键不等待。
+        // v0.9.249：先查完整拼音精确命中；只有 compact 不是合法完整拼音时，
+        // 才补前缀/简拼查询，保证 nihao 这类正常全拼不被随机前缀词劫持。
         if (boostSwap_ == 0 && boostInsertWord_.empty() &&
             compact.size() >= 2 && engine_->extraTextReady()) {
-            const auto extra = engine_->extraTextCandidates(compact, 4);
-            for (const auto &w : extra) {
-                // 已在候选池：用 boostSwap_ 原位移到首位；不在池中才插首位。
-                // 单键（compact.size()<2）不查文本词库，避免首键被随机词占位。
-                bool placed = false;
-                for (size_t i = begin + 1; i < end; ++i) {
-                    if (cands[i].toString() == w) {
-                        boostSwap_ = i;
-                        placed = true;
-                        break;
-                    }
-                }
-                if (!placed) {
-                    for (size_t i = 1; i < cands.size(); ++i) {
+            const bool loose = !is_valid_pinyin(compact);
+            auto extra = engine_->extraTextCandidates(compact, 4);
+            if (extra.empty() && loose)
+                extra = engine_->extraTextCandidates(compact, 20, true);
+            // 完整拼音精确命中仍只插第一条，保持 0.9.248 的稳定首选；
+            // 前缀/简拼可能命中多条，全部放进候选窗（最多 9 条，正好一页），
+            // 目标词不会因为只插第一条而“池里根本没有”。
+            if (!loose) {
+                if (!extra.empty()) textBoostWords_.push_back(extra[0]);
+            } else {
+                for (const auto &w : extra) {
+                    bool inPool = false;
+                    for (size_t i = 0; i < cands.size(); ++i) {
                         if (cands[i].toString() == w) {
-                            boostSwap_ = i;
-                            placed = true;
+                            inPool = true;
                             break;
                         }
                     }
+                    if (inPool) continue;
+                    if (std::find(textBoostWords_.begin(), textBoostWords_.end(), w) !=
+                        textBoostWords_.end())
+                        continue;
+                    textBoostWords_.push_back(w);
+                    if (textBoostWords_.size() >= 9) break;
                 }
-                if (!placed) boostInsertWord_ = w;
-                if (placed || !boostInsertWord_.empty()) break;
             }
         }
     }
@@ -1472,6 +1480,14 @@ void PinyinIMEState::updateUI() {
             candidateList->append<PinyinCandidateWord>(Text(boostInsertWord_),
                                                        this, pageBase + dispK);
             ++dispK;
+        }
+        if (page_ == 0 && !textBoostWords_.empty()) {
+            textBoostIdxBase_ = pageBase + dispK;
+            for (const auto &word : textBoostWords_) {
+                candidateList->append<PinyinCandidateWord>(Text(word), this,
+                                                           pageBase + dispK);
+                ++dispK;
+            }
         }
         for (size_t i = begin; i < end; ++i) {
             size_t displayIdx = i;
@@ -1698,6 +1714,26 @@ void PinyinIMEState::selectCandidate(size_t idx) {
         return;
     }
     const auto &cands = context_.candidatesToCursor();
+    // v0.9.249：文本词库前缀/简拼插入的多条候选，按插入区间直接上屏。
+    if (page_ == 0 && textBoostIdxBase_ != SIZE_MAX && idx >= textBoostIdxBase_ &&
+        idx < textBoostIdxBase_ + textBoostWords_.size()) {
+        const std::string word = textBoostWords_[idx - textBoostIdxBase_];
+        std::string pinyin;
+        for (char c : context_.preedit()) {
+            if (c != '\'' && c != ' ') pinyin.push_back(c);
+        }
+        undoStack_.emplace_back(word, pinyin);
+        if (undoStack_.size() > 32) undoStack_.erase(undoStack_.begin());
+        context_.clear();
+        rawInput_.clear();
+        boostSwap_ = 0;
+        boostInsertWord_.clear();
+        textBoostWords_.clear();
+        textBoostIdxBase_ = SIZE_MAX;
+        commitText(word);
+        refreshUI();
+        return;
+    }
     // v0.9.175 云候选：占第 0 页尾部槽位，索引区间 [cloudIdxBase_, +cloudWords_.size())，
     // 直接上屏（不进 libime 上下文），并同样记进误上屏撤回栈。
     if (cloudIdxBase_ != SIZE_MAX && idx >= cloudIdxBase_ &&
@@ -2025,15 +2061,20 @@ void PinyinIMEEngine::startExtraTextLoad(const std::string &path) {
 }
 
 std::vector<std::string> PinyinIMEEngine::extraTextCandidates(
-    const std::string &input, size_t limit) {
+    const std::string &input, size_t limit, bool allowLoose) {
     std::shared_ptr<MmapTextDict> dict;
     {
         std::lock_guard<std::mutex> lk(extraTextMutex_);
         dict = extraText_;
     }
     if (!dict) return {};
-    // addon 只置顶完整拼音精确命中；前缀/简拼随机词会污染正常全拼首键。
-    return dict->lookupExact(input, limit);
+    // v0.9.248：默认只置顶完整拼音精确命中；前缀/简拼随机词会污染正常全拼首键。
+    // v0.9.249：调用方仅在 compact 不是合法完整拼音时置 allowLoose=true，
+    // 支持 tameq / zmxg 这类未完成音节前缀与声母串。
+    if (!allowLoose) return dict->lookupExact(input, limit);
+    // 前缀/简拼候选按词长降序排列（更具体的长词优先），同长度按文件顺序；
+    // 具体某词的名次仍由词库内容决定，不承诺首选就是用户目标。
+    return dict->lookup(input, limit, true);
 }
 
 bool PinyinIMEEngine::ensureShadowIME() {
@@ -2874,6 +2915,12 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
                     const auto &rawCands = ctx.candidatesToCursor();
                     if (!state->boostInsertWord_.empty() && state->page_ == 0) {
                         evalCands.push_back(state->boostInsertWord_);
+                    }
+                    if (state->page_ == 0) {
+                        for (const auto &word : state->textBoostWords_) {
+                            if (evalCands.size() >= 20) break;
+                            evalCands.push_back(word);
+                        }
                     }
                     std::vector<size_t> order;
                     if (state->rerankActive_ &&

@@ -171,6 +171,11 @@ public:
     size_t boostSwap_ = 0;
     // boost 插入：预设词不在候选列表时，插入首位显示（空=不插入）
     std::string boostInsertWord_;
+    // v0.9.249：文本词库前缀/简拼可能命中多个词（如 tameq → 4 个），
+    // 单个 boostInsertWord_ 只能展示第一条；这里把前 N 条一起插入候选窗，
+    // 让用户能看见并用数字键选择，而不是把未命中当命中。
+    std::vector<std::string> textBoostWords_;
+    size_t textBoostIdxBase_ = SIZE_MAX;
 
     // 中英切换（Tab）/ 中文标点（双/单引号智能配对）会话状态。
     bool englishMode_ = false;
@@ -334,8 +339,11 @@ public:
     // 用户词库 / 自学习历史落盘（destructor 与 deactivate 时调用）。
     void saveUserData();
     // v0.9.248：文本大词库查询。空/未就绪返回空，绝不阻塞首键。
+    // v0.9.249：allowLoose=true 时支持前缀/简拼；只允许在“非完整拼音”输入上调用，
+    // 避免 nihao 这类合法全拼被随机前缀词占首位。
     std::vector<std::string> extraTextCandidates(const std::string &input,
-                                                 size_t limit = 10);
+                                                 size_t limit = 10,
+                                                 bool allowLoose = false);
     bool extraTextReady() const { return extraTextReady_.load(); }
 
     auto factory() { return &factory_; }
