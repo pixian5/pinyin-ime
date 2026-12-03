@@ -59,6 +59,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes", type=int, default=30)
     ap.add_argument("--extra-dict-text", default="")
+    ap.add_argument(
+        "--no-classicui",
+        action="store_true",
+        help="关闭 fcitx classicui，隔离候选窗 CJK 字体缓存，仅测 addon 本体 RSS",
+    )
     ap.add_argument("--out", type=Path, default=Path("/tmp/soak249"))
     ap.add_argument("--rss-interval", type=int, default=300)
     ap.add_argument("--type-delay", type=int, default=5)
@@ -107,7 +112,11 @@ def main() -> int:
         if not wait_file(Path(f"/tmp/.X11-unix/X{display_num}"), 5):
             raise RuntimeError("Xvfb 启动超时")
         fcitx_log = work / "fcitx5.log"
-        fcitx = subprocess.Popen(["fcitx5", "-D", "--verbose", "default=4"],
+        fcitx_args = ["fcitx5", "-D"]
+        if args.no_classicui:
+            fcitx_args.append("--disable=classicui")
+        fcitx_args += ["--verbose", "default=4"]
+        fcitx = subprocess.Popen(fcitx_args,
                                  stdout=fcitx_log.open("w"), stderr=subprocess.STDOUT, env=env)
         end = time.time() + 15
         while time.time() < end:
@@ -213,7 +222,7 @@ def main() -> int:
         values = [r["ms"] for r in first_keys]
         rss_values = [r["rss_kb"] for r in rss_rows]
         summary = {
-            "version": "0.9.249",
+            "version": Path(__file__).resolve().parent.parent.joinpath("VERSION").read_text().strip(),
             "minutes": args.minutes,
             "samples": len(first_keys),
             "first_key_p50_ms": pct(values, 50),

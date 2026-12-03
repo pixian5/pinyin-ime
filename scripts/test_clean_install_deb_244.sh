@@ -26,6 +26,7 @@ else
 fi
 check "包状态 installed" bash -c 'dpkg -s pinyin-ime 2>/dev/null | grep -q "Status: install ok installed"'
 check "版本 = $VER" bash -c "dpkg -s pinyin-ime 2>/dev/null | grep -q '^Version: $VER'"
+check "包架构 = amd64" bash -c 'dpkg -s pinyin-ime 2>/dev/null | grep -qx "Architecture: amd64"'
 check "CLI --version = $VER" bash -c "[ \"\$(pinyin_ime_cli --version 2>/dev/null)\" = \"pinyin_ime_cli $VER\" ]"
 check "addon .so 在位" bash -c 'ls /usr/lib/*/fcitx5/libpinyinime.so >/dev/null 2>&1'
 check "addon conf 版本 = $VER" bash -c "grep -qx 'Version=$VER' /usr/share/fcitx5/addon/pinyinime.conf"

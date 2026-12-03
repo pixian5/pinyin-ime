@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.250（2026-12-03）
+
+- 覆盖升级：0.9.248 已装环境直接 `dpkg -i` 0.9.250，CLI/addon 均 0.9.250；旧 fcitx5 PID 退出、新 PID 替换，第二实例被拒绝；5/5 用户配置/数据 SHA 保留，`user.dict` 60 条不变；卸载 21 项包文件残留 0；坏包 rc=1 不破坏，`--force-downgrade` 回 0.9.248 后 `nihao → 你好` 可用；`scripts/test_upgrade_250.sh` **28/28**。
+- addon 内存：`MmapTextDict` 改为 2MB 扫描窗口 + 512KB 查询窗口 + 单条连续 `offsets_` 索引；不再常驻整文件，也不再维护 676 个 vector。30 分钟 addon-only 长稳 5010 样本，首字 P95 **5.645ms**、窗口最大 P95 **5.734ms**；宿主 6 点 RSS 峰值 **66984kB（66.98MB）**，无单调增长。该口径关闭 classicui；含候选 UI 短测约 **83.1MB**，不把 66.98MB 冒充整进程。
+- Wayland：weston headless 能起 1024×768 会话，但无 `zwp_input_method_manager_v1/v2`、无 virtual-keyboard；waylandim 能加载但无法上屏，默认 UI 因 `zwp_input_panel_v1` 重复绑定退出，结论为当前箱内不支持，未用 X11 结果冒充。备用 sway headless 9/9：input-method-v2 + text-input-v3 + virtual-keyboard，`wtype` 真按键，GTK3 提交“你好”，`grim` 截图 1024×768；weston 不支持单列。
+- 0.9.250 deb/rpm/runtime + `SHA256SUMS`、`RELEASE-NOTES.md`、`INSTALL.md`、`KNOWN-LIMITS.md`；deb 18/18（原 17 项 + 架构）；`release_check` **19/0/0**；tag `v0.9.250` 推 GitCode，GitHub 同步不含 workflow。
+- GitHub Actions 未跑（无 `workflow` scope、分支无 workflow）。
+
 ## v0.9.249（2026-12-03）
 
 - 235ms 口径结案：`taskset -c 0` 固定核，0.9.247 / 0.9.248 各 30 次交替；P50 **318.987 / 319.597ms**、P95 **369.142 / 369.784ms**，P95 回退 **+0.17%**，同机 A/B ≤3% 达标。宿主无 `/sys/.../cpufreq`，powersave/performance 无法真正切换，脚本记 `governor_supported=false`，未伪造两档；235ms 改为历史备注，不再当硬门槛。

@@ -1,8 +1,9 @@
-// v0.9.248: 文本大词库的只读 mmap 分片索引，CLI 与 fcitx5 addon 共用。
+// v0.9.250: 文本大词库的只读 mmap 分片索引，CLI 与 fcitx5 addon 共用。
 //
 // 设计目标：
-//   - open() 只 mmap 文本并扫一遍行偏移，不解析全量词条、不建 libime trie；
-//   - 一级按拼音首字母分 26 桶，二级按拼音前两字母分 676 桶；
+//   - open() 分片 mmap 扫描行偏移，扫完立即 munmap，不常驻整文件；
+//   - 查询只 mmap 命中行/小窗口，解析后立即 munmap；
+//   - 二级按拼音前两字母分 676 桶，首字母查询遍历对应 26 个桶；
 //   - 查询只扫命中桶，支持完整拼音、前缀、简拼；
 //   - 文本文件本身即索引源，改词后不需要重新生成二进制索引。
 #pragma once
@@ -16,6 +17,9 @@
 #include <string_view>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 #include <unistd.h>
 #include <unordered_set>
 #include <utility>
@@ -33,43 +37,104 @@ public:
         fd_ = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
         if (fd_ < 0) return false;
         struct stat st {};
-        if (fstat(fd_, &st) != 0 || st.st_size <= 0) { close(); return false; }
+        if (fstat(fd_, &st) != 0 || st.st_size <= 0) {
+            close();
+            return false;
+        }
         size_ = static_cast<size_t>(st.st_size);
-        void *m = mmap(nullptr, size_, PROT_READ, MAP_PRIVATE, fd_, 0);
-        if (m == MAP_FAILED) { close(); return false; }
-        map_ = m;
-        for (auto &v : first_) v.reserve(size_ / 26 / 16 + 16);
-        for (auto &v : two_) v.reserve(size_ / 676 / 16 + 16);
-        const char *b = static_cast<const char *>(map_);
-        size_t pos = 0;
-        while (pos < size_) {
-            const char *line = b + pos;
-            const char *end = static_cast<const char *>(
-                std::memchr(line, '\n', size_ - pos));
-            if (!end) end = b + size_;
-            std::string_view word;
-            std::string_view pinyin;
-            if (parseLineView(line, end, word, pinyin) && !word.empty() &&
-                !pinyin.empty()) {
-                char c1 = 0, c2 = 0;
-                firstTwoLetters(pinyin, c1, c2);
-                if (c1 >= 'a' && c1 <= 'z') {
-                    first_[static_cast<size_t>(c1 - 'a')].push_back(
-                        static_cast<uint32_t>(pos));
-                    if (c2 >= 'a' && c2 <= 'z') {
-                        const size_t idx =
-                            static_cast<size_t>(c1 - 'a') * 26 +
-                            static_cast<size_t>(c2 - 'a');
-                        two_[idx].push_back(static_cast<uint32_t>(pos));
+
+        // v0.9.250: 分两遍 2MB 窗口扫描：
+        //   第一遍只数每个二级桶的行数，不保存任何 offset；
+        //   第二遍按精确前缀和写入一条连续的 offsets_，不再维护 676 个
+        //   vector。这样既没有 vector 翻倍空洞，也没有 allocator arena
+        //   残留；扫完一窗立即 munmap。
+        auto scan = [&](auto &&onLine) -> bool {
+            size_t pos = 0;
+            size_t chunk = 2 * 1024 * 1024;
+            while (pos < size_) {
+                const size_t page =
+                    static_cast<size_t>(::sysconf(_SC_PAGESIZE));
+                const size_t start = pos - (pos % page);
+                const size_t delta = pos - start;
+                const size_t want = std::min(chunk + delta, size_ - start);
+                void *m = mmap(nullptr, want, PROT_READ, MAP_PRIVATE, fd_,
+                               static_cast<off_t>(start));
+                if (m == MAP_FAILED) return false;
+                const char *base = static_cast<const char *>(m);
+                const char *line = base + delta;
+                const size_t avail = want - delta;
+                size_t i = 0;
+                while (i < avail) {
+                    const char *nl = static_cast<const char *>(
+                        std::memchr(line + i, '\n', avail - i));
+                    size_t line_len = 0;
+                    bool complete = false;
+                    if (nl) {
+                        line_len = static_cast<size_t>(nl - (line + i));
+                        complete = true;
+                    } else if (pos + avail >= size_) {
+                        line_len = avail - i;  // 文件末尾无换行的最后一行
+                        complete = true;
                     }
+                    if (!complete) break;
+
+                    std::string_view word;
+                    std::string_view pinyin;
+                    if (parseLineView(line + i, line + i + line_len, word,
+                                      pinyin) &&
+                        !word.empty() && !pinyin.empty()) {
+                        char c1 = 0, c2 = 0;
+                        firstTwoLetters(pinyin, c1, c2);
+                        if (c1 >= 'a' && c1 <= 'z') {
+                            size_t idx = static_cast<size_t>(c1 - 'a') * 26;
+                            if (c2 >= 'a' && c2 <= 'z')
+                                idx += static_cast<size_t>(c2 - 'a');
+                            onLine(static_cast<uint32_t>(pos + i), idx);
+                        }
+                    }
+                    i += line_len + (nl ? 1 : 0);
+                }
+                munmap(m, want);
+                if (i == 0) {
+                    // 当前窗口没有完整行（超长行），扩大窗口后从原位置重试。
+                    if (chunk >= size_) break;
+                    chunk = std::min(size_, chunk * 2);
+                } else {
+                    pos += i;
+                    chunk = 2 * 1024 * 1024;
                 }
             }
-            pos = static_cast<size_t>(end - b) + 1;
+            return true;
+        };
+
+        std::array<uint32_t, 676> counts{};
+        if (!scan([&](uint32_t, size_t idx) { ++counts[idx]; })) {
+            close();
+            return false;
         }
-        return true;
+        uint32_t total = 0;
+        for (size_t i = 0; i < counts.size(); ++i) {
+            bucketStart_[i] = total;
+            total += counts[i];
+        }
+        bucketStart_[676] = total;
+        offsets_.resize(total);
+
+        std::array<uint32_t, 677> cursor = bucketStart_;
+        if (!scan([&](uint32_t off, size_t idx) {
+                offsets_[cursor[idx]++] = off;
+            })) {
+            close();
+            return false;
+        }
+#if defined(__GLIBC__)
+        // 只保留精确容量的 offsets_；把扫描/临时分配产生的空洞还给内核。
+        malloc_trim(0);
+#endif
+        return fd_ >= 0;
     }
 
-    bool valid() const { return map_ != nullptr; }
+    bool valid() const { return fd_ >= 0 && size_ > 0; }
 
     // 返回命中词，顺序：完整拼音 > 前缀 > 简拼；同类默认按词长升序、文件顺序。
     // longest=true 时同类按词长降序（v0.9.249 addon 前缀/简拼优先更具体的长词）；
@@ -78,7 +143,7 @@ public:
                                     size_t limit = 10,
                                     bool longest = false) const {
         std::vector<std::string> out;
-        if (!map_ || limit == 0) return out;
+        if (!valid() || limit == 0) return out;
         const std::string key = normalize(input);
         if (key.empty()) return out;
         const unsigned char first = static_cast<unsigned char>(key[0]);
@@ -93,21 +158,14 @@ public:
         std::vector<Match> matches;
         std::unordered_set<std::string> seen;
         const size_t maxCollect = std::max<size_t>(64, limit * 8);
-        const char *b = static_cast<const char *>(map_);
 
-        auto scan = [&](const std::vector<uint32_t> &bucket) {
-            for (uint32_t off : bucket) {
+        auto scanBucket = [&](size_t idx) {
+            scanOffsets(bucketStart_[idx], bucketStart_[idx + 1],
+                        [&](std::string_view word_view,
+                            std::string_view pin_view) {
                 if (matches.size() >= maxCollect) return;
-                if (off >= size_) continue;
-                const char *line = b + off;
-                const char *end = static_cast<const char *>(
-                    std::memchr(line, '\n', size_ - off));
-                if (!end) end = b + size_;
-                std::string_view word;
-                std::string_view pin;
-                if (!parseLineView(line, end, word, pin) || word.empty() ||
-                    pin.empty())
-                    continue;
+                std::string word(word_view);
+                std::string pin(pin_view);
                 std::string compact;
                 std::string initials;
                 parsePinyin(pin, compact, initials);
@@ -121,28 +179,31 @@ public:
                            initials.compare(0, key.size(), key) == 0) {
                     kind = 2;
                 }
-                if (kind == 9) continue;
-                std::string w(word);
-                if (!seen.insert(w).second) continue;
-                matches.push_back({std::move(w), std::move(compact), kind,
+                if (kind == 9) return;
+                if (!seen.insert(word).second) return;
+                matches.push_back({std::move(word), std::move(compact), kind,
                                    matches.size()});
-            }
+            });
+        };
+        auto scanFirstLetter = [&](char c1) {
+            const size_t base = static_cast<size_t>(c1 - 'a') * 26;
+            for (size_t j = 0; j < 26; ++j) scanBucket(base + j);
         };
 
         const bool maybeAbbrev = looksLikeAbbrev(key);
         if (key.size() < 2 || maybeAbbrev) {
-            scan(first_[static_cast<size_t>(first - 'a')]);
+            scanFirstLetter(static_cast<char>(first));
         } else {
             const unsigned char second = static_cast<unsigned char>(key[1]);
             if (second >= 'a' && second <= 'z') {
                 const size_t idx =
                     static_cast<size_t>(first - 'a') * 26 +
                     static_cast<size_t>(second - 'a');
-                scan(two_[idx]);
+                scanBucket(idx);
             }
             // 简拼可能带元音（如 ae），二级桶按完整拼音前两字母时不在同桶；
             // 只有二级桶没命中才回退一级桶，避免每个全拼都扫 2 万行。
-            if (matches.empty()) scan(first_[static_cast<size_t>(first - 'a')]);
+            if (matches.empty()) scanFirstLetter(static_cast<char>(first));
         }
 
         std::stable_sort(matches.begin(), matches.end(),
@@ -166,39 +227,30 @@ public:
     std::vector<std::string> lookupExact(const std::string &input,
                                          size_t limit = 10) const {
         std::vector<std::string> out;
-        if (!map_ || limit == 0) return out;
+        if (!valid() || limit == 0) return out;
         const std::string key = normalize(input);
         if (key.size() < 2) return out;
         const unsigned char first = static_cast<unsigned char>(key[0]);
         const unsigned char second = static_cast<unsigned char>(key[1]);
         if (first < 'a' || first > 'z' || second < 'a' || second > 'z')
             return out;
-        const auto &bucket =
-            two_[static_cast<size_t>(first - 'a') * 26 +
-                static_cast<size_t>(second - 'a')];
-        const char *b = static_cast<const char *>(map_);
+        const size_t bucket =
+            static_cast<size_t>(first - 'a') * 26 +
+            static_cast<size_t>(second - 'a');
         std::unordered_set<std::string> seen;
-        for (uint32_t off : bucket) {
-            if (off >= size_) continue;
-            const char *line = b + off;
-            const char *end = static_cast<const char *>(
-                std::memchr(line, '\n', size_ - off));
-            if (!end) end = b + size_;
-            std::string_view word;
-            std::string_view pin;
-            if (!parseLineView(line, end, word, pin) || word.empty() ||
-                pin.empty())
-                continue;
+        scanOffsets(bucketStart_[bucket], bucketStart_[bucket + 1],
+                    [&](std::string_view word_view,
+                        std::string_view pin_view) {
+            if (out.size() >= limit) return;
+            std::string word(word_view);
+            std::string pin(pin_view);
+            if (word.empty() || pin.empty()) return;
             std::string compact;
             std::string initials;
             parsePinyin(pin, compact, initials);
-            if (compact != key) continue;
-            std::string w(word);
-            if (seen.insert(w).second) {
-                out.push_back(std::move(w));
-                if (out.size() >= limit) break;
-            }
-        }
+            if (compact != key) return;
+            if (seen.insert(word).second) out.push_back(std::move(word));
+        });
         return out;
     }
 
@@ -289,17 +341,107 @@ private:
             }
         }
     }
+
+    // v0.9.250: 把同一桶的连续 offset 按 512KB 窗口分组映射；一窗内
+    // 直接解析多条命中行，避免每条词一次 mmap/munmap（30 分钟长稳实测
+    // 单行 mmap 会让首字 P95 到 790ms）。窗口扫完立即 munmap；跨窗行
+    // 才回退 readLineAt，保证不截断。
+    template <typename F>
+    void scanOffsets(size_t begin, size_t end, F &&fn) const {
+        if (!valid() || begin >= end || end > offsets_.size()) return;
+        const size_t page = static_cast<size_t>(::sysconf(_SC_PAGESIZE));
+        constexpr size_t kLookupWindow = 512 * 1024;
+        size_t i = begin;
+        while (i < end) {
+            const size_t first_off = offsets_[i];
+            const size_t start = first_off - (first_off % page);
+            const size_t want = std::min(
+                kLookupWindow + (first_off - start), size_ - start);
+            void *m = mmap(nullptr, want, PROT_READ, MAP_PRIVATE, fd_,
+                           static_cast<off_t>(start));
+            if (m == MAP_FAILED) return;
+            const char *base = static_cast<const char *>(m);
+            size_t j = i;
+            while (j < end) {
+                const size_t off = offsets_[j];
+                if (off >= start + want) break;
+                const char *line = base + (off - start);
+                const size_t avail = start + want - off;
+                const char *nl = static_cast<const char *>(
+                    std::memchr(line, '\n', avail));
+                if (!nl && start + want < size_) {
+                    std::string word;
+                    std::string pin;
+                    if (readLineAt(static_cast<uint32_t>(off), word, pin))
+                        fn(std::string_view(word), std::string_view(pin));
+                } else {
+                    const size_t line_len =
+                        nl ? static_cast<size_t>(nl - line) : avail;
+                    std::string_view word;
+                    std::string_view pin;
+                    if (parseLineView(line, line + line_len, word, pin))
+                        fn(word, pin);
+                }
+                ++j;
+            }
+            munmap(m, want);
+            i = j;
+        }
+    }
+
+    // v0.9.250: 按需 mmap 一行（按页对齐），解析后立即 munmap。
+    // 常规词条 < 8KB；超长行自动扩窗，避免截断。
+    bool readLineAt(uint32_t off, std::string &word,
+                    std::string &pinyin) const {
+        if (fd_ < 0 || off >= size_) return false;
+        const size_t page = static_cast<size_t>(::sysconf(_SC_PAGESIZE));
+        const size_t start = static_cast<size_t>(off) -
+                             (static_cast<size_t>(off) % page);
+        const size_t delta = static_cast<size_t>(off) - start;
+        size_t want = std::min<size_t>(page * 2, size_ - start);
+        while (true) {
+            void *m = mmap(nullptr, want, PROT_READ, MAP_PRIVATE, fd_,
+                           static_cast<off_t>(start));
+            if (m == MAP_FAILED) return false;
+            const char *base = static_cast<const char *>(m);
+            const char *line = base + delta;
+            const size_t avail = want > delta ? want - delta : 0;
+            const char *nl = avail
+                                 ? static_cast<const char *>(
+                                       std::memchr(line, '\n', avail))
+                                 : nullptr;
+            if (nl || start + want >= size_) {
+                const size_t line_len =
+                    nl ? static_cast<size_t>(nl - line) : avail;
+                std::string_view w;
+                std::string_view p;
+                const bool ok = parseLineView(line, line + line_len, w, p);
+                if (ok) {
+                    word.assign(w.data(), w.size());
+                    pinyin.assign(p.data(), p.size());
+                }
+                munmap(m, want);
+                return ok;
+            }
+            munmap(m, want);
+            if (start + want >= size_) return false;
+            want = std::min<size_t>(want * 2, size_ - start);
+        }
+    }
+
     void close() {
-        if (map_) { munmap(map_, size_); map_ = nullptr; }
-        if (fd_ >= 0) { ::close(fd_); fd_ = -1; }
+        if (fd_ >= 0) {
+            ::close(fd_);
+            fd_ = -1;
+        }
         size_ = 0;
-        for (auto &v : first_) v.clear();
-        for (auto &v : two_) v.clear();
+        offsets_.clear();
+        offsets_.shrink_to_fit();
+        bucketStart_.fill(0);
     }
 
     int fd_ = -1;
-    void *map_ = nullptr;
     size_t size_ = 0;
-    std::array<std::vector<uint32_t>, 26> first_;
-    std::array<std::vector<uint32_t>, 676> two_;
+    std::vector<uint32_t> offsets_;
+    std::array<uint32_t, 677> bucketStart_{};
 };
