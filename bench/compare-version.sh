@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# 同机重建 A/B：一条命令构建两个 ref，各跑 N 个独立 fcitx5 进程。
+#
+# 用法：
+#   CHROOT=/home/user/chroots/noble247 bench/compare-version.sh <refA> <refB> [次数]
+#   CHROOT=... bench/compare-version.sh 0.9.256 HEAD --json
+#
+# 输出：首键处理（ctx.type + refreshUI，历史 4.479/5.021 同口径）、
+# first log→pinyin、loaded lm→pinyin 的 P50/P95 差值表。
+# --json 写入 bench/results/compare-<A>-<B>.json（字段为 stats/samples 风格）。
+#
+# 说明：宿主机通常没有 fcitx5 开发依赖，默认应在测试 chroot 里构建/运行。
+# 不设 CHROOT 时退回宿主机本地构建（需要 cmake/ninja/fcitx5/GTK3）。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+exec python3 bench/compare_version.py "$@"
