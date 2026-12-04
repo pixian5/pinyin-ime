@@ -28,6 +28,9 @@
 # --update-baseline：跑完把 B 侧 P50/P95、host、runs、时间写入
 # bench/baseline/<VERSION>-<hostslug>.json；同 host 覆盖留 .bak，
 # 同名异 host 拒绝覆盖并退出 5。
+# --recalibrate-host + --reason "<至少8字符>" + --update-baseline：显式跳过
+# P95 gate 的 1.05 上限，并写 recalc_at/recalc_reason/prev_p95_gate/
+# new_p95/new_p95_gate/host_drift_pct 审计字段；缺少 flag/reason 退 1。
 #
 # 输出：首键处理（ctx.type + refreshUI，历史 4.479/5.021 同口径）、
 # first log→pinyin、loaded lm→pinyin 的 P50/P95 差值表。
