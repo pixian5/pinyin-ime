@@ -1,0 +1,47 @@
+{
+  "version": "0.9.265",
+  "host": {
+    "model_name": "AMD EPYC 9Y24 96-Core Processor",
+    "nproc": 2
+  },
+  "runs": 30,
+  "created_at": "2026-12-05T05:27:58+08:00",
+  "metrics": {
+    "ctx_type": {
+      "p50": 4.187,
+      "p95": 4.448,
+      "p95_gate": 5.987,
+      "p95_gate_src": "max(本次实测 P95 4.448, 正式档 bench/baseline/0.9.260-amd-epyc.json P95 5.443) × 1.10 = 5.987",
+      "p95_gate_cap": "观察档：按慢机 30 次实测 P95 生成，不继承默认 1.05 上限"
+    },
+    "first_to_pinyin": {
+      "p50": 421.483,
+      "p95": 478.579,
+      "p95_gate": 526.437,
+      "p95_gate_src": "max(本次实测 P95 478.579, 正式档 bench/baseline/0.9.260-amd-epyc.json P95 365.858) × 1.10 = 526.437",
+      "p95_gate_cap": "观察档：按慢机 30 次实测 P95 生成，不继承默认 1.05 上限"
+    },
+    "loaded_lm_to_pinyin": {
+      "p50": 7.602,
+      "p95": 8.096,
+      "p95_gate": 8.906,
+      "p95_gate_src": "max(本次实测 P95 8.096, 正式档 bench/baseline/0.9.260-amd-epyc.json P95 4.968) × 1.10 = 8.906",
+      "p95_gate_cap": "观察档：按慢机 30 次实测 P95 生成，不继承默认 1.05 上限"
+    }
+  },
+  "environment": {
+    "host": "vefaas-26kyfsh9-mgvq9ycxbs-dc9h6o02msdh859gr760-sandbox",
+    "kernel": "Linux 6.6.95.bck.4-rc5-amd64 x86_64",
+    "cpu": "AMD EPYC 9Y24 96-Core Processor",
+    "nproc": 2,
+    "chroot": "/home/user/chroots/noble247",
+    "addon": "/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so"
+  },
+  "source": {
+    "tool": "bench/compare_version.py",
+    "ref": "HEAD",
+    "option": "--update-baseline"
+  },
+  "role": "host-drift-observe",
+  "drift_vs": "0.9.260-amd-epyc"
+}
