@@ -1,0 +1,41 @@
+{
+  "mode": "first",
+  "out": "/tmp/robust/out/perm256keep",
+  "startup": {
+    "first_log": "2026-12-04T15:08:42.374889",
+    "pinyin_loaded": "2026-12-04T15:08:42.819754",
+    "warmup_log_ms": 7.3828,
+    "first_to_pinyin_ms": 444.865,
+    "quickphrase_to_pinyin_ms": 275.943,
+    "loaded_lm_to_pinyin_ms": 7.6530000000000005
+  },
+  "fcitx_pid": 10514,
+  "display": 90,
+  "idle_rss_kb": null,
+  "app_rss_kb": null,
+  "gate_ms": 5.71596,
+  "candidates": [
+    "CAND\t指",
+    "CAND\t长",
+    "CAND\t战",
+    "CAND\t张",
+    "CAND\t种",
+    "CAND\t治",
+    "CAND\t真",
+    "CAND\t注",
+    "CAND\t重",
+    "CAND\t走",
+    "CAND\t知",
+    "CAND\t致",
+    "CAND\t转",
+    "CAND\t装",
+    "CAND\t早",
+    "CAND\t占",
+    "CAND\t曾",
+    "CAND\t终",
+    "CAND\t组",
+    "CAND\t住"
+  ],
+  "candidate_count": 20,
+  "ok": true
+}

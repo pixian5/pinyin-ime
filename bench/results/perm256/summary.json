@@ -1,0 +1,878 @@
+{
+  "version": "0.9.256",
+  "toolkit": "gtk3",
+  "cases": [
+    {
+      "cid": "L01",
+      "category": "长句",
+      "steps": [
+        [
+          "type",
+          "jintiantianqihenhao"
+        ],
+        [
+          "commit",
+          ""
+        ]
+      ],
+      "expected": "今天天气很好",
+      "actual": "今天天气很好",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        4.568,
+        1.248,
+        0.488,
+        2.453,
+        0.827,
+        0.671,
+        0.773,
+        1.925,
+        0.91,
+        0.834,
+        0.837,
+        2.839,
+        1.657,
+        3.306,
+        1.393,
+        1.164,
+        2.116,
+        0.917,
+        1.144,
+        3.556
+      ],
+      "cold_first_ms": 4.568,
+      "hot_p95_ms": 3.306,
+      "latency_pass": true
+    },
+    {
+      "cid": "L02",
+      "category": "长句",
+      "steps": [
+        [
+          "type",
+          "woxianzaiyaochifan"
+        ],
+        [
+          "commit",
+          ""
+        ]
+      ],
+      "expected": "我现在要吃饭",
+      "actual": "我现在要吃饭",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.734,
+        0.568,
+        2.8,
+        1.086,
+        0.682,
+        1.013,
+        3.893,
+        0.93,
+        0.903,
+        3.975,
+        1.092,
+        1.121,
+        3.476,
+        2.797,
+        1.418,
+        2.41,
+        1.286,
+        1.607
+      ],
+      "cold_first_ms": 1.734,
+      "hot_p95_ms": 3.893,
+      "latency_pass": true
+    },
+    {
+      "cid": "L03",
+      "category": "长句",
+      "steps": [
+        [
+          "type",
+          "jintiantianqihenhaobushima"
+        ],
+        [
+          "commit",
+          ""
+        ]
+      ],
+      "expected": "今天天气很好不是吗",
+      "actual": "今天天气很好不是吗",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        3.259,
+        1.842,
+        0.79,
+        2.437,
+        0.908,
+        1.015,
+        0.898,
+        2.504,
+        1.228,
+        0.941,
+        1.001,
+        3.143,
+        1.551,
+        4.065,
+        1.71,
+        1.632,
+        2.407,
+        0.924,
+        1.266,
+        3.392,
+        1.572,
+        4.297,
+        3.419,
+        2.071,
+        3.56,
+        2.064
+      ],
+      "cold_first_ms": 3.259,
+      "hot_p95_ms": 4.065,
+      "latency_pass": true
+    },
+    {
+      "cid": "L04",
+      "category": "长句",
+      "steps": [
+        [
+          "type",
+          "womendouzhidaoshijieshiyigedifang"
+        ],
+        [
+          "commit",
+          ""
+        ]
+      ],
+      "expected": "我们都知道世界是一个地方",
+      "actual": "我们都知道世界是一个地方",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.702,
+        0.615,
+        2.032,
+        0.789,
+        0.612,
+        2.689,
+        2.203,
+        0.975,
+        4.291,
+        2.973,
+        1.71,
+        2.917,
+        1.552,
+        1.386,
+        4.305,
+        3.064,
+        1.955,
+        5.478,
+        2.704,
+        2.346,
+        4.37,
+        3.825,
+        2.441,
+        5.414,
+        3.383,
+        4.523,
+        2.755,
+        3.696,
+        2.661,
+        3.273,
+        0.031,
+        0.021,
+        0.039,
+        3.865
+      ],
+      "cold_first_ms": 1.702,
+      "hot_p95_ms": 4.523,
+      "latency_pass": true
+    },
+    {
+      "cid": "L05",
+      "category": "长句",
+      "steps": [
+        [
+          "type",
+          "xueshengxuyaoxuexihenduozhishi"
+        ],
+        [
+          "commit",
+          ""
+        ]
+      ],
+      "expected": "学生需要学习很多知识",
+      "actual": "学生需要学习很多知识",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        3.845,
+        1.107,
+        0.442,
+        2.737,
+        1.995,
+        0.615,
+        0.711,
+        0.669,
+        2.556,
+        1.137,
+        4.05,
+        1.281,
+        1.42,
+        3.151,
+        1.681,
+        1.38,
+        2.688,
+        1.756,
+        3.864,
+        1.932,
+        1.663,
+        3.113,
+        1.684,
+        1.309,
+        4.701,
+        3.58,
+        2.447,
+        3.902,
+        3.446,
+        2.173,
+        4.057
+      ],
+      "cold_first_ms": 3.845,
+      "hot_p95_ms": 4.057,
+      "latency_pass": true
+    },
+    {
+      "cid": "L06",
+      "category": "长句",
+      "steps": [
+        [
+          "type",
+          "zhongguorenmin"
+        ],
+        [
+          "commit",
+          ""
+        ]
+      ],
+      "expected": "中国人民",
+      "actual": "中国人民",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        3.858,
+        3.335,
+        1.81,
+        1.865,
+        0.94,
+        2.128,
+        0.793,
+        0.71,
+        1.542,
+        0.735,
+        0.929,
+        2.606,
+        1.401,
+        1.358
+      ],
+      "cold_first_ms": 3.858,
+      "hot_p95_ms": 2.606,
+      "latency_pass": true
+    },
+    {
+      "cid": "M01",
+      "category": "标点",
+      "steps": [
+        [
+          "type",
+          "nihao"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "key",
+          "comma"
+        ]
+      ],
+      "expected": "你好，",
+      "actual": "你好，",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.655,
+        0.665,
+        2.433,
+        0.53,
+        0.829
+      ],
+      "cold_first_ms": 1.655,
+      "hot_p95_ms": 2.433,
+      "latency_pass": true
+    },
+    {
+      "cid": "M02",
+      "category": "标点",
+      "steps": [
+        [
+          "type",
+          "nihao"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "key",
+          "period"
+        ]
+      ],
+      "expected": "你好。",
+      "actual": "你好。",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.466,
+        0.526,
+        2.575,
+        0.497,
+        0.782
+      ],
+      "cold_first_ms": 1.466,
+      "hot_p95_ms": 2.575,
+      "latency_pass": true
+    },
+    {
+      "cid": "M03",
+      "category": "标点",
+      "steps": [
+        [
+          "type",
+          "nihao"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "key",
+          "question"
+        ]
+      ],
+      "expected": "你好？",
+      "actual": "你好？",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.75,
+        0.808,
+        2.655,
+        0.489,
+        0.848
+      ],
+      "cold_first_ms": 1.75,
+      "hot_p95_ms": 2.655,
+      "latency_pass": true
+    },
+    {
+      "cid": "M04",
+      "category": "标点",
+      "steps": [
+        [
+          "type",
+          "nihao"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "key",
+          "exclam"
+        ]
+      ],
+      "expected": "你好！",
+      "actual": "你好！",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.767,
+        0.824,
+        2.667,
+        0.592,
+        0.875
+      ],
+      "cold_first_ms": 1.767,
+      "hot_p95_ms": 2.667,
+      "latency_pass": true
+    },
+    {
+      "cid": "E01",
+      "category": "中英混输",
+      "steps": [
+        [
+          "type",
+          "nihao"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "type",
+          "openai"
+        ],
+        [
+          "key",
+          "Return"
+        ]
+      ],
+      "expected": "你好openai",
+      "actual": "你好openai",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 20,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.615,
+        0.86,
+        2.268,
+        0.485,
+        0.699,
+        0.197,
+        1.865,
+        1.449,
+        0.534,
+        0.533,
+        0.799
+      ],
+      "cold_first_ms": 1.615,
+      "hot_p95_ms": 2.268,
+      "latency_pass": true
+    },
+    {
+      "cid": "E02",
+      "category": "中英混输",
+      "steps": [
+        [
+          "type",
+          "zhongguo"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "type",
+          "AI"
+        ],
+        [
+          "key",
+          "Return"
+        ]
+      ],
+      "expected": "中国AI",
+      "actual": "中国AI",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 20,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        4.21,
+        3.339,
+        1.829,
+        1.798,
+        0.665,
+        1.805,
+        1.003,
+        0.709
+      ],
+      "cold_first_ms": 4.21,
+      "hot_p95_ms": 3.339,
+      "latency_pass": true
+    },
+    {
+      "cid": "E03",
+      "category": "中英混输",
+      "steps": [
+        [
+          "type",
+          "woaini"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "type",
+          "520"
+        ],
+        [
+          "key",
+          "Return"
+        ]
+      ],
+      "expected": "我爱你520",
+      "actual": "我爱你520",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 20,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        1.63,
+        0.728,
+        0.445,
+        0.784,
+        1.853,
+        0.973
+      ],
+      "cold_first_ms": 1.63,
+      "hot_p95_ms": 1.853,
+      "latency_pass": true
+    },
+    {
+      "cid": "X01",
+      "category": "emoji",
+      "steps": [
+        [
+          "key",
+          "super+semicolon"
+        ],
+        [
+          "type",
+          "smile"
+        ],
+        [
+          "key",
+          "1"
+        ]
+      ],
+      "expected": "☺",
+      "actual": "☺",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "quickphrase",
+      "gate_values_ms": [],
+      "cold_first_ms": null,
+      "hot_p95_ms": null,
+      "latency_pass": null
+    },
+    {
+      "cid": "X02",
+      "category": "emoji",
+      "steps": [
+        [
+          "key",
+          "super+semicolon"
+        ],
+        [
+          "type",
+          "love"
+        ],
+        [
+          "key",
+          "1"
+        ]
+      ],
+      "expected": "(｡♥‿♥｡)",
+      "actual": "(｡♥‿♥｡)",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "quickphrase",
+      "gate_values_ms": [],
+      "cold_first_ms": null,
+      "hot_p95_ms": null,
+      "latency_pass": null
+    },
+    {
+      "cid": "L07",
+      "category": "长句",
+      "steps": [
+        [
+          "type",
+          "qinghuadaxue"
+        ],
+        [
+          "commit",
+          ""
+        ]
+      ],
+      "expected": "清华大学",
+      "actual": "清华大学",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        2.612,
+        1.187,
+        0.487,
+        0.45,
+        2.394,
+        0.915,
+        0.614,
+        2.459,
+        0.874,
+        3.193,
+        1.047,
+        0.93
+      ],
+      "cold_first_ms": 2.612,
+      "hot_p95_ms": 3.193,
+      "latency_pass": true
+    },
+    {
+      "cid": "M05",
+      "category": "标点",
+      "steps": [
+        [
+          "type",
+          "xiexie"
+        ],
+        [
+          "commit",
+          ""
+        ],
+        [
+          "key",
+          "comma"
+        ]
+      ],
+      "expected": "谢谢，",
+      "actual": "谢谢，",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "",
+      "gate_values_ms": [
+        3.169,
+        1.294,
+        0.541,
+        3.629,
+        0.974,
+        0.807
+      ],
+      "cold_first_ms": 3.169,
+      "hot_p95_ms": 3.629,
+      "latency_pass": true
+    },
+    {
+      "cid": "P01",
+      "category": "翻页",
+      "steps": [
+        [
+          "type",
+          "nihao"
+        ],
+        [
+          "key",
+          "Next"
+        ],
+        [
+          "key",
+          "1"
+        ]
+      ],
+      "expected": "拟号",
+      "actual": "拟号",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "第二页第 1 个候选",
+      "gate_values_ms": [
+        2.78,
+        1.094,
+        2.845,
+        0.461,
+        0.678,
+        0.178
+      ],
+      "cold_first_ms": 2.78,
+      "hot_p95_ms": 2.845,
+      "latency_pass": true
+    },
+    {
+      "cid": "P02",
+      "category": "翻页",
+      "steps": [
+        [
+          "type",
+          "shijian"
+        ],
+        [
+          "key",
+          "Next"
+        ],
+        [
+          "key",
+          "1"
+        ]
+      ],
+      "expected": "试件",
+      "actual": "试件",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "第二页第 1 个候选",
+      "gate_values_ms": [
+        5.244,
+        1.965,
+        0.833,
+        3.53,
+        1.331,
+        0.904,
+        1.253,
+        0.232
+      ],
+      "cold_first_ms": 5.244,
+      "hot_p95_ms": 3.53,
+      "latency_pass": true
+    },
+    {
+      "cid": "P03",
+      "category": "翻页",
+      "steps": [
+        [
+          "type",
+          "zhongguo"
+        ],
+        [
+          "key",
+          "Next"
+        ],
+        [
+          "key",
+          "1"
+        ]
+      ],
+      "expected": "中果",
+      "actual": "中果",
+      "pass": true,
+      "candidate_window_visible": true,
+      "candidate_count": 0,
+      "target_rank": 0,
+      "note": "第二页第 1 个候选",
+      "gate_values_ms": [
+        5.524,
+        3.176,
+        1.888,
+        2.321,
+        0.757,
+        2.249,
+        0.867,
+        0.713,
+        0.207
+      ],
+      "cold_first_ms": 5.524,
+      "hot_p95_ms": 3.176,
+      "latency_pass": true
+    }
+  ],
+  "passed": 20,
+  "total": 20,
+  "candidate_window_passed": 20,
+  "gate_samples": 229,
+  "cold_samples": 18,
+  "hot_samples": 211,
+  "cold_p95_ms": 5.244,
+  "hot_p95_ms": 4.05,
+  "first_p95_ms": 5.244,
+  "first_key_p95_ms": 5.244,
+  "first_key_p50_ms": 2.696,
+  "first_key_max_ms": 5.524,
+  "latency_passed": 18,
+  "latency_total": 18,
+  "latency_failures": [],
+  "gate_error": "",
+  "paging_isolated": true,
+  "runner_version": "0.9.255",
+  "product_addon_sha256": "dab1021c9491071b63d936ff4863eada28625f201d98aa0c1667e6934dc2fd69",
+  "gate_limits": {
+    "cold_p95_ms": 10.0,
+    "hot_p95_ms": 8.0
+  },
+  "over_limit": {
+    "cold_cases": 0,
+    "hot_cases": 0,
+    "cold_samples": 0,
+    "hot_samples": 0,
+    "total": 0
+  },
+  "max_cold_case": {
+    "cid": "P03",
+    "ms": 5.524
+  },
+  "max_hot_case": {
+    "cid": "L04",
+    "ms": 4.523
+  },
+  "gate_note": "cold=每用例首键；hot=同用例首键之后按键；X01/X02 为 emoji quickphrase，延迟 N/A",
+  "kind": "permission_denied",
+  "bad_data": {
+    "scenario": "permission_denied",
+    "data_dir": "/tmp/robust/data-perm",
+    "run_as": "nobody (uid/gid 65534)",
+    "sc_dict_mode": "0600 root",
+    "fallback_log": "data load failed ... io fail: iostream error -> loaded lm=/usr/lib/.../zh_CN.lm dict=/usr/share/libime/sc.dict; Loaded addon pinyinime"
+  },
+  "first_key_probe": {
+    "ok": true,
+    "gate_ms": 5.716,
+    "candidate_count": 20,
+    "candidates_head": [
+      "CAND\t指",
+      "CAND\t长",
+      "CAND\t战",
+      "CAND\t张",
+      "CAND\t种"
+    ],
+    "startup_first_to_pinyin_ms": 444.865,
+    "warmup_ms": 7.383
+  }
+}
