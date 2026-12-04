@@ -282,6 +282,108 @@ def print_table(a: dict, b: dict, delta: dict, label_a: str, label_b: str) -> No
     print()
 
 
+GATE_METRICS = {
+    "ctx_type": "ctx.type",
+    "first_to_pinyin": "first log→pinyin",
+    "loaded_lm_to_pinyin": "loaded lm→pinyin",
+}
+
+
+def load_baseline(path: Path) -> dict:
+    if not path.is_file():
+        raise Abort(f"基线文件不存在: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        raise Abort(f"基线 JSON 解析失败 {path}: {exc}") from exc
+    metrics = data.get("metrics")
+    if not isinstance(metrics, dict):
+        raise Abort(f"基线缺少 metrics: {path}")
+    for key in GATE_METRICS:
+        item = metrics.get(key)
+        if not isinstance(item, dict):
+            raise Abort(f"基线缺少 metrics.{key}: {path}")
+        for stat in ("p50", "p95"):
+            try:
+                value = float(item[stat])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise Abort(f"基线 metrics.{key}.{stat} 不是数字: {path}") from exc
+            if value <= 0:
+                raise Abort(f"基线 metrics.{key}.{stat} 必须 > 0: {path}")
+            if stat == "p95" and "p95_gate" in item:
+                try:
+                    gate_value = float(item["p95_gate"])
+                except (TypeError, ValueError) as exc:
+                    raise Abort(f"基线 metrics.{key}.p95_gate 不是数字: {path}") from exc
+                if gate_value <= 0:
+                    raise Abort(f"基线 metrics.{key}.p95_gate 必须 > 0: {path}")
+    limit = float(data.get("gate_max_regression_pct", 10.0))
+    if limit <= 0:
+        raise Abort(f"基线 gate_max_regression_pct 必须 > 0: {path}")
+    data["_limit"] = limit
+    return data
+
+
+def item_gate(base: dict, stat: str) -> float:
+    if stat == "p95" and "p95_gate" in base:
+        return float(base["p95_gate"])
+    return float(base[stat])
+
+
+def evaluate_baseline(candidate: dict, baseline: dict) -> dict:
+    limit = float(baseline["_limit"])
+    rows: dict[str, dict] = {}
+    regressions: list[str] = []
+    for key in GATE_METRICS:
+        base = baseline["metrics"][key]
+        cand = candidate[key]["stats"]
+        rows[key] = {}
+        for stat in ("p50", "p95"):
+            observed = float(base[stat])
+            b = float(item_gate(base, stat))
+            c = float(cand[stat])
+            change = (c - b) / b * 100.0
+            margin = limit - change
+            bad = change > limit
+            row = {
+                "baseline": round(b, 3),
+                "candidate": round(c, 3),
+                "change_pct": round(change, 2),
+                "margin_pct": round(margin, 2),
+                "regression": bad,
+            }
+            if abs(b - observed) > 1e-9:
+                row["observed_p95"] = round(observed, 3)
+            rows[key][stat] = row
+            if bad:
+                regressions.append(f"{key}.{stat}")
+    return {
+        "ok": not regressions,
+        "threshold_pct": limit,
+        "rows": rows,
+        "regressions": regressions,
+    }
+
+
+def print_gate(label: str, gate: dict, baseline_path: Path) -> None:
+    limit = gate["threshold_pct"]
+    print(f"基线门禁（阈值 +{limit:g}%）：{baseline_path}")
+    for key, name in GATE_METRICS.items():
+        for stat in ("p50", "p95"):
+            row = gate["rows"][key][stat]
+            flag = "REGRESSION" if row["regression"] else "OK"
+            base_note = ""
+            if "observed_p95" in row:
+                base_note = f"（基线留档 P95 {row['observed_p95']:.3f}，抗噪门用 {row['baseline']:.3f}）"
+            print(
+                f"  {label:<14} {name:<20} {stat.upper():<3} "
+                f"{row['candidate']:.3f} vs {row['baseline']:.3f} "
+                f"({row['change_pct']:+.2f}%), 余量 {row['margin_pct']:.2f}pp  {flag}{base_note}"
+            )
+    print(f"  {label} 结果: {'OK' if gate['ok'] else 'REGRESSION'}")
+    print()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("ref_a")
@@ -289,6 +391,8 @@ def main() -> int:
     ap.add_argument("runs", nargs="?", type=int, default=30)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--json-out", type=Path, default=None)
+    ap.add_argument("--baseline", type=Path, default=None,
+                    help="基线 JSON；A/B 两侧 P50 或 P95 劣化 >10% 则 REGRESSION")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
     if not 1 <= args.runs <= 100:
@@ -304,6 +408,8 @@ def main() -> int:
         "a": resolve_ref(args.ref_a),
         "b": resolve_ref(args.ref_b),
     }
+    baseline = load_baseline(args.baseline) if args.baseline else None
+    same_ref = resolved["a"] == resolved["b"]
 
     tag = f"{os.getpid()}-{int(time.time())}"
     host_tmp = Path(tempfile.mkdtemp(prefix=f"pinyin-compare-{tag}."))
@@ -352,16 +458,24 @@ def main() -> int:
             tool_dst = None
 
         print(f"[1/4] 构建 {args.ref_a} 与 {args.ref_b}（临时 worktree）", flush=True)
-        for label, ref in (("a", resolved["a"]), ("b", resolved["b"])):
+        build_labels = [("a", resolved["a"])]
+        if not same_ref:
+            build_labels.append(("b", resolved["b"]))
+        for label, ref in build_labels:
             print(f"  - {label}: {ref}", flush=True)
             built[label] = build_one(label, ref, worktree_root, chroot, chroot_tmp)
+        if same_ref:
+            built["b"] = built["a"]
 
         if had_addon:
             src = Path(str(chroot) + addon) if chroot else Path(addon)
             run(SUDO + ["cp", "-a", str(src), str(backup)])
 
         print(f"[2/4] 逐 ref 安装 addon，跑 {runs} 个独立进程", flush=True)
-        for label, ref in (("a", args.ref_a), ("b", args.ref_b)):
+        run_labels = [("a", args.ref_a)]
+        if not same_ref:
+            run_labels.append(("b", args.ref_b))
+        for label, ref in run_labels:
             print(f"  - {label}: {ref}", flush=True)
             install_addon(chroot, built[label], addon)
             installed = Path(addon)
@@ -392,6 +506,10 @@ def main() -> int:
 
         print("[3/4] 汇总", flush=True)
         for label in ("a", "b"):
+            if same_ref and label == "b":
+                results["b"] = results["a"]
+                errors["b"] = []
+                continue
             results[label], errors[label] = collect(runs_root / label)
             if errors[label]:
                 print(f"  警告 {label}: {len(errors[label])} 个进程异常", file=sys.stderr)
@@ -403,6 +521,16 @@ def main() -> int:
         delta = delta_stats(a_stats, b_stats)
         print_table(a_stats, b_stats, delta, args.ref_a, args.ref_b)
         ok = all(len(results[x]["ctx_type"]) == runs for x in ("a", "b"))
+
+        gates: dict[str, dict] = {}
+        gate_ok = True
+        if baseline is not None:
+            for label, ref in (("a", args.ref_a), ("b", args.ref_b)):
+                gates[label] = evaluate_baseline(
+                    a_stats if label == "a" else b_stats, baseline)
+                print_gate(ref, gates[label], args.baseline)
+            gate_ok = all(g["ok"] for g in gates.values())
+            print(f"基线门禁总结: {'OK' if gate_ok else 'REGRESSION'}")
 
         payload = {
             "version": (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -426,6 +554,12 @@ def main() -> int:
                 "b": b_stats,
                 "delta": delta,
             },
+            "baseline": {
+                "path": str(args.baseline),
+                "threshold_pct": baseline["_limit"] if baseline else None,
+                "a": gates.get("a"),
+                "b": gates.get("b"),
+            } if baseline is not None else None,
             "errors": {k: v for k, v in errors.items() if v},
         }
         if args.json:
@@ -438,7 +572,7 @@ def main() -> int:
             out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
                            encoding="utf-8")
             print(f"JSON: {out}", flush=True)
-        return 0 if ok else 1
+        return 0 if ok and gate_ok else 1
     finally:
         restore()
         if not args.keep:

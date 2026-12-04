@@ -4,6 +4,13 @@
 # 用法：
 #   CHROOT=/home/user/chroots/noble247 bench/compare-version.sh <refA> <refB> [次数]
 #   CHROOT=... bench/compare-version.sh 0.9.256 HEAD --json
+#   CHROOT=... bench/compare-version.sh 0.9.256 HEAD 30 \
+#     --baseline bench/baseline/0.9.256.json
+#
+# --baseline 模式：A/B 两侧的三组指标（ctx.type、first log→pinyin、
+# loaded lm→pinyin）分别与基线比；任一 P50 或 P95 劣化超过 +10%
+# 输出 REGRESSION 并以退出码 1 结束，否则输出 OK 与余量百分比。
+# 启动两段的基线可带 p95_gate，用历史 30 进程 P95 作抗噪门。
 #
 # 输出：首键处理（ctx.type + refreshUI，历史 4.479/5.021 同口径）、
 # first log→pinyin、loaded lm→pinyin 的 P50/P95 差值表。
