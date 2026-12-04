@@ -531,6 +531,60 @@ def baseline_target(version: str, host: dict) -> Path:
     return BASELINE_DIR / f"{safe_version}-{host_slug(host)}.json"
 
 
+def display_baseline_path(path: Path) -> str:
+    """把正式档路径显示成仓库相对路径，写进 p95_gate_src 更易读。"""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def find_formal_baseline(host: dict) -> tuple[Path, dict] | None:
+    """找当前宿主的现网正式档：同 host 的 0.9.256 档中取最新，再退默认档。"""
+    same_host: list[tuple[str, Path, dict]] = []
+    default_pair: tuple[Path, dict] | None = None
+    for path in BASELINE_DIR.glob(f"{DEFAULT_BASELINE_STEM}*.json"):
+        if not (path.stem == DEFAULT_BASELINE_STEM
+                or path.stem.startswith(f"{DEFAULT_BASELINE_STEM}-")):
+            continue
+        try:
+            data = load_baseline(path)
+        except Abort as exc:
+            print(f"警告：正式档无法读取，跳过 {path}: {exc}", file=sys.stderr)
+            continue
+        if path.stem == DEFAULT_BASELINE_STEM:
+            default_pair = (path, data)
+        if data["_host"] == host:
+            same_host.append((str(data.get("created_at", "")), path, data))
+    if same_host:
+        same_host.sort(key=lambda item: item[0], reverse=True)
+        return same_host[0][1], same_host[0][2]
+    return default_pair
+
+
+def p95_gates_for_stats(stats: dict, official: tuple[Path, dict] | None) -> dict:
+    """按 max(本次 P95, 正式档同名 P95) × 1.10 生成 3 位小数的抗噪门。"""
+    gates: dict[str, dict] = {}
+    for key in GATE_METRICS:
+        actual = float(stats[key]["stats"]["p95"])
+        official_p95 = None
+        official_name = ""
+        if official is not None:
+            official_path, official_data = official
+            official_p95 = float(official_data["metrics"][key]["p95"])
+            official_name = display_baseline_path(official_path)
+        base = max(actual, official_p95) if official_p95 is not None else actual
+        gate = round(base * 1.10, 3)
+        if official_p95 is None:
+            source = (f"max(本次实测 P95 {actual:.3f}) × 1.10 = {gate:.3f}；"
+                      "未找到正式档")
+        else:
+            source = (f"max(本次实测 P95 {actual:.3f}, 正式档 {official_name} "
+                      f"P95 {official_p95:.3f}) × 1.10 = {gate:.3f}")
+        gates[key] = {"p95_gate": gate, "p95_gate_src": source}
+    return gates
+
+
 def check_baseline_target(path: Path, host: dict) -> int:
     """更新前的同名档位检查：同 host 可覆盖，异 host 返回 5。"""
     if not path.exists():
@@ -550,8 +604,9 @@ def check_baseline_target(path: Path, host: dict) -> int:
 
 
 def write_baseline(path: Path, version: str, host: dict, runs: int,
-                   stats: dict, environment: dict, ref: str) -> int:
-    """把 B（候选）的 P50/P95 写成可再次门禁的档位。"""
+                   stats: dict, environment: dict, ref: str,
+                   official: tuple[Path, dict] | None = None) -> int:
+    """把 B（候选）的 P50/P95 写成可再次门禁的档位；同时补 P95 抗噪门。"""
     rc = check_baseline_target(path, host)
     if rc:
         return rc
@@ -559,10 +614,15 @@ def write_baseline(path: Path, version: str, host: dict, runs: int,
         backup = path.with_name(path.name + ".bak")
         shutil.copy2(path, backup)
         print(f"已保留旧档: {backup}")
+    if official is None:
+        official = find_formal_baseline(host)
+    gate_info = p95_gates_for_stats(stats, official)
     metrics = {
         key: {
             "p50": round(float(stats[key]["stats"]["p50"]), 3),
             "p95": round(float(stats[key]["stats"]["p95"]), 3),
+            "p95_gate": gate_info[key]["p95_gate"],
+            "p95_gate_src": gate_info[key]["p95_gate_src"],
         }
         for key in GATE_METRICS
     }
@@ -772,7 +832,8 @@ def main() -> int:
     ap.add_argument("--allow-host-mismatch", action="store_true",
                     help="允许 host 不匹配继续跑；打印警告，结果标 NOT_COMPARABLE_HOST")
     ap.add_argument("--update-baseline", action="store_true",
-                    help="跑完后把 B 侧 P50/P95 写入 bench/baseline/<version>-<hostslug>.json；"
+                    help="跑完后把 B 侧 P50/P95 写入 bench/baseline/<version>-<hostslug>.json，"
+                         "并按正式档 P95 生成 p95_gate/p95_gate_src；"
                          "同 host 覆盖并留 .bak，异 host 拒绝并退出 5")
     ap.add_argument("--thresholds", type=Path, default=None,
                     help="阈值 JSON；缺省读 bench/baseline/thresholds.json，"
@@ -826,11 +887,22 @@ def main() -> int:
 
     update_target = None
     update_version = product_version()
+    update_official = None
     if args.update_baseline:
         update_target = baseline_target(update_version, host_now)
         rc = check_baseline_target(update_target, host_now)
         if rc:
             return rc
+        if baseline is not None:
+            update_official = (baseline_path, baseline)
+        else:
+            update_official = find_formal_baseline(host_now)
+            if update_official is None:
+                print("警告：未找到正式档，p95_gate 只按本次实测 P95 × 1.10")
+            else:
+                print(f"P95 抗噪门参照正式档: {display_baseline_path(update_official[0])}")
+                if update_official[1]["_host"] != host_now:
+                    print("警告：参照正式档 host 与当前不一致；p95_gate 仅按数值计算")
 
     resolved = {
         "a": resolve_ref(args.ref_a),
@@ -987,7 +1059,7 @@ def main() -> int:
             assert update_target is not None
             update_env = {**current_env, "addon": addon}
             rc = write_baseline(update_target, update_version, host_now, runs,
-                                b_stats, update_env, args.ref_b)
+                                b_stats, update_env, args.ref_b, update_official)
             if rc:
                 return rc
             update_result = {

@@ -1,0 +1,42 @@
+{
+  "version": "0.9.259",
+  "host": {
+    "model_name": "AMD EPYC 9Y24 96-Core Processor",
+    "nproc": 2
+  },
+  "runs": 30,
+  "created_at": "2026-12-05T03:29:30+08:00",
+  "metrics": {
+    "ctx_type": {
+      "p50": 4.589,
+      "p95": 5.052,
+      "p95_gate": 5.581,
+      "p95_gate_src": "max(本次实测 P95 5.052, 正式档 bench/baseline/0.9.256.json P95 5.074) × 1.10 = 5.581"
+    },
+    "first_to_pinyin": {
+      "p50": 311.726,
+      "p95": 377.02,
+      "p95_gate": 414.722,
+      "p95_gate_src": "max(本次实测 P95 377.020, 正式档 bench/baseline/0.9.256.json P95 342.861) × 1.10 = 414.722"
+    },
+    "loaded_lm_to_pinyin": {
+      "p50": 4.73,
+      "p95": 5.454,
+      "p95_gate": 5.999,
+      "p95_gate_src": "max(本次实测 P95 5.454, 正式档 bench/baseline/0.9.256.json P95 5.079) × 1.10 = 5.999"
+    }
+  },
+  "environment": {
+    "host": "vefaas-26kyfsh9-mgvq9ycxbs-dc9h6o02msdh859gr760-sandbox",
+    "kernel": "Linux 6.6.95.bck.4-rc5-amd64 x86_64",
+    "cpu": "AMD EPYC 9Y24 96-Core Processor",
+    "nproc": 2,
+    "chroot": "/home/user/chroots/noble247",
+    "addon": "/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so"
+  },
+  "source": {
+    "tool": "bench/compare_version.py",
+    "ref": "0.9.259",
+    "option": "--update-baseline"
+  }
+}
