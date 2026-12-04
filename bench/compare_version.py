@@ -1,0 +1,461 @@
+#!/usr/bin/env python3
+"""同机重建 A/B：在临时 worktree 各构建一个 ref，跑独立 fcitx5 进程。
+
+由 bench/compare-version.sh 调用，不修改当前工作区源码。默认要求
+CHROOT 指向测试 chroot（宿主机通常没有 fcitx5 开发依赖）；不设 CHROOT
+时退回宿主机本地构建，仅适合已装齐依赖的机器。
+
+每轮都是独立进程：私有 Xvfb + dbus + fcitx5 + GTK Entry，只敲一个 z。
+主指标是 addon 内首键处理（ctx.type + refreshUI）的墙钟耗时；启动指标
+从 fcitx5 日志时间戳提取。这个口径与 0.9.255/0.9.256 历史
+4.479/5.021ms 的 trace 相同。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+THIS = Path(__file__).resolve()
+SUDO = [] if os.geteuid() == 0 else ["sudo"]
+TRACE_HELPER = r'''
+#include <chrono>
+#include <cstdio>
+
+static void traceGate(const char *phase,
+                      std::chrono::steady_clock::time_point start,
+                      std::chrono::steady_clock::time_point end) {
+    const char *path = std::getenv("PINYINIME_GATE_TRACE");
+    if (!path || !*path) return;
+    FILE *f = std::fopen(path, "a");
+    if (!f) return;
+    const auto startNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                             start.time_since_epoch()).count();
+    const auto endNs = std::chrono::duration_cast<std::chrono::nanoseconds>(
+                           end.time_since_epoch()).count();
+    std::fprintf(f, "%s\t%lld\t%lld\t%lld\n", phase,
+                 static_cast<long long>(startNs),
+                 static_cast<long long>(endNs),
+                 static_cast<long long>(endNs - startNs));
+    std::fclose(f);
+}
+
+'''
+TRACE_START_OLD = '''        if (!ch.empty()) {
+            if (state->longMode_) {'''
+TRACE_START_NEW = '''        if (!ch.empty()) {
+            const auto traceStart = std::chrono::steady_clock::now();
+            if (state->longMode_) {'''
+TRACE_END_OLD = '''            state->refreshUI();
+            // v0.9.175: 每次字母输入后触发一次后台云查询（有缓存/已请求则跳过）'''
+TRACE_END_NEW = '''            state->refreshUI();
+            traceGate("type", traceStart, std::chrono::steady_clock::now());
+            // v0.9.175: 每次字母输入后触发一次后台云查询（有缓存/已请求则跳过）'''
+
+
+class Abort(RuntimeError):
+    pass
+
+
+def run(cmd: list[str], *, cwd: Path | None = None, check: bool = True,
+        capture: bool = False, timeout: float | None = None) -> subprocess.CompletedProcess:
+    print("+", " ".join(shlex.quote(str(x)) for x in cmd), flush=True)
+    p = subprocess.run(
+        [str(x) for x in cmd],
+        cwd=str(cwd) if cwd else None,
+        text=True,
+        stdout=subprocess.PIPE if capture else None,
+        stderr=subprocess.STDOUT if capture else None,
+        timeout=timeout,
+    )
+    if check and p.returncode != 0:
+        if capture and p.stdout:
+            print(p.stdout[-4000:], file=sys.stderr)
+        raise Abort(f"命令失败 rc={p.returncode}: {' '.join(map(str, cmd))}")
+    return p
+
+
+def chroot_run(chroot: Path, cmd: str, *, check: bool = True,
+               capture: bool = False, timeout: float | None = None) -> subprocess.CompletedProcess:
+    full = SUDO + ["chroot", str(chroot), "/bin/bash", "-c", cmd]
+    return run(full, check=check, capture=capture, timeout=timeout)
+
+
+def q(value: str | Path) -> str:
+    return shlex.quote(str(value))
+
+
+def sha256(path: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def patch_trace(source: Path) -> None:
+    text = source.read_text(encoding="utf-8")
+    if "PINYINIME_GATE_TRACE" in text:
+        return
+    marker = "\nnamespace fcitx {\n"
+    if marker not in text:
+        raise Abort(f"{source}: 找不到 namespace fcitx，无法注入 trace")
+    text = text.replace(marker, TRACE_HELPER + marker, 1)
+    if text.count(TRACE_START_OLD) != 1 or text.count(TRACE_END_OLD) != 1:
+        raise Abort(f"{source}: 字母键分支位置数不是 1，拒绝打点")
+    text = text.replace(TRACE_START_OLD, TRACE_START_NEW, 1)
+    text = text.replace(TRACE_END_OLD, TRACE_END_NEW, 1)
+    source.write_text(text, encoding="utf-8")
+
+
+def resolve_ref(ref: str) -> str:
+    """解析 commit；没有 tag 的版本号（如 0.9.256）按 VERSION 历史反查。"""
+    p = run(["git", "-C", str(ROOT), "rev-parse", "--verify", f"{ref}^{{commit}}"],
+            check=False, capture=True)
+    if p.returncode == 0:
+        return p.stdout.strip()
+    if re.fullmatch(r"v?\d+(?:\.\d+)+", ref):
+        version = ref[1:] if ref.startswith("v") else ref
+        log = run(["git", "-C", str(ROOT), "log", "--all", "--format=%H",
+                   "-S", version, "--", "VERSION"], check=False, capture=True)
+        for sha in (log.stdout or "").splitlines():
+            show = run(["git", "-C", str(ROOT), "show", f"{sha}:VERSION"],
+                       check=False, capture=True)
+            if show.returncode == 0 and show.stdout.strip() == version:
+                return sha
+    raise Abort(f"无法解析 ref {ref!r}；请传 commit/tag，或确认 VERSION 里出现过该版本号")
+
+
+def addon_dir(chroot: Path | None) -> str:
+    if chroot is None:
+        p = run(["pkg-config", "--variable=libdir", "Fcitx5Core"],
+                check=False, capture=True)
+    else:
+        p = chroot_run(chroot, "pkg-config --variable=libdir Fcitx5Core",
+                       check=False, capture=True)
+    text = (p.stdout or "").strip().splitlines()
+    libdir = text[-1].strip() if text else ""
+    return f"{libdir or '/usr/lib/x86_64-linux-gnu'}/fcitx5/libpinyinime.so"
+
+
+def build_one(label: str, ref: str, worktree_root: Path,
+              chroot: Path | None, chroot_tmp: Path | None) -> Path:
+    wt = worktree_root / f"src-{label}"
+    run(["git", "-C", str(ROOT), "worktree", "add", "--detach", str(wt), ref])
+    patch_trace(wt / "fcitx5-addon" / "pinyinime.cpp")
+
+    if chroot is None:
+        build = wt / "fcitx5-addon" / "build"
+        run(["cmake", "-S", str(wt / "fcitx5-addon"), "-B", str(build),
+             "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"], capture=True)
+        run(["cmake", "--build", str(build), "-j", "2"], capture=True)
+        return build / "libpinyinime.so"
+
+    assert chroot_tmp is not None
+    csrc = chroot_tmp / f"src-{label}"
+    cbuild = csrc / "fcitx5-addon" / "build"
+    chroot_run(chroot, f"rm -rf {q(csrc)}")
+    run(SUDO + ["cp", "-a", str(wt), str(chroot) + str(csrc)])
+    cmd = (
+        f"rm -rf {q(cbuild)} && "
+        f"cmake -S {q(csrc / 'fcitx5-addon')} -B {q(cbuild)} "
+        f"-G Ninja -DCMAKE_BUILD_TYPE=Release && "
+        f"cmake --build {q(cbuild)} -j 2"
+    )
+    chroot_run(chroot, cmd, capture=True)
+    return Path(str(chroot) + str(cbuild / "libpinyinime.so"))
+
+
+def install_addon(chroot: Path | None, so: Path, addon: str) -> None:
+    if chroot is None:
+        run(SUDO + ["install", "-m", "755", str(so), addon])
+    else:
+        chroot_run(chroot, f"mkdir -p {q(Path(addon).parent)}")
+        run(SUDO + ["cp", "-a", str(so), str(chroot) + addon])
+        chroot_run(chroot, f"chmod 755 {q(addon)}")
+
+
+def percentile(values: list[float], p: float) -> float:
+    if not values:
+        return 0.0
+    vals = sorted(values)
+    idx = min(len(vals) - 1, max(0, int(round((p / 100.0) * (len(vals) - 1)))))
+    return round(vals[idx], 3)
+
+
+def stats(values: list[float]) -> dict:
+    return {
+        "n": len(values),
+        "p50": percentile(values, 50),
+        "p95": percentile(values, 95),
+        "min": round(min(values), 3) if values else 0.0,
+        "max": round(max(values), 3) if values else 0.0,
+        "samples": [round(v, 3) for v in values],
+    }
+
+
+def collect(runs_root: Path) -> tuple[dict[str, list[float]], list[str]]:
+    metrics: dict[str, list[float]] = {
+        "ctx_type": [],
+        "first_to_pinyin": [],
+        "loaded_lm_to_pinyin": [],
+        "warmup": [],
+    }
+    errors: list[str] = []
+    for path in sorted(runs_root.glob("*/result.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{path.name}: {exc}")
+            continue
+        if not data.get("ok"):
+            errors.append(f"{path.name}: {data.get('error', 'not ok')}")
+        ctx = data.get("ctx_type_ms")
+        if isinstance(ctx, (int, float)):
+            metrics["ctx_type"].append(float(ctx))
+        startup = data.get("startup") or {}
+        for key, field in (
+            ("first_to_pinyin", "first_log_to_pinyin_ms"),
+            ("loaded_lm_to_pinyin", "loaded_lm_to_pinyin_ms"),
+            ("warmup", "warmup_ms"),
+        ):
+            value = startup.get(field)
+            if isinstance(value, (int, float)):
+                metrics[key].append(float(value))
+    return metrics, errors
+
+
+def metric_stats(metrics: dict[str, list[float]]) -> dict:
+    return {
+        key: {
+            "stats": {k: v for k, v in stats(values).items() if k != "samples"},
+            "samples": [round(v, 3) for v in values],
+        }
+        for key, values in metrics.items()
+    }
+
+
+def delta_stats(a: dict, b: dict) -> dict:
+    out = {}
+    for key in ("ctx_type", "first_to_pinyin", "loaded_lm_to_pinyin", "warmup"):
+        sa, sb = a[key]["stats"], b[key]["stats"]
+        d50 = round(sb["p50"] - sa["p50"], 3)
+        d95 = round(sb["p95"] - sa["p95"], 3)
+        out[key] = {
+            "p50": d50,
+            "p95": d95,
+            "p50_pct": round(d50 / sa["p50"] * 100.0, 2) if sa["p50"] else None,
+            "p95_pct": round(d95 / sa["p95"] * 100.0, 2) if sa["p95"] else None,
+        }
+    return out
+
+
+def print_table(a: dict, b: dict, delta: dict, label_a: str, label_b: str) -> None:
+    names = {
+        "ctx_type": "ctx.type",
+        "first_to_pinyin": "first log→pinyin",
+        "loaded_lm_to_pinyin": "loaded lm→pinyin",
+        "warmup": "warmup",
+    }
+    print()
+    print(f"{'metric':<22} {label_a:>15} {label_b:>15} {'ΔP50':>9} {'ΔP95':>9}")
+    print("-" * 78)
+    for key, name in names.items():
+        sa, sb = a[key]["stats"], b[key]["stats"]
+        left = f"{sa['p50']:.3f}/{sa['p95']:.3f}"
+        right = f"{sb['p50']:.3f}/{sb['p95']:.3f}"
+        d = delta[key]
+        print(f"{name:<22} {left:>15} {right:>15} "
+              f"{d['p50']:>+9.3f} {d['p95']:>+9.3f}")
+    print("（每格为 P50/P95，单位 ms；Δ = B - A）")
+    print()
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("ref_a")
+    ap.add_argument("ref_b")
+    ap.add_argument("runs", nargs="?", type=int, default=30)
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--json-out", type=Path, default=None)
+    ap.add_argument("--keep", action="store_true")
+    args = ap.parse_args()
+    if not 1 <= args.runs <= 100:
+        raise SystemExit("次数必须在 1..100")
+    runs = args.runs
+
+    chroot_env = os.environ.get("CHROOT", "").strip()
+    chroot = Path(chroot_env).resolve() if chroot_env else None
+    if chroot is not None and not (chroot / "bin" / "bash").exists():
+        raise SystemExit(f"CHROOT 不存在或不是 chroot: {chroot}")
+
+    resolved = {
+        "a": resolve_ref(args.ref_a),
+        "b": resolve_ref(args.ref_b),
+    }
+
+    tag = f"{os.getpid()}-{int(time.time())}"
+    host_tmp = Path(tempfile.mkdtemp(prefix=f"pinyin-compare-{tag}."))
+    worktree_root = host_tmp / "worktrees"
+    worktree_root.mkdir()
+    chroot_tmp = Path(f"/tmp/pinyin-compare-{tag}") if chroot else None
+    runs_root = host_tmp / "runs"
+    runs_root.mkdir()
+
+    addon = addon_dir(chroot)
+    had_addon = Path(str(chroot) + addon).exists() if chroot else Path(addon).exists()
+    backup = host_tmp / "addon.orig.so"
+    installed: Path | None = None
+    built: dict[str, Path] = {}
+    results: dict[str, dict] = {}
+    errors: dict[str, list[str]] = {}
+    ok = False
+
+    def restore() -> None:
+        nonlocal installed
+        try:
+            if had_addon and backup.exists():
+                if chroot:
+                    run(SUDO + ["cp", "-a", str(backup), str(chroot) + addon],
+                        check=False, capture=True)
+                else:
+                    run(SUDO + ["cp", "-a", str(backup), addon],
+                        check=False, capture=True)
+            elif installed is not None:
+                if chroot:
+                    chroot_run(chroot, f"rm -f {q(addon)}", check=False, capture=True)
+                else:
+                    run(SUDO + ["rm", "-f", addon], check=False, capture=True)
+        finally:
+            installed = None
+
+    try:
+        if chroot:
+            assert chroot_tmp is not None
+            chroot_run(chroot, f"rm -rf {q(chroot_tmp)}")
+            chroot_run(chroot, f"mkdir -p {q(chroot_tmp / 'tools')}")
+            tool_dst = chroot_tmp / "tools" / "run_one.py"
+            run(SUDO + ["cp", str(THIS.parent / "compare_version_run.py"),
+                        str(chroot) + str(tool_dst)])
+        else:
+            tool_dst = None
+
+        print(f"[1/4] 构建 {args.ref_a} 与 {args.ref_b}（临时 worktree）", flush=True)
+        for label, ref in (("a", resolved["a"]), ("b", resolved["b"])):
+            print(f"  - {label}: {ref}", flush=True)
+            built[label] = build_one(label, ref, worktree_root, chroot, chroot_tmp)
+
+        if had_addon:
+            src = Path(str(chroot) + addon) if chroot else Path(addon)
+            run(SUDO + ["cp", "-a", str(src), str(backup)])
+
+        print(f"[2/4] 逐 ref 安装 addon，跑 {runs} 个独立进程", flush=True)
+        for label, ref in (("a", args.ref_a), ("b", args.ref_b)):
+            print(f"  - {label}: {ref}", flush=True)
+            install_addon(chroot, built[label], addon)
+            installed = Path(addon)
+            label_runs = runs_root / label
+            label_runs.mkdir()
+            if chroot:
+                assert chroot_tmp is not None and tool_dst is not None
+                c_runs = chroot_tmp / "runs" / label
+                chroot_run(chroot, f"rm -rf {q(c_runs)}")
+                chroot_run(chroot, f"mkdir -p {q(c_runs)}")
+                for i in range(runs):
+                    out = c_runs / f"{i:03d}"
+                    cmd = (
+                        f"mkdir -p {q(out)} && "
+                        f"dbus-run-session -- python3 {q(tool_dst)} --out {q(out)}"
+                    )
+                    chroot_run(chroot, cmd, check=False, capture=True, timeout=90)
+                run(SUDO + ["cp", "-a", str(chroot) + str(c_runs), str(runs_root)])
+                if os.geteuid() != 0:
+                    run(SUDO + ["chown", "-R", f"{os.getuid()}:{os.getgid()}",
+                                str(label_runs)])
+            else:
+                for i in range(runs):
+                    out = label_runs / f"{i:03d}"
+                    run(["dbus-run-session", "--", sys.executable,
+                         str(THIS.parent / "compare_version_run.py"),
+                         "--out", str(out)], check=False, capture=True, timeout=90)
+
+        print("[3/4] 汇总", flush=True)
+        for label in ("a", "b"):
+            results[label], errors[label] = collect(runs_root / label)
+            if errors[label]:
+                print(f"  警告 {label}: {len(errors[label])} 个进程异常", file=sys.stderr)
+                for err in errors[label][:5]:
+                    print(f"    {err}", file=sys.stderr)
+
+        a_stats = metric_stats(results["a"])
+        b_stats = metric_stats(results["b"])
+        delta = delta_stats(a_stats, b_stats)
+        print_table(a_stats, b_stats, delta, args.ref_a, args.ref_b)
+        ok = all(len(results[x]["ctx_type"]) == runs for x in ("a", "b"))
+
+        payload = {
+            "version": (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+            if (ROOT / "VERSION").exists() else "",
+            "refs": {"a": args.ref_a, "b": args.ref_b},
+            "resolved": resolved,
+            "runs_requested": runs,
+            "all_ok": ok,
+            "environment": {
+                "chroot": str(chroot) if chroot else None,
+                "addon": addon,
+                "trace_helper": str(THIS.parent / "compare_version_run.py"),
+                "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
+            "builds": {
+                "a": {"sha256": sha256(built["a"]) if built["a"].exists() else None},
+                "b": {"sha256": sha256(built["b"]) if built["b"].exists() else None},
+            },
+            "metrics": {
+                "a": a_stats,
+                "b": b_stats,
+                "delta": delta,
+            },
+            "errors": {k: v for k, v in errors.items() if v},
+        }
+        if args.json:
+            out = args.json_out
+            if out is None:
+                safe_a = re.sub(r"[^A-Za-z0-9_.-]+", "_", args.ref_a)
+                safe_b = re.sub(r"[^A-Za-z0-9_.-]+", "_", args.ref_b)
+                out = ROOT / "bench" / "results" / f"compare-{safe_a}-{safe_b}.json"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8")
+            print(f"JSON: {out}", flush=True)
+        return 0 if ok else 1
+    finally:
+        restore()
+        if not args.keep:
+            for wt in worktree_root.glob("src-*"):
+                run(["git", "-C", str(ROOT), "worktree", "remove", "--force", str(wt)],
+                    check=False, capture=True)
+            run(["git", "-C", str(ROOT), "worktree", "prune"], check=False, capture=True)
+            if chroot and chroot_tmp is not None:
+                chroot_run(chroot, f"rm -rf {q(chroot_tmp)}", check=False, capture=True)
+            shutil.rmtree(host_tmp, ignore_errors=True)
+        else:
+            print(f"保留临时目录: {host_tmp}", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Abort as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        raise SystemExit(1)
