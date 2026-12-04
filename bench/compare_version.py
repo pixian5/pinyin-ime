@@ -776,7 +776,7 @@ def main() -> int:
                          "同 host 覆盖并留 .bak，异 host 拒绝并退出 5")
     ap.add_argument("--thresholds", type=Path, default=None,
                     help="阈值 JSON；缺省读 bench/baseline/thresholds.json，"
-                         "缺失则用内置 10%")
+                         "缺失则用内置 10%%")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
     if args.runs is not None and args.runs_opt is not None and args.runs != args.runs_opt:

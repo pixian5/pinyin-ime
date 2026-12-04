@@ -1,0 +1,36 @@
+{
+  "version": "0.9.259",
+  "host": {
+    "model_name": "Intel(R) Xeon(R) Platinum 8457C",
+    "nproc": 2
+  },
+  "runs": 30,
+  "created_at": "2026-12-05T02:59:54+08:00",
+  "metrics": {
+    "ctx_type": {
+      "p50": 5.229,
+      "p95": 5.464
+    },
+    "first_to_pinyin": {
+      "p50": 482.905,
+      "p95": 526.075
+    },
+    "loaded_lm_to_pinyin": {
+      "p50": 8.039,
+      "p95": 8.38
+    }
+  },
+  "environment": {
+    "host": "vefaas-a3sw6xz5-7v9y9ffhtt-dc9gauo5deboh2fj184g-sandbox",
+    "kernel": "Linux 6.6.95.bck.4-rc6-amd64 x86_64",
+    "cpu": "Intel(R) Xeon(R) Platinum 8457C",
+    "nproc": 2,
+    "chroot": "/home/user/chroots/noble247",
+    "addon": "/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so"
+  },
+  "source": {
+    "tool": "bench/compare_version.py",
+    "ref": "0.9.259",
+    "option": "--update-baseline"
+  }
+}
