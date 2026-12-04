@@ -309,6 +309,7 @@ DEFAULT_THRESHOLDS_PATH = Path("bench/baseline/thresholds.json")
 DEFAULT_THRESHOLD_PCT = 10.0
 BASELINE_DIR = ROOT / "bench" / "baseline"
 DEFAULT_BASELINE_STEM = "0.9.260-amd-epyc"
+OBSERVE_BASELINE_STEM = "0.9.265-amd-epyc-slow"
 MIN_RECALC_REASON_CHARS = 8
 
 
@@ -599,6 +600,10 @@ def print_baseline_report(path: Path, data: dict, reason: str,
     print(f"  档文件名: {path.name}")
     print(f"  路径: {display_baseline_path(path)}")
     print(f"  version: {data.get('version', 'unknown')}")
+    if data.get("role"):
+        print(f"  role: {data['role']}")
+    if data.get("drift_vs"):
+        print(f"  drift_vs: {data['drift_vs']}")
     print(f"  hostslug: {baseline_slug}")
     print(f"  host: {format_host(data['_host'])}")
     print(f"  runs: {data.get('_runs', 0)}")
@@ -1301,6 +1306,10 @@ def main() -> int:
                 summary = "OK"
             print(f"基线门禁总结: {summary}"
                   f"（阈值来自: {threshold_source_label(thresholds)}）")
+            if (summary == "REGRESSION" and baseline_path is not None
+                    and baseline_path.stem == DEFAULT_BASELINE_STEM):
+                print("疑似宿主漂移，可用 --baseline "
+                      f"{OBSERVE_BASELINE_STEM} 对照（不改变默认红线）")
 
         update_result = None
         if args.update_baseline:
