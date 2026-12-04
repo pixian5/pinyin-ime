@@ -1,0 +1,23 @@
+{
+  "description": "候选相对基线允许的最大劣化百分比；P50 和 P95 分别判定，任一超过即 REGRESSION。",
+  "unit": "percent",
+  "stats": [
+    "p50",
+    "p95"
+  ],
+  "default_pct": 10.0,
+  "metrics": {
+    "ctx_type": {
+      "p50_pct": 10.0,
+      "p95_pct": 10.0
+    },
+    "first_to_pinyin": {
+      "p50_pct": 10.0,
+      "p95_pct": 10.0
+    },
+    "loaded_lm_to_pinyin": {
+      "p50_pct": 10.0,
+      "p95_pct": 10.0
+    }
+  }
+}
