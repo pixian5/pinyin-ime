@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.255（2026-12-04）
+
+- addon 启动预热：`PinyinIMEEngine` 构造函数在 `registerProperty()` 前构造临时 `libime::PinyinContext`，`type("z")` 后 `clear()`；数据缺失时跳过，预热耗时留在 daemon 启动阶段。
+- 30 个独立进程：预热后冷首 `ctx.type("z")` **P50 4.479ms / P95 5.021ms**；0.9.254 无预热为 6.942 / 7.916ms，稳态 4.243 / 4.949ms；冷首降幅 2.463 / 2.895ms（35.5% / 36.6%）。
+- 预热自身 **P50 8.100ms / P95 9.247ms**（30 进程 trace 构建，max 10.883ms），不进入按键路径。
+- 20 用例门禁：功能 **20/20**、有拼音路径延迟 **18/18**；cold P95 **6.027ms**（18 样本）、hot P95 **4.647ms**（211 样本），超线 0；摘要 `bench/results/input255/summary.json`。
+- 注意：20 用例 cold 为逐用例首键，不是 30 独立进程口径；严格进程冷启动看 30 进程 trace。
+- 摘要与细节：`docs/20261204-1339-v0.9.255-addon启动预热-豆包.md`。
+
 ## v0.9.254（2026-12-04）
 
 - 性能门切新口径：`run_input_regression_252.sh` 运行前置 `PINYIN_PROFILE=0`，用 LD_PRELOAD 探针 hook `noteProfileKey → updateUI` 写 `gate.tsv`，不再依赖 `input_lag.tsv`。

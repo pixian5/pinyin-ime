@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v0.9.254 真实输入回归：Xvfb + fcitx5 + GTK3 Entry + xdotool。
+"""v0.9.255 真实输入回归：Xvfb + fcitx5 + GTK3 Entry + xdotool。
 
 20 条用例覆盖：长句、候选翻页、中文标点、中英混输、emoji（quickphrase）。
 每条都真实按键，读 GTK Entry 最终文本做精确比对；首字延迟由外部 LD_PRELOAD
@@ -335,7 +335,7 @@ def main() -> int:
         cold_p95 = p95(cold_values)
         hot_p95 = p95(hot_values)
         summary = {
-            "version": "0.9.254",
+            "version": "0.9.255",
             "toolkit": "gtk3",
             "cases": results,
             "passed": sum(1 for r in results if r["pass"]),

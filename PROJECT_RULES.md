@@ -11,7 +11,7 @@
 - 项目根目录 `VERSION` 是**唯一**版本来源：`cpp/` 与 `fcitx5-addon/` 的 CMake 都从它读取，
   经 `cmake/version.h.in` 生成 `version.h`（CLI 输出、addon 的 `pinyinime.conf` 都用这个值）。
   源码、CMake、文档里**禁止**再写死版本号字面量（`scripts/ci_static.sh` 会检查）。
-- 当前版本：`0.9.176`（下一轮任何修改 → `0.9.177`）。
+- 当前版本：`0.9.255`（下一轮任何修改 → `0.9.256`）。
 
 ## 2. 重大问题的文档记录
 

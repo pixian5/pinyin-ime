@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""v0.9.254 性能门：整进程 RSS / addon RSS / 冷启动与热路径 P95。
+"""v0.9.255 性能门：整进程 RSS / addon RSS / 冷启动与热路径 P95。
 
 阈值（十进制 MB）：
   整进程 <= 82,000 kB
@@ -81,7 +81,7 @@ def parse_summary(path: str, latency_only: bool = False) -> dict[str, float]:
 def run(values: dict[str, float], latency_only: bool = False) -> int:
     keys = (["cold_p95_ms", "hot_p95_ms"] if latency_only else list(LIMITS))
     ok, fails = evaluate(values, keys)
-    print("=== 性能门（v0.9.254%s）===" % ("，仅延迟" if latency_only else ""))
+    print("=== 性能门（v0.9.255%s）===" % ("，仅延迟" if latency_only else ""))
     for key in keys:
         print(f"  {LABELS[key]}: {values[key]:.3f}{UNITS[key]} / ≤{LIMITS[key]:.3f}{UNITS[key]}")
     if ok:
