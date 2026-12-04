@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""v0.9.252 真实输入回归：Xvfb + fcitx5 + GTK3 Entry + xdotool。
+"""v0.9.254 真实输入回归：Xvfb + fcitx5 + GTK3 Entry + xdotool。
 
 20 条用例覆盖：长句、候选翻页、中文标点、中英混输、emoji（quickphrase）。
-每条都真实按键，读 GTK Entry 最终文本做精确比对；首字延迟写入 input_lag.tsv。
-用法（必须 dbus-run-session）：
-  dbus-run-session -- python3 scripts/input_regression_252.py --out /tmp/input252
+每条都真实按键，读 GTK Entry 最终文本做精确比对；首字延迟由外部 LD_PRELOAD
+探针写入 gate.tsv，不依赖 addon 的 input_lag.tsv，且运行前置 PINYIN_PROFILE=0。
+用法（必须 dbus-run-session；wrapper 会先编译探针）：
+  dbus-run-session -- python3 scripts/input_regression_252.py --out /tmp/input254
 """
 from __future__ import annotations
 
@@ -107,6 +108,34 @@ def read_candidates(path: Path) -> list[str]:
     return out
 
 
+def p95(values: list[float]) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1,
+                       int(round(0.95 * (len(ordered) - 1))))]
+
+
+def read_gate_since(path: Path, offset: int) -> list[float]:
+    """读探针从 offset 起新增的 gate 行，返回毫秒（探针写微秒）。"""
+    if not path.exists():
+        return []
+    with path.open("rb") as f:
+        f.seek(offset)
+        data = f.read()
+    out: list[float] = []
+    for line in data.decode(errors="ignore").splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 4 and parts[0] == "gate":
+            try:
+                us = float(parts[3])
+            except ValueError:
+                continue
+            if us > 0:
+                out.append(us / 1000.0)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=Path("/tmp/input252"))
@@ -123,8 +152,18 @@ def main() -> int:
             print(f"缺少 {exe}", file=sys.stderr)
             return 2
 
+    probe = Path(os.environ.get(
+        "PINYIN_GATE_PROBE",
+        str(Path(__file__).resolve().parent / "build" / "liblatency_probe.so")))
+    if not probe.is_file():
+        print(f"缺少外部计时探针: {probe}；先跑 scripts/build_latency_probe.sh",
+              file=sys.stderr)
+        return 2
+
     args.out.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="pinyin-input252."))
+    gate_path = args.out / "gate.tsv"
+    gate_path.unlink(missing_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="pinyin-input254."))
     home = work / "home"
     xdg = home / ".config"
     (xdg / "fcitx5" / "conf").mkdir(parents=True)
@@ -145,10 +184,15 @@ def main() -> int:
         "XDG_CONFIG_HOME": str(home / ".config"), "XDG_RUNTIME_DIR": str(runtime),
         "GTK_IM_MODULE": "fcitx", "QT_IM_MODULE": "fcitx", "XMODIFIERS": "@im=fcitx",
         "NO_AT_BRIDGE": "1",
-        "PINYINIME_PROFILE_INPUT_LAG": str(args.out / "input_lag.tsv"),
+        "PINYIN_PROFILE": "0",
+        "GATE_LOG": str(gate_path),
         "PINYINIME_EVAL_CAND": str(args.out / "candidates.tsv"),
     })
+    env.pop("PINYINIME_PROFILE_INPUT_LAG", None)
     env.pop("PYTHONPATH", None)
+    fcitx_env = dict(env)
+    old_preload = fcitx_env.get("LD_PRELOAD", "")
+    fcitx_env["LD_PRELOAD"] = f"{probe}:{old_preload}" if old_preload else str(probe)
     xvfb = fcitx = app = None
     q: queue.Queue[str] = queue.Queue()
     try:
@@ -159,7 +203,7 @@ def main() -> int:
             raise RuntimeError("Xvfb 启动超时")
         fcitx_log = work / "fcitx5.log"
         fcitx = subprocess.Popen(["fcitx5", "-D", "--verbose", "default=4"],
-                                 stdout=fcitx_log.open("w"), stderr=subprocess.STDOUT, env=env)
+                                 stdout=fcitx_log.open("w"), stderr=subprocess.STDOUT, env=fcitx_env)
         end = time.time() + 15
         while time.time() < end:
             text = fcitx_log.read_text(errors="ignore") if fcitx_log.exists() else ""
@@ -216,9 +260,12 @@ def main() -> int:
         for seq, case in enumerate(selected, 1):
             cmd(f"CLEAR {seq}")
             read_until(q, f"OK\t{seq}", 5)
-            # 翻页用例由外层 wrapper 单独进程执行；这里只需清掉可能的残留预编辑。
-            key("Escape")
-            time.sleep(0.2)
+            # 第一例是新进程，跳过 Escape，避免把 Escape 的 note→updateUI 记成首键；
+            # 同进程的后续用例仍需 Escape 清掉残留预编辑。
+            if seq != 1:
+                key("Escape")
+                time.sleep(0.2)
+            gate_offset = gate_path.stat().st_size if gate_path.exists() else 0
             baseline = candidate_lines(x_tree(env))
             cand_path = args.out / "candidates.tsv"
             cand_path.unlink(missing_ok=True)
@@ -255,49 +302,69 @@ def main() -> int:
                 actual = f"<ERROR:{e}>"
             expected = case.expected
             ok = bool(actual) and actual == expected
+            case_gate = read_gate_since(gate_path, gate_offset)
+            cold = case_gate[0] if case_gate else None
+            hot = p95(case_gate[1:]) if len(case_gate) > 1 else None
+            latency_pass = None
+            if case_gate:
+                latency_pass = (cold is not None and cold <= 10.0 and
+                                (hot is None or hot <= 8.0))
             results.append({
                 "cid": case.cid, "category": case.category, "steps": case.steps,
                 "expected": expected, "actual": actual, "pass": ok,
                 "candidate_window_visible": visible, "candidate_count": len(cands),
                 "target_rank": rank, "note": case.note,
+                "gate_values_ms": [round(x, 3) for x in case_gate],
+                "cold_first_ms": round(cold, 3) if cold is not None else None,
+                "hot_p95_ms": round(hot, 3) if hot is not None else None,
+                "latency_pass": latency_pass,
             })
             print(f"{'PASS' if ok else 'FAIL'} {case.cid} {case.category} "
                   f"{case.steps} -> {actual!r} (want {expected!r}) cand={visible}", flush=True)
 
-        # 首字延迟：input_lag.tsv 每行 key_to_cand_us
-        lags = []
-        lag_path = args.out / "input_lag.tsv"
-        if lag_path.exists():
-            for line in lag_path.read_text(errors="ignore").splitlines():
-                parts = line.strip().split("\t")
-                # 真实格式：key_to_cand<TAB>毫秒<TAB>...；ui_at 是时钟戳，不能混入。
-                if len(parts) >= 2 and parts[0] == "key_to_cand":
-                    try:
-                        v = float(parts[1])
-                    except ValueError:
-                        continue
-                    if v > 0:
-                        lags.append(v)
-        p95 = 0.0
-        if lags:
-            lags_sorted = sorted(lags)
-            p95 = lags_sorted[min(len(lags_sorted) - 1, int(round(0.95 * (len(lags_sorted) - 1))))]
+        # 延迟：外部探针 gate.tsv；不再读 input_lag.tsv。
+        cold_values = [r["cold_first_ms"] for r in results
+                       if r["cold_first_ms"] is not None]
+        hot_values = [v for r in results for v in r["gate_values_ms"][1:]]
+        latency_cases = [r for r in results if r["latency_pass"] is not None]
+        latency_failures = [
+            {"cid": r["cid"], "cold_first_ms": r["cold_first_ms"],
+             "hot_p95_ms": r["hot_p95_ms"]}
+            for r in latency_cases if not r["latency_pass"]
+        ]
+        cold_p95 = p95(cold_values)
+        hot_p95 = p95(hot_values)
         summary = {
-            "version": "0.9.252",
+            "version": "0.9.254",
             "toolkit": "gtk3",
             "cases": results,
             "passed": sum(1 for r in results if r["pass"]),
             "total": len(results),
             "candidate_window_passed": sum(1 for r in results if r["candidate_window_visible"]),
-            "first_key_samples": len(lags),
-            "first_key_p95_ms": round(p95, 3),
-            "first_key_p50_ms": round(statistics.median(lags), 3) if lags else 0.0,
-            "first_key_max_ms": round(max(lags), 3) if lags else 0.0,
+            "gate_samples": len(cold_values) + len(hot_values),
+            "cold_samples": len(cold_values),
+            "hot_samples": len(hot_values),
+            "cold_p95_ms": round(cold_p95, 3),
+            "hot_p95_ms": round(hot_p95, 3),
+            # 兼容旧摘要读取；新门禁应看 cold_p95_ms + hot_p95_ms。
+            "first_p95_ms": round(cold_p95, 3),
+            "first_key_p95_ms": round(cold_p95, 3),
+            "first_key_p50_ms": round(statistics.median(cold_values), 3) if cold_values else 0.0,
+            "first_key_max_ms": round(max(cold_values), 3) if cold_values else 0.0,
+            "latency_passed": sum(1 for r in latency_cases if r["latency_pass"]),
+            "latency_total": len(latency_cases),
+            "latency_failures": latency_failures,
+            "gate_error": "" if cold_values else "未捕获 gate 样本（探针未注入或 addon 未加载）",
         }
         (args.out / "summary.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"===== 真实输入：{summary['passed']}/{summary['total']} 通过；"
-              f"首字 P95 {summary['first_key_p95_ms']}ms（{summary['first_key_samples']} 样本）=====")
+              f"延迟 {summary['latency_passed']}/{summary['latency_total']} 通过；"
+              f"冷 P95 {summary['cold_p95_ms']}ms（{summary['cold_samples']} 样本），"
+              f"热 P95 {summary['hot_p95_ms']}ms（{summary['hot_samples']} 样本）=====")
+        if not cold_values:
+            print(summary["gate_error"], file=sys.stderr)
+            return 3
         return 0 if summary["passed"] == summary["total"] else 1
     finally:
         for p in (app, fcitx, xvfb):
