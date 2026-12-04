@@ -309,6 +309,7 @@ DEFAULT_THRESHOLDS_PATH = Path("bench/baseline/thresholds.json")
 DEFAULT_THRESHOLD_PCT = 10.0
 BASELINE_DIR = ROOT / "bench" / "baseline"
 DEFAULT_BASELINE_STEM = "0.9.260-amd-epyc"
+MIN_RECALC_REASON_CHARS = 8
 
 
 def _threshold_pct(value, label: str) -> float:
@@ -656,13 +657,14 @@ def print_baseline_report(path: Path, data: dict, reason: str,
 
 
 def p95_gates_for_stats(stats: dict, official: tuple[Path, dict] | None,
-                        thresholds: dict) -> dict:
+                        thresholds: dict, *, apply_cap: bool = True) -> dict:
     """生成 P95 抗噪门，并用正式档 gate / 阈值设防漂移上限。
 
     原式：max(本次实测 P95, 正式档同名 P95) × 1.10。
     上限：正式档有 p95_gate 时取 gate × 1.05；没有 gate 时按
     thresholds.json 的 p95_pct 取正式档 P95 × (1 + pct%)。
     最终 gate 取原式与上限的较小值，避免每轮更新把门越抬越松。
+    apply_cap=False 仅供显式 --recalibrate-host 使用，仍写 cap 审计说明。
     """
     gates: dict[str, dict] = {}
     for key in GATE_METRICS:
@@ -694,7 +696,10 @@ def p95_gates_for_stats(stats: dict, official: tuple[Path, dict] | None,
                 f"{pct:g}%：正式档 P95 {official_p95:.3f} × (1+{pct:g}%)"
             )
 
-        if cap is None:
+        if not apply_cap:
+            gate = round(raw_gate_value, 3)
+            cap_note = "宿主重校准（--recalibrate-host）：显式跳过 1.05 上限"
+        elif cap is None:
             gate = round(raw_gate_value, 3)
             cap_note = "未设上限（未找到正式档）"
         else:
@@ -711,7 +716,7 @@ def p95_gates_for_stats(stats: dict, official: tuple[Path, dict] | None,
         else:
             source = (f"max(本次实测 P95 {actual:.3f}, 正式档 {official_name} "
                       f"P95 {official_p95:.3f}) × 1.10 = {raw_gate_value:.3f}")
-            if cap is not None and raw_gate_value > cap:
+            if apply_cap and cap is not None and raw_gate_value > cap:
                 source += f"；经上限 {cap:.3f}，取 {gate:.3f}"
         gates[key] = {
             "p95_gate": gate,
@@ -742,18 +747,34 @@ def check_baseline_target(path: Path, host: dict) -> int:
 def write_baseline(path: Path, version: str, host: dict, runs: int,
                    stats: dict, environment: dict, ref: str,
                    thresholds: dict,
-                   official: tuple[Path, dict] | None = None) -> int:
-    """把 B（候选）的 P50/P95 写成可再次门禁的档位；同时补 P95 抗噪门。"""
+                   official: tuple[Path, dict] | None = None,
+                   *, recalibrate: bool = False,
+                   recalc_reason: str | None = None) -> int:
+    """把 B（候选）的 P50/P95 写成可再次门禁的档位；同时补 P95 抗噪门。
+
+    recalibrate=True 仅供 --recalibrate-host 使用：跳过 1.05 gate 上限，
+    并把旧 gate、新 P95、新 gate 与 P50 漂移写入审计字段。
+    """
     rc = check_baseline_target(path, host)
     if rc:
         return rc
+    if recalibrate:
+        reason = (recalc_reason or "").strip()
+        if len(reason) < MIN_RECALC_REASON_CHARS:
+            print(f"--recalibrate-host 必须提供至少 "
+                  f"{MIN_RECALC_REASON_CHARS} 个字符的 reason（退出码 1）",
+                  file=sys.stderr)
+            return 1
+    else:
+        reason = None
     if path.exists():
         backup = path.with_name(path.name + ".bak")
         shutil.copy2(path, backup)
         print(f"已保留旧档: {backup}")
     if official is None:
         official = find_formal_baseline(host)
-    gate_info = p95_gates_for_stats(stats, official, thresholds)
+    gate_info = p95_gates_for_stats(stats, official, thresholds,
+                                    apply_cap=not recalibrate)
     metrics = {
         key: {
             "p50": round(float(stats[key]["stats"]["p50"]), 3),
@@ -764,6 +785,7 @@ def write_baseline(path: Path, version: str, host: dict, runs: int,
         }
         for key in GATE_METRICS
     }
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
     data = {
         "version": version,
         "host": {
@@ -771,20 +793,52 @@ def write_baseline(path: Path, version: str, host: dict, runs: int,
             "nproc": host["nproc"],
         },
         "runs": runs,
-        "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "created_at": now,
         "metrics": metrics,
         "environment": environment,
         "source": {
             "tool": "bench/compare_version.py",
             "ref": ref,
-            "option": "--update-baseline",
+            "option": "--update-baseline" + (" + --recalibrate-host"
+                                              if recalibrate else ""),
         },
     }
+    if recalibrate:
+        official_data = official[1] if official is not None else None
+        prev_p95_gate: dict[str, float | None] = {}
+        new_p95: dict[str, float] = {}
+        new_p95_gate: dict[str, float] = {}
+        host_drift_pct: dict[str, float | None] = {}
+        for key in GATE_METRICS:
+            old_metric = (official_data["metrics"].get(key, {})
+                          if official_data is not None else {})
+            old_gate = old_metric.get("p95_gate")
+            prev_p95_gate[key] = (round(float(old_gate), 3)
+                                  if old_gate is not None else None)
+            new_p95[key] = round(float(stats[key]["stats"]["p95"]), 3)
+            new_p95_gate[key] = round(float(gate_info[key]["p95_gate"]), 3)
+            old_p50 = old_metric.get("p50")
+            new_p50 = float(stats[key]["stats"]["p50"])
+            if old_p50 is None or float(old_p50) == 0:
+                host_drift_pct[key] = None
+            else:
+                host_drift_pct[key] = round(
+                    (new_p50 / float(old_p50) - 1.0) * 100.0, 2)
+        data.update({
+            "recalc_at": now,
+            "recalc_reason": reason,
+            "prev_p95_gate": prev_p95_gate,
+            "new_p95": new_p95,
+            "new_p95_gate": new_p95_gate,
+            "host_drift_pct": host_drift_pct,
+        })
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")
     os.replace(tmp, path)
     print(f"已写入基线: {path}（host={format_host(host)}；runs={runs}）")
+    if recalibrate:
+        print(f"  宿主重校准: reason={reason!r}；已写 recalc_at/审计字段")
     return 0
 
 
@@ -974,6 +1028,11 @@ def main() -> int:
                          "找不到档位退出 4 并列出可用档位")
     ap.add_argument("--allow-host-mismatch", action="store_true",
                     help="允许 host 不匹配继续跑；打印警告，结果标 NOT_COMPARABLE_HOST")
+    ap.add_argument("--recalibrate-host", action="store_true",
+                    help="显式宿主重校准：与 --update-baseline、--reason 同用；"
+                         "跳过 P95 gate 的 1.05 上限，并在档位写审计字段")
+    ap.add_argument("--reason", metavar="<text>", default=None,
+                    help="宿主重校准原因，至少 8 个字符；必须与 --recalibrate-host 同用")
     ap.add_argument("--update-baseline", action="store_true",
                     help="跑完后把 B 侧 P50/P95 写入 bench/baseline/<version>-<hostslug>.json，"
                          "并按正式档 P95 生成 p95_gate/p95_gate_src/p95_gate_cap；"
@@ -984,6 +1043,25 @@ def main() -> int:
                          "缺失则用内置 10%%")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
+
+    recalc_reason = None
+    if args.recalibrate_host or args.reason is not None:
+        if not args.recalibrate_host:
+            print("--reason 必须与 --recalibrate-host 同用（退出码 1）", file=sys.stderr)
+            return 1
+        if args.reason is None:
+            print("--recalibrate-host 必须同时提供 --reason（退出码 1）",
+                  file=sys.stderr)
+            return 1
+        recalc_reason = args.reason.strip()
+        if len(recalc_reason) < MIN_RECALC_REASON_CHARS:
+            print(f"--reason 至少 {MIN_RECALC_REASON_CHARS} 个字符（退出码 1）",
+                  file=sys.stderr)
+            return 1
+        if not args.update_baseline:
+            print("--recalibrate-host 必须与 --update-baseline 同用（退出码 1）",
+                  file=sys.stderr)
+            return 1
 
     if args.print_baseline:
         if args.baseline is not None:
@@ -1233,7 +1311,9 @@ def main() -> int:
             update_env = {**current_env, "addon": addon}
             rc = write_baseline(update_target, update_version, host_now, runs,
                                 b_stats, update_env, args.ref_b, thresholds,
-                                update_official)
+                                update_official,
+                                recalibrate=args.recalibrate_host,
+                                recalc_reason=recalc_reason)
             if rc:
                 return rc
             update_result = {
