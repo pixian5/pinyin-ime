@@ -120,11 +120,11 @@ check "升级矩阵脚本存在" test -x scripts/test_upgrade_matrix.sh
 check "升级矩阵断言数据指纹" grep -q 'data_md5' scripts/test_upgrade_matrix.sh
 check "升级矩阵有退出清理（回到当前版）" grep -q 'trap cleanup EXIT' scripts/test_upgrade_matrix.sh
 check "发布门禁接入运行时/升级矩阵" grep -q 'test_runtime_fcitx5.sh' scripts/release_check.sh
-# v0.9.252：性能门 + 负例必须非 0
+# v0.9.254：性能门双阈值 + 负例必须非 0
 check "性能门脚本存在" test -x scripts/perf_gate.py
 check "性能门 CI 入口存在" test -x scripts/perf_gate_check.sh
 check "性能门负例脚本存在" test -x scripts/test_perf_gate_negatives.sh
-check "性能门负例 4/4" bash scripts/test_perf_gate_negatives.sh
+check "性能门负例 5/5" bash scripts/test_perf_gate_negatives.sh
 check "发布门禁接入性能门" grep -q 'perf_gate_check.sh' scripts/release_check.sh
 # runtime 的 install.sh/uninstall.sh 在 headless 里无 DISPLAY 时调 fcitx5 -r 会挂住（v0.9.194 实测）
 check "runtime install/uninstall 的 fcitx5 -r 都有显示环境守卫" bash -c '[ "$(grep -c "WAYLAND_DISPLAY" scripts/build_packages.sh)" -ge 2 ]'

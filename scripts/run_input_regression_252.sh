@@ -1,11 +1,18 @@
 #!/bin/bash
-# 20 条真实输入回归的统一入口。
+# v0.9.254 20 条真实输入回归统一入口。
 # 翻页会改变 fcitx 输入上下文里的候选页号，因此 3 条翻页用例各自独立进程执行，
-# 其余 17 条同一进程执行，最后合并 summary 并统一计算首字 P95。
+# 其余 17 条同一进程执行，最后合并 summary 并统一计算冷/热 P95。
+# 计时走外部 LD_PRELOAD 探针，运行前置 PINYIN_PROFILE=0，不生成 input_lag.tsv。
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-OUT="${1:-/tmp/input252-all}"
+OUT="${1:-/tmp/input254-all}"
+PROBE="${PINYIN_GATE_PROBE:-$ROOT/scripts/build/liblatency_probe.so}"
+if [ ! -x "$PROBE" ]; then
+    bash "$ROOT/scripts/build_latency_probe.sh" "$PROBE"
+fi
+export PINYIN_GATE_PROBE="$PROBE"
+export PINYIN_PROFILE=0
 MAIN_CASES="L01,L02,L03,L04,L05,L06,M01,M02,M03,M04,E01,E02,E03,X01,X02,L07,M05"
 rm -rf "$OUT"; mkdir -p "$OUT"
 run_one() {
@@ -19,46 +26,70 @@ run_one() {
 }
 run_one main "$MAIN_CASES" || true
 for c in P01 P02 P03; do run_one "$c" "$c" || true; done
+
+if find "$OUT" -name input_lag.tsv -print -quit | grep -q .; then
+    echo "!! 仍生成了 input_lag.tsv，说明 PINYIN_PROFILE=0 未生效" >&2
+    exit 4
+fi
+
 python3 - "$OUT" <<'PY'
-import json, sys
+import json
+import statistics
+import sys
 from pathlib import Path
+
 out = Path(sys.argv[1])
 cases = []
-lags = []
 for d in [out / "main", out / "P01", out / "P02", out / "P03"]:
-    s = json.loads((d / "summary.json").read_text())
+    s = json.loads((d / "summary.json").read_text(encoding="utf-8"))
     cases.extend(s["cases"])
-    lag = d / "input_lag.tsv"
-    if lag.exists():
-        for line in lag.read_text(errors="ignore").splitlines():
-            p = line.split("\t")
-            if len(p) >= 2 and p[0] == "key_to_cand":
-                try:
-                    v = float(p[1])
-                except ValueError:
-                    continue
-                if v > 0:
-                    lags.append(v)
-lags.sort()
-p95 = lags[min(len(lags) - 1, int(round(0.95 * (len(lags) - 1))))] if lags else 0.0
+
+def p95(values):
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1,
+                       int(round(0.95 * (len(ordered) - 1))))]
+
+cold = [c["cold_first_ms"] for c in cases if c.get("cold_first_ms") is not None]
+hot = [v for c in cases for v in c.get("gate_values_ms", [])[1:]]
+latency_cases = [c for c in cases if c.get("latency_pass") is not None]
+latency_failures = [
+    {"cid": c["cid"], "cold_first_ms": c.get("cold_first_ms"),
+     "hot_p95_ms": c.get("hot_p95_ms")}
+    for c in latency_cases if not c.get("latency_pass")
+]
 summary = {
-    "version": "0.9.252",
+    "version": "0.9.254",
     "toolkit": "gtk3",
     "cases": cases,
     "passed": sum(1 for c in cases if c["pass"]),
     "total": len(cases),
     "candidate_window_passed": sum(1 for c in cases if c["candidate_window_visible"]),
-    "first_key_samples": len(lags),
-    "first_key_p50_ms": round(sorted(lags)[len(lags)//2], 3) if lags else 0.0,
-    "first_key_p95_ms": round(p95, 3),
-    "first_key_max_ms": round(max(lags), 3) if lags else 0.0,
+    "gate_samples": len(cold) + len(hot),
+    "cold_samples": len(cold),
+    "hot_samples": len(hot),
+    "cold_p95_ms": round(p95(cold), 3),
+    "hot_p95_ms": round(p95(hot), 3),
+    "first_p95_ms": round(p95(cold), 3),
+    "first_key_p95_ms": round(p95(cold), 3),
+    "first_key_p50_ms": round(statistics.median(cold), 3) if cold else 0.0,
+    "first_key_max_ms": round(max(cold), 3) if cold else 0.0,
+    "latency_passed": sum(1 for c in latency_cases if c.get("latency_pass")),
+    "latency_total": len(latency_cases),
+    "latency_failures": latency_failures,
+    "gate_error": "" if cold else "未捕获 gate 样本（探针未注入或 addon 未加载）",
     "paging_isolated": True,
 }
-(out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-print(f"===== 汇总：{summary['passed']}/{summary['total']} 通过；"
-      f"首字 P95 {summary['first_key_p95_ms']}ms（{summary['first_key_samples']} 样本）；"
-      f"P50 {summary['first_key_p50_ms']}ms =====")
+(out / "summary.json").write_text(
+    json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print(f"===== 汇总：功能 {summary['passed']}/{summary['total']}；"
+      f"延迟 {summary['latency_passed']}/{summary['latency_total']}；"
+      f"冷 P95 {summary['cold_p95_ms']}ms（{summary['cold_samples']} 样本），"
+      f"热 P95 {summary['hot_p95_ms']}ms（{summary['hot_samples']} 样本）=====")
 for c in cases:
-    print(("PASS" if c["pass"] else "FAIL"), c["cid"], c["category"], repr(c["actual"]))
-raise SystemExit(0 if summary["passed"] == summary["total"] else 1)
+    print(("PASS" if c["pass"] else "FAIL"), c["cid"], c["category"],
+          "cold=", c.get("cold_first_ms"), "hot=", c.get("hot_p95_ms"),
+          "latency=", c.get("latency_pass"))
+raise SystemExit(0 if summary["passed"] == summary["total"] and summary["gate_error"] == "" else 1)
 PY

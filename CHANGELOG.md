@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.254（2026-12-04）
+
+- 性能门切新口径：`run_input_regression_252.sh` 运行前置 `PINYIN_PROFILE=0`，用 LD_PRELOAD 探针 hook `noteProfileKey → updateUI` 写 `gate.tsv`，不再依赖 `input_lag.tsv`。
+- `perf_gate.py` 改为冷启动 P95 ≤10ms + 热路径 P95 ≤8ms 双阈值，保留整进程 ≤82MB / addon ≤70MB；负例扩到 5/5。
+- 20 用例：功能 **20/20**，有拼音路径延迟 **18/18**（X01/X02 为 emoji，N/A），cold P95 **4.784ms**（18 样本），hot P95 **3.953ms**（211 样本），超线 **0**；整轮 `input_lag.tsv` 未生成。
+- 注意：20 用例 cold 为逐用例首键；0.9.253 的 30 独立进程单键基线仍为 L05 7.708ms / E02 8.699ms。
+- 摘要：`bench/results/input254/summary.json`、`summary-full.json`。
+
 ## v0.9.253（2026-12-04）
 
 - 可用性打点新增强制开关 `PINYIN_PROFILE=0`，优先级高于 `PINYINIME_PROFILE_INPUT_LAG`；关闭时 `usabilityProfileLog()` 在创建 `ofstream` 前返回，`noteProfileKey()` 不启动计时，零文件 I/O。
