@@ -22,6 +22,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -1928,20 +1929,28 @@ PinyinIMEEngine::PinyinIMEEngine(Instance *instance)
     // 预打失败不影响功能：ensureDataLoaded() 返回 false 时照常注册，
     // 首次按键仍走原来的懒加载路径。
     if (ensureDataLoaded()) {
-        const auto warmStart = std::chrono::steady_clock::now();
-        {
-            libime::PinyinContext warmContext(ime_.get());
-            if (config().enableShuangpin.value()) {
-                warmContext.setUseShuangpin(true);
+        // v0.9.256：预热是纯优化，任何异常都只能降级，不能阻止 addon 注册。
+        try {
+            const auto warmStart = std::chrono::steady_clock::now();
+            {
+                libime::PinyinContext warmContext(ime_.get());
+                if (config().enableShuangpin.value()) {
+                    warmContext.setUseShuangpin(true);
+                }
+                warmContext.type("z");
+                warmContext.clear();
             }
-            warmContext.type("z");
-            warmContext.clear();
+            const double warmMs = std::chrono::duration<double, std::milli>(
+                                      std::chrono::steady_clock::now() - warmStart)
+                                      .count();
+            FCITX_INFO() << "pinyinime: startup warmup type(z) " << warmMs
+                         << "ms";
+        } catch (const std::exception &e) {
+            FCITX_WARN() << "pinyinime: startup warmup failed, continue: "
+                         << e.what();
+        } catch (...) {
+            FCITX_WARN() << "pinyinime: startup warmup failed, continue: unknown";
         }
-        const double warmMs = std::chrono::duration<double, std::milli>(
-                                  std::chrono::steady_clock::now() - warmStart)
-                                  .count();
-        FCITX_INFO() << "pinyinime: startup warmup type(z) " << warmMs
-                     << "ms";
     }
 
     // FactoryFor 不会自动注册，必须显式注册到 InputContextManager，否则
@@ -1970,33 +1979,69 @@ bool PinyinIMEEngine::ensureDataLoaded() {
         return true;
     }
     const std::string dataDir = config().dataDir.value();
-    const std::string lmPath = findData(
-        {dataDir + "/libime/zh_CN.lm", dataDir + "/zh_CN.lm",
-         "/usr/lib/libime/zh_CN.lm", "/usr/lib64/libime/zh_CN.lm",
-         "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm",
-         "/usr/lib/aarch64-linux-gnu/libime/zh_CN.lm",
-         "/usr/share/libime/zh_CN.lm", "/usr/share/libime/sc.lm"},
-        "language model (zh_CN.lm)");
-    const std::string dictPath = findData(
-        {dataDir + "/sc.dict", dataDir + "/libime/sc.dict",
-         "/usr/share/libime/sc.dict", "/usr/lib/libime/sc.dict",
-         "/usr/lib64/libime/sc.dict",
-         "/usr/lib/x86_64-linux-gnu/libime/sc.dict",
-         "/usr/lib/aarch64-linux-gnu/libime/sc.dict"},
-        "system dict (sc.dict)");
-    if (lmPath.empty() || dictPath.empty()) {
+    const std::vector<std::string> lmCandidates = {
+        dataDir + "/libime/zh_CN.lm", dataDir + "/zh_CN.lm",
+        "/usr/lib/libime/zh_CN.lm", "/usr/lib64/libime/zh_CN.lm",
+        "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm",
+        "/usr/lib/aarch64-linux-gnu/libime/zh_CN.lm",
+        "/usr/share/libime/zh_CN.lm", "/usr/share/libime/sc.lm"};
+    const std::vector<std::string> dictCandidates = {
+        dataDir + "/sc.dict", dataDir + "/libime/sc.dict",
+        "/usr/share/libime/sc.dict", "/usr/lib/libime/sc.dict",
+        "/usr/lib64/libime/sc.dict",
+        "/usr/lib/x86_64-linux-gnu/libime/sc.dict",
+        "/usr/lib/aarch64-linux-gnu/libime/sc.dict"};
+    // 先看有没有候选文件；真正的可读性/格式校验在 tryLoad 里做。
+    const std::string firstLm = findData(lmCandidates, "language model (zh_CN.lm)");
+    const std::string firstDict = findData(dictCandidates, "system dict (sc.dict)");
+    if (firstLm.empty() || firstDict.empty()) {
         FCITX_WARN() << "pinyinime: data not found, pinyin engine disabled. "
                         "安装 libime 数据包，或在 conf 里设置 DataDir。";
         return false;
     }
 
-    lmPath_ = lmPath;
-    dictPath_ = dictPath;
-    ime_ = std::make_unique<libime::PinyinIME>(
-        std::make_unique<libime::PinyinDictionary>(),
-        std::make_unique<libime::UserLanguageModel>(lmPath.c_str()));
-    ime_->dict()->load(libime::PinyinDictionary::SystemDict, dictPath.c_str(),
-                       libime::PinyinDictFormat::Binary);
+    // v0.9.256：坏路径不能让 addon 创建失败。按 LM × dict 候选依次尝试；
+    // 任一组合能构造并加载成功就采用，首个坏文件只记 warning 后跳过。
+    auto tryLoad = [&](const std::string &lm, const std::string &dict) {
+        try {
+            auto candidate = std::make_unique<libime::PinyinIME>(
+                std::make_unique<libime::PinyinDictionary>(),
+                std::make_unique<libime::UserLanguageModel>(lm.c_str()));
+            candidate->dict()->load(libime::PinyinDictionary::SystemDict,
+                                    dict.c_str(),
+                                    libime::PinyinDictFormat::Binary);
+            ime_ = std::move(candidate);
+            lmPath_ = lm;
+            dictPath_ = dict;
+            return true;
+        } catch (const std::exception &e) {
+            FCITX_WARN() << "pinyinime: data load failed lm=" << lm
+                         << " dict=" << dict << " error=" << e.what();
+        } catch (...) {
+            FCITX_WARN() << "pinyinime: data load failed lm=" << lm
+                         << " dict=" << dict << " error=unknown";
+        }
+        ime_.reset();
+        return false;
+    };
+
+    bool loaded = false;
+    for (const auto &lm : lmCandidates) {
+        if (!fileExists(lm)) continue;
+        for (const auto &dict : dictCandidates) {
+            if (!fileExists(dict)) continue;
+            if (tryLoad(lm, dict)) {
+                loaded = true;
+                break;
+            }
+        }
+        if (loaded) break;
+    }
+    if (!loaded) {
+        FCITX_WARN() << "pinyinime: no usable lm/dict pair, pinyin engine disabled";
+        return false;
+    }
+
     ime_->setNBest(
         static_cast<size_t>(std::max(1, config().nbest.value())));
     // v0.9.90: 音节分隔显示 — Pinyin 模式在音节间加空格，用户能看到引擎如何切分
@@ -2011,34 +2056,43 @@ bool PinyinIMEEngine::ensureDataLoaded() {
         ime_->setShuangpinProfile(std::make_shared<libime::ShuangpinProfile>(sp));
     }
 
-    // 用户词库 / 自学习历史持久化
+    // 用户词库 / 自学习历史持久化。用户数据坏了只丢用户词/历史，
+    // 不能把已经加载好的系统词典/LM 一起拖死。
     const std::string userDir = expandHome(config().userDataDir.value());
     std::error_code ec;
     std::filesystem::create_directories(userDir, ec);
     userHistPath_ = userDir + "/user.history";
     userDictPath_ = userDir + "/user.dict";
-    if (fileExists(userHistPath_)) {
-        std::ifstream fin(userHistPath_);
-        if (fin) {
-            ime_->model()->load(fin);
+    try {
+        if (fileExists(userHistPath_)) {
+            std::ifstream fin(userHistPath_);
+            if (fin) {
+                ime_->model()->load(fin);
+            }
         }
-    }
-    const auto userDictStart = std::chrono::steady_clock::now();
-    if (fileExists(userDictPath_)) {
-        ime_->dict()->load(libime::PinyinDictionary::UserDict,
-                           userDictPath_.c_str(),
-                           libime::PinyinDictFormat::Binary);
-    }
-    {
-        const double userMs = std::chrono::duration<double, std::milli>(
-                                  std::chrono::steady_clock::now() -
-                                  userDictStart)
-                                  .count();
-        std::error_code sizeEc;
-        const auto userBytes = std::filesystem::file_size(userDictPath_, sizeEc);
-        usabilityProfileLog("userdict_load", userMs,
-                            sizeEc ? 0 : static_cast<size_t>(userBytes),
-                            fileExists(userDictPath_) ? 1 : 0);
+        const auto userDictStart = std::chrono::steady_clock::now();
+        if (fileExists(userDictPath_)) {
+            ime_->dict()->load(libime::PinyinDictionary::UserDict,
+                               userDictPath_.c_str(),
+                               libime::PinyinDictFormat::Binary);
+        }
+        {
+            const double userMs = std::chrono::duration<double, std::milli>(
+                                      std::chrono::steady_clock::now() -
+                                      userDictStart)
+                                      .count();
+            std::error_code sizeEc;
+            const auto userBytes =
+                std::filesystem::file_size(userDictPath_, sizeEc);
+            usabilityProfileLog("userdict_load", userMs,
+                                sizeEc ? 0 : static_cast<size_t>(userBytes),
+                                fileExists(userDictPath_) ? 1 : 0);
+        }
+    } catch (const std::exception &e) {
+        FCITX_WARN() << "pinyinime: user data load failed, continue: "
+                     << e.what();
+    } catch (...) {
+        FCITX_WARN() << "pinyinime: user data load failed, continue: unknown";
     }
     const std::string extraTextPath = expandHome(config().extraDictText.value());
     if (!extraTextPath.empty()) startExtraTextLoad(extraTextPath);
@@ -2049,7 +2103,7 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     } else {
         FCITX_WARN() << "pinyinime: char_trigram.bin not found, rerank disabled";
     }
-    FCITX_INFO() << "pinyinime: loaded lm=" << lmPath << " dict=" << dictPath;
+    FCITX_INFO() << "pinyinime: loaded lm=" << lmPath_ << " dict=" << dictPath_;
     return true;
 }
 

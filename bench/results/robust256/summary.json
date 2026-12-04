@@ -1,0 +1,246 @@
+{
+  "version": "0.9.256",
+  "base_commit": "449f392",
+  "samples_per_scenario": 5,
+  "path": "real fcitx5 5.1.7 + GTK3 Entry + Xvfb; 5 independent processes per scenario; z then space; candidate dump",
+  "scenarios": {
+    "missing": {
+      "label": "词典目录不存在",
+      "runs": 5,
+      "ok": 5,
+      "candidate_counts": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "startup_ms": {
+        "n": 5,
+        "p50": 434.313,
+        "p95": 446.075,
+        "min": 431.191,
+        "max": 446.075
+      },
+      "first_key_gate_ms": {
+        "n": 5,
+        "p50": 5.666,
+        "p95": 6.759,
+        "min": 5.263,
+        "max": 6.759
+      },
+      "warmup_ms": {
+        "n": 5,
+        "p50": 7.675,
+        "p95": 7.893,
+        "min": 7.416,
+        "max": 7.893
+      },
+      "per_run": [
+        {
+          "i": 1,
+          "ok": true,
+          "startup_ms": 443.573,
+          "gate_ms": 5.79709,
+          "warmup_ms": 7.416,
+          "candidates": 20
+        },
+        {
+          "i": 2,
+          "ok": true,
+          "startup_ms": 433.861,
+          "gate_ms": 5.328351,
+          "warmup_ms": 7.893,
+          "candidates": 20
+        },
+        {
+          "i": 3,
+          "ok": true,
+          "startup_ms": 434.313,
+          "gate_ms": 6.758839,
+          "warmup_ms": 7.442,
+          "candidates": 20
+        },
+        {
+          "i": 4,
+          "ok": true,
+          "startup_ms": 431.191,
+          "gate_ms": 5.666022,
+          "warmup_ms": 7.816,
+          "candidates": 20
+        },
+        {
+          "i": 5,
+          "ok": true,
+          "startup_ms": 446.075,
+          "gate_ms": 5.26253,
+          "warmup_ms": 7.675,
+          "candidates": 20
+        }
+      ]
+    },
+    "perm": {
+      "label": "词典文件权限拒绝（nobody 运行，sc.dict 0600 root）",
+      "runs": 5,
+      "ok": 5,
+      "candidate_counts": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "startup_ms": {
+        "n": 5,
+        "p50": 449.81,
+        "p95": 495.836,
+        "min": 429.347,
+        "max": 495.836
+      },
+      "first_key_gate_ms": {
+        "n": 5,
+        "p50": 5.586,
+        "p95": 6.934,
+        "min": 5.115,
+        "max": 6.934
+      },
+      "warmup_ms": {
+        "n": 5,
+        "p50": 7.827,
+        "p95": 8.42,
+        "min": 7.605,
+        "max": 8.42
+      },
+      "per_run": [
+        {
+          "i": 1,
+          "ok": true,
+          "startup_ms": 429.347,
+          "gate_ms": 6.657111,
+          "warmup_ms": 7.731,
+          "candidates": 20
+        },
+        {
+          "i": 2,
+          "ok": true,
+          "startup_ms": 444.131,
+          "gate_ms": 6.93392,
+          "warmup_ms": 8.049,
+          "candidates": 20
+        },
+        {
+          "i": 3,
+          "ok": true,
+          "startup_ms": 449.81,
+          "gate_ms": 5.271139,
+          "warmup_ms": 7.605,
+          "candidates": 20
+        },
+        {
+          "i": 4,
+          "ok": true,
+          "startup_ms": 485.415,
+          "gate_ms": 5.115417000000001,
+          "warmup_ms": 8.42,
+          "candidates": 20
+        },
+        {
+          "i": 5,
+          "ok": true,
+          "startup_ms": 495.836,
+          "gate_ms": 5.585928,
+          "warmup_ms": 7.827,
+          "candidates": 20
+        }
+      ]
+    },
+    "corrupt": {
+      "label": "zh_CN.lm 损坏（64KB 随机字节）",
+      "runs": 5,
+      "ok": 5,
+      "candidate_counts": [
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "startup_ms": {
+        "n": 5,
+        "p50": 452.613,
+        "p95": 627.952,
+        "min": 408.087,
+        "max": 627.952
+      },
+      "first_key_gate_ms": {
+        "n": 5,
+        "p50": 5.85,
+        "p95": 6.732,
+        "min": 4.653,
+        "max": 6.732
+      },
+      "warmup_ms": {
+        "n": 5,
+        "p50": 8.047,
+        "p95": 8.621,
+        "min": 7.476,
+        "max": 8.621
+      },
+      "per_run": [
+        {
+          "i": 1,
+          "ok": true,
+          "startup_ms": 627.952,
+          "gate_ms": 5.992536,
+          "warmup_ms": 8.004,
+          "candidates": 20
+        },
+        {
+          "i": 2,
+          "ok": true,
+          "startup_ms": 452.613,
+          "gate_ms": 6.7319700000000005,
+          "warmup_ms": 7.476,
+          "candidates": 20
+        },
+        {
+          "i": 3,
+          "ok": true,
+          "startup_ms": 457.359,
+          "gate_ms": 5.0539819999999995,
+          "warmup_ms": 8.047,
+          "candidates": 20
+        },
+        {
+          "i": 4,
+          "ok": true,
+          "startup_ms": 421.955,
+          "gate_ms": 5.849968,
+          "warmup_ms": 8.203,
+          "candidates": 20
+        },
+        {
+          "i": 5,
+          "ok": true,
+          "startup_ms": 408.087,
+          "gate_ms": 4.652525,
+          "warmup_ms": 8.621,
+          "candidates": 20
+        }
+      ]
+    }
+  },
+  "pre_fix_failure": {
+    "corrupt_lm": "addonloader: Failed to create addon: pinyinime ... FormatLoadException; Loaded addon pinyinime absent",
+    "perm_dict": "addonloader: Failed to create addon: pinyinime io fail: iostream error; Loaded addon pinyinime absent"
+  },
+  "forced_warmup_throw": {
+    "ok": true,
+    "gate_ms": 7.711,
+    "candidates": 20,
+    "log": "pinyinime: startup warmup failed, continue: forced warmup failure; Loaded addon pinyinime",
+    "note": "test build only; product source not changed by this hook"
+  },
+  "product_addon_sha256": "dab1021c9491071b63d936ff4863eada28625f201d98aa0c1667e6934dc2fd69",
+  "conclusion": "0.9.256 对 LM/dict 候选逐个 try/catch，坏文件回退系统数据；预热整体 try/catch。三种坏环境 15/15 启动、首键均 20 候选；不再出现 addon 创建失败。"
+}
