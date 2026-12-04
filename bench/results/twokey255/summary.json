@@ -1,0 +1,63 @@
+{
+  "version": "0.9.255",
+  "source_commit": "9134039",
+  "doc_commit": "b74063f",
+  "samples": 30,
+  "path": "real fcitx5 5.1.7 + GTK3 Entry + Xvfb; 30 independent processes; each process z -> BackSpace -> z -> BackSpace -> z",
+  "why_backspace": "Two consecutive z (zz) changes candidate workload; single control 4.445 -> 7.161ms. Backspace resets to empty preedit so first/second do identical work; all preedit lengths were 0.",
+  "p95_method": "nearest-rank on sorted samples, index round(0.95*(n-1))",
+  "test_addon_sha256": "88e3346a6709530757be82ec5b50b9f9f0f07f4628819af9c297ef4c7e2203be",
+  "product_addon_sha256": "3aed115cbce36a82dde0f9e2c4ab5664ee63415e80b25e12a717a260a50968aa",
+  "keys": {
+    "first": {
+      "n": 30,
+      "p50": 3.89,
+      "p95": 4.404,
+      "mean": 3.966,
+      "min": 3.527,
+      "max": 4.57
+    },
+    "second": {
+      "n": 30,
+      "p50": 3.833,
+      "p95": 5.069,
+      "mean": 3.881,
+      "min": 3.056,
+      "max": 5.859
+    },
+    "third_sanity": {
+      "n": 30,
+      "p50": 3.678,
+      "p95": 4.302,
+      "mean": 3.711,
+      "min": 3.149,
+      "max": 4.969
+    }
+  },
+  "diff_first_minus_second": {
+    "group_p50": 0.058,
+    "group_p95": -0.664,
+    "paired_p50": 0.182,
+    "paired_p95": 0.837,
+    "paired_mean": 0.085,
+    "paired_mean_ci95": [
+      -0.111,
+      0.258
+    ],
+    "first_slower_count": 19,
+    "abs_diff_gt_0_5_count": 7
+  },
+  "diff_first_minus_third": {
+    "paired_p50": 0.206,
+    "first_slower_count": 24
+  },
+  "outliers": {
+    "second_key_high": [
+      5.069,
+      5.859
+    ],
+    "first_key_max": 4.57,
+    "second_key_max": 5.859
+  },
+  "conclusion": "第2键没有 >0.5ms 的系统性更低：组P50差 +0.058ms，配对中位差 +0.182ms，均值CI含0；组P95第2键反而高0.664ms，由两个离群样本拉高。全局词典/LM已被预热覆盖；整段退格会清空每-context PinyinMatchState，第1/第2键都重新建立，故不存在“第2键复用匹配缓存”的台阶。"
+}
