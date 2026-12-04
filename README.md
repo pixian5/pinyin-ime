@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.268`（2026-12-05）
+当前源码版本：`0.9.269`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **选档边界离线自检：`bench/test_select_baseline.py` 四例锁死 `select_default_baseline()`**：纯标准库临时目录夹具，不跑 benchmark、不联网；覆盖单档命中、同宿主多档取最高版本/同版本最新 `created_at`、排除 `role=host-drift-observe`、无同宿主回退 `0.9.260-amd-epyc` 且 stderr 打印原因。每例打印 `PASS/FAIL <用例名> <选中档文件名>`，断言实际返回路径；全过 exit 0，任一失败 exit 1。版本升至 `0.9.269`，未改选档逻辑与基线 JSON。
 
 - **当前宿主正式档与默认自动选择：Intel 8457C 30 次自采，默认按 hostslug 选档**：当前 host `Intel Xeon Platinum 8457C / 2 核`、hostslug `intel-8457c`；`HEAD HEAD 30` 写入 `bench/baseline/0.9.266-intel-8457c.json`，ctx `P50/P95/gate 5.322/6.966/7.663`、first `488.942/555.705/611.276`、loaded `8.250/9.336/10.270`，三组均走正常 1.05 上限路径。默认档不再固定读 `0.9.260-amd-epyc`：`select_default_baseline()` 按 host 完全匹配、排除带 `role` 的观察档、版本最高、created_at 最新选择；当前选中新档，AMD 宿主选中 `0.9.260-amd-epyc`，无同宿主档则回退 AMD 并在 stderr 打印原因。自检：当前 `--print-baseline` exit 0 选中 `0.9.266-intel-8457c`；模拟 `intel-9999x` 回退 AMD exit 2；默认门禁 `HEAD HEAD 20` OK exit 0。`thresholds.json`、addon、产品源码未改；版本升至 `0.9.268`（仅文档）。详见 **[当前宿主正式档](docs/20261205-0544-当前宿主正式档-豆包.md)**、**[宿主迁移与双宿主基线](docs/20261205-0555-宿主迁移与双宿主基线-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261205-0544-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261205-0544-下一步待实现-豆包.md)**。
 
