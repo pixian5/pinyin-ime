@@ -53,3 +53,11 @@
 - **测试探针只放宏内**：`PINYINIME_ENABLE_TEST_HOOKS` 默认不定义，friend/atomic 探针不进入产品 `.so`；`resetState()` 拆分保持产品 `reset()` 的 UI 行为。
 - **TSan 通过不等于可以 detach**：本轮验证的是当前 join 协议；任何把 `shadowWorker_` 改成 detach、或让 worker 直接碰 InputPanel 的改动，都要重跑 8 类用例。
 - **CI 里 TSan 放 build-eval**：GitHub 的 `build-eval` 已装 libime/fcitx5 依赖，追加 `scripts/tsan_test.sh` 即可；单独 job 会重复 apt 安装。
+
+## 冷首预热（v0.9.255）
+
+- **冷首贵在 libime 词典/LM 首次触达，不是 refreshUI**：0.9.254 的 30 独立进程冷首 `ctx.type('z')` 为 6.942/7.916ms，稳态 4.243/4.949ms；预热一次后冷首 4.479/5.021ms，基本回到稳态。
+- **预热要放在 addon 构造、`registerProperty()` 之前**：构造临时 `libime::PinyinContext`，`type("z")` 后 `clear()`；不要在 `keyEvent()` 的懒加载 `ensureDataLoaded()` 里做，否则 8–9ms 会直接进入首键。
+- **预热自身是启动成本**：30 进程 P50 8.100ms / P95 9.247ms（max 10.883ms）；不能算进按键延迟门，也不要在 `refreshUI()` 里重复做。
+- **临时 context 不碰用户数据**：不提交、不学习，`type` 后立即 `clear()`；DataDir 缺失时跳过，保留原来的懒加载兜底。
+- **20 用例 cold 不能替代 30 进程冷启动**：20 用例是逐用例首键，17 条同进程；严格冷启动必须 30 个独立进程、每进程一键。

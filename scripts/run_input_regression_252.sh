@@ -1,5 +1,5 @@
 #!/bin/bash
-# v0.9.254 20 条真实输入回归统一入口。
+# v0.9.255 20 条真实输入回归统一入口。
 # 翻页会改变 fcitx 输入上下文里的候选页号，因此 3 条翻页用例各自独立进程执行，
 # 其余 17 条同一进程执行，最后合并 summary 并统一计算冷/热 P95。
 # 计时走外部 LD_PRELOAD 探针，运行前置 PINYIN_PROFILE=0，不生成 input_lag.tsv。
@@ -60,7 +60,7 @@ latency_failures = [
     for c in latency_cases if not c.get("latency_pass")
 ]
 summary = {
-    "version": "0.9.254",
+    "version": "0.9.255",
     "toolkit": "gtk3",
     "cases": cases,
     "passed": sum(1 for c in cases if c["pass"]),

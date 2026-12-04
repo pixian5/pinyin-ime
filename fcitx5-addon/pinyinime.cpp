@@ -1921,6 +1921,29 @@ PinyinIMEEngine::PinyinIMEEngine(Instance *instance)
     // 使 EnableCorrect/DataDir/UserDataDir 等配置独立于 DBus 生效。
     reloadConfig();
 
+    // v0.9.255：启动预热。libime 的词典 trie 与语言模型索引在第一次
+    // type() 时才真正触达，冷首键会比稳态多约 2.7ms。这里在 addon
+    // 初始化阶段构造一个临时 context，打一次 z 再清空，把这次一次性
+    // 成本留在 daemon 启动阶段，绝不进入用户按键热路径。
+    // 预打失败不影响功能：ensureDataLoaded() 返回 false 时照常注册，
+    // 首次按键仍走原来的懒加载路径。
+    if (ensureDataLoaded()) {
+        const auto warmStart = std::chrono::steady_clock::now();
+        {
+            libime::PinyinContext warmContext(ime_.get());
+            if (config().enableShuangpin.value()) {
+                warmContext.setUseShuangpin(true);
+            }
+            warmContext.type("z");
+            warmContext.clear();
+        }
+        const double warmMs = std::chrono::duration<double, std::milli>(
+                                  std::chrono::steady_clock::now() - warmStart)
+                                  .count();
+        FCITX_INFO() << "pinyinime: startup warmup type(z) " << warmMs
+                     << "ms";
+    }
+
     // FactoryFor 不会自动注册，必须显式注册到 InputContextManager，否则
     // slot_ = -1、propertyFor() 越界读垃圾指针。
     // （对照官方 keyboard addon 的 registerProperty("keyboardState", ...)）

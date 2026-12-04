@@ -54,7 +54,7 @@ else
     warn "读不到 bench/baseline.json 的 version"
 fi
 
-echo "=== 性能门（v0.9.254）==="
+echo "=== 性能门（v0.9.255）==="
 PERF_SUMMARY="${PERF_GATE_SUMMARY:-release/$VERSION/perf-summary.json}"
 if [ -s "$PERF_SUMMARY" ]; then
     check "整进程≤82MB / addon≤70MB / 冷P95≤10ms / 热P95≤8ms" bash scripts/perf_gate_check.sh "$PERF_SUMMARY"
