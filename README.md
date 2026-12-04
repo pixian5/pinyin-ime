@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.271`（2026-12-05）
+当前源码版本：`0.9.272`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **下一步待实现：CI TSan 红但属已知栈时按该口径处理**：同 commit/同 `build-eval` job 最多人工重跑 1 次，必须留下 rc=66、`~PinyinIMEEngine`/`libIMECore` 同处栈、8 类用例全部通过、产品代码 diff 为空这几项证据；换栈、换 rc、本地可复现、产品 diff 非空即升级为真问题；禁止无条件 retry / `continue-on-error`。详见 **[TSan 退出 SEGV 处置口径](docs/20261205-0705-TSan退出SEGV处置口径-豆包.md)**。
 
 - **TSan 退出阶段 SEGV 定性为已知偶发，版本升至 `0.9.271`**：CI run `47439708808` 的 `build-eval` 中，选档自检 step success；`Benchmark and baseline gate` 在 holdout 门禁通过、8 类 TSan 用例全过后，退出阶段 SEGV 于 `libime::TrieDictionary::~TrieDictionary` → `fcitx::ConnectableObject::_unregisterSignal`（rc=66）。本地 chroot 0.9.270 连跑 3 次、0.9.269 `f26d82d` 1 次、0.9.235 `2fc597cc` 1 次均 rc=0 且无 SEGV；0.9.269→0.9.270 产品源码 diff 为空。`pinyinime.cpp:1975` 是 `~PinyinIMEEngine()` 隐式成员析构位置，`ime_` 在 `shadowIme_` 之后析构，engine 的 extraText 线程已 join、shadow wake source 已 reset，未发现我们线程/回调在 engine 析构后持有引用。历史 v0.9.230 已记录同栈偶发，判定为 libime/fcitx 退出析构顺序的已知问题，不是本轮引入；不改产品代码、不动门禁、不加自动重试。详见 **[TSan 退出 SEGV 定性](docs/20261205-0655-TSan退出SEGV定性-豆包.md)**。
 
