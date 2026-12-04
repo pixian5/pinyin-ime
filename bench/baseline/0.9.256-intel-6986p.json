@@ -4,6 +4,7 @@
     "model_name": "Intel(R) Xeon(R) 6986P-C",
     "nproc": 2
   },
+  "runs": 30,
   "created_at": "2026-12-04T22:51:00+08:00",
   "source": {
     "ref": "0.9.256",
