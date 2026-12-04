@@ -1,0 +1,107 @@
+{
+  "version": "0.9.255",
+  "source_commit": "9134039",
+  "samples": 30,
+  "path": "real fcitx5 5.1.7 + GTK3 Entry + Xvfb, 30 independent processes, one z key each",
+  "p95_method": "nearest-rank on sorted samples, index round(0.95*(n-1))",
+  "test_addon_sha256": "aa694dc5b90ac01c70f646fc4c77d49b386f6ce8c157d7a0819d6fbc2659cb91",
+  "product_addon_sha256": "3aed115cbce36a82dde0f9e2c4ab5664ee63415e80b25e12a717a260a50968aa",
+  "segments_ms": {
+    "dispatch_note_to_type_before": {
+      "n": 30,
+      "p50": 0.028,
+      "p95": 0.053,
+      "min": 0.021,
+      "max": 0.056
+    },
+    "engine_type_before_to_refresh": {
+      "n": 30,
+      "p50": 4.307,
+      "p95": 5.437,
+      "min": 3.552,
+      "max": 5.541
+    },
+    "engine_ctx_type": {
+      "n": 30,
+      "p50": 4.18,
+      "p95": 5.304,
+      "min": 3.385,
+      "max": 5.409
+    },
+    "engine_after_type_to_refresh": {
+      "n": 30,
+      "p50": 0.133,
+      "p95": 0.186,
+      "min": 0.104,
+      "max": 0.188
+    },
+    "ui_refresh_to_updateUI_return": {
+      "n": 30,
+      "p50": 1.171,
+      "p95": 1.788,
+      "min": 1.029,
+      "max": 2.058
+    },
+    "ui_refresh_prep": {
+      "n": 30,
+      "p50": 0.011,
+      "p95": 0.014,
+      "min": 0.009,
+      "max": 0.018
+    },
+    "ui_updateUI": {
+      "n": 30,
+      "p50": 1.16,
+      "p95": 1.778,
+      "min": 1.019,
+      "max": 2.045
+    },
+    "total_note_to_updateUI_return": {
+      "n": 30,
+      "p50": 5.526,
+      "p95": 6.757,
+      "min": 4.695,
+      "max": 7.327
+    },
+    "external_gate": {
+      "n": 30,
+      "p50": 5.472,
+      "p95": 6.712,
+      "min": 4.652,
+      "max": 7.182
+    }
+  },
+  "share_per_sample_p50_p95_pct": {
+    "dispatch": {
+      "p50": 0.5,
+      "p95": 0.9
+    },
+    "engine": {
+      "p50": 78.3,
+      "p95": 82.3
+    },
+    "ctx_type": {
+      "p50": 75.8,
+      "p95": 80.4
+    },
+    "after_type": {
+      "p50": 2.2,
+      "p95": 3.2
+    },
+    "ui_all": {
+      "p50": 21.1,
+      "p95": 31.1
+    },
+    "refresh_prep": {
+      "p50": 0.2,
+      "p95": 0.3
+    },
+    "updateUI": {
+      "p50": 21.0,
+      "p95": 30.9
+    }
+  },
+  "max_segment": "engine_ctx_type（libime ctx.type，组词/词典查询）",
+  "conclusion": "首键最大成本是 ctx.type 的组词/词典查询；候选枚举 refresh_prep 仅约 0.011ms（0.2%），不是主因；updateUI 次之（P50 1.160ms，约 21%）。",
+  "note": "临时 trace addon 只在 note/typeBefore/typeAfter/refresh/uiStart/updateDone 写时间戳；产品源码未改，测后已恢复产品 addon。"
+}
