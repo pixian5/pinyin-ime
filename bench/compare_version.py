@@ -872,10 +872,10 @@ def main() -> int:
                     host_mismatch=host_mismatch)
                 print_gate(ref, gates[label], baseline_path, thresholds)
             gate_ok = all(g["ok"] for g in gates.values())
-            if not gate_ok:
-                summary = "REGRESSION"
-            elif host_mismatch:
+            if host_mismatch:
                 summary = "NOT_COMPARABLE_HOST"
+            elif not gate_ok:
+                summary = "REGRESSION"
             else:
                 summary = "OK"
             print(f"基线门禁总结: {summary}"
