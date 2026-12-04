@@ -574,26 +574,69 @@ def find_formal_baseline(host: dict) -> tuple[Path, dict] | None:
     return default_pair
 
 
-def p95_gates_for_stats(stats: dict, official: tuple[Path, dict] | None) -> dict:
-    """按 max(本次 P95, 正式档同名 P95) × 1.10 生成 3 位小数的抗噪门。"""
+def p95_gates_for_stats(stats: dict, official: tuple[Path, dict] | None,
+                        thresholds: dict) -> dict:
+    """生成 P95 抗噪门，并用正式档 gate / 阈值设防漂移上限。
+
+    原式：max(本次实测 P95, 正式档同名 P95) × 1.10。
+    上限：正式档有 p95_gate 时取 gate × 1.05；没有 gate 时按
+    thresholds.json 的 p95_pct 取正式档 P95 × (1 + pct%)。
+    最终 gate 取原式与上限的较小值，避免每轮更新把门越抬越松。
+    """
     gates: dict[str, dict] = {}
     for key in GATE_METRICS:
         actual = float(stats[key]["stats"]["p95"])
         official_p95 = None
+        official_gate = None
         official_name = ""
         if official is not None:
             official_path, official_data = official
             official_p95 = float(official_data["metrics"][key]["p95"])
             official_name = display_baseline_path(official_path)
+            raw_gate = official_data["metrics"][key].get("p95_gate")
+            if raw_gate is not None:
+                official_gate = float(raw_gate)
+
         base = max(actual, official_p95) if official_p95 is not None else actual
-        gate = round(base * 1.10, 3)
+        raw_gate_value = base * 1.10
+
+        cap = None
+        cap_source = ""
+        if official_gate is not None:
+            cap = round(official_gate * 1.05, 3)
+            cap_source = f"正式档 p95_gate {official_gate:.3f} × 1.05"
+        elif official_p95 is not None:
+            pct = threshold_for(thresholds, key, "p95")
+            cap = round(official_p95 * (1.0 + pct / 100.0), 3)
+            cap_source = (
+                f"正式档无 p95_gate，按 thresholds.json {key}.p95_pct "
+                f"{pct:g}%：正式档 P95 {official_p95:.3f} × (1+{pct:g}%)"
+            )
+
+        if cap is None:
+            gate = round(raw_gate_value, 3)
+            cap_note = "未设上限（未找到正式档）"
+        else:
+            capped = raw_gate_value > cap
+            gate = round(min(raw_gate_value, cap), 3)
+            cap_note = (
+                f"{cap_source} = {cap:.3f}；"
+                f"{'截住' if capped else '未截住'}原式 {raw_gate_value:.3f}，取 {gate:.3f}"
+            )
+
         if official_p95 is None:
-            source = (f"max(本次实测 P95 {actual:.3f}) × 1.10 = {gate:.3f}；"
-                      "未找到正式档")
+            source = (f"max(本次实测 P95 {actual:.3f}) × 1.10 = "
+                      f"{raw_gate_value:.3f}；未找到正式档")
         else:
             source = (f"max(本次实测 P95 {actual:.3f}, 正式档 {official_name} "
-                      f"P95 {official_p95:.3f}) × 1.10 = {gate:.3f}")
-        gates[key] = {"p95_gate": gate, "p95_gate_src": source}
+                      f"P95 {official_p95:.3f}) × 1.10 = {raw_gate_value:.3f}")
+            if cap is not None and raw_gate_value > cap:
+                source += f"；经上限 {cap:.3f}，取 {gate:.3f}"
+        gates[key] = {
+            "p95_gate": gate,
+            "p95_gate_src": source,
+            "p95_gate_cap": cap_note,
+        }
     return gates
 
 
@@ -617,6 +660,7 @@ def check_baseline_target(path: Path, host: dict) -> int:
 
 def write_baseline(path: Path, version: str, host: dict, runs: int,
                    stats: dict, environment: dict, ref: str,
+                   thresholds: dict,
                    official: tuple[Path, dict] | None = None) -> int:
     """把 B（候选）的 P50/P95 写成可再次门禁的档位；同时补 P95 抗噪门。"""
     rc = check_baseline_target(path, host)
@@ -628,13 +672,14 @@ def write_baseline(path: Path, version: str, host: dict, runs: int,
         print(f"已保留旧档: {backup}")
     if official is None:
         official = find_formal_baseline(host)
-    gate_info = p95_gates_for_stats(stats, official)
+    gate_info = p95_gates_for_stats(stats, official, thresholds)
     metrics = {
         key: {
             "p50": round(float(stats[key]["stats"]["p50"]), 3),
             "p95": round(float(stats[key]["stats"]["p95"]), 3),
             "p95_gate": gate_info[key]["p95_gate"],
             "p95_gate_src": gate_info[key]["p95_gate_src"],
+            "p95_gate_cap": gate_info[key]["p95_gate_cap"],
         }
         for key in GATE_METRICS
     }
@@ -846,7 +891,8 @@ def main() -> int:
                     help="允许 host 不匹配继续跑；打印警告，结果标 NOT_COMPARABLE_HOST")
     ap.add_argument("--update-baseline", action="store_true",
                     help="跑完后把 B 侧 P50/P95 写入 bench/baseline/<version>-<hostslug>.json，"
-                         "并按正式档 P95 生成 p95_gate/p95_gate_src；"
+                         "并按正式档 P95 生成 p95_gate/p95_gate_src/p95_gate_cap；"
+                         "P95 gate 另受正式档 gate×1.05（无 gate 时按 thresholds 的 p95_pct）封顶；"
                          "同 host 覆盖并留 .bak，异 host 拒绝并退出 5")
     ap.add_argument("--thresholds", type=Path, default=None,
                     help="阈值 JSON；缺省读 bench/baseline/thresholds.json，"
@@ -930,7 +976,7 @@ def main() -> int:
         if warn:
             print(warn, file=sys.stderr, flush=True)
     thresholds = None
-    if baseline is not None:
+    if baseline is not None or args.update_baseline:
         threshold_arg = args.thresholds or DEFAULT_THRESHOLDS_PATH
         threshold_path = (threshold_arg if threshold_arg.is_absolute()
                           else ROOT / threshold_arg)
@@ -1075,7 +1121,8 @@ def main() -> int:
             assert update_target is not None
             update_env = {**current_env, "addon": addon}
             rc = write_baseline(update_target, update_version, host_now, runs,
-                                b_stats, update_env, args.ref_b, update_official)
+                                b_stats, update_env, args.ref_b, thresholds,
+                                update_official)
             if rc:
                 return rc
             update_result = {
