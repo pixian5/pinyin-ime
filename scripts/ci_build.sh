@@ -9,32 +9,51 @@
 #
 # 前置：cmake、g++、libime*-dev、libfcitx5*-dev、boost、libcurl、python3、
 #       libime-data（提供 /usr/share/libime/zh_CN.lm 与 sc.dict）。
-# 用法：bash scripts/ci_build.sh
+# 用法：bash scripts/ci_build.sh [all|pre-benchmark|benchmark-only]
+#   all            默认，本地完整跑
+#   pre-benchmark  CI 第一段：编译 + 单测 + 警告 + 快捷词 + fuzz，不跑基准
+#   benchmark-only CI 第三段：复用已编译产物，只跑 clean 语料/快照/holdout/TSan
 # =============================================================================
 set -euo pipefail
+
+STAGE="${1:-all}"
+case "$STAGE" in
+    all|pre-benchmark|benchmark-only) ;;
+    *)
+        echo "用法: bash scripts/ci_build.sh [all|pre-benchmark|benchmark-only]" >&2
+        exit 2
+        ;;
+esac
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 VERSION="$(cat VERSION)"
 JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 
-echo "== CI 构建 pinyin-ime v$VERSION（$JOBS 线程）=="
-cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build cpp/build -j"$JOBS"
-cmake -S fcitx5-addon -B fcitx5-addon/build -DCMAKE_BUILD_TYPE=Release >/dev/null
-cmake --build fcitx5-addon/build -j"$JOBS"
+echo "== CI 构建 pinyin-ime v$VERSION（$JOBS 线程，stage=$STAGE）=="
+if [ "$STAGE" != "benchmark-only" ]; then
+    cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release >/dev/null
+    cmake --build cpp/build -j"$JOBS"
+    cmake -S fcitx5-addon -B fcitx5-addon/build -DCMAKE_BUILD_TYPE=Release >/dev/null
+    cmake --build fcitx5-addon/build -j"$JOBS"
 
-echo "== 单元测试 =="
-./cpp/build/quick_input_test | tail -1
+    echo "== 单元测试 =="
+    ./cpp/build/quick_input_test | tail -1
 
-echo "== 编译警告（单测/CLI/addon）=="
-bash scripts/warnings_check.sh --all
+    echo "== 编译警告（单测/CLI/addon）=="
+    bash scripts/warnings_check.sh --all
 
-echo "== CLI 快捷词行为 =="
-bash scripts/cli_features_test.sh
+    echo "== CLI 快捷词行为 =="
+    bash scripts/cli_features_test.sh
 
-echo "== 模糊测试（500 次）=="
-bash scripts/fuzz_test.sh 500
+    echo "== 模糊测试（500 次）=="
+    bash scripts/fuzz_test.sh 500
+fi
+
+if [ "$STAGE" = "pre-benchmark" ]; then
+    echo "== pre-benchmark 阶段完成（benchmark 留给下一步）=="
+    exit 0
+fi
 
 # 找发行版数据：Ubuntu 的 libime-data 两个常见位置
 LM=""

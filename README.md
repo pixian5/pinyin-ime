@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.269`（2026-12-05）
+当前源码版本：`0.9.270`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **CI 选档自检已接入 `build-eval`，版本升至 `0.9.270`**：`scripts/ci_build.sh` 增加 `pre-benchmark` / `benchmark-only` 两段；workflow 在单测/警告/快捷词/fuzz 之后、clean 语料/holdout 评测之前插入独立 step `python3 bench/test_select_baseline.py`，纯离线不占采样时间。任一步失败即停，不改 `select_default_baseline()`、不动基线 JSON；若 runner 是第三种 CPU，benchmark 门禁仍按原规则失败，不为此改门禁。
 
 - **选档边界离线自检：`bench/test_select_baseline.py` 四例锁死 `select_default_baseline()`**：纯标准库临时目录夹具，不跑 benchmark、不联网；覆盖单档命中、同宿主多档取最高版本/同版本最新 `created_at`、排除 `role=host-drift-observe`、无同宿主回退 `0.9.260-amd-epyc` 且 stderr 打印原因。每例打印 `PASS/FAIL <用例名> <选中档文件名>`，断言实际返回路径；全过 exit 0，任一失败 exit 1。版本升至 `0.9.269`，未改选档逻辑与基线 JSON。
 

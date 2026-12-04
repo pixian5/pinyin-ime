@@ -1,0 +1,315 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # 每周一 18:00 UTC（周二 02:00 CST）跑一次 addon 1200 句全量评测。
+    - cron: '0 18 * * 0'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-eval:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Remove broken Microsoft apt source
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+            /etc/apt/sources.list.d/microsoft-prod.sources
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            g++ \
+            libboost-dev \
+            libcurl4-openssl-dev \
+            libfcitx5config-dev \
+            libfcitx5core-dev \
+            libfcitx5utils-dev \
+            libime-bin \
+            libime-data \
+            libime-data-language-model \
+            libimecore-dev \
+            libimepinyin-dev \
+            pkg-config \
+            python3
+
+      - name: Static checks
+        run: bash scripts/ci_static.sh
+
+      - name: Build and unit tests
+        run: bash scripts/ci_build.sh pre-benchmark
+
+      - name: Default baseline selector test
+        run: python3 bench/test_select_baseline.py
+
+      - name: Benchmark and baseline gate
+        run: bash scripts/ci_build.sh benchmark-only
+
+  proot-ptrace-smoke:
+    # v0.9.239：独立 job 只验证 proot 5.5 在 GitHub runner 的 ptrace 稳定性；
+    # 完整真实应用矩阵仍需 chroot + Xvfb + 7 个客户端，是否进 CI 见 RELEASE_GATE。
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run proot 5.5 ptrace smoke
+        run: bash scripts/ci_proot_ptrace_smoke.sh
+
+  fault-injection-optional:
+    # v0.9.240：失败注入是可选 job，默认跳过（变量未开启）；需要带
+    # proot 5.5 + chroot 测试镜像的自托管 runner，不在标准 GitHub runner 假跑。
+    if: ${{ vars.PINYIN_IME_ENABLE_FAULT_INJECTION == 'true' }}
+    runs-on: [self-hosted, linux, x64, pinyin-ime-matrix]
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run fault injection
+        run: bash scripts/test_matrix_fault_injection.sh
+
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Remove broken Microsoft apt source
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+            /etc/apt/sources.list.d/microsoft-prod.sources
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            g++ \
+            libboost-dev \
+            libcurl4-openssl-dev \
+            libfcitx5config-dev \
+            libfcitx5core-dev \
+            libfcitx5utils-dev \
+            libime-bin \
+            libime-data \
+            libime-data-language-model \
+            libimecore-dev \
+            libimepinyin-dev \
+            pkg-config \
+            python3 \
+            rpm
+
+      - name: Build packages
+        run: bash scripts/ci_package.sh
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinyin-ime-${{ github.sha }}
+          path: |
+            dist/pinyin-ime_*_amd64.deb
+            dist/pinyin-ime-*-1.x86_64.rpm
+            dist/pinyin-ime-runtime-*-x86_64.tar.gz
+            dist/SHA256SUMS_v*
+          if-no-files-found: error
+
+  install-matrix:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install package tools and libime data
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            rpm \
+            libime-bin \
+            libime-data \
+            libime-data-language-model
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: pinyin-ime-${{ github.sha }}
+          path: dist
+
+      - name: Run install matrix
+        run: sudo bash scripts/test_install.sh --skip-build
+
+  addon-acceptance:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install fcitx5 runtime and test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            dbus \
+            dbus-x11 \
+            fcitx5 \
+            fcitx5-frontend-gtk3 \
+            gir1.2-gtk-3.0 \
+            libime-bin \
+            libime-data \
+            libime-data-language-model \
+            python3-dbus \
+            python3-gi \
+            xdotool \
+            xvfb
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: pinyin-ime-${{ github.sha }}
+          path: dist
+
+      - name: Install deb
+        run: |
+          set -e
+          sudo dpkg -i dist/pinyin-ime_*_amd64.deb || {
+            sudo apt-get -f install -y
+            sudo dpkg -i dist/pinyin-ime_*_amd64.deb
+          }
+
+      - name: Run addon phrase acceptance
+        run: bash scripts/test_addon_phrases.sh
+
+
+  usability-bench:
+    # v0.9.232：日常输入可用性测量。阈值只记录、不设门禁；连续三次稳定后再议。
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install fcitx5 runtime and bench tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            dbus \
+            dbus-x11 \
+            fcitx5 \
+            fcitx5-frontend-gtk3 \
+            gir1.2-gtk-3.0 \
+            libime-bin \
+            libime-data \
+            libime-data-language-model \
+            python3-dbus \
+            python3-gi \
+            xdotool \
+            xvfb
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: pinyin-ime-${{ github.sha }}
+          path: dist
+
+      - name: Install deb
+        run: |
+          set -e
+          sudo dpkg -i dist/pinyin-ime_*_amd64.deb || {
+            sudo apt-get -f install -y
+            sudo dpkg -i dist/pinyin-ime_*_amd64.deb
+          }
+
+      - name: Run usability bench (500 single / 200 long / 200 mixed)
+        run: |
+          bash scripts/usability_bench.sh \
+            --single 500 --long 200 --mixed 200 --cold-starts 3 \
+            --out /tmp/usability232
+
+      - name: Run idle refresh regression (10 letters, no key)
+        run: |
+          bash scripts/usability_bench.sh \
+            --single 0 --long 0 --mixed 0 --cold-starts 1 --idle-check \
+            --out /tmp/idle234
+
+      - name: Upload usability summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: usability-${{ github.sha }}
+          path: |
+            /tmp/usability232/summary.json
+          if-no-files-found: warn
+
+  addon-full-eval:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install fcitx5 runtime and evaluation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            dbus \
+            dbus-x11 \
+            fcitx5 \
+            fcitx5-frontend-gtk3 \
+            gir1.2-gtk-3.0 \
+            libime-bin \
+            libime-data \
+            libime-data-language-model \
+            python3-dbus \
+            python3-gi \
+            xdotool \
+            xvfb
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          name: pinyin-ime-${{ github.sha }}
+          path: dist
+
+      - name: Install deb
+        run: |
+          set -e
+          sudo dpkg -i dist/pinyin-ime_*_amd64.deb || {
+            sudo apt-get -f install -y
+            sudo dpkg -i dist/pinyin-ime_*_amd64.deb
+          }
+
+      - name: Run addon 1200-sentence full evaluation
+        run: bash scripts/eval_addon_batch.sh --out /tmp/addon-full
+
+      - name: Upload addon full evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: addon-full-${{ github.sha }}
+          path: |
+            /tmp/addon-full/report.md
+            /tmp/addon-full/summary.json
+          if-no-files-found: warn
