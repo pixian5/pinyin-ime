@@ -15,6 +15,9 @@
 # --baseline 可传路径或档位名：档位名在 bench/baseline/ 下查找，
 # 如 0.9.256、amd-epyc、intel-8457c；找不到则列出档位并退出 4。
 # 不传 --baseline 时默认读 bench/baseline/0.9.260-amd-epyc.json。
+# --print-baseline：只解析并打印最终选中的档（文件、version、hostslug、runs、
+# 三组 P95/gate、选中原因），不构建不采样；host 不匹配时列同目录所有档并给
+# 建议命令，跨宿主仍退出 2。
 # 读基线时先校验 host（/proc/cpuinfo model name + 核数）；不一致输出
 # 「宿主已变更，基线不可比」并退出 2，与 REGRESSION 的 1 区分。
 # 显式 --allow-host-mismatch 可继续跑，但结果标 NOT_COMPARABLE_HOST，
