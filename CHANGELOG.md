@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.271（2026-12-05）
+
+- 定性 CI `build-eval` 的 TSan 退出阶段 SEGV：run `47439708808` 在 8 类用例全过、holdout 门禁通过后，于 `libime::TrieDictionary::~TrieDictionary` → `fcitx::ConnectableObject::_unregisterSignal` 崩溃（rc=66）。
+- 本地 chroot 复核：0.9.270 连跑 3 次均 rc=0；0.9.269 `f26d82d`、0.9.235 `2fc597cc` 各 1 次均 rc=0；均无 SEGV。0.9.269→0.9.270 产品代码 diff 为空。
+- `pinyinime.cpp:1975` 为 `~PinyinIMEEngine()` 函数体结束后的隐式成员析构位置，`ime_` 在 `shadowIme_` 之后析构；extraText 线程已 join、shadow wake source 已 reset，未发现 engine 析构后仍持有的产品线程/回调。
+- 判定为 libime/fcitx 退出析构顺序的已知偶发，非本轮引入；不改产品代码、不动门禁、不加自动重试。版本 `0.9.271`。
+
 ## v0.9.270（2026-12-05）
 
 - CI `build-eval` 接入 `bench/test_select_baseline.py`：`scripts/ci_build.sh` 增加 `pre-benchmark` / `benchmark-only` 两段，workflow 在单测、警告、快捷词、fuzz 之后，clean 语料/快照/holdout 评测之前执行独立 step；纯标准库、临时目录夹具，不跑 benchmark、不联网。
