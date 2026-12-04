@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.273（2026-12-05）
+
+- 新增 `scripts/classify_tsan_fail.py`：只读日志，三处同时命中 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 时打印 `VERDICT: KNOWN-TSAN-SEGV` 并指向处置口径文档，否则打印 `VERDICT: UNKNOWN-FAILURE` 及命中项；两种结论都 exit 0。
+- `.github/workflows/ci.yml` 的 benchmark step 用 `tee` 落日志并保留 `pipefail`；其后新增 `if: failure()` 的只读诊断 step。job 失败状态不变，未加 retry/`continue-on-error`。
+- 验证：真实 0.9.270 run `47439708808` 日志判 KNOWN；构造 `rc=1` 假日志判 UNKNOWN，均 exit 0。版本 `0.9.273`。
+
 ## v0.9.272（2026-12-05）
 
 - 新增 `docs/20261205-0705-TSan退出SEGV处置口径-豆包.md`：明确已知栈精确判据（rc=66、`~PinyinIMEEngine`/`libIMECore` 同处、8 类用例全部通过）、人工重跑上限 1 次与必须留存的证据、换栈/换 rc/本地复现/产品 diff 非空等升级真问题条件，以及禁止无条件 retry/`continue-on-error` 的理由。
