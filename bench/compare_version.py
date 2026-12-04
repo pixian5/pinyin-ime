@@ -308,7 +308,9 @@ GATE_STATS = ("p50", "p95")
 DEFAULT_THRESHOLDS_PATH = Path("bench/baseline/thresholds.json")
 DEFAULT_THRESHOLD_PCT = 10.0
 BASELINE_DIR = ROOT / "bench" / "baseline"
-DEFAULT_BASELINE_STEM = "0.9.260-amd-epyc"
+FALLBACK_BASELINE_STEM = "0.9.260-amd-epyc"
+# 兼容旧代码/脚本的常量名；实际默认档由 default_baseline_info() 按宿主选择。
+DEFAULT_BASELINE_STEM = FALLBACK_BASELINE_STEM
 OBSERVE_BASELINE_STEM = "0.9.265-amd-epyc-slow"
 MIN_RECALC_REASON_CHARS = 8
 
@@ -399,19 +401,78 @@ def threshold_for(thresholds: dict, key: str, stat: str) -> float:
     return float(thresholds["metrics"][key][f"{stat}_pct"])
 
 
-def default_baseline_path() -> Path:
+def _profile_version_key(stem: str) -> tuple[int, ...]:
+    """从 0.9.266-intel-8457c / 0.9.256 这类档名提取版本，用于选最新正式档。"""
+    m = re.match(r"^(\d+(?:\.\d+)+)(?:-|$)", stem)
+    if not m:
+        return ()
+    return tuple(int(part) for part in m.group(1).split("."))
+
+
+def select_default_baseline(host: dict | None = None) -> tuple[Path, str, bool]:
+    """按当前宿主选择默认正式档。
+
+    规则：
+    - 同 host（model_name + nproc）、无 role 的正式档中，取版本最高者；
+      同版本再取 created_at 最新者。
+    - 同 hostslug 的观察档（role=host-drift-observe）不参与默认选择。
+    - 当前宿主没有正式档时，回退 FALLBACK_BASELINE_STEM，并返回 fallback=True。
+
+    返回 (path, reason, fallback)；不打印，由调用方决定是否提示。
+    """
+    host = host or current_host()
+    slug = host_slug(host)
+    candidates: list[tuple[tuple[int, ...], str, Path]] = []
+    if BASELINE_DIR.is_dir():
+        for path in BASELINE_DIR.glob("*.json"):
+            if path.name == DEFAULT_THRESHOLDS_PATH.name:
+                continue
+            try:
+                data = load_baseline(path)
+            except Abort:
+                continue
+            if data.get("role"):
+                continue
+            if data["_host"] != host:
+                continue
+            candidates.append((
+                _profile_version_key(path.stem),
+                str(data.get("created_at", "")),
+                path,
+            ))
+    if candidates:
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        chosen = candidates[0][2]
+        return chosen, f"默认档（当前宿主 {slug} 最高版本正式档）", False
+    fallback = BASELINE_DIR / f"{FALLBACK_BASELINE_STEM}.json"
+    return fallback, f"当前宿主 {slug} 无正式档，回退 {FALLBACK_BASELINE_STEM}", True
+
+
+def default_baseline_info(host: dict | None = None) -> tuple[Path, str]:
+    """默认档 + 可打印原因；回退时在 stderr 打一行原因。"""
+    host = host or current_host()
+    path, reason, fallback = select_default_baseline(host)
+    if fallback:
+        print(f"默认档回退：当前宿主 {host_slug(host)} 无同宿主正式档，"
+              f"回退 {FALLBACK_BASELINE_STEM}（跨宿主会按 host 门禁退出 2）",
+              file=sys.stderr)
+    return path, reason
+
+
+def default_baseline_path(host: dict | None = None) -> Path:
     """默认正式档：不带 --baseline 时自动加载。"""
-    return BASELINE_DIR / f"{DEFAULT_BASELINE_STEM}.json"
+    return select_default_baseline(host)[0]
 
 
 def baseline_profiles() -> list[Path]:
-    """返回 bench/baseline/ 下的档位，排除阈值配置。"""
+    """返回 bench/baseline/ 下的档位，排除阈值配置。默认档排最前。"""
     if not BASELINE_DIR.is_dir():
         return []
+    default_stem = default_baseline_path().stem
     return sorted(
         (p for p in BASELINE_DIR.glob("*.json")
          if p.name != DEFAULT_THRESHOLDS_PATH.name),
-        key=lambda p: (p.stem != DEFAULT_BASELINE_STEM, p.stem),
+        key=lambda p: (p.stem != default_stem, p.stem),
     )
 
 
@@ -427,9 +488,10 @@ def print_baseline_profiles() -> None:
     if not profiles:
         print("  （目录为空）")
         return
+    default_stem = default_baseline_path().stem
     for profile in profiles:
         notes = []
-        if profile.stem == DEFAULT_BASELINE_STEM:
+        if profile.stem == default_stem:
             notes.append("默认")
         alias = profile_alias(profile)
         if alias:
@@ -463,7 +525,8 @@ def resolve_baseline_info(value: str) -> tuple[Path, str]:
         return aliases[0], f"hostslug 别名命中（{value}）"
     if len(aliases) > 1:
         # 同一 hostslug 会有多个历史版本；按别名选时优先当前默认档，否则取最新。
-        defaults = [p for p in aliases if p.stem == DEFAULT_BASELINE_STEM]
+        default_stem = default_baseline_path().stem
+        defaults = [p for p in aliases if p.stem == default_stem]
         if len(defaults) == 1:
             chosen = defaults[0]
             extra = "同别名多档，优先默认档"
@@ -563,26 +626,13 @@ def display_baseline_path(path: Path) -> str:
 
 
 def find_formal_baseline(host: dict) -> tuple[Path, dict] | None:
-    """找当前宿主的现网正式档：同 host 的 0.9.256 档中取最新，再退默认档。"""
-    same_host: list[tuple[str, Path, dict]] = []
-    default_pair: tuple[Path, dict] | None = None
-    for path in BASELINE_DIR.glob(f"{DEFAULT_BASELINE_STEM}*.json"):
-        if not (path.stem == DEFAULT_BASELINE_STEM
-                or path.stem.startswith(f"{DEFAULT_BASELINE_STEM}-")):
-            continue
-        try:
-            data = load_baseline(path)
-        except Abort as exc:
-            print(f"警告：正式档无法读取，跳过 {path}: {exc}", file=sys.stderr)
-            continue
-        if path.stem == DEFAULT_BASELINE_STEM:
-            default_pair = (path, data)
-        if data["_host"] == host:
-            same_host.append((str(data.get("created_at", "")), path, data))
-    if same_host:
-        same_host.sort(key=lambda item: item[0], reverse=True)
-        return same_host[0][1], same_host[0][2]
-    return default_pair
+    """找当前宿主的现网正式档：最高版本的同宿主正式档；否则回退默认 AMD 档。"""
+    path, _, _ = select_default_baseline(host)
+    try:
+        return path, load_baseline(path)
+    except Abort as exc:
+        print(f"警告：正式档无法读取，跳过 {path}: {exc}", file=sys.stderr)
+        return None
 
 
 def print_baseline_report(path: Path, data: dict, reason: str,
@@ -596,6 +646,7 @@ def print_baseline_report(path: Path, data: dict, reason: str,
     """
     baseline_slug = host_slug(data["_host"])
     current_slug = host_slug(current)
+    default_stem = default_baseline_path().stem
     print("基线选择：")
     print(f"  档文件名: {path.name}")
     print(f"  路径: {display_baseline_path(path)}")
@@ -616,7 +667,7 @@ def print_baseline_report(path: Path, data: dict, reason: str,
         gate_text = f"{float(gate):.3f}" if gate is not None else "N/A（无 gate，按 P95 判定）"
         print(f"    {name:<20} P95 {float(item['p95']):.3f}  gate {gate_text}")
 
-    if baseline_slug == current_slug:
+    if data["_host"] == current:
         print("  宿主匹配: OK")
         return 0
 
@@ -633,7 +684,7 @@ def print_baseline_report(path: Path, data: dict, reason: str,
             continue
         profile_slug = host_slug(profile_data["_host"])
         profile_runs = profile_data.get("_runs", 0)
-        marker = "  [默认]" if profile.stem == DEFAULT_BASELINE_STEM else ""
+        marker = "  [默认]" if profile.stem == default_stem else ""
         print(f"  {profile.name}  hostslug={profile_slug}  runs={profile_runs}{marker}")
         candidates.append((profile, profile_data, profile_slug))
 
@@ -648,7 +699,7 @@ def print_baseline_report(path: Path, data: dict, reason: str,
                               item[0].stat().st_mtime),
             reverse=True,
         )
-        defaults = [item for item in compatible if item[0].stem == DEFAULT_BASELINE_STEM]
+        defaults = [item for item in compatible if item[0].stem == default_stem]
         recommended = defaults[0] if defaults else compatible[0]
         print(f"建议命令：bench/compare-version.sh {command_ref_a} {command_ref_b} "
               f"{command_runs} --baseline {recommended[0].stem}")
@@ -1077,8 +1128,7 @@ def main() -> int:
                 print_baseline_profiles()
                 return 4
         else:
-            baseline_path = default_baseline_path()
-            reason = "默认档（未传 --baseline）"
+            baseline_path, reason = default_baseline_info()
             if not baseline_path.is_file():
                 print(f"默认基线档不存在: {baseline_path}", file=sys.stderr)
                 print_baseline_profiles()
@@ -1114,7 +1164,7 @@ def main() -> int:
             print_baseline_profiles()
             return 4
     else:
-        baseline_path = default_baseline_path()
+        baseline_path, _default_reason = default_baseline_info()
         if not baseline_path.is_file():
             print(f"默认基线档不存在: {baseline_path}", file=sys.stderr)
             print_baseline_profiles()
@@ -1307,7 +1357,7 @@ def main() -> int:
             print(f"基线门禁总结: {summary}"
                   f"（阈值来自: {threshold_source_label(thresholds)}）")
             if (summary == "REGRESSION" and baseline_path is not None
-                    and baseline_path.stem == DEFAULT_BASELINE_STEM):
+                    and baseline_path.stem == FALLBACK_BASELINE_STEM):
                 print("疑似宿主漂移，可用 --baseline "
                       f"{OBSERVE_BASELINE_STEM} 对照（不改变默认红线）")
 
