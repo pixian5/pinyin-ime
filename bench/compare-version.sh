@@ -7,7 +7,7 @@
 #   CHROOT=... bench/compare-version.sh 0.9.256 HEAD 30 \
 #     --baseline bench/baseline/0.9.256.json
 #   CHROOT=... bench/compare-version.sh 0.9.257 HEAD --runs 30 --baseline 0.9.256
-#   CHROOT=... bench/compare-version.sh 0.9.258 HEAD --baseline intel-8457c
+#   CHROOT=... bench/compare-version.sh 0.9.259 HEAD --baseline intel-8457c
 #
 # --baseline 模式：A/B 两侧的三组指标（ctx.type、first log→pinyin、
 # loaded lm→pinyin）分别与基线比；阈值从 bench/baseline/thresholds.json
@@ -21,6 +21,9 @@
 # 阈值文件缺失时用内置 10%，输出会标明「默认口径」。
 # 候选样本 <20 直接退出 3；基线 runs <20 时 P95 输出 N/A 并跳过，P50 照常比。
 # 启动两段的基线可带 p95_gate，用历史 30 进程 P95 作抗噪门。
+# --update-baseline：跑完把 B 侧 P50/P95、host、runs、时间写入
+# bench/baseline/<VERSION>-<hostslug>.json；同 host 覆盖留 .bak，
+# 同名异 host 拒绝覆盖并退出 5。
 #
 # 输出：首键处理（ctx.type + refreshUI，历史 4.479/5.021 同口径）、
 # first log→pinyin、loaded lm→pinyin 的 P50/P95 差值表。

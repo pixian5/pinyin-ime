@@ -503,6 +503,93 @@ def load_baseline(path: Path) -> dict:
     return data
 
 
+
+def product_version() -> str:
+    try:
+        value = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    except OSError:
+        return "unknown"
+    return value or "unknown"
+
+
+def host_slug(host: dict) -> str:
+    """CPU 型号归一化成档位后缀，例如 intel-8457c / amd-epyc。"""
+    model = str(host.get("model_name", "")).lower()
+    if "amd" in model and "epyc" in model:
+        return "amd-epyc"
+    if "intel" in model:
+        # 8457C / 6986P-C 都取四位数字+可选字母，去掉 -C 之类尾缀。
+        m = re.search(r"(?<!\d)(\d{4}[a-z]?)(?!\d)", model)
+        if m:
+            return f"intel-{m.group(1)}"
+    slug = re.sub(r"[^a-z0-9]+", "-", model).strip("-")
+    return slug or "unknown"
+
+
+def baseline_target(version: str, host: dict) -> Path:
+    safe_version = re.sub(r"[^A-Za-z0-9_.-]+", "_", version) or "unknown"
+    return BASELINE_DIR / f"{safe_version}-{host_slug(host)}.json"
+
+
+def check_baseline_target(path: Path, host: dict) -> int:
+    """更新前的同名档位检查：同 host 可覆盖，异 host 返回 5。"""
+    if not path.exists():
+        return 0
+    try:
+        existing = load_baseline(path)
+    except Abort as exc:
+        print(f"同名档位无法读取，拒绝覆盖（退出码 5）: {exc}", file=sys.stderr)
+        print(f"  当前 host: {format_host(host)}")
+        return 5
+    if existing["_host"] != host:
+        print("同名档位 host 不一致，拒绝覆盖（退出码 5）")
+        print(f"  已有 host: {format_host(existing['_host'])}")
+        print(f"  当前 host: {format_host(host)}")
+        return 5
+    return 0
+
+
+def write_baseline(path: Path, version: str, host: dict, runs: int,
+                   stats: dict, environment: dict, ref: str) -> int:
+    """把 B（候选）的 P50/P95 写成可再次门禁的档位。"""
+    rc = check_baseline_target(path, host)
+    if rc:
+        return rc
+    if path.exists():
+        backup = path.with_name(path.name + ".bak")
+        shutil.copy2(path, backup)
+        print(f"已保留旧档: {backup}")
+    metrics = {
+        key: {
+            "p50": round(float(stats[key]["stats"]["p50"]), 3),
+            "p95": round(float(stats[key]["stats"]["p95"]), 3),
+        }
+        for key in GATE_METRICS
+    }
+    data = {
+        "version": version,
+        "host": {
+            "model_name": host["model_name"],
+            "nproc": host["nproc"],
+        },
+        "runs": runs,
+        "created_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "metrics": metrics,
+        "environment": environment,
+        "source": {
+            "tool": "bench/compare_version.py",
+            "ref": ref,
+            "option": "--update-baseline",
+        },
+    }
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                   encoding="utf-8")
+    os.replace(tmp, path)
+    print(f"已写入基线: {path}（host={format_host(host)}；runs={runs}）")
+    return 0
+
+
 def cpu_model() -> str:
     """读取 /proc/cpuinfo 的型号；云主机迁移后 CPU 代际会变，基线不可直接比。"""
     try:
@@ -684,9 +771,12 @@ def main() -> int:
                          "找不到档位退出 4 并列出可用档位")
     ap.add_argument("--allow-host-mismatch", action="store_true",
                     help="允许 host 不匹配继续跑；打印警告，结果标 NOT_COMPARABLE_HOST")
+    ap.add_argument("--update-baseline", action="store_true",
+                    help="跑完后把 B 侧 P50/P95 写入 bench/baseline/<version>-<hostslug>.json；"
+                         "同 host 覆盖并留 .bak，异 host 拒绝并退出 5")
     ap.add_argument("--thresholds", type=Path, default=None,
                     help="阈值 JSON；缺省读 bench/baseline/thresholds.json，"
-                         "缺失则用内置 10%")
+                         "缺失则用内置 10%%")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
     if args.runs is not None and args.runs_opt is not None and args.runs != args.runs_opt:
@@ -733,6 +823,14 @@ def main() -> int:
         print("  结果标 NOT_COMPARABLE_HOST，指标仅参考")
         print(f"  基线 host: {format_host(baseline['_host'])}")
         print(f"  当前 host: {format_host(host_now)}")
+
+    update_target = None
+    update_version = product_version()
+    if args.update_baseline:
+        update_target = baseline_target(update_version, host_now)
+        rc = check_baseline_target(update_target, host_now)
+        if rc:
+            return rc
 
     resolved = {
         "a": resolve_ref(args.ref_a),
@@ -881,6 +979,23 @@ def main() -> int:
             print(f"基线门禁总结: {summary}"
                   f"（阈值来自: {threshold_source_label(thresholds)}）")
 
+        update_result = None
+        if args.update_baseline:
+            if not ok:
+                print("采样进程异常，跳过 --update-baseline 写档位", file=sys.stderr)
+                return 1
+            assert update_target is not None
+            update_env = {**current_env, "addon": addon}
+            rc = write_baseline(update_target, update_version, host_now, runs,
+                                b_stats, update_env, args.ref_b)
+            if rc:
+                return rc
+            update_result = {
+                "path": str(update_target),
+                "runs": runs,
+                "host": host_now,
+            }
+
         payload = {
             "version": (ROOT / "VERSION").read_text(encoding="utf-8").strip()
             if (ROOT / "VERSION").exists() else "",
@@ -888,6 +1003,7 @@ def main() -> int:
             "resolved": resolved,
             "runs_requested": runs,
             "all_ok": ok,
+            "baseline_update": update_result,
             "environment": {
                 **current_env,
                 "addon": addon,
