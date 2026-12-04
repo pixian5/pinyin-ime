@@ -420,6 +420,20 @@ def load_baseline(path: Path) -> dict:
                 if gate_value <= 0:
                     raise Abort(f"基线 metrics.{key}.p95_gate 必须 > 0: {path}")
     data["_host"] = normalize_host(data.get("host"), path)
+    runs_raw = data.get("runs")
+    if runs_raw is None:
+        env = data.get("environment")
+        runs_raw = env.get("runs") if isinstance(env, dict) else None
+    if runs_raw is None:
+        runs_int = 0
+    else:
+        try:
+            runs_int = int(runs_raw)
+        except (TypeError, ValueError) as exc:
+            raise Abort(f"基线 runs 不是整数: {runs_raw!r} ({path})") from exc
+        if runs_int < 0:
+            raise Abort(f"基线 runs 不能为负数: {path}")
+    data["_runs"] = runs_int
     return data
 
 
@@ -509,11 +523,20 @@ def item_gate(base: dict, stat: str) -> float:
 def evaluate_baseline(candidate: dict, baseline: dict, thresholds: dict) -> dict:
     rows: dict[str, dict] = {}
     regressions: list[str] = []
+    sample_size = int(baseline.get("_runs", 0))
     for key in GATE_METRICS:
         base = baseline["metrics"][key]
         cand = candidate[key]["stats"]
         rows[key] = {}
         for stat in GATE_STATS:
+            # 基线样本不足 20 时 P95 不可信；输出 N/A 并跳过，不影响 P50 判定。
+            if stat == "p95" and sample_size < 20:
+                rows[key][stat] = {
+                    "skipped": True,
+                    "sample_size": sample_size,
+                    "reason": f"样本 {sample_size} < 20",
+                }
+                continue
             observed = float(base[stat])
             b = float(item_gate(base, stat))
             c = float(cand[stat])
@@ -538,6 +561,7 @@ def evaluate_baseline(candidate: dict, baseline: dict, thresholds: dict) -> dict
         "ok": not regressions,
         "rows": rows,
         "regressions": regressions,
+        "sample_size": sample_size,
     }
 
 
@@ -545,11 +569,18 @@ def print_gate(label: str, gate: dict, baseline_path: Path,
                thresholds: dict) -> None:
     source = threshold_source_label(thresholds)
     print(f"基线门禁（阈值来自：{source}；单位：%；"
-          f"判定：P50/P95 分项，任一 > 阈值即 REGRESSION）")
-    print(f"  基线文件：{baseline_path}")
+          f"判定：P50/P95 分项，任一 > 阈值即 REGRESSION；"
+          f"P95 样本 < 20 时跳过）")
+    print(f"  基线文件：{baseline_path}（runs={gate['sample_size']}）")
     for key, name in GATE_METRICS.items():
         for stat in GATE_STATS:
             row = gate["rows"][key][stat]
+            if row.get("skipped"):
+                print(
+                    f"  {label:<14} {name:<20} {stat.upper():<3} "
+                    f"N/A（{row['reason']}）"
+                )
+                continue
             flag = "REGRESSION" if row["regression"] else "OK"
             base_note = ""
             if "observed_p95" in row:
@@ -570,7 +601,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("ref_a")
     ap.add_argument("ref_b")
-    ap.add_argument("runs", nargs="?", type=int, default=30)
+    ap.add_argument("runs", nargs="?", type=int, default=None)
+    ap.add_argument("--runs", dest="runs_opt", type=int, default=None,
+                    help="候选样本数；<20 直接退出 3（P95 没有意义）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--json-out", type=Path, default=None)
     ap.add_argument("--baseline", type=Path, default=None,
@@ -580,11 +613,21 @@ def main() -> int:
                          "缺失则用内置 10%")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
-    if not 1 <= args.runs <= 100:
-        raise SystemExit("次数必须在 1..100")
+    if args.runs is not None and args.runs_opt is not None and args.runs != args.runs_opt:
+        print("样本数冲突：位置参数与 --runs 不一致，退出 3")
+        return 3
+    requested = args.runs_opt if args.runs_opt is not None else args.runs
+    if requested is None:
+        requested = 30
+    if requested < 20:
+        print(f"样本数 {requested} < 20：P95 不可用，门禁拒绝运行（退出码 3）")
+        return 3
+    if requested > 100:
+        print(f"样本数 {requested} > 100，超出允许范围（退出码 3）")
+        return 3
     if args.thresholds is not None and args.baseline is None:
         raise SystemExit("--thresholds 必须与 --baseline 一起使用")
-    runs = args.runs
+    runs = requested
 
     chroot_env = os.environ.get("CHROOT", "").strip()
     chroot = Path(chroot_env).resolve() if chroot_env else None

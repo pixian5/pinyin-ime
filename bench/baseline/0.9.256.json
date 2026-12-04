@@ -1,21 +1,22 @@
 {
   "version": "0.9.256",
   "host": {
-    "model_name": "Intel(R) Xeon(R) Platinum 8457C",
+    "model_name": "AMD EPYC 9Y24 96-Core Processor",
     "nproc": 2
   },
-  "created_at": "2026-12-05T00:42:00+08:00",
+  "runs": 30,
+  "created_at": "2026-12-05T01:46:00+08:00",
   "source": {
     "ref": "0.9.256",
     "commit": "0d708aa",
     "product_addon_sha256": "dab1021c9491071b63d936ff4863eada28625f201d98aa0c1667e6934dc2fd69",
     "trace_build_sha256": "1f88126d01f6bbbe48958a9f81538c449cfd1db48bae75f995b9d0b7abd948b1",
-    "source_json": "bench/results/compare-0.9.256-8457c.json"
+    "source_json": "bench/results/compare-0.9.257-amd.json"
   },
   "environment": {
-    "host": "vefaas-554ylk61-e08v1itfvh-dc9eol85deboh2fikph0-sandbox",
-    "kernel": "Linux 6.6.95.bck.4-rc6-amd64 x86_64",
-    "cpu": "Intel(R) Xeon(R) Platinum 8457C",
+    "host": "vefaas-s1hw14bh-qwhbauosr1-dc9flh82u53dbl1gj5tg-sandbox",
+    "kernel": "Linux 6.6.95.bck.4-rc5-amd64 x86_64",
+    "cpu": "AMD EPYC 9Y24 96-Core Processor",
     "nproc": 2,
     "chroot": "/home/user/chroots/noble247",
     "fcitx5": "5.1.7",
@@ -25,29 +26,29 @@
     "runs": 30,
     "method": "每个样本是独立 Xvfb + fcitx5 + GTK Entry 进程，只敲一个 z；首键口径为 ctx.type + refreshUI（与 0.9.255/0.9.256 历史 trace 相同）；P95 为 sorted 第 29 个（0-based 28）"
   },
-  "command": "CHROOT=/home/user/chroots/noble247 bench/compare-version.sh 0.9.256 0.9.256 30 --json --json-out bench/results/compare-0.9.256-8457c.json",
+  "command": "CHROOT=/home/user/chroots/noble247 bench/compare-version.sh HEAD HEAD 30 --json --json-out bench/results/compare-0.9.257-amd.json",
   "metrics": {
     "ctx_type": {
-      "p50": 6.097,
-      "p95": 7.241,
+      "p50": 4.771,
+      "p95": 5.074,
       "unit": "ms"
     },
     "first_to_pinyin": {
-      "p50": 497.574,
-      "p95": 553.002,
+      "p50": 304.085,
+      "p95": 342.861,
       "p95_gate": 604.119,
       "unit": "ms",
-      "note": "启动 P95 单次毛刺大；抗噪门沿用 0.9.256 AMD 基线历史 30 进程 P95 604.119；当前 8457C 宿主实测 P95 553.002 留档"
+      "note": "启动 P95 单次毛刺大；抗噪门沿用 0.9.256 AMD 基线历史 30 进程 P95 604.119；当前 AMD 宿主实测 P95 342.861 留档"
     },
     "loaded_lm_to_pinyin": {
-      "p50": 8.793,
-      "p95": 9.515,
+      "p50": 4.868,
+      "p95": 5.079,
       "p95_gate": 10.916,
       "unit": "ms",
-      "note": "启动 P95 单次毛刺大；抗噪门沿用 0.9.256 AMD 基线历史 30 进程 P95 10.916；当前 8457C 宿主实测 P95 9.515 留档"
+      "note": "启动 P95 单次毛刺大；抗噪门沿用 0.9.256 AMD 基线历史 30 进程 P95 10.916；当前 AMD 宿主实测 P95 5.079 留档"
     }
   },
   "thresholds": "bench/baseline/thresholds.json",
-  "rebaseline_reason": "2026-12-05 云主机再次迁移：CPU 从 Intel Xeon 6986P-C 变为 Intel Xeon Platinum 8457C；同一 trace build SHA 1f88126d... 下 P50 又系统性变慢约 11%，旧 6986P-C 基线不再可比；旧档留 bench/baseline/0.9.256-intel-6986p.json，更早 AMD 档留 0.9.256-amd-epyc.json。",
-  "previous_baseline": "bench/baseline/0.9.256-intel-6986p.json"
+  "rebaseline_reason": "2026-12-05 云主机再次回到 AMD EPYC 9Y24；同一 trace build SHA 下重采 30 次，旧 8457C 档留 bench/baseline/0.9.256-intel-8457c.json，6986P/AMD 旧档见同名文件。",
+  "previous_baseline": "bench/baseline/0.9.256-intel-8457c.json"
 }
