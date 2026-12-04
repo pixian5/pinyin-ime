@@ -308,7 +308,7 @@ GATE_STATS = ("p50", "p95")
 DEFAULT_THRESHOLDS_PATH = Path("bench/baseline/thresholds.json")
 DEFAULT_THRESHOLD_PCT = 10.0
 BASELINE_DIR = ROOT / "bench" / "baseline"
-DEFAULT_BASELINE_STEM = "0.9.256"
+DEFAULT_BASELINE_STEM = "0.9.260-amd-epyc"
 
 
 def _threshold_pct(value, label: str) -> float:
@@ -397,6 +397,11 @@ def threshold_for(thresholds: dict, key: str, stat: str) -> float:
     return float(thresholds["metrics"][key][f"{stat}_pct"])
 
 
+def default_baseline_path() -> Path:
+    """默认正式档：不带 --baseline 时自动加载。"""
+    return BASELINE_DIR / f"{DEFAULT_BASELINE_STEM}.json"
+
+
 def baseline_profiles() -> list[Path]:
     """返回 bench/baseline/ 下的档位，排除阈值配置。"""
     if not BASELINE_DIR.is_dir():
@@ -453,6 +458,13 @@ def resolve_baseline(value: str) -> Path:
         if alias == value or profile.stem.endswith(f"-{value}"):
             aliases.append(profile)
     if len(aliases) == 1:
+        return aliases[0]
+    if len(aliases) > 1:
+        # 同一 hostslug 会有多个历史版本；按别名选时优先当前默认档，否则取最新。
+        defaults = [p for p in aliases if p.stem == DEFAULT_BASELINE_STEM]
+        if len(defaults) == 1:
+            return defaults[0]
+        aliases.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         return aliases[0]
     raise BaselineNotFound(value)
 
@@ -828,6 +840,7 @@ def main() -> int:
     ap.add_argument("--json-out", type=Path, default=None)
     ap.add_argument("--baseline", metavar="<path|name>", default=None,
                     help="基线 JSON 路径或档位名（如 intel-8457c、amd-epyc）；"
+                         "缺省读 bench/baseline/0.9.260-amd-epyc.json；"
                          "找不到档位退出 4 并列出可用档位")
     ap.add_argument("--allow-host-mismatch", action="store_true",
                     help="允许 host 不匹配继续跑；打印警告，结果标 NOT_COMPARABLE_HOST")
@@ -852,15 +865,18 @@ def main() -> int:
     if requested > 100:
         print(f"样本数 {requested} > 100，超出允许范围（退出码 3）")
         return 3
-    if args.thresholds is not None and args.baseline is None:
-        raise SystemExit("--thresholds 必须与 --baseline 一起使用")
-
     baseline_path = None
     if args.baseline is not None:
         try:
             baseline_path = resolve_baseline(args.baseline)
         except BaselineNotFound:
             print(f"找不到基线档位: {args.baseline}", file=sys.stderr)
+            print_baseline_profiles()
+            return 4
+    else:
+        baseline_path = default_baseline_path()
+        if not baseline_path.is_file():
+            print(f"默认基线档不存在: {baseline_path}", file=sys.stderr)
             print_baseline_profiles()
             return 4
     runs = requested
