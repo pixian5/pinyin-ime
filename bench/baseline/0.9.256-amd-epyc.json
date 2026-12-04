@@ -1,0 +1,47 @@
+{
+  "version": "0.9.256",
+  "created_at": "2026-12-04T17:19:00+08:00",
+  "source": {
+    "ref": "0.9.256",
+    "commit": "0d708aa",
+    "product_addon_sha256": "dab1021c9491071b63d936ff4863eada28625f201d98aa0c1667e6934dc2fd69",
+    "trace_build_sha256": "1f88126d01f6bbbe48958a9f81538c449cfd1db48bae75f995b9d0b7abd948b1",
+    "source_json": "bench/results/compare-0.9.256-HEAD.json"
+  },
+  "environment": {
+    "host": "vefaas-rma92r81-nzuhbye2vx-dc98q584pc5kuji3so60-sandbox",
+    "kernel": "Linux 6.6.95.bck.4-rc6-amd64 x86_64",
+    "cpu": "AMD EPYC 9Y24 96-Core Processor",
+    "nproc": 2,
+    "chroot": "/home/user/chroots/noble247",
+    "fcitx5": "5.1.7",
+    "cmake": "3.28.3",
+    "python": "3.12.3",
+    "display": "Xvfb 1280x800x24; 私有 dbus + fcitx5 + GTK3 Entry",
+    "runs": 30,
+    "method": "每个样本是独立 Xvfb + fcitx5 + GTK Entry 进程，只敲一个 z；首键口径为 ctx.type + refreshUI（与 0.9.255/0.9.256 历史 trace 相同）；P95 为 sorted 第 29 个（0-based 28）"
+  },
+  "command": "CHROOT=/home/user/chroots/noble247 bench/compare-version.sh 0.9.256 HEAD 30 --json",
+  "metrics": {
+    "ctx_type": {
+      "p50": 4.232,
+      "p95": 4.984,
+      "unit": "ms"
+    },
+    "first_to_pinyin": {
+      "p50": 374.601,
+      "p95": 430.949,
+      "p95_gate": 604.119,
+      "unit": "ms",
+      "note": "启动 P95 单次毛刺大；抗噪门取 0.9.256 历史 30 进程 P95 604.119，来源 30 次实测 P95 430.949 留档"
+    },
+    "loaded_lm_to_pinyin": {
+      "p50": 6.507,
+      "p95": 7.488,
+      "p95_gate": 10.916,
+      "unit": "ms",
+      "note": "启动 P95 单次毛刺大；抗噪门取 0.9.256 历史 30 进程 P95 10.916，来源 30 次实测 P95 7.488 留档"
+    }
+  },
+  "thresholds": "bench/baseline/thresholds.json"
+}

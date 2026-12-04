@@ -14,10 +14,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import platform
 import re
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -129,7 +132,17 @@ def resolve_ref(ref: str) -> str:
         version = ref[1:] if ref.startswith("v") else ref
         log = run(["git", "-C", str(ROOT), "log", "--all", "--format=%H",
                    "-S", version, "--", "VERSION"], check=False, capture=True)
-        for sha in (log.stdout or "").splitlines():
+        candidates = (log.stdout or "").splitlines()
+        # 同一版本号可能在 GitHub 无 workflow 同步提交里再次出现；优先
+        # 当前分支可达的提交，避免 0.9.256 随机解析到远端镜像提交。
+        local: list[str] = []
+        for sha in candidates:
+            reachable = run(
+                ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", sha, "HEAD"],
+                check=False, capture=True)
+            if reachable.returncode == 0:
+                local.append(sha)
+        for sha in local or candidates:
             show = run(["git", "-C", str(ROOT), "show", f"{sha}:VERSION"],
                        check=False, capture=True)
             if show.returncode == 0 and show.stdout.strip() == version:
@@ -287,6 +300,95 @@ GATE_METRICS = {
     "first_to_pinyin": "first log→pinyin",
     "loaded_lm_to_pinyin": "loaded lm→pinyin",
 }
+GATE_STATS = ("p50", "p95")
+DEFAULT_THRESHOLDS_PATH = Path("bench/baseline/thresholds.json")
+DEFAULT_THRESHOLD_PCT = 10.0
+
+
+def _threshold_pct(value, label: str) -> float:
+    try:
+        pct = float(value)
+    except (TypeError, ValueError) as exc:
+        raise Abort(f"阈值 {label} 不是数字: {value!r}") from exc
+    if not math.isfinite(pct):
+        raise Abort(f"阈值 {label} 必须是有限数字: {value!r}")
+    return pct
+
+
+def default_thresholds(path: Path) -> dict:
+    return {
+        "source": "default",
+        "display_path": str(path),
+        "unit": "percent",
+        "stats": list(GATE_STATS),
+        "default_pct": DEFAULT_THRESHOLD_PCT,
+        "metrics": {
+            key: {"p50_pct": DEFAULT_THRESHOLD_PCT,
+                  "p95_pct": DEFAULT_THRESHOLD_PCT}
+            for key in GATE_METRICS
+        },
+        "missing": True,
+    }
+
+
+def load_thresholds(path: Path) -> dict:
+    """读取阈值文件；文件缺失时退回内置 10%，并保留来源标记。"""
+    if not path.is_file():
+        return default_thresholds(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        raise Abort(f"阈值 JSON 解析失败 {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise Abort(f"阈值文件顶层必须是对象: {path}")
+
+    unit = str(data.get("unit", "percent")).strip().lower()
+    if unit != "percent":
+        raise Abort(f"阈值 unit 必须是 percent，实际为 {unit!r}: {path}")
+    stats = data.get("stats", list(GATE_STATS))
+    if not isinstance(stats, list) or set(stats) != set(GATE_STATS):
+        raise Abort(f"阈值 stats 必须同时包含 p50 和 p95: {path}")
+    default_pct = _threshold_pct(
+        data.get("default_pct", DEFAULT_THRESHOLD_PCT), "default_pct")
+    raw_metrics = data.get("metrics", {})
+    if not isinstance(raw_metrics, dict):
+        raise Abort(f"阈值 metrics 必须是对象: {path}")
+
+    metrics: dict[str, dict] = {}
+    for key in GATE_METRICS:
+        raw = raw_metrics.get(key, {})
+        if raw is None:
+            raw = {}
+        if not isinstance(raw, dict):
+            raise Abort(f"阈值 metrics.{key} 必须是对象: {path}")
+        # 支持按指标统一设置 pct，也支持 P50/P95 分别设置。
+        common = raw.get("pct", default_pct)
+        metrics[key] = {
+            "p50_pct": _threshold_pct(
+                raw.get("p50_pct", common), f"{key}.p50_pct"),
+            "p95_pct": _threshold_pct(
+                raw.get("p95_pct", common), f"{key}.p95_pct"),
+        }
+    return {
+        "source": "file",
+        "display_path": str(path),
+        "unit": "percent",
+        "stats": list(GATE_STATS),
+        "default_pct": default_pct,
+        "metrics": metrics,
+        "missing": False,
+    }
+
+
+def threshold_source_label(thresholds: dict) -> str:
+    if thresholds["source"] == "file":
+        return f"文件 {thresholds['display_path']}"
+    return (f"默认口径（内置 {thresholds['default_pct']:g}%；"
+            f"文件缺失: {thresholds['display_path']}）")
+
+
+def threshold_for(thresholds: dict, key: str, stat: str) -> float:
+    return float(thresholds["metrics"][key][f"{stat}_pct"])
 
 
 def load_baseline(path: Path) -> dict:
@@ -303,7 +405,7 @@ def load_baseline(path: Path) -> dict:
         item = metrics.get(key)
         if not isinstance(item, dict):
             raise Abort(f"基线缺少 metrics.{key}: {path}")
-        for stat in ("p50", "p95"):
+        for stat in GATE_STATS:
             try:
                 value = float(item[stat])
             except (KeyError, TypeError, ValueError) as exc:
@@ -317,11 +419,44 @@ def load_baseline(path: Path) -> dict:
                     raise Abort(f"基线 metrics.{key}.p95_gate 不是数字: {path}") from exc
                 if gate_value <= 0:
                     raise Abort(f"基线 metrics.{key}.p95_gate 必须 > 0: {path}")
-    limit = float(data.get("gate_max_regression_pct", 10.0))
-    if limit <= 0:
-        raise Abort(f"基线 gate_max_regression_pct 必须 > 0: {path}")
-    data["_limit"] = limit
     return data
+
+
+def cpu_model() -> str:
+    """读取 /proc/cpuinfo 的型号；云主机迁移后 CPU 代际会变，基线不可直接比。"""
+    try:
+        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return platform.processor() or "unknown"
+    for line in text.splitlines():
+        if line.lower().startswith("model name"):
+            return line.split(":", 1)[1].strip()
+    return platform.processor() or "unknown"
+
+
+def current_environment(chroot: Path | None) -> dict:
+    return {
+        "host": socket.gethostname(),
+        "kernel": f"{platform.system()} {platform.release()} {platform.machine()}",
+        "cpu": cpu_model(),
+        "nproc": os.cpu_count(),
+        "chroot": str(chroot) if chroot else None,
+    }
+
+
+def environment_warning(baseline: dict, current: dict) -> str | None:
+    """CPU/核数不同意味着基线绝对耗时失效，只提示不阻断（可能是有意换机）。"""
+    base_env = baseline.get("environment") or {}
+    diffs = []
+    for key, label in (("cpu", "CPU"), ("nproc", "核数")):
+        old = base_env.get(key)
+        new = current.get(key)
+        if old is not None and new is not None and str(old) != str(new):
+            diffs.append(f"{label} 基线 {old} / 当前 {new}")
+    if not diffs:
+        return None
+    return ("⚠ 基线环境与当前不一致：" + "；".join(diffs)
+            + "。绝对 P50/P95 不可直接比较，建议重新固化基线。")
 
 
 def item_gate(base: dict, stat: str) -> float:
@@ -330,24 +465,25 @@ def item_gate(base: dict, stat: str) -> float:
     return float(base[stat])
 
 
-def evaluate_baseline(candidate: dict, baseline: dict) -> dict:
-    limit = float(baseline["_limit"])
+def evaluate_baseline(candidate: dict, baseline: dict, thresholds: dict) -> dict:
     rows: dict[str, dict] = {}
     regressions: list[str] = []
     for key in GATE_METRICS:
         base = baseline["metrics"][key]
         cand = candidate[key]["stats"]
         rows[key] = {}
-        for stat in ("p50", "p95"):
+        for stat in GATE_STATS:
             observed = float(base[stat])
             b = float(item_gate(base, stat))
             c = float(cand[stat])
+            limit = threshold_for(thresholds, key, stat)
             change = (c - b) / b * 100.0
             margin = limit - change
             bad = change > limit
             row = {
                 "baseline": round(b, 3),
                 "candidate": round(c, 3),
+                "limit_pct": round(limit, 2),
                 "change_pct": round(change, 2),
                 "margin_pct": round(margin, 2),
                 "regression": bad,
@@ -359,17 +495,19 @@ def evaluate_baseline(candidate: dict, baseline: dict) -> dict:
                 regressions.append(f"{key}.{stat}")
     return {
         "ok": not regressions,
-        "threshold_pct": limit,
         "rows": rows,
         "regressions": regressions,
     }
 
 
-def print_gate(label: str, gate: dict, baseline_path: Path) -> None:
-    limit = gate["threshold_pct"]
-    print(f"基线门禁（阈值 +{limit:g}%）：{baseline_path}")
+def print_gate(label: str, gate: dict, baseline_path: Path,
+               thresholds: dict) -> None:
+    source = threshold_source_label(thresholds)
+    print(f"基线门禁（阈值来自：{source}；单位：%；"
+          f"判定：P50/P95 分项，任一 > 阈值即 REGRESSION）")
+    print(f"  基线文件：{baseline_path}")
     for key, name in GATE_METRICS.items():
-        for stat in ("p50", "p95"):
+        for stat in GATE_STATS:
             row = gate["rows"][key][stat]
             flag = "REGRESSION" if row["regression"] else "OK"
             base_note = ""
@@ -378,9 +516,12 @@ def print_gate(label: str, gate: dict, baseline_path: Path) -> None:
             print(
                 f"  {label:<14} {name:<20} {stat.upper():<3} "
                 f"{row['candidate']:.3f} vs {row['baseline']:.3f} "
-                f"({row['change_pct']:+.2f}%), 余量 {row['margin_pct']:.2f}pp  {flag}{base_note}"
+                f"（阈值 {row['limit_pct']:+.2f}%）"
+                f"({row['change_pct']:+.2f}%), 余量 {row['margin_pct']:.2f}pp  "
+                f"{flag}{base_note}"
             )
     print(f"  {label} 结果: {'OK' if gate['ok'] else 'REGRESSION'}")
+    print(f"  阈值来源: {source}")
     print()
 
 
@@ -392,11 +533,16 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--json-out", type=Path, default=None)
     ap.add_argument("--baseline", type=Path, default=None,
-                    help="基线 JSON；A/B 两侧 P50 或 P95 劣化 >10% 则 REGRESSION")
+                    help="基线 JSON；配合 --thresholds 逐项判定 REGRESSION")
+    ap.add_argument("--thresholds", type=Path, default=None,
+                    help="阈值 JSON；缺省读 bench/baseline/thresholds.json，"
+                         "缺失则用内置 10%")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
     if not 1 <= args.runs <= 100:
         raise SystemExit("次数必须在 1..100")
+    if args.thresholds is not None and args.baseline is None:
+        raise SystemExit("--thresholds 必须与 --baseline 一起使用")
     runs = args.runs
 
     chroot_env = os.environ.get("CHROOT", "").strip()
@@ -409,6 +555,17 @@ def main() -> int:
         "b": resolve_ref(args.ref_b),
     }
     baseline = load_baseline(args.baseline) if args.baseline else None
+    current_env = current_environment(chroot)
+    if baseline is not None:
+        warn = environment_warning(baseline, current_env)
+        if warn:
+            print(warn, file=sys.stderr, flush=True)
+    thresholds = None
+    if baseline is not None:
+        threshold_arg = args.thresholds or DEFAULT_THRESHOLDS_PATH
+        threshold_path = (threshold_arg if threshold_arg.is_absolute()
+                          else ROOT / threshold_arg)
+        thresholds = load_thresholds(threshold_path)
     same_ref = resolved["a"] == resolved["b"]
 
     tag = f"{os.getpid()}-{int(time.time())}"
@@ -525,12 +682,14 @@ def main() -> int:
         gates: dict[str, dict] = {}
         gate_ok = True
         if baseline is not None:
+            assert thresholds is not None
             for label, ref in (("a", args.ref_a), ("b", args.ref_b)):
                 gates[label] = evaluate_baseline(
-                    a_stats if label == "a" else b_stats, baseline)
-                print_gate(ref, gates[label], args.baseline)
+                    a_stats if label == "a" else b_stats, baseline, thresholds)
+                print_gate(ref, gates[label], args.baseline, thresholds)
             gate_ok = all(g["ok"] for g in gates.values())
-            print(f"基线门禁总结: {'OK' if gate_ok else 'REGRESSION'}")
+            print(f"基线门禁总结: {'OK' if gate_ok else 'REGRESSION'}"
+                  f"（阈值来自: {threshold_source_label(thresholds)}）")
 
         payload = {
             "version": (ROOT / "VERSION").read_text(encoding="utf-8").strip()
@@ -540,7 +699,7 @@ def main() -> int:
             "runs_requested": runs,
             "all_ok": ok,
             "environment": {
-                "chroot": str(chroot) if chroot else None,
+                **current_env,
                 "addon": addon,
                 "trace_helper": str(THIS.parent / "compare_version_run.py"),
                 "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -556,7 +715,14 @@ def main() -> int:
             },
             "baseline": {
                 "path": str(args.baseline),
-                "threshold_pct": baseline["_limit"] if baseline else None,
+                "thresholds": {
+                    "source": thresholds["source"],
+                    "path": thresholds["display_path"],
+                    "unit": thresholds["unit"],
+                    "stats": thresholds["stats"],
+                    "default_pct": thresholds["default_pct"],
+                    "metrics": thresholds["metrics"],
+                } if thresholds is not None else None,
                 "a": gates.get("a"),
                 "b": gates.get("b"),
             } if baseline is not None else None,

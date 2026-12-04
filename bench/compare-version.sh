@@ -8,8 +8,9 @@
 #     --baseline bench/baseline/0.9.256.json
 #
 # --baseline 模式：A/B 两侧的三组指标（ctx.type、first log→pinyin、
-# loaded lm→pinyin）分别与基线比；任一 P50 或 P95 劣化超过 +10%
-# 输出 REGRESSION 并以退出码 1 结束，否则输出 OK 与余量百分比。
+# loaded lm→pinyin）分别与基线比；阈值从 bench/baseline/thresholds.json
+# 读取（单位百分比，P50/P95 分项），任一超过即输出 REGRESSION 并退出 1。
+# 阈值文件缺失时用内置 10%，输出会标明「默认口径」。
 # 启动两段的基线可带 p95_gate，用历史 30 进程 P95 作抗噪门。
 #
 # 输出：首键处理（ctx.type + refreshUI，历史 4.479/5.021 同口径）、
