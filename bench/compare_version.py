@@ -437,20 +437,20 @@ def print_baseline_profiles() -> None:
     print("用法：--baseline <档位名|路径>，例如 --baseline intel-8457c")
 
 
-def resolve_baseline(value: str) -> Path:
-    """把 --baseline 的路径或档位名解析成实际 JSON 文件。"""
+def resolve_baseline_info(value: str) -> tuple[Path, str]:
+    """解析 --baseline，并返回选中原因（供 --print-baseline 展示）。"""
     raw = Path(value).expanduser()
     if raw.is_file():
-        return raw.resolve()
+        return raw.resolve(), "`--baseline` 指定（路径）"
     if not raw.is_absolute():
         rooted = ROOT / raw
         if rooted.is_file():
-            return rooted.resolve()
+            return rooted.resolve(), "`--baseline` 指定（路径）"
 
     profiles = baseline_profiles()
     exact = [p for p in profiles if p.name == value or p.stem == value]
     if len(exact) == 1:
-        return exact[0]
+        return exact[0], "`--baseline` 指定"
 
     aliases = []
     for profile in profiles:
@@ -458,15 +458,24 @@ def resolve_baseline(value: str) -> Path:
         if alias == value or profile.stem.endswith(f"-{value}"):
             aliases.append(profile)
     if len(aliases) == 1:
-        return aliases[0]
+        return aliases[0], f"hostslug 别名命中（{value}）"
     if len(aliases) > 1:
         # 同一 hostslug 会有多个历史版本；按别名选时优先当前默认档，否则取最新。
         defaults = [p for p in aliases if p.stem == DEFAULT_BASELINE_STEM]
         if len(defaults) == 1:
-            return defaults[0]
-        aliases.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-        return aliases[0]
+            chosen = defaults[0]
+            extra = "同别名多档，优先默认档"
+        else:
+            aliases.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+            chosen = aliases[0]
+            extra = "同别名多档，取最新"
+        return chosen, f"hostslug 别名命中（{value}；{extra}）"
     raise BaselineNotFound(value)
+
+
+def resolve_baseline(value: str) -> Path:
+    """把 --baseline 的路径或档位名解析成实际 JSON 文件。"""
+    return resolve_baseline_info(value)[0]
 
 
 def load_baseline(path: Path) -> dict:
@@ -572,6 +581,78 @@ def find_formal_baseline(host: dict) -> tuple[Path, dict] | None:
         same_host.sort(key=lambda item: item[0], reverse=True)
         return same_host[0][1], same_host[0][2]
     return default_pair
+
+
+def print_baseline_report(path: Path, data: dict, reason: str,
+                          current: dict, *, ref_a: str | None = None,
+                          ref_b: str | None = None, runs: int | None = None,
+                          allow_host_mismatch: bool = False) -> int:
+    """--print-baseline：只报选中的档，不启动构建/采样。
+
+    返回 0（host 匹配）或 2（host 不匹配，保持原有跨宿主退出语义）。
+    不匹配时列出同目录所有档，并给出同 hostslug 的建议命令。
+    """
+    baseline_slug = host_slug(data["_host"])
+    current_slug = host_slug(current)
+    print("基线选择：")
+    print(f"  档文件名: {path.name}")
+    print(f"  路径: {display_baseline_path(path)}")
+    print(f"  version: {data.get('version', 'unknown')}")
+    print(f"  hostslug: {baseline_slug}")
+    print(f"  host: {format_host(data['_host'])}")
+    print(f"  runs: {data.get('_runs', 0)}")
+    print(f"  当前宿主 hostslug: {current_slug}")
+    print(f"  选中原因: {reason}")
+    print("  三组 P95 / gate：")
+    for key, name in GATE_METRICS.items():
+        item = data["metrics"][key]
+        gate = item.get("p95_gate")
+        gate_text = f"{float(gate):.3f}" if gate is not None else "N/A（无 gate，按 P95 判定）"
+        print(f"    {name:<20} P95 {float(item['p95']):.3f}  gate {gate_text}")
+
+    if baseline_slug == current_slug:
+        print("  宿主匹配: OK")
+        return 0
+
+    print()
+    print(f"宿主不匹配：当前 {current_slug}，选中档 {baseline_slug}；"
+          "跨宿主门禁仍会退出 2。")
+    print("同目录可用档（档名 + hostslug + runs）：")
+    candidates: list[tuple[Path, dict, str]] = []
+    for profile in baseline_profiles():
+        try:
+            profile_data = load_baseline(profile)
+        except Abort as exc:
+            print(f"  {profile.name}  hostslug=?  runs=?  （无法读取：{exc}）")
+            continue
+        profile_slug = host_slug(profile_data["_host"])
+        profile_runs = profile_data.get("_runs", 0)
+        marker = "  [默认]" if profile.stem == DEFAULT_BASELINE_STEM else ""
+        print(f"  {profile.name}  hostslug={profile_slug}  runs={profile_runs}{marker}")
+        candidates.append((profile, profile_data, profile_slug))
+
+    compatible = [item for item in candidates if item[2] == current_slug]
+    command_ref_a = ref_a or "HEAD"
+    command_ref_b = ref_b or "HEAD"
+    command_runs = runs if runs is not None else 20
+    if compatible:
+        # 优先默认档；否则取 created_at 最新，再按 mtime 兜底。
+        compatible.sort(
+            key=lambda item: (str(item[1].get("created_at", "")),
+                              item[0].stat().st_mtime),
+            reverse=True,
+        )
+        defaults = [item for item in compatible if item[0].stem == DEFAULT_BASELINE_STEM]
+        recommended = defaults[0] if defaults else compatible[0]
+        print(f"建议命令：bench/compare-version.sh {command_ref_a} {command_ref_b} "
+              f"{command_runs} --baseline {recommended[0].stem}")
+    else:
+        print("建议：当前 hostslug 无可用档，先重采：")
+        print(f"  bench/compare-version.sh {command_ref_a} {command_ref_b} 30 --update-baseline")
+    if allow_host_mismatch:
+        print("  --allow-host-mismatch 已指定：仅打印，退出码按允许处理。")
+        return 0
+    return 2
 
 
 def p95_gates_for_stats(stats: dict, official: tuple[Path, dict] | None,
@@ -876,13 +957,17 @@ def print_gate(label: str, gate: dict, baseline_path: Path,
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("ref_a")
-    ap.add_argument("ref_b")
+    ap.add_argument("ref_a", nargs="?")
+    ap.add_argument("ref_b", nargs="?")
     ap.add_argument("runs", nargs="?", type=int, default=None)
     ap.add_argument("--runs", dest="runs_opt", type=int, default=None,
                     help="候选样本数；<20 直接退出 3（P95 没有意义）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--json-out", type=Path, default=None)
+    ap.add_argument("--print-baseline", action="store_true",
+                    help="只解析并打印最终选中的基线档（文件、version、hostslug、"
+                         "runs、三组 P95/gate、选中原因），不构建不采样；"
+                         "host 不匹配时列出同目录所有档并给建议命令，仍退出 2")
     ap.add_argument("--baseline", metavar="<path|name>", default=None,
                     help="基线 JSON 路径或档位名（如 intel-8457c、amd-epyc）；"
                          "缺省读 bench/baseline/0.9.260-amd-epyc.json；"
@@ -899,6 +984,32 @@ def main() -> int:
                          "缺失则用内置 10%%")
     ap.add_argument("--keep", action="store_true")
     args = ap.parse_args()
+
+    if args.print_baseline:
+        if args.baseline is not None:
+            try:
+                baseline_path, reason = resolve_baseline_info(args.baseline)
+            except BaselineNotFound:
+                print(f"找不到基线档位: {args.baseline}", file=sys.stderr)
+                print_baseline_profiles()
+                return 4
+        else:
+            baseline_path = default_baseline_path()
+            reason = "默认档（未传 --baseline）"
+            if not baseline_path.is_file():
+                print(f"默认基线档不存在: {baseline_path}", file=sys.stderr)
+                print_baseline_profiles()
+                return 4
+        baseline = load_baseline(baseline_path)
+        return print_baseline_report(
+            baseline_path, baseline, reason, current_host(),
+            ref_a=args.ref_a, ref_b=args.ref_b,
+            runs=args.runs_opt if args.runs_opt is not None else args.runs,
+            allow_host_mismatch=args.allow_host_mismatch,
+        )
+
+    if args.ref_a is None or args.ref_b is None:
+        ap.error("ref_a 和 ref_b 必填（除非使用 --print-baseline）")
     if args.runs is not None and args.runs_opt is not None and args.runs != args.runs_opt:
         print("样本数冲突：位置参数与 --runs 不一致，退出 3")
         return 3
