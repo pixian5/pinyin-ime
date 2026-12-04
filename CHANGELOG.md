@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.272（2026-12-05）
+
+- 新增 `docs/20261205-0705-TSan退出SEGV处置口径-豆包.md`：明确已知栈精确判据（rc=66、`~PinyinIMEEngine`/`libIMECore` 同处、8 类用例全部通过）、人工重跑上限 1 次与必须留存的证据、换栈/换 rc/本地复现/产品 diff 非空等升级真问题条件，以及禁止无条件 retry/`continue-on-error` 的理由。
+- README【下一步待实现】增加该口径的入口；本轮只写文档，不改 workflow、不加自动重试、不动门禁。
+- 版本 `0.9.272`。
+
 ## v0.9.271（2026-12-05）
 
 - 定性 CI `build-eval` 的 TSan 退出阶段 SEGV：run `47439708808` 在 8 类用例全过、holdout 门禁通过后，于 `libime::TrieDictionary::~TrieDictionary` → `fcitx::ConnectableObject::_unregisterSignal` 崩溃（rc=66）。
