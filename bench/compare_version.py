@@ -70,6 +70,10 @@ class Abort(RuntimeError):
     pass
 
 
+class BaselineNotFound(RuntimeError):
+    """--baseline 的名字/路径找不到对应档位。"""
+
+
 def run(cmd: list[str], *, cwd: Path | None = None, check: bool = True,
         capture: bool = False, timeout: float | None = None) -> subprocess.CompletedProcess:
     print("+", " ".join(shlex.quote(str(x)) for x in cmd), flush=True)
@@ -303,6 +307,8 @@ GATE_METRICS = {
 GATE_STATS = ("p50", "p95")
 DEFAULT_THRESHOLDS_PATH = Path("bench/baseline/thresholds.json")
 DEFAULT_THRESHOLD_PCT = 10.0
+BASELINE_DIR = ROOT / "bench" / "baseline"
+DEFAULT_BASELINE_STEM = "0.9.256"
 
 
 def _threshold_pct(value, label: str) -> float:
@@ -389,6 +395,66 @@ def threshold_source_label(thresholds: dict) -> str:
 
 def threshold_for(thresholds: dict, key: str, stat: str) -> float:
     return float(thresholds["metrics"][key][f"{stat}_pct"])
+
+
+def baseline_profiles() -> list[Path]:
+    """返回 bench/baseline/ 下的档位，排除阈值配置。"""
+    if not BASELINE_DIR.is_dir():
+        return []
+    return sorted(
+        (p for p in BASELINE_DIR.glob("*.json")
+         if p.name != DEFAULT_THRESHOLDS_PATH.name),
+        key=lambda p: (p.stem != DEFAULT_BASELINE_STEM, p.stem),
+    )
+
+
+def profile_alias(path: Path) -> str | None:
+    """0.9.256-intel-8457c -> intel-8457c；默认档位没有别名。"""
+    m = re.match(r"^\d+(?:\.\d+)+-(.+)$", path.stem)
+    return m.group(1) if m else None
+
+
+def print_baseline_profiles() -> None:
+    print("可用基线档位（bench/baseline/）：")
+    profiles = baseline_profiles()
+    if not profiles:
+        print("  （目录为空）")
+        return
+    for profile in profiles:
+        notes = []
+        if profile.stem == DEFAULT_BASELINE_STEM:
+            notes.append("默认")
+        alias = profile_alias(profile)
+        if alias:
+            notes.append(f"别名 {alias}")
+        suffix = f"（{'，'.join(notes)}）" if notes else ""
+        print(f"  - {profile.stem}{suffix}")
+    print("用法：--baseline <档位名|路径>，例如 --baseline intel-8457c")
+
+
+def resolve_baseline(value: str) -> Path:
+    """把 --baseline 的路径或档位名解析成实际 JSON 文件。"""
+    raw = Path(value).expanduser()
+    if raw.is_file():
+        return raw.resolve()
+    if not raw.is_absolute():
+        rooted = ROOT / raw
+        if rooted.is_file():
+            return rooted.resolve()
+
+    profiles = baseline_profiles()
+    exact = [p for p in profiles if p.name == value or p.stem == value]
+    if len(exact) == 1:
+        return exact[0]
+
+    aliases = []
+    for profile in profiles:
+        alias = profile_alias(profile)
+        if alias == value or profile.stem.endswith(f"-{value}"):
+            aliases.append(profile)
+    if len(aliases) == 1:
+        return aliases[0]
+    raise BaselineNotFound(value)
 
 
 def load_baseline(path: Path) -> dict:
@@ -520,7 +586,8 @@ def item_gate(base: dict, stat: str) -> float:
     return float(base[stat])
 
 
-def evaluate_baseline(candidate: dict, baseline: dict, thresholds: dict) -> dict:
+def evaluate_baseline(candidate: dict, baseline: dict, thresholds: dict,
+                      *, host_mismatch: bool = False) -> dict:
     rows: dict[str, dict] = {}
     regressions: list[str] = []
     sample_size = int(baseline.get("_runs", 0))
@@ -559,6 +626,10 @@ def evaluate_baseline(candidate: dict, baseline: dict, thresholds: dict) -> dict
                 regressions.append(f"{key}.{stat}")
     return {
         "ok": not regressions,
+        "status": "NOT_COMPARABLE_HOST" if host_mismatch else (
+            "OK" if not regressions else "REGRESSION"
+        ),
+        "host_mismatch": host_mismatch,
         "rows": rows,
         "regressions": regressions,
         "sample_size": sample_size,
@@ -572,6 +643,8 @@ def print_gate(label: str, gate: dict, baseline_path: Path,
           f"判定：P50/P95 分项，任一 > 阈值即 REGRESSION；"
           f"P95 样本 < 20 时跳过）")
     print(f"  基线文件：{baseline_path}（runs={gate['sample_size']}）")
+    if gate.get("host_mismatch"):
+        print("  警告：host 不匹配，已允许继续；本结果标 NOT_COMPARABLE_HOST，指标仅参考")
     for key, name in GATE_METRICS.items():
         for stat in GATE_STATS:
             row = gate["rows"][key][stat]
@@ -592,7 +665,7 @@ def print_gate(label: str, gate: dict, baseline_path: Path,
                 f"({row['change_pct']:+.2f}%), 余量 {row['margin_pct']:.2f}pp  "
                 f"{flag}{base_note}"
             )
-    print(f"  {label} 结果: {'OK' if gate['ok'] else 'REGRESSION'}")
+    print(f"  {label} 结果: {gate.get('status', 'OK' if gate['ok'] else 'REGRESSION')}")
     print(f"  阈值来源: {source}")
     print()
 
@@ -606,8 +679,11 @@ def main() -> int:
                     help="候选样本数；<20 直接退出 3（P95 没有意义）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--json-out", type=Path, default=None)
-    ap.add_argument("--baseline", type=Path, default=None,
-                    help="基线 JSON；配合 --thresholds 逐项判定 REGRESSION")
+    ap.add_argument("--baseline", metavar="<path|name>", default=None,
+                    help="基线 JSON 路径或档位名（如 intel-8457c、amd-epyc）；"
+                         "找不到档位退出 4 并列出可用档位")
+    ap.add_argument("--allow-host-mismatch", action="store_true",
+                    help="允许 host 不匹配继续跑；打印警告，结果标 NOT_COMPARABLE_HOST")
     ap.add_argument("--thresholds", type=Path, default=None,
                     help="阈值 JSON；缺省读 bench/baseline/thresholds.json，"
                          "缺失则用内置 10%")
@@ -627,6 +703,15 @@ def main() -> int:
         return 3
     if args.thresholds is not None and args.baseline is None:
         raise SystemExit("--thresholds 必须与 --baseline 一起使用")
+
+    baseline_path = None
+    if args.baseline is not None:
+        try:
+            baseline_path = resolve_baseline(args.baseline)
+        except BaselineNotFound:
+            print(f"找不到基线档位: {args.baseline}", file=sys.stderr)
+            print_baseline_profiles()
+            return 4
     runs = requested
 
     chroot_env = os.environ.get("CHROOT", "").strip()
@@ -634,14 +719,20 @@ def main() -> int:
     if chroot is not None and not (chroot / "bin" / "bash").exists():
         raise SystemExit(f"CHROOT 不存在或不是 chroot: {chroot}")
 
-    baseline = load_baseline(args.baseline) if args.baseline else None
+    baseline = load_baseline(baseline_path) if baseline_path else None
     host_now = current_host()
-    if baseline is not None and baseline["_host"] != host_now:
-        print("宿主已变更，基线不可比")
+    host_mismatch = baseline is not None and baseline["_host"] != host_now
+    if host_mismatch:
+        if not args.allow_host_mismatch:
+            print("宿主已变更，基线不可比")
+            print(f"  基线 host: {format_host(baseline['_host'])}")
+            print(f"  当前 host: {format_host(host_now)}")
+            print("  请重新采集基线，或恢复到基线记录的同型号 CPU/核数宿主后再跑门禁。")
+            return 2
+        print("警告：宿主已变更，基线不可比；--allow-host-mismatch 已允许继续")
+        print("  结果标 NOT_COMPARABLE_HOST，指标仅参考")
         print(f"  基线 host: {format_host(baseline['_host'])}")
         print(f"  当前 host: {format_host(host_now)}")
-        print("  请重新采集基线，或恢复到基线记录的同型号 CPU/核数宿主后再跑门禁。")
-        return 2
 
     resolved = {
         "a": resolve_ref(args.ref_a),
@@ -777,10 +868,17 @@ def main() -> int:
             assert thresholds is not None
             for label, ref in (("a", args.ref_a), ("b", args.ref_b)):
                 gates[label] = evaluate_baseline(
-                    a_stats if label == "a" else b_stats, baseline, thresholds)
-                print_gate(ref, gates[label], args.baseline, thresholds)
+                    a_stats if label == "a" else b_stats, baseline, thresholds,
+                    host_mismatch=host_mismatch)
+                print_gate(ref, gates[label], baseline_path, thresholds)
             gate_ok = all(g["ok"] for g in gates.values())
-            print(f"基线门禁总结: {'OK' if gate_ok else 'REGRESSION'}"
+            if not gate_ok:
+                summary = "REGRESSION"
+            elif host_mismatch:
+                summary = "NOT_COMPARABLE_HOST"
+            else:
+                summary = "OK"
+            print(f"基线门禁总结: {summary}"
                   f"（阈值来自: {threshold_source_label(thresholds)}）")
 
         payload = {
@@ -806,8 +904,10 @@ def main() -> int:
                 "delta": delta,
             },
             "baseline": {
-                "path": str(args.baseline),
+                "path": str(baseline_path),
                 "host": baseline["_host"],
+                "host_mismatch": host_mismatch,
+                "allow_host_mismatch": bool(args.allow_host_mismatch),
                 "thresholds": {
                     "source": thresholds["source"],
                     "path": thresholds["display_path"],

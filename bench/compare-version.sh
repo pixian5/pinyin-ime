@@ -6,13 +6,18 @@
 #   CHROOT=... bench/compare-version.sh 0.9.256 HEAD --json
 #   CHROOT=... bench/compare-version.sh 0.9.256 HEAD 30 \
 #     --baseline bench/baseline/0.9.256.json
-#   CHROOT=... bench/compare-version.sh 0.9.257 HEAD --runs 30 --baseline ...
+#   CHROOT=... bench/compare-version.sh 0.9.257 HEAD --runs 30 --baseline 0.9.256
+#   CHROOT=... bench/compare-version.sh 0.9.258 HEAD --baseline intel-8457c
 #
 # --baseline 模式：A/B 两侧的三组指标（ctx.type、first log→pinyin、
 # loaded lm→pinyin）分别与基线比；阈值从 bench/baseline/thresholds.json
 # 读取（单位百分比，P50/P95 分项），任一超过即输出 REGRESSION 并退出 1。
+# --baseline 可传路径或档位名：档位名在 bench/baseline/ 下查找，
+# 如 0.9.256、amd-epyc、intel-8457c；找不到则列出档位并退出 4。
 # 读基线时先校验 host（/proc/cpuinfo model name + 核数）；不一致输出
 # 「宿主已变更，基线不可比」并退出 2，与 REGRESSION 的 1 区分。
+# 显式 --allow-host-mismatch 可继续跑，但结果标 NOT_COMPARABLE_HOST，
+# 指标仅参考；此时完成跑分且指标未回归仍返回 0。
 # 阈值文件缺失时用内置 10%，输出会标明「默认口径」。
 # 候选样本 <20 直接退出 3；基线 runs <20 时 P95 输出 N/A 并跳过，P50 照常比。
 # 启动两段的基线可带 p95_gate，用历史 30 进程 P95 作抗噪门。
