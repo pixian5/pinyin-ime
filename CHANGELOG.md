@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.270（2026-12-05）
+
+- CI `build-eval` 接入 `bench/test_select_baseline.py`：`scripts/ci_build.sh` 增加 `pre-benchmark` / `benchmark-only` 两段，workflow 在单测、警告、快捷词、fuzz 之后，clean 语料/快照/holdout 评测之前执行独立 step；纯标准库、临时目录夹具，不跑 benchmark、不联网。
+- 只加测试与 CI 入口，不改 `select_default_baseline()`、不动基线 JSON；runner 若为第三种 CPU，benchmark 的 host 门禁仍按原规则失败，不调整门禁。
+- 版本 `0.9.270`。
+
 ## v0.9.255（2026-12-04）
 
 - addon 启动预热：`PinyinIMEEngine` 构造函数在 `registerProperty()` 前构造临时 `libime::PinyinContext`，`type("z")` 后 `clear()`；数据缺失时跳过，预热耗时留在 daemon 启动阶段。

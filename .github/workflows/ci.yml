@@ -51,8 +51,14 @@ jobs:
       - name: Static checks
         run: bash scripts/ci_static.sh
 
-      - name: Build, test and evaluate
-        run: bash scripts/ci_build.sh
+      - name: Build and unit tests
+        run: bash scripts/ci_build.sh pre-benchmark
+
+      - name: Default baseline selector test
+        run: python3 bench/test_select_baseline.py
+
+      - name: Benchmark and baseline gate
+        run: bash scripts/ci_build.sh benchmark-only
 
   proot-ptrace-smoke:
     # v0.9.239：独立 job 只验证 proot 5.5 在 GitHub runner 的 ptrace 稳定性；
