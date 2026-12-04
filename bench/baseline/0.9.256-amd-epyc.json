@@ -1,5 +1,9 @@
 {
   "version": "0.9.256",
+  "host": {
+    "model_name": "AMD EPYC 9Y24 96-Core Processor",
+    "nproc": 2
+  },
   "created_at": "2026-12-04T17:19:00+08:00",
   "source": {
     "ref": "0.9.256",

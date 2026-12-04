@@ -419,6 +419,7 @@ def load_baseline(path: Path) -> dict:
                     raise Abort(f"基线 metrics.{key}.p95_gate 不是数字: {path}") from exc
                 if gate_value <= 0:
                     raise Abort(f"基线 metrics.{key}.p95_gate 必须 > 0: {path}")
+    data["_host"] = normalize_host(data.get("host"), path)
     return data
 
 
@@ -434,12 +435,52 @@ def cpu_model() -> str:
     return platform.processor() or "unknown"
 
 
+def cpu_cores() -> int:
+    """按 /proc/cpuinfo 的 processor 行数取核数，取不到再退回 os.cpu_count。"""
+    try:
+        text = Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return os.cpu_count() or 1
+    count = sum(1 for line in text.splitlines()
+                if line.strip().lower().startswith("processor"))
+    return count or os.cpu_count() or 1
+
+
+def current_host() -> dict:
+    """基线 host 的当前指纹：CPU model name + 核数，不含 hostname。"""
+    return {"model_name": cpu_model(), "nproc": cpu_cores()}
+
+
+def normalize_host(value, path: Path | None = None) -> dict:
+    """校验并归一化基线 host；兼容 model_name/cpu_model/cpu 与 nproc/cores。"""
+    if not isinstance(value, dict):
+        raise Abort(f"基线 host 必须是对象，包含 model_name 与 nproc: {path}")
+    model = value.get("model_name", value.get("cpu_model", value.get("cpu")))
+    nproc = value.get("nproc", value.get("cores"))
+    if model is None or nproc is None:
+        raise Abort(f"基线 host 必须包含 model_name 与 nproc: {path}")
+    model_text = " ".join(str(model).split())
+    if not model_text:
+        raise Abort(f"基线 host.model_name 不能为空: {path}")
+    try:
+        nproc_int = int(nproc)
+    except (TypeError, ValueError) as exc:
+        raise Abort(f"基线 host.nproc 不是整数: {value!r} ({path})") from exc
+    if nproc_int <= 0:
+        raise Abort(f"基线 host.nproc 必须 > 0: {path}")
+    return {"model_name": model_text, "nproc": nproc_int}
+
+
+def format_host(host: dict) -> str:
+    return f"{host['model_name']} / {host['nproc']} 核"
+
+
 def current_environment(chroot: Path | None) -> dict:
     return {
         "host": socket.gethostname(),
         "kernel": f"{platform.system()} {platform.release()} {platform.machine()}",
         "cpu": cpu_model(),
-        "nproc": os.cpu_count(),
+        "nproc": cpu_cores(),
         "chroot": str(chroot) if chroot else None,
     }
 
@@ -550,11 +591,19 @@ def main() -> int:
     if chroot is not None and not (chroot / "bin" / "bash").exists():
         raise SystemExit(f"CHROOT 不存在或不是 chroot: {chroot}")
 
+    baseline = load_baseline(args.baseline) if args.baseline else None
+    host_now = current_host()
+    if baseline is not None and baseline["_host"] != host_now:
+        print("宿主已变更，基线不可比")
+        print(f"  基线 host: {format_host(baseline['_host'])}")
+        print(f"  当前 host: {format_host(host_now)}")
+        print("  请重新采集基线，或恢复到基线记录的同型号 CPU/核数宿主后再跑门禁。")
+        return 2
+
     resolved = {
         "a": resolve_ref(args.ref_a),
         "b": resolve_ref(args.ref_b),
     }
-    baseline = load_baseline(args.baseline) if args.baseline else None
     current_env = current_environment(chroot)
     if baseline is not None:
         warn = environment_warning(baseline, current_env)
@@ -715,6 +764,7 @@ def main() -> int:
             },
             "baseline": {
                 "path": str(args.baseline),
+                "host": baseline["_host"],
                 "thresholds": {
                     "source": thresholds["source"],
                     "path": thresholds["display_path"],
