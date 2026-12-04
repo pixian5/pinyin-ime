@@ -14,7 +14,8 @@
 # 读取（单位百分比，P50/P95 分项），任一超过即输出 REGRESSION 并退出 1。
 # --baseline 可传路径或档位名：档位名在 bench/baseline/ 下查找，
 # 如 0.9.256、amd-epyc、intel-8457c；找不到则列出档位并退出 4。
-# 不传 --baseline 时默认读 bench/baseline/0.9.260-amd-epyc.json。
+# 不传 --baseline 时按当前宿主选最高版本正式档；同宿主无正式档则回退
+# bench/baseline/0.9.260-amd-epyc.json 并打印回退原因。
 # --print-baseline：只解析并打印最终选中的档（文件、version、hostslug、runs、
 # 三组 P95/gate、选中原因），不构建不采样；host 不匹配时列同目录所有档并给
 # 建议命令，跨宿主仍退出 2。

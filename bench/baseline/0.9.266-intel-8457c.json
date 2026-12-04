@@ -1,0 +1,45 @@
+{
+  "version": "0.9.266",
+  "host": {
+    "model_name": "Intel(R) Xeon(R) Platinum 8457C",
+    "nproc": 2
+  },
+  "runs": 30,
+  "created_at": "2026-12-05T05:44:12+08:00",
+  "metrics": {
+    "ctx_type": {
+      "p50": 5.322,
+      "p95": 6.966,
+      "p95_gate": 7.663,
+      "p95_gate_src": "max(本次实测 P95 6.966, 正式档 bench/baseline/0.9.259-intel-8457c.json P95 5.464) × 1.10 = 7.663",
+      "p95_gate_cap": "正式档 p95_gate 7.965 × 1.05 = 8.363；未截住原式 7.663，取 7.663"
+    },
+    "first_to_pinyin": {
+      "p50": 488.942,
+      "p95": 555.705,
+      "p95_gate": 611.276,
+      "p95_gate_src": "max(本次实测 P95 555.705, 正式档 bench/baseline/0.9.259-intel-8457c.json P95 526.075) × 1.10 = 611.276",
+      "p95_gate_cap": "正式档 p95_gate 608.302 × 1.05 = 638.717；未截住原式 611.276，取 611.276"
+    },
+    "loaded_lm_to_pinyin": {
+      "p50": 8.25,
+      "p95": 9.336,
+      "p95_gate": 10.27,
+      "p95_gate_src": "max(本次实测 P95 9.336, 正式档 bench/baseline/0.9.259-intel-8457c.json P95 8.380) × 1.10 = 10.270",
+      "p95_gate_cap": "正式档 p95_gate 10.467 × 1.05 = 10.990；未截住原式 10.270，取 10.270"
+    }
+  },
+  "environment": {
+    "host": "vefaas-8qg1lv1p-yqcafjb7ge-dc9iuvg5703udpvjdq3g-sandbox",
+    "kernel": "Linux 6.6.95.bck.4-rc6-amd64 x86_64",
+    "cpu": "Intel(R) Xeon(R) Platinum 8457C",
+    "nproc": 2,
+    "chroot": "/home/user/chroots/noble247",
+    "addon": "/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so"
+  },
+  "source": {
+    "tool": "bench/compare_version.py",
+    "ref": "HEAD",
+    "option": "--update-baseline"
+  }
+}

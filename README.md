@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.266`（2026-12-05）
+当前源码版本：`0.9.267`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **当前宿主正式档与默认自动选择：Intel 8457C 30 次自采，默认按 hostslug 选档**：当前 host `Intel Xeon Platinum 8457C / 2 核`、hostslug `intel-8457c`；`HEAD HEAD 30` 写入 `bench/baseline/0.9.266-intel-8457c.json`，ctx `P50/P95/gate 5.322/6.966/7.663`、first `488.942/555.705/611.276`、loaded `8.250/9.336/10.270`，三组均走正常 1.05 上限路径。默认档不再固定读 `0.9.260-amd-epyc`：`select_default_baseline()` 按 host 完全匹配、排除带 `role` 的观察档、版本最高、created_at 最新选择；当前选中新档，AMD 宿主选中 `0.9.260-amd-epyc`，无同宿主档则回退 AMD 并在 stderr 打印原因。自检：当前 `--print-baseline` exit 0 选中 `0.9.266-intel-8457c`；模拟 `intel-9999x` 回退 AMD exit 2；默认门禁 `HEAD HEAD 20` OK exit 0。`thresholds.json`、addon、产品源码未改；版本升至 `0.9.267`。详见 **[当前宿主正式档](docs/20261205-0544-当前宿主正式档-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261205-0544-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261205-0544-下一步待实现-豆包.md)**。
 
 - **宿主漂移观察档：默认红线不动，另建 `0.9.265-amd-epyc-slow` 对照**：按上一轮 30 次慢机统计生成 `bench/baseline/0.9.265-amd-epyc-slow.json`，`role=host-drift-observe`、`drift_vs=0.9.260-amd-epyc`，ctx `P50/P95/gate 4.187/4.448/5.987`、first `421.483/478.579/526.437`、loaded `7.602/8.096/8.906`；默认档 `0.9.260-amd-epyc` 仍未改、未重校准。`--print-baseline` 对观察档多打印 `role` / `drift_vs`；默认档门禁 `REGRESSION` 时输出 `疑似宿主漂移，可用 --baseline 0.9.265-amd-epyc-slow 对照（不改变默认红线）`，不改变退出码。自检：默认解析仍 `0.9.260-amd-epyc`、默认档输出无 role/drift；模拟 AMD 宿主指定观察档可打印三组 P95/gate；模拟默认门禁失败实际打印提示。注意本轮云主机已迁到 Intel 8457C，实际读 AMD 档会按 host 退 2；AMD 语义用宿主模拟验证。`thresholds.json`、addon、产品源码未改；版本升至 `0.9.266`。详见 **[宿主漂移观察档](docs/20261205-0528-宿主漂移观察档-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261205-0528-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261205-0528-下一步待实现-豆包.md)**。
 
