@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.272`（2026-12-05）
+当前源码版本：`0.9.273`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **CI 增加 TSan 失败只读分类，版本升至 `0.9.273`**：新增 `scripts/classify_tsan_fail.py`，日志同时命中 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 才打印 `VERDICT: KNOWN-TSAN-SEGV` 并指向处置口径文档，否则打印 `VERDICT: UNKNOWN-FAILURE` 及三项命中情况；两种结论都 exit 0。workflow 在 `build-eval` 的 benchmark step 用 `tee` 落日志，并在其后加 `if: failure()` 的诊断 step，只打印判定，不改 job 成败、不加 retry/`continue-on-error`。真实 0.9.270 日志判 KNOWN，`rc=1` 假日志判 UNKNOWN。详见 **[TSan 失败分类脚本](docs/20261205-0756-TSan失败分类脚本-豆包.md)**。
 
 - **下一步待实现：CI TSan 红但属已知栈时按该口径处理**：同 commit/同 `build-eval` job 最多人工重跑 1 次，必须留下 rc=66、`~PinyinIMEEngine`/`libIMECore` 同处栈、8 类用例全部通过、产品代码 diff 为空这几项证据；换栈、换 rc、本地可复现、产品 diff 非空即升级为真问题；禁止无条件 retry / `continue-on-error`。详见 **[TSan 退出 SEGV 处置口径](docs/20261205-0705-TSan退出SEGV处置口径-豆包.md)**。
 
