@@ -1,13 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.288`（2026-12-05）
+当前源码版本：`0.9.289`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## CI 预检与失败归因
 
-GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再跑 `bash scripts/preflight.sh --json --skip-bench`：JSON 落到 `$RUNNER_TEMP/preflight.json`，人类日志另存并回显；`node .github/scripts/preflight-summary.js` 解析后向 `$GITHUB_STEP_SUMMARY` 写「步骤 / 结果 / 秒数 + Total」表格。preflight 失败时仍写 summary，并保留原退出码。与本地入口一致，依次执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh`、分类器单测和 `bench snapshot`；第 5 步调用 `scripts/cli_snapshot_test.sh`，把 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出；本地只想快速检查时加 `--skip-bench`。后续默认基线自测、benchmark 与失败归因步骤保持不变。镜像自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
+GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再跑 `bash scripts/preflight.sh --json`（完整 5 步，含 42 例 bench）：JSON 落到 `$RUNNER_TEMP/preflight.json`，人类日志另存并回显；`node .github/scripts/preflight-summary.js` 解析后向 `$GITHUB_STEP_SUMMARY` 写「步骤 / 结果 / 秒数 + Total」表格。preflight 失败时仍写 summary，并保留原退出码。与本地入口一致，依次执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh`、分类器单测和 `bench snapshot`；第 5 步调用 `scripts/cli_snapshot_test.sh`，把 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出。CI 实测 preflight 2s（bench 1s、42 例 0 差异），低于 90s 门限，因此不再加 `--skip-bench`；本地只想快速检查时仍可加。后续默认基线自测、benchmark 与失败归因步骤保持不变。镜像自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
 
 `build-eval` 失败时，`Classify build-eval failure` 读取 `build-eval.log`，把 `VERDICT` 与三项 `HIT` 写入 `$GITHUB_STEP_SUMMARY`；若判定为 `UNKNOWN`，再写 `RC` 与日志尾部 20 行，避免未知退出码被当成无需处理。分类器自身报错只追加 `WARN`，不改变原 job 的 failure。`if: failure()` 只能在 GitHub Actions 里触发，本地只能验证 YAML 与 step 脚本。
 
@@ -15,9 +15,11 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 本地提交前与 CI 都跑该入口；CI 日志按 `=== [n/5] ... ===` 分段，末行 `PREFLIGHT OK` 表示五项全过。
 
-`bash scripts/preflight.sh --json` 时 stdout 只输出单行 JSON：`{"ok":true,"steps":[...],"total_seconds":N}`；步骤名为 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`。失败时 `ok:false` 并带 `failed_step`，退出码保留原步骤退出码；人类日志和子步骤输出全部走 stderr。`--json --skip-bench` 的 `bench_snapshot` 步骤带 `"skipped":true`。
+`bash scripts/preflight.sh --json` 时 stdout 只输出单行 JSON：`{"ok":true,"steps":[...],"total_seconds":N}`；步骤名为 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`。失败时 `ok:false` 并带 `failed_step`，退出码保留原步骤退出码；人类日志和子步骤输出全部走 stderr。`--json --skip-bench` 的 `bench_snapshot` 步骤带 `"skipped":true`；CI 使用完整 5 步，不加 `--skip-bench`。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **CI 完整 preflight 纳入 42 例 bench，版本升至 `0.9.289`**：临时测量 run `47507087791` 的 `Preflight checks` 用时 5s，JSON `total_seconds=2`，`bench_snapshot` 1s、42 例 0 差异，低于 90s 门限；`build-eval` 去掉 `--skip-bench`，summary 保留 bench 行，未触发 artifact 回退分支。preflight 写完 Summary 后在日志回显表格，便于未登录 GitHub 时核对。
 
 - **CI 写入 preflight 表格 Summary，版本升至 `0.9.288`**：`Preflight checks` 改为 `bash scripts/preflight.sh --json --skip-bench`，JSON 落 `$RUNNER_TEMP/preflight.json`；新增 `.github/scripts/preflight-summary.js`，用 node 解析后向 `$GITHUB_STEP_SUMMARY` 写步骤/结果/秒数表格和 Total；失败时也写 summary，并保留 preflight 原退出码。
 

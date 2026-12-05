@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.289（2026-12-05）
+
+- `build-eval` 的 `Preflight checks` 去掉 `--skip-bench`，完整跑 `ci_static`、CHANGELOG 连续性、版本镜像、分类器单测和 42 例 bench 快照。
+- 实测 run `47507087791`：`Preflight checks` 5s，JSON `total_seconds=2`，`bench_snapshot` 1s，42 例 0 差异；低于 90s 门限，无需 artifact 回退。
+- `Preflight checks` 写完 `$GITHUB_STEP_SUMMARY` 后回显表格；失败仍写 summary 并保留原退出码。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.289`。
+
 ## v0.9.288（2026-12-05）
 
 - `.github/workflows/ci.yml` 的 `Preflight checks` 改为 `bash scripts/preflight.sh --json --skip-bench`，JSON 落 `$RUNNER_TEMP/preflight.json`，人类日志另存并回显。
