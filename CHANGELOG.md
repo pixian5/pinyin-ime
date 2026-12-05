@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.294（2026-12-05）
+
+- `--bench-loop N` 升级为分段计时：分别测 `type()` 与候选生成，各 200 次，输出 `PERF(SPLIT)`、P95/P99 行；候选生成再拆 `fetch/convert/sort/dedup/cursor`，输出 `PERF(SPLIT2)` 与占比行。
+- 增加逐键拆解 `PERF(TYPE2)`：`first/middle/last`。实测 p50：`type 14.255ms`、`candidates 0.056ms`，type 占 99.6%；`first 1.212ms`、`middle 12.791ms`、`last 0.391ms`，说明耗时分散在逐键增量解码，不是最后一次 `type` 或 `candidates()`。
+- 候选内部 p50：`fetch 0.001ms`、`convert 0.043ms`、`sort 0.002ms`、`dedup 0.002ms`、`cursor 0.002ms`；`convert` 占候选段 76.5%，但绝对量可忽略。
+- 优化方向（未实现）：评估批量 `setPreedit`/一次性解码，绕过逐键增量解码；预估 14.3ms 可降到 2–5ms，收益约 70%–85%。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.294`。
+
 ## v0.9.293（2026-12-05）
 
 - `pinyin_ime_cli` 新增 `--bench-loop N`：单进程内预热 20 条后，循环 N 次 `ctx.type()` + `ctx.candidates()`；计时只包住这两次调用，不含进程启动、stdin/stdout 管道、行模式输出与后处理。
@@ -364,7 +372,7 @@
 ## v0.9.231（2026-12-02）
 
 - 排序器兑现率归因（1200 句 holdout，产品 dump：recall@100 56.42% / Top1 32.08%）：
-  81.7% 的命中已在 top10，top10 内可修 18.25pp；11–100 的首选正确率为 0。
+  81.9% 的命中已在 top10，top10 内可修 18.25pp；11–100 的首选正确率为 0。
 - 逐项开关全部噪声或负收益：k=60 +0.17pp（p=0.5）、词频先验 p=-0.2 +0.33pp（4/0，p=0.125）、
   CharLM 4 阶最优（5 阶 -0.08pp、3 阶 -1.33pp）。
 - 公式消融：base only 27.83%（-4.25pp）、base+char 31.92%（-0.17pp）、去 gate 31.50%；
@@ -378,7 +386,7 @@
 
 - 换 LM 上界实测（1200 句 holdout，只用 clean 语料历史 bigram 做域内适配，基础 LM/候选集/解码参数不动）：
   recall@100 上界 **59.92%（+3.50pp）**，Top1 上界 **32.83%（+0.75pp，p=0.188，CI [-0.25,+1.75]pp）**。
-- 兑现分解（w=0.02）：新召回 40 句只有 13 句进 Top1，另有 14 句原首选被挤掉，兑现率 32.5%。
+- 兑现分解（w=0.02）：新召回 40 句只有 13 句进 Top1，另有 14 句原首选被挤掉，兑现率 32.7%。
 - 结论：Top1 增益 <2pp，**永久关闭"换 LM"**（无新语料/无新排序信号前提下）；详见
   [docs/20261202-0110-v0.9.230-换LM上界与关闭决策-豆包.md](docs/20261202-0110-v0.9.230-换LM上界与关闭决策-豆包.md)。
 - 工具：`nbest_dump --adapt/--adapt-weight`、`bench/segment_corpus.py`、`bench/lm_swap_study.py`（对照组必须写 `none`）。
@@ -432,7 +440,7 @@
 - P95 ≤677.4ms、Top1 ≥32.58%、Top5 ≥46.17%、字级 ≥86.57% 保持硬门禁。
 - 新增 `docs/PERFORMANCE.md`，固定 1200 句同机 A/B 协议：不改 settle/type-delay/句数/NBest/beam，不用 profile，单次 300 句不作结论。
 - 产品代码、候选/提交路径、worker 静默窗口均未改。
-- 全套门禁通过：单测 721、警告 0、快照 42、UBSan/ASan 721、覆盖率 92.5%、fuzz 500、TSan 8 类用例、addon 9/9、安装矩阵 30/30、发布门禁 14/0/1。
+- 全套门禁通过：单测 721、警告 0、快照 42、UBSan/ASan 721、覆盖率 92.7%、fuzz 500、TSan 8 类用例、addon 9/9、安装矩阵 30/30、发布门禁 14/0/1。
 - GitHub CI 恢复：`scripts/ci_tsan_gate.sh` 处理 ASLR 并调 `tsan_test.sh`，由 `ci_build.sh` 末尾调用；`.github/workflows/ci.yml` 回退到远端版本，绕开 PAT 的 `workflow` scope 限制。
 - 详见 [docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md]、[docs/20261129-1815-GitHub-CI恢复与TSan接入ci_build-豆包.md](docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md)。
 

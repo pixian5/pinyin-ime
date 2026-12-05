@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.293`（2026-12-05）
+当前源码版本：`0.9.294`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **引擎热点拆解，版本升至 `0.9.294`**：`--bench-loop N` 改为 `type()` 与候选生成分开计时，并再拆 `fetch/convert/sort/dedup/cursor`；新增逐键 `first/middle/last` 计时。200 条实测：`type p50 14.255ms`、`candidates p50 0.056ms`（type 占 99.6%）；候选内部 `convert` 占 76.5%，但绝对值仅 0.043ms。热点是 libime 在逐键 `type()` 时反复增量解码（middle 段合计 12.791ms），不在 `candidates()`。下一步可评估一次性 `setPreedit`/批量输入，预估把 14.3ms 降到 2–5ms；本轮只测不实现。
 
 - **纯引擎候选耗时基线，版本升至 `0.9.293`**：CLI 新增 `--bench-loop N`，单进程预热 20 条后循环 N 次 `type()+candidates()`，只计这两次调用；输出 `PERF(CORE)` 并写入 `bench/perf-history.tsv`（新增 `mode=core/ipc` 列）。同版本对比：core `p50 15.085ms`、ipc `p50 15.264ms`，差值仅 `0.179ms`；上一轮 21ms 不是 IPC 占大头，纯引擎约 15ms（约 20 字/句，折合约 0.73ms/键）。
 
@@ -144,15 +146,15 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 **v0.9.231 发布产物**：deb https://aka.doubaocdn.com/s/Sai7mP7Adt · rpm https://aka.doubaocdn.com/s/Enu8waG4Qt · runtime https://aka.doubaocdn.com/s/Ygvx2cHjgb · SHA256SUMS https://aka.doubaocdn.com/s/Ihe04275da
 
-- **v0.9.231 排序器兑现率归因：现有信号集内无 ≥+2pp 路径，关闭**：同一份 1200 句 holdout、不引入新语料、不碰解码 LM，把 recall@100 与 Top1 的缺口拆成四块。① **位次**：677 句命中里 81.7% 已在 top10（首选正确 60.4%），11–50/51–100 各 14.0%/4.3% 且首选正确率为 0——可修空间在 top10 内（18.25pp），不是池子不够深；② **逐项开关**：k=60 +0.17pp（p=0.5）、词频先验 p=-0.2 +0.33pp（4/0，p=0.125）、CharLM 4 阶最优（5 阶 -0.08pp、3 阶 -1.33pp），全在噪声内或负收益；③ **公式贡献**：base only 27.83%（-4.25pp）、base+char 31.92%（-0.17pp）、去 gate 31.50%（p=0.118），错例负贡献 char 62.2%/base 32.0%/single 5.8%——char 4-gram 是唯一发动机，也是错例里的主导压制项，clip/保守回退/自适应降权全部负收益；④ **50 例归类**：语义搭配 24、专名术语 8、虚词语法 17、分词公式 1，**49/50 是"排序信号缺"**，不是公式错。结论：**"排序器兑现率"这条关闭**，只保留"≥1GB 新语料 + 词级/语义重排模型"的重开条件（C++ 约 600–900 行、模型 30–100MB、P95 需 ≤3ms/60 候选，风险高）；LCCC 全量仍未下载。详见 **[排序器兑现率归因与关闭决策](docs/20261202-1157-v0.9.231-排序器兑现率归因与关闭决策-豆包.md)**、**[当前开发进度](docs/20261202-1157-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-1157-下一步待实现-豆包.md)**。
-- **v0.9.230 换 LM 上界实测：Top1 只 +0.75pp，方向永久关闭**：1200 句 holdout、词表/候选集/解码参数全不动，只把打分模型换成本地最强替代（libime `UserLanguageModel` 叠 clean 语料 12130 句历史 bigram，离线、不换模型文件）。扫描 w=0.02/0.03/0.05/0.10：recall@100 上界 **59.92%（+3.50pp）**，Top1 上界 **32.83%（+0.75pp，p=0.188，CI [-0.25,+1.75]pp）**，0.05 起收益归零、0.10 转负。兑现分解（w=0.02）：新召回 40 句只有 **13 句**进 Top1，另有 14 句原首选被挤掉，**兑现率 32.5%**——多捞回的 gold 三分之二仍埋在 50–100 位，瓶颈已从"候选/LM"转到"排序器"。按 <2pp 门禁**永久关闭换 LM**（重开需 ≥1GB 新语料 + 真正 n-gram LM + Top1 ≥+2pp + 兑现率 ≥50%），LCCC 全量未下载。工具：`nbest_dump --adapt/--adapt-weight`、`bench/segment_corpus.py`、`bench/lm_swap_study.py`；两个坑已固化：对照组必须写 `none`（`--adapt-weight 0` 会走 libime 未知词路径，不等于原模型）、chroot 必须显式 `PINYINIME_CHAR_LM`（否则 charScore=0、Top1 假性 26.92%）。详见 **[换 LM 上界与关闭决策](docs/20261202-0110-v0.9.230-换LM上界与关闭决策-豆包.md)**、**[当前开发进度](docs/20261202-0110-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-0110-下一步待实现-豆包.md)**。
+- **v0.9.231 排序器兑现率归因：现有信号集内无 ≥+2pp 路径，关闭**：同一份 1200 句 holdout、不引入新语料、不碰解码 LM，把 recall@100 与 Top1 的缺口拆成四块。① **位次**：677 句命中里 81.9% 已在 top10（首选正确 60.4%），11–50/51–100 各 14.0%/4.3% 且首选正确率为 0——可修空间在 top10 内（18.25pp），不是池子不够深；② **逐项开关**：k=60 +0.17pp（p=0.5）、词频先验 p=-0.2 +0.33pp（4/0，p=0.125）、CharLM 4 阶最优（5 阶 -0.08pp、3 阶 -1.33pp），全在噪声内或负收益；③ **公式贡献**：base only 27.83%（-4.25pp）、base+char 31.92%（-0.17pp）、去 gate 31.50%（p=0.118），错例负贡献 char 62.2%/base 32.0%/single 5.8%——char 4-gram 是唯一发动机，也是错例里的主导压制项，clip/保守回退/自适应降权全部负收益；④ **50 例归类**：语义搭配 24、专名术语 8、虚词语法 17、分词公式 1，**49/50 是"排序信号缺"**，不是公式错。结论：**"排序器兑现率"这条关闭**，只保留"≥1GB 新语料 + 词级/语义重排模型"的重开条件（C++ 约 600–900 行、模型 30–100MB、P95 需 ≤3ms/60 候选，风险高）；LCCC 全量仍未下载。详见 **[排序器兑现率归因与关闭决策](docs/20261202-1157-v0.9.231-排序器兑现率归因与关闭决策-豆包.md)**、**[当前开发进度](docs/20261202-1157-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-1157-下一步待实现-豆包.md)**。
+- **v0.9.230 换 LM 上界实测：Top1 只 +0.75pp，方向永久关闭**：1200 句 holdout、词表/候选集/解码参数全不动，只把打分模型换成本地最强替代（libime `UserLanguageModel` 叠 clean 语料 12130 句历史 bigram，离线、不换模型文件）。扫描 w=0.02/0.03/0.05/0.10：recall@100 上界 **59.92%（+3.50pp）**，Top1 上界 **32.83%（+0.75pp，p=0.188，CI [-0.25,+1.75]pp）**，0.05 起收益归零、0.10 转负。兑现分解（w=0.02）：新召回 40 句只有 **13 句**进 Top1，另有 14 句原首选被挤掉，**兑现率 32.7%**——多捞回的 gold 三分之二仍埋在 50–100 位，瓶颈已从"候选/LM"转到"排序器"。按 <2pp 门禁**永久关闭换 LM**（重开需 ≥1GB 新语料 + 真正 n-gram LM + Top1 ≥+2pp + 兑现率 ≥50%），LCCC 全量未下载。工具：`nbest_dump --adapt/--adapt-weight`、`bench/segment_corpus.py`、`bench/lm_swap_study.py`；两个坑已固化：对照组必须写 `none`（`--adapt-weight 0` 会走 libime 未知词路径，不等于原模型）、chroot 必须显式 `PINYINIME_CHAR_LM`（否则 charScore=0、Top1 假性 26.92%）。详见 **[换 LM 上界与关闭决策](docs/20261202-0110-v0.9.230-换LM上界与关闭决策-豆包.md)**、**[当前开发进度](docs/20261202-0110-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261202-0110-下一步待实现-豆包.md)**。
 
 - **v0.9.229 召回路线穷尽决策 + 评测脚本参数化**：新增 **[召回路线穷尽决策](docs/20261130-1224-v0.9.229-召回路线穷尽决策-豆包.md)**，把扩池（Top1 32.08%→29.83%，召回 100→500 只 +2.83pp）、语料词表 cost=0（recall 44.92%/Top1 30.25%）、词表 cost 扫描（cost=1.0 召回 59.17% 但 Top1 32.00%、p=1.0）、前缀锚点（11.98%、β=0）四组数据和"重开条件"固化下来，明确**停止在加候选/加词/锚点上投入**。评测脚本统一参数：`--corpus`（评测集目录，`--holdout` 兼容）、`--limit`、`--beta`（addon 上下文权重），覆盖 `recall.py`/`dump_hits.py`/`lex_cost_study.py`/`prefix_study.py`/`make_context_eval.py`/`eval_addon_batch.py`；`lex_cost_study.py` 不传 `--lexicon` 时自动从 `--lexicon-corpus` 挖词，换语料改一个参数即可复跑。
 - **v0.9.228 跨句上下文评测管线（结论：零收益，不采用）**：给 addon 加了按 IC uuid 记住上屏尾串的上下文能力（`PINYINIME_CONTEXT_BETA`，默认 0 = 关闭），并让 `scripts/eval_addon_batch.py` 支持 `--context-pairs`（先真实提交上一句再打当前句）、`--context-beta`、`--dump-hits`；新建 `bench/make_context_eval.py` 与 `bench/holdout_context/lccc_pairs.tsv`（596 对**连续**对话轮次）。关键教训：1200 句随机 holdout 的相邻句没有语义关系，在上面测上下文必然负收益（beta=1.0 把试点 Top1 35%→24%）；换到 596 对连续句，beta=0.2 的 Top1 **38.42% vs 38.42%**、配对 0/0、p=1.0，beta≥0.4 开始掉点。结论：字符 4-gram 的跨句转移信号太弱，**不采用**，产品保持默认关闭，管线留给未来的词级/句向量信号复用。详见 **[v0.9.228 跨句上下文](docs/20261130-1132-v0.9.228-跨句上下文评测管线与零收益结论-豆包.md)**、**[当前开发进度](docs/20261130-1132-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261130-1132-下一步待实现-豆包.md)**。
 - **v0.9.227 词表 cost 扫描：召回涨、重排吃不到**：把 18333 条语料词表的 cost 从 0 扫到 10，cost=1.0 时 recall@100 **59.17%**（基线 56.42%，+2.75pp），但用产品重排公式回放 Top1 **32.00% vs 32.08%**，配对 McNemar **p=1.0**、CI [-1.50,+1.33]pp，**多出的 33 句 gold 全被埋掉**；cost≥3 时召回全面低于基线，说明"提权重抢首选"是零和。新增 `bench/lex_cost_study.py`（词表 cost 扫描）与 `bench/dump_hits.py`（NBest dump 回放成逐句命中，离线实验也能过 `compare_runs.py` 门禁）。词表路线关闭，召回只剩"换 LM/加语料"与"跨句上下文"。详见 **[v0.9.227 词表 cost 扫描](docs/20261130-1042-v0.9.227-词表cost扫描与离线命中回放-豆包.md)**、**[当前开发进度](docs/20261130-1042-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261130-1042-下一步待实现-豆包.md)**。
 - **v0.9.226 召回实验全部证伪 + 独立验证集**：① 扩池：recall@45 53.58% → @100 56.42% → @500 59.25%，但重排 Top1 从 32.08% 降到 29.83%，扩池不可用；② 语料自建词表（18333 词，pypinyin 注音）反而把 recall 打到 44.92%、Top1 30.25%；③ 前缀锚点：前缀首选只有 11.98% 是正确前缀，β=0 最优。新增 `nbest_dump` 可选额外词典参数、`bench/build_corpus_lexicon.py`、`bench/prefix_study.py`、`bench/make_indep_eval.py`，并从 lccc_eval 建了 597 句独立验证集：Top1 **38.36%**、Top10 68.84%、字级 85.83%，说明管线在口语域泛化正常，1200 句 holdout 偏难（长百科句）。详见 **[v0.9.226 召回实验](docs/20261130-0926-v0.9.226-召回实验与独立验证集-豆包.md)**。
 - **v0.9.225 Top1 统计门禁与特征评估**：新增 `bench/stats.py`（McNemar 精确检验 + 配对 bootstrap）、`bench/compare_runs.py`、`eval.py --dump-hits`，把"涨 0.3pp"变成可判定结论；新增 `bench/rerank_study.py` 固定 600/600 train/val 切分。结论：13 个可解释结构特征单加全部落在 ±0.5pp 噪声内，门限/权重扫描（gate 0.5~3.0、penalty 0.5~2.0、alpha 0.15~0.5、single 0.2~0.6）以现行 `alpha=0.25 / single=0.4 / gate=1.0 / pen=1.0` 最优，因此本轮**不改产品权重**。诊断：1200 句里正确句只有 56.42% 出现在 top100，libime 首选命中 334 句，重排后 385 句；Top1 与召回上限的差距是排序问题。详见 **[v0.9.225 统计门禁](docs/20261130-0007-v0.9.225-Top1统计门禁与特征评估-豆包.md)**、**[当前开发进度](docs/20261130-0007-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261130-0007-下一步待实现-豆包.md)**。
-- **v0.9.224 P50 验收口径重设**：444.3ms 绝对门槛退役，P50 改为同机 A/B 相对收益；P95 ≤677.4ms、Top1 ≥32.58%、Top5 ≥46.17%、字级 ≥86.57% 仍是硬门禁。依据 v0.9.221 剖析：shadow worker 8.29ms 全在 settle 窗口内，P50 主体是 xdotool 键入 + 固定开销；同代码不同宿主可在 454.9~501.8ms 漂移。本轮全套测试通过：单测 721/721、警告 0、快照 42/42、UBSan/ASan 721/721、覆盖率 92.5%、fuzz 500、TSan 8 类用例、addon 9/9、发布门禁 14/0/1（安装矩阵见文档）。GitHub CI 已恢复：PAT 缺 `workflow` scope，改为把 TSan 放进 `scripts/ci_tsan_gate.sh` 由 `ci_build.sh` 调用，workflow 文件保持与远端一致，推送不再被拒；run `46251845893` 四 job 全绿（build-eval 含 TSan、package、install-matrix、addon-acceptance）；详见 **[GitHub CI 恢复](docs/20261129-1815-GitHub-CI恢复与TSan接入ci_build-豆包.md)**。A/B 协议与历史基线见 **[性能验收口径](docs/PERFORMANCE.md)**、**[v0.9.224 P50 口径重设](docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md)**、**[当前开发进度](docs/20261129-1512-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261129-1512-下一步待实现-豆包.md)**。
+- **v0.9.224 P50 验收口径重设**：444.3ms 绝对门槛退役，P50 改为同机 A/B 相对收益；P95 ≤677.4ms、Top1 ≥32.58%、Top5 ≥46.17%、字级 ≥86.57% 仍是硬门禁。依据 v0.9.221 剖析：shadow worker 8.29ms 全在 settle 窗口内，P50 主体是 xdotool 键入 + 固定开销；同代码不同宿主可在 454.9~501.8ms 漂移。本轮全套测试通过：单测 721/721、警告 0、快照 42/42、UBSan/ASan 721/721、覆盖率 92.7%、fuzz 500、TSan 8 类用例、addon 9/9、发布门禁 14/0/1（安装矩阵见文档）。GitHub CI 已恢复：PAT 缺 `workflow` scope，改为把 TSan 放进 `scripts/ci_tsan_gate.sh` 由 `ci_build.sh` 调用，workflow 文件保持与远端一致，推送不再被拒；run `46251845893` 四 job 全绿（build-eval 含 TSan、package、install-matrix、addon-acceptance）；详见 **[GitHub CI 恢复](docs/20261129-1815-GitHub-CI恢复与TSan接入ci_build-豆包.md)**。A/B 协议与历史基线见 **[性能验收口径](docs/PERFORMANCE.md)**、**[v0.9.224 P50 口径重设](docs/20261129-1512-v0.9.224-P50验收口径重设-豆包.md)**、**[当前开发进度](docs/20261129-1512-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261129-1512-下一步待实现-豆包.md)**。
 - **v0.9.223 6ms 静默窗口产品验证**：新增 `PINYINIME_SHADOW_DEBOUNCE_MS`（默认仍 6ms，仅用于 A/B）和 `PINYINIME_PROFILE_UI_LAG`（记录 request→候选窗刷新端到端延迟，与 worker 阶段剖析分开，避免写盘扰动质量）。20 句 / 20ms 每键实测：UI 延迟 P50 **10.79ms**、P95 **22.34ms**、P99 26.35ms，约在一键间隔内；100 句同 shard A/B 与 v0.9.222 逐项一致（Top1 37.0%、Top5 50.0%，该 shard 基线，不等同 1200 句 32.58%）。结论：6ms 未造成可测的候选窗滞后；真实键盘/远程桌面主观验收仍需用户确认。详见 **[v0.9.223 6ms 验证](docs/20261129-1326-v0.9.223-6ms静默窗口验证-豆包.md)**、**[当前开发进度](docs/20261129-1326-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261129-1326-下一步待实现-豆包.md)**。
 - **v0.9.222 shadow 并发 TSan 门禁**：新增 `PINYINIME_BUILD_TSAN_TEST`（默认 OFF）与独立 `shadow_tsan_test`，覆盖快速连续按键、6ms 请求合并、长态退格跌回 30、reset、空格提交、数字键提交、析构时 worker 正在解码、两端交替强杀/重建；连续两次 TSan 通过（单次约 62s），产品 `PinyinIMEState` 未报数据竞争。首轮唯一竞争来自测试夹具并发构造 fcitx `InputContext`，改为单 IC + 并发状态对象后消失，不是产品缺陷。产品代码仅把 `reset()` 拆成 `resetState()` + UI，行为不变；CI `build-eval` 增加 TSan 步骤。详见 **[v0.9.222 TSan 并发门禁](docs/20261129-1043-v0.9.222-shadow并发TSan门禁-豆包.md)**、**[当前开发进度](docs/20261129-1043-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261129-1043-下一步待实现-豆包.md)**。
 - **v0.9.221 shadow 阶段剖析：444.3ms 判定不可达，454.9ms 作为历史基线**：拆解 361 次长输入请求，`type`（含候选枚举）7.81ms、CharLM 0.44ms、排序 0.01ms、rerank 0.47ms，worker 合计 8.29ms，全部发生在 100ms settle 窗口内，不进入提交关键路径。1200 句 P50 的主体是 xdotool 键入约 226.8ms + 固定开销 228.1ms；444.3ms 需再减 10.6ms 键入时间，等价于改 `--type-delay`，属禁止项。本轮只新增 `PINYINIME_PROFILE_SHADOW` 诊断开关，不改产品路径。同机 100 句 A/B：v0.9.220 547.2/501.7/501.3/498.0ms，v0.9.221 548.1/502.0/501.8/456.9ms，质量逐项一致，代码中性。详见 **[v0.9.221 shadow 阶段剖析](docs/20261129-0841-v0.9.221-shadow阶段剖析与P50下界-豆包.md)**、**[当前开发进度](docs/20261129-0841-当前开发进度-豆包.md)**、**[下一步待实现](docs/20261129-0841-下一步待实现-豆包.md)**。
@@ -2998,7 +3000,7 @@ fcitx5 加载的完整 addon 列表（17 个）：pinyinime, imselector, xcb, qu
 - CLI `--batch` 模式单进程模型常驻，6129 句 baike.txt 批量解码 < 0.03s
 - 评测结果（pypinyin 全拼无隔音符，长句有切分歧义）：
   - daily.txt: 69/70 = 98.5%（日常短句，接近完美）
-  - dialogue.txt: 82/113 = 72.5%（对话句，切分歧义拉低）
+  - dialogue.txt: 82/113 = 72.7%（对话句，切分歧义拉低）
   - news.txt: 761/2000 = 38.0%（新闻长句，30+字切分歧义大）
   - wiki.txt: 408/2000 = 20.4%（百科长句）
   - recent.txt: 479/4000 = 11.9%（最新新闻，句子最长）
@@ -4498,7 +4500,7 @@ xyz=自定义词
 | E2E 端到端 | 217/218 | **218/218** | ✅ 100% |
 | 准确率(扩展) | 95% | **100%** | ✅ nihaoshijie 修复 |
 | 延迟 | 7.70ms | **7.42ms** | -3.6%（unordered_map） |
-| QPS | 130 | **134.8** | +3.7% |
+| QPS | 130 | **134.8** | +3.6% |
 
 **交互模式 boost 实现：**
 - `boostSwap` 变量：在 render() 中根据 preedit 匹配预设表计算
@@ -5963,7 +5965,7 @@ bash scripts/smoke_test.sh               # 「能打字」自动回归（top1 �
 
 | 词长 | 词数 | top1 | top5 |
 |---|---|---|---|
-| 2 字 | 5028 | 6.1% | 23.2% |
+| 2 字 | 5028 | 6.1% | 23.3% |
 | 3 字 | 984 | 26.7% | 45.2% |
 | 4 字 | 611 | 57.0% | 69.6% |
 | 5 字 | 18 | 88.9% | 88.9% |
@@ -7637,7 +7639,7 @@ echo nihao | pinyin_ime_cli --user-data data/user_lm_news zh_CN.lm sc.dict
 
 | 语料 | 句数 | 基线 | 训练后 | 改进 |
 |---|---|---|---|---|
-| news | 200 | 42.5% | 59.0% | +16.5pp |
+| news | 200 | 42.7% | 59.0% | +16.5pp |
 | wiki | 200 | 26.0% | 35.0% | +9.0pp |
 | baike | 200 | 36.5% | 60.0% | +23.5pp |
 

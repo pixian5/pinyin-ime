@@ -410,16 +410,35 @@ private:
 // v0.9.247：文本大词库的 mmap 分片加载。启动只扫描行偏移，按拼音首字母
 // 分成 26 个桶（不解析全量词条）；查询时只解析命中桶，边查边补。
 // 目标是把 50 万文本词典的 900ms 级全量 trie 构建移出首键路径。
+// v0.9.294：候选生成分段计时。仅在 --bench-loop 传入非空指针时累计，
+// 正常输入路径不承担计时开销。
+struct PerfBreakdown {
+    double fetch_ms = 0.0;    // ctx.candidates() 取候选
+    double convert_ms = 0.0;  // toString / candidateFullPinyin / 字符模型打分
+    double sort_ms = 0.0;     // stable_sort 重排
+    double dedup_ms = 0.0;    // 去重并截断
+    double cursor_ms = 0.0;   // candidatesToCursor 词级候选追加
+};
+
+inline double perf_ms(PerfClock::time_point a, PerfClock::time_point b) {
+    return std::chrono::duration<double, std::milli>(b - a).count();
+}
+
 // 采集当前「整句首选 + 去重后的后续候选」到 cands（cands[0] 恒为首选）。
 // 短输入重排前 10 个整句候选，长输入（>=54 字母）扩到 60，再补光标词级候选；
 // 没有字符模型时与原逻辑一致。
-std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max) {
+std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max,
+                                             PerfBreakdown *perf = nullptr) {
     std::vector<std::string> cands;
+    const auto tFetch0 = PerfClock::now();
     const auto &full = ctx.candidates();
+    const auto tFetch1 = PerfClock::now();
+    if (perf) perf->fetch_ms += perf_ms(tFetch0, tFetch1);
     if (full.empty()) {
         std::string top = ctx.sentence();
         if (!top.empty()) cands.push_back(top);
     } else {
+        const auto tConvert0 = PerfClock::now();
         struct Item {
             std::string text;
             float base;
@@ -473,19 +492,30 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max) {
                     item.score -= pinyin_ime::CharLM::kRerankBasePenalty;
             }
         }
+        const auto tConvert1 = PerfClock::now();
+        if (perf) perf->convert_ms += perf_ms(tConvert0, tConvert1);
+
+        const auto tSort0 = PerfClock::now();
         std::stable_sort(items.begin(), items.end(),
                          [](const Item &a, const Item &b) {
                              if (a.score != b.score) return a.score > b.score;
                              return a.order < b.order;
                          });
+        const auto tSort1 = PerfClock::now();
+        if (perf) perf->sort_ms += perf_ms(tSort0, tSort1);
+
+        const auto tDedup0 = PerfClock::now();
         for (auto &item : items) {
             if (cands.size() >= max) break;
             if (std::find(cands.begin(), cands.end(), item.text) == cands.end())
                 cands.push_back(std::move(item.text));
         }
+        const auto tDedup1 = PerfClock::now();
+        if (perf) perf->dedup_ms += perf_ms(tDedup0, tDedup1);
     }
 
     // 光标在词中间时，libime 还会给词级候选；这些不参与整句重排，按原顺序追加。
+    const auto tCursor0 = PerfClock::now();
     for (const auto &c : ctx.candidatesToCursor()) {
         std::string t = c.toString();
         if (t.empty() || std::find(cands.begin(), cands.end(), t) != cands.end())
@@ -493,6 +523,7 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max) {
         cands.push_back(t);
         if (cands.size() >= max) break;
     }
+    if (perf) perf->cursor_ms += perf_ms(tCursor0, PerfClock::now());
     return cands;
 }
 
@@ -2731,15 +2762,15 @@ int main(int argc, char **argv) {
         }
     };
 
-    // ---- --bench-loop：纯引擎候选生成计时（v0.9.293）----
-    // 预热 20 条固定丢弃；计时只包住 ctx.type() 与 ctx.candidates()，
-    // 不含进程启动、stdin/stdout 管道、行模式输出与后处理。
+    // ---- --bench-loop：纯引擎候选生成计时（v0.9.294）----
+    // 预热 20 条固定丢弃；type() 与 candidates() 分段计时，
+    // candidates() 内部再拆 fetch/convert/sort/dedup/cursor。
     if (benchLoopN > 0) {
         const std::string casesPath = "bench/perf/cases.txt";
         const std::string historyPath = "bench/perf-history.tsv";
         std::ifstream cf(casesPath);
         if (!cf) {
-            std::cerr << "PERF(CORE) FAIL: 无法打开用例文件 " << casesPath << "\n";
+            std::cerr << "PERF(SPLIT) FAIL: 无法打开用例文件 " << casesPath << "\n";
             return 2;
         }
         std::vector<std::string> cases;
@@ -2751,46 +2782,142 @@ int main(int argc, char **argv) {
         }
         constexpr int kWarmup = 20;
         if (static_cast<int>(cases.size()) < kWarmup + benchLoopN) {
-            std::cerr << "PERF(CORE) FAIL: 用例不足，需要 "
+            std::cerr << "PERF(SPLIT) FAIL: 用例不足，需要 "
                       << (kWarmup + benchLoopN) << " 条，实际 " << cases.size() << "\n";
             return 2;
         }
 
-        auto benchOnce = [&](const std::string &rawCase) {
-            const std::string q = disambiguate_pinyin(rawCase);  // 预处理不计时
-            ctx.clear();                                        // 清空不计时
-            const auto t0 = PerfClock::now();
-            for (char ch : q) {
-                if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-            }
-            const auto &cands = ctx.candidates();
-            const auto t1 = PerfClock::now();
-            volatile size_t sink = cands.size();
-            (void)sink;
-            return std::chrono::duration<double, std::milli>(t1 - t0).count();
+        struct Sample {
+            double type_ms = 0.0;
+            double first_ms = 0.0;
+            double middle_ms = 0.0;
+            double last_ms = 0.0;
+            double cand_ms = 0.0;
+            PerfBreakdown bd;
         };
 
-        for (int i = 0; i < kWarmup; ++i) (void)benchOnce(cases[i]);
-        std::vector<double> times;
-        times.reserve(static_cast<size_t>(benchLoopN));
+        auto benchOnce = [&](const std::string &rawCase, Sample &sample) {
+            const std::string q = disambiguate_pinyin(rawCase);  // 预处理不计时
+            ctx.clear();                                        // 清空不计时
+
+            const auto tType0 = PerfClock::now();
+            // 逐键计时，定位 libime 是否在最后一次 type 才触发整句解码。
+            size_t typedCount = 0;
+            for (char ch : q) if (is_pinyin_char(ch)) ++typedCount;
+            size_t typedIndex = 0;
+            double firstMs = 0, middleMs = 0, lastMs = 0;
+            for (char ch : q) {
+                if (!is_pinyin_char(ch)) continue;
+                const auto tk0 = PerfClock::now();
+                ctx.type(std::string(1, ch));
+                const auto tk1 = PerfClock::now();
+                const double dt = perf_ms(tk0, tk1);
+                if (typedIndex == 0) firstMs += dt;
+                if (typedIndex + 1 == typedCount) lastMs += dt;
+                if (typedIndex > 0 && typedIndex + 1 < typedCount) middleMs += dt;
+                ++typedIndex;
+            }
+            const auto tType1 = PerfClock::now();
+
+            PerfBreakdown bd;
+            auto cands = collect_candidates(ctx, static_cast<size_t>(nbest), &bd);
+            const auto tCand1 = PerfClock::now();
+
+            sample.type_ms = perf_ms(tType0, tType1);
+            sample.first_ms = firstMs;
+            sample.middle_ms = middleMs;
+            sample.last_ms = lastMs;
+            sample.cand_ms = perf_ms(tType1, tCand1);
+            sample.bd = bd;
+            volatile size_t sink = cands.size();
+            (void)sink;
+        };
+
+        Sample warm;
+        for (int i = 0; i < kWarmup; ++i) benchOnce(cases[i], warm);
+        std::vector<Sample> samples;
+        samples.reserve(static_cast<size_t>(benchLoopN));
         for (int i = 0; i < benchLoopN; ++i) {
-            times.push_back(benchOnce(cases[kWarmup + i]));
+            Sample sample;
+            benchOnce(cases[kWarmup + i], sample);
+            samples.push_back(sample);
         }
-        std::vector<double> sorted = times;
-        std::sort(sorted.begin(), sorted.end());
-        const double mean = std::accumulate(times.begin(), times.end(), 0.0) /
-                            static_cast<double>(times.size());
-        const double p50 = perf_percentile(sorted, 50.0);
-        const double p95 = perf_percentile(sorted, 95.0);
-        const double p99 = perf_percentile(sorted, 99.0);
+
+        auto collect = [&](auto getter) {
+            std::vector<double> values;
+            values.reserve(samples.size());
+            for (const auto &sample : samples) values.push_back(getter(sample));
+            std::sort(values.begin(), values.end());
+            return values;
+        };
+        auto pct = [](const std::vector<double> &v, double p) {
+            return perf_percentile(v, p);
+        };
+        auto mean = [](const std::vector<double> &v) {
+            return std::accumulate(v.begin(), v.end(), 0.0) /
+                   static_cast<double>(v.size());
+        };
+
+        const auto typeV = collect([](const Sample &s) { return s.type_ms; });
+        const auto firstV = collect([](const Sample &s) { return s.first_ms; });
+        const auto middleV = collect([](const Sample &s) { return s.middle_ms; });
+        const auto lastV = collect([](const Sample &s) { return s.last_ms; });
+        const auto candV = collect([](const Sample &s) { return s.cand_ms; });
+        const auto fetchV = collect([](const Sample &s) { return s.bd.fetch_ms; });
+        const auto convertV = collect([](const Sample &s) { return s.bd.convert_ms; });
+        const auto sortV = collect([](const Sample &s) { return s.bd.sort_ms; });
+        const auto dedupV = collect([](const Sample &s) { return s.bd.dedup_ms; });
+        const auto cursorV = collect([](const Sample &s) { return s.bd.cursor_ms; });
+
+        const double typeP50 = pct(typeV, 50), candP50 = pct(candV, 50);
+        const double totalP50 = typeP50 + candP50;
+        const double ratio = totalP50 > 0 ? candP50 / totalP50 : 0.0;
+        const double fetchP50 = pct(fetchV, 50), convertP50 = pct(convertV, 50);
+        const double sortP50 = pct(sortV, 50), dedupP50 = pct(dedupV, 50);
+        const double cursorP50 = pct(cursorV, 50);
+        auto pctOfCand = [&](double x) {
+            return candP50 > 0 ? 100.0 * x / candP50 : 0.0;
+        };
 
         std::cout << std::fixed << std::setprecision(3)
-                  << "PERF(CORE): p50 " << p50 << "ms | p95 " << p95
-                  << "ms | p99 " << p99 << "ms | mean " << mean
-                  << "ms | n=" << benchLoopN << "\n";
-        if (!perf_history_append(historyPath, "core",
-                                 p50, p95, p99, mean)) {
-            std::cerr << "PERF(CORE) FAIL: 无法追加历史 " << historyPath << "\n";
+                  << "PERF(SPLIT): type p50 " << typeP50
+                  << "ms | candidates p50 " << candP50
+                  << "ms | ratio " << std::setprecision(3) << ratio << "\n";
+        std::cout << std::setprecision(3)
+                  << "PERF(SPLIT-P): type p95 " << pct(typeV, 95)
+                  << "ms p99 " << pct(typeV, 99)
+                  << "ms | candidates p95 " << pct(candV, 95)
+                  << "ms p99 " << pct(candV, 99) << "ms"
+                  << " | mean type " << mean(typeV)
+                  << "ms candidates " << mean(candV) << "ms\n";
+        const double firstP50 = pct(firstV, 50);
+        const double middleP50 = pct(middleV, 50);
+        const double lastP50 = pct(lastV, 50);
+        std::cout << std::setprecision(3)
+                  << "PERF(TYPE2): first p50 " << firstP50
+                  << "ms | middle p50 " << middleP50
+                  << "ms | last p50 " << lastP50 << "ms"
+                  << " | last-share " << std::setprecision(1)
+                  << (typeP50 > 0 ? 100.0 * lastP50 / typeP50 : 0.0) << "%\n";
+        std::cout << std::setprecision(3)
+                  << "PERF(SPLIT2): fetch p50 " << fetchP50
+                  << "ms | convert p50 " << convertP50
+                  << "ms | sort p50 " << sortP50
+                  << "ms | dedup p50 " << dedupP50
+                  << "ms | cursor p50 " << cursorP50 << "ms\n";
+        std::cout << std::setprecision(1)
+                  << "PERF(SPLIT2-PCT): fetch " << pctOfCand(fetchP50)
+                  << "% | convert " << pctOfCand(convertP50)
+                  << "% | sort " << pctOfCand(sortP50)
+                  << "% | dedup " << pctOfCand(dedupP50)
+                  << "% | cursor " << pctOfCand(cursorP50) << "%"
+                  << " | n=" << benchLoopN << "\n";
+        // 历史表记录候选段总耗时（type 是逐键解码，不能与 core 的
+        // type+candidates 直接横比）；mode=split 单独成行。
+        if (!perf_history_append(historyPath, "split",
+                                 candP50, pct(candV, 95), pct(candV, 99),
+                                 mean(candV))) {
+            std::cerr << "PERF(SPLIT) FAIL: 无法追加历史 " << historyPath << "\n";
             return 2;
         }
         return 0;
