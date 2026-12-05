@@ -1,5 +1,10 @@
 # pinyin-ime 发布说明
 
+## v0.9.278（2026-12-05）
+
+- `scripts/ci_static.sh` 新增 `check_version_mirrors`：逐项比对 `VERSION`、README 顶部版本行、CHANGELOG 最新条目与 CLI 快照版本字段；不一致输出 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>` 并 exit 1，一致输出 `MIRROR OK <V>`。
+- 新增 `tests/test_version_mirrors.sh`：临时副本分别改错三处，断言三种 `MIRROR_MISMATCH` 均命中、正常树 exit 0；本地 4/4 通过。
+
 ## v0.9.277（2026-12-05）
 
 - `tests/test_classify_tsan_fail.py` 新增两组回归：非 SEGV 的真实 apt 403 日志仍判 `UNKNOWN-FAILURE`、三项 hits 全 false；只有 `~PinyinIMEEngine`、缺 `rc=66` 时仍不认已知，锁定 AND 判定。
