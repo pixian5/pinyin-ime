@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.294`（2026-12-05）
+当前源码版本：`0.9.295`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **一次性解码 A/B，版本升至 `0.9.295`**：新增实验开关 `--decode-ab`（配合 `--bench-loop N`），同进程对比逐键 `type()` 与整串 `ctx.type(q)` 一次性解码，输出 `DECODE-AB` / `DECODE-AB-P`，并逐条比对 top1、候选列表、preedit、光标。200 条两轮实测：增量 p50 16.031ms vs 批量 1.307ms，`delta −91.8%`；差异 0 条（top1/list/preedit/cursor 全 0）。结论：批量解码快约 12.3 倍且本组用例无正确性差异，但交互态需逐键刷新候选，不能直接切默认；可在“整串已知”的行模式/批量评测路径默认启用，后续单独验证 addon 按键语义。
 
 - **引擎热点拆解，版本升至 `0.9.294`**：`--bench-loop N` 改为 `type()` 与候选生成分开计时，并再拆 `fetch/convert/sort/dedup/cursor`；新增逐键 `first/middle/last` 计时。200 条实测：`type p50 14.255ms`、`candidates p50 0.056ms`（type 占 99.6%）；候选内部 `convert` 占 76.5%，但绝对值仅 0.043ms。热点是 libime 在逐键 `type()` 时反复增量解码（middle 段合计 12.791ms），不在 `candidates()`。下一步可评估一次性 `setPreedit`/批量输入，预估把 14.3ms 降到 2–5ms；本轮只测不实现。
 
@@ -103,7 +105,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
   本轮进度与下一步：**[当前开发进度](docs/20261204-1339-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261204-1339-下一步待实现-豆包.md)**。
 - **v0.9.254 性能门切外部探针：20/20 功能、18/18 延迟、冷 4.784ms/热 3.953ms、整轮无 input_lag.tsv**：`run_input_regression_252.sh` 运行前置 `PINYIN_PROFILE=0`，用 LD_PRELOAD 探针 hook `noteProfileKey → updateUI` 写 `gate.tsv`；`perf_gate.py` 改为冷启动 P95 ≤10ms + 热路径 P95 ≤8ms 双阈值，负例 5/5。全套 20 用例功能 **20/20**，有拼音路径延迟 **18/18**（X01/X02 为 emoji，延迟 N/A），全局 cold P95 **4.784ms**（18 样本）、hot P95 **3.953ms**（211 样本），无超线项；整轮 `input_lag.tsv` 未生成。注意：本表 cold 是逐用例首键，0.9.253 的 30 独立进程单键基线仍为 L05 7.708ms / E02 8.699ms。详见 **[性能门外部探针与双阈值](docs/20261204-0755-v0.9.254-性能门外部探针双阈值-豆包.md)**。
   本轮进度与下一步：**[当前开发进度](docs/20261204-0755-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261204-0755-下一步待实现-豆包.md)**。
-- **v0.9.253 打点总开关：发布包默认关；关打点后 L05/E02 首键 P95 7.708/8.699ms**：新增 `PINYIN_PROFILE=0` 强制关闭，优先级高于 `PINYINIME_PROFILE_INPUT_LAG`；关闭时 `usabilityProfileLog()` 不创建 `ofstream`，`noteProfileKey()` 不启动计时。0.9.252 发布包未设置打点变量，默认关闭；0.9.253 源码同样不设，待发包默认关闭。chroot 实测 `PINYIN_PROFILE=0` + 日志路径时 `input_lag.tsv` 不生成，L05 单键 `refreshUI` **1.134ms**。L05/E02 各 30 个独立进程关打点首键 P95 **7.708ms / 8.699ms**，距 10ms 冷启动门 **2.292ms / 1.301ms**；E02 仍高于 8ms 热路径门 0.699ms。本轮未改门禁，现有门禁仍会打开打点。详见 **[打点总开关与关打点首键 P95](docs/20261204-0648-v0.9.253-打点总开关与关打点首键P95-豆包.md)**。
+- **v0.9.253 打点总开关：发布包默认关；关打点后 L05/E02 首键 P95 7.708/8.699ms**：新增 `PINYIN_PROFILE=0` 强制关闭，优先级高于 `PINYINIME_PROFILE_INPUT_LAG`；关闭时 `usabilityProfileLog()` 不创建 `ofstream`，`noteProfileKey()` 不启动计时。0.9.252 发布包未设置打点变量，默认关闭；0.9.253 源码同样不设，待发包默认关闭。chroot 实测 `PINYIN_PROFILE=0` + 日志路径时 `input_lag.tsv` 不生成，L05 单键 `refreshUI` **1.134ms**。L05/E02 各 30 个独立进程关打点首键 P95 **7.708ms / 8.699ms**，距 10ms 冷启动门 **2.236ms / 1.301ms**；E02 仍高于 8ms 热路径门 0.699ms。本轮未改门禁，现有门禁仍会打开打点。详见 **[打点总开关与关打点首键 P95](docs/20261204-0648-v0.9.253-打点总开关与关打点首键P95-豆包.md)**。
   本轮进度与下一步：**[当前开发进度](docs/20261204-0648-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261204-0648-下一步待实现-豆包.md)**。
 - **v0.9.252 字体回归/许可证/性能门：12 组截图无裁切、20/20 输入、首字 P95 7.392ms、整进程 76,364kB（76.4MB），7 点无增长**：0.9.250（Noto）vs 0.9.251（WQY）在 DPI 96/120/144 × 深/浅主题下各 6 组截图，12/12 采集成功；按并集画布统计候选窗像素差 24.4%–26.7%、托盘菜单 11.0%–21.4%，深浅主题差 ≤0.2pp，文字 bbox 最小边距 5/9px，无裁切。删除包内 WQY 后 `fc-match` 落 DejaVu，但 fontconfig 回退 Noto CJK，真实输入仍可用。WQY 许可证明确为 TTC 内嵌 Apache-2.0（上游 Debian copyright 双许可，本包不采用 GPL 分支）；deb/rpm/runtime 四路径（`copyright`/`COPYRIGHT`/`LICENSE-wqy`/`LICENSE`）内容哈希一致，`copyright` 内置全文以适配 `path-exclude=/usr/share/doc/*`。真实输入 **20/20**（长句 7、翻页 3、标点 5、中英混输 3、emoji 2），221 样本首字 P95 **7.392ms**；整进程 30 分钟 RSS 76,364kB（76.4MB），7 点无增长。性能门（整进程 ≤82MB、addon ≤70MB、首字 P95 ≤8ms）负例 4/4 非 0，已接入 CI。deb 18/18、`release_check` 16/0/4、三包 SHA256 见 **[发布说明](release/0.9.252/RELEASE-NOTES.md)**；技术细节见 **[字体回归、许可证与性能门](docs/20261203-2145-v0.9.252-字体回归许可证与性能门-豆包.md)**。
   本轮进度与下一步：**[当前开发进度](docs/20261203-2145-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261203-2145-下一步待实现-豆包.md)**。

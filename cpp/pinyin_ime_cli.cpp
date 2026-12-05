@@ -279,6 +279,7 @@ void usage(const char *prog) {
         << "  --del-user K    删除用户词典条目（如 --del-user myname）后退出\n"
         << "  --benchmark     内置基准测试：测量启动/查询/吞吐/准确率\n"
         << "  --bench-loop N  纯引擎候选生成：预热 20 次后循环 N 次 type()+candidates()，输出 PERF(CORE) 并追加历史\n"
+        << "  --decode-ab     配合 --bench-loop：逐键增量 vs 整串一次性解码 A/B，并比对候选/光标差异\n"
         << "  --predict       联想预测：输入中文文本，输出可能的下一个词\n"
         << "  --train-text F  从中文文本训练用户语言模型（每行一句中文）\n"
         << "  --history-weight F  用户语言模型权重（默认 1.0，越大越偏向用户历史）\n"
@@ -1227,6 +1228,7 @@ int main(int argc, char **argv) {
     bool incremental = false;    // --incremental：逐键刷新候选，模拟真实输入法
     bool benchmarkMode = false; // --benchmark：内置基准测试
     int benchLoopN = 0;          // --bench-loop N：纯引擎候选生成计时
+    bool decodeAb = false;       // --decode-ab：逐键增量 vs 整串一次性解码 A/B
     bool predictMode = false;    // --predict：联想预测
     std::string trainText;       // --train-text：从中文文本训练用户 LM
     float historyWeight = -1.0f; // --history-weight：用户 LM 权重
@@ -1360,6 +1362,8 @@ int main(int argc, char **argv) {
                 std::cerr << "--bench-loop 次数必须为正整数\n";
                 return 2;
             }
+        } else if (a == "--decode-ab") {
+            decodeAb = true;
         } else if (a == "--dump-user") {
             dumpUser = true;
         } else if (a == "--learn-file") {
@@ -2785,6 +2789,112 @@ int main(int argc, char **argv) {
             std::cerr << "PERF(SPLIT) FAIL: 用例不足，需要 "
                       << (kWarmup + benchLoopN) << " 条，实际 " << cases.size() << "\n";
             return 2;
+        }
+
+        // ---- --decode-ab：逐键增量 vs 整串一次性 type() ----
+        // 只做实验对照，不改变默认输入路径；每条用例都 clear 后重跑。
+        if (decodeAb) {
+            struct ABSample {
+                double ms = 0.0;
+                std::vector<std::string> cands;
+                std::string preedit;
+                size_t cursor = 0;
+            };
+            auto runOne = [&](const std::string &rawCase, bool batch, ABSample &out) {
+                const std::string q = disambiguate_pinyin(rawCase);
+                ctx.clear();
+                const auto t0 = PerfClock::now();
+                if (batch) {
+                    // 实验分支：一次把整串拼音交给 libime。
+                    ctx.type(q);
+                } else {
+                    for (char ch : q) {
+                        if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                    }
+                }
+                auto cands = collect_candidates(ctx, static_cast<size_t>(nbest));
+                const auto t1 = PerfClock::now();
+                out.ms = perf_ms(t0, t1);
+                out.cands = std::move(cands);
+                out.preedit = pinyin_ime::compactPinyin(ctx.preedit());
+                out.cursor = ctx.cursor();
+            };
+
+            ABSample warm;
+            for (int i = 0; i < kWarmup; ++i) {
+                runOne(cases[i], false, warm);
+                runOne(cases[i], true, warm);
+            }
+            std::vector<ABSample> incSamples, batchSamples;
+            incSamples.reserve(static_cast<size_t>(benchLoopN));
+            batchSamples.reserve(static_cast<size_t>(benchLoopN));
+            for (int i = 0; i < benchLoopN; ++i) {
+                ABSample inc, batch;
+                runOne(cases[kWarmup + i], false, inc);
+                runOne(cases[kWarmup + i], true, batch);
+                incSamples.push_back(std::move(inc));
+                batchSamples.push_back(std::move(batch));
+            }
+
+            auto sortedTimes = [](const std::vector<ABSample> &samples) {
+                std::vector<double> v;
+                v.reserve(samples.size());
+                for (const auto &s : samples) v.push_back(s.ms);
+                std::sort(v.begin(), v.end());
+                return v;
+            };
+            const auto incT = sortedTimes(incSamples);
+            const auto batchT = sortedTimes(batchSamples);
+            const double incP50 = perf_percentile(incT, 50);
+            const double batchP50 = perf_percentile(batchT, 50);
+            const double delta = incP50 > 0 ? (batchP50 - incP50) / incP50 * 100.0 : 0.0;
+
+            size_t diffCases = 0, top1Diff = 0, listDiff = 0, preeditDiff = 0, cursorDiff = 0;
+            std::vector<std::string> examples;
+            for (size_t i = 0; i < incSamples.size(); ++i) {
+                const auto &a = incSamples[i];
+                const auto &b = batchSamples[i];
+                const bool top1 = (a.cands.empty() != b.cands.empty()) ||
+                    (!a.cands.empty() && a.cands[0] != b.cands[0]);
+                const bool list = a.cands != b.cands;
+                const bool preedit = a.preedit != b.preedit;
+                const bool cursor = a.cursor != b.cursor;
+                if (top1) ++top1Diff;
+                if (list) ++listDiff;
+                if (preedit) ++preeditDiff;
+                if (cursor) ++cursorDiff;
+                if (top1 || list || preedit || cursor) {
+                    ++diffCases;
+                    if (examples.size() < 3 && top1) {
+                        examples.push_back("case" + std::to_string(i + 1) + ":" +
+                            (a.cands.empty() ? "<empty>" : a.cands[0]) + "/" +
+                            (b.cands.empty() ? "<empty>" : b.cands[0]));
+                    }
+                }
+            }
+
+            std::cout << std::fixed << std::setprecision(3)
+                      << "DECODE-AB: incremental p50 " << incP50
+                      << "ms | batch p50 " << batchP50
+                      << "ms | delta " << std::showpos << std::setprecision(1)
+                      << delta << std::noshowpos << "%\n";
+            std::cout << std::setprecision(3)
+                      << "DECODE-AB-P: incremental p95 " << perf_percentile(incT, 95)
+                      << "ms p99 " << perf_percentile(incT, 99)
+                      << "ms | batch p95 " << perf_percentile(batchT, 95)
+                      << "ms p99 " << perf_percentile(batchT, 99) << "ms\n";
+            std::cout << "DECODE-DIFF: cases " << diffCases
+                      << " | top1 " << top1Diff
+                      << " | list " << listDiff
+                      << " | preedit " << preeditDiff
+                      << " | cursor " << cursorDiff;
+            if (!examples.empty()) {
+                std::cout << " | ex " << examples[0];
+                if (examples.size() > 1) std::cout << ", " << examples[1];
+                if (examples.size() > 2) std::cout << ", " << examples[2];
+            }
+            std::cout << "\n";
+            return 0;
         }
 
         struct Sample {
