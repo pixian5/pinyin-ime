@@ -20,6 +20,9 @@ const ABS_BATCH_P95_MS = 5.0;
 const DEFAULT_ABS_INC_MS = 3.3;
 // 双慢自检样本：batch 5ms / fastpath 50ms，delta -90%，必须被绝对阈值挡下。
 const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, fastP50: 50.0, fastP95: 60.0 };
+// 稳定门禁的单次采样用 --defer-abs：绝对阈值留到 10 次中位数再判，
+// 避免一次离群 p95 直接把整轮判红；相对收益/差异仍单次硬失败。
+const deferAbs = process.argv.includes('--defer-abs');
 
 const root = path.resolve(__dirname, '..', '..');
 const historyFile = path.join(root, 'bench', 'perf-history.tsv');
@@ -178,18 +181,19 @@ const absOk = absPass(values);
 // 自检：双慢样本必须不通过绝对阈值；否则说明阈值被放得太松。
 const dblSlowCaught = !absPass(DBL_SLOW);
 const relativeOk = delta <= -85 && fastDelta <= -85 && mismatch === 0 && fastDiff === 0 && detailSum === 0;
-const ok = relativeOk && absOk && dblSlowCaught;
+const ok = relativeOk && dblSlowCaught && (deferAbs || absOk);
 const marginPct = ((absIncMs - values.fastP95) / absIncMs) * 100;
 const marginState = values.fastP95 > absIncMs
   ? 'fail'
   : marginPct >= 10 ? 'ok' : marginPct >= 3 ? 'warn' : 'near';
-const historyOk = appendHistory(values, marginPct);
+const historyEnabled = process.env.PINYIN_IME_GATE_HISTORY !== '0';
+const historyOk = historyEnabled ? appendHistory(values, marginPct) : true;
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
 console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'} | thr ${absIncMs.toFixed(1)}ms`);
 console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${absIncMs.toFixed(1)}ms`);
-console.log(`GATE MARGIN | thr ${absIncMs.toFixed(1)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyOk ? 'y' : 'n'}`);
+console.log(`GATE MARGIN | thr ${absIncMs.toFixed(1)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyEnabled ? (historyOk ? 'y' : 'n') : '-'}`);
 if (marginState === 'warn' || marginState === 'near') {
   console.log(`GATE MARGIN ${marginState.toUpperCase()}: 建议重测基线；RETEST: ${retestCommand()}`);
 }
