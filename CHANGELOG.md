@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.293（2026-12-05）
+
+- `pinyin_ime_cli` 新增 `--bench-loop N`：单进程内预热 20 条后，循环 N 次 `ctx.type()` + `ctx.candidates()`；计时只包住这两次调用，不含进程启动、stdin/stdout 管道、行模式输出与后处理。
+- 输出 `PERF(CORE): p50 ... | p95 ... | p99 ... | mean ... | n=N`（ms），并追加 `bench/perf-history.tsv`；历史表新增 `mode` 列（`core` / `ipc`），旧 6 列行自动迁移为 `ipc`。
+- 对比实测：core `PERF(CORE): p50 15.085ms | p95 21.875ms | p99 23.364ms | mean 14.895ms | n=200`；ipc `PERF: p50 15.264ms | p95 21.554ms | p99 23.169ms | mean 14.924ms | n=200`。p50 差值 `0.179ms`，说明上一轮 21ms 并非 IPC 占大头，纯引擎候选生成本身约 15ms（约 20 字/句，折合约 0.73ms/键）。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.293`。
+
 ## v0.9.292（2026-12-05）
 
 - 新增根目录 `package.json` 与 `npm run bench:perf`：`bench/perf/bench-perf.js` 对常驻生产 CLI 的候选生成主路径逐条计时，先跑 20 条预热并丢弃，再测 200 条；输出一行 `PERF: p50 ... | p95 ... | p99 ... | mean ... | n=200`（ms），并追加 `bench/perf-history.tsv`（时间戳/版本/P50/P95/P99/mean）。
