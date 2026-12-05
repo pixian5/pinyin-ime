@@ -284,7 +284,7 @@ void usage(const char *prog) {
         << "  --top1          只输出首选候选（方便管道 | 其他工具）\n"
         << "  --top-k N       输出前 N 个候选（Tab 分隔）\n"
         << "  --no-rerank     关闭字符 trigram 重排序（默认自动查找 data/char_trigram.bin）\n"
-        << "  --incremental   逐键刷新候选（模拟真实输入法，而不是整串一次解码）\n"
+        << "  --incremental   兼容旧参数；现在与默认一致，整串一次重解码\n"
         << "  --add-user K=V  添加用户词典条目（如 --add-user myname=张三）后退出\n"
         << "  --list-user     列出所有用户词典条目后退出\n"
         << "  --del-user K    删除用户词典条目（如 --del-user myname）后退出\n"
@@ -1237,7 +1237,6 @@ int main(int argc, char **argv) {
     bool top1Only = false;       // --top1：只输出首选候选
     int topK = 0;               // --top-k N：输出前N个候选
     bool noRerank = false;       // --no-rerank：关闭字符 trigram 重排序
-    bool incremental = false;    // --incremental：逐键刷新候选，模拟真实输入法
     bool benchmarkMode = false; // --benchmark：内置基准测试
     int benchLoopN = 0;          // --bench-loop N：纯引擎候选生成计时
     bool decodeAb = false;       // --decode-ab：逐键增量 vs 整串一次性解码 A/B
@@ -1357,7 +1356,7 @@ int main(int argc, char **argv) {
         } else if (a == "--no-rerank") {
             noRerank = true;
         } else if (a == "--incremental") {
-            incremental = true;
+            // v0.9.300：兼容旧参数，行为同默认整串解码（无额外分支）。
         } else if (a == "--top-k") {
             if (i + 1 >= argc) {
                 std::cerr << "--top-k 缺少参数\n";
@@ -2629,23 +2628,9 @@ int main(int argc, char **argv) {
                 }
                 if (hasAlt && joined2 != joined) cands.push_back(joined2);
             } else {
-                // v0.9.296：批量/整句注入默认一次性解码；--incremental 保留旧路径。
-                if (!incremental) {
-                    type_pinyin_whole(ctx, line);
-                } else {
-                    for (char ch : line) {
-                        if (is_pinyin_char(ch)) {
-                            ctx.type(std::string(1, ch));
-                            // 模拟 addon refreshUI：逐键取候选并固定增量切分。
-                            ctx.candidatesToCursor();
-                            const auto &full = ctx.candidates();
-                            size_t pool = std::min(full.size(),
-                                                   static_cast<size_t>(nbest));
-                            for (size_t ci = 0; ci < pool; ++ci)
-                                ctx.candidateFullPinyin(full[ci]);
-                        }
-                    }
-                }
+                // v0.9.300：--incremental 也走整串一次重解码；逐键累积只保留在
+                // --inject-ab 的 legacy 对照里，不再进入真实行模式路径。
+                type_pinyin_whole(ctx, line);
                 cands = collect_candidates(ctx, static_cast<size_t>(nbest));
                 boost_abbreviation(line, cands);
                 boost_v11(line, cands);
@@ -3178,7 +3163,9 @@ int main(int argc, char **argv) {
         std::sort(incCandTimes.begin(), incCandTimes.end());
         std::sort(incPreeditTimes.begin(), incPreeditTimes.end());
         const double incP50 = perf_percentile(incTimes, 50);
+        const double incP95 = perf_percentile(incTimes, 95);
         const double batchP50 = perf_percentile(batchTimes, 50);
+        const double batchP95 = perf_percentile(batchTimes, 95);
         const double delta = incP50 > 0 ? (batchP50 - incP50) / incP50 * 100.0 : 0.0;
         std::cout << std::fixed << std::setprecision(3)
                   << "BATCH-ON-PATH: inject p50 " << batchP50
@@ -3186,9 +3173,9 @@ int main(int argc, char **argv) {
                   << "ms | delta " << std::showpos << std::setprecision(1)
                   << delta << std::noshowpos << "%\n";
         std::cout << std::setprecision(3)
-                  << "BATCH-ON-PATH-P: inject p95 " << perf_percentile(batchTimes, 95)
+                  << "BATCH-ON-PATH-P: inject p95 " << batchP95
                   << "ms p99 " << perf_percentile(batchTimes, 99)
-                  << "ms | prev p95 " << perf_percentile(incTimes, 95)
+                  << "ms | prev p95 " << incP95
                   << "ms p99 " << perf_percentile(incTimes, 99) << "ms\n";
         std::cout << "BATCH-ON-PATH-DIFF: mismatch " << mismatch << "/" << injectAbN
                   << " | top1 " << top1Diff
@@ -3213,6 +3200,12 @@ int main(int argc, char **argv) {
                   << " | candidates " << perf_percentile(incCandTimes, 95)
                   << " | preedit " << perf_percentile(incPreeditTimes, 95)
                   << " | n=" << incTimes.size() << "\n";
+        // v0.9.300：整串重解码 fast path（与 batch 同一入口），仍对比 legacy 逐键。
+        std::cout << std::fixed << std::setprecision(3)
+                  << "DECODE FASTPATH | p50 " << batchP50
+                  << "ms | p95 " << batchP95
+                  << "ms | delta " << std::showpos << std::setprecision(1)
+                  << delta << std::noshowpos << "% | diff " << mismatch << "\n";
         return 0;
     }
 
@@ -3762,23 +3755,13 @@ int main(int argc, char **argv) {
                         cands.push_back(joined);
                     } else {
                         // 有数字但无量词匹配，跳过数字只处理拼音
-                        if (!incremental) type_pinyin_whole(ctx, line);
-                        else {
-                            for (char ch : line) {
-                                if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                            }
-                        }
+                        type_pinyin_whole(ctx, line);
                         cands = collect_candidates(ctx, static_cast<size_t>(nbest));
                         boost_abbreviation(line, cands);
                         boost_v11(line, cands);
                     }
                 } else {
-                    if (!incremental) type_pinyin_whole(ctx, line);
-                    else {
-                        for (char ch : line) {
-                            if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                        }
-                    }
+                    type_pinyin_whole(ctx, line);
                     cands = collect_candidates(ctx, static_cast<size_t>(nbest));
                     boost_abbreviation(line, cands);
 
