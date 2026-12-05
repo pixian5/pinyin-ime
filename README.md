@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.274`（2026-12-05）
+当前源码版本：`0.9.275`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **TSan 分类器回归测试，版本升至 `0.9.275`**：新增 `tests/test_classify_tsan_fail.py`，用 `unittest` + `subprocess` 黑盒调 `scripts/classify_tsan_fail.py --json`，覆盖真实 0.9.270 日志（KNOWN、三项全 true、有 doc）、`rc=1` 且三处文本都在（UNKNOWN、`rc=66` false、无 doc）、空/无关日志（UNKNOWN、三项全 false、无 doc）；每例断言 exit 0 与单行 JSON，日志写入独立临时目录。本地 `python3 -m unittest discover -s tests -v` 3/3 通过。`ci_static.sh` 不跑 `tests/` 目录，本轮未改它或 workflow。详见 **[TSan 分类器回归测试](docs/20261205-1026-TSan分类回归测试-豆包.md)**。
 
 - **TSan 分类支持 `--json` 与 run Summary，版本升至 `0.9.274`**：`scripts/classify_tsan_fail.py --json <log>` 输出单行 JSON（`verdict`、`hits`、`log`，KNOWN 时多 `doc`），两种结论都 exit 0；默认文本输出保持不变。workflow 诊断 step 用 Markdown 包裹脚本输出并 `tee -a "$GITHUB_STEP_SUMMARY"`，在 run 页面直接看到判定；仍 `if: failure()`、固定 exit 0，不改 job 成败、不加 retry/`continue-on-error`。详见 **[TSan 分类 JSON 与 Summary](docs/20261205-1016-TSan分类JSON与Summary-豆包.md)**。
 

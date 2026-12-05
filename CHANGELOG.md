@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.275（2026-12-05）
+
+- 新增 `tests/test_classify_tsan_fail.py`：`unittest` + `subprocess` 黑盒调用 `scripts/classify_tsan_fail.py --json`，覆盖真实 0.9.270 日志、`rc=1` 且三处文本都在、空/无关日志三组断言；均校验 exit 0、单行 JSON 与字段。
+- 本地 `python3 -m unittest discover -s tests -v` 3/3 通过。`scripts/ci_static.sh` 不运行 `tests/` 目录，本轮未改静态检查或 workflow。
+- 版本 `0.9.275`。
+
 ## v0.9.274（2026-12-05）
 
 - `scripts/classify_tsan_fail.py` 新增 `--json`：单行 JSON 输出 `verdict`、`hits`、`log`，仅 KNOWN 时附 `doc`；两种结论都 exit 0，默认文本输出不变。
