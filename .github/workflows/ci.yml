@@ -51,19 +51,20 @@ jobs:
       - name: Build and unit tests
         run: bash scripts/ci_build.sh pre-benchmark
 
-      # 先构建 CLI，preflight 的第 5 步才能跑 bench 快照。
+      # 先构建 CLI，preflight 的第 5 步才能跑完整 42 例 bench 快照。
       - name: Preflight checks
         shell: bash
         run: |
           set +e
           json_file="$RUNNER_TEMP/preflight.json"
           log_file="$RUNNER_TEMP/preflight.log"
-          bash scripts/preflight.sh --json --skip-bench >"$json_file" 2>"$log_file"
+          bash scripts/preflight.sh --json >"$json_file" 2>"$log_file"
           rc=$?
           cat "$log_file"
           cat "$json_file"
           node .github/scripts/preflight-summary.js "$json_file" >>"$GITHUB_STEP_SUMMARY"
           summary_rc=$?
+          cat "$GITHUB_STEP_SUMMARY"
           if [ "$rc" -ne 0 ]; then
             echo "::error::preflight failed with exit code $rc"
             exit "$rc"
