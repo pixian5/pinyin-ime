@@ -48,11 +48,12 @@ jobs:
             pkg-config \
             python3
 
-      - name: Preflight checks
-        run: bash scripts/preflight.sh
-
       - name: Build and unit tests
         run: bash scripts/ci_build.sh pre-benchmark
+
+      # 先构建 CLI，preflight 的第 5 步才能跑 bench 快照。
+      - name: Preflight checks
+        run: bash scripts/preflight.sh
 
       - name: Default baseline selector test
         run: python3 bench/test_select_baseline.py
