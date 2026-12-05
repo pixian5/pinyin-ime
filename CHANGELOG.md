@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.302（2026-12-06）
+
+- 定位 `.301` CI attempt 1 的 TSan allocator CHECK：`sanitizer_allocator_primary64.h:744`，free array 2GB 上限；触发于 `~PinyinIMEEngine()` 隐式析构的 libime `operator delete`，无 DEADLYSIGNAL/SEGV/data race。
+- 复现：CI 1/2、本地 chroot 0/3（同二进制），合计 1/5；定性环境/工具链容量上限，不是代码数据竞争。
+- `scripts/classify_tsan_fail.py` 增加 `ThreadSanitizer:DEADLYSIGNAL` 与 `SEGV on unknown address 0x000000000018` 精确判据；allocator CHECK 归 `UNKNOWN-FAILURE`。新增回归测试，7/7 通过。
+- 不自动重试、不 `continue-on-error`、不放宽 TSan；TSan 根因未修，`verified n`。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.302`。
+
 ## v0.9.301（2026-12-06）
 
 - `gate:decode` fastpath 绝对阈值从 3.8ms 改为 **5.1ms**：3 次 CI 实测 p95 3.781/3.851/3.681ms，max 3.851×1.3=5.006，向上取 5.1，余量 32.4%。

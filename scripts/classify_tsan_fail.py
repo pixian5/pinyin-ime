@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """只读判定 TSan 退出阶段失败是否属于已知栈。
 
-判据（必须三处同时命中）：
+判据（必须五处同时命中）：
   1) 日志包含 rc=66
   2) 日志包含 ~PinyinIMEEngine
   3) 日志包含 libIMECore
+  4) 日志包含 ThreadSanitizer:DEADLYSIGNAL
+  5) 日志包含 SEGV on unknown address 0x000000000018
+后两项用于排除 allocator CHECK（sanitizer_allocator_primary64.h:744）等同析构点但非 SEGV 的失败。
 
 兜底：日志出现非 0 的 rc，但三项命中全为否时，判 UNKNOWN；
 输出 rc 与日志尾部 20 行，避免未知退出码被当成无需处理。
@@ -55,7 +58,13 @@ def main() -> int:
 
     rc_matches = re.findall(r"\brc\s*=\s*(-?\d+)\b", text, flags=re.IGNORECASE)
     rc = int(rc_matches[-1]) if rc_matches else None
-    known = all(hits.values())
+    # v0.9.302：只有三处字符串命中还不够。分配器 CHECK（free array 上限）
+    # 也会带 rc=66 / ~PinyinIMEEngine / libIMECore，但不是已知 SEGV 栈。
+    segv_exact = (
+        "ThreadSanitizer:DEADLYSIGNAL" in text
+        and "ThreadSanitizer: SEGV on unknown address 0x000000000018" in text
+    )
+    known = all(hits.values()) and segv_exact
     unknown_code = rc is not None and rc != 0 and not any(hits.values())
     tail = text.splitlines()[-20:] if unknown_code else []
 
