@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.307`（2026-12-06）
+当前源码版本：`0.9.308`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **便携门禁：host 指纹 + 相对阈值，版本升至 `0.9.308`**：`bench/perf-history.tsv` 增加 `cpu_model`/`cpu_cores`/`host_name` 三列（`col-added=3`）；阈值改为同宿主类别最近 10 条 p95 中位 × **1.25**、向上取 0.1ms，并硬封顶 **4.0ms**；历史少于 3 条回退绝对阈值。当前本机 8457C：阈值 4.0 / p95 3.568 / 余量 **10.8%**；CI 按 EPYC 7763/4 核历史：阈值 3.6 / 3.352 / 余量 **6.9%**。输出新增 `GATE PORTABLE | col-added 3 | host-key y | gate-mode relative | local-margin ... | ci-margin ...`。详见 **[便携门禁](docs/20261206-0756-便携门禁-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-0756-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-0756-下一步待实现-豆包.md)**。
 
 - **环境差归因：本地 3.232ms vs CI 2.654ms 的 22% 不是稳定常数**：本地 Intel Xeon 6986P-C / 2vCPU / 2.8GHz 固定；CI 记录为 4vCPU AMD EPYC 7763（2 物理核×SMT、共享 VM）。同 trace 宿主迁移 AMD 9Y24→6986P-C 曾使 P50 +15.5%~+29.5%，覆盖 22%；本地固定 CPU1、低负载、两份构建 A/B 只差 0.37%，turbo 不可调，等价 turbo-off **3.220ms**。但 `.307` CI fast-pass **3.352ms** 比本地慢 3.6%，两次 CI 自身差 26.3%，所以 22% 只能算该 runner×该宿主的配对差；对本配对估计硬件 ~20%、环境 ~2%、测量口径 ~0%。详见 **[环境差归因](docs/20261206-0706-环境差归因-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-0706-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-0706-下一步待实现-豆包.md)**。
 

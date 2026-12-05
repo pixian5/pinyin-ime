@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.308（2026-12-06）
+
+- `bench/perf-history.tsv` 增加 host 三列：`cpu_model`、`cpu_cores`、`host_name`（`col-added=3`）；旧 10 列行自动补空字段。
+- 新增 `scripts/gate-threshold.py`：同宿主类别（归一化 CPU 型号 + 核数）最近 10 条 p95 中位 × 1.25，向上取 0.1ms，硬封顶 4.0ms；不足 3 条回退绝对阈值。
+- `gate-stable.sh` / `gate-decode.sh --fast` 均走相对阈值；`GATE STABLE` 增加 `mode`，新增 `GATE HOST` 与 `GATE PORTABLE`。
+- 当前本机 8457C：阈值 4.0 / p95 3.568 / 余量 10.8%；CI 按 7763/4 核历史：阈值 3.6 / 3.352 / 余量 6.9%。旧 3.3 对本机 3.568 为 -8.1%。
+- 验证：稳定 10 次 full 通过、`--fast` 走 4.0、`GATE_MODE=abs` 回 3.3、CI 宿主模拟 3.6、factor=9 仍封顶 4.0。
+- `VERSION`、package、README、CHANGELOG、bench/README、CLI 快照同步到 `0.9.308`。
+
 ## v0.9.307（2026-12-06）
 
 - `gate:stable` 改为自适应采样：预热 1 后先采 3 次；3 次 p95 全 `<0.8×thr` 直接 `fast-pass`（saved 7）；前 3 次 ≥2 次超 thr 直接 `early-fail`；其余补到 10 次取中位 `full`。

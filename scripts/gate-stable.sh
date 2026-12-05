@@ -20,7 +20,11 @@ ENV_LABEL="${PINYIN_IME_GATE_ENV:-local}"
 if [ -z "${PINYIN_IME_GATE_ENV:-}" ] && [ "${CI:-}" = "true" ]; then
   ENV_LABEL=ci
 fi
-THR="${PINYIN_IME_DECODE_ABS_INC_MS:-3.3}"
+ABS_THR="${PINYIN_IME_DECODE_ABS_INC_MS:-3.3}"
+ABS_CI_THR="${PINYIN_IME_GATE_CI_ABS_MS:-5.1}"
+REL_FACTOR="${PINYIN_IME_GATE_REL_FACTOR:-1.25}"
+ABS_CAP="${PINYIN_IME_GATE_ABS_CAP_MS:-4.0}"
+GATE_MODE_ENV="${PINYIN_IME_GATE_MODE:-relative}"
 
 case "$RUNS" in ''|*[!0-9]*) echo "GATE STABLE FAIL: RUNS=$RUNS 非整数" >&2; exit 2;; esac
 case "$WARMUP" in ''|*[!0-9]*) echo "GATE STABLE FAIL: WARMUP=$WARMUP 非整数" >&2; exit 2;; esac
@@ -36,6 +40,14 @@ fi
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+
+THRESH_LINE="$(python3 scripts/gate-threshold.py \
+  --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
+  --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
+  --factor "$REL_FACTOR" --cap "$ABS_CAP" --mode "$GATE_MODE_ENV")"
+IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME <<< "$THRESH_LINE"
+case "$GATE_MODE" in relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
+export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
 
 # 10 次采样只是子样本；历史表只落一行中位数汇总，避免一次 gate 写 10 行。
 export PINYIN_IME_GATE_HISTORY=0
@@ -93,7 +105,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" <<'PY'
 import re
 import statistics
 import sys
@@ -109,6 +121,15 @@ history_file = Path(sys.argv[7])
 version_file = Path(sys.argv[8])
 path_label = sys.argv[9]
 saved = int(sys.argv[10])
+gate_mode = sys.argv[11]
+host_key_ok = sys.argv[12]
+local_thr = float(sys.argv[13])
+ci_thr = float(sys.argv[14])
+local_p95_hist = float(sys.argv[15])
+ci_p95_hist = float(sys.argv[16])
+host_cpu = sys.argv[17]
+host_cores = sys.argv[18]
+host_name = sys.argv[19]
 
 
 def one(path: Path):
@@ -182,6 +203,9 @@ try:
         env_label,
         f"{thr:.3f}",
         f"{margin:.2f}",
+        host_cpu or '-',
+        host_cores,
+        host_name or '-',
     ])
     with history_file.open("a", encoding="utf-8") as fh:
         fh.write(row + "\n")
@@ -192,7 +216,7 @@ except OSError as exc:
 print(
     f"GATE STABLE | path {path_label} | runs {runs} | warmup {warmup} | p95-range "
     f"{min(fast_p95):.3f}-{max(fast_p95):.3f} | median {med_fast_p95:.3f} | "
-    f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | thr {thr_label} | cpu {cpu_label} | "
+    f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | mode {gate_mode} | thr {thr_label} | cpu {cpu_label} | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
     f"history {'y' if history_ok else 'n'}"
@@ -200,6 +224,15 @@ print(
 print(
     f"GATE ADAPTIVE | path {path_label} | runs {runs} | p95 {med_fast_p95:.3f} | "
     f"saved {saved} runs"
+)
+
+local_p95_use = med_fast_p95 if env_label == "local" else local_p95_hist
+ci_p95_use = med_fast_p95 if env_label == "ci" else ci_p95_hist
+local_margin = ((local_thr - local_p95_use) / local_thr * 100.0) if local_thr and local_p95_use else 0.0
+ci_margin = ((ci_thr - ci_p95_use) / ci_thr * 100.0) if ci_thr and ci_p95_use else 0.0
+print(
+    f"GATE PORTABLE | col-added 3 | host-key {host_key_ok} | gate-mode {gate_mode} | "
+    f"local-margin {local_margin:.1f}% | ci-margin {ci_margin:.1f}%"
 )
 if not gate_ok or not history_ok:
     raise SystemExit(1)

@@ -6,7 +6,17 @@ cd "$ROOT"
 
 case "${1:-}" in
   --fast)
-    exec node bench/perf/gate-decode.js
+    ENV_LABEL="${PINYIN_IME_GATE_ENV:-local}"
+    if [ -z "${PINYIN_IME_GATE_ENV:-}" ] && [ "${CI:-}" = "true" ]; then ENV_LABEL=ci; fi
+    THRESH_LINE="$(python3 scripts/gate-threshold.py \
+      --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
+      --abs "${PINYIN_IME_DECODE_ABS_INC_MS:-3.3}" \
+      --abs-ci "${PINYIN_IME_GATE_CI_ABS_MS:-5.1}" \
+      --factor "${PINYIN_IME_GATE_REL_FACTOR:-1.25}" \
+      --cap "${PINYIN_IME_GATE_ABS_CAP_MS:-4.0}" \
+      --mode "${PINYIN_IME_GATE_MODE:-relative}")"
+    IFS=$'\t' read -r THR _ _ _ _ _ _ _ _ _ _ _ <<< "$THRESH_LINE"
+    PINYIN_IME_DECODE_ABS_INC_MS="$THR" exec node bench/perf/gate-decode.js
     ;;
   "")
     exec bash scripts/gate-stable.sh

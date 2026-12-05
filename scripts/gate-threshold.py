@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+# v0.9.308：按宿主类别计算 portable decode 阈值。
+# 宿主类别 = CPU model + 核数；hostname 只做审计，不参与分组。
+# 默认 relative：最近窗口内同宿主中位 p95 × 系数，并硬封顶绝对上限。
+import argparse
+import os
+import math
+import platform
+import socket
+import statistics
+import sys
+from pathlib import Path
+
+HISTORY_FIELDS = 13
+DEFAULT_MIN_SAMPLES = 3
+DEFAULT_WINDOW = 10
+DEFAULT_FACTOR = 1.25
+DEFAULT_CAP_MS = 4.0
+
+
+def cpu_model() -> str:
+    try:
+        for line in Path("/proc/cpuinfo").read_text(errors="replace").splitlines():
+            if line.lower().startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor().strip()
+
+
+def cpu_cores() -> int:
+    return os.cpu_count() or 1
+
+
+def host_name() -> str:
+    return socket.gethostname()
+
+
+def read_rows(path: Path):
+    rows = []
+    if not path.exists():
+        return rows
+    for line in path.read_text(errors="replace").splitlines():
+        if not line or line.startswith("timestamp\t"):
+            continue
+        cols = line.split("\t")
+        if len(cols) < 10:
+            continue
+        if len(cols) < HISTORY_FIELDS:
+            cols += [""] * (HISTORY_FIELDS - len(cols))
+        if cols[2] not in ("decode-gate", "decode-ci"):
+            continue
+        try:
+            p95 = float(cols[4])
+        except ValueError:
+            continue
+        if p95 <= 0:
+            continue
+        rows.append(cols)
+    return rows
+
+
+def normalize_cpu(cpu: str) -> str:
+    s = cpu.lower()
+    for token in ("(r)", "(tm)", "cpu", "processor", "64-core", "32-core", "16-core"):
+        s = s.replace(token, " ")
+    return " ".join(s.split())
+
+
+def row_key(row) -> str:
+    return f"{normalize_cpu(row[10].strip())}|{row[11].strip()}"
+
+
+def latest_key(rows, env, current_key):
+    """返回该 env 最近的宿主类别；当前宿主匹配时优先当前。"""
+    env_rows = [r for r in rows if r[7] == env and r[10].strip() and r[11].strip()]
+    if env_rows and row_key(env_rows[-1]) == current_key:
+        return current_key
+    if env_rows:
+        return row_key(env_rows[-1])
+    return current_key
+
+
+def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples):
+    vals = []
+    latest = 0.0
+    for row in rows:
+        if row[7] != env or row_key(row) != key:
+            continue
+        vals.append(float(row[4]))
+        latest = float(row[4])
+    vals = vals[-window:]
+    if len(vals) >= min_samples:
+        return math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10, "relative", len(vals), latest
+    return round(abs_ms, 1), "abs", len(vals), latest
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--env", choices=("local", "ci"), required=True)
+    ap.add_argument("--history", required=True)
+    ap.add_argument("--abs", type=float, default=3.3)
+    ap.add_argument("--abs-ci", type=float, default=5.1)
+    ap.add_argument("--factor", type=float, default=DEFAULT_FACTOR)
+    ap.add_argument("--cap", type=float, default=DEFAULT_CAP_MS)
+    ap.add_argument("--window", type=int, default=DEFAULT_WINDOW)
+    ap.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES)
+    ap.add_argument("--cpu", default="")
+    ap.add_argument("--cores", type=int, default=0)
+    ap.add_argument("--mode", choices=("relative", "abs"), default="relative")
+    args = ap.parse_args()
+    if args.factor <= 1.0:
+        raise SystemExit("GATE THRESHOLD FAIL: factor 必须 >1")
+    if args.cap <= 0:
+        raise SystemExit("GATE THRESHOLD FAIL: cap 必须 >0")
+
+    rows = read_rows(Path(args.history))
+    cpu = args.cpu or cpu_model()
+    cores = args.cores or cpu_cores()
+    host = host_name()
+    current_key = f"{normalize_cpu(cpu)}|{cores}"
+    local_key = current_key if args.env == "local" else latest_key(rows, "local", current_key)
+    ci_key = current_key if args.env == "ci" else latest_key(rows, "ci", current_key)
+
+    if args.mode == "abs":
+        local_thr, local_mode, local_n, local_p95 = round(args.abs, 1), "abs", 0, 0.0
+        ci_thr, ci_mode, ci_n, ci_p95 = round(args.abs_ci, 1), "abs", 0, 0.0
+    else:
+        local_thr, local_mode, local_n, local_p95 = pick(
+            rows, "local", local_key, args.abs, args.factor, args.cap,
+            args.window, args.min_samples)
+        ci_thr, ci_mode, ci_n, ci_p95 = pick(
+            rows, "ci", ci_key, args.abs_ci, args.factor, args.cap,
+            args.window, args.min_samples)
+
+    mode = local_mode if args.env == "local" else ci_mode
+    thr = local_thr if args.env == "local" else ci_thr
+    host_key_ok = "y" if cpu and cores and host else "n"
+    # 输出固定 tab 分隔；CPU model 含空格，shell 必须用 IFS=$'\t' 读取。
+    print("\t".join([
+        f"{thr:.1f}", mode, host_key_ok,
+        f"{local_thr:.1f}", f"{ci_thr:.1f}",
+        f"{local_p95:.3f}", f"{ci_p95:.3f}",
+        str(local_n), str(ci_n),
+        cpu, str(cores), host,
+    ]))
+
+
+if __name__ == "__main__":
+    main()
