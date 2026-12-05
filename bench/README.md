@@ -368,3 +368,8 @@ npm run --silent gate:decode
 ```
 
 缩减版 `--inject-ab 10`，10 句 × 10 轮 = 100 次 A/B；断言 `delta <= -85%` 且 mismatch/top1/list/preedit/cursor 全 0。CI 在单测之后执行，本地约 3–4 秒。
+
+
+### 绝对阈值（v0.9.298）
+
+`gate:decode` 除相对 delta 外，断言 batch p50 ≤3ms、p95 ≤5ms、incremental p50 ≤30ms；内置 batch 5ms / inc 50ms 的“双慢”样本必须被挡。输出 `DECODE GATE2 | p50 ... | p95 ... | abs ... | dblslow ...`。incremental 20ms 是后续目标，当前实测约 22.6–24.4ms，暂用 30ms。

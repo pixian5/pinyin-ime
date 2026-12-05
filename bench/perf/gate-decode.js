@@ -1,11 +1,21 @@
 #!/usr/bin/env node
-// v0.9.297：decode-ab CI 门禁。跑缩减版 10 句（100 次 A/B），
-// 断言 batch 相对逐键至少快 85%，且候选/preedit/光标 0 差异。
+// v0.9.298：decode-ab CI 门禁。跑缩减版 10 句（100 次 A/B），
+// 同时校验“相对收益”和“绝对耗时”，防止两边一起变慢时 delta 仍达标。
 'use strict';
 
 const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+
+// 绝对上限（ms）。来源：v0.9.297 实测 batch p50 2.129 / p95 2.902、
+// incremental p50 24.357；batch 留约 40% / 70% 余量。
+// incremental 用户口径为 20ms，但实测 24.357ms，20ms 会立即误红；
+// 暂定 30ms（约 23% 余量），待逐键解码优化后再收紧到 20ms。
+const ABS_BATCH_P50_MS = 3.0;
+const ABS_BATCH_P95_MS = 5.0;
+const ABS_INC_P50_MS = 30.0;
+// 双慢自检样本：batch 5ms / incremental 50ms，delta -90%，必须被绝对阈值挡下。
+const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, incP50: 50.0 };
 
 const root = path.resolve(__dirname, '..', '..');
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
@@ -26,6 +36,12 @@ const dict = pick(dicts);
 function fail(msg) {
   console.error(`DECODE GATE FAIL: ${msg}`);
   process.exit(1);
+}
+
+function absPass(v) {
+  return v.batchP50 <= ABS_BATCH_P50_MS &&
+    v.batchP95 <= ABS_BATCH_P95_MS &&
+    v.incP50 <= ABS_INC_P50_MS;
 }
 
 if (!fs.existsSync(cli)) fail(`找不到 CLI ${cli}`);
@@ -49,22 +65,35 @@ if (result.status !== 0) {
 
 const out = result.stdout || '';
 const ab = /BATCH-ON-PATH: inject p50 ([\d.]+)ms \| prev p50 ([\d.]+)ms \| delta ([+-]?[\d.]+)%/.exec(out);
+const p95 = /BATCH-ON-PATH-P: inject p95 ([\d.]+)ms p99 ([\d.]+)ms \| prev p95 ([\d.]+)ms p99 ([\d.]+)ms/.exec(out);
 const diff = /BATCH-ON-PATH-DIFF: mismatch (\d+)\/(\d+) \| top1 (\d+) \| list (\d+) \| preedit (\d+) \| cursor (\d+)/.exec(out);
-if (!ab || !diff) {
+if (!ab || !p95 || !diff) {
   console.error(out);
-  fail('缺少 BATCH-ON-PATH / BATCH-ON-PATH-DIFF 输出');
+  fail('缺少 BATCH-ON-PATH / BATCH-ON-PATH-P / BATCH-ON-PATH-DIFF 输出');
 }
 
+const values = {
+  batchP50: Number(ab[1]),
+  batchP95: Number(p95[1]),
+  incP50: Number(ab[2]),
+};
 const delta = Number(ab[3]);
 const mismatch = Number(diff[1]);
 const total = Number(diff[2]);
 const detail = { top1: Number(diff[3]), list: Number(diff[4]), preedit: Number(diff[5]), cursor: Number(diff[6]) };
 const detailSum = Object.values(detail).reduce((a, b) => a + b, 0);
-const ok = delta <= -85 && mismatch === 0 && detailSum === 0;
+const absOk = absPass(values);
+// 自检：双慢样本必须不通过绝对阈值；否则说明阈值被放得太松。
+const dblSlowCaught = !absPass(DBL_SLOW);
+const relativeOk = delta <= -85 && mismatch === 0 && detailSum === 0;
+const ok = relativeOk && absOk && dblSlowCaught;
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
+console.log(`DECODE GATE2 | p50 ${values.batchP50.toFixed(3)} | p95 ${values.batchP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'}`);
 if (!ok) {
-  console.error(`断言失败：delta=${delta}%（要求 <= -85），mismatch=${mismatch}/${total}，detail=${JSON.stringify(detail)}`);
+  console.error(`断言失败：relative=${relativeOk} abs=${absOk} dblslow=${dblSlowCaught} ` +
+    `p50=${values.batchP50} p95=${values.batchP95} incP50=${values.incP50} ` +
+    `delta=${delta}% mismatch=${mismatch}/${total} detail=${JSON.stringify(detail)}`);
 }
 process.exit(ok ? 0 : 1);
