@@ -51,6 +51,9 @@ jobs:
       - name: Build and unit tests
         run: bash scripts/ci_build.sh pre-benchmark
 
+      - name: Decode gate
+        run: npm run --silent gate:decode
+
       # 先构建 CLI，preflight 的第 5 步才能跑完整 42 例 bench 快照。
       - name: Preflight checks
         shell: bash
