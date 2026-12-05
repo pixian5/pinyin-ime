@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.295`（2026-12-05）
+当前源码版本：`0.9.296`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **整句注入默认批量解码，版本升至 `0.9.296`**：CLI 行模式与 `--batch` 的“整串已知”路径默认走 `type_pinyin_whole()` 一次性 `ctx.type(q)`，`--incremental` 保留逐键旧路径；交互按键链路未改。新增 `--inject-ab`：20 句真实拼音、200 次注入，`BATCH-ON-PATH` 实测 inject p50 2.129ms vs prev 24.357ms（−91.3%），`mismatch 0/20`（top1/list/preedit/cursor 全 0）；行模式与 `--batch` 输出逐行比对一致。
 
 - **一次性解码 A/B，版本升至 `0.9.295`**：新增实验开关 `--decode-ab`（配合 `--bench-loop N`），同进程对比逐键 `type()` 与整串 `ctx.type(q)` 一次性解码，输出 `DECODE-AB` / `DECODE-AB-P`，并逐条比对 top1、候选列表、preedit、光标。200 条两轮实测：增量 p50 16.031ms vs 批量 1.307ms，`delta −91.8%`；差异 0 条（top1/list/preedit/cursor 全 0）。结论：批量解码快约 12.3 倍且本组用例无正确性差异，但交互态需逐键刷新候选，不能直接切默认；可在“整串已知”的行模式/批量评测路径默认启用，后续单独验证 addon 按键语义。
 
