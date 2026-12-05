@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.286`（2026-12-05）
+当前源码版本：`0.9.287`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -15,7 +15,11 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 本地提交前与 CI 都跑该入口；CI 日志按 `=== [n/5] ... ===` 分段，末行 `PREFLIGHT OK` 表示五项全过。
 
+`bash scripts/preflight.sh --json` 时 stdout 只输出单行 JSON：`{"ok":true,"steps":[...],"total_seconds":N}`；步骤名为 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`。失败时 `ok:false` 并带 `failed_step`，退出码保留原步骤退出码；人类日志和子步骤输出全部走 stderr。`--json --skip-bench` 的 `bench_snapshot` 步骤带 `"skipped":true`。
+
 ## 【当前开发进度】【下一步待实现】
+
+- **preflight 支持 JSON 输出，版本升至 `0.9.287`**：`--json` 只把结构化结果写 stdout，人类日志与子步骤输出改走 stderr；成功输出 `ok:true` + `steps` + `total_seconds`，失败追加 `failed_step`；`--skip-bench` 时 `bench_snapshot` 标记 `skipped:true`。
 
 - **preflight 增加 bench 快照，版本升至 `0.9.286`**：新增 `[5/5] bench snapshot`，调用 `scripts/cli_snapshot_test.sh` 将 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出；支持 `--skip-bench` 打印 SKIP。CI 调整为先 `Build and unit tests`、后 `Preflight checks`，确保第 5 步有已构建 CLI。
 
