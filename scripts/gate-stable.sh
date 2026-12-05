@@ -1,5 +1,6 @@
 #!/bin/bash
-# 稳定 decode 门禁：预热 1 次 + 测量 10 次，取中位数判定绝对阈值。
+# 自适应 decode 门禁：先采 3 次；全 <80% 阈值直接 fast-pass；
+# 前 3 次有 >=2 次超阈值直接 early-fail；否则补到 10 次取中位数。
 # 单次采样用 gate-decode.js --defer-abs，避免一次离群 p95 直接判红；
 # 相对收益/候选差异仍在每次采样里硬失败。
 #
@@ -23,7 +24,7 @@ THR="${PINYIN_IME_DECODE_ABS_INC_MS:-3.3}"
 
 case "$RUNS" in ''|*[!0-9]*) echo "GATE STABLE FAIL: RUNS=$RUNS 非整数" >&2; exit 2;; esac
 case "$WARMUP" in ''|*[!0-9]*) echo "GATE STABLE FAIL: WARMUP=$WARMUP 非整数" >&2; exit 2;; esac
-if [ "$RUNS" -lt 1 ]; then echo "GATE STABLE FAIL: RUNS 必须 >=1" >&2; exit 2; fi
+if [ "$RUNS" -lt 3 ]; then echo "GATE STABLE FAIL: RUNS 必须 >=3（自适应最少 3 次）" >&2; exit 2; fi
 
 CMD=(node bench/perf/gate-decode.js --defer-abs)
 CPU_LABEL="$CPU"
@@ -45,15 +46,54 @@ for i in $(seq 1 "$WARMUP"); do
   fi
 done
 
-for i in $(seq 1 "$RUNS"); do
-  rc=0
+run_one() {
+  local idx="$1"
+  local rc=0
+  local out
   out="$("${CMD[@]}" 2>&1)" || rc=$?
-  printf '%s\n' "$out" > "$TMP/$i.log"
-  printf '%s\n' "$rc" > "$TMP/$i.rc"
-  echo "GATE STABLE run $i/$RUNS rc=$rc" >&2
+  printf '%s\n' "$out" > "$TMP/$idx.log"
+  printf '%s\n' "$rc" > "$TMP/$idx.rc"
+  echo "GATE STABLE run $idx rc=$rc" >&2
+}
+
+for i in $(seq 1 3); do run_one "$i"; done
+
+p95_of() {
+  sed -n 's/^GATE MARGIN | thr [0-9.]* | p95 \([0-9.]*\).*/\1/p' "$TMP/$1.log" | tail -1
+}
+
+all_under=1
+over=0
+for i in 1 2 3; do
+  p95="$(p95_of "$i")"
+  if [ -z "$p95" ]; then
+    echo "GATE STABLE FAIL: 第 $i 次未解析到 GATE MARGIN p95" >&2
+    cat "$TMP/$i.log" >&2
+    exit 2
+  fi
+  if ! awk -v p="$p95" -v t="$THR" 'BEGIN{exit !(p < 0.8 * t)}'; then
+    all_under=0
+  fi
+  if awk -v p="$p95" -v t="$THR" 'BEGIN{exit !(p > t)}'; then
+    over=$((over + 1))
+  fi
 done
 
-python3 - "$TMP" "$RUNS" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" <<'PY'
+if [ "$all_under" -eq 1 ]; then
+  path=fast-pass
+  runs_done=3
+elif [ "$over" -ge 2 ]; then
+  path=early-fail
+  runs_done=3
+else
+  path=full
+  runs_done="$RUNS"
+  for i in $(seq 4 "$RUNS"); do run_one "$i"; done
+fi
+saved=$((RUNS - runs_done))
+echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
+
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" <<'PY'
 import re
 import statistics
 import sys
@@ -67,6 +107,8 @@ thr_label = sys.argv[5]
 cpu_label = sys.argv[6]
 history_file = Path(sys.argv[7])
 version_file = Path(sys.argv[8])
+path_label = sys.argv[9]
+saved = int(sys.argv[10])
 
 
 def one(path: Path):
@@ -122,6 +164,8 @@ abs_fail = (
     or med_batch_p95 > 5.0
 )
 gate_ok = not hard_fail and not abs_fail
+if path_label == "early-fail":
+    gate_ok = False
 margin = ((thr - med_fast_p95) / thr * 100.0) if thr else 0.0
 history_ok = False
 try:
@@ -146,12 +190,16 @@ except OSError as exc:
     print(f"GATE STABLE FAIL: 无法追加历史 {history_file}: {exc}", file=sys.stderr)
 
 print(
-    f"GATE STABLE | runs {runs} | warmup {warmup} | p95-range "
+    f"GATE STABLE | path {path_label} | runs {runs} | warmup {warmup} | p95-range "
     f"{min(fast_p95):.3f}-{max(fast_p95):.3f} | median {med_fast_p95:.3f} | "
     f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | thr {thr_label} | cpu {cpu_label} | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
     f"history {'y' if history_ok else 'n'}"
+)
+print(
+    f"GATE ADAPTIVE | path {path_label} | runs {runs} | p95 {med_fast_p95:.3f} | "
+    f"saved {saved} runs"
 )
 if not gate_ok or not history_ok:
     raise SystemExit(1)

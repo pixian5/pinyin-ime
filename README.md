@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.306`（2026-12-06）
+当前源码版本：`0.9.307`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **自适应门禁采样，版本升至 `0.9.307`**：默认先采 3 次，全 `<80% thr` 走 `fast-pass`；≥2 次超 thr 走 `early-fail`；否则补到 10 次取中位 `full`。生产本地 3.232ms/2.06% 余量走 full 不省采样；三路径自测（thr 4.1）分别验证 fast-pass/full/early-fail。
 
 - **稳定门禁接入默认，版本升至 `0.9.306`**：`npm run gate:decode` 默认预热 1 + 测量 10 + 中位数，`--fast` 保留单次自查；单次采样用 `--defer-abs`，绝对阈值留到中位数判，relative/diff 仍硬失败。本地稳定 10 次 p95 median **3.109ms** / CV 2.84%，fast 单次 3.230ms，fast-vs-stable **+0.121ms**。历史只落一行汇总。
 
