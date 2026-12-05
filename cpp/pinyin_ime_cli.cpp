@@ -3085,6 +3085,10 @@ int main(int argc, char **argv) {
 
         struct PathSample {
             double ms = 0.0;
+            // v0.9.299：incremental 路径三段计时（ms），batch 样本不使用。
+            double engine_ms = 0.0;   // 逐键 ctx.type 解码
+            double cand_ms = 0.0;     // 候选构建（取候选 + 缩写/v11 加权）
+            double preedit_ms = 0.0;  // preedit 压缩 + 光标位置读取
             std::vector<std::string> cands;
             std::string preedit;
             size_t cursor = 0;
@@ -3099,14 +3103,19 @@ int main(int argc, char **argv) {
                     if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
                 }
             }
+            const auto tEngine = PerfClock::now();
             auto cands = collect_candidates(ctx, static_cast<size_t>(nbest));
             boost_abbreviation(q, cands);
             boost_v11(q, cands);
-            const auto t1 = PerfClock::now();
-            out.ms = perf_ms(t0, t1);
-            out.cands = std::move(cands);
+            const auto tCand = PerfClock::now();
             out.preedit = pinyin_ime::compactPinyin(ctx.preedit());
             out.cursor = ctx.cursor();
+            const auto tEnd = PerfClock::now();
+            out.ms = perf_ms(t0, tEnd);
+            out.engine_ms = perf_ms(t0, tEngine);
+            out.cand_ms = perf_ms(tEngine, tCand);
+            out.preedit_ms = perf_ms(tCand, tEnd);
+            out.cands = std::move(cands);
         };
 
         PathSample warm;
@@ -3145,8 +3154,12 @@ int main(int argc, char **argv) {
         }
 
         std::vector<double> incTimes, batchTimes;
+        std::vector<double> incEngineTimes, incCandTimes, incPreeditTimes;
         incTimes.reserve(200);
         batchTimes.reserve(200);
+        incEngineTimes.reserve(200);
+        incCandTimes.reserve(200);
+        incPreeditTimes.reserve(200);
         for (int round = 0; round < 10; ++round) {
             for (const auto &q : cases) {
                 PathSample inc, batch;
@@ -3154,10 +3167,16 @@ int main(int argc, char **argv) {
                 runPath(q, true, batch);
                 incTimes.push_back(inc.ms);
                 batchTimes.push_back(batch.ms);
+                incEngineTimes.push_back(inc.engine_ms);
+                incCandTimes.push_back(inc.cand_ms);
+                incPreeditTimes.push_back(inc.preedit_ms);
             }
         }
         std::sort(incTimes.begin(), incTimes.end());
         std::sort(batchTimes.begin(), batchTimes.end());
+        std::sort(incEngineTimes.begin(), incEngineTimes.end());
+        std::sort(incCandTimes.begin(), incCandTimes.end());
+        std::sort(incPreeditTimes.begin(), incPreeditTimes.end());
         const double incP50 = perf_percentile(incTimes, 50);
         const double batchP50 = perf_percentile(batchTimes, 50);
         const double delta = incP50 > 0 ? (batchP50 - incP50) / incP50 * 100.0 : 0.0;
@@ -3176,6 +3195,24 @@ int main(int argc, char **argv) {
                   << " | list " << listDiff
                   << " | preedit " << preeditDiff
                   << " | cursor " << cursorDiff << "\n";
+        // v0.9.299：增量路径分段 p50/p95，定位引擎/候选/preedit 光标各自占比。
+        const double engineP50 = perf_percentile(incEngineTimes, 50);
+        const double candP50 = perf_percentile(incCandTimes, 50);
+        const double preeditP50 = perf_percentile(incPreeditTimes, 50);
+        const char *topName = "engine";
+        double topP50 = engineP50;
+        if (candP50 > topP50) { topName = "candidates"; topP50 = candP50; }
+        if (preeditP50 > topP50) { topName = "preedit"; topP50 = preeditP50; }
+        std::cout << std::fixed << std::setprecision(3)
+                  << "DECODE SPLIT | engine " << engineP50
+                  << " | candidates " << candP50
+                  << " | preedit " << preeditP50
+                  << " | top " << topName << "\n";
+        std::cout << std::setprecision(3)
+                  << "DECODE SPLIT-P95 | engine " << perf_percentile(incEngineTimes, 95)
+                  << " | candidates " << perf_percentile(incCandTimes, 95)
+                  << " | preedit " << perf_percentile(incPreeditTimes, 95)
+                  << " | n=" << incTimes.size() << "\n";
         return 0;
     }
 

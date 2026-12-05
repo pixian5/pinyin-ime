@@ -373,3 +373,8 @@ npm run --silent gate:decode
 ### 绝对阈值（v0.9.298）
 
 `gate:decode` 除相对 delta 外，断言 batch p50 ≤3ms、p95 ≤5ms、incremental p50 ≤30ms；内置 batch 5ms / inc 50ms 的“双慢”样本必须被挡。输出 `DECODE GATE2 | p50 ... | p95 ... | abs ... | dblslow ...`。incremental 20ms 是后续目标，当前实测约 22.6–24.4ms，暂用 30ms。
+
+
+### 增量解码分段（v0.9.299）
+
+`--inject-ab N` 会额外输出 incremental 路径的 `DECODE SPLIT` 与 `DECODE SPLIT-P95`：engine（逐键 type）、candidates（候选构建）、preedit（preedit/光标）。20 句 × 10 轮实测 engine 22.737ms、candidates 0.104ms、preedit 0.007ms，engine 占约 99.5%。

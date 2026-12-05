@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.298`（2026-12-05）
+当前源码版本：`0.9.299`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **增量解码分段定位，版本升至 `0.9.299`**：`--inject-ab 20` 增加 engine/candidates/preedit 三段计时。实测 engine p50 22.737ms / p95 32.380ms，candidates 0.104/0.131ms，preedit 0.007/0.008ms；engine 占约 99.5%。上一键候选不能直接复用，batch 整串重解码 1.917ms 快 12 倍且 20 例差异全 0，后续按整串/前缀缓存方向优化。
 
 - **decode 门禁补绝对上限，版本升至 `0.9.298`**：`gate:decode` 在相对 delta ≤ -85% 之外，新增 batch p50 ≤3ms、p95 ≤5ms、incremental p50 ≤30ms；内置“双慢”样本（batch 5ms/inc 50ms，delta -90%）自检必须被挡。本地 `DECODE GATE2 | p50 1.804 | p95 2.500 | abs pass | dblslow caught`。注意：需求写的 incremental ≤20ms 与实测 24.357ms 冲突，20ms 会立即误红，暂用 30ms，待逐键优化后再收紧。
 
