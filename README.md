@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.291`（2026-12-05）
+当前源码版本：`0.9.292`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **输入法候选生成性能基线，版本升至 `0.9.292`**：新增 `npm run bench:perf`，对常驻生产 CLI 的候选生成主路径预热 20 条、测 200 条，输出 P50/P95/P99/mean（ms），并追加 `bench/perf-history.tsv`。fcitx5 addon 需桌面事件循环，CLI 与 addon 共用 libime 候选路径，作为最接近 API；计时含管道 IPC，绝对值偏保守。实测 `PERF: p50 21.462ms | p95 30.873ms | p99 33.856ms | mean 20.622ms | n=200`。
 
 - **preflight 支持单步选择，版本升至 `0.9.291`**：新增 `--only <step>[,<step>...]` 与 `--from <step>`，按固定顺序执行；JSON 增加 `selected` 数组；非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。实测 `--only bench_snapshot`（selected 1）、`--from version_mirrors`（selected 3）、非法步骤 exit 2。
 
