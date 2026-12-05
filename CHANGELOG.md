@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.292（2026-12-05）
+
+- 新增根目录 `package.json` 与 `npm run bench:perf`：`bench/perf/bench-perf.js` 对常驻生产 CLI 的候选生成主路径逐条计时，先跑 20 条预热并丢弃，再测 200 条；输出一行 `PERF: p50 ... | p95 ... | p99 ... | mean ... | n=200`（ms），并追加 `bench/perf-history.tsv`（时间戳/版本/P50/P95/P99/mean）。
+- fcitx5 addon 真实入口依赖桌面/UI 事件循环，无法在无头环境直接调用；基准改用与 addon 共用 libime `PinyinContext` 候选路径的常驻 `pinyin_ime_cli`，作为最接近 API。计时含本机管道 IPC，绝对值比 addon 内部纯计算偏保守。
+- 新增 `bench/perf/cases.txt`：从 `bench/corpus/news.txt` 取 220 条纯汉字新闻句转全拼（20 条预热 + 200 条测量，均不重复）。
+- 实测：`PERF: p50 21.462ms | p95 30.873ms | p99 33.856ms | mean 20.622ms | n=200`；历史行版本 `0.9.292`。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.292`。
+
 ## v0.9.291（2026-12-05）
 
 - `scripts/preflight.sh` 新增 `--only <step>[,<step>...]` 与 `--from <step>`：仅跑指定步骤或从指定步骤跑到尾，按固定顺序执行；两者互斥。

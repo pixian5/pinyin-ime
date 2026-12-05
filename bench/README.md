@@ -292,3 +292,18 @@ python3 bench/eval.py --engine cli ... --baseline bench/baseline.json
 
 已知局限（写进 `bench/holdout/manifest.json`）：未对 LM 训练语料去重，多音字按 pypinyin 默认读音。
 因此该语料只用于**版本间回归对比**，不能对外宣称绝对准确率。
+
+## 候选生成性能基线（perf）
+
+`npm run bench:perf` 不再核对候选文本，而是测常驻生产 CLI 的候选生成耗时：
+预热 20 条丢弃，测量 200 条，输出 P50/P95/P99/mean（ms），并追加
+`bench/perf-history.tsv`（时间戳 + 版本 + 四值）。用例在 `bench/perf/cases.txt`。
+
+```sh
+npm run --silent bench:perf
+PINYIN_IME_CLI=/path/to/pinyin_ime_cli npm run --silent bench:perf
+```
+
+fcitx5 addon 的入口依赖桌面/UI 事件循环，无头环境不能直接调；这里用与 addon
+共用 libime 候选路径的 CLI 作为最接近 API。计时含本机管道 IPC，绝对值偏保守，
+适合同机版本间相对比较，不要和 addon 内部 per-key 延迟直接横比。
