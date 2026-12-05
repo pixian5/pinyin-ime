@@ -1,5 +1,10 @@
 # pinyin-ime 发布说明
 
+## v0.9.279（2026-12-05）
+
+- `.github/workflows/ci.yml` 的 `build-eval` 在 `Static checks` 后新增 `Run version mirror tests`，执行 `bash tests/test_version_mirrors.sh`；失败直接让 job 失败，无 `continue-on-error`。
+- README 增加 CI 版本镜像说明；`VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.279`。本地自测 4/4、`ci_static.sh` 通过。
+
 ## v0.9.278（2026-12-05）
 
 - `scripts/ci_static.sh` 新增 `check_version_mirrors`：逐项比对 `VERSION`、README 顶部版本行、CHANGELOG 最新条目与 CLI 快照版本字段；不一致输出 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>` 并 exit 1，一致输出 `MIRROR OK <V>`。
