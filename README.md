@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.280`（2026-12-05）
+当前源码版本：`0.9.282`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -9,9 +9,11 @@
 
 GitHub Actions 的 `build-eval` 在 `Static checks` 之后执行 `Run version mirror tests`（`bash tests/test_version_mirrors.sh`）。自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
 
-`build-eval` 失败时，`Classify build-eval failure` 读取 `build-eval.log`，把 `VERDICT` 与三项 `HIT` 写入 `$GITHUB_STEP_SUMMARY`；分类器自身报错只追加 `WARN`，不改变原 job 的 failure。`if: failure()` 只能在 GitHub Actions 里触发，本地只能验证 YAML 与 step 脚本。
+`build-eval` 失败时，`Classify build-eval failure` 读取 `build-eval.log`，把 `VERDICT` 与三项 `HIT` 写入 `$GITHUB_STEP_SUMMARY`；若判定为 `UNKNOWN`，再写 `RC` 与日志尾部 20 行，避免未知退出码被当成无需处理。分类器自身报错只追加 `WARN`，不改变原 job 的 failure。`if: failure()` 只能在 GitHub Actions 里触发，本地只能验证 YAML 与 step 脚本。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **分类器未知码兜底，版本升至 `0.9.282`**：`scripts/classify_tsan_fail.py` 新增规则：解析 `rc=<n>`，当 rc 非 0 且 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 三项全不命中时判 `UNKNOWN`，输出 `RC` 与日志尾部 20 行；`--json` 同步带 `rc`/`tail`，CI summary 也打印这两段。新增 `tests/fixtures/tsan_unknown_rc7.log` 覆盖 rc=7、无特征夹具，分类器单测 6/6 通过。
 
 - **【当前开发进度】TSan 已知 SEGV 处置闭环（0.9.270 → 0.9.276）**：0.9.271 定为 libime/fcitx 退出析构已知偶发，0.9.272 固化处置口径，0.9.273 增加 `scripts/classify_tsan_fail.py` 与 `if: failure()` 诊断 step，0.9.274 增加 `--json` 和 `$GITHUB_STEP_SUMMARY` 展示，0.9.275 增加三组 `unittest` 回归，0.9.276 将 `Run classifier unit tests` 接进 `build-eval`。分类器只判定、固定 exit 0，单测失败硬失败；产品代码未改，CI 红仍是已知状态。分类器已在 CI 真跑 5 例（run `47475196738`），四步全绿一次不代表 SEGV 消失。详见 **[TSan 已知 SEGV 处置闭环](docs/20261205-1045-TSan已知SEGV处置闭环-豆包.md)**。
 
@@ -27,7 +29,7 @@ GitHub Actions 的 `build-eval` 在 `Static checks` 之后执行 `Run version mi
 
 - **TSan 分类器回归测试，版本升至 `0.9.275`**：新增 `tests/test_classify_tsan_fail.py`，用 `unittest` + `subprocess` 黑盒调 `scripts/classify_tsan_fail.py --json`，覆盖真实 0.9.270 日志（KNOWN、三项全 true、有 doc）、`rc=1` 且三处文本都在（UNKNOWN、`rc=66` false、无 doc）、空/无关日志（UNKNOWN、三项全 false、无 doc）；每例断言 exit 0 与单行 JSON，日志写入独立临时目录。本地 `python3 -m unittest discover -s tests -v` 3/3 通过。`ci_static.sh` 不跑 `tests/` 目录，本轮未改它或 workflow。详见 **[TSan 分类器回归测试](docs/20261205-1026-TSan分类回归测试-豆包.md)**。
 
-- **TSan 分类支持 `--json` 与 run Summary，版本升至 `0.9.274`**：`scripts/classify_tsan_fail.py --json <log>` 输出单行 JSON（`verdict`、`hits`、`log`，KNOWN 时多 `doc`），两种结论都 exit 0；默认文本输出保持不变。workflow 诊断 step 用 Markdown 包裹脚本输出并 `tee -a "$GITHUB_STEP_SUMMARY"`，在 run 页面直接看到判定；仍 `if: failure()`、固定 exit 0，不改 job 成败、不加 retry/`continue-on-error`。详见 **[TSan 分类 JSON 与 Summary](docs/20261205-1016-TSan分类JSON与Summary-豆包.md)**。
+- **TSan 分类支持 `--json` 与 run Summary，版本升至 `0.9.274`**：`scripts/classify_tsan_fail.py --json <log>` 输出单行 JSON（`verdict`、`hits`、`log`，KNOWN 时多 `doc`，0.9.282 起 UNKNOWN 时多 `rc`/`tail`），两种结论都 exit 0；默认文本输出保持不变。workflow 诊断 step 用 Markdown 包裹脚本输出并 `tee -a "$GITHUB_STEP_SUMMARY"`，在 run 页面直接看到判定；仍 `if: failure()`、固定 exit 0，不改 job 成败、不加 retry/`continue-on-error`。详见 **[TSan 分类 JSON 与 Summary](docs/20261205-1016-TSan分类JSON与Summary-豆包.md)**。
 
 - **CI 增加 TSan 失败只读分类，版本升至 `0.9.273`**：新增 `scripts/classify_tsan_fail.py`，日志同时命中 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 才打印 `VERDICT: KNOWN-TSAN-SEGV` 并指向处置口径文档，否则打印 `VERDICT: UNKNOWN-FAILURE` 及三项命中情况；两种结论都 exit 0。workflow 在 `build-eval` 的 benchmark step 用 `tee` 落日志，并在其后加 `if: failure()` 的诊断 step，只打印判定，不改 job 成败、不加 retry/`continue-on-error`。真实 0.9.270 日志判 KNOWN，`rc=1` 假日志判 UNKNOWN。详见 **[TSan 失败分类脚本](docs/20261205-0756-TSan失败分类脚本-豆包.md)**。
 

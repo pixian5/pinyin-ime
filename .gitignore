@@ -130,6 +130,7 @@ node_modules/
 .idea/
 .vscode/
 *.log
+!tests/fixtures/*.log
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/

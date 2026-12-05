@@ -14,6 +14,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "scripts" / "classify_tsan_fail.py"
+FIXTURES = REPO_ROOT / "tests" / "fixtures"
 
 # 0.9.270 CI run 47439708808 的真实栈摘要。
 REAL_09270_LOG = """\
@@ -115,6 +116,25 @@ class TestClassifyTsanFail(unittest.TestCase):
         self.assertEqual(
             data["hits"],
             {"rc=66": False, "~PinyinIMEEngine": True, "libIMECore": False},
+        )
+        self.assertNotIn("doc", data)
+        self.assertEqual(data["log"], str(log_path))
+
+    def test_unknown_rc7_without_any_hit(self) -> None:
+        fixture = FIXTURES / "tsan_unknown_rc7.log"
+        rc, data, stdout, log_path = self._run_json(
+            fixture.read_text(encoding="utf-8")
+        )
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(stdout.strip().splitlines()), 1)
+        self.assertEqual(data["verdict"], "UNKNOWN")
+        self.assertEqual(data["rc"], 7)
+        self.assertEqual(len(data["tail"]), 20)
+        self.assertEqual(data["tail"][0], "line-05")
+        self.assertEqual(data["tail"][-1], "rc=7")
+        self.assertEqual(
+            data["hits"],
+            {"rc=66": False, "~PinyinIMEEngine": False, "libIMECore": False},
         )
         self.assertNotIn("doc", data)
         self.assertEqual(data["log"], str(log_path))

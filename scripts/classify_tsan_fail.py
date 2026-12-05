@@ -6,7 +6,11 @@
   2) 日志包含 ~PinyinIMEEngine
   3) 日志包含 libIMECore
 
-本脚本只打印结论，不改变 CI job 成败；KNOWN 与 UNKNOWN 都返回 0。
+兜底：日志出现非 0 的 rc，但三项命中全为否时，判 UNKNOWN；
+输出 rc 与日志尾部 20 行，避免未知退出码被当成无需处理。
+
+本脚本只打印结论，不改变 CI job 成败；KNOWN / UNKNOWN / UNKNOWN-FAILURE
+都返回 0。
 
 用法：
   python3 scripts/classify_tsan_fail.py <log-file>
@@ -49,8 +53,18 @@ def main() -> int:
         "libIMECore": "libIMECore" in text,
     }
 
+    rc_matches = re.findall(r"\brc\s*=\s*(-?\d+)\b", text, flags=re.IGNORECASE)
+    rc = int(rc_matches[-1]) if rc_matches else None
     known = all(hits.values())
-    verdict = "KNOWN-TSAN-SEGV" if known else "UNKNOWN-FAILURE"
+    unknown_code = rc is not None and rc != 0 and not any(hits.values())
+    tail = text.splitlines()[-20:] if unknown_code else []
+
+    if known:
+        verdict = "KNOWN-TSAN-SEGV"
+    elif unknown_code:
+        verdict = "UNKNOWN"
+    else:
+        verdict = "UNKNOWN-FAILURE"
 
     if json_output:
         result = {
@@ -60,10 +74,21 @@ def main() -> int:
         }
         if known:
             result["doc"] = DOC_PATH
+        if unknown_code:
+            result["rc"] = rc
+            result["tail"] = tail
         print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     elif known:
         print("VERDICT: KNOWN-TSAN-SEGV")
         print(f"DOC: {DOC_PATH}")
+    elif unknown_code:
+        print("VERDICT: UNKNOWN")
+        for name, matched in hits.items():
+            print(f"HIT {name}: {'yes' if matched else 'no'}")
+        print(f"RC: {rc}")
+        print("TAIL:")
+        for line in tail:
+            print(line)
     else:
         print("VERDICT: UNKNOWN-FAILURE")
         for name, matched in hits.items():
