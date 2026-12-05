@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.284（2026-12-05）
+
+- 新增 `scripts/preflight.sh`：顺序执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh`、分类器单测；任一步失败立即退出并打印 `PREFLIGHT FAIL: <步骤名>` 与退出码，全过输出 `PREFLIGHT OK` 与总耗时。
+- `ci_static.sh` 的 shell 语法检查纳入 `scripts/preflight.sh`；README 增加本地预检入口用法。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.284`。
+
 ## v0.9.283（2026-12-05）
 
 - `scripts/ci_static.sh` 新增 `check_changelog_sequence`：解析 CHANGELOG 版本号，按时间顺序要求严格递增、无重复、无跳号；0.9.270 之前的历史未记录断档不纳入本线检查。

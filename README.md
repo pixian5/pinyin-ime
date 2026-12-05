@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.283`（2026-12-05）
+当前源码版本：`0.9.284`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -13,7 +13,11 @@ GitHub Actions 的 `build-eval` 在 `Static checks` 之后先跑 `Run changelog 
 
 `ci_static.sh` 还执行 `check_changelog_sequence`：CHANGELOG 版本按时间顺序必须严格递增、无重复、无跳号；连续性从本线 `0.9.270` 起检查，之前的历史未记录断档不纳入。
 
+本地提交前统一跑 `bash scripts/preflight.sh`：依次执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh` 和分类器单测；任一步失败立即退出并打印 `PREFLIGHT FAIL: <步骤名>`，全过打印 `PREFLIGHT OK` 与总耗时。
+
 ## 【当前开发进度】【下一步待实现】
+
+- **本地预检统一入口，版本升至 `0.9.284`**：新增 `scripts/preflight.sh`，顺序执行静态检查、CHANGELOG 连续性自测、版本镜像自测、分类器单测；任一步失败立即退出并打印失败步骤名/退出码，全过输出 `PREFLIGHT OK` 与总耗时。`ci_static.sh` 的 shell 语法检查纳入该脚本。
 
 - **CHANGELOG 连续性检查，版本升至 `0.9.283`**：`scripts/ci_static.sh` 新增 `check_changelog_sequence`，解析 `## v...`，要求按时间顺序严格递增、无重复、无跳号；`0.9.270` 之前历史断档不纳入本线。新增 `tests/test_changelog_sequence.sh`，正例 + 重复/倒序/跳号三个反例，4/4 通过。
 
