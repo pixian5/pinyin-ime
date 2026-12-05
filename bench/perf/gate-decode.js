@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// v0.9.303：decode 分环境门禁。跑缩减版 10 句（100 次 A/B），
-// 同时校验“相对收益”和“绝对耗时”，防止两边一起变慢时 delta 仍达标。
+// v0.9.304：decode 分环境门禁 + 余量带。跑缩减版 10 句（100 次 A/B），
+// 同时校验“相对收益”“绝对耗时”和“阈值余量”，防止误红/真回归混在一起。
 // 绝对阈值按环境配置：本地默认 3.3ms（本地 p95 2.502 × 1.3 ≈ 3.3），
 // CI 由 PINYIN_IME_DECODE_ABS_INC_MS=5.1 覆盖（CI 3 次 p95 max 3.851 × 1.3）。
 'use strict';
@@ -22,6 +22,9 @@ const DEFAULT_ABS_INC_MS = 3.3;
 const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, fastP50: 50.0, fastP95: 60.0 };
 
 const root = path.resolve(__dirname, '..', '..');
+const historyFile = path.join(root, 'bench', 'perf-history.tsv');
+const versionFile = path.join(root, 'VERSION');
+const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\n';
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
 const candidates = [
   process.env.PINYIN_IME_LM,
@@ -51,6 +54,76 @@ function readAbsIncMs() {
 }
 
 const absIncMs = readAbsIncMs();
+
+const gateEnv = process.env.PINYIN_IME_GATE_ENV ||
+  (process.env.CI === 'true' ? 'ci' : 'local');
+if (gateEnv !== 'local' && gateEnv !== 'ci') fail(`PINYIN_IME_GATE_ENV 非法: ${gateEnv}`);
+
+function timestamp() {
+  const d = new Date();
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? '+' : '-';
+  const pad = (n) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  const local = new Date(d.getTime() + off * 60000)
+    .toISOString()
+    .replace('Z', '');
+  return `${local}${sign}${pad(off / 60)}:${pad(off % 60)}`;
+}
+
+function readVersion() {
+  try {
+    return fs.readFileSync(versionFile, 'utf8').trim() || 'unknown';
+  } catch (_) {
+    return 'unknown';
+  }
+}
+
+// 历史表 v0.9.304 起为 10 列；旧 7 列行补 env=- / thr=0 / margin=0。
+function ensureHistoryHeader() {
+  if (!fs.existsSync(historyFile) || fs.statSync(historyFile).size === 0) {
+    fs.mkdirSync(path.dirname(historyFile), { recursive: true });
+    fs.writeFileSync(historyFile, HISTORY_HEADER, 'utf8');
+    return true;
+  }
+  const lines = fs.readFileSync(historyFile, 'utf8').split(/\r?\n/);
+  if (lines.length && lines[0].includes('margin_pct')) return true;
+
+  const migrated = [HISTORY_HEADER.trimEnd()];
+  for (const line of lines.slice(1)) {
+    if (!line) continue;
+    const cols = line.split('\t');
+    if (cols.length === 6) cols.splice(2, 0, 'ipc');
+    if (cols.length === 7) cols.push('-', '0.000', '0.000');
+    if (cols.length === 10) migrated.push(cols.join('\t'));
+  }
+  fs.writeFileSync(historyFile, migrated.join('\n') + '\n', 'utf8');
+  return true;
+}
+
+function appendHistory(values, marginPct) {
+  if (!ensureHistoryHeader()) return false;
+  const row = [
+    timestamp(),
+    readVersion(),
+    'decode-gate',
+    values.fastP50.toFixed(3),
+    values.fastP95.toFixed(3),
+    '0.000',
+    '0.000',
+    gateEnv,
+    absIncMs.toFixed(3),
+    marginPct.toFixed(2),
+  ].join('\t');
+  fs.appendFileSync(historyFile, row + '\n', 'utf8');
+  return true;
+}
+
+function retestCommand() {
+  if (gateEnv === 'ci') {
+    return 'PINYIN_IME_GATE_ENV=ci PINYIN_IME_DECODE_ABS_INC_MS=5.1 npm run --silent gate:decode';
+  }
+  return 'npm run --silent gate:decode';
+}
 
 function absPass(v) {
   return v.batchP50 <= ABS_BATCH_P50_MS &&
@@ -106,11 +179,21 @@ const absOk = absPass(values);
 const dblSlowCaught = !absPass(DBL_SLOW);
 const relativeOk = delta <= -85 && fastDelta <= -85 && mismatch === 0 && fastDiff === 0 && detailSum === 0;
 const ok = relativeOk && absOk && dblSlowCaught;
+const marginPct = ((absIncMs - values.fastP95) / absIncMs) * 100;
+const marginState = values.fastP95 > absIncMs
+  ? 'fail'
+  : marginPct >= 10 ? 'ok' : marginPct >= 3 ? 'warn' : 'near';
+const historyOk = appendHistory(values, marginPct);
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
 console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'} | thr ${absIncMs.toFixed(1)}ms`);
 console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${absIncMs.toFixed(1)}ms`);
+console.log(`GATE MARGIN | thr ${absIncMs.toFixed(1)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyOk ? 'y' : 'n'}`);
+if (marginState === 'warn' || marginState === 'near') {
+  console.log(`GATE MARGIN ${marginState.toUpperCase()}: 建议重测基线；RETEST: ${retestCommand()}`);
+}
+if (!historyOk) fail(`无法追加历史 ${historyFile}`);
 if (!ok) {
   console.error(`断言失败：relative=${relativeOk} abs=${absOk} dblslow=${dblSlowCaught} ` +
     `fastP50=${values.fastP50} fastP95=${values.fastP95} fastDelta=${fastDelta}% fastDiff=${fastDiff} ` +

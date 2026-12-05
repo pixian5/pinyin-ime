@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.303`（2026-12-06）
+当前源码版本：`0.9.304`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **门禁余量带与历史环境列，版本升至 `0.9.304`**：阈值不动，新增 `margin=(thr-p95)/thr`：≥10% ok、3%–10% warn、<3% near、p95>thr fail；warn/near 打“建议重测基线”并给重测命令。`perf-history.tsv` 扩为 10 列，新增 `env/thr_ms/margin_pct`，gate 每次运行追加 `local/ci` 环境行。
 
 - **分环境 decode 门禁，版本升至 `0.9.303`**：fastpath 绝对阈值改为 `PINYIN_IME_DECODE_ABS_INC_MS`，本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**。本地实测 `p95 3.087 / thr 3.3ms` pass；模拟 `p95 3.500` 默认 fail、加 CI 覆盖 pass。
 
