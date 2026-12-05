@@ -49,6 +49,98 @@ check_version_mirrors() {
     printf 'MIRROR OK %s\n' "$v"
 }
 
+# CHANGELOG 连续性检查（v0.9.283）：版本按文件从新到旧严格递减（时间顺序严格递增），
+# 不允许重复或跳号。0.9.270 之前存在历史未记录断档，连续性从本线 0.9.270 起检查。
+check_changelog_sequence() {
+    local root="${1:-$ROOT}"
+    local floor="${CHANGELOG_SEQUENCE_FLOOR:-0.9.270}"
+    python3 - "$root/CHANGELOG.md" "$floor" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+floor_text = sys.argv[2]
+
+def parse_version(value):
+    parts = value.split(".")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
+
+def format_version(value):
+    return ".".join(str(part) for part in value)
+
+try:
+    text = path.read_text(encoding="utf-8", errors="replace")
+except OSError as exc:
+    print(f"CHANGELOG_SEQUENCE: 无法读取 {path}: {exc}")
+    raise SystemExit(1)
+
+floor = parse_version(floor_text)
+if floor is None:
+    print(f"CHANGELOG_SEQUENCE: 非法基线版本 {floor_text}")
+    raise SystemExit(1)
+
+versions = []
+for line in text.splitlines():
+    match = re.match(r"^##\s+v(\d+\.\d+\.\d+)", line)
+    if not match:
+        continue
+    value = parse_version(match.group(1))
+    if value is not None:
+        versions.append(value)
+
+filtered = [value for value in versions if value >= floor]
+if not filtered:
+    print(f"CHANGELOG_SEQUENCE: 未找到 >= {floor_text} 的版本")
+    raise SystemExit(1)
+
+errors = []
+seen = set()
+for value in versions:
+    if value in seen:
+        errors.append(f"CHANGELOG_SEQUENCE: duplicate v{format_version(value)}")
+    seen.add(value)
+
+for newer, older in zip(filtered, filtered[1:]):
+    if older >= newer:
+        errors.append(
+            f"CHANGELOG_SEQUENCE: order v{format_version(older)} "
+            f"after v{format_version(newer)}"
+        )
+    elif newer[:2] != older[:2] or newer[2] - older[2] != 1:
+        errors.append(
+            f"CHANGELOG_SEQUENCE: gap v{format_version(newer)} -> "
+            f"v{format_version(older)}"
+        )
+
+if filtered[-1] != floor:
+    errors.append(
+        f"CHANGELOG_SEQUENCE: gap v{format_version(filtered[-1])} -> "
+        f"v{floor_text}"
+    )
+
+if errors:
+    print("\n".join(errors))
+    raise SystemExit(1)
+
+print(
+    f"CHANGELOG_SEQUENCE OK v{format_version(filtered[0])} -> "
+    f"v{format_version(filtered[-1])} ({len(filtered)} versions)"
+)
+PY
+}
+
+# 自测入口：只跑 CHANGELOG 连续性检查，避免触发全量静态检查。
+if [ "${CI_STATIC_CHANGELOG_SEQUENCE_ONLY:-0}" = "1" ]; then
+    if check_changelog_sequence "$ROOT"; then
+        exit 0
+    else
+        exit 1
+    fi
+fi
+
 # 自测入口：只跑镜像检查，避免 tests/test_version_mirrors.sh 触发全量静态检查。
 if [ "${CI_STATIC_VERSION_MIRRORS_ONLY:-0}" = "1" ]; then
     if check_version_mirrors "$ROOT"; then
@@ -197,6 +289,11 @@ fi
 
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then
+    fail=1
+fi
+
+echo "=== CHANGELOG 连续性 ==="
+if ! check_changelog_sequence "$ROOT"; then
     fail=1
 fi
 

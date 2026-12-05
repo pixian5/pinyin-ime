@@ -1,17 +1,21 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.282`（2026-12-05）
+当前源码版本：`0.9.283`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## CI 版本镜像与失败归因
 
-GitHub Actions 的 `build-eval` 在 `Static checks` 之后执行 `Run version mirror tests`（`bash tests/test_version_mirrors.sh`）。自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
+GitHub Actions 的 `build-eval` 在 `Static checks` 之后先跑 `Run changelog sequence tests`（`bash tests/test_changelog_sequence.sh`），失败即 fail；随后执行 `Run version mirror tests`（`bash tests/test_version_mirrors.sh`）。自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
 
 `build-eval` 失败时，`Classify build-eval failure` 读取 `build-eval.log`，把 `VERDICT` 与三项 `HIT` 写入 `$GITHUB_STEP_SUMMARY`；若判定为 `UNKNOWN`，再写 `RC` 与日志尾部 20 行，避免未知退出码被当成无需处理。分类器自身报错只追加 `WARN`，不改变原 job 的 failure。`if: failure()` 只能在 GitHub Actions 里触发，本地只能验证 YAML 与 step 脚本。
 
+`ci_static.sh` 还执行 `check_changelog_sequence`：CHANGELOG 版本按时间顺序必须严格递增、无重复、无跳号；连续性从本线 `0.9.270` 起检查，之前的历史未记录断档不纳入。
+
 ## 【当前开发进度】【下一步待实现】
+
+- **CHANGELOG 连续性检查，版本升至 `0.9.283`**：`scripts/ci_static.sh` 新增 `check_changelog_sequence`，解析 `## v...`，要求按时间顺序严格递增、无重复、无跳号；`0.9.270` 之前历史断档不纳入本线。新增 `tests/test_changelog_sequence.sh`，正例 + 重复/倒序/跳号三个反例，4/4 通过。
 
 - **分类器未知码兜底，版本升至 `0.9.282`**：`scripts/classify_tsan_fail.py` 新增规则：解析 `rc=<n>`，当 rc 非 0 且 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 三项全不命中时判 `UNKNOWN`，输出 `RC` 与日志尾部 20 行；`--json` 同步带 `rc`/`tail`，CI summary 也打印这两段。新增 `tests/fixtures/tsan_unknown_rc7.log` 覆盖 rc=7、无特征夹具，分类器单测 6/6 通过。
 

@@ -1,10 +1,20 @@
 # pinyin-ime 发布说明
 
+## v0.9.283（2026-12-05）
+
+- `scripts/ci_static.sh` 新增 `check_changelog_sequence`：解析 CHANGELOG 版本号，按时间顺序要求严格递增、无重复、无跳号；0.9.270 之前的历史未记录断档不纳入本线检查。
+- 新增 `tests/test_changelog_sequence.sh`：正例 + 重复、倒序、跳号三个反例，4/4 通过。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.283`。
+
 ## v0.9.282（2026-12-05）
 
 - `scripts/classify_tsan_fail.py` 新增未知码兜底：解析 `rc=<n>`，当 rc 非 0 且 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 三项全不命中时输出 `VERDICT: UNKNOWN`，并带 `RC` 与日志尾部 20 行；`--json` 增加 `rc`、`tail` 字段。
 - CI 的 `Classify build-eval failure` 在 `UNKNOWN` 时把 `RC`/`TAIL` 一并写入 `$GITHUB_STEP_SUMMARY`；新增离线夹具 `tests/fixtures/tsan_unknown_rc7.log`，分类器单测 6/6 通过。
 - `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.282`。
+
+## v0.9.281（2026-12-05）
+
+- `Classify build-eval failure` 的红路径用临时分支 `tmp/verify-classify-red` 实证（run `47490178349`）：summary 输出 `KNOWN-TSAN-SEGV` 与三项 `HIT` 全 yes；临时分支已删除，产品代码与 `VERSION` 未动。
 
 ## v0.9.280（2026-12-05）
 
