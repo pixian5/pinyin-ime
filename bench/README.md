@@ -350,3 +350,12 @@ PERF(SPLIT2-PCT): fetch ...% | convert ...% | sort ...% | dedup ...% | cursor ..
 ```
 
 同进程对比逐键 `ctx.type()` 与整串 `ctx.type(q)`，输出 `DECODE-AB`、`DECODE-AB-P`、`DECODE-DIFF`。默认输入路径不变；`DECODE-DIFF` 统计 top1/候选列表/preedit/光标差异，任一非 0 都说明 batch 不能直接替换 incremental。
+
+
+### 整句注入 A/B（v0.9.296）
+
+```sh
+/path/to/pinyin_ime_cli --inject-ab
+```
+
+读取 `bench/perf/inject-cases.txt` 的 20 句真实拼音，每句 10 轮共 200 次，对比行模式/`--batch` 的整串 batch 与旧逐键路径，输出 `BATCH-ON-PATH`、`BATCH-ON-PATH-P`、`BATCH-ON-PATH-DIFF`。只适用于整串已知的注入/批量评测，不适用于 addon 按键中间态。

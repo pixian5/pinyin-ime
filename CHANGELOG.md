@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.296（2026-12-05）
+
+- 新增 `type_pinyin_whole()`：整串拼音一次 `ctx.type(compact)`，只用于“整串已知”的 CLI 行模式与 `--batch` 路径；`--incremental` 显式保留旧逐键路径，交互按键链路未改。
+- 新增 `--inject-ab`：读取 `bench/perf/inject-cases.txt` 的 20 句真实拼音，各 200 次注入，对比 batch 与旧逐键，输出 `BATCH-ON-PATH`、`BATCH-ON-PATH-P`、`BATCH-ON-PATH-DIFF`。
+- 实测：`BATCH-ON-PATH: inject p50 2.129ms | prev p50 24.357ms | delta −91.3%`；p95 `2.902ms` vs `34.587ms`，p99 `3.030ms` vs `35.379ms`；`mismatch 0/20`（top1/list/preedit/cursor 全 0）。
+- 行模式（stdin 非 TTY）与 `--batch` 对 20 句输出逐行一致；仅覆盖 CLI 整句注入/批量评测，addon 逐键与粘贴入口未改，不能用于按键中间态。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.296`。
+
 ## v0.9.295（2026-12-05）
 
 - 新增实验开关 `--decode-ab`（配合 `--bench-loop N`）：同进程 A/B 对比逐键 `ctx.type()` 与整串 `ctx.type(q)` 一次性解码；默认输入路径不变。

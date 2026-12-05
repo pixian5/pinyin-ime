@@ -201,6 +201,17 @@ bool is_pinyin_char(char ch) {
     return (ch >= 'a' && ch <= 'z') || ch == '\'';
 }
 
+// v0.9.296：整串已知路径的一次性解码入口。只用于行模式/批量/粘贴注入，
+// 不用于交互按键；调用方负责 ctx.clear()。
+void type_pinyin_whole(PinyinContext &ctx, const std::string &text) {
+    std::string compact;
+    compact.reserve(text.size());
+    for (char ch : text) {
+        if (is_pinyin_char(ch)) compact.push_back(ch);
+    }
+    if (!compact.empty()) ctx.type(compact);
+}
+
 // 取「上屏前」的连续拼音串：交互态 preedit 音节间可能带空格（渲染 "sen me"）、
 // 隔音符 xi'an 带 '，撤回时需要把这些消掉，恢复成可重新 type 的纯拼音串。
 std::string preedit_compact(const PinyinContext &ctx) {
@@ -280,6 +291,7 @@ void usage(const char *prog) {
         << "  --benchmark     内置基准测试：测量启动/查询/吞吐/准确率\n"
         << "  --bench-loop N  纯引擎候选生成：预热 20 次后循环 N 次 type()+candidates()，输出 PERF(CORE) 并追加历史\n"
         << "  --decode-ab     配合 --bench-loop：逐键增量 vs 整串一次性解码 A/B，并比对候选/光标差异\n"
+        << "  --inject-ab     整句注入路径 A/B：batch vs 逐键（20 句，不改默认）\n"
         << "  --predict       联想预测：输入中文文本，输出可能的下一个词\n"
         << "  --train-text F  从中文文本训练用户语言模型（每行一句中文）\n"
         << "  --history-weight F  用户语言模型权重（默认 1.0，越大越偏向用户历史）\n"
@@ -1229,6 +1241,7 @@ int main(int argc, char **argv) {
     bool benchmarkMode = false; // --benchmark：内置基准测试
     int benchLoopN = 0;          // --bench-loop N：纯引擎候选生成计时
     bool decodeAb = false;       // --decode-ab：逐键增量 vs 整串一次性解码 A/B
+    bool injectAb = false;       // --inject-ab：整句注入路径 A/B
     bool predictMode = false;    // --predict：联想预测
     std::string trainText;       // --train-text：从中文文本训练用户 LM
     float historyWeight = -1.0f; // --history-weight：用户 LM 权重
@@ -1364,6 +1377,8 @@ int main(int argc, char **argv) {
             }
         } else if (a == "--decode-ab") {
             decodeAb = true;
+        } else if (a == "--inject-ab") {
+            injectAb = true;
         } else if (a == "--dump-user") {
             dumpUser = true;
         } else if (a == "--learn-file") {
@@ -2598,17 +2613,14 @@ int main(int argc, char **argv) {
                 }
                 if (hasAlt && joined2 != joined) cands.push_back(joined2);
             } else {
-                for (char ch : line) {
-                    if (is_pinyin_char(ch)) {
-                        ctx.type(std::string(1, ch));
-                        // v0.9.203：真实 addon 每键都会刷新候选，libime 的增量
-                        // 切分可能与整串一次 type 不同（长句尤其明显）。这里可选
-                        // 逐键取候选，给 CLI 一条和 addon 同路径的评测口径。
-                        if (incremental) {
-                            // 模拟 addon refreshUI：取当前页候选、取整句候选，
-                            // 并对重排池逐个取 candidateFullPinyin。libime 的
-                            // 增量切分会被这些查询固定下来，只 type 不查询时结果
-                            // 仍接近整串解码。
+                // v0.9.296：批量/整句注入默认一次性解码；--incremental 保留旧路径。
+                if (!incremental) {
+                    type_pinyin_whole(ctx, line);
+                } else {
+                    for (char ch : line) {
+                        if (is_pinyin_char(ch)) {
+                            ctx.type(std::string(1, ch));
+                            // 模拟 addon refreshUI：逐键取候选并固定增量切分。
                             ctx.candidatesToCursor();
                             const auto &full = ctx.candidates();
                             size_t pool = std::min(full.size(),
@@ -3030,6 +3042,123 @@ int main(int argc, char **argv) {
             std::cerr << "PERF(SPLIT) FAIL: 无法追加历史 " << historyPath << "\n";
             return 2;
         }
+        return 0;
+    }
+
+    // ---- --inject-ab：整句注入/批量评测路径 A/B（v0.9.296）----
+    // 模拟行模式/--batch 的“整串已知”路径；batch 默认一次 type，prev 为旧逐键。
+    if (injectAb) {
+        std::ifstream inf("bench/perf/inject-cases.txt");
+        if (!inf) {
+            std::cerr << "BATCH-ON-PATH FAIL: 无法打开 bench/perf/inject-cases.txt\n";
+            return 2;
+        }
+        std::vector<std::string> cases;
+        std::string line;
+        while (std::getline(inf, line)) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            if (line.empty() || line[0] == '#') continue;
+            cases.push_back(line);
+        }
+        if (cases.size() < 20) {
+            std::cerr << "BATCH-ON-PATH FAIL: 需要 20 句，实际 " << cases.size() << "\n";
+            return 2;
+        }
+        cases.resize(20);
+
+        struct PathSample {
+            double ms = 0.0;
+            std::vector<std::string> cands;
+            std::string preedit;
+            size_t cursor = 0;
+        };
+        auto runPath = [&](const std::string &q, bool batch, PathSample &out) {
+            ctx.clear();
+            const auto t0 = PerfClock::now();
+            if (batch) {
+                type_pinyin_whole(ctx, q);
+            } else {
+                for (char ch : q) {
+                    if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                }
+            }
+            auto cands = collect_candidates(ctx, static_cast<size_t>(nbest));
+            boost_abbreviation(q, cands);
+            boost_v11(q, cands);
+            const auto t1 = PerfClock::now();
+            out.ms = perf_ms(t0, t1);
+            out.cands = std::move(cands);
+            out.preedit = pinyin_ime::compactPinyin(ctx.preedit());
+            out.cursor = ctx.cursor();
+        };
+
+        PathSample warm;
+        for (int round = 0; round < 2; ++round) {
+            for (const auto &q : cases) {
+                runPath(q, false, warm);
+                runPath(q, true, warm);
+            }
+        }
+
+        std::vector<PathSample> incCheck, batchCheck;
+        incCheck.reserve(cases.size());
+        batchCheck.reserve(cases.size());
+        for (const auto &q : cases) {
+            PathSample inc, batch;
+            runPath(q, false, inc);
+            runPath(q, true, batch);
+            incCheck.push_back(std::move(inc));
+            batchCheck.push_back(std::move(batch));
+        }
+
+        size_t mismatch = 0, top1Diff = 0, listDiff = 0, preeditDiff = 0, cursorDiff = 0;
+        for (size_t i = 0; i < cases.size(); ++i) {
+            const auto &a = incCheck[i];
+            const auto &b = batchCheck[i];
+            const bool top1 = (a.cands.empty() != b.cands.empty()) ||
+                (!a.cands.empty() && a.cands[0] != b.cands[0]);
+            const bool list = a.cands != b.cands;
+            const bool preedit = a.preedit != b.preedit;
+            const bool cursor = a.cursor != b.cursor;
+            if (top1) ++top1Diff;
+            if (list) ++listDiff;
+            if (preedit) ++preeditDiff;
+            if (cursor) ++cursorDiff;
+            if (top1 || list || preedit || cursor) ++mismatch;
+        }
+
+        std::vector<double> incTimes, batchTimes;
+        incTimes.reserve(200);
+        batchTimes.reserve(200);
+        for (int round = 0; round < 10; ++round) {
+            for (const auto &q : cases) {
+                PathSample inc, batch;
+                runPath(q, false, inc);
+                runPath(q, true, batch);
+                incTimes.push_back(inc.ms);
+                batchTimes.push_back(batch.ms);
+            }
+        }
+        std::sort(incTimes.begin(), incTimes.end());
+        std::sort(batchTimes.begin(), batchTimes.end());
+        const double incP50 = perf_percentile(incTimes, 50);
+        const double batchP50 = perf_percentile(batchTimes, 50);
+        const double delta = incP50 > 0 ? (batchP50 - incP50) / incP50 * 100.0 : 0.0;
+        std::cout << std::fixed << std::setprecision(3)
+                  << "BATCH-ON-PATH: inject p50 " << batchP50
+                  << "ms | prev p50 " << incP50
+                  << "ms | delta " << std::showpos << std::setprecision(1)
+                  << delta << std::noshowpos << "%\n";
+        std::cout << std::setprecision(3)
+                  << "BATCH-ON-PATH-P: inject p95 " << perf_percentile(batchTimes, 95)
+                  << "ms p99 " << perf_percentile(batchTimes, 99)
+                  << "ms | prev p95 " << perf_percentile(incTimes, 95)
+                  << "ms p99 " << perf_percentile(incTimes, 99) << "ms\n";
+        std::cout << "BATCH-ON-PATH-DIFF: mismatch " << mismatch << "/20"
+                  << " | top1 " << top1Diff
+                  << " | list " << listDiff
+                  << " | preedit " << preeditDiff
+                  << " | cursor " << cursorDiff << "\n";
         return 0;
     }
 
@@ -3579,16 +3708,22 @@ int main(int argc, char **argv) {
                         cands.push_back(joined);
                     } else {
                         // 有数字但无量词匹配，跳过数字只处理拼音
-                        for (char ch : line) {
-                            if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                        if (!incremental) type_pinyin_whole(ctx, line);
+                        else {
+                            for (char ch : line) {
+                                if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                            }
                         }
                         cands = collect_candidates(ctx, static_cast<size_t>(nbest));
                         boost_abbreviation(line, cands);
                         boost_v11(line, cands);
                     }
                 } else {
-                    for (char ch : line) {
-                        if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                    if (!incremental) type_pinyin_whole(ctx, line);
+                    else {
+                        for (char ch : line) {
+                            if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                        }
                     }
                     cands = collect_candidates(ctx, static_cast<size_t>(nbest));
                     boost_abbreviation(line, cands);
