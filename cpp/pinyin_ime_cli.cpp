@@ -53,6 +53,13 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <ctime>
+#include <iomanip>
+#include <numeric>
+#include <sstream>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -102,6 +109,93 @@ namespace {
 volatile sig_atomic_t g_quit = 0;
 void on_signal(int) { g_quit = 1; }
 #endif
+
+// v0.9.293：--bench-loop 的纯引擎计时辅助。
+// 只对 type()+candidates() 计时，不包含进程启动、管道、行模式输出/重排。
+using PerfClock = std::chrono::high_resolution_clock;
+
+double perf_percentile(const std::vector<double> &sorted, double p) {
+    if (sorted.empty()) return 0.0;
+    const size_t rank = static_cast<size_t>(
+        std::ceil((p / 100.0) * static_cast<double>(sorted.size())));
+    const size_t idx = rank == 0 ? 0 : std::min(rank - 1, sorted.size() - 1);
+    return sorted[idx];
+}
+
+std::string perf_now() {
+    const std::time_t now = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &now);
+#else
+    localtime_r(&now, &tm);
+#endif
+    char ts[32] = {0};
+    std::strftime(ts, sizeof(ts), "%Y-%m-%dT%H:%M:%S", &tm);
+    char zone[8] = {0};
+    std::strftime(zone, sizeof(zone), "%z", &tm);
+    std::string z(zone);
+    if (z.size() == 5) z = z.substr(0, 3) + ":" + z.substr(3);
+    return std::string(ts) + z;
+}
+
+// 历史表 v0.9.293 起为 7 列：timestamp/version/mode/p50/p95/p99/mean。
+// 旧 6 列表（无 mode）在这里一次性迁移为 ipc，避免旧 checkout 追加错列。
+bool perf_history_ensure_header(const std::string &path) {
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec) ||
+        std::filesystem::file_size(path, ec) == 0) {
+        std::ofstream out(path);
+        if (!out) return false;
+        out << "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\n";
+        return true;
+    }
+    std::ifstream in(path);
+    if (!in) return false;
+    std::string header;
+    std::getline(in, header);
+    if (header.find("mode") != std::string::npos) return true;
+
+    std::vector<std::string> rows;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.empty()) continue;
+        std::vector<std::string> cols;
+        std::stringstream ss(line);
+        std::string col;
+        while (std::getline(ss, col, '\t')) cols.push_back(col);
+        if (cols.size() == 6) {
+            cols.insert(cols.begin() + 2, "ipc");
+        } else {
+            continue;  // 不认识的行不迁移，避免把坏数据写回去
+        }
+        std::string migrated;
+        for (size_t i = 0; i < cols.size(); ++i) {
+            if (i) migrated += '\t';
+            migrated += cols[i];
+        }
+        rows.push_back(std::move(migrated));
+    }
+    in.close();
+
+    std::ofstream out(path);
+    if (!out) return false;
+    out << "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\n";
+    for (const auto &row : rows) out << row << '\n';
+    return true;
+}
+
+bool perf_history_append(const std::string &path, const char *mode,
+                         int n, double p50, double p95, double p99,
+                         double mean) {
+    if (!perf_history_ensure_header(path)) return false;
+    std::ofstream out(path, std::ios::app);
+    if (!out) return false;
+    out << std::fixed << std::setprecision(3)
+        << perf_now() << '\t' << PINYINIME_VERSION << '\t' << mode << '\t'
+        << p50 << '\t' << p95 << '\t' << p99 << '\t' << mean << '\n';
+    return static_cast<bool>(out);
+}
 
 // 是否是合法的拼音输入字符（小写字母 + 隔音符 '）。
 bool is_pinyin_char(char ch) {
@@ -185,6 +279,7 @@ void usage(const char *prog) {
         << "  --list-user     列出所有用户词典条目后退出\n"
         << "  --del-user K    删除用户词典条目（如 --del-user myname）后退出\n"
         << "  --benchmark     内置基准测试：测量启动/查询/吞吐/准确率\n"
+        << "  --bench-loop N  纯引擎候选生成：预热 20 次后循环 N 次 type()+candidates()，输出 PERF(CORE) 并追加历史\n"
         << "  --predict       联想预测：输入中文文本，输出可能的下一个词\n"
         << "  --train-text F  从中文文本训练用户语言模型（每行一句中文）\n"
         << "  --history-weight F  用户语言模型权重（默认 1.0，越大越偏向用户历史）\n"
@@ -1101,6 +1196,7 @@ int main(int argc, char **argv) {
     bool noRerank = false;       // --no-rerank：关闭字符 trigram 重排序
     bool incremental = false;    // --incremental：逐键刷新候选，模拟真实输入法
     bool benchmarkMode = false; // --benchmark：内置基准测试
+    int benchLoopN = 0;          // --bench-loop N：纯引擎候选生成计时
     bool predictMode = false;    // --predict：联想预测
     std::string trainText;       // --train-text：从中文文本训练用户 LM
     float historyWeight = -1.0f; // --history-weight：用户 LM 权重
@@ -1224,6 +1320,16 @@ int main(int argc, char **argv) {
             topK = std::atoi(argv[++i]);
         } else if (a == "--benchmark") {
             benchmarkMode = true;
+        } else if (a == "--bench-loop") {
+            if (i + 1 >= argc) {
+                std::cerr << "--bench-loop 缺少次数\n";
+                return 2;
+            }
+            benchLoopN = std::atoi(argv[++i]);
+            if (benchLoopN <= 0) {
+                std::cerr << "--bench-loop 次数必须为正整数\n";
+                return 2;
+            }
         } else if (a == "--dump-user") {
             dumpUser = true;
         } else if (a == "--learn-file") {
@@ -2625,6 +2731,71 @@ int main(int argc, char **argv) {
             userFreqTable.add(prePinyin, preText);
         }
     };
+
+    // ---- --bench-loop：纯引擎候选生成计时（v0.9.293）----
+    // 预热 20 条固定丢弃；计时只包住 ctx.type() 与 ctx.candidates()，
+    // 不含进程启动、stdin/stdout 管道、行模式输出与后处理。
+    if (benchLoopN > 0) {
+        const std::string casesPath = "bench/perf/cases.txt";
+        const std::string historyPath = "bench/perf-history.tsv";
+        std::ifstream cf(casesPath);
+        if (!cf) {
+            std::cerr << "PERF(CORE) FAIL: 无法打开用例文件 " << casesPath << "\n";
+            return 2;
+        }
+        std::vector<std::string> cases;
+        std::string line;
+        while (std::getline(cf, line)) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            if (line.empty() || line[0] == '#') continue;
+            cases.push_back(line);
+        }
+        constexpr int kWarmup = 20;
+        if (static_cast<int>(cases.size()) < kWarmup + benchLoopN) {
+            std::cerr << "PERF(CORE) FAIL: 用例不足，需要 "
+                      << (kWarmup + benchLoopN) << " 条，实际 " << cases.size() << "\n";
+            return 2;
+        }
+
+        auto benchOnce = [&](const std::string &rawCase) {
+            const std::string q = disambiguate_pinyin(rawCase);  // 预处理不计时
+            ctx.clear();                                        // 清空不计时
+            const auto t0 = PerfClock::now();
+            for (char ch : q) {
+                if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+            }
+            const auto &cands = ctx.candidates();
+            const auto t1 = PerfClock::now();
+            volatile size_t sink = cands.size();
+            (void)sink;
+            return std::chrono::duration<double, std::milli>(t1 - t0).count();
+        };
+
+        for (int i = 0; i < kWarmup; ++i) (void)benchOnce(cases[i]);
+        std::vector<double> times;
+        times.reserve(static_cast<size_t>(benchLoopN));
+        for (int i = 0; i < benchLoopN; ++i) {
+            times.push_back(benchOnce(cases[kWarmup + i]));
+        }
+        std::vector<double> sorted = times;
+        std::sort(sorted.begin(), sorted.end());
+        const double mean = std::accumulate(times.begin(), times.end(), 0.0) /
+                            static_cast<double>(times.size());
+        const double p50 = perf_percentile(sorted, 50.0);
+        const double p95 = perf_percentile(sorted, 95.0);
+        const double p99 = perf_percentile(sorted, 99.0);
+
+        std::cout << std::fixed << std::setprecision(3)
+                  << "PERF(CORE): p50 " << p50 << "ms | p95 " << p95
+                  << "ms | p99 " << p99 << "ms | mean " << mean
+                  << "ms | n=" << benchLoopN << "\n";
+        if (!perf_history_append(historyPath, "core", benchLoopN,
+                                 p50, p95, p99, mean)) {
+            std::cerr << "PERF(CORE) FAIL: 无法追加历史 " << historyPath << "\n";
+            return 2;
+        }
+        return 0;
+    }
 
     RawTerm raw;
     if (!raw.enable()) {

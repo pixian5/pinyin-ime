@@ -14,7 +14,7 @@
 //   npm run bench:perf
 //   PINYIN_IME_CLI=/path/to/pinyin_ime_cli npm run bench:perf
 //
-// 输出一行 PERF，并追加 bench/perf-history.tsv（时间戳/版本/四值）。
+// 输出一行 PERF，并追加 bench/perf-history.tsv（时间戳/版本/mode/四值）。
 
 const fs = require("fs");
 const path = require("path");
@@ -95,10 +95,11 @@ function timestamp() {
 }
 
 function appendHistory(version, stats) {
-  const header = "timestamp\tversion\tp50_ms\tp95_ms\tp99_ms\tmean_ms\n";
+  const header = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\n";
   const row = [
     timestamp(),
     version,
+    "ipc",
     fmt(stats.p50),
     fmt(stats.p95),
     fmt(stats.p99),
@@ -107,6 +108,19 @@ function appendHistory(version, stats) {
   if (!fs.existsSync(HISTORY_FILE) || fs.statSync(HISTORY_FILE).size === 0) {
     fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
     fs.writeFileSync(HISTORY_FILE, header, "utf8");
+  } else {
+    // v0.9.293：旧 6 列表没有 mode，原行按 ipc 迁移，避免新行错列。
+    const lines = fs.readFileSync(HISTORY_FILE, "utf8").split(/\r?\n/);
+    if (lines.length && !lines[0].includes("mode")) {
+      const migrated = [header.trimEnd()];
+      for (const line of lines.slice(1)) {
+        if (!line) continue;
+        const cols = line.split("\t");
+        if (cols.length === 6) cols.splice(2, 0, "ipc");
+        if (cols.length === 7) migrated.push(cols.join("\t"));
+      }
+      fs.writeFileSync(HISTORY_FILE, migrated.join("\n") + "\n", "utf8");
+    }
   }
   fs.appendFileSync(HISTORY_FILE, row + "\n", "utf8");
 }

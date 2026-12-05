@@ -297,7 +297,7 @@ python3 bench/eval.py --engine cli ... --baseline bench/baseline.json
 
 `npm run bench:perf` 不再核对候选文本，而是测常驻生产 CLI 的候选生成耗时：
 预热 20 条丢弃，测量 200 条，输出 P50/P95/P99/mean（ms），并追加
-`bench/perf-history.tsv`（时间戳 + 版本 + 四值）。用例在 `bench/perf/cases.txt`。
+`bench/perf-history.tsv`（时间戳 + 版本 + mode + 四值）。用例在 `bench/perf/cases.txt`。
 
 ```sh
 npm run --silent bench:perf
@@ -307,3 +307,22 @@ PINYIN_IME_CLI=/path/to/pinyin_ime_cli npm run --silent bench:perf
 fcitx5 addon 的入口依赖桌面/UI 事件循环，无头环境不能直接调；这里用与 addon
 共用 libime 候选路径的 CLI 作为最接近 API。计时含本机管道 IPC，绝对值偏保守，
 适合同机版本间相对比较，不要和 addon 内部 per-key 延迟直接横比。
+
+### 纯引擎对比（core）
+
+```sh
+cd /path/to/pinyin-ime
+/path/to/pinyin_ime_cli --bench-loop 200
+```
+
+`--bench-loop N` 在同进程内预热 20 条后循环 N 次 `type()+candidates()`，
+只对这两次调用计时，输出 `PERF(CORE)` 并追加同一份历史（`mode=core`）。
+`bench:perf` 的常驻 CLI 行模式记为 `mode=ipc`，两者可直接对比：
+
+| mode | 含义 | 计时范围 |
+|---|---|---|
+| `core` | 纯引擎候选生成 | `ctx.type()` + `ctx.candidates()` |
+| `ipc` | 常驻 CLI 行模式 | 含 stdin/stdout 管道与行模式后处理 |
+
+`bench/perf-history.tsv` 从 v0.9.293 起为 7 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms`；
+旧 6 列行由脚本自动迁移为 `ipc`。
