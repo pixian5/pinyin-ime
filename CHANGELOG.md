@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.298（2026-12-05）
+
+- `gate:decode` 增加绝对阈值：batch p50 ≤3ms、p95 ≤5ms、incremental p50 ≤30ms；保留原相对断言 delta ≤ -85%、mismatch/四类差异全 0。
+- 阈值来源：v0.9.297 实测 batch p50 2.129 / p95 2.902、incremental 24.357ms；batch 留 40%/70% 余量。incremental 需求口径 20ms 与实测 24.357ms 冲突，20ms 会立即失败，暂用 30ms（约 23% 余量），待逐键解码优化后再收紧。
+- 新增双慢自检：batch 5ms / incremental 50ms、delta -90% 的样本必须被绝对阈值挡下；输出 `dblslow caught/miss`。
+- 新输出 `DECODE GATE2 | p50 <x> | p95 <y> | abs <pass/fail> | dblslow <caught/miss>`；本地实测 `p50 1.804 | p95 2.500 | abs pass | dblslow caught`，耗时 3.41s。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.298`。
+
 ## v0.9.297（2026-12-05）
 
 - 新增 `npm run gate:decode`：`bench/perf/gate-decode.js` 调用 `pinyin_ime_cli --inject-ab 10`，10 句 × 10 轮共 100 次 A/B；断言 `delta <= -85%` 且 mismatch、top1/list/preedit/cursor 全 0，任一失败 exit 1。

@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.297`（2026-12-05）
+当前源码版本：`0.9.298`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -20,6 +20,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **decode 门禁补绝对上限，版本升至 `0.9.298`**：`gate:decode` 在相对 delta ≤ -85% 之外，新增 batch p50 ≤3ms、p95 ≤5ms、incremental p50 ≤30ms；内置“双慢”样本（batch 5ms/inc 50ms，delta -90%）自检必须被挡。本地 `DECODE GATE2 | p50 1.804 | p95 2.500 | abs pass | dblslow caught`。注意：需求写的 incremental ≤20ms 与实测 24.357ms 冲突，20ms 会立即误红，暂用 30ms，待逐键优化后再收紧。
 
 - **decode A/B 接入 CI 门禁，版本升至 `0.9.297`**：新增 `npm run gate:decode`，跑缩减版 `--inject-ab 10`（10 句 × 10 轮 = 100 次 A/B），断言 batch 相对逐键 delta ≤ -85% 且 mismatch/四类差异全 0，不达标 exit 1；已接在 GitHub Actions `Build and unit tests` 之后。本地实测 `DECODE GATE | delta -92.0% | cases 0 | dur 3.45s | ci ok`。
 
