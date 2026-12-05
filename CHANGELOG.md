@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.307（2026-12-06）
+
+- `gate:stable` 改为自适应采样：预热 1 后先采 3 次；3 次 p95 全 `<0.8×thr` 直接 `fast-pass`（saved 7）；前 3 次 ≥2 次超 thr 直接 `early-fail`；其余补到 10 次取中位 `full`。
+- 输出新增 `GATE ADAPTIVE | path ... | runs ... | p95 ... | saved ... runs`；`GATE STABLE` 也带 path。
+- 生产本地 thr 3.3：`path full / runs 10 / p95 3.232 / saved 0`，margin 2.06% 已进 NEAR；本地正常高于 80% 线，自适应不省采样。
+- 三路径自测（thr 暂设 4.1 拉开边界）：fast-pass 3.234/runs3/saved7；full 3.511/runs10；early-fail 4.220/runs3/saved7。
+- `VERSION`、README、CHANGELOG、CLI 快照同步到 `0.9.307`。
+
 ## v0.9.306（2026-12-06）
 
 - `npm run gate:decode` 默认走稳定模式（预热 1 + 测量 10 + 中位数）；`npm run gate:decode -- --fast` 保留单次自查。CI 命令未变，自动走稳定模式。

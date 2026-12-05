@@ -381,7 +381,7 @@ npm run --silent gate:decode -- --fast  # 单次自查
 GATE_STABLE_RUNS=10 GATE_STABLE_WARMUP=1 GATE_STABLE_CPU=1 npm run --silent gate:stable
 ```
 
-默认预热 1 次丢弃、测量 10 次、`taskset -c 1` 固定单核；输出 `GATE STABLE | runs ... | p95-range ... | median ... | cv ...% | fails ...`。容器内 `/proc/sys/vm/drop_caches` 只读时不强行清缓存；同二进制 10 次实测 p95 range 3.004–3.090ms、CV 0.76%。
+默认预热 1 次、`taskset -c 1` 固定单核；v0.9.307 起自适应：先采 3 次，全 `<80% thr` 走 `fast-pass`，≥2 次超 thr 走 `early-fail`，否则补到 10 次取中位 `full`。输出 `GATE ADAPTIVE | path ... | runs ... | p95 ... | saved ...` 与 `GATE STABLE | path ... | ...`。容器内 `/proc/sys/vm/drop_caches` 只读时不强行清缓存。
 
 v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**；v0.9.303 拆成环境变量 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**；v0.9.304 加余量带：`margin=(thr-p95)/thr`，≥10% ok、3%–10% warn、<3% near、p95>thr fail，warn/near 提示重测基线。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `GATE MARGIN | thr ... | p95 ... | margin ...% | state ... | history y`。
 
