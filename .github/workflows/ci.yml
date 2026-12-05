@@ -65,7 +65,14 @@ jobs:
       - name: Classify TSan failure (diagnostic only)
         if: failure()
         run: |
-          python3 scripts/classify_tsan_fail.py "$RUNNER_TEMP/benchmark-gate.log"
+          set -o pipefail
+          {
+            echo "### TSan failure classification"
+            echo
+            echo '```text'
+            python3 scripts/classify_tsan_fail.py "$RUNNER_TEMP/benchmark-gate.log"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   proot-ptrace-smoke:
     # v0.9.239：独立 job 只验证 proot 5.5 在 GitHub runner 的 ptrace 稳定性；

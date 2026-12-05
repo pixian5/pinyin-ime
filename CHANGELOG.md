@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.274（2026-12-05）
+
+- `scripts/classify_tsan_fail.py` 新增 `--json`：单行 JSON 输出 `verdict`、`hits`、`log`，仅 KNOWN 时附 `doc`；两种结论都 exit 0，默认文本输出不变。
+- workflow 诊断 step 把脚本输出包装为 Markdown 并 `tee -a "$GITHUB_STEP_SUMMARY"`；仍 `if: failure()`、固定 exit 0，不改 job 成败、不加 retry/`continue-on-error`。
+- 本地验证：真实 0.9.270 日志 JSON 判 KNOWN、`rc=1` 假日志判 UNKNOWN；两种输出均 exit 0。版本 `0.9.274`。
+
 ## v0.9.273（2026-12-05）
 
 - 新增 `scripts/classify_tsan_fail.py`：只读日志，三处同时命中 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 时打印 `VERDICT: KNOWN-TSAN-SEGV` 并指向处置口径文档，否则打印 `VERDICT: UNKNOWN-FAILURE` 及命中项；两种结论都 exit 0。
