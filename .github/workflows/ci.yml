@@ -48,17 +48,8 @@ jobs:
             pkg-config \
             python3
 
-      - name: Static checks
-        run: bash scripts/ci_static.sh
-
-      - name: Run changelog sequence tests
-        run: bash tests/test_changelog_sequence.sh
-
-      - name: Run version mirror tests
-        run: bash tests/test_version_mirrors.sh
-
-      - name: Run classifier unit tests
-        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Preflight checks
+        run: bash scripts/preflight.sh
 
       - name: Build and unit tests
         run: bash scripts/ci_build.sh pre-benchmark
