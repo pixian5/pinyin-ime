@@ -341,3 +341,12 @@ PERF(SPLIT2-PCT): fetch ...% | convert ...% | sort ...% | dedup ...% | cursor ..
 ```
 
 `ratio = candidates_p50 / (type_p50 + candidates_p50)`。`middle` 是每条用例除首、末键外所有 `ctx.type()` 的合计；逐键均值约为 `middle / (字母数 - 2)`。
+
+
+### 一次性解码 A/B（v0.9.295）
+
+```sh
+/path/to/pinyin_ime_cli --bench-loop 200 --decode-ab
+```
+
+同进程对比逐键 `ctx.type()` 与整串 `ctx.type(q)`，输出 `DECODE-AB`、`DECODE-AB-P`、`DECODE-DIFF`。默认输入路径不变；`DECODE-DIFF` 统计 top1/候选列表/preedit/光标差异，任一非 0 都说明 batch 不能直接替换 incremental。

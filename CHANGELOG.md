@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.295（2026-12-05）
+
+- 新增实验开关 `--decode-ab`（配合 `--bench-loop N`）：同进程 A/B 对比逐键 `ctx.type()` 与整串 `ctx.type(q)` 一次性解码；默认输入路径不变。
+- 输出 `DECODE-AB: incremental p50 ... | batch p50 ... | delta ...%` 与 `DECODE-AB-P`（p95/p99），并输出 `DECODE-DIFF` 统计 top1、候选列表、preedit、光标差异条数。
+- 200 条两轮实测：增量 p50 `16.031ms` vs 批量 `1.307ms`，`delta −91.8%`；p95 `22.810ms` vs `2.236ms`，p99 `26.062ms` vs `2.536ms`；差异 `0` 条（四类全 0）。
+- 结论：整串一次性解码在本组 200 条上快约 12.3 倍且候选/preedit/光标一致；交互态仍需逐键刷新候选，不能直接切默认，只建议在“整串已知”的行模式/批量评测路径启用。addon 按键语义未验证。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.295`。
+
 ## v0.9.294（2026-12-05）
 
 - `--bench-loop N` 升级为分段计时：分别测 `type()` 与候选生成，各 200 次，输出 `PERF(SPLIT)`、P95/P99 行；候选生成再拆 `fetch/convert/sort/dedup/cursor`，输出 `PERF(SPLIT2)` 与占比行。
@@ -178,7 +186,7 @@
 - 可用性打点新增强制开关 `PINYIN_PROFILE=0`，优先级高于 `PINYINIME_PROFILE_INPUT_LAG`；关闭时 `usabilityProfileLog()` 在创建 `ofstream` 前返回，`noteProfileKey()` 不启动计时，零文件 I/O。
 - 未设置 `PINYIN_PROFILE` 时保持旧行为（有日志路径才开）；发布包不设打点变量，默认关闭。
 - 验证：`PINYIN_PROFILE=0` + 日志路径时 `input_lag.tsv` 不生成，L05 单键 `refreshUI` **1.134ms**。
-- L05/E02 各 30 个独立进程，关打点首键 P95 **7.708ms / 8.699ms**；距 10ms 冷启动门 **2.292ms / 1.301ms**；E02 仍高于 8ms 热路径门 0.699ms。
+- L05/E02 各 30 个独立进程，关打点首键 P95 **7.708ms / 8.699ms**；距 10ms 冷启动门 **2.236ms / 1.301ms**；E02 仍高于 8ms 热路径门 0.699ms。
 - 本轮不改门禁；现有门禁仍设置 `PINYINIME_PROFILE_INPUT_LAG`，仍在测打点路径。
 
 ## v0.9.252（2026-12-03）
