@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// v0.9.300：decode CI 门禁。跑缩减版 10 句（100 次 A/B），
+// v0.9.301：decode CI 门禁。跑缩减版 10 句（100 次 A/B），
 // 同时校验“相对收益”和“绝对耗时”，防止两边一起变慢时 delta 仍达标。
 'use strict';
 
@@ -8,13 +8,16 @@ const fs = require('fs');
 const path = require('path');
 
 // 绝对上限（ms）。batch 来源：v0.9.297 实测 p50 2.129 / p95 2.902，
-// 留约 40% / 70% 余量。fastpath 来源：v0.9.300 整串重解码实测
-// p50 1.811 / p95 2.470；按 p95 × 1.5 = 3.705 取 3.8（约 54% 余量）。
-// v0.9.298 的 incremental 30ms 欠账在本版收回；legacy 逐键只作对比基线。
+// 留约 40% / 70% 余量。
+// fastpath 阈值建在 CI 实测上：v0.9.301 连跑 3 次 CI gate（10 句 × 10 轮），
+// p95 = 3.781 / 3.851 / 3.681ms，max 3.851 × 1.3 = 5.006 -> 5.1ms（余量 32.4%）。
+// CI 比本地慢约 50% 的原因：CI 是 4 vCPU AMD EPYC 7763（2 物理核 × SMT，
+// 共享 ubuntu-24.04 VM，单线程约 2.45GHz），本地是 2 vCPU Xeon 8457C
+// （2 物理核、单线程更高频）；gate 又跑在完整构建之后，邻居/热负载更高。
 const ABS_BATCH_P50_MS = 3.0;
 const ABS_BATCH_P95_MS = 5.0;
-const ABS_INC_P50_MS = 3.8;
-const ABS_INC_P95_MS = 3.8;
+const ABS_INC_P50_MS = 5.1;
+const ABS_INC_P95_MS = 5.1;
 // 双慢自检样本：batch 5ms / fastpath 50ms，delta -90%，必须被绝对阈值挡下。
 const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, fastP50: 50.0, fastP95: 60.0 };
 

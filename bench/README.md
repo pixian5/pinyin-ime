@@ -372,7 +372,7 @@ npm run --silent gate:decode
 
 ### 绝对阈值（v0.9.298）
 
-v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 整串 fast path 落地后收紧到 fast p50/p95 ≤3.8ms（p95×1.5）。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `DECODE GATE2 | p50 ... | p95 ... | abs ... | dblslow ...`。
+v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**，余量 32.4%。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `DECODE GATE2 | p50 ... | p95 ... | abs ... | dblslow ...`。
 
 
 ### 增量解码分段（v0.9.299）
@@ -382,4 +382,4 @@ v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 整串 fast path 落地后收
 
 ### 整串重解码 fast path（v0.9.300）
 
-CLI 行模式 `--incremental` 与默认路径都走整串一次 `type_pinyin_whole()`；`--inject-ab` 的 `prev` 仅保留 legacy 逐键基线。新增 `DECODE FASTPATH`：20 句 × 10 轮实测 p50 1.811ms / p95 2.470ms、delta -91.7%、diff 0；门禁阈值 3.8ms（p95×1.5）。
+CLI 行模式 `--incremental` 与默认路径都走整串一次 `type_pinyin_whole()`；`--inject-ab` 的 `prev` 仅保留 legacy 逐键基线。新增 `DECODE FASTPATH`：20 句 × 10 轮实测 p50 1.811ms / p95 2.470ms、delta -91.7%、diff 0；门禁阈值 v0.9.301 起为 5.1ms（3 次 CI p95 max×1.3）。

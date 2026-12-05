@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.301（2026-12-06）
+
+- `gate:decode` fastpath 绝对阈值从 3.8ms 改为 **5.1ms**：3 次 CI 实测 p95 3.781/3.851/3.681ms，max 3.851×1.3=5.006，向上取 5.1，余量 32.4%。
+- 3.8ms 在第二次 CI 实测 3.851ms 时判红，证明本地 p95×1.5 不适合作 CI 门；阈值改由 CI 实测最大值推导。
+- CI 慢约 50% 原因：CI 4 vCPU AMD EPYC 7763（2 物理核×SMT、共享 ubuntu-24.04 VM、单线程约 2.45GHz）vs 本地 2 vCPU Xeon 8457C（2 物理核、单线程更高频）；gate 跑在构建后，邻居/热负载更高。已写入 `gate-decode.js` 注释。
+- `bench/perf-history.tsv` 追加 3 行 mode `decode-ci`，记录 p50/p95/p99；mean 未采样，记 0.000。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.301`。
+
 ## v0.9.300（2026-12-06）
 
 - CLI 行模式 `--incremental` 改为整串一次 `type_pinyin_whole()`，不再逐键累积；参数保留兼容，行为同默认整串解码。
