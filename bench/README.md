@@ -326,3 +326,18 @@ cd /path/to/pinyin-ime
 
 `bench/perf-history.tsv` 从 v0.9.293 起为 7 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms`；
 旧 6 列行由脚本自动迁移为 `ipc`。
+
+
+### 分段热点（v0.9.294）
+
+`--bench-loop N` 还会输出：
+
+```text
+PERF(SPLIT): type p50 ... | candidates p50 ... | ratio ...
+PERF(SPLIT-P): type p95 ... p99 ... | candidates p95 ... p99 ...
+PERF(TYPE2): first p50 ... | middle p50 ... | last p50 ... | last-share ...%
+PERF(SPLIT2): fetch p50 ... | convert p50 ... | sort p50 ... | dedup p50 ... | cursor p50 ...ms
+PERF(SPLIT2-PCT): fetch ...% | convert ...% | sort ...% | dedup ...% | cursor ...%
+```
+
+`ratio = candidates_p50 / (type_p50 + candidates_p50)`。`middle` 是每条用例除首、末键外所有 `ctx.type()` 的合计；逐键均值约为 `middle / (字母数 - 2)`。
