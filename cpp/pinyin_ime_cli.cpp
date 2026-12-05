@@ -291,7 +291,7 @@ void usage(const char *prog) {
         << "  --benchmark     内置基准测试：测量启动/查询/吞吐/准确率\n"
         << "  --bench-loop N  纯引擎候选生成：预热 20 次后循环 N 次 type()+candidates()，输出 PERF(CORE) 并追加历史\n"
         << "  --decode-ab     配合 --bench-loop：逐键增量 vs 整串一次性解码 A/B，并比对候选/光标差异\n"
-        << "  --inject-ab     整句注入路径 A/B：batch vs 逐键（20 句，不改默认）\n"
+        << "  --inject-ab [N] 整句注入路径 A/B：batch vs 逐键，默认 20 句，可指定 N\n"
         << "  --predict       联想预测：输入中文文本，输出可能的下一个词\n"
         << "  --train-text F  从中文文本训练用户语言模型（每行一句中文）\n"
         << "  --history-weight F  用户语言模型权重（默认 1.0，越大越偏向用户历史）\n"
@@ -1242,6 +1242,7 @@ int main(int argc, char **argv) {
     int benchLoopN = 0;          // --bench-loop N：纯引擎候选生成计时
     bool decodeAb = false;       // --decode-ab：逐键增量 vs 整串一次性解码 A/B
     bool injectAb = false;       // --inject-ab：整句注入路径 A/B
+    int injectAbN = 20;          // --inject-ab [N]：参与 A/B 的句数
     bool predictMode = false;    // --predict：联想预测
     std::string trainText;       // --train-text：从中文文本训练用户 LM
     float historyWeight = -1.0f; // --history-weight：用户 LM 权重
@@ -1379,6 +1380,21 @@ int main(int argc, char **argv) {
             decodeAb = true;
         } else if (a == "--inject-ab") {
             injectAb = true;
+            if (i + 1 < argc) {
+                const char *narg = argv[i + 1];
+                bool digits = *narg != '\0';
+                for (const char *c = narg; *c; ++c)
+                    if (*c < '0' || *c > '9') { digits = false; break; }
+                if (digits) {
+                    const int n = std::atoi(narg);
+                    if (n <= 0) {
+                        std::cerr << "--inject-ab 句数必须为正整数\n";
+                        return 2;
+                    }
+                    injectAbN = n;
+                    ++i;
+                }
+            }
         } else if (a == "--dump-user") {
             dumpUser = true;
         } else if (a == "--learn-file") {
@@ -3060,11 +3076,12 @@ int main(int argc, char **argv) {
             if (line.empty() || line[0] == '#') continue;
             cases.push_back(line);
         }
-        if (cases.size() < 20) {
-            std::cerr << "BATCH-ON-PATH FAIL: 需要 20 句，实际 " << cases.size() << "\n";
+        if (static_cast<int>(cases.size()) < injectAbN) {
+            std::cerr << "BATCH-ON-PATH FAIL: 需要 " << injectAbN
+                      << " 句，实际 " << cases.size() << "\n";
             return 2;
         }
-        cases.resize(20);
+        cases.resize(static_cast<size_t>(injectAbN));
 
         struct PathSample {
             double ms = 0.0;
@@ -3154,7 +3171,7 @@ int main(int argc, char **argv) {
                   << "ms p99 " << perf_percentile(batchTimes, 99)
                   << "ms | prev p95 " << perf_percentile(incTimes, 95)
                   << "ms p99 " << perf_percentile(incTimes, 99) << "ms\n";
-        std::cout << "BATCH-ON-PATH-DIFF: mismatch " << mismatch << "/20"
+        std::cout << "BATCH-ON-PATH-DIFF: mismatch " << mismatch << "/" << injectAbN
                   << " | top1 " << top1Diff
                   << " | list " << listDiff
                   << " | preedit " << preeditDiff

@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.297（2026-12-05）
+
+- 新增 `npm run gate:decode`：`bench/perf/gate-decode.js` 调用 `pinyin_ime_cli --inject-ab 10`，10 句 × 10 轮共 100 次 A/B；断言 `delta <= -85%` 且 mismatch、top1/list/preedit/cursor 全 0，任一失败 exit 1。
+- `--inject-ab` 支持可选句数 `N`（默认 20），缩减版 10 句用于 CI；输出仍为 `BATCH-ON-PATH` 系列。
+- GitHub Actions `build-eval` 在 `Build and unit tests` 之后新增 `Decode gate` 步骤；本地实测 `DECODE GATE | delta -92.0% | cases 0 | dur 3.45s | ci ok`，低于 1 分钟预算。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.297`。
+
 ## v0.9.296（2026-12-05）
 
 - 新增 `type_pinyin_whole()`：整串拼音一次 `ctx.type(compact)`，只用于“整串已知”的 CLI 行模式与 `--batch` 路径；`--incremental` 显式保留旧逐键路径，交互按键链路未改。

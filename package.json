@@ -1,10 +1,11 @@
 {
   "name": "pinyin-ime",
-  "version": "0.9.296",
+  "version": "0.9.297",
   "private": true,
   "description": "pinyin-ime 开发辅助脚本（不参与打包）",
   "scripts": {
-    "bench:perf": "node bench/perf/bench-perf.js"
+    "bench:perf": "node bench/perf/bench-perf.js",
+    "gate:decode": "node bench/perf/gate-decode.js"
   },
   "engines": {
     "node": ">=18"

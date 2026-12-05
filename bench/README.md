@@ -359,3 +359,12 @@ PERF(SPLIT2-PCT): fetch ...% | convert ...% | sort ...% | dedup ...% | cursor ..
 ```
 
 读取 `bench/perf/inject-cases.txt` 的 20 句真实拼音，每句 10 轮共 200 次，对比行模式/`--batch` 的整串 batch 与旧逐键路径，输出 `BATCH-ON-PATH`、`BATCH-ON-PATH-P`、`BATCH-ON-PATH-DIFF`。只适用于整串已知的注入/批量评测，不适用于 addon 按键中间态。
+
+
+### decode 门禁（v0.9.297）
+
+```sh
+npm run --silent gate:decode
+```
+
+缩减版 `--inject-ab 10`，10 句 × 10 轮 = 100 次 A/B；断言 `delta <= -85%` 且 mismatch/top1/list/preedit/cursor 全 0。CI 在单测之后执行，本地约 3–4 秒。
