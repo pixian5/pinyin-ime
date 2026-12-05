@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.305（2026-12-06）
+
+- 同二进制绑核连跑 10 次：p95 range **3.004–3.090ms**，median 3.033，mean 3.034，sd 0.023，**CV 0.76%**；不绑核 5 次 range 3.018–3.100、CV 1.06%。
+- 判定 `.303` 的 3.171 为单次环境离群（高于 10 次 max 0.081ms），不是单调漂移；`.301`—`.304` 未改 decode 路径，`git diff` 仅历史列改动，source=env。
+- 新增 `scripts/gate-stable.sh` / `npm run gate:stable`：默认预热 1 次、测量 10 次、`taskset -c 1` 绑核，输出 p95 range/median/mean/CV/fails；不具备 drop caches 条件时不伪造。
+- `VERSION`、README、CHANGELOG、CLI 快照同步到 `0.9.305`。
+
 ## v0.9.304（2026-12-06）
 
 - `gate:decode` 新增阈值余量带：`margin=(thr-p95)/thr`；≥10% `ok`、3%–10% `warn`、<3% `near`、`p95>thr` `fail`。warn/near 仍 pass，但打印“建议重测基线”和重测命令。

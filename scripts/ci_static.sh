@@ -153,7 +153,7 @@ fi
 echo "=== shell 语法 ==="
 for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
          scripts/build_release.sh scripts/build_packages.sh scripts/ci_static.sh \
-         scripts/preflight.sh \
+         scripts/gate-stable.sh scripts/preflight.sh \
          packaging/runtime-start.sh packaging/runtime-stop.sh; do
     check "bash -n $f" bash -n "$f"
 done
