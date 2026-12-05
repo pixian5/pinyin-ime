@@ -1,21 +1,23 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.285`（2026-12-05）
+当前源码版本：`0.9.286`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## CI 预检与失败归因
 
-GitHub Actions 的 `build-eval` 先跑 `bash scripts/preflight.sh`，与本地提交前入口一致：依次执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh` 和分类器单测；任一步失败立即退出并打印 `PREFLIGHT FAIL: <步骤名>`，全过打印 `PREFLIGHT OK` 与总耗时。后续 `Build and unit tests`、默认基线自测、benchmark 与失败归因步骤保持不变。镜像自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
+GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再跑 `bash scripts/preflight.sh`，与本地提交前入口一致：依次执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh`、分类器单测和 `bench snapshot`；任一步失败立即退出并打印 `PREFLIGHT FAIL: <步骤名>`，全过打印 `PREFLIGHT OK` 与总耗时。第 5 步调用 `scripts/cli_snapshot_test.sh`，把 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出；本地只想快速检查时加 `--skip-bench`。后续默认基线自测、benchmark 与失败归因步骤保持不变。镜像自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
 
 `build-eval` 失败时，`Classify build-eval failure` 读取 `build-eval.log`，把 `VERDICT` 与三项 `HIT` 写入 `$GITHUB_STEP_SUMMARY`；若判定为 `UNKNOWN`，再写 `RC` 与日志尾部 20 行，避免未知退出码被当成无需处理。分类器自身报错只追加 `WARN`，不改变原 job 的 failure。`if: failure()` 只能在 GitHub Actions 里触发，本地只能验证 YAML 与 step 脚本。
 
 `ci_static.sh` 还执行 `check_changelog_sequence`：CHANGELOG 版本按时间顺序必须严格递增、无重复、无跳号；连续性从本线 `0.9.270` 起检查，之前的历史未记录断档不纳入。
 
-本地提交前与 CI 都跑该入口；CI 日志按 `=== [n/4] ... ===` 分段，末行 `PREFLIGHT OK` 表示四项全过。
+本地提交前与 CI 都跑该入口；CI 日志按 `=== [n/5] ... ===` 分段，末行 `PREFLIGHT OK` 表示五项全过。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **preflight 增加 bench 快照，版本升至 `0.9.286`**：新增 `[5/5] bench snapshot`，调用 `scripts/cli_snapshot_test.sh` 将 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出；支持 `--skip-bench` 打印 SKIP。CI 调整为先 `Build and unit tests`、后 `Preflight checks`，确保第 5 步有已构建 CLI。
 
 - **CI 接入预检入口，版本升至 `0.9.285`**：`build-eval` 的 `Static checks`、`Run changelog sequence tests`、`Run version mirror tests`、`Run classifier unit tests` 合并为单个 `Preflight checks`，执行 `bash scripts/preflight.sh`；分类器单测随 preflight 执行，`Build and unit tests`、默认基线自测、benchmark 与失败归因不变。
 

@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.286（2026-12-05）
+
+- `scripts/preflight.sh` 新增 `[5/5] bench snapshot`：调用 `scripts/cli_snapshot_test.sh`，把 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出；支持 `--skip-bench` 打印 SKIP。
+- `.github/workflows/ci.yml` 调整为先 `Build and unit tests`、后 `Preflight checks`，确保第 5 步有已构建 CLI；README 同步 5 步说明。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.286`。
+
 ## v0.9.285（2026-12-05）
 
 - `.github/workflows/ci.yml` 的 `build-eval` 把 `Static checks`、`Run changelog sequence tests`、`Run version mirror tests`、`Run classifier unit tests` 合并为单个 `Preflight checks`，执行 `bash scripts/preflight.sh`；分类器单测随 preflight 执行，`Build and unit tests`、默认基线自测、benchmark 与失败归因保持不变。
