@@ -1,13 +1,15 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.279`（2026-12-05）
+当前源码版本：`0.9.280`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
-## CI 版本镜像检查
+## CI 版本镜像与失败归因
 
 GitHub Actions 的 `build-eval` 在 `Static checks` 之后执行 `Run version mirror tests`（`bash tests/test_version_mirrors.sh`）。自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
+
+`build-eval` 失败时，`Classify build-eval failure` 读取 `build-eval.log`，把 `VERDICT` 与三项 `HIT` 写入 `$GITHUB_STEP_SUMMARY`；分类器自身报错只追加 `WARN`，不改变原 job 的 failure。`if: failure()` 只能在 GitHub Actions 里触发，本地只能验证 YAML 与 step 脚本。
 
 ## 【当前开发进度】【下一步待实现】
 
@@ -16,6 +18,8 @@ GitHub Actions 的 `build-eval` 在 `Static checks` 之后执行 `Run version mi
 - **版本镜像机器检查，版本升至 `0.9.278`**：`scripts/ci_static.sh` 末尾新增 `check_version_mirrors`，逐项比对 `VERSION`、README 顶部版本行、CHANGELOG 最新条目、CLI 快照版本字段；不一致打印 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>` 并 exit 1。自测 `tests/test_version_mirrors.sh` 覆盖正常树与三种错位，4/4 通过。
 
 - **版本镜像自测接入 CI，版本升至 `0.9.279`**：`build-eval` 在 `Static checks` 后新增 `Run version mirror tests`，执行 `bash tests/test_version_mirrors.sh`，失败即 fail；README 增加 CI 说明。本地自测 4/4、`ci_static.sh` 通过。
+
+- **build-eval 失败自动归因，版本升至 `0.9.280`**：benchmark step 把日志 `tee` 到 `build-eval.log`；新增 `if: failure()` 的 `Classify build-eval failure`，把分类器 `VERDICT` 与三项 `HIT` 写入 `$GITHUB_STEP_SUMMARY`，分类器报错只追 `WARN`，不掩盖原失败。YAML 已用 PyYAML 校验；本地验证正常、缺日志、分类器报错三条路径。
 
 - **【下一步待实现】真修 TSan 退出 SEGV 需单独立项评估**：真正消除要动 libime 退出期信号处理（`~PinyinIME` / `~TrieDictionary` / `ConnectableObject::_unregisterSignal` 的析构与注销顺序），属高风险改动，需单独评估 libime/fcitx 依赖版本、事件循环/`Instance` 生命周期、`ime_`/`shadowIme_` 显式销毁时机，并做 TSan/ASan/UBSan 与真实 addon 启停验证；在此之前 **build-eval 红是已知状态**，仍禁止 retry / `continue-on-error` / 无条件重跑。详见 **[TSan 已知 SEGV 处置闭环](docs/20261205-1045-TSan已知SEGV处置闭环-豆包.md)**。
 

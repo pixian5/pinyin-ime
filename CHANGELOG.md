@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.280（2026-12-05）
+
+- `build-eval` 的 `Benchmark and baseline gate` 把 `build-eval.log` 作为 tee 落盘目标；失败时新增 `Classify build-eval failure`（`if: failure()`），用分类器输出 `VERDICT`、三项 `HIT` 与可选 `DOC` 到 `$GITHUB_STEP_SUMMARY`。
+- 分类器自身报错只打印 `WARN: classifier failed; original failure unchanged` 到 summary，不覆盖原 job failure；缺日志打印 `WARN: build-eval.log not found`。YAML 已用 PyYAML 校验，本地验证三条脚本路径。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.280`。
+
 ## v0.9.279（2026-12-05）
 
 - `.github/workflows/ci.yml` 的 `build-eval` 在 `Static checks` 后新增 `Run version mirror tests`，执行 `bash tests/test_version_mirrors.sh`；失败直接让 job 失败，无 `continue-on-error`。

@@ -66,17 +66,36 @@ jobs:
       - name: Benchmark and baseline gate
         run: |
           set -o pipefail
-          bash scripts/ci_build.sh benchmark-only 2>&1 | tee "$RUNNER_TEMP/benchmark-gate.log"
+          bash scripts/ci_build.sh benchmark-only 2>&1 | tee build-eval.log
 
-      - name: Classify TSan failure (diagnostic only)
+      - name: Classify build-eval failure
         if: failure()
         run: |
           set -o pipefail
           {
-            echo "### TSan failure classification"
+            echo "### build-eval failure classification"
             echo
             echo '```text'
-            python3 scripts/classify_tsan_fail.py "$RUNNER_TEMP/benchmark-gate.log"
+            if [ -f build-eval.log ]; then
+              if ! python3 scripts/classify_tsan_fail.py --json build-eval.log 2>&1 | python3 -c '
+          import json, sys
+          raw = sys.stdin.read()
+          try:
+              data = json.loads(raw)
+          except Exception:
+              print(raw, end="")
+              raise SystemExit(1)
+          print("VERDICT: " + data["verdict"])
+          for name, hit in data["hits"].items():
+              print("HIT " + name + ": " + ("yes" if hit else "no"))
+          if "doc" in data:
+              print("DOC: " + data["doc"])
+              '; then
+                echo "WARN: classifier failed; original failure unchanged"
+              fi
+            else
+              echo "WARN: build-eval.log not found"
+            fi
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
