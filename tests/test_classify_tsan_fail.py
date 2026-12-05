@@ -47,6 +47,19 @@ E: The repository 'https://packages.microsoft.com/ubuntu/24.04/prod noble InRele
 ##[error]Process completed with exit code 100.
 """
 
+# 0.9.301 CI attempt 1：同一析构点但为 TSan allocator free-array CHECK，
+# 不是 DEADLYSIGNAL/SEGV 0x18，不能被当成已知 SEGV。
+ALLOC_CHECK_LOG = """\
+ThreadSanitizer: CHECK failed: sanitizer_allocator_primary64.h:744 "((new_mapped_free_array)) <= ((kFreeArraySize))" (0x80010000, 0x80000000) (tid=3832)
+    #0 __tsan::CheckUnwind()
+    #8 __tsan::user_free(...)
+    #10 <null> (libIMEPinyin.so.0+0x5380f)
+    #11 fcitx::ConnectableObject::_unregisterSignal(...)
+    #12 libime::PinyinIME::~PinyinIME()
+    #16 fcitx::PinyinIMEEngine::~PinyinIMEEngine() fcitx5-addon/pinyinime.cpp:1975
+TSan 并发门禁失败 ❌ rc=66
+"""
+
 # 只保留 ~PinyinIMEEngine，删掉 rc=66 与 libIMECore：AND 判据下必须 UNKNOWN。
 ONLY_ENGINE_NO_RC_LOG = """\
 ThreadSanitizer:DEADLYSIGNAL
@@ -83,6 +96,18 @@ class TestClassifyTsanFail(unittest.TestCase):
         )
         self.assertIn("doc", data)
         self.assertEqual(data["doc"], "docs/20261205-0705-TSan退出SEGV处置口径-豆包.md")
+        self.assertEqual(data["log"], str(log_path))
+
+    def test_unknown_for_allocator_check_at_same_teardown(self) -> None:
+        rc, data, stdout, log_path = self._run_json(ALLOC_CHECK_LOG)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(stdout.strip().splitlines()), 1)
+        self.assertEqual(data["verdict"], "UNKNOWN-FAILURE")
+        self.assertEqual(
+            data["hits"],
+            {"rc=66": True, "~PinyinIMEEngine": True, "libIMECore": False},
+        )
+        self.assertNotIn("doc", data)
         self.assertEqual(data["log"], str(log_path))
 
     def test_unknown_when_rc_is_one_even_with_stack(self) -> None:
