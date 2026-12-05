@@ -1,44 +1,183 @@
 #!/bin/bash
 # preflight.sh — 本地提交前的统一入口：静态检查 + 三组 CI 自测 + bench 快照。
 # 任一失败立即退出，并打印失败步骤名与退出码；全过打印 PREFLIGHT OK 与总耗时。
-# 用法: bash scripts/preflight.sh [--json] [--skip-bench]
+# 用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]
 #   --json        stdout 只输出 JSON；人类日志全部走 stderr
-#   --skip-bench  跳过 [5/5] bench snapshot（CLI 未构建或只需快速检查时）
+#   --skip-bench  跳过 bench_snapshot（CLI 未构建或只需快速检查时）
+#   --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行
+#   --from        从指定步骤跑到尾
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests bench_snapshot)
+
+usage() {
+    printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
+    printf '  --json        stdout 只输出 JSON；人类日志全部走 stderr\n'
+    printf '  --skip-bench  跳过 bench_snapshot（CLI 未构建或只需快速检查时）\n'
+    printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
+    printf '  --from        从指定步骤跑到尾\n'
+    printf '步骤: %s\n' "${STEP_NAMES[*]}"
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot\n'
+}
+
+normalize_step() {
+    case "$1" in
+        ci_static|ci_static.sh)
+            printf '%s\n' ci_static
+            ;;
+        test_changelog_sequence|changelog_sequence|changelog)
+            printf '%s\n' test_changelog_sequence
+            ;;
+        test_version_mirrors|version_mirrors|mirrors)
+            printf '%s\n' test_version_mirrors
+            ;;
+        classifier_unit_tests|classifier)
+            printf '%s\n' classifier_unit_tests
+            ;;
+        bench_snapshot|bench)
+            printf '%s\n' bench_snapshot
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+show_steps() {
+    printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot\n' >&2
+}
+
+unknown_step() {
+    printf 'PREFLIGHT FAIL: unknown step %s\n' "$1" >&2
+    show_steps
+    exit 2
+}
+
+trim() {
+    local value="$1"
+    value="${value#"${value%%[![:space:]]*}"}"
+    value="${value%"${value##*[![:space:]]}"}"
+    printf '%s' "$value"
+}
+
 JSON_MODE=0
 SKIP_BENCH=0
-for arg in "$@"; do
-    case "$arg" in
+ONLY_SPEC=""
+FROM_SPEC=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
         --json)
             JSON_MODE=1
+            shift
             ;;
         --skip-bench)
             SKIP_BENCH=1
+            shift
+            ;;
+        --only)
+            if [ "$#" -lt 2 ]; then
+                printf 'PREFLIGHT FAIL: --only 缺少步骤名\n' >&2
+                usage >&2
+                exit 2
+            fi
+            if [ -n "$ONLY_SPEC" ]; then
+                ONLY_SPEC="$ONLY_SPEC,$2"
+            else
+                ONLY_SPEC="$2"
+            fi
+            shift 2
+            ;;
+        --from)
+            if [ "$#" -lt 2 ]; then
+                printf 'PREFLIGHT FAIL: --from 缺少步骤名\n' >&2
+                usage >&2
+                exit 2
+            fi
+            FROM_SPEC="$2"
+            shift 2
             ;;
         -h|--help)
-            printf '用法: bash scripts/preflight.sh [--json] [--skip-bench]\n'
-            printf '  --json        stdout 只输出 JSON；人类日志全部走 stderr\n'
-            printf '  --skip-bench  跳过 [5/5] bench snapshot（CLI 未构建或只需快速检查时）\n'
+            usage
             exit 0
             ;;
         *)
-            printf '未知参数: %s\n' "$arg" >&2
-            printf '用法: bash scripts/preflight.sh [--json] [--skip-bench]\n' >&2
+            printf '未知参数: %s\n' "$1" >&2
+            usage >&2
             exit 2
             ;;
     esac
 done
 
-TOTAL=5
+if [ -n "$ONLY_SPEC" ] && [ -n "$FROM_SPEC" ]; then
+    printf 'PREFLIGHT FAIL: --only 与 --from 不能同时使用\n' >&2
+    usage >&2
+    exit 2
+fi
+
+SELECTED_STEPS=()
+if [ -n "$ONLY_SPEC" ]; then
+    IFS=',' read -r -a requested <<< "$ONLY_SPEC"
+    for raw in "${requested[@]}"; do
+        raw="$(trim "$raw")"
+        if ! canonical="$(normalize_step "$raw")"; then
+            unknown_step "$raw"
+        fi
+        duplicate=0
+        for existing in "${SELECTED_STEPS[@]}"; do
+            if [ "$existing" = "$canonical" ]; then
+                duplicate=1
+            fi
+        done
+        if [ "$duplicate" -eq 0 ]; then
+            SELECTED_STEPS+=("$canonical")
+        fi
+    done
+    if [ "${#SELECTED_STEPS[@]}" -eq 0 ]; then
+        unknown_step "$ONLY_SPEC"
+    fi
+
+    # 固定按 STEP_NAMES 的定义顺序执行，避免参数顺序影响结果。
+    ordered=()
+    for name in "${STEP_NAMES[@]}"; do
+        for selected in "${SELECTED_STEPS[@]}"; do
+            if [ "$name" = "$selected" ]; then
+                ordered+=("$name")
+            fi
+        done
+    done
+    SELECTED_STEPS=("${ordered[@]}")
+elif [ -n "$FROM_SPEC" ]; then
+    from_raw="$(trim "$FROM_SPEC")"
+    if ! from_name="$(normalize_step "$from_raw")"; then
+        unknown_step "$from_raw"
+    fi
+    from_index=-1
+    for i in "${!STEP_NAMES[@]}"; do
+        if [ "${STEP_NAMES[$i]}" = "$from_name" ]; then
+            from_index="$i"
+        fi
+    done
+    if [ "$from_index" -lt 0 ]; then
+        unknown_step "$from_raw"
+    fi
+    SELECTED_STEPS=("${STEP_NAMES[@]:$from_index}")
+else
+    SELECTED_STEPS=("${STEP_NAMES[@]}")
+fi
+
+TOTAL="${#SELECTED_STEPS[@]}"
 started=$SECONDS
 step=0
 RESULTS_FILE="$(mktemp)"
 FAILED_TAIL_FILE="$(mktemp)"
-trap 'rm -f "$RESULTS_FILE" "$FAILED_TAIL_FILE"' EXIT
+SELECTED_FILE="$(mktemp)"
+trap 'rm -f "$RESULTS_FILE" "$FAILED_TAIL_FILE" "$SELECTED_FILE"' EXIT
+printf '%s\n' "${SELECTED_STEPS[@]}" > "$SELECTED_FILE"
 FAILED_STEP=""
 FAILED_RC=0
 
@@ -58,7 +197,7 @@ record_step() {
 
 write_json() {
     local total="$1"
-    python3 - "$RESULTS_FILE" "$total" "$FAILED_STEP" "$FAILED_TAIL_FILE" <<'PY'
+    python3 - "$RESULTS_FILE" "$total" "$FAILED_STEP" "$FAILED_TAIL_FILE" "$SELECTED_FILE" <<'PY'
 import json
 import sys
 
@@ -74,8 +213,11 @@ with open(sys.argv[1], encoding="utf-8") as handle:
             item["skipped"] = True
         steps.append(item)
 
+with open(sys.argv[5], encoding="utf-8") as handle:
+    selected = [line.rstrip("\n") for line in handle if line.rstrip("\n")]
+
 failed = sys.argv[3]
-data = {"ok": not failed, "steps": steps}
+data = {"ok": not failed, "selected": selected, "steps": steps}
 if failed:
     data["failed_step"] = failed
     try:
@@ -99,6 +241,16 @@ finish() {
         exit "$FAILED_RC"
     fi
     logf '\nPREFLIGHT OK (%ds)\n' "$total"
+}
+
+should_run() {
+    local name="$1" candidate
+    for candidate in "${SELECTED_STEPS[@]}"; do
+        if [ "$candidate" = "$name" ]; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 run_step() {
@@ -135,26 +287,36 @@ run_step() {
         "$step" "$TOTAL" "$name" "$elapsed"
 }
 
-run_step "ci_static.sh" "ci_static" bash scripts/ci_static.sh
-run_step "test_changelog_sequence.sh" "test_changelog_sequence" \
-    bash tests/test_changelog_sequence.sh
-run_step "test_version_mirrors.sh" "test_version_mirrors" \
-    bash tests/test_version_mirrors.sh
-run_step "classifier unit tests" "classifier_unit_tests" \
-    python3 -m unittest discover -s tests -p 'test_*.py' -v
+if should_run ci_static; then
+    run_step "ci_static.sh" "ci_static" bash scripts/ci_static.sh
+fi
+if should_run test_changelog_sequence; then
+    run_step "test_changelog_sequence.sh" "test_changelog_sequence" \
+        bash tests/test_changelog_sequence.sh
+fi
+if should_run test_version_mirrors; then
+    run_step "test_version_mirrors.sh" "test_version_mirrors" \
+        bash tests/test_version_mirrors.sh
+fi
+if should_run classifier_unit_tests; then
+    run_step "classifier unit tests" "classifier_unit_tests" \
+        python3 -m unittest discover -s tests -p 'test_*.py' -v
+fi
 
-if [ "$SKIP_BENCH" -eq 1 ]; then
-    step=$((step + 1))
-    logf '\n=== [%d/%d] bench snapshot ===\n' "$step" "$TOTAL"
-    logf 'SKIP: --skip-bench\n'
-    record_step "bench_snapshot" 1 0 1
-    logf '=== [%d/%d] bench snapshot SKIP (--skip-bench, 0s) ===\n' "$step" "$TOTAL"
-else
-    if [ ! -x "${CLI:-$ROOT/cpp/build/pinyin_ime_cli}" ]; then
-        logf '!! bench snapshot 需要已构建 CLI（%s），先构建或加 --skip-bench\n' \
-            "${CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
+if should_run bench_snapshot; then
+    if [ "$SKIP_BENCH" -eq 1 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] bench snapshot ===\n' "$step" "$TOTAL"
+        logf 'SKIP: --skip-bench\n'
+        record_step "bench_snapshot" 1 0 1
+        logf '=== [%d/%d] bench snapshot SKIP (--skip-bench, 0s) ===\n' "$step" "$TOTAL"
+    else
+        if [ ! -x "${CLI:-$ROOT/cpp/build/pinyin_ime_cli}" ]; then
+            logf '!! bench snapshot 需要已构建 CLI（%s），先构建或加 --skip-bench\n' \
+                "${CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
+        fi
+        run_step "bench snapshot" "bench_snapshot" bash scripts/cli_snapshot_test.sh
     fi
-    run_step "bench snapshot" "bench_snapshot" bash scripts/cli_snapshot_test.sh
 fi
 
 finish
