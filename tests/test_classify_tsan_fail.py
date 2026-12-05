@@ -35,6 +35,25 @@ ThreadSanitizer:DEADLYSIGNAL
 TSan 并发门禁失败 ❌ rc=1
 """
 
+# 0.9.277 负向真实日志摘要：CI run 45961525896，apt 源 403，未进入 TSan。
+NON_SEGV_APT_LOG = """\
+##[group]Run sudo apt-get update
+sudo apt-get install -y --no-install-recommends build-deps
+Err:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease
+  403  Forbidden [IP: 13.107.246.40 443]
+E: Failed to fetch https://packages.microsoft.com/ubuntu/24.04/prod/dists/noble/InRelease  403  Forbidden [IP: 13.107.246.40 443]
+E: The repository 'https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease' is no longer signed.
+##[error]Process completed with exit code 100.
+"""
+
+# 只保留 ~PinyinIMEEngine，删掉 rc=66 与 libIMECore：AND 判据下必须 UNKNOWN。
+ONLY_ENGINE_NO_RC_LOG = """\
+ThreadSanitizer:DEADLYSIGNAL
+==3445==ERROR: ThreadSanitizer: SEGV on unknown address 0x000000000018
+    #7 fcitx::PinyinIMEEngine::~PinyinIMEEngine() fcitx5-addon/pinyinime.cpp:1975
+TSan 并发门禁失败 ❌
+"""
+
 
 class TestClassifyTsanFail(unittest.TestCase):
     def _run_json(self, log_text: str) -> tuple[int, dict, str, Path]:
@@ -73,6 +92,30 @@ class TestClassifyTsanFail(unittest.TestCase):
         self.assertFalse(data["hits"]["rc=66"])
         self.assertTrue(data["hits"]["~PinyinIMEEngine"])
         self.assertTrue(data["hits"]["libIMECore"])
+        self.assertNotIn("doc", data)
+        self.assertEqual(data["log"], str(log_path))
+
+    def test_unknown_for_non_segv_apt_failure(self) -> None:
+        rc, data, stdout, log_path = self._run_json(NON_SEGV_APT_LOG)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(stdout.strip().splitlines()), 1)
+        self.assertEqual(data["verdict"], "UNKNOWN-FAILURE")
+        self.assertEqual(
+            data["hits"],
+            {"rc=66": False, "~PinyinIMEEngine": False, "libIMECore": False},
+        )
+        self.assertNotIn("doc", data)
+        self.assertEqual(data["log"], str(log_path))
+
+    def test_unknown_when_only_engine_hit_and_rc_missing(self) -> None:
+        rc, data, stdout, log_path = self._run_json(ONLY_ENGINE_NO_RC_LOG)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(stdout.strip().splitlines()), 1)
+        self.assertEqual(data["verdict"], "UNKNOWN-FAILURE")
+        self.assertEqual(
+            data["hits"],
+            {"rc=66": False, "~PinyinIMEEngine": True, "libIMECore": False},
+        )
         self.assertNotIn("doc", data)
         self.assertEqual(data["log"], str(log_path))
 
