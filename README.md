@@ -21,6 +21,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **环境差归因：本地 3.232ms vs CI 2.654ms 的 22% 不是稳定常数**：本地 Intel Xeon 6986P-C / 2vCPU / 2.8GHz 固定；CI 记录为 4vCPU AMD EPYC 7763（2 物理核×SMT、共享 VM）。同 trace 宿主迁移 AMD 9Y24→6986P-C 曾使 P50 +15.5%~+29.5%，覆盖 22%；本地固定 CPU1、低负载、两份构建 A/B 只差 0.37%，turbo 不可调，等价 turbo-off **3.220ms**。但 `.307` CI fast-pass **3.352ms** 比本地慢 3.6%，两次 CI 自身差 26.3%，所以 22% 只能算该 runner×该宿主的配对差；对本配对估计硬件 ~20%、环境 ~2%、测量口径 ~0%。详见 **[环境差归因](docs/20261206-0706-环境差归因-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-0706-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-0706-下一步待实现-豆包.md)**。
+
 - **自适应门禁采样，版本升至 `0.9.307`**：默认先采 3 次，全 `<80% thr` 走 `fast-pass`；≥2 次超 thr 走 `early-fail`；否则补到 10 次取中位 `full`。生产本地 3.232ms/2.06% 余量走 full 不省采样；三路径自测（thr 4.1）分别验证 fast-pass/full/early-fail。
 
 - **稳定门禁接入默认，版本升至 `0.9.306`**：`npm run gate:decode` 默认预热 1 + 测量 10 + 中位数，`--fast` 保留单次自查；单次采样用 `--defer-abs`，绝对阈值留到中位数判，relative/diff 仍硬失败。本地稳定 10 次 p95 median **3.109ms** / CV 2.84%，fast 单次 3.230ms，fast-vs-stable **+0.121ms**。历史只落一行汇总。
