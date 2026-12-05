@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.300`（2026-12-06）
+当前源码版本：`0.9.301`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -21,7 +21,9 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
-- **整串重解码 fast path，版本升至 `0.9.300`**：CLI 行模式 `--incremental` 不再逐键累积，改为整串一次 `type_pinyin_whole()`；`--inject-ab` 保留 legacy 逐键基线。20 句 × 10 轮 `mismatch 0/20`、四类差异全 0，fast p50 1.811ms / p95 2.470ms，相对 legacy delta -91.7%；`gate:decode` p50 1.808 / p95 2.502，incremental 绝对阈值按 p95×1.5 收紧到 3.8ms。addon 按键链路未改。
+- **CI 解码基线定阈，版本升至 `0.9.301`**：`gate:decode` 连跑 3 次 CI，fastpath p95 3.781/3.851/3.681ms，max 3.851×1.3=5.006→**5.1ms**（余量 32.4%）；3.8ms 在第二轮直接判红。CI 为 4vCPU AMD EPYC 7763（2 物理核×SMT、共享 VM），本地为 2vCPU Xeon 8457C，单线程慢约 50%；`bench/perf-history.tsv` 追加 3 行 `decode-ci`。
+
+- **整串重解码 fast path，版本升至 `0.9.300`**：CLI 行模式 `--incremental` 不再逐键累积，改为整串一次 `type_pinyin_whole()`；`--inject-ab` 保留 legacy 逐键基线。20 句 × 10 轮 `mismatch 0/20`、四类差异全 0，fast p50 1.811ms / p95 2.470ms，相对 legacy delta -91.7%；`gate:decode` p50 1.808 / p95 2.502，incremental 绝对阈值当时按 p95×1.5 收到 3.8ms；该值已被 .301 的 CI 基线 5.1ms 取代。addon 按键链路未改。
 
 - **增量解码分段定位，版本升至 `0.9.299`**：`--inject-ab 20` 增加 engine/candidates/preedit 三段计时。实测 engine p50 22.737ms / p95 32.380ms，candidates 0.104/0.131ms，preedit 0.007/0.008ms；engine 占约 99.5%。上一键候选不能直接复用，batch 整串重解码 1.917ms 快 12 倍且 20 例差异全 0，后续按整串/前缀缓存方向优化。
 
