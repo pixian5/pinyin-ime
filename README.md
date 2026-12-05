@@ -1,13 +1,15 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.277`（2026-12-05）
+当前源码版本：`0.9.278`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
 
 - **【当前开发进度】TSan 已知 SEGV 处置闭环（0.9.270 → 0.9.276）**：0.9.271 定为 libime/fcitx 退出析构已知偶发，0.9.272 固化处置口径，0.9.273 增加 `scripts/classify_tsan_fail.py` 与 `if: failure()` 诊断 step，0.9.274 增加 `--json` 和 `$GITHUB_STEP_SUMMARY` 展示，0.9.275 增加三组 `unittest` 回归，0.9.276 将 `Run classifier unit tests` 接进 `build-eval`。分类器只判定、固定 exit 0，单测失败硬失败；产品代码未改，CI 红仍是已知状态。分类器已在 CI 真跑 5 例（run `47475196738`），四步全绿一次不代表 SEGV 消失。详见 **[TSan 已知 SEGV 处置闭环](docs/20261205-1045-TSan已知SEGV处置闭环-豆包.md)**。
+
+- **版本镜像机器检查，版本升至 `0.9.278`**：`scripts/ci_static.sh` 末尾新增 `check_version_mirrors`，逐项比对 `VERSION`、README 顶部版本行、CHANGELOG 最新条目、CLI 快照版本字段；不一致打印 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>` 并 exit 1。自测 `tests/test_version_mirrors.sh` 覆盖正常树与三种错位，4/4 通过。
 
 - **【下一步待实现】真修 TSan 退出 SEGV 需单独立项评估**：真正消除要动 libime 退出期信号处理（`~PinyinIME` / `~TrieDictionary` / `ConnectableObject::_unregisterSignal` 的析构与注销顺序），属高风险改动，需单独评估 libime/fcitx 依赖版本、事件循环/`Instance` 生命周期、`ime_`/`shadowIme_` 显式销毁时机，并做 TSan/ASan/UBSan 与真实 addon 启停验证；在此之前 **build-eval 红是已知状态**，仍禁止 retry / `continue-on-error` / 无条件重跑。详见 **[TSan 已知 SEGV 处置闭环](docs/20261205-1045-TSan已知SEGV处置闭环-豆包.md)**。
 

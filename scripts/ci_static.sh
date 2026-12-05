@@ -16,6 +16,48 @@ check() {
     fi
 }
 
+# 版本镜像检查（v0.9.278）：VERSION 是唯一来源，README/CHANGELOG/快照必须同步。
+# 用法：check_version_mirrors [root]
+check_version_mirrors() {
+    local root="${1:-$ROOT}"
+    local v readme_v changelog_v snapshot_v file actual bad=0
+
+    if [ ! -s "$root/VERSION" ]; then
+        printf 'MIRROR_MISMATCH: VERSION 期望=<non-empty> 实际=<missing-or-empty>\n'
+        return 1
+    fi
+    v="$(tr -d '[:space:]' < "$root/VERSION")"
+
+    # README 顶部当前版本行：当前源码版本：`x.y.z`
+    readme_v="$(sed -n 's/^当前源码版本：`\([^`]*\)`.*/\1/p' "$root/README.md" 2>/dev/null | head -n1 || true)"
+    # CHANGELOG 最新条目：## vx.y.z（日期）
+    changelog_v="$(sed -n 's/^## v\([^（( ]*\).*/\1/p' "$root/CHANGELOG.md" 2>/dev/null | head -n1 || true)"
+    # CLI 快照首行：# cli snapshot vx.y.z
+    snapshot_v="$(sed -n 's/^# cli snapshot v\([^[:space:]]*\).*/\1/p' "$root/bench/snapshots/cli_expected.tsv" 2>/dev/null | head -n1 || true)"
+
+    for file in "README.md:$readme_v" "CHANGELOG.md:$changelog_v" "bench/snapshots/cli_expected.tsv:$snapshot_v"; do
+        actual="${file#*:}"
+        file="${file%%:*}"
+        if [ "$actual" != "$v" ]; then
+            printf 'MIRROR_MISMATCH: %s 期望=%s 实际=%s\n' "$file" "$v" "${actual:-<none>}"
+            bad=1
+        fi
+    done
+    if [ "$bad" -ne 0 ]; then
+        return 1
+    fi
+    printf 'MIRROR OK %s\n' "$v"
+}
+
+# 自测入口：只跑镜像检查，避免 tests/test_version_mirrors.sh 触发全量静态检查。
+if [ "${CI_STATIC_VERSION_MIRRORS_ONLY:-0}" = "1" ]; then
+    if check_version_mirrors "$ROOT"; then
+        exit 0
+    else
+        exit 1
+    fi
+fi
+
 echo "=== shell 语法 ==="
 for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
          scripts/build_release.sh scripts/build_packages.sh scripts/ci_static.sh \
@@ -151,6 +193,11 @@ if git rev-parse --git-dir >/dev/null 2>&1; then
     check "git diff --check" git diff --check
 else
     echo "  [SKIP] 当前目录不是 git 仓库，跳过 git diff --check"
+fi
+
+echo "=== 版本镜像 ==="
+if ! check_version_mirrors "$ROOT"; then
+    fail=1
 fi
 
 if [ "$fail" != 0 ]; then
