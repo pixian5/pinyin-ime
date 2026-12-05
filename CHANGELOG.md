@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.299（2026-12-06）
+
+- `--inject-ab` 的 incremental 路径增加三段计时：engine（逐键 `ctx.type`）、candidates（取候选 + 缩写/v11 加权）、preedit（preedit 压缩 + 光标）。
+- 20 句真实拼音 × 10 轮：engine p50 22.737ms / p95 32.380ms，candidates 0.104/0.131ms，preedit 0.007/0.008ms；engine 占约 99.5%。
+- 新增 `DECODE SPLIT | engine ... | candidates ... | preedit ... | top ...` 与 `DECODE SPLIT-P95` 输出。
+- 判断：上一键候选不能直接复用（preedit 变化会改候选覆盖与排序）；batch 整串重解码 1.917ms，比逐键 22.844ms 快 12 倍且 20 例差异全 0，后续按整串/前缀缓存优化。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.299`。
+
 ## v0.9.298（2026-12-05）
 
 - `gate:decode` 增加绝对阈值：batch p50 ≤3ms、p95 ≤5ms、incremental p50 ≤30ms；保留原相对断言 delta ≤ -85%、mismatch/四类差异全 0。
