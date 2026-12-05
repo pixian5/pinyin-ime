@@ -173,3 +173,7 @@ topkdbg.log
 
 # 发布候选产物（release-candidate.sh 本地生成，不入库）
 /release/
+
+# CI preflight 失败现场（workflow 生成，不入库）
+preflight-failure.json
+preflight-failure.log

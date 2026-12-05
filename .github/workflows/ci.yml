@@ -62,6 +62,10 @@ jobs:
           rc=$?
           cat "$log_file"
           cat "$json_file"
+          if [ "$rc" -ne 0 ]; then
+            cp "$json_file" preflight-failure.json
+            cp "$log_file" preflight-failure.log
+          fi
           node .github/scripts/preflight-summary.js "$json_file" >>"$GITHUB_STEP_SUMMARY"
           summary_rc=$?
           cat "$GITHUB_STEP_SUMMARY"
@@ -70,6 +74,17 @@ jobs:
             exit "$rc"
           fi
           exit "$summary_rc"
+
+      - name: Upload preflight failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preflight-failure
+          path: |
+            preflight-failure.json
+            preflight-failure.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Default baseline selector test
         run: python3 bench/test_select_baseline.py
