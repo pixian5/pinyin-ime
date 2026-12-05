@@ -51,6 +51,9 @@ jobs:
       - name: Static checks
         run: bash scripts/ci_static.sh
 
+      - name: Run classifier unit tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
       - name: Build and unit tests
         run: bash scripts/ci_build.sh pre-benchmark
 

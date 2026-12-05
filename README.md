@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.275`（2026-12-05）
+当前源码版本：`0.9.276`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **分类器单测接入 `build-eval`，版本升至 `0.9.276`**：workflow 在 `Static checks` 之后、`Build and unit tests` 之前新增 `Run classifier unit tests`，执行 `python3 -m unittest discover -s tests -p 'test_*.py' -v`；失败直接让 job 失败，未加 `continue-on-error`/`|| true`，未引入 pytest 或额外依赖。本地同命令 3/3 通过；`scripts/ci_static.sh` 保持原样（SHA256 `f1828c2e...`），仍不跑 `tests/`。详见 **[TSan 分类测试接入 CI](docs/20261205-1035-TSan分类测试接入CI-豆包.md)**。
 
 - **TSan 分类器回归测试，版本升至 `0.9.275`**：新增 `tests/test_classify_tsan_fail.py`，用 `unittest` + `subprocess` 黑盒调 `scripts/classify_tsan_fail.py --json`，覆盖真实 0.9.270 日志（KNOWN、三项全 true、有 doc）、`rc=1` 且三处文本都在（UNKNOWN、`rc=66` false、无 doc）、空/无关日志（UNKNOWN、三项全 false、无 doc）；每例断言 exit 0 与单行 JSON，日志写入独立临时目录。本地 `python3 -m unittest discover -s tests -v` 3/3 通过。`ci_static.sh` 不跑 `tests/` 目录，本轮未改它或 workflow。详见 **[TSan 分类器回归测试](docs/20261205-1026-TSan分类回归测试-豆包.md)**。
 
