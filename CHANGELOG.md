@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.288（2026-12-05）
+
+- `.github/workflows/ci.yml` 的 `Preflight checks` 改为 `bash scripts/preflight.sh --json --skip-bench`，JSON 落 `$RUNNER_TEMP/preflight.json`，人类日志另存并回显。
+- 新增 `.github/scripts/preflight-summary.js`：node 解析 JSON 后向 `$GITHUB_STEP_SUMMARY` 写「步骤 / 结果 / 秒数 + Total」表格；失败时也写 summary，并保留 preflight 原退出码。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.288`。
+
 ## v0.9.287（2026-12-05）
 
 - `scripts/preflight.sh` 新增 `--json`：stdout 只输出单行 JSON（`ok`、`steps`、`total_seconds`），人类日志与子步骤输出改走 stderr；步骤名固定为 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`。
