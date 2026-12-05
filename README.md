@@ -7,6 +7,10 @@
 
 ## 【当前开发进度】【下一步待实现】
 
+- **【当前开发进度】TSan 已知 SEGV 处置闭环（0.9.270 → 0.9.276）**：0.9.271 定为 libime/fcitx 退出析构已知偶发，0.9.272 固化处置口径，0.9.273 增加 `scripts/classify_tsan_fail.py` 与 `if: failure()` 诊断 step，0.9.274 增加 `--json` 和 `$GITHUB_STEP_SUMMARY` 展示，0.9.275 增加三组 `unittest` 回归，0.9.276 将 `Run classifier unit tests` 接进 `build-eval`。分类器只判定、固定 exit 0，单测失败硬失败；产品代码未改，CI 红仍是已知状态。详见 **[TSan 已知 SEGV 处置闭环](docs/20261205-1045-TSan已知SEGV处置闭环-豆包.md)**。
+
+- **【下一步待实现】真修 TSan 退出 SEGV 需单独立项评估**：真正消除要动 libime 退出期信号处理（`~PinyinIME` / `~TrieDictionary` / `ConnectableObject::_unregisterSignal` 的析构与注销顺序），属高风险改动，需单独评估 libime/fcitx 依赖版本、事件循环/`Instance` 生命周期、`ime_`/`shadowIme_` 显式销毁时机，并做 TSan/ASan/UBSan 与真实 addon 启停验证；在此之前 **build-eval 红是已知状态**，仍禁止 retry / `continue-on-error` / 无条件重跑。详见 **[TSan 已知 SEGV 处置闭环](docs/20261205-1045-TSan已知SEGV处置闭环-豆包.md)**。
+
 - **分类器单测接入 `build-eval`，版本升至 `0.9.276`**：workflow 在 `Static checks` 之后、`Build and unit tests` 之前新增 `Run classifier unit tests`，执行 `python3 -m unittest discover -s tests -p 'test_*.py' -v`；失败直接让 job 失败，未加 `continue-on-error`/`|| true`，未引入 pytest 或额外依赖。本地同命令 3/3 通过；`scripts/ci_static.sh` 保持原样（SHA256 `f1828c2e...`），仍不跑 `tests/`。详见 **[TSan 分类测试接入 CI](docs/20261205-1035-TSan分类测试接入CI-豆包.md)**。
 
 - **TSan 分类器回归测试，版本升至 `0.9.275`**：新增 `tests/test_classify_tsan_fail.py`，用 `unittest` + `subprocess` 黑盒调 `scripts/classify_tsan_fail.py --json`，覆盖真实 0.9.270 日志（KNOWN、三项全 true、有 doc）、`rc=1` 且三处文本都在（UNKNOWN、`rc=66` false、无 doc）、空/无关日志（UNKNOWN、三项全 false、无 doc）；每例断言 exit 0 与单行 JSON，日志写入独立临时目录。本地 `python3 -m unittest discover -s tests -v` 3/3 通过。`ci_static.sh` 不跑 `tests/` 目录，本轮未改它或 workflow。详见 **[TSan 分类器回归测试](docs/20261205-1026-TSan分类回归测试-豆包.md)**。
