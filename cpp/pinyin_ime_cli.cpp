@@ -186,7 +186,8 @@ bool perf_history_ensure_header(const std::string &path) {
 }
 
 bool perf_history_append(const std::string &path, const char *mode,
-                         double p50, double p95, double p99, double mean) {
+                         int n, double p50, double p95, double p99,
+                         double mean) {
     if (!perf_history_ensure_header(path)) return false;
     std::ofstream out(path, std::ios::app);
     if (!out) return false;
@@ -2788,7 +2789,7 @@ int main(int argc, char **argv) {
                   << "PERF(CORE): p50 " << p50 << "ms | p95 " << p95
                   << "ms | p99 " << p99 << "ms | mean " << mean
                   << "ms | n=" << benchLoopN << "\n";
-        if (!perf_history_append(historyPath, "core",
+        if (!perf_history_append(historyPath, "core", benchLoopN,
                                  p50, p95, p99, mean)) {
             std::cerr << "PERF(CORE) FAIL: 无法追加历史 " << historyPath << "\n";
             return 2;
