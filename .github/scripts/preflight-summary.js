@@ -61,4 +61,16 @@ console.log(`| **Total** | **${totalResult}** | **${totalSeconds}** |`);
 if (!data.ok && data.failed_step) {
   console.log("");
   console.log(`失败步骤：\`${data.failed_step}\``);
+  const tail = Array.isArray(data.failed_step_tail)
+    ? data.failed_step_tail.map((line) => String(line)).slice(-20)
+    : [];
+  if (tail.length > 0) {
+    console.log("");
+    console.log("失败步骤输出（末尾 20 行）：");
+    console.log("````text");
+    for (const line of tail) {
+      console.log(line);
+    }
+    console.log("````");
+  }
 }

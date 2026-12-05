@@ -37,7 +37,8 @@ TOTAL=5
 started=$SECONDS
 step=0
 RESULTS_FILE="$(mktemp)"
-trap 'rm -f "$RESULTS_FILE"' EXIT
+FAILED_TAIL_FILE="$(mktemp)"
+trap 'rm -f "$RESULTS_FILE" "$FAILED_TAIL_FILE"' EXIT
 FAILED_STEP=""
 FAILED_RC=0
 
@@ -57,7 +58,7 @@ record_step() {
 
 write_json() {
     local total="$1"
-    python3 - "$RESULTS_FILE" "$total" "$FAILED_STEP" <<'PY'
+    python3 - "$RESULTS_FILE" "$total" "$FAILED_STEP" "$FAILED_TAIL_FILE" <<'PY'
 import json
 import sys
 
@@ -77,6 +78,13 @@ failed = sys.argv[3]
 data = {"ok": not failed, "steps": steps}
 if failed:
     data["failed_step"] = failed
+    try:
+        with open(sys.argv[4], encoding="utf-8") as handle:
+            tail = [line.rstrip("\n") for line in handle]
+    except FileNotFoundError:
+        tail = []
+    if tail:
+        data["failed_step_tail"] = tail[-20:]
 data["total_seconds"] = int(sys.argv[2])
 print(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 PY
@@ -95,19 +103,25 @@ finish() {
 
 run_step() {
     local name="$1" json_name="$2"; shift 2
-    local step_started=$SECONDS rc=0 elapsed
+    local step_started=$SECONDS rc=0 elapsed step_log=""
 
     step=$((step + 1))
     logf '\n=== [%d/%d] %s ===\n' "$step" "$TOTAL" "$name"
     if [ "$JSON_MODE" -eq 1 ]; then
-        # JSON 模式：子步骤的 stdout 也并入 stderr，保证 stdout 只有最终 JSON。
-        "$@" 1>&2 2>&1 || rc=$?
+        # JSON 模式：先落盘再回放，失败时取末尾 20 行塞进 JSON。
+        step_log="$(mktemp)"
+        "$@" >"$step_log" 2>&1 || rc=$?
+        cat "$step_log" >&2
     else
         "$@" || rc=$?
     fi
     elapsed=$((SECONDS - step_started))
 
     if [ "$rc" -ne 0 ]; then
+        if [ -n "$step_log" ]; then
+            tail -n 20 "$step_log" > "$FAILED_TAIL_FILE"
+            rm -f "$step_log"
+        fi
         record_step "$json_name" 0 "$elapsed" 0
         FAILED_STEP="$json_name"
         FAILED_RC="$rc"
@@ -115,6 +129,7 @@ run_step() {
             "$name" "$rc" "$elapsed" >&2
         finish
     fi
+    [ -z "$step_log" ] || rm -f "$step_log"
     record_step "$json_name" 1 "$elapsed" 0
     logf '=== [%d/%d] %s OK (%ds) ===\n' \
         "$step" "$TOTAL" "$name" "$elapsed"

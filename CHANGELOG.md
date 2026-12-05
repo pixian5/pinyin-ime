@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.290（2026-12-05）
+
+- `scripts/preflight.sh` 失败时在 `--json` 结果中增加 `failed_step_tail`（失败步骤输出末尾 20 行），成功结果不变。
+- `.github/workflows/ci.yml` 的 `Preflight checks` 失败时落 `preflight-failure.json` / `preflight-failure.log`；Summary 在 `失败步骤` 后追加尾部 20 行代码块。
+- 新增 `Upload preflight failure`：`if: failure()` 上传 artifact `preflight-failure`（JSON + 日志），`retention-days: 7`，不改变原失败状态。
+- 夹具验证：本地 `CLI=/tmp/fake_cli` 让 42 例全部差异，preflight 保持 exit 1；CI 失败 run `47509440973` 把快照期望改成 `错误值`，Summary 输出 `bench_snapshot ❌ FAIL` 与 3 行尾部，artifact `preflight-failure`（3085B，JSON+日志）到期 `2026-12-12`。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.290`。
+
 ## v0.9.289（2026-12-05）
 
 - `build-eval` 的 `Preflight checks` 去掉 `--skip-bench`，完整跑 `ci_static`、CHANGELOG 连续性、版本镜像、分类器单测和 42 例 bench 快照。
