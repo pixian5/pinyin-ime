@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.285（2026-12-05）
+
+- `.github/workflows/ci.yml` 的 `build-eval` 把 `Static checks`、`Run changelog sequence tests`、`Run version mirror tests`、`Run classifier unit tests` 合并为单个 `Preflight checks`，执行 `bash scripts/preflight.sh`；分类器单测随 preflight 执行，`Build and unit tests`、默认基线自测、benchmark 与失败归因保持不变。
+- CI 日志按 `=== [n/4] ... ===` 分段，末行输出 `PREFLIGHT OK (<n>s)`；README 检查说明改为先跑 preflight。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.285`。
+
 ## v0.9.284（2026-12-05）
 
 - 新增 `scripts/preflight.sh`：顺序执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh`、分类器单测；任一步失败立即退出并打印 `PREFLIGHT FAIL: <步骤名>` 与退出码，全过输出 `PREFLIGHT OK` 与总耗时。
