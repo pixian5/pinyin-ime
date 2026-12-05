@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.287（2026-12-05）
+
+- `scripts/preflight.sh` 新增 `--json`：stdout 只输出单行 JSON（`ok`、`steps`、`total_seconds`），人类日志与子步骤输出改走 stderr；步骤名固定为 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`。
+- 失败时 `ok:false` 并带 `failed_step`，退出码保留原步骤退出码；`--skip-bench` 时 `bench_snapshot` 带 `"skipped":true`。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.287`。
+
 ## v0.9.286（2026-12-05）
 
 - `scripts/preflight.sh` 新增 `[5/5] bench snapshot`：调用 `scripts/cli_snapshot_test.sh`，把 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出；支持 `--skip-bench` 打印 SKIP。
