@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.303（2026-12-06）
+
+- `gate:decode` fastpath 绝对阈值从固定 5.1ms 改为 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3=3.2526），CI 在 workflow 显式设 **5.1ms**。
+- `DECODE GATE2` / `DECODE FASTPATH` 打印实际 `thr`；非法环境变量直接失败；batch 3.0/5.0 与双慢自检不变。
+- 本地验证：真实 CLI `p95 3.087 / thr 3.3ms` pass；模拟 `p95 3.500` 默认 `abs fail` rc=1，加 `5.1` 覆盖后 pass rc=0。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.303`。
+
 ## v0.9.302（2026-12-06）
 
 - 定位 `.301` CI attempt 1 的 TSan allocator CHECK：`sanitizer_allocator_primary64.h:744`，free array 2GB 上限；触发于 `~PinyinIMEEngine()` 隐式析构的 libime `operator delete`，无 DEADLYSIGNAL/SEGV/data race。

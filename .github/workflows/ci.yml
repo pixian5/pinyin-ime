@@ -52,6 +52,9 @@ jobs:
         run: bash scripts/ci_build.sh pre-benchmark
 
       - name: Decode gate
+        env:
+          # CI 4 vCPU EPYC 共享 runner 的 p95 基线，显式覆盖本地默认 3.3ms。
+          PINYIN_IME_DECODE_ABS_INC_MS: "5.1"
         run: npm run --silent gate:decode
 
       # 先构建 CLI，preflight 的第 5 步才能跑完整 42 例 bench 快照。
