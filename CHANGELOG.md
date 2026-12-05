@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.276（2026-12-05）
+
+- `.github/workflows/ci.yml` 的 `build-eval` 在 `Static checks` 后新增 `Run classifier unit tests`，执行 `python3 -m unittest discover -s tests -p 'test_*.py' -v`；失败直接让 job 失败，未加 `continue-on-error`/`|| true`。
+- 只用标准库 `unittest`，不安装 pytest 或额外依赖；`scripts/ci_static.sh` 未改，仍不跑 `tests/`。
+- 本地同命令 3/3 通过。版本 `0.9.276`。
+
 ## v0.9.275（2026-12-05）
 
 - 新增 `tests/test_classify_tsan_fail.py`：`unittest` + `subprocess` 黑盒调用 `scripts/classify_tsan_fail.py --json`，覆盖真实 0.9.270 日志、`rc=1` 且三处文本都在、空/无关日志三组断言；均校验 exit 0、单行 JSON 与字段。
