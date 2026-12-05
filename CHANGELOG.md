@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.304（2026-12-06）
+
+- `gate:decode` 新增阈值余量带：`margin=(thr-p95)/thr`；≥10% `ok`、3%–10% `warn`、<3% `near`、`p95>thr` `fail`。warn/near 仍 pass，但打印“建议重测基线”和重测命令。
+- `bench/perf-history.tsv` 扩为 10 列：新增 `env/thr_ms/margin_pct`；gate 每次运行（pass/fail）追加 `mode=decode-gate` 行，env 为 `local`/`ci`。旧 7 列自动补 `env=- / 0.000 / 0.000`；`bench-perf.js` 与 C++ 写入同步 10 列。
+- 本地验证：`thr 3.3 / p95 3.171 / margin 3.9% / state warn / history y`；CI 口径 `thr 5.1 / p95 3.187 / margin 37.5% / state ok`。
+- `VERSION`、README、CHANGELOG、CLI 快照同步到 `0.9.304`。
+
 ## v0.9.303（2026-12-06）
 
 - `gate:decode` fastpath 绝对阈值从固定 5.1ms 改为 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3=3.2526），CI 在 workflow 显式设 **5.1ms**。

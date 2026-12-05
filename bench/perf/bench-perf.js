@@ -95,7 +95,7 @@ function timestamp() {
 }
 
 function appendHistory(version, stats) {
-  const header = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\n";
+  const header = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\n";
   const row = [
     timestamp(),
     version,
@@ -104,20 +104,24 @@ function appendHistory(version, stats) {
     fmt(stats.p95),
     fmt(stats.p99),
     fmt(stats.mean),
+    "-",
+    "0.000",
+    "0.000",
   ].join("\t");
   if (!fs.existsSync(HISTORY_FILE) || fs.statSync(HISTORY_FILE).size === 0) {
     fs.mkdirSync(path.dirname(HISTORY_FILE), { recursive: true });
     fs.writeFileSync(HISTORY_FILE, header, "utf8");
   } else {
-    // v0.9.293：旧 6 列表没有 mode，原行按 ipc 迁移，避免新行错列。
+    // v0.9.304：旧 6 列补 mode=ipc，旧 7 列补 env/thr/margin，避免新行错列。
     const lines = fs.readFileSync(HISTORY_FILE, "utf8").split(/\r?\n/);
-    if (lines.length && !lines[0].includes("mode")) {
+    if (lines.length && !lines[0].includes("margin_pct")) {
       const migrated = [header.trimEnd()];
       for (const line of lines.slice(1)) {
         if (!line) continue;
         const cols = line.split("\t");
         if (cols.length === 6) cols.splice(2, 0, "ipc");
-        if (cols.length === 7) migrated.push(cols.join("\t"));
+        if (cols.length === 7) cols.push("-", "0.000", "0.000");
+        if (cols.length === 10) migrated.push(cols.join("\t"));
       }
       fs.writeFileSync(HISTORY_FILE, migrated.join("\n") + "\n", "utf8");
     }

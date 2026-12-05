@@ -324,8 +324,8 @@ cd /path/to/pinyin-ime
 | `core` | 纯引擎候选生成 | `ctx.type()` + `ctx.candidates()` |
 | `ipc` | 常驻 CLI 行模式 | 含 stdin/stdout 管道与行模式后处理 |
 
-`bench/perf-history.tsv` 从 v0.9.293 起为 7 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms`；
-旧 6 列行由脚本自动迁移为 `ipc`。
+`bench/perf-history.tsv` 从 v0.9.304 起为 10 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms/env/thr_ms/margin_pct`；
+旧 6 列行自动补 `mode=ipc`，旧 7 列行自动补 `env=- / thr=0.000 / margin=0.000`。gate 行 `mode=decode-gate`，`env=local|ci`。
 
 
 ### 分段热点（v0.9.294）
@@ -372,7 +372,7 @@ npm run --silent gate:decode
 
 ### 绝对阈值（v0.9.298）
 
-v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**；v0.9.303 拆成环境变量 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `DECODE GATE2 | p50 ... | p95 ... | abs ... | dblslow ... | thr ...`。
+v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**；v0.9.303 拆成环境变量 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**；v0.9.304 加余量带：`margin=(thr-p95)/thr`，≥10% ok、3%–10% warn、<3% near、p95>thr fail，warn/near 提示重测基线。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `GATE MARGIN | thr ... | p95 ... | margin ...% | state ... | history y`。
 
 
 ### 增量解码分段（v0.9.299）

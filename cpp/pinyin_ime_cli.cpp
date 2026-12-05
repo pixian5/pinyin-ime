@@ -139,22 +139,24 @@ std::string perf_now() {
     return std::string(ts) + z;
 }
 
-// 历史表 v0.9.293 起为 7 列：timestamp/version/mode/p50/p95/p99/mean。
-// 旧 6 列表（无 mode）在这里一次性迁移为 ipc，避免旧 checkout 追加错列。
+// 历史表 v0.9.304 起为 10 列：
+// timestamp/version/mode/p50/p95/p99/mean/env/thr/margin。
+// 旧 6 列补 mode=ipc，旧 7 列补 env=- / thr=0 / margin=0，避免旧 checkout 追加错列。
 bool perf_history_ensure_header(const std::string &path) {
     std::error_code ec;
     if (!std::filesystem::exists(path, ec) ||
         std::filesystem::file_size(path, ec) == 0) {
         std::ofstream out(path);
         if (!out) return false;
-        out << "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\n";
+        out << "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms"
+               "\tenv\tthr_ms\tmargin_pct\n";
         return true;
     }
     std::ifstream in(path);
     if (!in) return false;
     std::string header;
     std::getline(in, header);
-    if (header.find("mode") != std::string::npos) return true;
+    if (header.find("margin_pct") != std::string::npos) return true;
 
     std::vector<std::string> rows;
     std::string line;
@@ -164,11 +166,13 @@ bool perf_history_ensure_header(const std::string &path) {
         std::stringstream ss(line);
         std::string col;
         while (std::getline(ss, col, '\t')) cols.push_back(col);
-        if (cols.size() == 6) {
-            cols.insert(cols.begin() + 2, "ipc");
-        } else {
-            continue;  // 不认识的行不迁移，避免把坏数据写回去
+        if (cols.size() == 6) cols.insert(cols.begin() + 2, "ipc");
+        if (cols.size() == 7) {
+            cols.push_back("-");
+            cols.push_back("0.000");
+            cols.push_back("0.000");
         }
+        if (cols.size() != 10) continue;  // 不认识的行不迁移，避免把坏数据写回去
         std::string migrated;
         for (size_t i = 0; i < cols.size(); ++i) {
             if (i) migrated += '\t';
@@ -180,7 +184,8 @@ bool perf_history_ensure_header(const std::string &path) {
 
     std::ofstream out(path);
     if (!out) return false;
-    out << "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\n";
+    out << "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms"
+           "\tenv\tthr_ms\tmargin_pct\n";
     for (const auto &row : rows) out << row << '\n';
     return true;
 }
@@ -192,7 +197,8 @@ bool perf_history_append(const std::string &path, const char *mode,
     if (!out) return false;
     out << std::fixed << std::setprecision(3)
         << perf_now() << '\t' << PINYINIME_VERSION << '\t' << mode << '\t'
-        << p50 << '\t' << p95 << '\t' << p99 << '\t' << mean << '\n';
+        << p50 << '\t' << p95 << '\t' << p99 << '\t' << mean
+        << '\t' << "-" << '\t' << "0.000" << '\t' << "0.000" << '\n';
     return static_cast<bool>(out);
 }
 
