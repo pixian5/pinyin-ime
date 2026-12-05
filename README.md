@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.290`（2026-12-05）
+当前源码版本：`0.9.291`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -15,9 +15,13 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 本地提交前与 CI 都跑该入口；CI 日志按 `=== [n/5] ... ===` 分段，末行 `PREFLIGHT OK` 表示五项全过。
 
-`bash scripts/preflight.sh --json` 时 stdout 只输出单行 JSON：`{"ok":true,"steps":[...],"total_seconds":N}`；步骤名为 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`。失败时 `ok:false` 并带 `failed_step` 与 `failed_step_tail`（失败步骤输出末尾 20 行），退出码保留原步骤退出码；人类日志和子步骤输出全部走 stderr。`--json --skip-bench` 的 `bench_snapshot` 步骤带 `"skipped":true`；CI 使用完整 5 步，不加 `--skip-bench`。
+`bash scripts/preflight.sh --json` 时 stdout 只输出单行 JSON：`{"ok":true,"selected":[...],"steps":[...],"total_seconds":N}`；步骤名为 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`。失败时 `ok:false` 并带 `failed_step` 与 `failed_step_tail`（失败步骤输出末尾 20 行），退出码保留原步骤退出码；人类日志和子步骤输出全部走 stderr。`--json --skip-bench` 的 `bench_snapshot` 步骤带 `"skipped":true`；CI 使用完整 5 步，不加 `--skip-bench`。
+
+`--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **preflight 支持单步选择，版本升至 `0.9.291`**：新增 `--only <step>[,<step>...]` 与 `--from <step>`，按固定顺序执行；JSON 增加 `selected` 数组；非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。实测 `--only bench_snapshot`（selected 1）、`--from version_mirrors`（selected 3）、非法步骤 exit 2。
 
 - **CI preflight 失败留现场，版本升至 `0.9.290`**：`scripts/preflight.sh` 失败 JSON 增加 `failed_step_tail`（末尾 20 行）；workflow 失败时落 `preflight-failure.json` / `preflight-failure.log`，Summary 用代码块贴尾部，并上传 artifact `preflight-failure`（7 天）。本地用 `CLI=/tmp/fake_cli` 造 42 例差异，Summary 正确输出 `bench_snapshot ❌ FAIL` 与尾部；CI 失败 run `47509440973` 验证 artifact `preflight-failure` 保留 7 天（到期 2026-12-12）。
 

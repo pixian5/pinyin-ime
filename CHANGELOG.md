@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.291（2026-12-05）
+
+- `scripts/preflight.sh` 新增 `--only <step>[,<step>...]` 与 `--from <step>`：仅跑指定步骤或从指定步骤跑到尾，按固定顺序执行；两者互斥。
+- 步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，并支持 `version_mirrors`、`bench` 等别名；非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
+- `--json` 输出新增 `selected` 数组；默认全量、`--only`、`--from` 均携带实际选中的规范化步骤名。
+- 实测：`--only bench_snapshot` selected 1、`--from version_mirrors` selected 3（version_mirrors/classifier/bench）、`--only nope` exit 2。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.291`。
+
 ## v0.9.290（2026-12-05）
 
 - `scripts/preflight.sh` 失败时在 `--json` 结果中增加 `failed_step_tail`（失败步骤输出末尾 20 行），成功结果不变。
