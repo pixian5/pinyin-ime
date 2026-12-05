@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.306（2026-12-06）
+
+- `npm run gate:decode` 默认走稳定模式（预热 1 + 测量 10 + 中位数）；`npm run gate:decode -- --fast` 保留单次自查。CI 命令未变，自动走稳定模式。
+- 单次采样用 `bench/perf/gate-decode.js --defer-abs`，绝对阈值只在中位数判定；relative/diff/双慢仍在每次采样硬失败，任一采样退出码非 0 整轮失败。
+- 稳定模式 10 次采样设置 `PINYIN_IME_GATE_HISTORY=0`，只写 1 行中位数汇总；`--fast` 仍写 1 行。
+- 本地实测：stable `p95-range 3.070–3.377 / median 3.109 / cv 2.84% / gate ok`；fast `p95 3.230 / margin 2.1% / near`；fast-vs-stable **+0.121ms**。
+- `VERSION`、README、CHANGELOG、CLI 快照同步到 `0.9.306`。
+
 ## v0.9.305（2026-12-06）
 
 - 同二进制绑核连跑 10 次：p95 range **3.004–3.090ms**，median 3.033，mean 3.034，sd 0.023，**CV 0.76%**；不绑核 5 次 range 3.018–3.100、CV 1.06%。

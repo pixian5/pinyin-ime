@@ -364,10 +364,11 @@ PERF(SPLIT2-PCT): fetch ...% | convert ...% | sort ...% | dedup ...% | cursor ..
 ### decode 门禁（v0.9.297）
 
 ```sh
-npm run --silent gate:decode
+npm run --silent gate:decode            # 默认稳定：预热 1 + 10 次 + 中位数
+npm run --silent gate:decode -- --fast  # 单次自查
 ```
 
-缩减版 `--inject-ab 10`，10 句 × 10 轮 = 100 次 A/B；断言 `delta <= -85%` 且 mismatch/top1/list/preedit/cursor 全 0。CI 在单测之后执行，本地约 3–4 秒。
+缩减版 `--inject-ab 10`，10 句 × 10 轮 = 100 次 A/B；断言 `delta <= -85%` 且 mismatch/top1/list/preedit/cursor 全 0。默认稳定模式本地约 55s；`--fast` 约 3–4s。CI 在单测之后执行，命令不变、自动走稳定模式。
 
 
 ### 绝对阈值（v0.9.298）
