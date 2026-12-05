@@ -7,10 +7,15 @@
   3) 日志包含 libIMECore
 
 本脚本只打印结论，不改变 CI job 成败；KNOWN 与 UNKNOWN 都返回 0。
+
+用法：
+  python3 scripts/classify_tsan_fail.py <log-file>
+  python3 scripts/classify_tsan_fail.py --json <log-file>
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -19,10 +24,16 @@ DOC_PATH = "docs/20261205-0705-TSan退出SEGV处置口径-豆包.md"
 
 
 def main() -> int:
-    if len(sys.argv) != 2:
-        print("用法: python3 scripts/classify_tsan_fail.py <log-file>", file=sys.stderr)
+    args = [arg for arg in sys.argv[1:] if arg != "--json"]
+    json_output = "--json" in sys.argv[1:]
 
-    log_path = sys.argv[1] if len(sys.argv) == 2 else ""
+    if len(args) != 1:
+        print(
+            "用法: python3 scripts/classify_tsan_fail.py [--json] <log-file>",
+            file=sys.stderr,
+        )
+
+    log_path = args[0] if len(args) == 1 else ""
     text = ""
     if log_path:
         try:
@@ -38,7 +49,19 @@ def main() -> int:
         "libIMECore": "libIMECore" in text,
     }
 
-    if all(hits.values()):
+    known = all(hits.values())
+    verdict = "KNOWN-TSAN-SEGV" if known else "UNKNOWN-FAILURE"
+
+    if json_output:
+        result = {
+            "verdict": verdict,
+            "hits": hits,
+            "log": log_path,
+        }
+        if known:
+            result["doc"] = DOC_PATH
+        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+    elif known:
         print("VERDICT: KNOWN-TSAN-SEGV")
         print(f"DOC: {DOC_PATH}")
     else:

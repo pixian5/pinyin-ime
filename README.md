@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.273`（2026-12-05）
+当前源码版本：`0.9.274`（2026-12-05）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## 【当前开发进度】【下一步待实现】
+
+- **TSan 分类支持 `--json` 与 run Summary，版本升至 `0.9.274`**：`scripts/classify_tsan_fail.py --json <log>` 输出单行 JSON（`verdict`、`hits`、`log`，KNOWN 时多 `doc`），两种结论都 exit 0；默认文本输出保持不变。workflow 诊断 step 用 Markdown 包裹脚本输出并 `tee -a "$GITHUB_STEP_SUMMARY"`，在 run 页面直接看到判定；仍 `if: failure()`、固定 exit 0，不改 job 成败、不加 retry/`continue-on-error`。详见 **[TSan 分类 JSON 与 Summary](docs/20261205-1016-TSan分类JSON与Summary-豆包.md)**。
 
 - **CI 增加 TSan 失败只读分类，版本升至 `0.9.273`**：新增 `scripts/classify_tsan_fail.py`，日志同时命中 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 才打印 `VERDICT: KNOWN-TSAN-SEGV` 并指向处置口径文档，否则打印 `VERDICT: UNKNOWN-FAILURE` 及三项命中情况；两种结论都 exit 0。workflow 在 `build-eval` 的 benchmark step 用 `tee` 落日志，并在其后加 `if: failure()` 的诊断 step，只打印判定，不改 job 成败、不加 retry/`continue-on-error`。真实 0.9.270 日志判 KNOWN，`rc=1` 假日志判 UNKNOWN。详见 **[TSan 失败分类脚本](docs/20261205-0756-TSan失败分类脚本-豆包.md)**。
 
