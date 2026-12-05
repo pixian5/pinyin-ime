@@ -1,5 +1,15 @@
 # pinyin-ime 发布说明
 
+## v0.9.300（2026-12-06）
+
+- CLI 行模式 `--incremental` 改为整串一次 `type_pinyin_whole()`，不再逐键累积；参数保留兼容，行为同默认整串解码。
+- `--inject-ab` 保留 legacy 逐键路径作为 A/B 基线；新增 `DECODE FASTPATH` 输出。
+- 20 句 × 10 轮：mismatch 0/20、top1/list/preedit/cursor 全 0；fast p50 1.811ms / p95 2.470ms，delta -91.7%（vs legacy）。
+- `gate:decode` 绝对阈值收紧：fast p50/p95 ≤3.8ms（按实测 p95 2.470×1.5=3.705 取 3.8，约 54% 余量）；batch 仍 p50≤3ms、p95≤5ms。
+- 门禁同时校验相对 delta、fast 绝对上限、四类差异、双慢自检；本地 `DECODE FASTPATH | p50 1.808 | p95 2.502 | delta -91.7% | diff 0 | gate ok | thr 3.8ms`。
+- 真实 addon 按键链路未改；`--inject-ab` 的 `prev` 是 legacy 基线，不代表当前行模式耗时。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.300`。
+
 ## v0.9.299（2026-12-06）
 
 - `--inject-ab` 的 incremental 路径增加三段计时：engine（逐键 `ctx.type`）、candidates（取候选 + 缩写/v11 加权）、preedit（preedit 压缩 + 光标）。

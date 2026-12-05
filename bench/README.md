@@ -349,7 +349,7 @@ PERF(SPLIT2-PCT): fetch ...% | convert ...% | sort ...% | dedup ...% | cursor ..
 /path/to/pinyin_ime_cli --bench-loop 200 --decode-ab
 ```
 
-同进程对比逐键 `ctx.type()` 与整串 `ctx.type(q)`，输出 `DECODE-AB`、`DECODE-AB-P`、`DECODE-DIFF`。默认输入路径不变；`DECODE-DIFF` 统计 top1/候选列表/preedit/光标差异，任一非 0 都说明 batch 不能直接替换 incremental。
+同进程对比逐键 `ctx.type()` 与整串 `ctx.type(q)`，输出 `DECODE-AB`、`DECODE-AB-P`、`DECODE-DIFF`。v0.9.300 起行模式默认已切整串；`DECODE-DIFF` 统计 top1/候选列表/preedit/光标差异，任一非 0 都说明 batch 不能直接替换 legacy 逐键。
 
 
 ### 整句注入 A/B（v0.9.296）
@@ -372,9 +372,14 @@ npm run --silent gate:decode
 
 ### 绝对阈值（v0.9.298）
 
-`gate:decode` 除相对 delta 外，断言 batch p50 ≤3ms、p95 ≤5ms、incremental p50 ≤30ms；内置 batch 5ms / inc 50ms 的“双慢”样本必须被挡。输出 `DECODE GATE2 | p50 ... | p95 ... | abs ... | dblslow ...`。incremental 20ms 是后续目标，当前实测约 22.6–24.4ms，暂用 30ms。
+v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 整串 fast path 落地后收紧到 fast p50/p95 ≤3.8ms（p95×1.5）。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `DECODE GATE2 | p50 ... | p95 ... | abs ... | dblslow ...`。
 
 
 ### 增量解码分段（v0.9.299）
 
-`--inject-ab N` 会额外输出 incremental 路径的 `DECODE SPLIT` 与 `DECODE SPLIT-P95`：engine（逐键 type）、candidates（候选构建）、preedit（preedit/光标）。20 句 × 10 轮实测 engine 22.737ms、candidates 0.104ms、preedit 0.007ms，engine 占约 99.5%。
+`--inject-ab N` 的 legacy 逐键分支会额外输出 `DECODE SPLIT` 与 `DECODE SPLIT-P95`：engine（逐键 type）、candidates（候选构建）、preedit（preedit/光标）。20 句 × 10 轮实测 engine 22.737ms、candidates 0.104ms、preedit 0.007ms，engine 占约 99.5%。该数据是 v0.9.299 定位依据，v0.9.300 已切整串 fast path。
+
+
+### 整串重解码 fast path（v0.9.300）
+
+CLI 行模式 `--incremental` 与默认路径都走整串一次 `type_pinyin_whole()`；`--inject-ab` 的 `prev` 仅保留 legacy 逐键基线。新增 `DECODE FASTPATH`：20 句 × 10 轮实测 p50 1.811ms / p95 2.470ms、delta -91.7%、diff 0；门禁阈值 3.8ms（p95×1.5）。

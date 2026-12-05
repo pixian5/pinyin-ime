@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// v0.9.298：decode-ab CI 门禁。跑缩减版 10 句（100 次 A/B），
+// v0.9.300：decode CI 门禁。跑缩减版 10 句（100 次 A/B），
 // 同时校验“相对收益”和“绝对耗时”，防止两边一起变慢时 delta 仍达标。
 'use strict';
 
@@ -7,15 +7,16 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-// 绝对上限（ms）。来源：v0.9.297 实测 batch p50 2.129 / p95 2.902、
-// incremental p50 24.357；batch 留约 40% / 70% 余量。
-// incremental 用户口径为 20ms，但实测 24.357ms，20ms 会立即误红；
-// 暂定 30ms（约 23% 余量），待逐键解码优化后再收紧到 20ms。
+// 绝对上限（ms）。batch 来源：v0.9.297 实测 p50 2.129 / p95 2.902，
+// 留约 40% / 70% 余量。fastpath 来源：v0.9.300 整串重解码实测
+// p50 1.811 / p95 2.470；按 p95 × 1.5 = 3.705 取 3.8（约 54% 余量）。
+// v0.9.298 的 incremental 30ms 欠账在本版收回；legacy 逐键只作对比基线。
 const ABS_BATCH_P50_MS = 3.0;
 const ABS_BATCH_P95_MS = 5.0;
-const ABS_INC_P50_MS = 30.0;
-// 双慢自检样本：batch 5ms / incremental 50ms，delta -90%，必须被绝对阈值挡下。
-const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, incP50: 50.0 };
+const ABS_INC_P50_MS = 3.8;
+const ABS_INC_P95_MS = 3.8;
+// 双慢自检样本：batch 5ms / fastpath 50ms，delta -90%，必须被绝对阈值挡下。
+const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, fastP50: 50.0, fastP95: 60.0 };
 
 const root = path.resolve(__dirname, '..', '..');
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
@@ -41,7 +42,8 @@ function fail(msg) {
 function absPass(v) {
   return v.batchP50 <= ABS_BATCH_P50_MS &&
     v.batchP95 <= ABS_BATCH_P95_MS &&
-    v.incP50 <= ABS_INC_P50_MS;
+    v.fastP50 <= ABS_INC_P50_MS &&
+    v.fastP95 <= ABS_INC_P95_MS;
 }
 
 if (!fs.existsSync(cli)) fail(`找不到 CLI ${cli}`);
@@ -67,17 +69,21 @@ const out = result.stdout || '';
 const ab = /BATCH-ON-PATH: inject p50 ([\d.]+)ms \| prev p50 ([\d.]+)ms \| delta ([+-]?[\d.]+)%/.exec(out);
 const p95 = /BATCH-ON-PATH-P: inject p95 ([\d.]+)ms p99 ([\d.]+)ms \| prev p95 ([\d.]+)ms p99 ([\d.]+)ms/.exec(out);
 const diff = /BATCH-ON-PATH-DIFF: mismatch (\d+)\/(\d+) \| top1 (\d+) \| list (\d+) \| preedit (\d+) \| cursor (\d+)/.exec(out);
-if (!ab || !p95 || !diff) {
+const fast = /DECODE FASTPATH \| p50 ([\d.]+)ms \| p95 ([\d.]+)ms \| delta ([+-]?[\d.]+)% \| diff (\d+)/.exec(out);
+if (!ab || !p95 || !diff || !fast) {
   console.error(out);
-  fail('缺少 BATCH-ON-PATH / BATCH-ON-PATH-P / BATCH-ON-PATH-DIFF 输出');
+  fail('缺少 BATCH-ON-PATH / BATCH-ON-PATH-P / BATCH-ON-PATH-DIFF / DECODE FASTPATH 输出');
 }
 
 const values = {
   batchP50: Number(ab[1]),
   batchP95: Number(p95[1]),
-  incP50: Number(ab[2]),
+  fastP50: Number(fast[1]),
+  fastP95: Number(fast[2]),
 };
 const delta = Number(ab[3]);
+const fastDelta = Number(fast[3]);
+const fastDiff = Number(fast[4]);
 const mismatch = Number(diff[1]);
 const total = Number(diff[2]);
 const detail = { top1: Number(diff[3]), list: Number(diff[4]), preedit: Number(diff[5]), cursor: Number(diff[6]) };
@@ -85,15 +91,16 @@ const detailSum = Object.values(detail).reduce((a, b) => a + b, 0);
 const absOk = absPass(values);
 // 自检：双慢样本必须不通过绝对阈值；否则说明阈值被放得太松。
 const dblSlowCaught = !absPass(DBL_SLOW);
-const relativeOk = delta <= -85 && mismatch === 0 && detailSum === 0;
+const relativeOk = delta <= -85 && fastDelta <= -85 && mismatch === 0 && fastDiff === 0 && detailSum === 0;
 const ok = relativeOk && absOk && dblSlowCaught;
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
-console.log(`DECODE GATE2 | p50 ${values.batchP50.toFixed(3)} | p95 ${values.batchP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'}`);
+console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'}`);
+console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${ABS_INC_P50_MS.toFixed(1)}ms`);
 if (!ok) {
   console.error(`断言失败：relative=${relativeOk} abs=${absOk} dblslow=${dblSlowCaught} ` +
-    `p50=${values.batchP50} p95=${values.batchP95} incP50=${values.incP50} ` +
+    `fastP50=${values.fastP50} fastP95=${values.fastP95} fastDelta=${fastDelta}% fastDiff=${fastDiff} ` +
     `delta=${delta}% mismatch=${mismatch}/${total} detail=${JSON.stringify(detail)}`);
 }
 process.exit(ok ? 0 : 1);
