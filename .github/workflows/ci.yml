@@ -88,6 +88,11 @@ jobs:
           print("VERDICT: " + data["verdict"])
           for name, hit in data["hits"].items():
               print("HIT " + name + ": " + ("yes" if hit else "no"))
+          if data["verdict"] == "UNKNOWN":
+              print("RC: " + str(data.get("rc")))
+              print("TAIL:")
+              for line in data.get("tail", []):
+                  print(line)
           if "doc" in data:
               print("DOC: " + data["doc"])
               '; then

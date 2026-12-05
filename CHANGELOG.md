@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.282（2026-12-05）
+
+- `scripts/classify_tsan_fail.py` 新增未知码兜底：解析 `rc=<n>`，当 rc 非 0 且 `rc=66`、`~PinyinIMEEngine`、`libIMECore` 三项全不命中时输出 `VERDICT: UNKNOWN`，并带 `RC` 与日志尾部 20 行；`--json` 增加 `rc`、`tail` 字段。
+- CI 的 `Classify build-eval failure` 在 `UNKNOWN` 时把 `RC`/`TAIL` 一并写入 `$GITHUB_STEP_SUMMARY`；新增离线夹具 `tests/fixtures/tsan_unknown_rc7.log`，分类器单测 6/6 通过。
+- `VERSION`、README 顶部、CHANGELOG、CLI 快照同步到 `0.9.282`。
+
 ## v0.9.280（2026-12-05）
 
 - `build-eval` 的 `Benchmark and baseline gate` 把 `build-eval.log` 作为 tee 落盘目标；失败时新增 `Classify build-eval failure`（`if: failure()`），用分类器输出 `VERDICT`、三项 `HIT` 与可选 `DOC` 到 `$GITHUB_STEP_SUMMARY`。
