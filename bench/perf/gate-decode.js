@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// v0.9.301：decode CI 门禁。跑缩减版 10 句（100 次 A/B），
+// v0.9.303：decode 分环境门禁。跑缩减版 10 句（100 次 A/B），
 // 同时校验“相对收益”和“绝对耗时”，防止两边一起变慢时 delta 仍达标。
+// 绝对阈值按环境配置：本地默认 3.3ms（本地 p95 2.502 × 1.3 ≈ 3.3），
+// CI 由 PINYIN_IME_DECODE_ABS_INC_MS=5.1 覆盖（CI 3 次 p95 max 3.851 × 1.3）。
 'use strict';
 
 const { spawnSync } = require('child_process');
@@ -9,15 +11,13 @@ const path = require('path');
 
 // 绝对上限（ms）。batch 来源：v0.9.297 实测 p50 2.129 / p95 2.902，
 // 留约 40% / 70% 余量。
-// fastpath 阈值建在 CI 实测上：v0.9.301 连跑 3 次 CI gate（10 句 × 10 轮），
-// p95 = 3.781 / 3.851 / 3.681ms，max 3.851 × 1.3 = 5.006 -> 5.1ms（余量 32.4%）。
 // CI 比本地慢约 50% 的原因：CI 是 4 vCPU AMD EPYC 7763（2 物理核 × SMT，
 // 共享 ubuntu-24.04 VM，单线程约 2.45GHz），本地是 2 vCPU Xeon 8457C
 // （2 物理核、单线程更高频）；gate 又跑在完整构建之后，邻居/热负载更高。
+// 因此不能用 CI 的松阈值量本地；CI 必须显式覆盖。
 const ABS_BATCH_P50_MS = 3.0;
 const ABS_BATCH_P95_MS = 5.0;
-const ABS_INC_P50_MS = 5.1;
-const ABS_INC_P95_MS = 5.1;
+const DEFAULT_ABS_INC_MS = 3.3;
 // 双慢自检样本：batch 5ms / fastpath 50ms，delta -90%，必须被绝对阈值挡下。
 const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, fastP50: 50.0, fastP95: 60.0 };
 
@@ -42,11 +42,21 @@ function fail(msg) {
   process.exit(1);
 }
 
+function readAbsIncMs() {
+  const raw = process.env.PINYIN_IME_DECODE_ABS_INC_MS;
+  if (raw === undefined || raw === '') return DEFAULT_ABS_INC_MS;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) fail(`PINYIN_IME_DECODE_ABS_INC_MS 非法: ${raw}`);
+  return n;
+}
+
+const absIncMs = readAbsIncMs();
+
 function absPass(v) {
   return v.batchP50 <= ABS_BATCH_P50_MS &&
     v.batchP95 <= ABS_BATCH_P95_MS &&
-    v.fastP50 <= ABS_INC_P50_MS &&
-    v.fastP95 <= ABS_INC_P95_MS;
+    v.fastP50 <= absIncMs &&
+    v.fastP95 <= absIncMs;
 }
 
 if (!fs.existsSync(cli)) fail(`找不到 CLI ${cli}`);
@@ -99,11 +109,11 @@ const ok = relativeOk && absOk && dblSlowCaught;
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
-console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'}`);
-console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${ABS_INC_P50_MS.toFixed(1)}ms`);
+console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'} | thr ${absIncMs.toFixed(1)}ms`);
+console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${absIncMs.toFixed(1)}ms`);
 if (!ok) {
   console.error(`断言失败：relative=${relativeOk} abs=${absOk} dblslow=${dblSlowCaught} ` +
     `fastP50=${values.fastP50} fastP95=${values.fastP95} fastDelta=${fastDelta}% fastDiff=${fastDiff} ` +
-    `delta=${delta}% mismatch=${mismatch}/${total} detail=${JSON.stringify(detail)}`);
+    `delta=${delta}% mismatch=${mismatch}/${total} detail=${JSON.stringify(detail)} thr=${absIncMs}`);
 }
 process.exit(ok ? 0 : 1);
