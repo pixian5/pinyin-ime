@@ -1,5 +1,10 @@
 # pinyin-ime 发布说明
 
+## v0.9.277（2026-12-05）
+
+- `tests/test_classify_tsan_fail.py` 新增两组回归：非 SEGV 的真实 apt 403 日志仍判 `UNKNOWN-FAILURE`、三项 hits 全 false；只有 `~PinyinIMEEngine`、缺 `rc=66` 时仍不认已知，锁定 AND 判定。
+- 同步 README 顶部版本、CHANGELOG 与 CLI 快照期望到 `0.9.277`，避免 `Static checks` 版本一致性检查拦截；本地 5/5 通过。
+
 ## v0.9.276（2026-12-05）
 
 - `.github/workflows/ci.yml` 的 `build-eval` 在 `Static checks` 后新增 `Run classifier unit tests`，执行 `python3 -m unittest discover -s tests -p 'test_*.py' -v`；失败直接让 job 失败，未加 `continue-on-error`/`|| true`。
