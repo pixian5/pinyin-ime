@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CORPUS GAP（0.9.316）**：统计仓库可用语料（`bench/` 排除 `bench/results/`、`test/`、`tests/`、`docs/`、根目录 `*.md`）共 **668,200 字**，取词频最高 50 个 2–4 字词逐个查 `sc.dict`：**top50-cover 100% / missing 0 / added 0**；同批 30 条复跑 **hit 27 / regress 0**。结论：高频整词无缺口，`平替` 缺失但未进 top50，不补；`bench/results/` 是重复评测报告，不计入语料。详见 **[CORPUS GAP](docs/20261206-1432-CORPUS-GAP-豆包.md)**。
 - **MISS TRIAGE（0.9.316）**：剩余 5 条定性为词典缺词 2、切分歧义 1、短语未成词/加频回归 2；只给 `链接`/`平替` 加词条及完整输入映射，不改算法/切分。同批 30 条 hit **21→27**，新增 2 条命中，原 21 条命中 **0 回归**；剩余 3 条不硬改。详见 **[MISS TRIAGE](docs/20261206-1300-MISS-TRIAGE-豆包.md)**。
 - **候选词排序抽检（0.9.315）**：30 条高频短语（日常/办公/网络各 10）基线命中 **21/30**，9 条明显不对；只补 `data/preset_learning.txt` 高频条目（不改算法）后 **fixed 4 / hit-after 25/30**；`链接`/`平替` 属词典缺词、`绝了` 属切分歧义、`先收藏` 加频会回归“明天再聊”故未修。详见 **[候选词排序抽检](docs/20261206-1245-候选词排序抽检-豆包.md)**。
 - **CI 历史同步 runbook（0.9.314）**：`npm run history:sync` 自动取当前分支最近一次 run 的 `perf-history-<run>.tsv`，下载后调 `merge-history.sh`，输出 `rows +N / dup M`；无 artifact/已合并均 exit 0，`--dry-run` 不改本地历史。实跑 run `47606150057`：`rows +1 / dup 0`，再跑 `rows +0 / dup 1`。详见 **[CI 历史同步 runbook](docs/20261206-1225-CI历史同步runbook-豆包.md)**。
