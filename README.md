@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.320`（2026-12-06）
+当前源码版本：`0.9.321`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CHROOT FIX（0.9.321）**：`npm run preflight` 第 5 步因宿主 GLIBC 2.35 无法执行 chroot/2.38 构建的 `cpp/build/pinyin_ime_cli` 而失败；`preflight.sh` 改为先探测宿主 CLI，不可执行且 chroot 真实产物存在时在 chroot 内跑 42 例快照（`CLI=/tmp/build/pinyin_ime_cli`、`cd /src`），不用 bind mount。补 `preflight` npm 入口；实跑 **5/5 PASS**、bench 42/42、`PREFLIGHT OK`。本仓 preflight 固定 5 步，无 9/9 口径。详见 **[CHROOT FIX](docs/20261206-2305-CHROOT-FIX-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2305-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2305-下一步待实现-豆包.md)**。
 - **HOST PRINT（0.9.320）**：门禁逐次 TSV 表头后写入 `HOST`（`<cpu model>|<nproc>|<MemTotal>`）与 `LOAD`（启动时 load1）；`perf-history.tsv` 从 13 列扩到 15 列（新增 `host`/`load1`，旧行补 `-`）。实跑 `bench/perf-runs/20261206T145809Z.tsv`：10 次、宿主 `Intel Xeon 8457C|2|4129432 kB`、load1 `0.32`，p95 中位 **3.593ms**、CV **2.73%**、thr 4.0、gate ok、本地余量 **10.2%**；未改阈值/引擎。详见 **[HOST PRINT](docs/20261206-2257-HOST-PRINT-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2257-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2257-下一步待实现-豆包.md)**。
 - **LOG KEEP（0.9.319）**：`scripts/gate-stable.sh` 新增 `GATE_SAMPLES`（默认 10，CI 行为不变）与 `bench/perf-runs/<UTC>.tsv` 逐次 p95 落盘（`run_idx`/`p95_ms`/`ts` + `SUMMARY` min/median/max/mean/CV），只保留最近 50 个；临时目录仍清。默认 10 次实跑 `bench/perf-runs/20261206T142707Z.tsv`：p95 中位 **3.260ms**、gate ok。详见 **[LOG KEEP](docs/20261206-2229-LOG-KEEP-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2229-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2229-下一步待实现-豆包.md)**。
 - **FIX ONE（0.9.318）**：#19 `youjianyijingfasong` → `邮件已经发送`，`full_pinyin_preset_map` 加短语级数据项，原 rank **5 → 1**；30 条旧词 **28/30**（原 27 条命中全保留，#24/#28 仍 miss）；稳定门禁 10 次 p95 中位 **3.939ms**（thr 4.0，gate ok，local margin 1.5%，单次范围 3.664–4.489）。未改候选生成/nbest/rerankPool/CharLM/gate。详见 **[FIX ONE](docs/20261206-2150-FIX-ONE-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2150-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2150-下一步待实现-豆包.md)**。

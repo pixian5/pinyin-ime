@@ -311,11 +311,26 @@ if should_run bench_snapshot; then
         record_step "bench_snapshot" 1 0 1
         logf '=== [%d/%d] bench snapshot SKIP (--skip-bench, 0s) ===\n' "$step" "$TOTAL"
     else
-        if [ ! -x "${CLI:-$ROOT/cpp/build/pinyin_ime_cli}" ]; then
-            logf '!! bench snapshot 需要已构建 CLI（%s），先构建或加 --skip-bench\n' \
-                "${CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
+        # v0.9.321：宿主 2.35 无法执行 chroot(2.38) 构建的 CLI；优先用可执行产物，
+        # 否则在 chroot 内跑快照，直接使用真实构建产物和 /src 下的 cases。
+        BENCH_CLI="${PINYIN_IME_BENCH_CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
+        BENCH_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+        BENCH_CHROOT_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src}"
+        BENCH_CHROOT_CLI="${PINYIN_IME_BENCH_CHROOT_CLI:-/tmp/build/pinyin_ime_cli}"
+        BENCH_CMD=()
+        if [ -x "$BENCH_CLI" ] && "$BENCH_CLI" --version >/dev/null 2>&1; then
+            BENCH_CMD=(env CLI="$BENCH_CLI" bash scripts/cli_snapshot_test.sh)
+        elif [ -x "$BENCH_CHROOT$BENCH_CHROOT_CLI" ]; then
+            logf 'INFO: 宿主 CLI 不可执行，改用 chroot 真实产物 %s:%s\n' \
+                "$BENCH_CHROOT" "$BENCH_CHROOT_CLI"
+            BENCH_CMD=(sudo -n chroot "$BENCH_CHROOT" /bin/bash -lc \
+                "cd $BENCH_CHROOT_REPO && exec env CLI=$BENCH_CHROOT_CLI bash scripts/cli_snapshot_test.sh")
+        else
+            logf '!! bench snapshot 需要可执行的 CLI（%s），先构建或加 --skip-bench\n' \
+                "$BENCH_CLI"
+            BENCH_CMD=(env CLI="$BENCH_CLI" bash scripts/cli_snapshot_test.sh)
         fi
-        run_step "bench snapshot" "bench_snapshot" bash scripts/cli_snapshot_test.sh
+        run_step "bench snapshot" "bench_snapshot" "${BENCH_CMD[@]}"
     fi
 fi
 

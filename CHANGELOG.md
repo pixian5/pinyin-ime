@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.321（2026-12-06）
+
+- 修 `scripts/preflight.sh` 第 5 步 bench snapshot：宿主 GLIBC 2.35 不能执行 chroot/2.38 构建的 `cpp/build/pinyin_ime_cli`，现先探测宿主 CLI，失败且 chroot 真实产物存在时在 chroot 内执行快照（`CLI=/tmp/build/pinyin_ime_cli`、`cd /src`），避免 chroot 挂载。
+- `package.json` 增加 `npm run preflight` 入口，等价 `bash scripts/preflight.sh`。
+- 不改引擎/阈值；版本同步到 `0.9.321`。
+
 ## v0.9.320（2026-12-06）
 
 - `scripts/gate-stable.sh`：逐次 p95 TSV 在表头后写 `HOST`/`LOAD` 元数据行；`HOST` 为 `<cpu model>|<nproc>|<MemTotal>`，`LOAD` 为门禁启动时 load1，便于跨宿主复现时核对机器身份。

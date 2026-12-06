@@ -1,6 +1,6 @@
 {
   "name": "pinyin-ime",
-  "version": "0.9.320",
+  "version": "0.9.321",
   "private": true,
   "description": "pinyin-ime 开发辅助脚本（不参与打包）",
   "scripts": {
@@ -8,7 +8,8 @@
     "gate:decode": "bash scripts/gate-decode.sh",
     "gate:decode:fast": "node bench/perf/gate-decode.js",
     "gate:stable": "bash scripts/gate-stable.sh",
-    "history:sync": "bash scripts/history-sync.sh"
+    "history:sync": "bash scripts/history-sync.sh",
+    "preflight": "bash scripts/preflight.sh"
   },
   "engines": {
     "node": ">=18"
