@@ -1,0 +1,141 @@
+#!/bin/bash
+# 把 CI artifact（perf-history-<run>.tsv）合并进本地 bench/perf-history.tsv。
+# - 支持 .tsv / .zip / 解压后的目录；
+# - 只追加表头 + 本次宿主行的 artifact，去重、保持原有行顺序；
+# - 新行必须是 13 列（旧 10 列历史行保留不动）；
+# - 合并后打印该宿主样本数，便于确认 bootstrap 状态。
+#
+# 用法：
+#   scripts/merge-history.sh perf-history-<run>.tsv
+#   scripts/merge-history.sh perf-history-<run>.tsv.zip
+#   scripts/merge-history.sh /path/to/downloaded-artifact-dir
+#   scripts/merge-history.sh <artifact> --history bench/perf-history.tsv
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+SRC="${1:-}"
+shift || true
+HISTORY="bench/perf-history.tsv"
+if [ "${1:-}" = "--history" ] && [ -n "${2:-}" ]; then
+  HISTORY="$2"
+fi
+if [ -z "$SRC" ]; then
+  echo "usage: $0 <artifact.tsv|artifact.zip|dir> [--history bench/perf-history.tsv]" >&2
+  exit 2
+fi
+if [ ! -e "$SRC" ]; then
+  echo "MERGE HISTORY FAIL: not found: $SRC" >&2
+  exit 2
+fi
+if [ ! -f "$HISTORY" ]; then
+  echo "MERGE HISTORY FAIL: history not found: $HISTORY" >&2
+  exit 2
+fi
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+SOURCE_FILE=""
+if [ -d "$SRC" ]; then
+  SOURCE_FILE="$(find "$SRC" -type f -name '*.tsv' | head -n 1)"
+elif [ "${SRC##*.}" = "zip" ]; then
+  unzip -q "$SRC" -d "$TMP"
+  SOURCE_FILE="$(find "$TMP" -type f -name '*.tsv' | head -n 1)"
+else
+  SOURCE_FILE="$SRC"
+fi
+if [ -z "$SOURCE_FILE" ] || [ ! -f "$SOURCE_FILE" ]; then
+  echo "MERGE HISTORY FAIL: no .tsv in artifact: $SRC" >&2
+  exit 2
+fi
+
+python3 - "$SOURCE_FILE" "$HISTORY" <<'PY'
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+src_path, history_path = Path(sys.argv[1]), Path(sys.argv[2])
+HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name"
+HEADER_FIELDS = HEADER.split("\t")
+
+
+def fail(msg: str) -> "None":
+    print(f"MERGE HISTORY FAIL: {msg}", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines:
+        fail(f"{label} is empty")
+    header = lines[0].lstrip("\ufeff")
+    if header != HEADER:
+        fail(f"{label} header mismatch: expected 13 columns")
+    rows = []
+    for lineno, raw in enumerate(lines[1:], start=2):
+        line = raw.rstrip("\r")
+        if not line:
+            continue
+        if line.startswith("#"):
+            continue
+        rows.append((lineno, line))
+    return header, rows
+
+
+def validate_new(lineno: int, line: str) -> None:
+    fields = line.split("\t")
+    if len(fields) != 13:
+        fail(f"artifact line {lineno}: expected 13 columns, got {len(fields)}")
+    if not fields[0] or not fields[1] or not fields[2] or not fields[7]:
+        fail(f"artifact line {lineno}: empty timestamp/version/mode/env")
+    try:
+        float(fields[3]); float(fields[4]); float(fields[5]); float(fields[6])
+        float(fields[8]); float(fields[9])
+        int(fields[11])
+    except ValueError:
+        fail(f"artifact line {lineno}: numeric column is not numeric")
+    if not fields[10] or not fields[12]:
+        fail(f"artifact line {lineno}: empty cpu_model/host_name")
+
+
+_, local_rows = read_tsv(history_path, "history")
+local_lines = [line for _, line in local_rows]
+existing = set(local_lines)
+_, artifact_rows = read_tsv(src_path, "artifact")
+
+added: list[str] = []
+for lineno, line in artifact_rows:
+    validate_new(lineno, line)
+    if line in existing or line in added:
+        continue
+    added.append(line)
+    existing.add(line)
+
+out_lines = [HEADER]
+out_lines.extend(local_lines)
+out_lines.extend(added)
+fd, tmp_name = tempfile.mkstemp(prefix=history_path.name + ".", dir=str(history_path.parent))
+with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    fh.write("\n".join(out_lines) + "\n")
+os.replace(tmp_name, history_path)
+
+# 以最后一条新增行为准统计同宿主样本数；没有新增则看本地最后一条 13 列行。
+probe = added[-1] if added else next((line for line in reversed(local_lines)
+                                      if len(line.split("\t")) == 13), "")
+host_samples = 0
+host = ""
+if probe:
+    f = probe.split("\t")
+    host = f"{f[10]} / {f[11]}c / {f[12]}"
+    for line in out_lines[1:]:
+        g = line.split("\t")
+        if len(g) == 13 and g[10] == f[10] and g[11] == f[11] and g[12] == f[12]:
+            host_samples += 1
+
+bootstrap = "y" if host_samples < 3 else "n"
+print(f"MERGE HISTORY | source {src_path} | added {len(added)} | total {len(out_lines)-1} "
+      f"| host {host} | host-samples {host_samples} | bootstrap {bootstrap}")
+PY

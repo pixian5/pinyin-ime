@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.313（2026-12-06）
+
+- CI 历史改为只读降级：`build-eval` 在 gate 后导出 `perf-history-<run>.tsv`（表头 + 本次宿主行）为 artifact，并把同一行写入 job summary；不再尝试 cache/仓库写回。
+- 新增 `scripts/merge-history.sh`：合并 artifact 到本地 `bench/perf-history.tsv`，支持 zip/目录、13 列校验、去重保序，并打印同宿主样本数与 bootstrap 状态。
+- 移除无运行时变量的 `gate-history.py` cache 尝试；PAT 加 `workflow` scope 后可再升级为自动写回（用户可选）。
+- 版本同步到 `0.9.313`。
+
 ## v0.9.312（2026-12-06）
 
 - 诊断 CI 是否把 `ACTIONS_CACHE_URL` / `ACTIONS_RUNTIME_TOKEN` 暴露给 shell step；`GATE HISTORY` 先打印 `run/url/token/v2` 是否 set，不输出凭据。

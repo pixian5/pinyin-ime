@@ -39,23 +39,10 @@ else
 fi
 
 TMP="$(mktemp -d)"
-HISTORY_FILE="$ROOT/bench/perf-history.tsv"
-HISTORY_CACHE_KEY=""
-echo "GATE HISTORY | env run=${GITHUB_RUN_ID:+set} url=${ACTIONS_CACHE_URL:+set} token=${ACTIONS_RUNTIME_TOKEN:+set} v2=${ACTIONS_CACHE_SERVICE_V2:-unset}" >&2
-if [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${ACTIONS_CACHE_URL:-}" ]; then
-  python3 scripts/gate-history.py restore --file "$HISTORY_FILE" || true
-  HISTORY_CACHE_KEY="perf-history-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-1}"
-fi
-cleanup() {
-  if [ -n "$HISTORY_CACHE_KEY" ]; then
-    python3 scripts/gate-history.py save --file "$HISTORY_FILE" --key "$HISTORY_CACHE_KEY" || true
-  fi
-  rm -rf "$TMP"
-}
-trap cleanup EXIT
+trap 'rm -rf "$TMP"' EXIT
 
 THRESH_LINE="$(python3 scripts/gate-threshold.py \
-  --env "$ENV_LABEL" --history "$HISTORY_FILE" \
+  --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
   --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
   --factor "$REL_FACTOR" --cap "$ABS_CAP" --mode "$GATE_MODE_ENV")"
 IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 <<< "$THRESH_LINE"

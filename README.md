@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.312`（2026-12-06）
+当前源码版本：`0.9.313`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -21,7 +21,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
-- **HISTORY PERSIST 阻断（`work n`，0.9.312）**：`scripts/gate-history.py` 已实现 cache v1 restore/save，但真实 CI run `47604985795` 的 shell step 日志为 `GATE HISTORY | env run=set url= token= v2=unset`——runner 只把 `ACTIONS_CACHE_URL`/`ACTIONS_RUNTIME_TOKEN` 注入 JavaScript action，`run:` 脚本拿不到；同时 PAT 只有 `repo` scope，临时分支改 `ci.yml` 被 `without workflow scope` 拒绝，`permissions: contents: read` 也禁止 CI 回写。两次 run：9V74 `host-samples 0`，7763 `host-samples 3`（来自仓库既有历史，不是 cache）。详见 **[CI 历史持久化阻断](docs/20261206-1152-CI历史持久化阻断-豆包.md)**。
+- **CI 历史只读降级（`work y`，0.9.313）**：CI 不再尝试 cache/仓库写回；`build-eval` 在 Decode gate 后导出 `perf-history-<run>.tsv`（表头 + 本次宿主行）为 artifact，并把同一行写入 job summary。本地 `scripts/merge-history.sh` 把 artifact 合并进 `bench/perf-history.tsv`，去重、保序、校验 13 列；9V74 行实测 `host-samples 1` / `bootstrap y`，重复合并 `added 0`。PAT 加 `workflow` scope 后可升级为自动写回（用户可选）。详见 **[CI 历史降级 artifact](docs/20261206-1215-CI历史降级artifact-豆包.md)**。
+- **HISTORY PERSIST 阻断（`work n`，0.9.312）**：cache 尝试（`gate-history.py`，已在 0.9.313 移除）曾实现 restore/save，但真实 CI run `47604985795` 的 shell step 日志为 `GATE HISTORY | env run=set url= token= v2=unset`——runner 只把 `ACTIONS_CACHE_URL`/`ACTIONS_RUNTIME_TOKEN` 注入 JavaScript action，`run:` 脚本拿不到；同时 PAT 只有 `repo` scope，临时分支改 `ci.yml` 被 `without workflow scope` 拒绝，`permissions: contents: read` 也禁止 CI 回写。两次 run：9V74 `host-samples 0`，7763 `host-samples 3`（来自仓库既有历史，不是 cache）。详见 **[CI 历史持久化阻断](docs/20261206-1152-CI历史持久化阻断-豆包.md)**。
 
 - **CI 首跑复核通过，版本保持 `0.9.310`**：真实 CI run `47603317066` 整体 success，`build-eval` `145936257717` success；TSan 夹具 **20/20**、`TSan 并发门禁通过 ✅`、`GATE DIAG` 已出现在 CI 日志（`abs n | local n | ci n | cap n | host-samples 0 | gate ok`）。宿主 `Intel Xeon 6975P-C / 4 cores`，p95 `2.720ms`、阈值 `3.6`、CI 余量 `24.4%`、`history y`。限制：`ci.yml` 未上传 `bench/perf-history.tsv`，追加行随 runner 销毁，跨 run 仍 `samples 0 bootstrap`。详见 **[CI 首跑复核](docs/20261206-1136-CI首跑复核-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-1136-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-1136-下一步待实现-豆包.md)**。
 

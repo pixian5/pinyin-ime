@@ -58,6 +58,32 @@ jobs:
           PINYIN_IME_DECODE_ABS_INC_MS: "5.1"
         run: npm run --silent gate:decode
 
+      # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 宿主行”供本地 merge-history.sh 合并。
+      - name: Export perf history snapshot
+        if: always()
+        run: |
+          file="perf-history-${GITHUB_RUN_ID}.tsv"
+          { head -n 1 bench/perf-history.tsv; tail -n 1 bench/perf-history.tsv; } > "$file"
+          echo "PERF HISTORY ARTIFACT | $file"
+          echo "PERF HISTORY ROW | $(tail -n 1 bench/perf-history.tsv)"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### Perf history row"
+              echo '```tsv'
+              tail -n 1 bench/perf-history.tsv
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload perf history snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-history-${{ github.run_id }}.tsv
+          path: perf-history-${{ github.run_id }}.tsv
+          if-no-files-found: warn
+          retention-days: 30
+
       # 先构建 CLI，preflight 的第 5 步才能跑完整 42 例 bench 快照。
       - name: Preflight checks
         shell: bash
