@@ -1,0 +1,13 @@
+# LONG INPUT 长句用例（2026-12-06，豆包）
+# 10 条，均 ≥8 个汉字；input 为全拼，target 为整句期望，category 为场景
+input	target	category
+jintianxiabanyihouyiqiquchifanba	今天下班以后一起去吃饭吧	日常
+wowanshangkenengyaojiabandaohenwan	我晚上可能要加班到很晚	日常
+nimingtianzaoshangjidianchumen	你明天早上几点出门	日常
+zhejianshiwomenhuitouzaishangliang	这件事我们回头再商量	日常
+qingbazhefenwenjianfageizhangjingli	请把这份文件发给张经理	办公
+xiazhouyidehuiyigaidaoxiawusandian	下周一的会议改到下午三点	办公
+xiangmujindumingtianshangwuhuibaoyixia	项目进度明天上午汇报一下	办公
+bangwodianyibeishaotangdebingmeishi	帮我点一杯少糖的冰美式	点单
+zailaiyifenniuroumianbuyaoxiangcai	再来一份牛肉面不要香菜	点单
+zhezhuozaijialianggecaiheyiwanmifan	这桌再加两个菜和一碗米饭	点单
