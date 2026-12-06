@@ -56,6 +56,8 @@ if [ "$STAGE" = "pre-benchmark" ]; then
     if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
         echo "== CI npm preflight（原生 CLI）=="
         npm run --silent preflight -- --json
+        echo "== CI PEAK30 高频短语回归 =="
+        npm run --silent bench:peak30
     fi
     echo "== pre-benchmark 阶段完成（benchmark 留给下一步）=="
     exit 0

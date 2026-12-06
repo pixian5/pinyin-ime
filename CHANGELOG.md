@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.325（2026-12-07）
+
+- `scripts/ci_build.sh` 在 `GITHUB_ACTIONS=true` 的 `pre-benchmark` 阶段增加 `npm run --silent bench:peak30`，CI 构建后自动跑 PEAK30 高频短语回归。
+- PEAK30 输出 `hit 29/30 | known-issue 1 | unexpected 0`；#24 仍为 known-issue，其他 unexpected miss 会让 CI 失败。
+- 不改 workflow、不改算法、候选生成、nbest、rerankPool、CharLM、门禁阈值；版本同步到 `0.9.325`。
+
 ## v0.9.324（2026-12-07）
 
 - 新增 PEAK30 回归入口：`bench/peak30/cases.tsv` + `scripts/peak30.sh` + `npm run bench:peak30`；每次 fresh `user-data` 并按 warmup 口径预热，逐条取 top1，输出 hit/30。
