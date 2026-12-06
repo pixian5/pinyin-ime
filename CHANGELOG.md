@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.324（2026-12-07）
+
+- 新增 PEAK30 回归入口：`bench/peak30/cases.tsv` + `scripts/peak30.sh` + `npm run bench:peak30`；每次 fresh `user-data` 并按 warmup 口径预热，逐条取 top1，输出 hit/30。
+- #24 `zhejiadianzhendejuile` 标 `known_issue=1`：输入串 `juile` 被切成 `ju+i+le`，期望 `这家店真的绝了`、实际 `这家店真的具ile`；正确拼写 `zhejiadianzhendejuele` 可 top1，排除缺词，属输入/切分算法问题。
+- 实跑 `PEAK30 | hit 29/30 | known-issue 1 | unexpected 0`；不改算法、候选生成、nbest、rerankPool、CharLM、门禁阈值。
+- 版本同步到 `0.9.324`。
+
 ## v0.9.323（2026-12-07）
 
 - 修复 #28 `xianshoucanglezaishuo`：在 `full_pinyin_preset_map` 增加短语级词典项 `{"xianshoucanglezaishuo", "先收藏了再说"}`，把候选第 2 的正确句移到 top1；不改候选生成、`nbest`、`rerankPool`、字符模型或门禁阈值。

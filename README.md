@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.323`（2026-12-07）
+当前源码版本：`0.9.324`（2026-12-07）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **PEAK30 BENCH（0.9.324）**：新增 `bench/peak30/cases.tsv`、`scripts/peak30.sh` 与 `npm run bench:peak30`；fresh `user-data` + warmup 口径，逐条 top1，输出 hit/30。#24 `zhejiadianzhendejuile` 标 `known_issue=1`：输入串 `juile` 被切成 `ju+i+le`，期望「这家店真的绝了」实际「这家店真的具ile」；正确拼写 `zhejiadianzhendejuele` 可 top1，排除缺词，属输入/切分算法问题。实跑 **29/30，known-issue 1，unexpected 0**；不改算法。详见 **[PEAK30 KNOWN ISSUE](docs/20261207-0142-PEAK30-KNOWN-ISSUE-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0142-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0142-下一步待实现-豆包.md)**。
 - **FIX CAND28（0.9.323）**：#28 `xianshoucanglezaishuo` → `先收藏了再说`，`full_pinyin_preset_map` 加短语级数据项，原 rank **2 → 1**；PEAK30 **29/30**（原 28 条命中全保留，仅 #28 由 miss 转 hit）；#24 `zhejiadianzhendejuile` 仍 miss，属输入串 `juile`/`juele`，未硬编码错误拼写；42 例快照差异 **0**。未改候选生成/nbest/rerankPool/CharLM/gate。详见 **[FIX CAND28](docs/20261207-0114-FIX-CAND28-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0114-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0114-下一步待实现-豆包.md)**。
 - **CI PREFLIGHT（0.9.322）**：`ci.yml#build-eval` 原本已有 `Preflight checks`（run `47664843895` Step 9 success，`PREFLIGHT OK`）；当前 PAT 无 `workflow` scope，无法改 workflow 新增 step，改在 `ci_build.sh pre-benchmark` 的 CI 分支内加 `npm run preflight`（原有 step 保留）。`preflight.sh` 增加 CI 无 chroot 守卫：原生 CLI 可执行则全跑 42 例，缺失则仅 skip bench、其余 4 步继续，不尝试 chroot。`ubuntu-24.04` 原生构建，`ci-chroot=n`；本地 `npm run preflight` **5/5**、42 例差异 0。详见 **[CI PREFLIGHT](docs/20261206-2327-CI-PREFLIGHT-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2327-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2327-下一步待实现-豆包.md)**。
 - **CHROOT FIX（0.9.321）**：`npm run preflight` 第 5 步因宿主 GLIBC 2.35 无法执行 chroot/2.38 构建的 `cpp/build/pinyin_ime_cli` 而失败；`preflight.sh` 改为先探测宿主 CLI，不可执行且 chroot 真实产物存在时在 chroot 内跑 42 例快照（`CLI=/tmp/build/pinyin_ime_cli`、`cd /src`），不用 bind mount。补 `preflight` npm 入口；实跑 **5/5 PASS**、bench 42/42、`PREFLIGHT OK`。本仓 preflight 固定 5 步，无 9/9 口径。详见 **[CHROOT FIX](docs/20261206-2305-CHROOT-FIX-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2305-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2305-下一步待实现-豆包.md)**。
