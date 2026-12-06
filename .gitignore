@@ -177,3 +177,6 @@ topkdbg.log
 # CI preflight 失败现场（workflow 生成，不入库）
 preflight-failure.json
 preflight-failure.log
+
+# 门禁逐次 p95 运行记录（本地生成，不入库）
+bench/perf-runs/

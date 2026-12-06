@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.319（2026-12-06）
+
+- `scripts/gate-stable.sh`：新增 `GATE_SAMPLES`（默认 10，保持 CI 行为）与 `bench/perf-runs/<UTC>.tsv` 逐次 p95 落盘；每行 `run_idx`/`p95_ms`/`ts`，末尾追加 `SUMMARY` 的 min/median/max/mean/CV；仅保留最近 50 个 TSV。
+- 临时目录仍按原样清理；只分析门禁采样，不改引擎/阈值。
+- 版本同步到 `0.9.319`。
+
 ## v0.9.318（2026-12-06）
 
 - 修复 #19 `youjianyijingfasong`：在 `full_pinyin_preset_map` 增加短语级词典项 `{"youjianyijingfasong", "邮件已经发送"}`，把已在候选第 5 的正确句移到 top1；不改候选生成、`nbest`、`rerankPool`、字符模型或门禁阈值。

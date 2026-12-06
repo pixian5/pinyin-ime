@@ -1,19 +1,33 @@
 #!/bin/bash
 # 自适应 decode 门禁：先采 3 次；全 <80% 阈值直接 fast-pass；
-# 前 3 次有 >=2 次超阈值直接 early-fail；否则补到 10 次取中位数。
+# 前 3 次有 >=2 次超阈值直接 early-fail；否则补到 GATE_SAMPLES（默认 10）取中位数。
 # 单次采样用 gate-decode.js --defer-abs，避免一次离群 p95 直接判红；
 # 相对收益/候选差异仍在每次采样里硬失败。
 #
 # 用法：
 #   npm run --silent gate:decode          # 默认稳定模式
 #   npm run --silent gate:decode -- --fast  # 单次自查
-#   GATE_STABLE_RUNS=10 GATE_STABLE_WARMUP=1 GATE_STABLE_CPU=1 npm run --silent gate:stable
+#   GATE_SAMPLES=20 GATE_STABLE_WARMUP=1 GATE_STABLE_CPU=1 npm run --silent gate:stable
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-RUNS="${GATE_STABLE_RUNS:-10}"
+RUNS="${GATE_SAMPLES:-${GATE_STABLE_RUNS:-10}}"
+RUNS_DIR="$ROOT/bench/perf-runs"
+mkdir -p "$RUNS_DIR"
+RUNS_TS="$(date -u +%Y%m%dT%H%M%SZ)"
+RUNS_FILE="$RUNS_DIR/$RUNS_TS.tsv"
+if [ -e "$RUNS_FILE" ]; then RUNS_FILE="$RUNS_DIR/$RUNS_TS-$$.tsv"; fi
+printf 'run_idx\tp95_ms\tts\n' > "$RUNS_FILE"
+echo "GATE RUNS | file $RUNS_FILE" >&2
+
+prune_runs() {
+  find "$RUNS_DIR" -maxdepth 1 -type f -name '*.tsv' -printf '%T@ %p\n' \
+    | sort -rn | awk 'NR > 50 {print $2}' \
+    | while IFS= read -r old; do rm -f -- "$old"; done
+}
+prune_runs
 WARMUP="${GATE_STABLE_WARMUP:-1}"
 CPU="${GATE_STABLE_CPU:-1}"
 ENV_LABEL="${PINYIN_IME_GATE_ENV:-local}"
@@ -50,7 +64,7 @@ case "$GATE_MODE" in relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE
 export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
 echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH" >&2
 
-# 10 次采样只是子样本；历史表只落一行中位数汇总，避免一次 gate 写 10 行。
+# 采样只是子样本；历史表只落一行中位数汇总；逐次 p95 落 bench/perf-runs。
 export PINYIN_IME_GATE_HISTORY=0
 
 for i in $(seq 1 "$WARMUP"); do
@@ -59,21 +73,28 @@ for i in $(seq 1 "$WARMUP"); do
   fi
 done
 
+p95_of() {
+  sed -n 's/^GATE MARGIN | thr [0-9.]* | p95 \([0-9.]*\).*/\1/p' "$TMP/$1.log" | tail -1
+}
+
 run_one() {
   local idx="$1"
   local rc=0
   local out
+  local p95
   out="$("${CMD[@]}" 2>&1)" || rc=$?
   printf '%s\n' "$out" > "$TMP/$idx.log"
   printf '%s\n' "$rc" > "$TMP/$idx.rc"
+  p95="$(p95_of "$idx")"
+  if [ -n "$p95" ]; then
+    printf '%s\t%s\t%s\n' "$idx" "$p95" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$RUNS_FILE"
+  else
+    echo "GATE STABLE WARN: 第 $idx 次未解析到 p95" >&2
+  fi
   echo "GATE STABLE run $idx rc=$rc" >&2
 }
 
 for i in $(seq 1 3); do run_one "$i"; done
-
-p95_of() {
-  sed -n 's/^GATE MARGIN | thr [0-9.]* | p95 \([0-9.]*\).*/\1/p' "$TMP/$1.log" | tail -1
-}
 
 all_under=1
 over=0
@@ -106,10 +127,11 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" <<'PY'
 import re
 import statistics
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 tmp = Path(sys.argv[1])
@@ -136,6 +158,8 @@ local_p50_hist = float(sys.argv[21])
 ci_p50_hist = float(sys.argv[22])
 local_n = int(sys.argv[23])
 ci_n = int(sys.argv[24])
+runs_file = Path(sys.argv[25])
+runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def one(path: Path):
@@ -194,6 +218,12 @@ gate_ok = not hard_fail and not abs_fail
 if path_label == "early-fail":
     gate_ok = False
 margin = ((thr - med_fast_p95) / thr * 100.0) if thr else 0.0
+summary = (
+    f"min={min(fast_p95):.3f};median={med_fast_p95:.3f};"
+    f"max={max(fast_p95):.3f};mean={mean_p95:.3f};cv={cv:.2f}%"
+)
+with runs_file.open("a", encoding="utf-8") as fh:
+    fh.write(f"SUMMARY\t{summary}\t{runs_ts}\n")
 history_ok = False
 try:
     version = version_file.read_text().strip() or "unknown"
@@ -219,6 +249,9 @@ try:
 except OSError as exc:
     print(f"GATE STABLE FAIL: 无法追加历史 {history_file}: {exc}", file=sys.stderr)
 
+print(
+    f"GATE RUNS | file {runs_file} | rows {runs} | summary {summary}"
+)
 print(
     f"GATE STABLE | path {path_label} | runs {runs} | warmup {warmup} | p95-range "
     f"{min(fast_p95):.3f}-{max(fast_p95):.3f} | median {med_fast_p95:.3f} | "
@@ -282,3 +315,5 @@ print(
 if not gate_ok or not history_ok:
     raise SystemExit(1)
 PY
+
+prune_runs
