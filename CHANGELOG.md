@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.329（2026-12-07）
+
+- 纠错新增线程内前缀缓存：只保留输入前缀最后 6 个位置的 Viterbi 前沿，新输入以旧前缀开头时从窗口继续，不再整串重建。
+- 增量扩展只生成「跨过旧末尾」的新候选，窗口内已定稿的转移直接跳过；完全相同前缀直接返回缓存 top1，`maxDist=1/2` 分开缓存。
+- 保留最近 4 个前缀（覆盖退格），超过 256 字母不缓存；新增 `pinyin_corrector::clear_prefix_cache()` 供测试/基准隔离。
+- `pinyin_corrector_test --self-test` 扩到 **13/13**（增量等价、跨多字符扩展、退格、maxDist 隔离）；临时随机对拍 2001 组 0 差异。
+- 性能（AMD EPYC 9Y24，2 vCPU，Release）：#24 21 字母冷启动 p50 **10.821ms** → 增量扩展 **0.593ms（约 18.2×）**；21 键完整序列 **11.88ms** vs 全冷 **104.86ms（约 8.8×）**。
+- `--correct` 42 例快照 **0 差异**、默认 42 例快照 **0 差异**、PEAK30 **30/30**、preflight **5/5**；未改候选生成、nbest、rerankPool、CharLM、门禁阈值；addon `EnableCorrect` 默认仍 `false`。
+
 ## v0.9.328（2026-12-07）
 
 - 纠错前置过滤英文单词/技术缩写：新增 `is_known_english_or_abbrev`，精确匹配 `english_word_list`、`common_english_words` 与常见缩写（`cpu/gpu/api/http/json/...`）。

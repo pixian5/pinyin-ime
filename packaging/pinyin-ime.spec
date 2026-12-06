@@ -74,6 +74,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.329：纠错线程内前缀缓存，21 字母增量扩展 0.593ms
 - v0.9.328：纠错过滤英文单词/技术缩写，cpu/test/github 恢复原样
 - v0.9.327：纠错跳过数字输入，123/2026 恢复空输出，u1s1 恢复“有一说一”
 - 打包 fcitx5 addon + CLI + 配置模板 + 输入法描述（数据依赖 libime-data）

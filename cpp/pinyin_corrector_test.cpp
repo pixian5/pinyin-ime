@@ -4,7 +4,9 @@
 #include "pinyin_corrector.h"
 
 #include <iostream>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -17,8 +19,68 @@ int expect(const std::string &label, const std::string &got, const std::string &
     return 1;
 }
 
+std::string path_string(const std::optional<std::vector<std::string>> &path) {
+    if (!path) return "";
+    std::string out;
+    for (size_t i = 0; i < path->size(); ++i) {
+        if (i) out += '\'';
+        out += (*path)[i];
+    }
+    return out;
+}
+
+int cache_self_test() {
+    int fails = 0;
+    const std::string full = "zhejiadianzhendejuile";
+
+    // 全前缀增量：先清空缓存，再逐前缀喂入，最后与冷启动结果对比。
+    int mismatches = 0;
+    for (size_t i = 0; i <= full.size(); ++i) {
+        const std::string prefix = full.substr(0, i);
+        pinyin_corrector::clear_prefix_cache();
+        const std::string want = path_string(pinyin_corrector::correct(prefix));
+        pinyin_corrector::clear_prefix_cache();
+        for (size_t j = 0; j < i; ++j) {
+            pinyin_corrector::correct(full.substr(0, j));
+        }
+        const std::string got = path_string(pinyin_corrector::correct(prefix));
+        if (got != want) ++mismatches;
+    }
+    fails += expect("prefix cache incremental equivalence",
+                    mismatches == 0 ? "true" : "false", "true");
+
+    // 跨多字符扩展：只缓存短前缀，直接跳到长串，必须与冷启动一致。
+    const std::string shortPrefix = full.substr(0, 10);
+    pinyin_corrector::clear_prefix_cache();
+    pinyin_corrector::correct(shortPrefix);
+    const std::string jumpGot = path_string(pinyin_corrector::correct(full));
+    pinyin_corrector::clear_prefix_cache();
+    const std::string jumpWant = path_string(pinyin_corrector::correct(full));
+    fails += expect("prefix cache multi-char extension", jumpGot, jumpWant);
+
+    // 退格：先缓存整串，再查更短前缀，必须与冷启动一致。
+    pinyin_corrector::clear_prefix_cache();
+    pinyin_corrector::correct(full);
+    const std::string back = full.substr(0, 15);
+    const std::string backGot = path_string(pinyin_corrector::correct(back));
+    pinyin_corrector::clear_prefix_cache();
+    const std::string backWant = path_string(pinyin_corrector::correct(back));
+    fails += expect("prefix cache backspace", backGot, backWant);
+
+    // maxDist 切换：maxDist=1 的缓存不能污染 maxDist=2。
+    pinyin_corrector::clear_prefix_cache();
+    pinyin_corrector::correct("zhng", 1);
+    const std::string d2Got = path_string(pinyin_corrector::correct("zhng", 2));
+    pinyin_corrector::clear_prefix_cache();
+    const std::string d2Want = path_string(pinyin_corrector::correct("zhng", 2));
+    fails += expect("prefix cache maxDist isolation", d2Got, d2Want);
+
+    return fails;
+}
+
 int self_test() {
     int fails = 0;
+    fails += cache_self_test();
     fails += expect("long juile→jue",
                     pinyin_corrector::auto_correct_to_string("zhejiadianzhendejuile"),
                     "zhe'jia'dian'zhen'de'jue'le");

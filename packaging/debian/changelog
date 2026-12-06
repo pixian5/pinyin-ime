@@ -1,3 +1,11 @@
+pinyin-ime (0.9.329-1) unstable; urgency=medium
+
+  * v0.9.329: 纠错线程内前缀缓存，复用最后 6 个位置的 Viterbi 前沿
+  * #24 21 字母冷启动 10.821ms → 增量扩展 0.593ms（约 18.2×）
+  * self-test 13/13、--correct/默认快照 0 差异、PEAK30 30/30、preflight 5/5
+
+ -- pinyin-ime team <laotongtian@gitcode.com>  Mon, 07 Dec 2026 07:00:00 +0800
+
 pinyin-ime (0.9.328-1) unstable; urgency=medium
 
   * v0.9.328: 纠错过滤英文单词/技术缩写，cpu/test/github 恢复原样

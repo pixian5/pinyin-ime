@@ -327,6 +327,99 @@ bool stateBetter(const State &a, const State &b) {
     return std::lexicographical_compare(a.path.begin(), a.path.end(), b.path.begin(), b.path.end());
 }
 
+using Frontier = std::unordered_map<std::string, State>;
+using CandidateRow = std::array<std::vector<Candidate>, MAX_SYLLABLE_LEN + 1>;
+
+// 前沿 beam 剪枝：只留前 BEAM_WIDTH。
+void pruneFrontier(Frontier &states) {
+    if (states.size() <= BEAM_WIDTH) return;
+    std::vector<std::pair<std::string, State>> ranked;
+    ranked.reserve(states.size());
+    for (auto &kv : states) {
+        ranked.emplace_back(std::move(kv.first), std::move(kv.second));
+    }
+    std::sort(ranked.begin(), ranked.end(),
+              [](const auto &a, const auto &b) { return stateBetter(a.second, b.second); });
+    Frontier kept;
+    kept.reserve(BEAM_WIDTH);
+    for (size_t t = 0; t < BEAM_WIDTH && t < ranked.size(); ++t) {
+        kept.emplace(std::move(ranked[t].first), std::move(ranked[t].second));
+    }
+    states = std::move(kept);
+}
+
+const State *topState(const Frontier &states) {
+    const State *top = nullptr;
+    for (const auto &[syl, st] : states) {
+        if (top == nullptr || stateBetter(st, *top)) top = &st;
+    }
+    return top;
+}
+
+// v0.9.329：纠错前缀缓存。
+//
+// 逐键输入时，旧前缀的 Viterbi 前沿可以直接复用：best[i] 只依赖 s[0..i)，
+// 与后面的字符无关。缓存只保留最后 MAX_SYLLABLE_LEN 个位置（新音节最长 6，
+// 更早的前沿不可能再跨到新字符），扩展到新输入时从缓存窗口继续算，避免整串重跑。
+// 候选也只为「跨过旧末尾」的新子串生成；窗口内的旧候选不重复查询 Trie。
+struct PrefixCacheEntry {
+    std::string prefix;
+    int maxDist = 2;
+    size_t start = 0;                 // best[0] 对应的绝对位置
+    std::vector<Frontier> best;       // best[start..prefix.size()]
+};
+
+constexpr size_t PREFIX_CACHE_ENTRIES = 4; // 保留最近 4 个前缀，覆盖退格
+constexpr size_t PREFIX_CACHE_MAX_INPUT = 256; // 超长输入不缓存，避免路径副本占内存
+thread_local std::vector<PrefixCacheEntry> prefix_cache;
+
+PrefixCacheEntry *findPrefixEntry(const std::string &pinyin, int maxDist) {
+    PrefixCacheEntry *best = nullptr;
+    for (auto &entry : prefix_cache) {
+        if (entry.maxDist != maxDist) continue;
+        if (pinyin.size() < entry.prefix.size()) continue;
+        if (pinyin.compare(0, entry.prefix.size(), entry.prefix) != 0) continue;
+        if (best == nullptr || entry.prefix.size() > best->prefix.size()) {
+            best = &entry;
+        }
+    }
+    return best;
+}
+
+void putPrefixEntry(PrefixCacheEntry &&entry) {
+    const std::string &prefix = entry.prefix;
+    const int maxDist = entry.maxDist;
+    prefix_cache.erase(
+        std::remove_if(prefix_cache.begin(), prefix_cache.end(),
+                       [&](const PrefixCacheEntry &e) {
+                           return e.maxDist == maxDist && e.prefix == prefix;
+                       }),
+        prefix_cache.end());
+    prefix_cache.insert(prefix_cache.begin(), std::move(entry));
+    while (prefix_cache.size() > PREFIX_CACHE_ENTRIES) {
+        prefix_cache.pop_back();
+    }
+}
+
+void storePrefixEntry(const std::string &pinyin, int maxDist,
+                      std::vector<Frontier> &best) {
+    const size_t n = pinyin.size();
+    if (n == 0 || n > PREFIX_CACHE_MAX_INPUT) return;
+    constexpr size_t window = MAX_SYLLABLE_LEN - 1; // 5
+    const size_t start = n > window ? n - window : 0;
+    // 末位置在旧实现里没有展开，不会被剪枝；缓存前先按下一轮展开的口径剪一次。
+    pruneFrontier(best[n]);
+    PrefixCacheEntry entry;
+    entry.prefix = pinyin;
+    entry.maxDist = maxDist;
+    entry.start = start;
+    entry.best.reserve(n - start + 1);
+    for (size_t i = start; i <= n; ++i) {
+        entry.best.push_back(best[i]);
+    }
+    putPrefixEntry(std::move(entry));
+}
+
 } // namespace
 
 std::optional<std::vector<std::string>> correct(const std::string &pinyin,
@@ -334,43 +427,45 @@ std::optional<std::vector<std::string>> correct(const std::string &pinyin,
     const size_t n = pinyin.size();
     if (n == 0) return std::nullopt;
 
-    // cands[i][k]：子串 [i, i+k) 的 base 候选（k=1..MAX_SYLLABLE_LEN，索引与 k 对齐）。
-    std::vector<std::vector<std::vector<Candidate>>> cands(
-        n, std::vector<std::vector<Candidate>>(MAX_SYLLABLE_LEN + 1));
-    for (size_t i = 0; i < n; ++i) {
-        size_t remaining = n - i;
-        size_t kmax = std::min<size_t>(remaining, MAX_SYLLABLE_LEN);
-        for (size_t k = 1; k <= kmax; ++k) {
-            cands[i][k] = baseCandidates(pinyin.substr(i, k), maxDist);
-        }
+    PrefixCacheEntry *cached = findPrefixEntry(pinyin, maxDist);
+    if (cached && cached->prefix.size() == n) {
+        const State *top = topState(cached->best.back());
+        if (top == nullptr) return std::nullopt;
+        return top->path;
     }
 
     // best[i][lastSyllable]（lastSyllable 空串表示句首）。
-    std::vector<std::unordered_map<std::string, State>> best(n + 1);
-    best[0].emplace("", State{0.0, {}});
+    std::vector<Frontier> best(n + 1);
+    size_t start = 0;
+    size_t cachedEnd = 0;
+    if (cached != nullptr) {
+        cachedEnd = cached->prefix.size();
+        start = cached->start;
+        for (size_t i = start; i <= cachedEnd; ++i) {
+            best[i] = cached->best[i - start];
+        }
+    } else {
+        best[0].emplace("", State{0.0, {}});
+    }
 
-    for (size_t i = 0; i < n; ++i) {
-        auto &states = best[i];
-        if (states.empty()) continue;
-        // 前沿 beam 剪枝：只留前 BEAM_WIDTH。
-        if (states.size() > BEAM_WIDTH) {
-            std::vector<std::pair<std::string, State>> ranked(states.begin(), states.end());
-            std::sort(ranked.begin(), ranked.end(),
-                      [](const auto &a, const auto &b) { return stateBetter(a.second, b.second); });
-            std::unordered_map<std::string, State> kept;
-            kept.reserve(BEAM_WIDTH);
-            for (size_t t = 0; t < BEAM_WIDTH && t < ranked.size(); ++t) {
-                kept.emplace(std::move(ranked[t].first), std::move(ranked[t].second));
-            }
-            best[i] = std::move(kept);
+    for (size_t i = start; i < n; ++i) {
+        if (best[i].empty()) continue;
+        pruneFrontier(best[i]);
+        // 缓存命中的前缀内部状态已经定稿：i < cachedEnd 时只允许跨过旧末尾的 k，
+        // 即 j = i + k > cachedEnd；否则从 1 开始正常扩展。
+        const size_t kmin = (i < cachedEnd) ? (cachedEnd - i + 1) : 1;
+        const size_t kmax = std::min<size_t>(n - i, MAX_SYLLABLE_LEN);
+        if (kmin > kmax) continue;
+
+        CandidateRow row;
+        for (size_t k = kmin; k <= kmax; ++k) {
+            row[k] = baseCandidates(pinyin.substr(i, k), maxDist);
         }
         for (const auto &[prevSyl, state] : best[i]) {
-            size_t remaining = n - i;
-            size_t kmax = std::min<size_t>(remaining, MAX_SYLLABLE_LEN);
-            for (size_t k = 1; k <= kmax; ++k) {
-                if (cands[i][k].empty()) continue;
-                size_t j = i + k;
-                for (const auto &cand : cands[i][k]) {
+            for (size_t k = kmin; k <= kmax; ++k) {
+                if (row[k].empty()) continue;
+                const size_t j = i + k;
+                for (const auto &cand : row[k]) {
                     double total = state.cost + cand.base +
                                    model().transitionCost(prevSyl, cand.syl);
                     State next{total, state.path};
@@ -385,11 +480,15 @@ std::optional<std::vector<std::string>> correct(const std::string &pinyin,
     }
 
     if (best[n].empty()) return std::nullopt;
-    const State *top = nullptr;
-    for (const auto &[syl, st] : best[n]) {
-        if (top == nullptr || stateBetter(st, *top)) top = &st;
-    }
-    return top->path;
+    const State *top = topState(best[n]);
+    if (top == nullptr) return std::nullopt;
+    std::vector<std::string> result = top->path;
+    storePrefixEntry(pinyin, maxDist, best);
+    return result;
+}
+
+void clear_prefix_cache() {
+    prefix_cache.clear();
 }
 
 bool is_full_pinyin(const std::string &pinyin) {

@@ -13,6 +13,7 @@
 namespace pinyin_corrector {
 
 // 纠正连续全拼，返回最优音节切分（可能含纠错）。无法纠或空输入返回 nullopt。
+// v0.9.329：内部按输入前缀缓存 Viterbi 前沿；同线程重复/增量调用结果与全量重算一致。
 std::optional<std::vector<std::string>> correct(const std::string &pinyin,
                                                 int maxDist = 2);
 
@@ -37,5 +38,9 @@ std::string correct_to_string(const std::string &pinyin, int maxDist = 2);
 // 仅处理「非全拼、等长、1~2 处替换、纠正后仍是合法全拼」的输入；
 // 全拼、简拼、英文、混合输入与插入/删除型错误一律返回空串，避免误伤。
 std::string auto_correct_to_string(const std::string &pinyin);
+
+// v0.9.329：清空当前线程的纠错前缀缓存（测试/基准隔离用）。
+// 生产路径无需调用；缓存按输入前缀增量复用 Viterbi 前沿，结果与全量重算一致。
+void clear_prefix_cache();
 
 } // namespace pinyin_corrector
