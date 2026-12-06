@@ -381,7 +381,7 @@ npm run --silent gate:decode -- --fast  # 单次自查
 GATE_STABLE_RUNS=10 GATE_STABLE_WARMUP=1 GATE_STABLE_CPU=1 npm run --silent gate:stable
 ```
 
-默认预热 1 次、`taskset -c 1` 固定单核；v0.9.307 起自适应：先采 3 次，全 `<80% thr` 走 `fast-pass`，≥2 次超 thr 走 `early-fail`，否则补到 10 次取中位 `full`。v0.9.308 起阈值 portable：`perf-history.tsv` 13 列（新增 `cpu_model`/`cpu_cores`/`host_name`），同宿主类别最近 10 条 p95 中位 ×1.25、向上取 0.1ms、硬封顶 4.0ms；不足 3 条回退绝对阈值。输出 `GATE ADAPTIVE | path ... | runs ... | p95 ... | saved ...`、`GATE STABLE | path ... | mode relative|abs | ...` 与 `GATE PORTABLE | col-added 3 | host-key y|n | gate-mode ... | local-margin ... | ci-margin ...`。容器内 `/proc/sys/vm/drop_caches` 只读时不强行清缓存。
+默认预热 1 次、`taskset -c 1` 固定单核；v0.9.307 起自适应：先采 3 次，全 `<80% thr` 走 `fast-pass`，≥2 次超 thr 走 `early-fail`，否则补到 10 次取中位 `full`。v0.9.308 起阈值 portable：`perf-history.tsv` 13 列（新增 `cpu_model`/`cpu_cores`/`host_name`），同宿主类别最近 10 条 p95 中位 ×1.25、向上取 0.1ms、硬封顶 4.0ms；同宿主不足 3 条先用同 env 最近宿主 bootstrap，仍不足才回绝对阈值，绝对回退也受 4.0 硬顶。输出 `GATE ADAPTIVE | path ... | runs ... | p95 ... | saved ...`、`GATE STABLE | path ... | mode relative|abs | ...` 与 `GATE PORTABLE | col-added 3 | host-key y|n | gate-mode ... | local-margin ... | ci-margin ...`。容器内 `/proc/sys/vm/drop_caches` 只读时不强行清缓存。
 
 v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**；v0.9.303 拆成环境变量 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**；v0.9.304 加余量带：`margin=(thr-p95)/thr`，≥10% ok、3%–10% warn、<3% near、p95>thr fail，warn/near 提示重测基线。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `GATE MARGIN | thr ... | p95 ... | margin ...% | state ... | history y`。
 

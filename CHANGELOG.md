@@ -3,9 +3,11 @@
 ## v0.9.308（2026-12-06）
 
 - `bench/perf-history.tsv` 增加 host 三列：`cpu_model`、`cpu_cores`、`host_name`（`col-added=3`）；旧 10 列行自动补空字段。
-- 新增 `scripts/gate-threshold.py`：同宿主类别（归一化 CPU 型号 + 核数）最近 10 条 p95 中位 × 1.25，向上取 0.1ms，硬封顶 4.0ms；不足 3 条回退绝对阈值。
-- `gate-stable.sh` / `gate-decode.sh --fast` 均走相对阈值；`GATE STABLE` 增加 `mode`，新增 `GATE HOST` 与 `GATE PORTABLE`。
-- 当前本机 8457C：阈值 4.0 / p95 3.568 / 余量 10.8%；CI 按 7763/4 核历史：阈值 3.6 / 3.352 / 余量 6.9%。旧 3.3 对本机 3.568 为 -8.1%。
+- 新增 `scripts/gate-threshold.py`：同宿主类别（归一化 CPU 型号 + 核数）最近 10 条 p95 中位 × 1.25，向上取 0.1ms，硬封顶 4.0ms；同宿主不足 3 条用同 env 最近宿主 bootstrap，仍不足才回绝对阈值；绝对回退也受 4.0 硬顶。
+- `gate-stable.sh` / `gate-decode.sh --fast` 均走相对阈值；`GATE STABLE` 增加 `mode` / `host-match`，新增 `GATE HOST` 与 `GATE PORTABLE`。
+- 核数探测改为数 `/proc/cpuinfo` 的 `processor`，与 Node `os.cpus().length` 对齐，修复 CI `taskset -c 1` 下宿主键被压成 1 核、回退 5.1 的问题。
+- 当前本机 8457C：阈值 4.0 / p95 3.619 / 余量 9.5%；CI 6975P-C：bootstrap 阈值 3.6 / p95 2.682 / 余量 25.5%。旧 3.3 对本机 3.619 为 -9.7%。
+- CI 实跑 `47586235319`：`path fast-pass / runs 3 / gate-mode relative`，build-eval 与整体 CI 通过；首跑 `47585323807` 曾因核数探测与 `~PinyinIMEEngine` TSan `SEGV 0x18` 失败。
 - 验证：稳定 10 次 full 通过、`--fast` 走 4.0、`GATE_MODE=abs` 回 3.3、CI 宿主模拟 3.6、factor=9 仍封顶 4.0。
 - `VERSION`、package、README、CHANGELOG、bench/README、CLI 快照同步到 `0.9.308`。
 
