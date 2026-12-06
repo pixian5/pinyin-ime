@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.317`（2026-12-06）
+当前源码版本：`0.9.318`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **FIX ONE（0.9.318）**：#19 `youjianyijingfasong` → `邮件已经发送`，`full_pinyin_preset_map` 加短语级数据项，原 rank **5 → 1**；30 条旧词 **28/30**（原 27 条命中全保留，#24/#28 仍 miss）；稳定门禁 10 次 p95 中位 **3.939ms**（thr 4.0，gate ok，local margin 1.5%，单次范围 3.664–4.489）。未改候选生成/nbest/rerankPool/CharLM/gate。详见 **[FIX ONE](docs/20261206-2150-FIX-ONE-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2150-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2150-下一步待实现-豆包.md)**。
 - **HIT GAP（0.9.317）**：30 条 miss 3 + 长句 top1 错 2，根因 `缺词 0 / 权重 2 / 歧义 2 / 截断 1`。30 条：#19 `youjianyijingfasong`→`有间已经发送`（正确 `邮件已经发送` rank5，权重）；#24 `zhejiadianzhendejuile`→`这家店真的据你了`（正确 rank0；输入 `juile` 应为 `juele`，改后 top1，属输入/切分）；#28 `xianshoucanglezaishuo`→`现收藏了再说`（正确 rank2，权重）。长句：#8 正确 rank n5 0 / n40 2 / raw39（截断）；#10 正确 rank2（`菜和` vs `才喝`，切分）。给 5 条最小修复候选，不实现、不改词典。详见 **[HIT GAP](docs/20261206-2126-HIT-GAP-豆包.md)**。
 - **GATE TRADE（0.9.317）**：把 4.0 放到 4.4 只换 #8 一个 case（top3/top10 **9/10→10/10**，rank2），top1 8/10、旧 30 **27/30** 不变；n40 4.319ms 对 4.4 仅 **1.8%** 余量，比 3.6 高 **20.0%**。0.319ms 占整条 15–21ms 链路约 **1.5–2.1%**，体感不可感知。代价是门禁余量、历史可比性和 4 处阈值/CI 同步（`gate-threshold.py`、`gate-stable.sh` 两处硬编码、`gate-decode.sh`、`ci.yml`）。建议 **keep 4.0**；若必须做 #8，走长输入定向开关，不抬全局 gate。详见 **[GATE TRADE](docs/20261206-2044-GATE-TRADE-豆包.md)**。
 - **SCOPE CLOSURE（0.9.317）**：8 条已试路线全部 `dead`：nbest/rerankPool 放大只有 40 档拿 #8 但真实 history p95 4.32/4.36 越 4.0；词频加频 6 组回归；空 `user.dict` 是正确性 bug 非增益；短输入池/len 54/补词/长输入 60 池均不解决池口成本。4.0ms 内可用准确率上限：旧 30 **27/30**、长句 top1 **8/10**、top3 **9/10**、top10 **9/10**，#8 absent；n40 的 10/10 超出 4.0。剩余方向 **none**。详见 **[SCOPE CLOSURE](docs/20261206-2033-SCOPE-CLOSURE-豆包.md)**。

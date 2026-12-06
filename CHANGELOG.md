@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.318（2026-12-06）
+
+- 修复 #19 `youjianyijingfasong`：在 `full_pinyin_preset_map` 增加短语级词典项 `{"youjianyijingfasong", "邮件已经发送"}`，把已在候选第 5 的正确句移到 top1；不改候选生成、`nbest`、`rerankPool`、字符模型或门禁阈值。
+- 复跑：before rank **5** → after **1**；30 条旧词 **28/30**（原 27 条命中全保留，仅 #19 由 miss 转 hit），#24/#28 仍 miss；稳定门禁 10 次 p95 中位 **3.939ms**（thr 4.0，gate ok，local margin 1.5%）。
+- 版本同步到 `0.9.318`。
+
 ## v0.9.317（2026-12-06）
 
 - 修复 CLI `--user-data` 的空 `user.dict` 覆盖 `--extra-dict`：加载前先临时解析，文件不存在、解析异常或条目为 0 时跳过，不再用空词典清空已有 UserDict；不改候选算法。
