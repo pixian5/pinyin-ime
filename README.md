@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **LEXICON ADD（0.9.316）**：新增 `data/lexicon.txt`，唯一词条 **`冰美式 bing'mei'shi 0`**（cost 与 `咖啡/奶茶/美式/拿铁` 同档），可经产品 `--extra-dict` 加载；10 条长句仍 **top1 8/10**、30 条旧词 **hit 27 / regress 0**。补词后 #8 原始 nbest 正确句 rank **38**，但默认产品池对 35 字母输入只取 10 条，**blocker=pool**，未改算法。详见 **[LEXICON ADD](docs/20261206-1552-LEXICON-ADD-豆包.md)**。
 - **HOMOPHONE RANK（0.9.316）**：`少糖`/`冰美式`/`菜和` 原始 nbest 位置 **4/33/3**；#8 正确整句不在 262 条候选（**候选生成问题，不是排序**），#10 正确整句已第 2；`--learn-file` 加频 6 组全部回归（长句 8→7、旧 30 27→25/26），已回滚；最终长句 top1 **8**、旧 30 **regress 0**。详见 **[HOMOPHONE RANK](docs/20261206-1457-HOMOPHONE-RANK-豆包.md)**。
 - **LONG INPUT（0.9.316）**：10 条 ≥8 字长句走真实 CLI `--top-k 3`：**top1 8/10、top3 9/10**；最差 #8「帮我点一杯少糖的冰美式」首选「帮我点一杯烧烫的并没是」，`少糖/烧烫`、`冰美式/并没是` 均为同音替换，长度与词边界不变，不是截断/切分/词序；仅记录，未改代码。详见 **[LONG INPUT](docs/20261206-1440-LONG-INPUT-豆包.md)**。
 - **CORPUS GAP（0.9.316）**：统计仓库可用语料（`bench/` 排除 `bench/results/`、`test/`、`tests/`、`docs/`、根目录 `*.md`）共 **668,200 字**，取词频最高 50 个 2–4 字词逐个查 `sc.dict`：**top50-cover 100% / missing 0 / added 0**；同批 30 条复跑 **hit 27 / regress 0**。结论：高频整词无缺口，`平替` 缺失但未进 top50，不补；`bench/results/` 是重复评测报告，不计入语料。详见 **[CORPUS GAP](docs/20261206-1432-CORPUS-GAP-豆包.md)**。
