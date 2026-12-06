@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.327（2026-12-07）
+
+- 纠错门控跳过数字输入：`should_correct` 与 `auto_correct_to_string` 遇到 `0-9` 直接返回 false/空；CLI `--correct` 的数字→字母预处理也只在无数字输入时执行。
+- 修复 `--correct` 下 `123`→`i`、`2026`→`哦也`、`u1s1`→`意思` 的回归；`123`/`2026` 恢复空输出，`u1s1` 恢复 `有一说一`。
+- `pinyin_corrector_test --self-test` 扩到 9 项（新增数字/数字混合/`should_correct` 数字拒绝），接入 CI。
+- PEAK30 **30/30**、42 例默认快照差异 0、`--correct` 快照仅剩 `cpu`→`凑`（英文缩写问题，未在本次范围）；preflight 5/5。
+- 未改候选生成、nbest、rerankPool、CharLM、门禁阈值；版本同步到 `0.9.327`。
+
 ## v0.9.326（2026-12-07）
 
 - 修复 #24 `zhejiadianzhendejuile`：新增 `j/q/x + ui → ue` 音节混淆规则，纠正器把非法 `jui` 识别为 `jue`，不再落到 `kuile`。

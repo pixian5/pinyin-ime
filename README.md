@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.326`（2026-12-07）
+当前源码版本：`0.9.327`（2026-12-07）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **FIX SKIP DIGITS（0.9.327）**：纠错门控遇 `0-9` 直接跳过；CLI `--correct` 数字→字母预处理只在无数字输入时执行。修复 `123`→`i`、`2026`→`哦也`、`u1s1`→`意思`；`pinyin_corrector_test --self-test` 扩到 **9/9**，42 例默认快照差异 0、`--correct` 仅剩 `cpu`→`凑`，PEAK30 **30/30**、preflight 5/5。详见 **[FIX SKIP DIGITS](docs/20261207-0530-FIX-SKIP-DIGITS-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0530-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0530-下一步待实现-豆包.md)**。
 - **FIX CAND24（0.9.326）**：#24 `zhejiadianzhendejuile` → `这家店真的绝了` 已修复。新增 `j/q/x + ui → ue` 单向混淆；`should_correct` 取消“音节数 ≤ 2”限制，改为等长 + 1~2 处替换；CLI 默认仅对 ≥12 字母、非全拼、等长替换型输入自动纠错。PEAK30 **30/30**（known-issue 0）、42 例快照差异 0、`pinyin_corrector_test --self-test` 6/6、preflight 5/5；未改候选生成/nbest/rerankPool/CharLM/门禁。详见 **[FIX CAND24](docs/20261207-0403-FIX-CAND24-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0403-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0403-下一步待实现-豆包.md)**。
 - **CI PEAK30（0.9.325）**：`scripts/ci_build.sh` 在 `GITHUB_ACTIONS=true` 的 `pre-benchmark` 阶段增加 `npm run --silent bench:peak30`，CI 构建后自动跑 PEAK30；输出 `hit 29/30 | known-issue 1 | unexpected 0`，#24 仍标 known-issue，其他 unexpected miss 会让 CI 失败。未改 workflow/算法/阈值；`preflight` 仍保持 5 步。详见 **[CI PEAK30](docs/20261207-0331-CI-PEAK30-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0331-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0331-下一步待实现-豆包.md)**。
 - **PEAK30 BENCH（0.9.324）**：新增 `bench/peak30/cases.tsv`、`scripts/peak30.sh` 与 `npm run bench:peak30`；fresh `user-data` + warmup 口径，逐条 top1，输出 hit/30。#24 `zhejiadianzhendejuile` 标 `known_issue=1`：输入串 `juile` 被切成 `ju+i+le`，期望「这家店真的绝了」实际「这家店真的具ile」；正确拼写 `zhejiadianzhendejuele` 可 top1，排除缺词，属输入/切分算法问题。实跑 **29/30，known-issue 1，unexpected 0**；不改算法。详见 **[PEAK30 KNOWN ISSUE](docs/20261207-0142-PEAK30-KNOWN-ISSUE-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0142-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0142-下一步待实现-豆包.md)**。

@@ -32,6 +32,12 @@ int self_test() {
                     pinyin_corrector::auto_correct_to_string("hello"), "");
     fails += expect("insert-type typo not auto",
                     pinyin_corrector::auto_correct_to_string("zhng"), "");
+    fails += expect("digits untouched",
+                    pinyin_corrector::auto_correct_to_string("123"), "");
+    fails += expect("digit-mixed untouched",
+                    pinyin_corrector::auto_correct_to_string("u1s1"), "");
+    fails += expect("should_correct rejects digits",
+                    pinyin_corrector::should_correct("2026") ? "true" : "false", "false");
     std::cout << (fails == 0 ? "PINYIN_CORRECTOR_SELF_TEST OK\n"
                              : "PINYIN_CORRECTOR_SELF_TEST FAIL\n");
     return fails == 0 ? 0 : 1;

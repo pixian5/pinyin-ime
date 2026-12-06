@@ -2532,7 +2532,13 @@ int main(int argc, char **argv) {
                 }
             }
             // v0.9.47: 数字→字母预处理（手机键盘误触）
-            if (correctPinyin) {
+            // v0.9.327: 含数字的输入跳过该预处理，交给数字转换/原样上屏；
+            // 否则 123→i23、2026→哦也，纯数字会被纠错成中文。
+            bool lineHasDigit = false;
+            for (char c : line) {
+                if (c >= '0' && c <= '9') { lineHasDigit = true; break; }
+            }
+            if (correctPinyin && !lineHasDigit) {
                 for (char &c : line) {
                     switch (c) {
                         case '0': c = 'o'; break;  /* 0→o */
@@ -3525,7 +3531,12 @@ int main(int argc, char **argv) {
             }
             // --correct：先纠错再解码（C++ 原生，替换行模式每行 fork Python 的桥接）
             // v0.9.47: 数字→字母预处理（手机键盘误触）
-            if (correctPinyin) {
+            // v0.9.327: 含数字的输入跳过该预处理与纠错。
+            bool lineHasDigit = false;
+            for (char c : line) {
+                if (c >= '0' && c <= '9') { lineHasDigit = true; break; }
+            }
+            if (correctPinyin && !lineHasDigit) {
                 for (char &c : line) {
                     switch (c) {
                         case '0': c = 'o'; break;

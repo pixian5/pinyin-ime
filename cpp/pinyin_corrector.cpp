@@ -402,6 +402,11 @@ static bool isVowel(char c) {
 }
 
 bool should_correct(const std::string &pinyin) {
+    // v0.9.327: 含数字的输入不参与纠错。数字可能是手机键盘误触，也可能是
+    // 金额/日期/型号；交给数字转换或原样上屏，避免 123→i、2026→哦也。
+    for (unsigned char c : pinyin) {
+        if (c >= '0' && c <= '9') return false;
+    }
     // ① 零编辑可切分（真全拼）：直接放行（与旧门控一致，senme/cifan 等都在此列）。
     if (is_full_pinyin(pinyin)) {
         return true;
@@ -480,6 +485,10 @@ std::string correct_to_string(const std::string &pinyin, int maxDist) {
 }
 
 std::string auto_correct_to_string(const std::string &pinyin) {
+    // v0.9.327: 数字输入一律跳过自动纠错。
+    for (unsigned char c : pinyin) {
+        if (c >= '0' && c <= '9') return "";
+    }
     std::string compact;
     compact.reserve(pinyin.size());
     for (unsigned char c : pinyin) {

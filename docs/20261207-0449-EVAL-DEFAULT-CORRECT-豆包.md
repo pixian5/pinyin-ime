@@ -73,3 +73,9 @@ cpu   期望 cpu   实际 凑
 - 本轮不改默认值；`EnableCorrect` 仍为 `false`。
 - CLI 默认自动纠错保留，PEAK30 30/30 不受影响。
 - 文档只记录评估，不改候选生成、nbest、rerankPool、CharLM、门禁阈值。
+
+## 后续（0.9.327）
+
+- 已单独修复数字输入：`should_correct` / `auto_correct_to_string` 遇 `0-9` 直接跳过，CLI 数字→字母预处理加门控。
+- `123`/`2026` 恢复空输出，`u1s1` 恢复 `有一说一`；`--correct` 快照从 3 差异降到 1（仅剩 `cpu`）。
+- 默认开启纠错的结论不变：英文缩写误纠与逐键 9.6–11.7ms 成本仍未解决。
