@@ -303,21 +303,35 @@ int main(int argc, char **argv) {
         // 共享同一个已创建的 TestInputContext，避免把 fcitx 自身的非线程
         // 安全构造误报成产品竞争。
         TestInputContext sharedIc(manager);
-        auto worker = [&engine, &sharedIc, &errors](int seed) {
+        // v0.9.309：真实 fcitx 只有一个 PinyinIMEEngine，主线程串行创建/销毁
+        // PinyinIMEState 及其 PinyinContext；这里只让 shadow worker 并发，
+        // 主上下文操作仍按产品契约串行。共享同一个 libime 字典并发 type()
+        // 会写坏字典缓存/信号表，最后在 engine 析构处炸成 SEGV（0x18）。
+        // 注意：不能用每线程独立 engine 代替——那会改变“单 engine 多 IC”的
+        // 真实形态，并掩盖共享 shadowIme_ 的并发问题。
+        std::mutex mainContextGate;
+        auto worker = [&engine, &sharedIc, &errors, &mainContextGate](int seed) {
             for (int i = 0; i < 40; ++i) {
-                auto st = std::make_unique<fcitx::PinyinIMEState>(&engine,
+                std::unique_ptr<fcitx::PinyinIMEState> st;
+                {
+                    std::lock_guard<std::mutex> lk(mainContextGate);
+                    st = std::make_unique<fcitx::PinyinIMEState>(&engine,
                                                                   &sharedIc);
-                fcitx::PinyinIMEStateTester::enterLong(st.get(), kPrefix, kFull);
+                    fcitx::PinyinIMEStateTester::enterLong(st.get(), kPrefix,
+                                                           kFull);
+                }
                 fcitx::PinyinIMEStateTester::request(
                     st.get(), kFull + std::string(static_cast<size_t>(i % 5), 'a'));
                 if ((i + seed) % 3 == 0) {
                     std::this_thread::sleep_for(std::chrono::microseconds(100));
                 }
                 if ((i + seed) % 4 == 0) {
+                    std::lock_guard<std::mutex> lk(mainContextGate);
                     fcitx::PinyinIMEStateTester::resetNoUi(st.get());
                 } else {
                     fcitx::PinyinIMEStateTester::invalidate(st.get());
                 }
+                std::lock_guard<std::mutex> lk(mainContextGate);
                 st.reset();
             }
         };

@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.309（2026-12-06）
+
+- 修复 TSan 自测夹具的并发误用：第 8 段共享同一个 `PinyinIMEEngine` 时，多个线程并发构造/析构 `PinyinIMEState` 并调 `context_.type()` / `resetState()`，会并发写坏 libime 字典缓存与 fcitx `Signal`，最终在 `~PinyinIMEEngine` 的 `_unregisterSignal` 处炸成 `SEGV 0x18`。
+- 夹具改为只让 shadow worker 并发，主上下文构造、`enterLong`、`resetNoUi`、state 析构统一由 `mainContextGate` 串行；不引入每线程独立 engine，保持真实“单 engine 多 IC”形态，也不掩盖共享 `shadowIme_` 的并发问题。
+- 仅改测试夹具，产品源码未动；定性报告见 `docs/20261206-0926-TSAN-SEGV定性-豆包.md`。
+- 验证：改后 TSan 自测连续 20 次通过，20/20 无 SEGV；`VERSION`、package、README、CHANGELOG、CLI 快照同步到 `0.9.309`。
+
 ## v0.9.308（2026-12-06）
 
 - `bench/perf-history.tsv` 增加 host 三列：`cpu_model`、`cpu_cores`、`host_name`（`col-added=3`）；旧 10 列行自动补空字段。
