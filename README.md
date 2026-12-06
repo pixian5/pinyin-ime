@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **POOL RECHECK（0.9.317）**：守卫修好后同一 10 条长句、真实空 `user.dict` + 既有 history 重测：n5/n20/n40 的 top10 命中为 **9/9/10**，#8 在 n40 **rank 2**；p95 中位数 **3.974/4.025/4.092ms**，n40 相对 n5 **+1 命中、+0.118ms**，n20 仍 **0 增益**。上一轮“放大池子零收益”作废。详见 **[POOL RECHECK](docs/20261206-1850-POOL-RECHECK-豆包.md)**。
 - **USERDICT GUARD（0.9.317）**：修 CLI 加载顺序：`:2348` 的 `user.dict` 先临时解析，文件不存在/解析异常/条目 0 时跳过，不再用空词典覆盖 `--extra-dict`。真实 **339B 空 `user.dict` + 既有 `user.history`** 复跑，守卫打印 `用户词典为空，跳过`；#8「少糖的冰美式」在 `nbest=40` 下 **rank 2**、进 top10；10 条长句 **top1 8/10、top10 10/10**，30 条旧词 **27/30、regress 0**；非空 377B 词典仍正常加载。详见 **[USERDICT GUARD](docs/20261206-1658-USERDICT-GUARD-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-1658-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-1658-下一步待实现-豆包.md)**。
 - **LEXICON ADD（0.9.316）**：新增 `data/lexicon.txt`，唯一词条 **`冰美式 bing'mei'shi 0`**（cost 与 `咖啡/奶茶/美式/拿铁` 同档），可经产品 `--extra-dict` 加载；10 条长句仍 **top1 8/10**、30 条旧词 **hit 27 / regress 0**。补词后 #8 原始 nbest 正确句 rank **38**，默认产品池对 35 字母输入只取 10 条，**blocker=pool**，未改算法；后续已定位真实 blocker 是空 `user.dict` 覆盖，见 USERDICT GUARD。详见 **[LEXICON ADD](docs/20261206-1552-LEXICON-ADD-豆包.md)**。
 - **HOMOPHONE RANK（0.9.316）**：`少糖`/`冰美式`/`菜和` 原始 nbest 位置 **4/33/3**；#8 正确整句不在 262 条候选（**候选生成问题，不是排序**），#10 正确整句已第 2；`--learn-file` 加频 6 组全部回归（长句 8→7、旧 30 27→25/26），已回滚；最终长句 top1 **8**、旧 30 **regress 0**。详见 **[HOMOPHONE RANK](docs/20261206-1457-HOMOPHONE-RANK-豆包.md)**。
