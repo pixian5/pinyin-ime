@@ -19,8 +19,16 @@ mkdir -p "$RUNS_DIR"
 RUNS_TS="$(date -u +%Y%m%dT%H%M%SZ)"
 RUNS_FILE="$RUNS_DIR/$RUNS_TS.tsv"
 if [ -e "$RUNS_FILE" ]; then RUNS_FILE="$RUNS_DIR/$RUNS_TS-$$.tsv"; fi
+HOST_CPU_MODEL="$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)"
+HOST_NPROC="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 0)"
+HOST_MEMTOTAL="$(awk -F': ' '/^MemTotal:/{v=$2; sub(/^[ \t]+/, "", v); print v; exit}' /proc/meminfo 2>/dev/null)"
+HOST_FP="${HOST_CPU_MODEL:-unknown}|${HOST_NPROC}|${HOST_MEMTOTAL:-unknown}"
+LOAD1="$(awk '{print $1; exit}' /proc/loadavg 2>/dev/null)"
+LOAD1="${LOAD1:-unknown}"
 printf 'run_idx\tp95_ms\tts\n' > "$RUNS_FILE"
-echo "GATE RUNS | file $RUNS_FILE" >&2
+printf 'HOST\t%s\n' "$HOST_FP" >> "$RUNS_FILE"
+printf 'LOAD\t%s\n' "$LOAD1" >> "$RUNS_FILE"
+echo "GATE RUNS | file $RUNS_FILE | host $HOST_FP | load1 $LOAD1" >&2
 
 prune_runs() {
   find "$RUNS_DIR" -maxdepth 1 -type f -name '*.tsv' -printf '%T@ %p\n' \
@@ -127,7 +135,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" <<'PY'
 import re
 import statistics
 import sys
@@ -159,6 +167,8 @@ ci_p50_hist = float(sys.argv[22])
 local_n = int(sys.argv[23])
 ci_n = int(sys.argv[24])
 runs_file = Path(sys.argv[25])
+host_fp = sys.argv[26]
+load1 = sys.argv[27]
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -224,6 +234,33 @@ summary = (
 )
 with runs_file.open("a", encoding="utf-8") as fh:
     fh.write(f"SUMMARY\t{summary}\t{runs_ts}\n")
+
+history_header = (
+    "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+)
+try:
+    if not history_file.exists():
+        history_file.write_text(history_header + "\n", encoding="utf-8")
+    old_lines = history_file.read_text(encoding="utf-8", errors="replace").splitlines()
+    if old_lines and "load1" not in old_lines[0]:
+        migrated = [history_header]
+        for line in old_lines[1:]:
+            if not line:
+                continue
+            cols = line.split("\t")
+            if len(cols) == 10:
+                cols += ["-", "-", "-", "-", "-"]
+            elif len(cols) == 13:
+                cols += ["-", "-"]
+            elif len(cols) == 14:
+                cols += ["-"]
+            if len(cols) == 15:
+                migrated.append("\t".join(cols))
+        history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
+except OSError:
+    pass
+
 history_ok = False
 try:
     version = version_file.read_text().strip() or "unknown"
@@ -242,6 +279,8 @@ try:
         host_cpu or '-',
         host_cores,
         host_name or '-',
+        host_fp,
+        load1,
     ])
     with history_file.open("a", encoding="utf-8") as fh:
         fh.write(row + "\n")

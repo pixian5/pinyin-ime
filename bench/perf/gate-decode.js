@@ -28,7 +28,7 @@ const deferAbs = process.argv.includes('--defer-abs');
 const root = path.resolve(__dirname, '..', '..');
 const historyFile = path.join(root, 'bench', 'perf-history.tsv');
 const versionFile = path.join(root, 'VERSION');
-const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\n';
+const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\n';
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
 const candidates = [
   process.env.PINYIN_IME_LM,
@@ -63,6 +63,24 @@ const gateEnv = process.env.PINYIN_IME_GATE_ENV ||
   (process.env.CI === 'true' ? 'ci' : 'local');
 if (gateEnv !== 'local' && gateEnv !== 'ci') fail(`PINYIN_IME_GATE_ENV 非法: ${gateEnv}`);
 
+function readMemTotal() {
+  try {
+    const line = fs.readFileSync('/proc/meminfo', 'utf8')
+      .split('\n').find((l) => l.startsWith('MemTotal:'));
+    return line ? line.split(':').slice(1).join(':').trim() : 'unknown';
+  } catch (_) {
+    return 'unknown';
+  }
+}
+
+function readLoad1() {
+  try {
+    return fs.readFileSync('/proc/loadavg', 'utf8').trim().split(/\s+/)[0] || 'unknown';
+  } catch (_) {
+    return 'unknown';
+  }
+}
+
 function hostInfo() {
   let cpu = '';
   try {
@@ -71,9 +89,12 @@ function hostInfo() {
     if (line) cpu = line.split(':').slice(1).join(':').trim();
   } catch (_) {}
   if (!cpu) cpu = (os.cpus()[0] && os.cpus()[0].model) || '';
-  return { cpu, cores: os.cpus().length, host: os.hostname() };
+  const cores = os.cpus().length;
+  return { cpu, cores, host: os.hostname() };
 }
 const host = hostInfo();
+const hostFingerprint = `${host.cpu || 'unknown'}|${host.cores}|${readMemTotal()}`;
+const startLoad1 = readLoad1();
 
 function timestamp() {
   const d = new Date();
@@ -94,7 +115,7 @@ function readVersion() {
   }
 }
 
-// 历史表 v0.9.304 起为 10 列；旧 7 列行补 env=- / thr=0 / margin=0。
+// 历史表 v0.9.320 起为 15 列；旧 10/13 列行补空，保持旧行可读。
 function ensureHistoryHeader() {
   if (!fs.existsSync(historyFile) || fs.statSync(historyFile).size === 0) {
     fs.mkdirSync(path.dirname(historyFile), { recursive: true });
@@ -102,7 +123,7 @@ function ensureHistoryHeader() {
     return true;
   }
   const lines = fs.readFileSync(historyFile, 'utf8').split(/\r?\n/);
-  if (lines.length && lines[0].includes('host_name')) return true;
+  if (lines.length && lines[0].includes('load1')) return true;
 
   const migrated = [HISTORY_HEADER.trimEnd()];
   for (const line of lines.slice(1)) {
@@ -110,8 +131,10 @@ function ensureHistoryHeader() {
     const cols = line.split('\t');
     if (cols.length === 6) cols.splice(2, 0, 'ipc');
     if (cols.length === 7) cols.push('-', '0.000', '0.000');
-    if (cols.length === 10) cols.push('', '', '');
-    if (cols.length === 13) migrated.push(cols.join('\t'));
+    if (cols.length === 10) cols.push('-', '-', '-');
+    if (cols.length === 13) cols.push('-', '-');
+    if (cols.length === 14) cols.push('-');
+    if (cols.length === 15) migrated.push(cols.join('\t'));
   }
   fs.writeFileSync(historyFile, migrated.join('\n') + '\n', 'utf8');
   return true;
@@ -133,6 +156,8 @@ function appendHistory(values, marginPct) {
     host.cpu || '-',
     String(host.cores),
     host.host || '-',
+    hostFingerprint,
+    startLoad1,
   ].join('\t');
   fs.appendFileSync(historyFile, row + '\n', 'utf8');
   return true;

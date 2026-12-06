@@ -159,7 +159,7 @@ for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
 done
 
 check "gate-threshold.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/gate-threshold.py
-check "perf-history 13 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==13{exit 0} {exit 1}'"
+check "perf-history 15 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==15{exit 0} {exit 1}'"
 
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"

@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.320（2026-12-06）
+
+- `scripts/gate-stable.sh`：逐次 p95 TSV 在表头后写 `HOST`/`LOAD` 元数据行；`HOST` 为 `<cpu model>|<nproc>|<MemTotal>`，`LOAD` 为门禁启动时 load1，便于跨宿主复现时核对机器身份。
+- `bench/perf-history.tsv` 从 13 列扩到 15 列，新增 `host`/`load1`；旧 10/13/14 列行补 `-` 占位并保持可读，阈值算法不变。
+- `bench/perf/gate-decode.js`、`bench/perf/bench-perf.js`、`scripts/gate-threshold.py`、`scripts/merge-history.sh`、`scripts/ci_static.sh`、`bench/README.md` 同步列定义；不改引擎/阈值。
+- 版本同步到 `0.9.320`。
+
 ## v0.9.319（2026-12-06）
 
 - `scripts/gate-stable.sh`：新增 `GATE_SAMPLES`（默认 10，保持 CI 行为）与 `bench/perf-runs/<UTC>.tsv` 逐次 p95 落盘；每行 `run_idx`/`p95_ms`/`ts`，末尾追加 `SUMMARY` 的 min/median/max/mean/CV；仅保留最近 50 个 TSV。

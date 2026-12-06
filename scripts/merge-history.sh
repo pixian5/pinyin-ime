@@ -2,7 +2,7 @@
 # 把 CI artifact（perf-history-<run>.tsv）合并进本地 bench/perf-history.tsv。
 # - 支持 .tsv / .zip / 解压后的目录；
 # - 只追加表头 + 本次宿主行的 artifact，去重、保持原有行顺序；
-# - 新行必须是 13 列（旧 10 列历史行保留不动）；
+# - 新行必须是 15 列（旧 10/13 列行补空，保持可读）；
 # - 合并后打印该宿主样本数，便于确认 bootstrap 状态。
 #
 # 用法：
@@ -58,8 +58,9 @@ import tempfile
 from pathlib import Path
 
 src_path, history_path = Path(sys.argv[1]), Path(sys.argv[2])
-HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name"
-HEADER_FIELDS = HEADER.split("\t")
+HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+HEADER_13 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name"
+HEADER_10 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct"
 
 
 def fail(msg: str) -> "None":
@@ -72,8 +73,14 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
     if not lines:
         fail(f"{label} is empty")
     header = lines[0].lstrip("\ufeff")
-    if header != HEADER:
-        fail(f"{label} header mismatch: expected 13 columns")
+    if header == HEADER:
+        expected = 15
+    elif header == HEADER_13:
+        expected = 13
+    elif header == HEADER_10:
+        expected = 10
+    else:
+        fail(f"{label} header mismatch: expected 10/13/15 columns")
     rows = []
     for lineno, raw in enumerate(lines[1:], start=2):
         line = raw.rstrip("\r")
@@ -81,14 +88,21 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
             continue
         if line.startswith("#"):
             continue
-        rows.append((lineno, line))
+        cols = line.split("\t")
+        if len(cols) != expected:
+            fail(f"{label} line {lineno}: expected {expected} columns, got {len(cols)}")
+        if expected == 10:
+            cols += ["-", "-", "-", "-", "-"]
+        elif expected == 13:
+            cols += ["-", "-"]
+        rows.append((lineno, "\t".join(cols)))
     return header, rows
 
 
 def validate_new(lineno: int, line: str) -> None:
     fields = line.split("\t")
-    if len(fields) != 13:
-        fail(f"artifact line {lineno}: expected 13 columns, got {len(fields)}")
+    if len(fields) != 15:
+        fail(f"artifact line {lineno}: expected 15 columns, got {len(fields)}")
     if not fields[0] or not fields[1] or not fields[2] or not fields[7]:
         fail(f"artifact line {lineno}: empty timestamp/version/mode/env")
     try:
@@ -122,9 +136,9 @@ with os.fdopen(fd, "w", encoding="utf-8") as fh:
     fh.write("\n".join(out_lines) + "\n")
 os.replace(tmp_name, history_path)
 
-# 以最后一条新增行为准统计同宿主样本数；没有新增则看本地最后一条 13 列行。
+# 以最后一条新增行为准统计同宿主样本数；没有新增则看本地最后一条 15 列行。
 probe = added[-1] if added else next((line for line in reversed(local_lines)
-                                      if len(line.split("\t")) == 13), "")
+                                      if len(line.split("\t")) == 15), "")
 host_samples = 0
 host = ""
 if probe:
@@ -132,7 +146,7 @@ if probe:
     host = f"{f[10]} / {f[11]}c / {f[12]}"
     for line in out_lines[1:]:
         g = line.split("\t")
-        if len(g) == 13 and g[10] == f[10] and g[11] == f[11] and g[12] == f[12]:
+        if len(g) == 15 and g[10] == f[10] and g[11] == f[11] and g[12] == f[12]:
             host_samples += 1
 
 bootstrap = "y" if host_samples < 3 else "n"

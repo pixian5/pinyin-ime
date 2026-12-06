@@ -11,7 +11,7 @@ import statistics
 import sys
 from pathlib import Path
 
-HISTORY_FIELDS = 13
+HISTORY_FIELDS = 15
 DEFAULT_MIN_SAMPLES = 3
 DEFAULT_WINDOW = 10
 DEFAULT_FACTOR = 1.25

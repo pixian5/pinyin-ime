@@ -324,8 +324,8 @@ cd /path/to/pinyin-ime
 | `core` | 纯引擎候选生成 | `ctx.type()` + `ctx.candidates()` |
 | `ipc` | 常驻 CLI 行模式 | 含 stdin/stdout 管道与行模式后处理 |
 
-`bench/perf-history.tsv` 从 v0.9.304 起为 10 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms/env/thr_ms/margin_pct`；
-旧 6 列行自动补 `mode=ipc`，旧 7 列行自动补 `env=- / thr=0.000 / margin=0.000`。gate 行 `mode=decode-gate`，`env=local|ci`。
+`bench/perf-history.tsv` 从 v0.9.320 起为 15 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms/env/thr_ms/margin_pct/cpu_model/cpu_cores/host_name/host/load1`；
+旧 6/7/10/13 列行自动补空，保持可读。`host` 为 `<cpu model>|<nproc>|<MemTotal>` 宿主指纹，`load1` 为门禁开始时的 1 分钟负载。gate 行 `mode=decode-gate`，`env=local|ci`。
 
 
 ### 分段热点（v0.9.294）
@@ -378,10 +378,10 @@ npm run --silent gate:decode -- --fast  # 单次自查
 单次 gate p95 受调度迁移/背景负载影响；需要趋势判断时用：
 
 ```sh
-GATE_STABLE_RUNS=10 GATE_STABLE_WARMUP=1 GATE_STABLE_CPU=1 npm run --silent gate:stable
+GATE_SAMPLES=20 GATE_STABLE_WARMUP=1 GATE_STABLE_CPU=1 npm run --silent gate:stable
 ```
 
-默认预热 1 次、`taskset -c 1` 固定单核；v0.9.307 起自适应：先采 3 次，全 `<80% thr` 走 `fast-pass`，≥2 次超 thr 走 `early-fail`，否则补到 10 次取中位 `full`。v0.9.308 起阈值 portable：`perf-history.tsv` 13 列（新增 `cpu_model`/`cpu_cores`/`host_name`），同宿主类别最近 10 条 p95 中位 ×1.25、向上取 0.1ms、硬封顶 4.0ms；同宿主不足 3 条先用同 env 最近宿主 bootstrap，仍不足才回绝对阈值，绝对回退也受 4.0 硬顶。输出 `GATE ADAPTIVE | path ... | runs ... | p95 ... | saved ...`、`GATE STABLE | path ... | mode relative|abs | ...` 与 `GATE PORTABLE | col-added 3 | host-key y|n | gate-mode ... | local-margin ... | ci-margin ...`。容器内 `/proc/sys/vm/drop_caches` 只读时不强行清缓存。
+默认预热 1 次、`taskset -c 1` 固定单核；v0.9.307 起自适应：先采 3 次，全 `<80% thr` 走 `fast-pass`，≥2 次超 thr 走 `early-fail`，否则补到 10 次取中位 `full`。v0.9.308 起阈值 portable：`perf-history.tsv` 15 列（新增 `cpu_model`/`cpu_cores`/`host_name`/`host`/`load1`），同宿主类别最近 10 条 p95 中位 ×1.25、向上取 0.1ms、硬封顶 4.0ms；同宿主不足 3 条先用同 env 最近宿主 bootstrap，仍不足才回绝对阈值，绝对回退也受 4.0 硬顶。输出 `GATE ADAPTIVE | path ... | runs ... | p95 ... | saved ...`、`GATE STABLE | path ... | mode relative|abs | ...` 与 `GATE PORTABLE | col-added 3 | host-key y|n | gate-mode ... | local-margin ... | ci-margin ...`。容器内 `/proc/sys/vm/drop_caches` 只读时不强行清缓存。
 
 v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**；v0.9.303 拆成环境变量 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**；v0.9.304 加余量带：`margin=(thr-p95)/thr`，≥10% ok、3%–10% warn、<3% near、p95>thr fail，warn/near 提示重测基线。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `GATE MARGIN | thr ... | p95 ... | margin ...% | state ... | history y`。
 
