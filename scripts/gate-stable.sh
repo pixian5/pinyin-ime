@@ -45,7 +45,7 @@ THRESH_LINE="$(python3 scripts/gate-threshold.py \
   --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
   --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
   --factor "$REL_FACTOR" --cap "$ABS_CAP" --mode "$GATE_MODE_ENV")"
-IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH <<< "$THRESH_LINE"
+IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 <<< "$THRESH_LINE"
 case "$GATE_MODE" in relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
 export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
 echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH" >&2
@@ -106,7 +106,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" <<'PY'
 import re
 import statistics
 import sys
@@ -132,6 +132,10 @@ host_cpu = sys.argv[17]
 host_cores = sys.argv[18]
 host_name = sys.argv[19]
 host_match = sys.argv[20]
+local_p50_hist = float(sys.argv[21])
+ci_p50_hist = float(sys.argv[22])
+local_n = int(sys.argv[23])
+ci_n = int(sys.argv[24])
 
 
 def one(path: Path):
@@ -235,6 +239,45 @@ ci_margin = ((ci_thr - ci_p95_use) / ci_thr * 100.0) if ci_thr and ci_p95_use el
 print(
     f"GATE PORTABLE | col-added 3 | host-key {host_key_ok} | gate-mode {gate_mode} | "
     f"local-margin {local_margin:.1f}% | ci-margin {ci_margin:.1f}%"
+)
+
+host_samples = local_n if env_label == "local" else ci_n
+host_p50 = local_p50_hist if env_label == "local" else ci_p50_hist
+host_p95 = local_p95_hist if env_label == "local" else ci_p95_hist
+local_margin_hist = ((local_thr - local_p95_hist) / local_thr * 100.0) if local_thr and local_p95_hist else 0.0
+ci_margin_hist = ((ci_thr - ci_p95_hist) / ci_thr * 100.0) if ci_thr and ci_p95_hist else 0.0
+abs_hit = med_fast_p50 > thr or med_fast_p95 > thr
+# 只审计当前 env 的 margin；另一个 env 的 margin 只作为上下文打印，避免
+# 本地跑时被 CI 历史 margin 误标成命中。
+local_hit = env_label == "local" and local_margin < 9.5
+ci_hit = env_label == "ci" and ci_margin < 21.8
+cap_hit = thr >= 4.0 or med_fast_p95 > 4.0
+rel_margin_pass = not (local_hit or ci_hit)
+if gate_ok:
+    hint = (f"gate ok; host p50 {host_p50:.3f} p95 {host_p95:.3f}; "
+            f"sample p95 {med_fast_p95:.3f}; rel-margin {'pass' if rel_margin_pass else 'fail'}; "
+            f"local-margin {local_margin:.1f}% ci-margin {ci_margin:.1f}%; "
+            f"samples {host_samples}{' bootstrap' if host_samples < 3 else ''}")
+else:
+    why = []
+    if abs_hit:
+        why.append(f"abs({thr:.1f})")
+    if local_hit:
+        why.append(f"local-margin({local_margin:.1f}%<9.5%)")
+    if ci_hit:
+        why.append(f"ci-margin({ci_margin:.1f}%<21.8%)")
+    if cap_hit:
+        why.append(f"cap({4.0:.1f})")
+    if not why:
+        why.append(f"relative/diff(fails={fails})")
+    hint = (f"FAIL by {'+'.join(why)}; host p50 {host_p50:.3f} p95 {host_p95:.3f}; "
+            f"sample p95 {med_fast_p95:.3f}; rel-margin {'pass' if rel_margin_pass else 'fail'}; "
+            f"local-margin {local_margin:.1f}% ci-margin {ci_margin:.1f}%; "
+            f"samples {host_samples}{' bootstrap' if host_samples < 3 else ''}")
+print(
+    f"GATE DIAG | abs {'y' if abs_hit else 'n'} | local {'y' if local_hit else 'n'} | "
+    f"ci {'y' if ci_hit else 'n'} | cap {'y' if cap_hit else 'n'} | "
+    f"host-samples {host_samples} | hint {hint}"
 )
 if not gate_ok or not history_ok:
     raise SystemExit(1)

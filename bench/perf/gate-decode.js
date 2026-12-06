@@ -187,6 +187,14 @@ const values = {
   fastP50: Number(fast[1]),
   fastP95: Number(fast[2]),
 };
+// 诊断专用：只改本次内存中的样本，不写历史；用于验证 GATE DIAG 的
+// “abs 3.6 / host p95 3.88”失败形态。正常 CI 不设此环境变量。
+const fakeP95 = process.env.PINYIN_IME_GATE_DIAG_FAKE_P95;
+if (fakeP95 !== undefined && fakeP95 !== '') {
+  const n = Number(fakeP95);
+  if (!Number.isFinite(n) || n <= 0) fail(`PINYIN_IME_GATE_DIAG_FAKE_P95 非法: ${fakeP95}`);
+  values.fastP95 = n;
+}
 const delta = Number(ab[3]);
 const fastDelta = Number(fast[3]);
 const fastDiff = Number(fast[4]);

@@ -97,25 +97,39 @@ def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples, fallback_k
     """同宿主优先；新宿主没有 3 条历史时，用同 env 最近宿主做 bootstrap。"""
     def values_for(k):
         out = []
+        p50 = []
         last = 0.0
+        last_p50 = 0.0
         for row in rows:
             if row[7] != env or row_key(row) != k:
                 continue
             out.append(float(row[4]))
             last = float(row[4])
-        return out[-window:], last
+            try:
+                v50 = float(row[3])
+            except ValueError:
+                v50 = 0.0
+            if v50 > 0:
+                p50.append(v50)
+                last_p50 = v50
+        return out[-window:], last, p50[-window:], last_p50
 
-    vals, latest = values_for(key)
+    vals, latest, p50s, latest_p50 = values_for(key)
+    same_n = len(vals)
     match = "same"
     if len(vals) < min_samples and fallback_key and fallback_key != key:
-        fvals, flatest = values_for(fallback_key)
+        fvals, flatest, fp50s, flatest_p50 = values_for(fallback_key)
         if len(fvals) >= min_samples:
-            vals, latest = fvals, flatest
+            vals, latest, p50s, latest_p50 = fvals, flatest, fp50s, flatest_p50
             match = "latest"
     if len(vals) >= min_samples:
-        return math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10, "relative", len(vals), latest, match
+        return (math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10,
+                "relative", same_n, latest, match,
+                statistics.median(p50s) if p50s else 0.0)
     # 绝对回退也必须守住绝对上限，不能让 5.1 的 CI 回退绕过 4.0。
-    return round(min(abs_ms, cap_ms), 1), "abs", len(vals), latest, "none"
+    return (round(min(abs_ms, cap_ms), 1), "abs", same_n, latest, "none",
+            statistics.median(p50s) if p50s else 0.0)
+
 
 
 def main():
@@ -148,13 +162,14 @@ def main():
     if args.mode == "abs":
         local_thr, local_mode, local_n, local_p95, local_match = round(min(args.abs, args.cap), 1), "abs", 0, 0.0, "none"
         ci_thr, ci_mode, ci_n, ci_p95, ci_match = round(min(args.abs_ci, args.cap), 1), "abs", 0, 0.0, "none"
+        local_p50 = ci_p50 = 0.0
     else:
         local_fallback = latest_key(rows, "local", local_key)
         ci_fallback = latest_key(rows, "ci", ci_key)
-        local_thr, local_mode, local_n, local_p95, local_match = pick(
+        local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
             rows, "local", local_key, args.abs, args.factor, args.cap,
             args.window, args.min_samples, local_fallback)
-        ci_thr, ci_mode, ci_n, ci_p95, ci_match = pick(
+        ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50 = pick(
             rows, "ci", ci_key, args.abs_ci, args.factor, args.cap,
             args.window, args.min_samples, ci_fallback)
 
@@ -169,6 +184,7 @@ def main():
         f"{local_p95:.3f}", f"{ci_p95:.3f}",
         str(local_n), str(ci_n),
         cpu, str(cores), host, current_match,
+        f"{local_p50:.3f}", f"{ci_p50:.3f}",
     ]))
 
 

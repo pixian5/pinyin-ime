@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.310（2026-12-06）
+
+- 门禁自证：稳定门禁新增 `GATE DIAG`，逐条输出 `abs/local/ci/cap` 的 y/n、该 host 历史 p50/p95、样本数，以及 `bootstrap` 标记；失败时 `hint` 直接写 `FAIL by abs(3.6)` 这类判据，减少人工翻日志。
+- `gate-threshold.py` 追加 host 历史 p50 两列（local/ci），`gate-stable.sh` 读取并在诊断中使用；host 样本 <3 显式标记 `bootstrap`。
+- 增加诊断专用 `PINYIN_IME_GATE_DIAG_FAKE_P95`（只改本次内存样本，不写历史），用 3.88 样本验证 `abs(3.6)` 失败格式；正常 CI 不设置。
+- 验证：注入 3.88 输出 `GATE DIAG | abs y | local n | ci y | cap n | host-samples 3 | hint FAIL by abs(3.6)+ci-margin(...)`；`VERSION`、package、README、CHANGELOG、CLI 快照同步到 `0.9.310`。
+
 ## v0.9.309（2026-12-06）
 
 - 修复 TSan 自测夹具的并发误用：第 8 段共享同一个 `PinyinIMEEngine` 时，多个线程并发构造/析构 `PinyinIMEState` 并调 `context_.type()` / `resetState()`，会并发写坏 libime 字典缓存与 fcitx `Signal`，最终在 `~PinyinIMEEngine` 的 `_unregisterSignal` 处炸成 `SEGV 0x18`。
