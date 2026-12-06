@@ -2345,9 +2345,29 @@ int main(int argc, char **argv) {
                 if (fin) ime.model()->load(fin);
             }
             if (std::filesystem::exists(userDictPath)) {
-                ime.dict()->load(PinyinDictionary::UserDict, userDictPath.c_str(),
-                                 PinyinDictFormat::Binary);
-                if (!quiet) std::cerr << "pinyin_ime_cli: 已加载用户数据 " << userDataDir << "\n";
+                // v0.9.317：先解析到临时词典，确认真有词条再覆盖现有 UserDict。
+                // 空 user.dict 直接 load 会清掉 --extra-dict 已加载的词（#8 冰美式）。
+                bool userDictHasEntries = false;
+                try {
+                    PinyinDictionary probe;
+                    probe.load(PinyinDictionary::UserDict, userDictPath.c_str(),
+                               PinyinDictFormat::Binary);
+                    const auto *trie = probe.trie(PinyinDictionary::UserDict);
+                    userDictHasEntries = trie && !trie->empty();
+                } catch (const std::exception &e) {
+                    if (!quiet) {
+                        std::cerr << "pinyin_ime_cli: 用户词典解析失败，跳过: "
+                                  << userDictPath << " (" << e.what() << ")\n";
+                    }
+                }
+                if (userDictHasEntries) {
+                    ime.dict()->load(PinyinDictionary::UserDict, userDictPath.c_str(),
+                                     PinyinDictFormat::Binary);
+                    if (!quiet) std::cerr << "pinyin_ime_cli: 已加载用户数据 " << userDataDir << "\n";
+                } else if (!quiet) {
+                    std::cerr << "pinyin_ime_cli: 用户词典为空，跳过（不覆盖 --extra-dict）: "
+                              << userDictPath << "\n";
+                }
             }
             userDataLoaded = true;
         }
