@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.311（2026-12-06）
+
+- CI 历史持久化：新增 `scripts/gate-history.py`，直接使用 Actions 注入的 `ACTIONS_CACHE_URL` / `ACTIONS_RUNTIME_TOKEN` 调用 cache API，不依赖 workflow 的 `actions/cache` step（当前 PAT 无 workflow scope）。
+- 每次 `gate-stable.sh` 开始前按 `perf-history-` 前缀恢复最近快照并合并；结束时以 `perf-history-<run_id>-<attempt>` 唯一 key 保存完整历史，避免 cache 条目不可覆盖导致丢更新。
+- 同 ref 由既有 `concurrency: ci-${{ github.ref }}` 串行；cache 失败只告警，不改变门禁退出码。
+- 版本同步到 `0.9.311`。
+
 ## v0.9.310（2026-12-06）
 
 - 门禁自证：稳定门禁新增 `GATE DIAG`，逐条输出 `abs/local/ci/cap` 的 y/n、该 host 历史 p50/p95、样本数，以及 `bootstrap` 标记；失败时 `hint` 直接写 `FAIL by abs(3.6)` 这类判据，减少人工翻日志。
