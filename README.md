@@ -1,11 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.313`（2026-12-06）
+当前源码版本：`0.9.314`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## CI 预检与失败归因
+
+CI 跑完执行 `npm run history:sync`。
 
 GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再跑 `bash scripts/preflight.sh --json`（完整 5 步，含 42 例 bench）：JSON 落到 `$RUNNER_TEMP/preflight.json`，人类日志另存并回显；`node .github/scripts/preflight-summary.js` 解析后向 `$GITHUB_STEP_SUMMARY` 写「步骤 / 结果 / 秒数 + Total」表格。preflight 失败时仍写 summary，并保留原退出码；同时把 JSON/日志落 `preflight-failure.json` / `preflight-failure.log`，Summary 追加失败步骤末尾 20 行代码块。`Upload preflight failure` 在 preflight 失败时上传 artifact `preflight-failure`，保留 7 天。与本地入口一致，依次执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh`、分类器单测和 `bench snapshot`；第 5 步调用 `scripts/cli_snapshot_test.sh`，把 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出。CI 实测 preflight 2s（bench 1s、42 例 0 差异），低于 90s 门限，因此不再加 `--skip-bench`；本地只想快速检查时仍可加。后续默认基线自测、benchmark 与失败归因步骤保持不变。镜像自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
 
@@ -21,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CI 历史同步 runbook（0.9.314）**：`npm run history:sync` 自动取当前分支最近一次 run 的 `perf-history-<run>.tsv`，下载后调 `merge-history.sh`，输出 `rows +N / dup M`；无 artifact/已合并均 exit 0，`--dry-run` 不改本地历史。实跑 run `47606150057`：`rows +1 / dup 0`，再跑 `rows +0 / dup 1`。详见 **[CI 历史同步 runbook](docs/20261206-1225-CI历史同步runbook-豆包.md)**。
 - **CI 历史只读降级（`work y`，0.9.313）**：CI 不再尝试 cache/仓库写回；`build-eval` 在 Decode gate 后导出 `perf-history-<run>.tsv`（表头 + 本次宿主行）为 artifact，并把同一行写入 job summary。本地 `scripts/merge-history.sh` 把 artifact 合并进 `bench/perf-history.tsv`，去重、保序、校验 13 列；9V74 行实测 `host-samples 1` / `bootstrap y`，重复合并 `added 0`。PAT 加 `workflow` scope 后可升级为自动写回（用户可选）。详见 **[CI 历史降级 artifact](docs/20261206-1215-CI历史降级artifact-豆包.md)**。
 - **HISTORY PERSIST 阻断（`work n`，0.9.312）**：cache 尝试（`gate-history.py`，已在 0.9.313 移除）曾实现 restore/save，但真实 CI run `47604985795` 的 shell step 日志为 `GATE HISTORY | env run=set url= token= v2=unset`——runner 只把 `ACTIONS_CACHE_URL`/`ACTIONS_RUNTIME_TOKEN` 注入 JavaScript action，`run:` 脚本拿不到；同时 PAT 只有 `repo` scope，临时分支改 `ci.yml` 被 `without workflow scope` 拒绝，`permissions: contents: read` 也禁止 CI 回写。两次 run：9V74 `host-samples 0`，7763 `host-samples 3`（来自仓库既有历史，不是 cache）。详见 **[CI 历史持久化阻断](docs/20261206-1152-CI历史持久化阻断-豆包.md)**。
 

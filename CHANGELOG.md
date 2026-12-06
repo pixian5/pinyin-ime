@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.314（2026-12-06）
+
+- 新增 `scripts/history-sync.sh` 与 `npm run history:sync`：自动取当前分支最近一次 CI run 的 `perf-history-<run>.tsv`，下载后调用 `merge-history.sh`，输出 `rows +N / dup M`。
+- 无 artifact、artifact 已合并均 exit 0；`--dry-run` 只合并到临时副本，不改本地历史表。
+- README CI 章节加“CI 跑完执行 `npm run history:sync`”。
+- 版本同步到 `0.9.314`。
+
 ## v0.9.313（2026-12-06）
 
 - CI 历史改为只读降级：`build-eval` 在 gate 后导出 `perf-history-<run>.tsv`（表头 + 本次宿主行）为 artifact，并把同一行写入 job summary；不再尝试 cache/仓库写回。
