@@ -45,9 +45,10 @@ THRESH_LINE="$(python3 scripts/gate-threshold.py \
   --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
   --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
   --factor "$REL_FACTOR" --cap "$ABS_CAP" --mode "$GATE_MODE_ENV")"
-IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME <<< "$THRESH_LINE"
+IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH <<< "$THRESH_LINE"
 case "$GATE_MODE" in relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
 export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
+echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH" >&2
 
 # 10 次采样只是子样本；历史表只落一行中位数汇总，避免一次 gate 写 10 行。
 export PINYIN_IME_GATE_HISTORY=0
@@ -105,7 +106,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" <<'PY'
 import re
 import statistics
 import sys
@@ -130,6 +131,7 @@ ci_p95_hist = float(sys.argv[16])
 host_cpu = sys.argv[17]
 host_cores = sys.argv[18]
 host_name = sys.argv[19]
+host_match = sys.argv[20]
 
 
 def one(path: Path):
@@ -216,7 +218,7 @@ except OSError as exc:
 print(
     f"GATE STABLE | path {path_label} | runs {runs} | warmup {warmup} | p95-range "
     f"{min(fast_p95):.3f}-{max(fast_p95):.3f} | median {med_fast_p95:.3f} | "
-    f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | mode {gate_mode} | thr {thr_label} | cpu {cpu_label} | "
+    f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | mode {gate_mode} | host-match {host_match} | thr {thr_label} | cpu {cpu_label} | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
     f"history {'y' if history_ok else 'n'}"

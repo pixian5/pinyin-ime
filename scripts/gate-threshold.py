@@ -29,7 +29,19 @@ def cpu_model() -> str:
 
 
 def cpu_cores() -> int:
-    return os.cpu_count() or 1
+    # 与 Node os.cpus().length 对齐：数 /proc/cpuinfo 的逻辑 processor，
+    # 不用 os.cpu_count()/sched_getaffinity（taskset -c 1 或容器 quota 会把它压成 1）。
+    try:
+        n = sum(1 for line in Path("/proc/cpuinfo").read_text(errors="replace").splitlines()
+                if line.startswith("processor"))
+        if n:
+            return n
+    except OSError:
+        pass
+    try:
+        return len(os.sched_getaffinity(0)) or 1
+    except AttributeError:
+        return os.cpu_count() or 1
 
 
 def host_name() -> str:
@@ -81,18 +93,29 @@ def latest_key(rows, env, current_key):
     return current_key
 
 
-def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples):
-    vals = []
-    latest = 0.0
-    for row in rows:
-        if row[7] != env or row_key(row) != key:
-            continue
-        vals.append(float(row[4]))
-        latest = float(row[4])
-    vals = vals[-window:]
+def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples, fallback_key=""):
+    """同宿主优先；新宿主没有 3 条历史时，用同 env 最近宿主做 bootstrap。"""
+    def values_for(k):
+        out = []
+        last = 0.0
+        for row in rows:
+            if row[7] != env or row_key(row) != k:
+                continue
+            out.append(float(row[4]))
+            last = float(row[4])
+        return out[-window:], last
+
+    vals, latest = values_for(key)
+    match = "same"
+    if len(vals) < min_samples and fallback_key and fallback_key != key:
+        fvals, flatest = values_for(fallback_key)
+        if len(fvals) >= min_samples:
+            vals, latest = fvals, flatest
+            match = "latest"
     if len(vals) >= min_samples:
-        return math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10, "relative", len(vals), latest
-    return round(abs_ms, 1), "abs", len(vals), latest
+        return math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10, "relative", len(vals), latest, match
+    # 绝对回退也必须守住绝对上限，不能让 5.1 的 CI 回退绕过 4.0。
+    return round(min(abs_ms, cap_ms), 1), "abs", len(vals), latest, "none"
 
 
 def main():
@@ -123,18 +146,21 @@ def main():
     ci_key = current_key if args.env == "ci" else latest_key(rows, "ci", current_key)
 
     if args.mode == "abs":
-        local_thr, local_mode, local_n, local_p95 = round(args.abs, 1), "abs", 0, 0.0
-        ci_thr, ci_mode, ci_n, ci_p95 = round(args.abs_ci, 1), "abs", 0, 0.0
+        local_thr, local_mode, local_n, local_p95, local_match = round(min(args.abs, args.cap), 1), "abs", 0, 0.0, "none"
+        ci_thr, ci_mode, ci_n, ci_p95, ci_match = round(min(args.abs_ci, args.cap), 1), "abs", 0, 0.0, "none"
     else:
-        local_thr, local_mode, local_n, local_p95 = pick(
+        local_fallback = latest_key(rows, "local", local_key)
+        ci_fallback = latest_key(rows, "ci", ci_key)
+        local_thr, local_mode, local_n, local_p95, local_match = pick(
             rows, "local", local_key, args.abs, args.factor, args.cap,
-            args.window, args.min_samples)
-        ci_thr, ci_mode, ci_n, ci_p95 = pick(
+            args.window, args.min_samples, local_fallback)
+        ci_thr, ci_mode, ci_n, ci_p95, ci_match = pick(
             rows, "ci", ci_key, args.abs_ci, args.factor, args.cap,
-            args.window, args.min_samples)
+            args.window, args.min_samples, ci_fallback)
 
     mode = local_mode if args.env == "local" else ci_mode
     thr = local_thr if args.env == "local" else ci_thr
+    current_match = local_match if args.env == "local" else ci_match
     host_key_ok = "y" if cpu and cores and host else "n"
     # 输出固定 tab 分隔；CPU model 含空格，shell 必须用 IFS=$'\t' 读取。
     print("\t".join([
@@ -142,7 +168,7 @@ def main():
         f"{local_thr:.1f}", f"{ci_thr:.1f}",
         f"{local_p95:.3f}", f"{ci_p95:.3f}",
         str(local_n), str(ci_n),
-        cpu, str(cores), host,
+        cpu, str(cores), host, current_match,
     ]))
 
 
