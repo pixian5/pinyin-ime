@@ -2613,9 +2613,17 @@ int main(int argc, char **argv) {
                     continue;
                 }
             }
-            if (correctPinyin && pinyin_corrector::should_correct(line)) {
-                std::string fixed = pinyin_corrector::correct_to_string(line);
-                if (!fixed.empty()) line = fixed;
+            // v0.9.326：默认只修复「非全拼、等长 1~2 处替换」的疑似打错；
+            // --correct 仍保留更宽的显式纠错路径。
+            {
+                std::string fixed = pinyin_corrector::auto_correct_to_string(line);
+                if (!fixed.empty()) {
+                    line = fixed;
+                } else if (correctPinyin && !pinyin_corrector::is_full_pinyin(line) &&
+                           pinyin_corrector::should_correct(line)) {
+                    fixed = pinyin_corrector::correct_to_string(line);
+                    if (!fixed.empty()) line = fixed;
+                }
             }
             line = disambiguate_if_needed(line);
             // v0.9.85: 空格分隔 → 分段解码再拼接（"nihao shijie" → "你好"+"世界"）
@@ -3603,9 +3611,17 @@ int main(int argc, char **argv) {
                         }
                     }
                 }
-            if (correctPinyin && pinyin_corrector::should_correct(line)) {
-                std::string fixed = pinyin_corrector::correct_to_string(line);
-                if (!fixed.empty()) line = fixed;
+            // v0.9.326：默认只修复「非全拼、等长 1~2 处替换」的疑似打错；
+            // --correct 仍保留更宽的显式纠错路径。
+            {
+                std::string fixed = pinyin_corrector::auto_correct_to_string(line);
+                if (!fixed.empty()) {
+                    line = fixed;
+                } else if (correctPinyin && !pinyin_corrector::is_full_pinyin(line) &&
+                           pinyin_corrector::should_correct(line)) {
+                    fixed = pinyin_corrector::correct_to_string(line);
+                    if (!fixed.empty()) line = fixed;
+                }
             }
             // v0.9.89: 数字转中文
             if (numConvert || numAmount || numUpper) {

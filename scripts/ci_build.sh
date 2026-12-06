@@ -39,6 +39,7 @@ if [ "$STAGE" != "benchmark-only" ]; then
 
     echo "== 单元测试 =="
     ./cpp/build/quick_input_test | tail -1
+    ./cpp/build/pinyin_corrector_test --self-test
 
     echo "== 编译警告（单测/CLI/addon）=="
     bash scripts/warnings_check.sh --all

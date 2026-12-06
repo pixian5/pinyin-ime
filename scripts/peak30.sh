@@ -9,9 +9,9 @@
 #   - 30 条日常/办公/网络高频短语，逐条取 top1；
 #   - 每次新建 user-data，按 data/preset_learning.txt 的 warmup 口径预热：
 #     普通条目 3x、CRITICAL 条目 10x；
-#   - #24 在 cases.tsv 标 known_issue=1：输入串 juile 应为 juele，
-#     当前切分 ju+i+le，属已知输入/切分问题，不计为 unexpected；
-#   - 只报 hit/30 与 known-issue，不改算法、不改候选。
+#   - #24 曾标 known_issue=1；0.9.326 起默认自动纠错修复（j/q/x+ui→ue），
+#     现为普通用例，仍逐条取 top1；
+#   - 只报 hit/30 与 known-issue。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

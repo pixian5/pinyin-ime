@@ -33,4 +33,9 @@ bool should_correct(const std::string &pinyin);
 // 便捷封装：纠正后串成 `'` 分隔字符串（供解码前端）；失败返回空串。
 std::string correct_to_string(const std::string &pinyin, int maxDist = 2);
 
+// v0.9.326：默认解码前的保守自动纠错。
+// 仅处理「非全拼、等长、1~2 处替换、纠正后仍是合法全拼」的输入；
+// 全拼、简拼、英文、混合输入与插入/删除型错误一律返回空串，避免误伤。
+std::string auto_correct_to_string(const std::string &pinyin);
+
 } // namespace pinyin_corrector

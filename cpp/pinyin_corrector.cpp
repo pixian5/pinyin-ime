@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cfloat>
 #include <cmath>
 #include <cstdint>
@@ -203,6 +204,12 @@ std::vector<std::string> confusion_siblings(const std::string &syl) {
         } else if (ends(shortf)) {
             out.push_back(syl.substr(0, syl.size() - std::char_traits<char>::length(shortf)) + longf);
         }
+    }
+    // v0.9.326: j/q/x + ui 不是合法音节，常见把 jue/que/xue 打成 jui/qui/xui。
+    // 只做「非法 jui → jue」单向映射，避免把合法 jue 反向纠成 jui。
+    if (syl.size() == 3 && (syl[0] == 'j' || syl[0] == 'q' || syl[0] == 'x') &&
+        syl[1] == 'u' && syl[2] == 'i') {
+        out.push_back(std::string(1, syl[0]) + "ue");
     }
     // v0.9.27: 韵母音近混淆（ou↔ao, uo↔o, ui↔uei）
     const std::pair<const char *, const char *> vowelConf[] = {
@@ -439,10 +446,12 @@ bool should_correct(const std::string &pinyin) {
 
     // ③ 含元音的疑似全拼打错：保守启发式（见头文件注释）。
     auto r = correct(pinyin, 2); // 允许 1~2 处单元编辑（替换为主）
-    if (!r || r->size() > 2) {
-        // 纠正失败或纠正后音节过多（bjdaxue 会被切成 bo|da|xue 三音节）→ 疑似混合输入
+    if (!r) {
         return false;
     }
+    // v0.9.326: 长句也可能只有一处替换型打错（如 zhejiadianzhendejuile）。
+    // 不再用「音节数 <= 2」一刀切；改用「等长 + 替换数 1~2」约束，
+    // 混合输入/简拼仍会因不等长或替换过多被拦下。
     std::string rejoin;
     for (const auto &syl : *r) {
         rejoin += syl;
@@ -468,6 +477,36 @@ std::string correct_to_string(const std::string &pinyin, int maxDist) {
         out += (*r)[i];
     }
     return out;
+}
+
+std::string auto_correct_to_string(const std::string &pinyin) {
+    std::string compact;
+    compact.reserve(pinyin.size());
+    for (unsigned char c : pinyin) {
+        if (std::isalpha(c)) compact.push_back(static_cast<char>(std::tolower(c)));
+    }
+    if (compact.empty() || is_full_pinyin(compact)) return "";
+    // 只对长串启用：短串里英文/简拼/双拼比例高，宁可不纠。
+    // 12 个字母以上基本是整句全拼，误伤面小；#24 的输入为 22 字母。
+    if (compact.size() < 12) return "";
+    if (!should_correct(compact)) return "";
+    const std::string fixed = correct_to_string(compact);
+    if (fixed.empty()) return "";
+
+    std::string fixedCompact;
+    fixedCompact.reserve(fixed.size());
+    for (unsigned char c : fixed) {
+        if (std::isalpha(c)) fixedCompact.push_back(static_cast<char>(std::tolower(c)));
+    }
+    // 只接受「等长替换型」：插入/删除型（如 zhng→zhong）不走默认路径，
+    // 避免把简拼/漏打元音误当自动纠错；且纠正后必须能零编辑切成合法全拼。
+    if (fixedCompact.size() != compact.size() || !is_full_pinyin(fixedCompact)) return "";
+    size_t diffs = 0;
+    for (size_t i = 0; i < compact.size(); ++i) {
+        if (compact[i] != fixedCompact[i]) ++diffs;
+    }
+    if (diffs < 1 || diffs > 2) return "";
+    return fixed;
 }
 
 } // namespace pinyin_corrector

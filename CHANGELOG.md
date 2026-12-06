@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.326（2026-12-07）
+
+- 修复 #24 `zhejiadianzhendejuile`：新增 `j/q/x + ui → ue` 音节混淆规则，纠正器把非法 `jui` 识别为 `jue`，不再落到 `kuile`。
+- 放宽 `should_correct` 的长句门控：不再用「音节数 ≤ 2」一刀切，改为「等长 + 1~2 处替换」约束；长句单处替换型打错可进入纠错。
+- CLI 默认解码前增加保守自动纠错：仅对 ≥12 字母、非全拼、等长 1~2 处替换、纠正后仍是合法全拼的输入生效；全拼/简拼/英文/插入删除型不处理。`--correct` 与 addon `EnableCorrect` 均改为只对非全拼输入生效。
+- 新增 `pinyin_corrector_test --self-test` 边界回归并接入 CI；PEAK30 **30/30**（known-issue 0），42 例 CLI 快照差异 0，preflight 5/5。
+- 未改候选生成、nbest、rerankPool、CharLM、门禁阈值；版本同步到 `0.9.326`。
+
 ## v0.9.325（2026-12-07）
 
 - `scripts/ci_build.sh` 在 `GITHUB_ACTIONS=true` 的 `pre-benchmark` 阶段增加 `npm run --silent bench:peak30`，CI 构建后自动跑 PEAK30 高频短语回归。
