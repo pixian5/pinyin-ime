@@ -41,6 +41,7 @@ fi
 TMP="$(mktemp -d)"
 HISTORY_FILE="$ROOT/bench/perf-history.tsv"
 HISTORY_CACHE_KEY=""
+echo "GATE HISTORY | env run=${GITHUB_RUN_ID:+set} url=${ACTIONS_CACHE_URL:+set} token=${ACTIONS_RUNTIME_TOKEN:+set} v2=${ACTIONS_CACHE_SERVICE_V2:-unset}" >&2
 if [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${ACTIONS_CACHE_URL:-}" ]; then
   python3 scripts/gate-history.py restore --file "$HISTORY_FILE" || true
   HISTORY_CACHE_KEY="perf-history-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-1}"
