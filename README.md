@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.321`（2026-12-06）
+当前源码版本：`0.9.322`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CI PREFLIGHT（0.9.322）**：`ci.yml#build-eval` 原本已有 `Preflight checks`（run `47664843895` Step 9 success，`PREFLIGHT OK`）；当前 PAT 无 `workflow` scope，无法改 workflow 新增 step，改在 `ci_build.sh pre-benchmark` 的 CI 分支内加 `npm run preflight`（原有 step 保留）。`preflight.sh` 增加 CI 无 chroot 守卫：原生 CLI 可执行则全跑 42 例，缺失则仅 skip bench、其余 4 步继续，不尝试 chroot。`ubuntu-24.04` 原生构建，`ci-chroot=n`；本地 `npm run preflight` **5/5**、42 例差异 0。详见 **[CI PREFLIGHT](docs/20261206-2327-CI-PREFLIGHT-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2327-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2327-下一步待实现-豆包.md)**。
 - **CHROOT FIX（0.9.321）**：`npm run preflight` 第 5 步因宿主 GLIBC 2.35 无法执行 chroot/2.38 构建的 `cpp/build/pinyin_ime_cli` 而失败；`preflight.sh` 改为先探测宿主 CLI，不可执行且 chroot 真实产物存在时在 chroot 内跑 42 例快照（`CLI=/tmp/build/pinyin_ime_cli`、`cd /src`），不用 bind mount。补 `preflight` npm 入口；实跑 **5/5 PASS**、bench 42/42、`PREFLIGHT OK`。本仓 preflight 固定 5 步，无 9/9 口径。详见 **[CHROOT FIX](docs/20261206-2305-CHROOT-FIX-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2305-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2305-下一步待实现-豆包.md)**。
 - **HOST PRINT（0.9.320）**：门禁逐次 TSV 表头后写入 `HOST`（`<cpu model>|<nproc>|<MemTotal>`）与 `LOAD`（启动时 load1）；`perf-history.tsv` 从 13 列扩到 15 列（新增 `host`/`load1`，旧行补 `-`）。实跑 `bench/perf-runs/20261206T145809Z.tsv`：10 次、宿主 `Intel Xeon 8457C|2|4129432 kB`、load1 `0.32`，p95 中位 **3.593ms**、CV **2.73%**、thr 4.0、gate ok、本地余量 **10.2%**；未改阈值/引擎。详见 **[HOST PRINT](docs/20261206-2257-HOST-PRINT-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2257-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2257-下一步待实现-豆包.md)**。
 - **LOG KEEP（0.9.319）**：`scripts/gate-stable.sh` 新增 `GATE_SAMPLES`（默认 10，CI 行为不变）与 `bench/perf-runs/<UTC>.tsv` 逐次 p95 落盘（`run_idx`/`p95_ms`/`ts` + `SUMMARY` min/median/max/mean/CV），只保留最近 50 个；临时目录仍清。默认 10 次实跑 `bench/perf-runs/20261206T142707Z.tsv`：p95 中位 **3.260ms**、gate ok。详见 **[LOG KEEP](docs/20261206-2229-LOG-KEEP-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261206-2229-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261206-2229-下一步待实现-豆包.md)**。

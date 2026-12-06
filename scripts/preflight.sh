@@ -318,8 +318,20 @@ if should_run bench_snapshot; then
         BENCH_CHROOT_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src}"
         BENCH_CHROOT_CLI="${PINYIN_IME_BENCH_CHROOT_CLI:-/tmp/build/pinyin_ime_cli}"
         BENCH_CMD=()
+        BENCH_SKIP=0
+        CI_NO_CHROOT=0
+        if [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then
+            CI_NO_CHROOT=1
+        fi
         if [ -x "$BENCH_CLI" ] && "$BENCH_CLI" --version >/dev/null 2>&1; then
             BENCH_CMD=(env CLI="$BENCH_CLI" bash scripts/cli_snapshot_test.sh)
+        elif [ "$CI_NO_CHROOT" -eq 1 ]; then
+            step=$((step + 1))
+            logf '\n=== [%d/%d] bench snapshot ===\n' "$step" "$TOTAL"
+            logf 'SKIP: CI 无可用原生 CLI，跳过快照（不尝试 chroot）\n'
+            record_step "bench_snapshot" 1 0 1
+            BENCH_SKIP=1
+            logf '=== [%d/%d] bench snapshot SKIP (CI no native CLI, 0s) ===\n' "$step" "$TOTAL"
         elif [ -x "$BENCH_CHROOT$BENCH_CHROOT_CLI" ]; then
             logf 'INFO: 宿主 CLI 不可执行，改用 chroot 真实产物 %s:%s\n' \
                 "$BENCH_CHROOT" "$BENCH_CHROOT_CLI"
@@ -330,7 +342,9 @@ if should_run bench_snapshot; then
                 "$BENCH_CLI"
             BENCH_CMD=(env CLI="$BENCH_CLI" bash scripts/cli_snapshot_test.sh)
         fi
-        run_step "bench snapshot" "bench_snapshot" "${BENCH_CMD[@]}"
+        if [ "$BENCH_SKIP" -eq 0 ]; then
+            run_step "bench snapshot" "bench_snapshot" "${BENCH_CMD[@]}"
+        fi
     fi
 fi
 

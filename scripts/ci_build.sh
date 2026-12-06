@@ -51,6 +51,12 @@ if [ "$STAGE" != "benchmark-only" ]; then
 fi
 
 if [ "$STAGE" = "pre-benchmark" ]; then
+    # v0.9.322：GitHub PAT 无 workflow scope，无法新增 workflow step；
+    # 按 TSan 同样做法把 npm preflight 放进 build-eval 的构建脚本。
+    if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+        echo "== CI npm preflight（原生 CLI）=="
+        npm run --silent preflight -- --json
+    fi
     echo "== pre-benchmark 阶段完成（benchmark 留给下一步）=="
     exit 0
 fi

@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.322（2026-12-06）
+
+- `.github/workflows/ci.yml` 不改：`build-eval` 原有 `Preflight checks`（shell 入口）已能跑；当前 GitHub PAT 无 `workflow` scope，无法新增/更新 workflow 文件。
+- 按 TSan 同样做法，在 `scripts/ci_build.sh pre-benchmark` 的 CI 分支内加 `npm run preflight`，让 build-eval 在构建步骤内也验证 npm 入口；原有 workflow step 保留。
+- `scripts/preflight.sh` 增加 CI 无 chroot 守卫：GitHub Actions 中优先使用原生 CLI；若原生 CLI 不可执行，则显式跳过 bench 快照（记录 skipped），仍跑其余 4 步，不再尝试本地 chroot。
+- 本地 `npm run preflight` 复核 5/5，bench 42 例差异 0；CI 使用 ubuntu-24.04 原生构建 CLI，不依赖 chroot。
+- 不改引擎/阈值；版本同步到 `0.9.322`。
+
 ## v0.9.321（2026-12-06）
 
 - 修 `scripts/preflight.sh` 第 5 步 bench snapshot：宿主 GLIBC 2.35 不能执行 chroot/2.38 构建的 `cpp/build/pinyin_ime_cli`，现先探测宿主 CLI，失败且 chroot 真实产物存在时在 chroot 内执行快照（`CLI=/tmp/build/pinyin_ime_cli`、`cd /src`），避免 chroot 挂载。
