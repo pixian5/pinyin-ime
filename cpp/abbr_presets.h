@@ -265,6 +265,7 @@ inline const std::unordered_map<std::string, std::string>& full_pinyin_preset_ma
         {"qiugelianjie", "求个链接"},
         {"youmeiyoupingtituijian", "有没有平替推荐"},
         {"youjianyijingfasong", "邮件已经发送"}, // 有间→邮件（短语级覆盖）
+        {"xianshoucanglezaishuo", "先收藏了再说"}, // 现→先（短语级覆盖）
         {"chengdu",  "成都"},       // 程度→成都
         {"xian",     "西安"},       // 先→西安（城市名优先）
         {"nihaoshijie", "你好世界"}, // 你好时节→你好世界

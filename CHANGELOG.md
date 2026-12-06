@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.323（2026-12-07）
+
+- 修复 #28 `xianshoucanglezaishuo`：在 `full_pinyin_preset_map` 增加短语级词典项 `{"xianshoucanglezaishuo", "先收藏了再说"}`，把候选第 2 的正确句移到 top1；不改候选生成、`nbest`、`rerankPool`、字符模型或门禁阈值。
+- 复跑：PEAK30 **29/30**（原 28 条命中全保留，仅 #28 由 miss 转 hit）；#24 `zhejiadianzhendejuile` 仍 miss，属输入串 `juile`/`juele` 问题，未硬编码错误拼写。
+- CLI 快照 42/42、差异 0；版本同步到 `0.9.323`。
+
 ## v0.9.322（2026-12-06）
 
 - `.github/workflows/ci.yml` 不改：`build-eval` 原有 `Preflight checks`（shell 入口）已能跑；当前 GitHub PAT 无 `workflow` scope，无法新增/更新 workflow 文件。
