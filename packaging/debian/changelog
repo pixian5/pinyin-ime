@@ -1,4 +1,12 @@
-pinyin-ime (0.9.5-1) unstable; urgency=medium
+pinyin-ime (0.9.328-1) unstable; urgency=medium
+
+  * v0.9.328: 纠错过滤英文单词/技术缩写，cpu/test/github 恢复原样
+  * v0.9.327: 纠错跳过数字输入，123/2026 恢复空输出，u1s1 恢复“有一说一”
+  * v0.9.326: 修复 #24 长句 juile 自动纠错，PEAK30 30/30
+  * 回归：quick_input_test 727/727、42 例快照 0 差异、preflight 5/5
+
+ -- pinyin-ime team <laotongtian@gitcode.com>  Mon, 07 Dec 2026 12:00:00 +0800
+
 pinyin-ime (0.9.5-1) unstable; urgency=medium
 
   * v0.9.5: 拼音歧义预处理(xian→xi\x27an), 日常40句100%准确率
@@ -6,6 +14,7 @@ pinyin-ime (0.9.5-1) unstable; urgency=medium
 
  -- pinyin-ime team <laotongtian@gitcode.com>  Mon, 30 Sep 2026 13:00:00 +0800
 
+pinyin-ime (0.9.4-1) unstable; urgency=medium
 
   * v0.9.4: CI测试(24/24) + 安装脚本 + 打包配置 + 功能对比文档
   * E2E fcitx5 addon测试 38/40通过
