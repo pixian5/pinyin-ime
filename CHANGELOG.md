@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.328（2026-12-07）
+
+- 纠错前置过滤英文单词/技术缩写：新增 `is_known_english_or_abbrev`，精确匹配 `english_word_list`、`common_english_words` 与常见缩写（`cpu/gpu/api/http/json/...`）。
+- CLI 默认自动纠错、`--correct`、交互态与 addon `EnableCorrect` 均在纠错前跳过这些输入；`cpu`/`test` 恢复原样上屏，`--correct` 42 例快照差异从 1 降到 **0**。
+- `quick_input_test` 增加英文/缩写过滤断言（727 项全过）；PEAK30 **30/30**、默认快照差异 0、preflight 5/5。
+- 未改候选生成、nbest、rerankPool、CharLM、门禁阈值；版本同步到 `0.9.328`。
+
 ## v0.9.327（2026-12-07）
 
 - 纠错门控跳过数字输入：`should_correct` 与 `auto_correct_to_string` 遇到 `0-9` 直接返回 false/空；CLI `--correct` 的数字→字母预处理也只在无数字输入时执行。

@@ -594,6 +594,32 @@ inline bool is_mixed_english(const std::string &input) {
     return !mixed_input_lookup(input).empty();
 }
 
+// v0.9.328：纠错前置过滤——已知英文单词/技术缩写不进拼音纠错。
+// 只做精确匹配，避免把 bjdx/yyds 等中文简拼误判成英文。
+inline bool is_known_english_or_abbrev(const std::string &input) {
+    if (input.empty() || !is_english_input(input)) return false;
+    std::string lower = input;
+    for (char &c : lower) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    if (is_mixed_english(lower)) return true;
+    for (const auto &w : english_word_list()) {
+        if (w == lower) return true;
+    }
+    static const std::unordered_set<std::string> abbrev = {
+        "cpu", "gpu", "npu", "tpu", "api", "url", "uri", "http", "https",
+        "ftp", "ssh", "tcp", "udp", "ip", "dns", "cdn", "json", "xml",
+        "html", "css", "sql", "csv", "yaml", "toml", "ui", "ux", "os",
+        "db", "io", "ai", "ml", "ci", "cd", "sdk", "ide", "cli", "gui",
+        "ram", "rom", "usb", "hdmi", "pdf", "ppt", "docx", "xlsx",
+        "jwt", "oauth", "sso", "orm", "mvc", "mvvm", "dom", "bom",
+        "npm", "pip", "svn", "vps", "github", "gitlab", "vscode",
+        "keyboard", "computer", "monitor", "laptop", "desktop",
+        "browser", "chrome", "firefox", "safari", "windows", "macos",
+    };
+    return abbrev.count(lower) > 0;
+}
+
 // ── 常见错音纠正：自动修正常见拼音输入错误 ──────────────────────
 // 注意：这不是模糊音！这是纠正用户打字时的实际错误。
 struct TypoCorrection {

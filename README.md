@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.327`（2026-12-07）
+当前源码版本：`0.9.328`（2026-12-07）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **FIX FILTER ENGLISH（0.9.328）**：新增 `is_known_english_or_abbrev`，纠错前精确过滤英文单词/技术缩写；`cpu`/`test`/`github` 恢复原样，`--correct` 42 例快照差异 **0**，`quick_input_test` **727/727**、PEAK30 **30/30**、默认快照 0、preflight 5/5。详见 **[FIX FILTER ENGLISH](docs/20261207-0546-FIX-FILTER-ENGLISH-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0546-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0546-下一步待实现-豆包.md)**。
 - **FIX SKIP DIGITS（0.9.327）**：纠错门控遇 `0-9` 直接跳过；CLI `--correct` 数字→字母预处理只在无数字输入时执行。修复 `123`→`i`、`2026`→`哦也`、`u1s1`→`意思`；`pinyin_corrector_test --self-test` 扩到 **9/9**，42 例默认快照差异 0、`--correct` 仅剩 `cpu`→`凑`，PEAK30 **30/30**、preflight 5/5。详见 **[FIX SKIP DIGITS](docs/20261207-0530-FIX-SKIP-DIGITS-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0530-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0530-下一步待实现-豆包.md)**。
 - **FIX CAND24（0.9.326）**：#24 `zhejiadianzhendejuile` → `这家店真的绝了` 已修复。新增 `j/q/x + ui → ue` 单向混淆；`should_correct` 取消“音节数 ≤ 2”限制，改为等长 + 1~2 处替换；CLI 默认仅对 ≥12 字母、非全拼、等长替换型输入自动纠错。PEAK30 **30/30**（known-issue 0）、42 例快照差异 0、`pinyin_corrector_test --self-test` 6/6、preflight 5/5；未改候选生成/nbest/rerankPool/CharLM/门禁。详见 **[FIX CAND24](docs/20261207-0403-FIX-CAND24-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0403-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0403-下一步待实现-豆包.md)**。
 - **CI PEAK30（0.9.325）**：`scripts/ci_build.sh` 在 `GITHUB_ACTIONS=true` 的 `pre-benchmark` 阶段增加 `npm run --silent bench:peak30`，CI 构建后自动跑 PEAK30；输出 `hit 29/30 | known-issue 1 | unexpected 0`，#24 仍标 known-issue，其他 unexpected miss 会让 CI 失败。未改 workflow/算法/阈值；`preflight` 仍保持 5 步。详见 **[CI PEAK30](docs/20261207-0331-CI-PEAK30-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-0331-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-0331-下一步待实现-豆包.md)**。

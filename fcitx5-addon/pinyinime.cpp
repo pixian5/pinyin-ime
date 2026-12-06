@@ -2806,6 +2806,7 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
                     }
                 }
                 if (!cont.empty() && !pinyin_corrector::is_full_pinyin(cont) &&
+                    !pinyin_ime::is_known_english_or_abbrev(cont) &&
                     pinyin_corrector::should_correct(cont)) {
                     std::string fixed = pinyin_corrector::correct_to_string(cont);
                     if (!fixed.empty() && fixed != cont) {

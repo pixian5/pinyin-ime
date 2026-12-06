@@ -350,6 +350,14 @@ int main() {
     check("is_mixed_english(hello)", is_mixed_english("hello"));
     check("!is_mixed_english(123)", !is_mixed_english("123"));
 
+    // v0.9.328 纠错前置过滤：英文单词/技术缩写
+    check("english_or_abbr(test)", is_known_english_or_abbrev("test"));
+    check("english_or_abbr(cpu)", is_known_english_or_abbrev("cpu"));
+    check("english_or_abbr(github)", is_known_english_or_abbrev("github"));
+    check("!english_or_abbr(bjdx)", !is_known_english_or_abbrev("bjdx"));
+    check("!english_or_abbr(yyds)", !is_known_english_or_abbrev("yyds"));
+    check("!english_or_abbr(zhing)", !is_known_english_or_abbrev("zhing"));
+
     // v0.9.126 错音纠正测试
     std::cout << "\n--- 错音纠正 ---\n";
     auto tc1 = typo_correction_lookup("nihoa");

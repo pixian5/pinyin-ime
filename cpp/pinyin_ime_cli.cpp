@@ -2621,7 +2621,8 @@ int main(int argc, char **argv) {
             }
             // v0.9.326：默认只修复「非全拼、等长 1~2 处替换」的疑似打错；
             // --correct 仍保留更宽的显式纠错路径。
-            {
+            // v0.9.328：已知英文单词/技术缩写不进入纠错（cpu/test 等原样保留）。
+            if (!lineHasDigit && !pinyin_ime::is_known_english_or_abbrev(line)) {
                 std::string fixed = pinyin_corrector::auto_correct_to_string(line);
                 if (!fixed.empty()) {
                     line = fixed;
@@ -3624,7 +3625,8 @@ int main(int argc, char **argv) {
                 }
             // v0.9.326：默认只修复「非全拼、等长 1~2 处替换」的疑似打错；
             // --correct 仍保留更宽的显式纠错路径。
-            {
+            // v0.9.328：已知英文单词/技术缩写不进入纠错（cpu/test 等原样保留）。
+            if (!lineHasDigit && !pinyin_ime::is_known_english_or_abbrev(line)) {
                 std::string fixed = pinyin_corrector::auto_correct_to_string(line);
                 if (!fixed.empty()) {
                     line = fixed;
@@ -4492,7 +4494,9 @@ int main(int argc, char **argv) {
                             continue;
                         }
                     }
-                    if (!cont.empty() && pinyin_corrector::should_correct(cont)) {
+                    if (!cont.empty() &&
+                        !pinyin_ime::is_known_english_or_abbrev(cont) &&
+                        pinyin_corrector::should_correct(cont)) {
                         std::string fixed = pinyin_corrector::correct_to_string(cont);
                         if (!fixed.empty() && fixed != cont) {
                             page = 0;
