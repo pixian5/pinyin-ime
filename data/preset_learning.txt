@@ -547,3 +547,9 @@ zhinengzhizao	智能制造
 wulianwang	物联网
 xunixianshi	虚拟现实
 zengqiangxianshi	增强现实
+# 候选词排序抽检补频（2026-12-06）：只补高频短语，不改排序算法
+huiyigaidaozhouwu	会议改到周五
+qingquerenyixiahetong	请确认一下合同
+bangwodinggehuiyishi	帮我订个会议室
+wozhijiexiaosi	我直接笑死
+dingge	订个

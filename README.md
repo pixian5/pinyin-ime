@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.314`（2026-12-06）
+当前源码版本：`0.9.315`（2026-12-06）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **候选词排序抽检（0.9.315）**：30 条高频短语（日常/办公/网络各 10）基线命中 **21/30**，9 条明显不对；只补 `data/preset_learning.txt` 高频条目（不改算法）后 **fixed 4 / hit-after 25/30**；`链接`/`平替` 属词典缺词、`绝了` 属切分歧义、`先收藏` 加频会回归“明天再聊”故未修。详见 **[候选词排序抽检](docs/20261206-1245-候选词排序抽检-豆包.md)**。
 - **CI 历史同步 runbook（0.9.314）**：`npm run history:sync` 自动取当前分支最近一次 run 的 `perf-history-<run>.tsv`，下载后调 `merge-history.sh`，输出 `rows +N / dup M`；无 artifact/已合并均 exit 0，`--dry-run` 不改本地历史。实跑 run `47606150057`：`rows +1 / dup 0`，再跑 `rows +0 / dup 1`。详见 **[CI 历史同步 runbook](docs/20261206-1225-CI历史同步runbook-豆包.md)**。
 - **CI 历史只读降级（`work y`，0.9.313）**：CI 不再尝试 cache/仓库写回；`build-eval` 在 Decode gate 后导出 `perf-history-<run>.tsv`（表头 + 本次宿主行）为 artifact，并把同一行写入 job summary。本地 `scripts/merge-history.sh` 把 artifact 合并进 `bench/perf-history.tsv`，去重、保序、校验 13 列；9V74 行实测 `host-samples 1` / `bootstrap y`，重复合并 `added 0`。PAT 加 `workflow` scope 后可升级为自动写回（用户可选）。详见 **[CI 历史降级 artifact](docs/20261206-1215-CI历史降级artifact-豆包.md)**。
 - **HISTORY PERSIST 阻断（`work n`，0.9.312）**：cache 尝试（`gate-history.py`，已在 0.9.313 移除）曾实现 restore/save，但真实 CI run `47604985795` 的 shell step 日志为 `GATE HISTORY | env run=set url= token= v2=unset`——runner 只把 `ACTIONS_CACHE_URL`/`ACTIONS_RUNTIME_TOKEN` 注入 JavaScript action，`run:` 脚本拿不到；同时 PAT 只有 `repo` scope，临时分支改 `ci.yml` 被 `without workflow scope` 拒绝，`permissions: contents: read` 也禁止 CI 回写。两次 run：9V74 `host-samples 0`，7763 `host-samples 3`（来自仓库既有历史，不是 cache）。详见 **[CI 历史持久化阻断](docs/20261206-1152-CI历史持久化阻断-豆包.md)**。
