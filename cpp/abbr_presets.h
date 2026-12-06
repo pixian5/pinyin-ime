@@ -259,6 +259,11 @@ inline bool is_english_passthrough(const std::string &input) {
 inline const std::unordered_map<std::string, std::string>& full_pinyin_preset_map() {
     static const std::unordered_map<std::string, std::string> map = {
         {"chucha",   "出差"},       // 初查→出差
+        // v0.9.316：候选词抽检补词典缺词（只加词条，不改排序/切分）
+        {"lianjie",  "链接"},       // 连接→链接
+        {"pingti",   "平替"},       // 平体→平替（网络新词）
+        {"qiugelianjie", "求个链接"},
+        {"youmeiyoupingtituijian", "有没有平替推荐"},
         {"chengdu",  "成都"},       // 程度→成都
         {"xian",     "西安"},       // 先→西安（城市名优先）
         {"nihaoshijie", "你好世界"}, // 你好时节→你好世界
