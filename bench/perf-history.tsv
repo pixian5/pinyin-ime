@@ -70,3 +70,7 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-07T16:13:22+00:00	0.9.344	decode-gate	1.977	2.692	0.000	0.000	ci	3.400	20.82	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.20
 2026-12-07T16:14:05+00:00	0.9.344	decode-gate	1.985	2.710	0.000	0.000	ci	3.400	20.28	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.10
 2026-12-07T16:14:50+00:00	0.9.344	decode-gate	2.000	2.718	0.000	0.000	ci	3.400	20.04	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.05
+2026-12-08T03:05:55+08:00	0.9.344	decode-gate	2.216	3.140	0.000	0.000	local	4.000	21.50	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
+2026-12-08T03:06:49+08:00	0.9.344	decode-gate	2.241	3.164	0.000	0.000	local	3.300	4.12	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
+2026-12-08T03:07:42+08:00	0.9.344	decode-gate	2.230	3.161	0.000	0.000	local	3.300	4.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
+2026-12-08T03:08:01+08:00	0.9.344	decode-gate	2.230	3.154	0.000	0.000	local	4.000	21.15	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
