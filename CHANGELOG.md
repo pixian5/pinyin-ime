@@ -5,6 +5,7 @@
 - `gate-stable.sh` 的 CI 趋势条件不再只收 `thr=4.0`：`env=ci`、`runs>=3`、`relative/abs` 均写 `bench/perf-trend-ci.tsv`。
 - 同一张 CI 趋势表可同时存在不同 `thr_ms`；比较/汇总必须按 `thr_ms` 分组，不能跨组算均值。
 - 补录 0.9.341 CI run `47826758479`：`thr 3.4`、p95 2.763ms、margin 18.75%、`over_cap 0/10`；CI 表 3→4 行（3.4 / 4.0 并存）。
+- 0.9.342 CI run `47830799627` 全绿：`TREND RECORDED`、artifact 上传，3.4 组再 +1（AMD 9V45、p95 1.971ms、margin 42.03%）；`history:sync` history +1/0 total 62、trend +1/0 total 5。
 - `perf_trend.py` 自测增加多 thr 行保留用例，**9/9**；只改门禁记录/趋势/测试/版本，未改产品代码、词频、alpha、NBest 或 4.0ms cap。
 
 ## v0.9.341（2026-12-07）
