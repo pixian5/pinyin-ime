@@ -1,0 +1,4 @@
+version	timestamp	env	host_cpu	cores	host_name	load1	thr_ms	p50_ms	p95_min_ms	p95_median_ms	p95_max_ms	cv_pct	margin_pct	runs	source
+0.9.320	2026-12-06T22:59:15+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	0.32	4.000	2.633	3.552	3.593	3.826	2.73	10.18	10	run 20261206T145809Z
+0.9.336	2026-12-07T16:19:40+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hivifv7n-zwd69160xi-dcb2dl05703udpov1rc0-sandbox	0.47	4.000	2.827	3.871	3.924	4.382	3.74	1.90	10	run 20261207T081833Z
+0.9.337	2026-12-07T18:11:49+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcb7n205rmatpn99esh0-sandbox	0.47	4.000	2.728	3.684	3.789	3.979	2.37	5.26	10	run 20261207T101043Z
