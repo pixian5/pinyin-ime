@@ -33,6 +33,7 @@
 - `abs=4.3ms / cap=5.0ms`、`GATE_SAMPLES=10`：走 `full`，p95 范围 `3.854-4.372ms`，中位 `3.949ms`，通过；10 次中位路径实际跑通。
 - `abs=4.0ms`、`GATE_SAMPLES=10`：中位 `4.005ms`，仍判红；说明本机贴着 4.0ms 上限时没有被放宽。
 - `abs=6.0ms / cap=7.0ms`、`GATE_SAMPLES=3`：3 次全 `<80%`，走 `fast-pass`，p95 中位 `3.910ms`；快速路径保留。
+- GitHub CI run `47774524206`：`build-eval` 走 `fast-pass`，p95 `2.724ms` / 阈值 `4.0ms`；`package`、`install-matrix`、`usability-bench`、`addon-acceptance` 全绿。
 
 ## 代价与边界
 
