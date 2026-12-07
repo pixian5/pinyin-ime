@@ -20,3 +20,8 @@
 
 - 这 8 条是 top1 行为基准，不替代 addon 真实上屏用例；addon 侧已有 `zhong/zhang/wang/ta` 四例。
 - 后续若调整单音节重排池边界，先跑本基准，再复核 `nbest_dump` 的常规候选/追加组边界。
+
+## CI
+
+- GitHub Actions run：[47739257519](https://github.com/pixian5/pinyin-ime/actions/runs/47739257519)，提交 `7288eea`。
+- `build-eval` 的 `Preflight checks` **success**（1s），`Benchmark and baseline gate` **success**；`package`、`proot-ptrace-smoke`、`install-matrix`、`usability-bench`、`addon-acceptance` 均 success；`fault-injection-optional`、`addon-full-eval` 按预期 skip，无 failure。
