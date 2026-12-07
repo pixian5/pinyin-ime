@@ -304,6 +304,9 @@ std::vector<std::string> shadowRerank(
     };
     std::vector<Item> items;
     items.reserve(full.size());
+    // v0.9.334：时间词 + jidian 语境只算一次，shadow 与主路径同规则。
+    const bool timeQuestionContext =
+        pinyin_ime::has_time_jidian_context(raw);
     const auto scoreStart = std::chrono::steady_clock::now();
     for (size_t i = 0; i < full.size(); ++i) {
         std::string text = full[i].toString();
@@ -347,6 +350,11 @@ std::vector<std::string> shadowRerank(
             legacyScore -=
                 pinyin_ime::CharLM::kLongSinglePairPenalty *
                 static_cast<float>(singlePairs);
+        }
+        // v0.9.334：时间疑问加分放进 legacyScore，Top1 保护看到的是加分后分数。
+        if (timeQuestionContext &&
+            text.find("几点") != std::string::npos) {
+            legacyScore += pinyin_ime::kTimeQuestionBonus;
         }
         float score = legacyScore +
                       kShadowTwoCharWordBonus *
@@ -1419,6 +1427,9 @@ void PinyinIMEState::updateUI() {
             poolLimit = std::min<size_t>(poolLimit, 20);
         }
         const size_t pool = std::min(full.size(), poolLimit);
+        // v0.9.334：时间词 + jidian 语境只算一次，不在每个候选上重复扫描。
+        const bool timeQuestionContext =
+            pinyin_ime::has_time_jidian_context(compactPreedit);
         struct Item {
             size_t raw;
             float base;
@@ -1482,6 +1493,11 @@ void PinyinIMEState::updateUI() {
             if (phraseLike) {
                 score -= pinyin_ime::CharLM::kLongSinglePairPenalty *
                          static_cast<float>(singlePairs);
+            }
+            // v0.9.334：时间疑问小加分，只作用于“时间词 + jidian”上下文。
+            if (timeQuestionContext &&
+                text.find("几点") != std::string::npos) {
+                score += pinyin_ime::kTimeQuestionBonus;
             }
             items.push_back({raw, base, score, i, text});
         }

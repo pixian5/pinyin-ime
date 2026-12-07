@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.334（2026-12-07）
+
+- 新增长句时间疑问上下文：当 `jidian` 紧跟在 `zaoshang/zaochen/shangwu/xiawu/wanshang/zhongwu/jintian/mingtian/zuotian/houtian/xianzai` 之后，给候选里的“几点”加 `0.5` 分；只影响该语境，不做全局 `jidian→几点` 替换。
+- CLI `collect_candidates()`、addon 主路径 `updateUI()`、addon shadow `shadowRerank()` 统一应用；shadow 的加分放进 `legacyScore`，Top1 保护看到加分后的分数。
+- `#3 nimingtianzaoshangjidianchumen` 的 top1 从 `你明天早上积淀出门` 改为 `你明天早上几点出门`。
+- CLI 快照新增该例（52→53）；addon 多短语验收新增该例（20→21）。
+- 未改 NBest、rerankPool、CharLM 权重、词频、语言模型和门禁阈值。
+
 ## v0.9.333（2026-12-07）
 
 - 长句重排新增相邻单字词对轻罚：输入 >=24 个拼音字母且候选 >=6 个词时，每出现一个相邻单字词对扣 `0.5` 分，优先保留“菜|和一”这类完整词边界，压过“才|喝”的碎片化切分。

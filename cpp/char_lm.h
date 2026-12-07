@@ -43,6 +43,34 @@ inline std::string compactPinyin(const std::string &input) {
     return out;
 }
 
+// v0.9.334：时间疑问上下文。只在“时间词 + jidian”紧邻时生效。
+inline constexpr float kTimeQuestionBonus = 0.5f;
+// 避免把普通的“积淀/机电”候选一并抬高。输入已经 compactPinyin。
+inline bool has_time_jidian_context(const std::string &compact) {
+    static const char *kTimeWords[] = {
+        "zaoshang", "zaochen", "shangwu", "xiawu", "wanshang",
+        "zhongwu", "jintian", "mingtian", "zuotian", "houtian",
+        "xianzai",
+    };
+    size_t pos = 0;
+    while ((pos = compact.find("jidian", pos)) != std::string::npos) {
+        for (const char *word : kTimeWords) {
+            const size_t n = std::char_traits<char>::length(word);
+            if (pos >= n && compact.compare(pos - n, n, word) == 0)
+                return true;
+        }
+        pos += 6;
+    }
+    return false;
+}
+
+// 给“时间词 + jidian”语境中的“几点”候选一个小加分；不改变普通候选。
+inline float time_question_bonus(const std::string &compact,
+                                 const std::string &text) {
+    if (text.find("几点") == std::string::npos) return 0.0f;
+    return has_time_jidian_context(compact) ? kTimeQuestionBonus : 0.0f;
+}
+
 class CharLM {
 public:
     struct BiCtx {

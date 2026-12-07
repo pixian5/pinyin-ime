@@ -483,6 +483,9 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max,
         size_t pool = std::min(full.size(), poolLimit);
         // v0.9.333：长句判定在候选循环外算一次，避免每个候选重复取长度。
         const bool longPhraseLike = compactPreedit.size() >= 24;
+        // v0.9.334：时间词 + jidian 语境只算一次，不在每个候选上重复扫描。
+        const bool timeQuestionContext =
+            pinyin_ime::has_time_jidian_context(compactPreedit);
         std::vector<Item> items;
         items.reserve(pool);
         for (size_t i = 0; i < pool; ++i) {
@@ -521,6 +524,12 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max,
             if (phraseLike) {
                 score -= pinyin_ime::CharLM::kLongSinglePairPenalty *
                          static_cast<float>(singlePairs);
+            }
+            // v0.9.334：时间疑问小加分。只作用于“时间词 + jidian”上下文
+            // 里的“几点”，给 #3 这类近分同音词提供词级语义信号。
+            if (timeQuestionContext &&
+                text.find("几点") != std::string::npos) {
+                score += pinyin_ime::kTimeQuestionBonus;
             }
             items.push_back({std::move(text), base, score, i, singleChars});
         }

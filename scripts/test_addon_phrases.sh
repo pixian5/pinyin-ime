@@ -27,6 +27,8 @@ CASES=(
     "bangwodianyibeishaotangdebingmeishi|帮我点一杯少糖的冰美式"
     # v0.9.333：长句 #10 锁切分重排——相邻单字词惩罚把「菜和」顶到「才喝」前面。
     "zhezhuozaijialianggecaiheyiwanmifan|这桌再加两个菜和一碗米饭"
+    # v0.9.334：时间词 + jidian 语境把「几点」顶到「积淀」前面。
+    "nimingtianzaoshangjidianchumen|你明天早上几点出门"
     "zhongguorenmin|中国人民"
     "jintiantianqihenhao|今天天气很好"
     "qinghuadaxue|清华大学"
