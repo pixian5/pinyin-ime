@@ -130,7 +130,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" "$ROOT/bench/perf-trend-ci.tsv" <<'PY'
 import json
 import os
 import re
@@ -169,6 +169,7 @@ host_fp = sys.argv[26]
 load1 = sys.argv[27]
 trend_file = Path(sys.argv[28])
 trend_script = Path(sys.argv[29])
+ci_trend_file = Path(sys.argv[30])
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -350,7 +351,7 @@ print(
     f"host-samples {host_samples} | hint {hint}"
 )
 trend_enabled = os.environ.get("PINYIN_IME_TREND_RECORD", "1") != "0"
-trend_eligible = (
+local_trend_eligible = (
     trend_enabled
     and history_ok
     and path_label == "full"
@@ -359,14 +360,33 @@ trend_eligible = (
     and abs(thr - 4.0) < 1e-9
     and runs >= 10
 )
+ci_trend_eligible = (
+    trend_enabled
+    and history_ok
+    and env_label == "ci"
+    and gate_mode in {"abs", "relative"}
+    and abs(thr - 4.0) < 1e-9
+    and runs >= 3
+)
+target = None
+min_runs = 0
+source = ""
 if not trend_enabled:
     print("GATE TREND | skipped | disabled by PINYIN_IME_TREND_RECORD=0")
-elif not trend_eligible:
+elif local_trend_eligible:
+    target = trend_file
+    min_runs = 10
+    source = f"run {runs_file.stem}"
+elif ci_trend_eligible:
+    target = ci_trend_file
+    min_runs = 3
+    source = f"ci-run {os.environ.get('GITHUB_RUN_ID', runs_file.stem)}"
+else:
     print(
         "GATE TREND | skipped | "
         f"path={path_label} env={env_label} mode={gate_mode} thr={thr:.3f} runs={runs}"
     )
-else:
+if target is not None:
     payload = {
         "version": version,
         "timestamp": now,
@@ -383,11 +403,19 @@ else:
         "cv_pct": cv,
         "margin_pct": margin,
         "runs": runs,
-        "source": f"run {runs_file.stem}",
+        "source": source,
     }
     try:
         proc = subprocess.run(
-            [sys.executable, str(trend_script), "--json", "--trend", str(trend_file)],
+            [
+                sys.executable,
+                str(trend_script),
+                "--json",
+                "--trend",
+                str(target),
+                "--min-runs",
+                str(min_runs),
+            ],
             input=json.dumps(payload, ensure_ascii=False),
             text=True,
             capture_output=True,

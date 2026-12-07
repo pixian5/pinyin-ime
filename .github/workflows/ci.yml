@@ -84,6 +84,38 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+      # CI 趋势行单独导出；本地 history:sync 合并到 bench/perf-trend-ci.tsv，
+      # 不混入本机 10 次稳定趋势 bench/perf-trend.tsv。
+      - name: Export CI trend snapshot
+        if: always()
+        run: |
+          file="perf-trend-ci-${GITHUB_RUN_ID}.tsv"
+          rows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' bench/perf-trend-ci.tsv)"
+          if [ "$rows" -gt 0 ]; then
+            { head -n 1 bench/perf-trend-ci.tsv; tail -n 1 bench/perf-trend-ci.tsv; } > "$file"
+            echo "PERF TREND ARTIFACT | $file"
+            echo "PERF TREND ROW | $(tail -n 1 bench/perf-trend-ci.tsv)"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              {
+                echo "### Perf trend row (CI)"
+                echo '```tsv'
+                tail -n 1 bench/perf-trend-ci.tsv
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "PERF TREND ARTIFACT | skip | no CI trend row"
+          fi
+
+      - name: Upload CI trend snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-trend-ci-${{ github.run_id }}.tsv
+          path: perf-trend-ci-${{ github.run_id }}.tsv
+          if-no-files-found: warn
+          retention-days: 30
+
       # 先构建 CLI，preflight 的第 5 步才能跑完整 42 例 bench 快照。
       - name: Preflight checks
         shell: bash

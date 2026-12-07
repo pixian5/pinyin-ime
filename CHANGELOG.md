@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.339（2026-12-07）
+
+- CI 门禁在 `env=ci`、`thr=4.0`、`runs>=3` 时自动追加 `bench/perf-trend-ci.tsv`，与本机 10 次稳定表分开。
+- `ci.yml` 导出 `perf-trend-ci-<run>.tsv` artifact；`history-sync.sh` 同时下载 history 与 CI trend，调用 `perf_trend.py --merge` 校验/去重后合并。
+- `perf_trend.py` 增加 `--merge`、`--min-runs`；自测扩到 **7/7**，`ci_static.sh` 增加 CI 趋势表 16 列和 artifact 检查。
+- 本机 0.9.339 稳定 10 次中位 **3.773ms / 余量 5.67%**（范围 3.641–4.133、CV 4.42%、gate ok）；已自动写入 `bench/perf-trend.tsv`。
+- 只改 CI/同步/记录/测试/版本镜像，未改产品代码、词频、alpha、NBest、cap 或阈值。
+
 ## v0.9.338（2026-12-07）
 
 - `scripts/gate-stable.sh` 在本地 `path=full`、10 次以上、`thr=4.0`、relative 模式下自动把稳定中位追加到 `bench/perf-trend.tsv`。

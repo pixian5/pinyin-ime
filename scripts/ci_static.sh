@@ -154,7 +154,7 @@ echo "=== shell 语法 ==="
 for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
          scripts/build_release.sh scripts/build_packages.sh scripts/ci_static.sh \
          scripts/gate-decode.sh scripts/gate-stable.sh scripts/preflight.sh \
-         packaging/runtime-start.sh packaging/runtime-stop.sh; do
+         scripts/history-sync.sh packaging/runtime-start.sh packaging/runtime-stop.sh; do
     check "bash -n $f" bash -n "$f"
 done
 
@@ -162,7 +162,9 @@ check "gate-threshold.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.
 check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
 check "perf-history 15 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==15{exit 0} {exit 1}'"
 check "perf-trend 16 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==16{exit 0} {exit 1}'"
+check "perf-trend-ci 16 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==16{exit 0} {exit 1}'"
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
+check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"

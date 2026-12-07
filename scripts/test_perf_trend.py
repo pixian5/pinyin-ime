@@ -43,6 +43,14 @@ def run(trend: Path, data: dict, *extra: str):
     )
 
 
+def run_merge(trend: Path, artifact: Path, *extra: str):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--trend", str(trend), "--merge", str(artifact), *extra],
+        text=True,
+        capture_output=True,
+    )
+
+
 def main() -> int:
     checks = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -81,7 +89,32 @@ def main() -> int:
         assert "表头不匹配" in result.stderr, result.stderr
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/5)")
+        ci_trend = Path(tmp) / "ci.tsv"
+        result = run(ci_trend, payload(runs=3, env="ci", source="ci run"), "--min-runs", "3")
+        assert result.returncode == 0, result.stderr
+        assert "TREND RECORDED" in result.stdout, result.stdout
+        checks += 1
+
+        artifact = Path(tmp) / "artifact.tsv"
+        row = (Path(tmp) / "perf-trend.tsv").read_text(encoding="utf-8").splitlines()[1]
+        artifact.write_text(
+            "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
+            "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
+            "margin_pct\truns\tsource\n"
+            + row.replace("\trun test", "\trun merge")
+            + "\n",
+            encoding="utf-8",
+        )
+        merge_target = Path(tmp) / "merge.tsv"
+        result = run_merge(merge_target, artifact)
+        assert result.returncode == 0, result.stderr
+        assert "added 1" in result.stdout, result.stdout
+        again = run_merge(merge_target, artifact)
+        assert again.returncode == 0, again.stderr
+        assert "added 0" in again.stdout, again.stdout
+        checks += 1
+
+    print(f"PERF_TREND_TEST OK ({checks}/7)")
     return 0
 
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""把一次稳定门禁的结果追加到 bench/perf-trend.tsv。
+"""把一次稳定门禁的结果追加到趋势 TSV，或合并 CI artifact。
 
-只收 10 次以上采样、同 cap 的稳定中位行；gate-stable.sh 在本地 relative
-模式、thr=4.0、path=full 时自动调用。也可以用 --json 从 stdin 读字段，
-或直接传 CLI 参数做 dry-run/补记。
+本机表 bench/perf-trend.tsv 只收 10 次以上采样、同 cap 的稳定中位行；
+CI 表 bench/perf-trend-ci.tsv 收 env=ci、thr=4.0、runs>=3 的行（--min-runs 3）。
+gate-stable.sh 在对应分支自动调用。也可以用 --json 从 stdin 读字段，
+用 --merge 把 perf-trend-ci-<run>.tsv 合并进目标表，或做 dry-run/补记。
 """
 from __future__ import annotations
 
@@ -56,7 +57,7 @@ def integer(value, name: str, *, minimum: int) -> int:
     return result
 
 
-def build_row(payload: dict) -> str:
+def build_row(payload: dict, *, min_runs: int = 10) -> str:
     version = text(payload.get("version", ""), "version")
     timestamp = text(payload.get("timestamp", ""), "timestamp")
     env = text(payload.get("env", ""), "env")
@@ -75,7 +76,7 @@ def build_row(payload: dict) -> str:
     p95_max = number(payload.get("p95_max_ms", ""), "p95_max_ms", minimum=0.0)
     cv = number(payload.get("cv_pct", ""), "cv_pct", minimum=0.0)
     margin = number(payload.get("margin_pct", ""), "margin_pct")
-    runs = integer(payload.get("runs", ""), "runs", minimum=10)
+    runs = integer(payload.get("runs", ""), "runs", minimum=min_runs)
     source = text(payload.get("source", ""), "source")
 
     if not (p95_min <= p95_median <= p95_max):
@@ -112,6 +113,14 @@ def build_row(payload: dict) -> str:
     return "\t".join(fields)
 
 
+def validate_row(line: str, where: str) -> None:
+    fields = line.split("\t")
+    if len(fields) != len(COLUMNS):
+        fail(f"{where}: 列数不是 {len(COLUMNS)}")
+    payload = dict(zip(COLUMNS, fields))
+    build_row(payload, min_runs=1)
+
+
 def existing_lines(path: Path) -> list[str]:
     if not path.exists():
         return []
@@ -123,8 +132,7 @@ def existing_lines(path: Path) -> list[str]:
     for lineno, line in enumerate(lines[1:], start=2):
         if not line:
             continue
-        if len(line.split("\t")) != len(COLUMNS):
-            fail(f"{path} 第 {lineno} 行列数不是 {len(COLUMNS)}")
+        validate_row(line, f"{path} 第 {lineno} 行")
     return lines
 
 
@@ -150,11 +158,47 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
     return 0
 
 
+def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
+    lines = existing_lines(path)
+    artifact_lines = artifact.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not artifact_lines:
+        fail(f"{artifact} 为空")
+    if artifact_lines[0].lstrip("\ufeff") != HEADER:
+        fail(f"{artifact} 表头不匹配")
+    added: list[str] = []
+    existing = set(lines)
+    for lineno, line in enumerate(artifact_lines[1:], start=2):
+        if not line:
+            continue
+        validate_row(line, f"{artifact} 第 {lineno} 行")
+        if line in existing or line in added:
+            continue
+        added.append(line)
+    existing_rows = len([line for line in lines[1:] if line])
+    total = existing_rows + len(added)
+    if dry_run:
+        print(f"MERGE TREND DRY-RUN | source {artifact} | added {len(added)} | total {total}")
+        return 0
+    if not added:
+        print(f"MERGE TREND | source {artifact} | added 0 | total {total}")
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new_file = not path.exists() or path.stat().st_size == 0
+    with path.open("a", encoding="utf-8") as handle:
+        if new_file:
+            handle.write(HEADER + "\n")
+        handle.write("\n".join(added) + "\n")
+    print(f"MERGE TREND | source {artifact} | added {len(added)} | total {total}")
+    return 0
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="追加稳定门禁趋势行")
     p.add_argument("--trend", default="bench/perf-trend.tsv", help="趋势 TSV 路径")
     p.add_argument("--json", action="store_true", help="从 stdin 读 JSON 字段")
     p.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
+    p.add_argument("--merge", metavar="TSV", help="合并另一个趋势 TSV（CI artifact）")
+    p.add_argument("--min-runs", type=int, default=10, help="最少采样次数（CI 用 3）")
     p.add_argument("--version")
     p.add_argument("--timestamp")
     p.add_argument("--env")
@@ -176,6 +220,12 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = parser().parse_args()
+    if args.merge:
+        if args.json:
+            fail("--merge 与 --json 不能同时使用")
+        return merge_trend(Path(args.trend), Path(args.merge), dry_run=args.dry_run)
+    if args.min_runs < 1:
+        fail(f"--min-runs 必须 >=1: {args.min_runs}")
     if args.json:
         try:
             payload = json.load(sys.stdin)
@@ -203,7 +253,7 @@ def main() -> int:
             "runs": args.runs,
             "source": args.source,
         }
-    row = build_row(payload)
+    row = build_row(payload, min_runs=args.min_runs)
     return record(Path(args.trend), row, dry_run=args.dry_run)
 
 

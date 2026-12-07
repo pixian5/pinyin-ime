@@ -1,13 +1,13 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.338`（2026-12-07）
+当前源码版本：`0.9.339`（2026-12-07）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
 ## CI 预检与失败归因
 
-CI 跑完执行 `npm run history:sync`。
+CI 跑完执行 `npm run history:sync`，同时补 `perf-history.tsv` 与 `perf-trend-ci.tsv`。
 
 GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再跑 `bash scripts/preflight.sh --json`（完整 5 步，含 55 例 bench）：JSON 落到 `$RUNNER_TEMP/preflight.json`，人类日志另存并回显；`node .github/scripts/preflight-summary.js` 解析后向 `$GITHUB_STEP_SUMMARY` 写「步骤 / 结果 / 秒数 + Total」表格。preflight 失败时仍写 summary，并保留原退出码；同时把 JSON/日志落 `preflight-failure.json` / `preflight-failure.log`，Summary 追加失败步骤末尾 20 行代码块。`Upload preflight failure` 在 preflight 失败时上传 artifact `preflight-failure`，保留 7 天。与本地入口一致，依次执行 `ci_static.sh`、`test_changelog_sequence.sh`、`test_version_mirrors.sh`、分类器单测和 `bench snapshot`；第 5 步调用 `scripts/cli_snapshot_test.sh`，把 CLI 批量输出与 `bench/snapshots/cli_expected.tsv` 逐行比对，差异行直接列出并退出。preflight 实测 9s（bench 2s、55 例 0 差异 + 补充词候选 3/3），低于 90s 门限，因此不再加 `--skip-bench`；本地只想快速检查时仍可加。后续默认基线自测、benchmark 与失败归因步骤保持不变。镜像自测用临时副本覆盖正常树，并分别改错 README 顶部版本、CHANGELOG 最新条目、CLI 快照版本字段；任一不一致即失败。失败先读 `MIRROR_MISMATCH: <文件> 期望=<V> 实际=<X>`：`期望` 来自 `VERSION`，`实际` 是该文件当前值；按文件同步到同一版本后重跑，不要改测试或放宽检查。
 
@@ -23,6 +23,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CI TREND SYNC（0.9.339）**：CI 门禁在 `env=ci`、`thr=4.0`、3 次以上时自动写 `bench/perf-trend-ci.tsv`；workflow 导出 `perf-trend-ci-<run>.tsv`，`npm run history:sync` 下载并合并到本机 CI 趋势表，不与本机 10 次稳定表 `bench/perf-trend.tsv` 混采样。`perf_trend.py --merge` 负责 16 列校验和去重；自测 **7/7**。本机 0.9.339 稳定 10 次中位 **3.773ms / 余量 5.67%**（gate ok，`rel-margin fail` 仍是审计告警）。详见 **[CI TREND SYNC](docs/20261207-1857-CI-TREND-SYNC-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-1857-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-1857-下一步待实现-豆包.md)**。
 - **AUTO TREND（0.9.338）**：`gate-stable.sh` 在本地 `path=full`、10 次以上、`thr=4.0`、relative 模式下自动把中位行追加到 `bench/perf-trend.tsv`；新增 `scripts/perf_trend.py`（表头/列校验、去重、dry-run）和 `scripts/test_perf_trend.py`（5/5）。`PINYIN_IME_TREND_RECORD=0` 可关闭。0.9.338 实测 10 次中位 **3.659ms / 余量 8.53%**，已自动追加趋势行；只改门禁记录/测试/版本，不改产品代码、词频、alpha、NBest、cap 或阈值。CI run [47802190201](https://github.com/pixian5/pinyin-ime/actions/runs/47802190201) 全绿（`build-eval` 55/55、`GATE TREND | skipped | env=ci`，`addon-acceptance` success）。详见 **[AUTO TREND](docs/20261207-1833-AUTO-TREND-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-1833-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-1833-下一步待实现-豆包.md)**。
 - **CLI #8 SNAPSHOT（0.9.337）**：把 `#8 bangwodianyibeishaotangdebingmeishi → 帮我点一杯少糖的冰美式` 纳入 CLI 快照 top1（54→55），快照默认加载 `data/lexicon.txt`，防止以后把“裸 CLI 缺 `冰美式`”误判成产品回归；并在文档中把长句评测口径统一为带随包词典。本轮只改测试/文档，未改产品代码、词频、alpha 或门禁；CI run [47794142537](https://github.com/pixian5/pinyin-ime/actions/runs/47794142537) 全绿。后续复测稳定门禁 10 次中位 **3.789ms / 余量 5.3%**（0.9.336 为 3.924ms / 1.9%），趋势见 **[GATE TREND](docs/20261207-1824-门禁余量趋势-豆包.md)**。详见 **[CLI 8 ASSERT](docs/20261207-1747-CLI-8-ASSERT-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-1747-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-1747-下一步待实现-豆包.md)**。
 - **EVENT COLLOCATION（0.9.336）**：事件名词 + 改期/取消动词的**相邻词节点**搭配分 `1.5`（`会议/日程/安排/时间/...` + `改到/改期/推迟/提前/取消/...`），CLI、addon 主路径、shadow 统一，不写整句短语。`#6 xiazhouyidehuiyigaidaoxiawusandian` 的 top1 从 `下周一的回忆改到下午三点` 改为 `下周一的会议改到下午三点`；`#3/#10` 保持。CLI 快照 **54/54 + 补充词 3/3**，addon 多短语 **22/22**，CLI 带随包词典 10 条长句 **top1 10/10、top3 10/10**（裸 CLI 不带 `--extra-dict` 时 #8 缺 `冰美式`，为 9/10），PEAK30 **30/30**、quick_input **734/734**、preflight **5/5**；稳定门禁 10 次中位 **3.924ms**（cap `4.0ms`，未放宽）。CI run [47780554804](https://github.com/pixian5/pinyin-ime/actions/runs/47780554804) 全绿（`build-eval`、`package`、`install-matrix`、`usability-bench`、`addon-acceptance`；`addon-full-eval` 按条件跳过）。详见 **[EVENT COLLOCATION](docs/20261207-1604-EVENT-COLLOCATION-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261207-1604-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261207-1604-下一步待实现-豆包.md)**。
@@ -248,7 +249,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 - **wiki 召回审计**：wiki 正确句仅 43% 出现在 NBest100；NBest500+beam100 在 50 难例只捞回 4 条，字符 beam 0 条；瓶颈是实体词表/领域 LM，不是候选池或重排。详见 **[wiki 召回上限分析](docs/20261127-2319-wiki召回上限分析-豆包.md)**。
 - **v0.9.211 CLI 长句候选池**：只对 `>=54` 个拼音字母的长输入把重排池从 10 扩到 60；默认 CLI 1200 句 **Top1 377→383（+6 句，31.42%→31.92%）**，42 例快照 0 差异。固定 NBest=60 虽到 386，但会把单键 `e` 从「俄」改成「娥」，故按长度动态放宽。addon 侧 50/60/70 全量均回退，默认 NBest 保持 45，指标仍为 **30.92% / 46.17% / 86.45%**。GitHub Actions run `46014311318` 四 job success、nightly skipped，安装矩阵 30/30。详见 **[v0.9.211 长句候选池](docs/20261127-2120-v0.9.211长句候选池-豆包.md)**。
 - **v0.9.210 软门限**：低于 `kRerankBaseGate=1.0` 的候选从 `-100` 硬淘汰改为 `-1` 软降权；addon 1200 句 **Top1 30.92%（持平）/ Top5 46.17%（+1.00pp）/ Top10 49.75%（+0.58pp）**，CLI nbest=45 **31.92% / 45.58%**（+0.25pp / +0.42pp）。同时把 addon 门限判断改为与 CLI 一样使用「过滤后的首个整句候选」文本长度，避免用原始 `full[0]` 的短候选误跳过门限。GitHub Actions run `46000055750` 四 job success、nightly 按预期 skipped；安装矩阵 30/30，三件套 SHA256 校验 OK。详见 **[v0.9.210 软门限与 Top5 提升](docs/20261127-2035-v0.9.210软门限与Top5提升-豆包.md)**、**[v0.9.210 CI 五 job 全绿](docs/20261127-2045-v0.9.210-CI五job全绿-豆包.md)**。
-- 当前源码版本：`0.9.338`（唯一来源见 `VERSION`）。
+- 当前源码版本：`0.9.339`（唯一来源见 `VERSION`）。
 - **v0.9.209 addon 保守重排门限**：4-gram 换位只在 libime 原始分差 `<=1.0` 的候选间进行；短候选跳过门限。addon 1200 句 **30.92% / 86.37%**，比 v0.9.207 的 30.17% 提升 **+0.75pp**，也超过 v0.9.204 的 30.25%；CLI 31.67%。GitHub Actions run `45969921394` 五 job 全绿，CI 产物已落盘 `dist/`。详见 **[addon 保守重排门限](docs/20261127-1650-addon保守重排门限-豆包.md)**、**[v0.9.209 CI 五 job 全绿](docs/20261127-1715-v0.9.209-CI五job全绿-豆包.md)**。
 - **v0.9.208 GitHub Actions 微软源 403 修复**：runner 自带 `packages.microsoft.com` apt 源返回 403，`build-eval` 在装依赖阶段失败；workflow 在 `apt-get update` 前移除该无关源。v0.9.207 的 package/install-matrix/addon-acceptance 均已通过；v0.9.208 修复后五 job 全绿。详见 **[微软源 403 修复](docs/20261127-1605-GitHubActions微软源403修复-豆包.md)**。
 - **v0.9.207 字符 4-gram 重排落地**：把 v1 trigram（0.55/0.30/0.15 插值）升级为 v2 4-gram + stupid backoff（命中 4-gram 用 `log(c4/t4)`，回退 3/2/1-gram 乘 0.4）；CLI nbest=45 全量 1200 句 Top1 从 **30.33%** 提升到 **31.58%**，字级 86.40%；addon 1200 句 30.17%，相对 30.25% 基本持平（-0.08pp，1 句）。模型 v1 仍兼容；v2 经低频剪枝后 3.17MB（原 2.9MB，仅 +0.2MB）；`ci_build.sh` 全门禁已通过。详见 **[字符 4-gram 重排落地](docs/20261127-1540-字符4gram重排落地-豆包.md)**。
