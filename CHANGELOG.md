@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.336（2026-12-07）
+
+- 新增事件名词 + 改期/取消动词的相邻词节点搭配分：`kEventRescheduleBonus = 1.5`；词表覆盖会议/日程/安排/时间/活动等事件名词，改到/改期/推迟/提前/取消等动词。
+- CLI、addon 主路径、addon shadow 统一；shadow 的搭配分放进 `legacyScore`，Top1 保护也看到加分。
+- 不写整句短语；`#6` 从 `回忆` 修为 `会议`，`#3/#10` 保持。
+
 ## v0.9.335（2026-12-07）
 
 - `scripts/gate-stable.sh` 去掉 3 个样本的 `early-fail`：只有 3 次全部 `<80%` 阈值才 `fast-pass`，其余固定补到 `GATE_SAMPLES=10` 取中位。

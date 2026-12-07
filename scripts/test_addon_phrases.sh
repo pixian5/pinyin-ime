@@ -29,6 +29,8 @@ CASES=(
     "zhezhuozaijialianggecaiheyiwanmifan|这桌再加两个菜和一碗米饭"
     # v0.9.334：时间词 + jidian 语境把「几点」顶到「积淀」前面。
     "nimingtianzaoshangjidianchumen|你明天早上几点出门"
+    # v0.9.336：事件名词 + 改期动词的相邻词搭配把「会议」顶到「回忆」前面。
+    "xiazhouyidehuiyigaidaoxiawusandian|下周一的会议改到下午三点"
     "zhongguorenmin|中国人民"
     "jintiantianqihenhao|今天天气很好"
     "qinghuadaxue|清华大学"

@@ -75,6 +75,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.336：事件名词 + 改期动词相邻搭配分，修复 #6 会议/回忆
 - v0.9.335：门禁去掉 3 样本 early-fail，改 10 次中位稳定判定
 - v0.9.334：时间词 + jidian 语境加分，修复 #3 积淀/几点排序
 - v0.9.333：长句相邻单字词对轻罚，修复 #10 菜和/才喝排序

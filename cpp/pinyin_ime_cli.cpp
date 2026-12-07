@@ -508,11 +508,20 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max,
             size_t singleChars = 0;
             size_t singlePairs = 0;
             bool prevSingle = false;
-            for (const auto *node : nodes) {
+            bool eventReschedule = false;
+            for (size_t k = 0; k < nodes.size(); ++k) {
+                const auto *node = nodes[k];
                 const bool isSingle = node && node->word().size() == 3;
                 if (isSingle) {
                     ++singleChars;
                     if (phraseLike && prevSingle) ++singlePairs;
+                }
+                if (phraseLike && k + 1 < nodes.size()) {
+                    const auto *next = nodes[k + 1];
+                    if (node && next &&
+                        pinyin_ime::is_event_reschedule_pair(
+                            node->word(), next->word()))
+                        eventReschedule = true;
                 }
                 prevSingle = isSingle;
             }
@@ -530,6 +539,10 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max,
             if (timeQuestionContext &&
                 text.find("几点") != std::string::npos) {
                 score += pinyin_ime::kTimeQuestionBonus;
+            }
+            // v0.9.336：事件名词 + 改期/取消动词的相邻词搭配。
+            if (eventReschedule) {
+                score += pinyin_ime::kEventRescheduleBonus;
             }
             items.push_back({std::move(text), base, score, i, singleChars});
         }

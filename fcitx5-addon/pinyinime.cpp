@@ -322,7 +322,9 @@ std::vector<std::string> shadowRerank(
         size_t twoCharWords = 0;
         size_t singlePairs = 0;
         bool prevSingle = false;
-        for (const auto *node : nodes) {
+        bool eventReschedule = false;
+        for (size_t k = 0; k < nodes.size(); ++k) {
+            const auto *node = nodes[k];
             const size_t len = node ? node->word().size() : 0;
             const bool isSingle = len == 3;
             if (isSingle) {
@@ -332,6 +334,13 @@ std::vector<std::string> shadowRerank(
             // v0.9.217：二字词数量作为词长先验。中文里稳定的词多落在
             // 两字，过长的合并词和过碎的单字串都会被这个信号相对压低。
             if (len == 6) ++twoCharWords;
+            if (phraseLike && k + 1 < nodes.size()) {
+                const auto *next = nodes[k + 1];
+                if (node && next &&
+                    pinyin_ime::is_event_reschedule_pair(node->word(),
+                                                         next->word()))
+                    eventReschedule = true;
+            }
             prevSingle = isSingle;
         }
         float base = full[i].score();
@@ -355,6 +364,11 @@ std::vector<std::string> shadowRerank(
         if (timeQuestionContext &&
             text.find("几点") != std::string::npos) {
             legacyScore += pinyin_ime::kTimeQuestionBonus;
+        }
+        // v0.9.336：事件名词 + 改期/取消动词的相邻词搭配。
+        // 放进 legacyScore，Top1 保护看到搭配加分后的分数。
+        if (eventReschedule) {
+            legacyScore += pinyin_ime::kEventRescheduleBonus;
         }
         float score = legacyScore +
                       kShadowTwoCharWordBonus *
@@ -1465,6 +1479,7 @@ void PinyinIMEState::updateUI() {
             // 更完整的词边界。只在 >=24 字母且 >=6 个词时启用。
             const auto &nodes = full[i].sentence();
             size_t singlePairs = 0;
+            bool eventReschedule = false;
             const bool phraseLike =
                 compactPreedit.size() >= 24 && nodes.size() >= 6;
             if (phraseLike) {
@@ -1474,6 +1489,10 @@ void PinyinIMEState::updateUI() {
                     if (a && b && a->word().size() == 3 &&
                         b->word().size() == 3)
                         ++singlePairs;
+                    if (a && b &&
+                        pinyin_ime::is_event_reschedule_pair(a->word(),
+                                                             b->word()))
+                        eventReschedule = true;
                 }
             }
             // v0.9.330：单字候选不做 CharLM 重排。CharLM 对孤立单字会把
@@ -1498,6 +1517,10 @@ void PinyinIMEState::updateUI() {
             if (timeQuestionContext &&
                 text.find("几点") != std::string::npos) {
                 score += pinyin_ime::kTimeQuestionBonus;
+            }
+            // v0.9.336：事件名词 + 改期/取消动词的相邻词搭配。
+            if (eventReschedule) {
+                score += pinyin_ime::kEventRescheduleBonus;
             }
             items.push_back({raw, base, score, i, text});
         }

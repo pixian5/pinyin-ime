@@ -71,6 +71,33 @@ inline float time_question_bonus(const std::string &compact,
     return has_time_jidian_context(compact) ? kTimeQuestionBonus : 0.0f;
 }
 
+// v0.9.336：事件名词 + 改期/取消动词的搭配分。
+// 只认相邻词节点，不写整句；用于 #6「会议改到」这类词级搭配。
+inline constexpr float kEventRescheduleBonus = 1.5f;
+inline bool is_event_noun(std::string_view word) {
+    static const std::string_view kWords[] = {
+        "会议", "日程", "安排", "时间", "活动", "课程", "面试",
+        "约会", "聚餐", "行程", "议程", "例会", "大会", "培训",
+        "考试", "比赛", "谈判", "发布会", "出差", "航班",
+    };
+    for (std::string_view w : kWords)
+        if (word == w) return true;
+    return false;
+}
+inline bool is_reschedule_verb(std::string_view word) {
+    static const std::string_view kWords[] = {
+        "改到", "改期", "改在", "改至", "推迟", "延后", "延期",
+        "提前", "取消", "调整到", "挪到", "定在",
+    };
+    for (std::string_view w : kWords)
+        if (word == w) return true;
+    return false;
+}
+inline bool is_event_reschedule_pair(std::string_view noun,
+                                     std::string_view verb) {
+    return is_event_noun(noun) && is_reschedule_verb(verb);
+}
+
 class CharLM {
 public:
     struct BiCtx {
