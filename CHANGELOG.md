@@ -7,6 +7,7 @@
 - `perf_trend.py` 校验 `over_cap`（`0..runs` 或 `-`），`--merge` 兼容旧 16 列 artifact；自测 **8/8**，`ci_static.sh` 检查 17 列与 source 第 16 列。
 - CI 趋势导出修正 17 列后 `$NF` 误取 `over_cap`：`source` 固定取第 16 列，避免本 run 行无法导出。
 - 0.9.340 稳定 10 次：中位 **3.861ms**、max **4.135ms**、`over-cap 2/10`、CV 3.12%、margin 3.48%、`gate ok`；已追加本机趋势行 `over_cap=2`。
+- CI run `47820789765` 全绿：3 次 fast-pass **2.665ms / 33.38% / over-cap 0/3**，17 列 artifact 正确导出；真实 `history:sync` history `+1/0 total 59`、trend `added 1/0 total 3`，重复 `+0/dup 1`。
 - 只改门禁记录/趋势/测试/工作流/版本镜像，未改产品代码、词频、alpha、NBest、4.0ms cap 或阈值。
 
 ## v0.9.339（2026-12-07）
