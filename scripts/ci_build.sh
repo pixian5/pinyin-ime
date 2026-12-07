@@ -16,6 +16,28 @@
 # =============================================================================
 set -euo pipefail
 
+CI_STAGE="init"
+trap 'rc=$?; echo "::error::ci_build 失败 stage=$CI_STAGE line=$LINENO rc=$rc"; exit $rc' ERR
+
+# 把单个 CI 步骤的输出收拢后统一打印；失败时把末尾输出写进 annotation，
+# 便于在 GitHub Actions 日志接口受限时仍能定位问题。
+run_ci_command() {
+    local name="$1"
+    shift
+    echo "== $name =="
+    local out rc
+    set +e
+    out="$("$@" 2>&1)"
+    rc=$?
+    set -e
+    printf '%s\n' "$out"
+    if [ "$rc" -ne 0 ]; then
+        echo "::error::$name 失败 rc=$rc"
+        printf '%s\n' "$out" | tail -30
+        exit "$rc"
+    fi
+}
+
 STAGE="${1:-all}"
 case "$STAGE" in
     all|pre-benchmark|benchmark-only) ;;
@@ -32,21 +54,26 @@ JOBS="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)"
 
 echo "== CI 构建 pinyin-ime v$VERSION（$JOBS 线程，stage=$STAGE）=="
 if [ "$STAGE" != "benchmark-only" ]; then
+    CI_STAGE="build"
     cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release >/dev/null
     cmake --build cpp/build -j"$JOBS"
     cmake -S fcitx5-addon -B fcitx5-addon/build -DCMAKE_BUILD_TYPE=Release >/dev/null
     cmake --build fcitx5-addon/build -j"$JOBS"
 
+    CI_STAGE="unit-tests"
     echo "== 单元测试 =="
     ./cpp/build/quick_input_test | tail -1
     ./cpp/build/pinyin_corrector_test --self-test
 
+    CI_STAGE="warnings"
     echo "== 编译警告（单测/CLI/addon）=="
     bash scripts/warnings_check.sh --all
 
+    CI_STAGE="cli-features"
     echo "== CLI 快捷词行为 =="
     bash scripts/cli_features_test.sh
 
+    CI_STAGE="fuzz"
     echo "== 模糊测试（500 次）=="
     bash scripts/fuzz_test.sh 500
 fi
@@ -55,10 +82,10 @@ if [ "$STAGE" = "pre-benchmark" ]; then
     # v0.9.322：GitHub PAT 无 workflow scope，无法新增 workflow step；
     # 按 TSan 同样做法把 npm preflight 放进 build-eval 的构建脚本。
     if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
-        echo "== CI npm preflight（原生 CLI）=="
-        npm run --silent preflight -- --json
-        echo "== CI PEAK30 高频短语回归 =="
-        npm run --silent bench:peak30
+        CI_STAGE="preflight"
+        run_ci_command "CI npm preflight（原生 CLI）" npm run --silent preflight -- --json
+        CI_STAGE="peak30"
+        run_ci_command "CI PEAK30 高频短语回归" npm run --silent bench:peak30
     fi
     echo "== pre-benchmark 阶段完成（benchmark 留给下一步）=="
     exit 0
