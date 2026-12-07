@@ -6,6 +6,7 @@
 - 阈值选样改为同 `host_name` 优先，同宿不足才用同 CPU|核数；`same-key` 不再冒充同机。4.0ms cap 不变。
 - 新增 `--host` 测试夹具和 `scripts/test_gate_threshold.py`，覆盖 `same` / `same-key` / `latest` / `none` 四类，共 **5/5**；`ci_static.sh` 接入。
 - 0.9.341 稳定 10 次：中位 **3.892ms**、max **4.170ms**、`over-cap 3/10`、CV 4.42%、margin 2.70%、`gate ok`、`host-match same`；同宿 `a3sw` 相对 0.9.340 p50 2.776→2.760、p95 3.861→3.892（+0.8%），产品代码无 diff。
+- CI run `47826758479` 全绿：`host-match same-key`（runner 与历史 6975P 非同一 host_name）、thr **3.4ms**、p95 **2.763ms**、`gate ok`、ci-margin 18.7%；`GATE TREND | skipped`（CI 趋势条件仍锁 thr=4.0），history `+1/0 total 61`。
 - `perf-trend.tsv` / `perf-history.tsv` 追加 0.9.341 行；只改门禁脚本/测试/版本/记录，未改产品代码、词频、alpha、NBest 或阈值。
 
 ## v0.9.340（2026-12-07）
