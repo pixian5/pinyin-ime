@@ -1,6 +1,6 @@
 #!/bin/bash
 # 自动同步 CI 的 perf artifact 到本地两张表：
-# - perf-history-<run>.tsv → bench/perf-history.tsv（宿主历史）
+# - perf-history-<run>.tsv → bench/perf-history.tsv（宿主历史；可含同 run 多条同宿行）
 # - perf-trend-ci-<run>.tsv → bench/perf-trend-ci.tsv（CI 3 次 fast-pass 趋势）
 # 本机 10 次稳定趋势 bench/perf-trend.tsv 不接受 CI 行，避免混采样次数。
 # - 默认取当前分支最近一次 GitHub Actions run；

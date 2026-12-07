@@ -153,7 +153,8 @@ fi
 echo "=== shell 语法 ==="
 for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
          scripts/build_release.sh scripts/build_packages.sh scripts/ci_static.sh \
-         scripts/gate-decode.sh scripts/gate-stable.sh scripts/preflight.sh \
+         scripts/gate-decode.sh scripts/gate-stable.sh scripts/gate-repeat.sh \
+         scripts/test_gate_repeat.sh scripts/preflight.sh \
          scripts/history-sync.sh packaging/runtime-start.sh packaging/runtime-stop.sh; do
     check "bash -n $f" bash -n "$f"
 done
@@ -167,9 +168,13 @@ check "perf-trend-ci 17 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "趋势分组开关自测" python3 scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 scripts/test_gate_threshold.py
+check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 check "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml
 check "CI 趋势分组开关变量" grep -q 'PINYIN_IME_TREND_GROUP:.*vars.PINYIN_IME_TREND_GROUP' .github/workflows/ci.yml
+check "CI 同宿重复入口" grep -q 'gate:repeat' .github/workflows/ci.yml
+check "CI 同宿重复次数变量" grep -q 'GATE_REPEATS:.*vars.PINYIN_IME_GATE_REPEATS' .github/workflows/ci.yml
+check "CI 历史导出基线" grep -q 'perf-history-before.txt' .github/workflows/ci.yml
 
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"

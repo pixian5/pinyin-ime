@@ -1,0 +1,80 @@
+#!/bin/bash
+# v0.9.344：gate-repeat.sh 的离线自测。
+# 用假 gate-stable 验证重复次数、history 行数、趋势开关只在最后一次恢复；
+# 不跑真实 benchmark，不联网。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+fail=0
+
+case_4() {
+  local dir="$TMP/four"
+  mkdir -p "$dir/scripts" "$dir/bench" "$dir/run"
+  cp "$ROOT/scripts/gate-repeat.sh" "$dir/scripts/gate-repeat.sh"
+  printf 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\n' > "$dir/bench/perf-history.tsv"
+
+  # 假门禁：每调用一次追加 1 条 history，并记录当时的趋势开关值。
+  cat > "$dir/scripts/gate-stable.sh" <<'FAKE'
+#!/bin/bash
+set -euo pipefail
+printf '2026-12-08T00:00:00+08:00\t0.9.344\tdecode-gate\t2.000\t3.000\t0.000\t0.000\tci\t3.400\t11.76\tfake\t2\tfake-host\tfake|2\t0.10\n' >> bench/perf-history.tsv
+printf '%s\n' "${PINYIN_IME_TREND_RECORD-__unset__}" >> calls.log
+exit "${FAKE_GATE_RC:-0}"
+FAKE
+  chmod +x "$dir/scripts/gate-stable.sh"
+
+  set +e
+  RUNNER_TEMP="$dir/run" GATE_REPEATS=4 bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
+  local rc=$?
+  set -e
+  if [ "$rc" -ne 0 ]; then
+    echo "FAIL: four-repeat exit=$rc"
+    sed -n '1,80p' "$dir/out"
+    fail=1; return
+  fi
+  local rows
+  rows="$(awk 'NR > 1 && NF > 0 {n++} END{print n+0}' "$dir/bench/perf-history.tsv")"
+  if [ "$rows" -ne 4 ]; then
+    echo "FAIL: four-repeat history rows=$rows expected=4"
+    fail=1
+  fi
+  if [ "$(cat "$dir/run/perf-history-before.txt" 2>/dev/null || true)" != "0" ]; then
+    echo "FAIL: baseline marker != 0"
+    fail=1
+  fi
+  local calls
+  calls="$(paste -sd, "$dir/calls.log" 2>/dev/null || true)"
+  if [ "$calls" != "0,0,0,__unset__" ]; then
+    echo "FAIL: trend calls=$calls expected=0,0,0,__unset__"
+    fail=1
+  fi
+}
+
+case_zero() {
+  local dir="$TMP/zero"
+  mkdir -p "$dir/scripts" "$dir/bench"
+  cp "$ROOT/scripts/gate-repeat.sh" "$dir/scripts/gate-repeat.sh"
+  printf 'header\n' > "$dir/bench/perf-history.tsv"
+  set +e
+  GATE_REPEATS=0 bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
+  local rc=$?
+  set -e
+  if [ "$rc" -ne 2 ]; then
+    echo "FAIL: zero-repeat exit=$rc expected=2"
+    fail=1
+  fi
+  if ! grep -q 'GATE_REPEATS 必须 >=1' "$dir/out"; then
+    echo "FAIL: zero-repeat missing message"
+    fail=1
+  fi
+}
+
+case_4
+case_zero
+if [ "$fail" -ne 0 ]; then
+  echo "GATE_REPEAT_TEST FAIL"
+  exit 1
+fi
+echo "GATE_REPEAT_TEST OK (2/2)"

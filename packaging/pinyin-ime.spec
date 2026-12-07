@@ -75,6 +75,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.344：CI Decode gate 同 job 重复 4 次补同宿样本，artifact 导出全部新增 history 行
 - v0.9.343：CI 趋势加分组开关 PINYIN_IME_TREND_GROUP=0 时只记 thr=4.0
 - v0.9.340：门禁加 GATE TAIL 与趋势表 over_cap 列，尾部计数随本机/CI 行归档
 - v0.9.341：门禁宿主匹配区分 same 与 same-key，host_name 参与同宿优先选样，避免同类宿主冒充同机

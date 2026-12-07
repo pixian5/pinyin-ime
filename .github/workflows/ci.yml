@@ -58,23 +58,48 @@ jobs:
           PINYIN_IME_DECODE_ABS_INC_MS: "5.1"
           # 仓库变量 PINYIN_IME_TREND_GROUP=0 可只记 thr=4.0；未设时脚本默认 1。
           PINYIN_IME_TREND_GROUP: ${{ vars.PINYIN_IME_TREND_GROUP }}
-        run: npm run --silent gate:decode
+          # 同一 job 内重复门禁补同宿样本；默认 4（3 条种子 + 第 4 次验证 same）。
+          # 仓库变量 PINYIN_IME_GATE_REPEATS=1 可回退单次，=3 可只补 3 条。
+          GATE_REPEATS: ${{ vars.PINYIN_IME_GATE_REPEATS }}
+        run: npm run --silent gate:repeat
 
-      # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 宿主行”供本地 merge-history.sh 合并。
+      # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 全部同宿行”供本地 merge-history.sh 合并。
       - name: Export perf history snapshot
         if: always()
         run: |
           file="perf-history-${GITHUB_RUN_ID}.tsv"
-          { head -n 1 bench/perf-history.tsv; tail -n 1 bench/perf-history.tsv; } > "$file"
-          echo "PERF HISTORY ARTIFACT | $file"
-          echo "PERF HISTORY ROW | $(tail -n 1 bench/perf-history.tsv)"
-          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-            {
-              echo "### Perf history row"
-              echo '```tsv'
-              tail -n 1 bench/perf-history.tsv
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+          total="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' bench/perf-history.tsv)"
+          before=""
+          if [ -n "${RUNNER_TEMP:-}" ] && [ -f "$RUNNER_TEMP/perf-history-before.txt" ]; then
+            before="$(cat "$RUNNER_TEMP/perf-history-before.txt")"
+          fi
+          if [ -z "$before" ]; then
+            # 兼容旧脚本/失败早退：没有基线标记时只导出最后一行。
+            before=$((total - 1))
+          fi
+          added=$((total - before))
+          if [ "$added" -lt 0 ]; then added=0; fi
+          {
+            head -n 1 bench/perf-history.tsv
+            if [ "$added" -gt 0 ]; then
+              tail -n "$added" bench/perf-history.tsv
+            fi
+          } > "$file"
+          echo "PERF HISTORY ARTIFACT | $file | rows +$added"
+          if [ "$added" -gt 0 ]; then
+            tail -n "$added" bench/perf-history.tsv | while IFS= read -r row; do
+              echo "PERF HISTORY ROW | $row"
+            done
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              {
+                echo "### Perf history rows"
+                echo '```tsv'
+                tail -n "$added" bench/perf-history.tsv
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "PERF HISTORY ARTIFACT | skip | no new row for run ${GITHUB_RUN_ID}"
           fi
 
       - name: Upload perf history snapshot
