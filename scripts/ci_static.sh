@@ -175,6 +175,7 @@ check "CLI 使用生成的 PINYINIME_VERSION" grep -q 'PINYINIME_VERSION' cpp/pi
 check "CLI 提供 --extra-dict" grep -q '"--extra-dict"' cpp/pinyin_ime_cli.cpp
 check "CLI 帮助列出 --extra-dict" grep -q 'extra-dict F' cpp/pinyin_ime_cli.cpp
 check "extra-dict 加载进 UserDict" grep -q 'PinyinDictionary::UserDict, extraDictFile' cpp/pinyin_ime_cli.cpp
+check "CLI 补充词候选回归脚本" test -x scripts/cli_extra_dict_test.sh
 check "CMake 无写死 project 版本" bash -c "! grep -qE 'project\\(\\S+ VERSION 0\\.' fcitx5-addon/CMakeLists.txt"
 check "CMake 生成了 version.h 模板" test -s cmake/version.h.in
 

@@ -110,6 +110,12 @@ PY
 rc=$?
 if [ "$rc" -eq 0 ]; then
     echo "✅ 快照全部一致（$n_cases 例）"
+    # 补充词典不是每条输入都能进 top1（libime 系统词频随发行版变化），
+    # 因此额外做候选池存在性回归：数据层断了这里会失败。
+    if ! CLI="$CLI" LM="${LM:-}" DICT="${DICT:-}" bash "$ROOT/scripts/cli_extra_dict_test.sh"; then
+        echo "❌ 补充词典候选回归失败"
+        exit 1
+    fi
 else
     echo "❌ 快照存在差异（确认是有意变更后再 --update；EXTRA_DICT=${EXTRA_DICT:-off}）"
 fi
