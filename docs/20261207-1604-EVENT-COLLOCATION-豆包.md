@@ -68,7 +68,7 @@ bool is_event_reschedule_pair(std::string_view noun, std::string_view verb);
 - 10 条长句（逐条独立空用户数据、`--top1`）：**top1 9/10、top3 9/10**；仅 #8 `少糖的冰美式` 仍错，与 0.9.334 一致。
 - `PEAK30` **30/30**；`quick_input_test` **734/734**；`preflight` **5/5**。
 - 稳定 decode 门禁 10 次：`path=full`，p95 范围 `3.871-4.382ms`，中位 **3.924ms**，cap `4.0ms`，`cv 3.74%`，通过；单次采样曾出现 `4.110ms` fail，10 次中位未放宽阈值。
-- GitHub CI：本轮尚未触发，提交后补 run 号。
+- GitHub CI run [47780554804](https://github.com/pixian5/pinyin-ime/actions/runs/47780554804) 全绿：`build-eval`、`package`、`proot-ptrace-smoke`、`install-matrix`、`usability-bench`、`addon-acceptance` 均 success；`fault-injection-optional`、`addon-full-eval` 按条件 skipped。
 
 ## 边界与代价
 
