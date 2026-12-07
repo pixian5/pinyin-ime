@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.338（2026-12-07）
+
+- `scripts/gate-stable.sh` 在本地 `path=full`、10 次以上、`thr=4.0`、relative 模式下自动把稳定中位追加到 `bench/perf-trend.tsv`。
+- 新增 `scripts/perf_trend.py`：校验表头/16 列/数值/p95 范围与 margin 一致性，按整行去重，支持 `--dry-run`；`PINYIN_IME_TREND_RECORD=0` 可关闭自动记录。
+- 新增 `scripts/test_perf_trend.py` 自测 **5/5**；`ci_static.sh` 新增语法、16 列和自测检查。
+- 只改门禁记录/测试/版本镜像，未改产品代码、词频、alpha、NBest、cap 或阈值。
+
 ## v0.9.337（2026-12-07）
 
 - CLI 快照新增 `#8 bangwodianyibeishaotangdebingmeishi → 帮我点一杯少糖的冰美式`（54→55）；快照默认加载 `data/lexicon.txt`，锁住 `冰美式` 补充词条和整句 top1。

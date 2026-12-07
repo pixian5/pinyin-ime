@@ -3,6 +3,8 @@
 # 其余情况补到 GATE_SAMPLES（默认 10）取中位数，不在 3 个样本上 early-fail。
 # 单次采样用 gate-decode.js --defer-abs，避免一次离群 p95 直接判红；
 # 相对收益/候选差异仍在每次采样里硬失败。
+# 本地 full/10 次/thr=4.0/relative 会把稳定中位自动追加到 bench/perf-trend.tsv；
+# PINYIN_IME_TREND_RECORD=0 可关闭（见 scripts/perf_trend.py）。
 #
 # 用法：
 #   npm run --silent gate:decode          # 默认稳定模式
@@ -128,9 +130,12 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" <<'PY'
+import json
+import os
 import re
 import statistics
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -162,6 +167,8 @@ ci_n = int(sys.argv[24])
 runs_file = Path(sys.argv[25])
 host_fp = sys.argv[26]
 load1 = sys.argv[27]
+trend_file = Path(sys.argv[28])
+trend_script = Path(sys.argv[29])
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -342,6 +349,58 @@ print(
     f"ci {'y' if ci_hit else 'n'} | cap {'y' if cap_hit else 'n'} | "
     f"host-samples {host_samples} | hint {hint}"
 )
+trend_enabled = os.environ.get("PINYIN_IME_TREND_RECORD", "1") != "0"
+trend_eligible = (
+    trend_enabled
+    and history_ok
+    and path_label == "full"
+    and env_label == "local"
+    and gate_mode == "relative"
+    and abs(thr - 4.0) < 1e-9
+    and runs >= 10
+)
+if not trend_enabled:
+    print("GATE TREND | skipped | disabled by PINYIN_IME_TREND_RECORD=0")
+elif not trend_eligible:
+    print(
+        "GATE TREND | skipped | "
+        f"path={path_label} env={env_label} mode={gate_mode} thr={thr:.3f} runs={runs}"
+    )
+else:
+    payload = {
+        "version": version,
+        "timestamp": now,
+        "env": env_label,
+        "host_cpu": host_cpu or "-",
+        "cores": host_cores,
+        "host_name": host_name or "-",
+        "load1": load1,
+        "thr_ms": thr,
+        "p50_ms": med_fast_p50,
+        "p95_min_ms": min(fast_p95),
+        "p95_median_ms": med_fast_p95,
+        "p95_max_ms": max(fast_p95),
+        "cv_pct": cv,
+        "margin_pct": margin,
+        "runs": runs,
+        "source": f"run {runs_file.stem}",
+    }
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(trend_script), "--json", "--trend", str(trend_file)],
+            input=json.dumps(payload, ensure_ascii=False),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if proc.stdout.strip():
+            print(proc.stdout.strip())
+        if proc.returncode != 0:
+            detail = proc.stderr.strip() or "record failed"
+            print(f"GATE TREND WARN: {detail}", file=sys.stderr)
+    except OSError as exc:
+        print(f"GATE TREND WARN: {exc}", file=sys.stderr)
+
 if not gate_ok or not history_ok:
     raise SystemExit(1)
 PY

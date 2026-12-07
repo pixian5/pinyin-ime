@@ -159,7 +159,10 @@ for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
 done
 
 check "gate-threshold.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/gate-threshold.py
+check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
 check "perf-history 15 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==15{exit 0} {exit 1}'"
+check "perf-trend 16 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==16{exit 0} {exit 1}'"
+check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"

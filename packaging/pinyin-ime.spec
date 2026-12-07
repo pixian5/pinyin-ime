@@ -75,6 +75,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.338：门禁稳定中位自动追加 perf-trend.tsv，含去重/校验与自测
 - v0.9.337：CLI 快照新增 #8 少糖的冰美式 top1（54→55），锁随包 lexicon
 - v0.9.336：事件名词 + 改期动词相邻搭配分，修复 #6 会议/回忆
 - v0.9.335：门禁去掉 3 样本 early-fail，改 10 次中位稳定判定

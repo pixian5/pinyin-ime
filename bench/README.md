@@ -327,7 +327,7 @@ cd /path/to/pinyin-ime
 `bench/perf-history.tsv` 从 v0.9.320 起为 15 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms/env/thr_ms/margin_pct/cpu_model/cpu_cores/host_name/host/load1`；
 旧 6/7/10/13 列行自动补空，保持可读。`host` 为 `<cpu model>|<nproc>|<MemTotal>` 宿主指纹，`load1` 为门禁开始时的 1 分钟负载。gate 行 `mode=decode-gate`，`env=local|ci`。
 
-`bench/perf-trend.tsv` 是稳定门禁的趋势汇总，只收 `path=full`、10 次采样、同 cap 的中位行；列含 `version/timestamp/env/host_cpu/cores/host_name/load1/thr_ms/p50_ms/p95_min_ms/p95_median_ms/p95_max_ms/cv_pct/margin_pct/runs/source`。3 次 fast-pass、单次快测和阈值实验行不要写入，原始逐次采样仍放 `bench/perf-runs/`。
+`bench/perf-trend.tsv` 是稳定门禁的趋势汇总，只收 `path=full`、10 次采样、同 cap 的中位行；列含 `version/timestamp/env/host_cpu/cores/host_name/load1/thr_ms/p50_ms/p95_min_ms/p95_median_ms/p95_max_ms/cv_pct/margin_pct/runs/source`。v0.9.338 起 `gate-stable.sh` 在本机 `full/10 次/thr=4.0/relative` 时自动调用 `scripts/perf_trend.py` 追加；`PINYIN_IME_TREND_RECORD=0` 关闭。3 次 fast-pass、单次快测和阈值实验行不写入，原始逐次采样仍放 `bench/perf-runs/`。
 
 
 ### 分段热点（v0.9.294）

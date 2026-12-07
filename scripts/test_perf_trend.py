@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""perf_trend.py 的最小自测：追加、去重、dry-run、拒绝低采样、拒绝坏表头。"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("perf_trend.py")
+
+
+def payload(**overrides):
+    data = {
+        "version": "0.9.999",
+        "timestamp": "2026-12-07T18:50:00+08:00",
+        "env": "local",
+        "host_cpu": "Test CPU",
+        "cores": 2,
+        "host_name": "test-host",
+        "load1": "0.10",
+        "thr_ms": 4.0,
+        "p50_ms": 2.7,
+        "p95_min_ms": 3.6,
+        "p95_median_ms": 3.8,
+        "p95_max_ms": 3.9,
+        "cv_pct": 2.0,
+        "margin_pct": 5.0,
+        "runs": 10,
+        "source": "run test",
+    }
+    data.update(overrides)
+    return data
+
+
+def run(trend: Path, data: dict, *extra: str):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--json", "--trend", str(trend), *extra],
+        input=json.dumps(data),
+        text=True,
+        capture_output=True,
+    )
+
+
+def main() -> int:
+    checks = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        trend = Path(tmp) / "perf-trend.tsv"
+        first = run(trend, payload())
+        assert first.returncode == 0, first.stderr
+        assert "TREND RECORDED" in first.stdout, first.stdout
+        lines = trend.read_text(encoding="utf-8").splitlines()
+        assert len(lines) == 2, lines
+        assert lines[0].split("\t")[0] == "version", lines[0]
+        assert len(lines[1].split("\t")) == 16, lines[1]
+        checks += 1
+
+        duplicate = run(trend, payload())
+        assert duplicate.returncode == 0, duplicate.stderr
+        assert "TREND SKIP" in duplicate.stdout, duplicate.stdout
+        assert len(trend.read_text(encoding="utf-8").splitlines()) == 2
+        checks += 1
+
+        dry = Path(tmp) / "dry.tsv"
+        result = run(dry, payload(source="run dry"), "--dry-run")
+        assert result.returncode == 0, result.stderr
+        assert "TREND DRY-RUN" in result.stdout, result.stdout
+        assert not dry.exists()
+        checks += 1
+
+        low = run(Path(tmp) / "low.tsv", payload(runs=3, source="run low"))
+        assert low.returncode != 0, low.stdout
+        assert "runs 小于 10" in low.stderr, low.stderr
+        checks += 1
+
+        bad = Path(tmp) / "bad.tsv"
+        bad.write_text("bad-header\n", encoding="utf-8")
+        result = run(bad, payload(source="run bad"))
+        assert result.returncode != 0, result.stdout
+        assert "表头不匹配" in result.stderr, result.stderr
+        checks += 1
+
+    print(f"PERF_TREND_TEST OK ({checks}/5)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

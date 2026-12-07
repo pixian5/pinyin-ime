@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""把一次稳定门禁的结果追加到 bench/perf-trend.tsv。
+
+只收 10 次以上采样、同 cap 的稳定中位行；gate-stable.sh 在本地 relative
+模式、thr=4.0、path=full 时自动调用。也可以用 --json 从 stdin 读字段，
+或直接传 CLI 参数做 dry-run/补记。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from datetime import datetime
+from pathlib import Path
+
+HEADER = (
+    "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
+    "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
+    "margin_pct\truns\tsource"
+)
+COLUMNS = HEADER.split("\t")
+
+
+def fail(message: str) -> "None":
+    print(f"TREND FAIL: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def text(value, name: str) -> str:
+    result = str(value).strip()
+    if not result or "\t" in result or "\n" in result or "\r" in result:
+        fail(f"{name} 为空或含非法制表/换行符")
+    return result
+
+
+def number(value, name: str, *, minimum: float | None = None) -> float:
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        fail(f"{name} 不是数字: {value!r}")
+    if not math.isfinite(result):
+        fail(f"{name} 不是有限数字: {value!r}")
+    if minimum is not None and result < minimum:
+        fail(f"{name} 小于 {minimum}: {result}")
+    return result
+
+
+def integer(value, name: str, *, minimum: int) -> int:
+    try:
+        result = int(str(value))
+    except (TypeError, ValueError):
+        fail(f"{name} 不是整数: {value!r}")
+    if result < minimum:
+        fail(f"{name} 小于 {minimum}: {result}")
+    return result
+
+
+def build_row(payload: dict) -> str:
+    version = text(payload.get("version", ""), "version")
+    timestamp = text(payload.get("timestamp", ""), "timestamp")
+    env = text(payload.get("env", ""), "env")
+    if env not in {"local", "ci"}:
+        fail(f"env 必须是 local/ci: {env}")
+    host_cpu = text(payload.get("host_cpu", ""), "host_cpu")
+    cores = integer(payload.get("cores", ""), "cores", minimum=1)
+    host_name = text(payload.get("host_name", ""), "host_name")
+    load1 = text(payload.get("load1", ""), "load1")
+    thr = number(payload.get("thr_ms", ""), "thr_ms", minimum=0.001)
+    p50 = number(payload.get("p50_ms", ""), "p50_ms", minimum=0.0)
+    p95_min = number(payload.get("p95_min_ms", ""), "p95_min_ms", minimum=0.0)
+    p95_median = number(
+        payload.get("p95_median_ms", ""), "p95_median_ms", minimum=0.0
+    )
+    p95_max = number(payload.get("p95_max_ms", ""), "p95_max_ms", minimum=0.0)
+    cv = number(payload.get("cv_pct", ""), "cv_pct", minimum=0.0)
+    margin = number(payload.get("margin_pct", ""), "margin_pct")
+    runs = integer(payload.get("runs", ""), "runs", minimum=10)
+    source = text(payload.get("source", ""), "source")
+
+    if not (p95_min <= p95_median <= p95_max):
+        fail(
+            "p95 范围不单调: "
+            f"{p95_min} <= {p95_median} <= {p95_max} 不成立"
+        )
+    if abs((thr - p95_median) / thr * 100.0 - margin) > 0.03:
+        fail(
+            f"margin 与 thr/p95 不一致: thr={thr} p95={p95_median} "
+            f"margin={margin}"
+        )
+
+    fields = [
+        version,
+        timestamp,
+        env,
+        host_cpu,
+        str(cores),
+        host_name,
+        load1,
+        f"{thr:.3f}",
+        f"{p50:.3f}",
+        f"{p95_min:.3f}",
+        f"{p95_median:.3f}",
+        f"{p95_max:.3f}",
+        f"{cv:.2f}",
+        f"{margin:.2f}",
+        str(runs),
+        source,
+    ]
+    if len(fields) != len(COLUMNS):
+        fail(f"列数错误: {len(fields)} != {len(COLUMNS)}")
+    return "\t".join(fields)
+
+
+def existing_lines(path: Path) -> list[str]:
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines:
+        return []
+    if lines[0].lstrip("\ufeff") != HEADER:
+        fail(f"{path} 表头不匹配")
+    for lineno, line in enumerate(lines[1:], start=2):
+        if not line:
+            continue
+        if len(line.split("\t")) != len(COLUMNS):
+            fail(f"{path} 第 {lineno} 行列数不是 {len(COLUMNS)}")
+    return lines
+
+
+def record(path: Path, row: str, *, dry_run: bool) -> int:
+    lines = existing_lines(path)
+    if row in lines:
+        print(f"TREND SKIP | duplicate | {path}")
+        return 0
+    if dry_run:
+        print(f"TREND DRY-RUN | {path} | {row}")
+        return 0
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new_file = not path.exists() or path.stat().st_size == 0
+    with path.open("a", encoding="utf-8") as handle:
+        if new_file:
+            handle.write(HEADER + "\n")
+        handle.write(row + "\n")
+    fields = row.split("\t")
+    print(
+        f"TREND RECORDED | file {path} | version {fields[0]} | "
+        f"p95 {fields[10]}ms | margin {fields[13]}% | runs {fields[14]}"
+    )
+    return 0
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="追加稳定门禁趋势行")
+    p.add_argument("--trend", default="bench/perf-trend.tsv", help="趋势 TSV 路径")
+    p.add_argument("--json", action="store_true", help="从 stdin 读 JSON 字段")
+    p.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
+    p.add_argument("--version")
+    p.add_argument("--timestamp")
+    p.add_argument("--env")
+    p.add_argument("--host-cpu")
+    p.add_argument("--cores")
+    p.add_argument("--host-name")
+    p.add_argument("--load1")
+    p.add_argument("--thr-ms")
+    p.add_argument("--p50-ms")
+    p.add_argument("--p95-min-ms")
+    p.add_argument("--p95-median-ms")
+    p.add_argument("--p95-max-ms")
+    p.add_argument("--cv-pct")
+    p.add_argument("--margin-pct")
+    p.add_argument("--runs")
+    p.add_argument("--source")
+    return p
+
+
+def main() -> int:
+    args = parser().parse_args()
+    if args.json:
+        try:
+            payload = json.load(sys.stdin)
+        except json.JSONDecodeError as exc:
+            fail(f"stdin JSON 解析失败: {exc}")
+        if not isinstance(payload, dict):
+            fail("stdin JSON 必须是对象")
+    else:
+        payload = {
+            "version": args.version,
+            "timestamp": args.timestamp
+            or datetime.now().astimezone().isoformat(timespec="seconds"),
+            "env": args.env,
+            "host_cpu": args.host_cpu,
+            "cores": args.cores,
+            "host_name": args.host_name,
+            "load1": args.load1,
+            "thr_ms": args.thr_ms,
+            "p50_ms": args.p50_ms,
+            "p95_min_ms": args.p95_min_ms,
+            "p95_median_ms": args.p95_median_ms,
+            "p95_max_ms": args.p95_max_ms,
+            "cv_pct": args.cv_pct,
+            "margin_pct": args.margin_pct,
+            "runs": args.runs,
+            "source": args.source,
+        }
+    row = build_row(payload)
+    return record(Path(args.trend), row, dry_run=args.dry_run)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
