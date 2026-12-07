@@ -14,11 +14,12 @@ HEADER = (
 )
 
 
-def history_row(p95: float, host_name: str, *, key: str = "Test CPU") -> str:
+def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None) -> str:
+    fingerprint_key = fp_key if fp_key is not None else key
     return "\t".join([
         "2026-12-07T20:00:00+08:00", "0.9.999", "decode-gate",
         "2.500", f"{p95:.3f}", "0.000", "0.000", "local", "4.000", "37.50",
-        key, "2", host_name, f"{key}|2|4129432 kB", "0.47",
+        key, "2", host_name, f"{fingerprint_key}|2|4129432 kB", "0.47",
     ])
 
 
@@ -54,6 +55,15 @@ def main() -> int:
         assert float(fields[0]) == 3.9, fields
         checks += 1
 
+        rows = [history_row(2.0, "host-b") for _ in range(3)]
+        bad = history_row(3.0, "host-b").split("\t")
+        bad[13] = "Other CPU|2|4129432 kB"
+        rows.append("\t".join(bad))
+        fields = run_case(tmp, rows)
+        assert fields[12] == "same-key", fields
+        assert float(fields[0]) == 2.5, fields
+        checks += 1
+
         rows = [history_row(3.0, "host-a") for _ in range(2)]
         rows += [history_row(3.0, "host-b") for _ in range(3)]
         fields = run_case(tmp, rows)
@@ -77,7 +87,7 @@ def main() -> int:
         assert float(fields[0]) == 3.9, fields
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/5)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/6)")
     return 0
 
 

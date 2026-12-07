@@ -84,6 +84,20 @@ def row_key(row) -> str:
     return f"{normalize_cpu(row[10].strip())}|{row[11].strip()}"
 
 
+def host_key_matches(row) -> bool:
+    """history 的 host 指纹必须与 CPU/核数列一致；空指纹是旧行，保留。"""
+    fingerprint = row[13].strip()
+    if not fingerprint:
+        return True
+    parts = fingerprint.split("|")
+    if len(parts) != 3 or not parts[2].strip():
+        return False
+    return (
+        normalize_cpu(parts[0]) == normalize_cpu(row[10].strip())
+        and parts[1].strip() == row[11].strip()
+    )
+
+
 def latest_key(rows, env, current_key):
     """返回该 env 最近的宿主类别；当前宿主匹配时优先当前。"""
     env_rows = [r for r in rows if r[7] == env and r[10].strip() and r[11].strip()]
@@ -110,6 +124,8 @@ def pick(rows, env, key, host, abs_ms, factor, cap_ms, window, min_samples, fall
         last_p50 = 0.0
         for row in rows:
             if row[7] != env or row_key(row) != k:
+                continue
+            if not host_key_matches(row):
                 continue
             if only_host is not None and row[12].strip() != only_host:
                 continue

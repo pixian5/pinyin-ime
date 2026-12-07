@@ -8,6 +8,11 @@ case "${1:-}" in
   --fast)
     ENV_LABEL="${PINYIN_IME_GATE_ENV:-local}"
     if [ -z "${PINYIN_IME_GATE_ENV:-}" ] && [ "${CI:-}" = "true" ]; then ENV_LABEL=ci; fi
+    if ! MODEL_LINE="$(python3 "$ROOT/scripts/check_host_model.py" 2>&1)"; then
+      echo "GATE DECODE FAIL: 机型校验未通过 | $MODEL_LINE" >&2
+      exit 3
+    fi
+    echo "GATE MODEL | $MODEL_LINE" >&2
     THRESH_LINE="$(python3 scripts/gate-threshold.py \
       --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
       --abs "${PINYIN_IME_DECODE_ABS_INC_MS:-3.3}" \

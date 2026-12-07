@@ -7,7 +7,9 @@
 - p50_ms、p95_ms > 0；
 - 0 < thr_ms <= 4.0；
 - margin_pct >= 0，且与 (thr-p95)/thr*100 的误差不超过 0.1（兼容一位小数）；
-- cpu_model、cpu_cores、host_name 完整，cpu_cores 为正整数。
+- cpu_model、cpu_cores、host_name 完整，cpu_cores 为正整数；
+- host 指纹非空时必须是 `CPU|核数|MemTotal` 三段，且 CPU/核数与列一致，
+  防止机型字段和宿主指纹互相矛盾。
 
 history 不记录 gate 状态；margin<0 只能识别部分 gate fail 行，其余 fail 行仍需日志确认。
 """
@@ -29,6 +31,26 @@ COLUMNS = HEADER.split("\t")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 MARGIN_TOLERANCE = 0.1
 CAP_MS = 4.0
+
+
+def normalize_cpu(value: str) -> str:
+    return " ".join(value.strip().lower().split())
+
+
+def host_key_reason(row: dict[str, str], cores: int) -> str:
+    """校验 host 指纹里的机型字段；空指纹视为旧行，保留。"""
+    fingerprint = row["host"].strip()
+    if not fingerprint:
+        return ""
+    parts = fingerprint.split("|")
+    if len(parts) != 3 or not parts[2].strip():
+        return "host_key_invalid"
+    if (
+        normalize_cpu(parts[0]) != normalize_cpu(row["cpu_model"])
+        or parts[1].strip() != str(cores)
+    ):
+        return "host_key_mismatch"
+    return ""
 
 
 def fail(message: str) -> "None":
@@ -92,6 +114,10 @@ def classify(row: dict[str, str], wanted_version: str | None) -> str:
         return "cores_invalid"
     if cores < 1:
         return "cores_invalid"
+
+    fp_reason = host_key_reason(row, cores)
+    if fp_reason:
+        return fp_reason
 
     p50 = float(row["p50_ms"])
     p95 = float(row["p95_ms"])

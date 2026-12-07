@@ -160,6 +160,7 @@ for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
 done
 
 check "gate-threshold.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/gate-threshold.py
+check "check_host_model.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/check_host_model.py
 check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
 check "filter_perf_history.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
 check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
@@ -167,9 +168,12 @@ check "perf-history 15 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t'
 check "perf-trend 17 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf-trend-ci 17 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
+check "机型校验脚本自测" python3 scripts/test_check_host_model.py
 check "样本过滤脚本自测" python3 scripts/test_filter_perf_history.py
 check "趋势分组开关自测" python3 scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 scripts/test_gate_threshold.py
+check "门禁采样前接入机型校验" grep -q 'check_host_model.py' scripts/gate-stable.sh
+check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gate-decode.sh
 check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 check "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml

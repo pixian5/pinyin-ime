@@ -25,10 +25,12 @@ def row(
     host: str = "hostA",
     cores: str = "2",
     cpu: str = "CPU",
+    host_fp: str | None = None,
 ) -> str:
+    fingerprint = host_fp if host_fp is not None else f"{cpu}|{cores}|1 kB"
     return "\t".join(
         [ts, version, mode, p50, p95, "0.000", "0.000", "local",
-         thr, margin, cpu, cores, host, f"{cpu}|{cores}|1 kB", "0.10"]
+         thr, margin, cpu, cores, host, fingerprint, "0.10"]
     )
 
 
@@ -83,6 +85,12 @@ def main() -> int:
         check("version_filter", mixed, "--version", "0.9.346", rc=0,
               want="version 0.9.346 kept 1/5", output=Path("/tmp/perf-filter-version.tsv")),
         check("host_filter", mixed, "--host", "hostB", rc=0, want="kept 1"),
+        check(
+            "host_key_mismatch",
+            [row("2026-12-08T01:07:00Z", host_fp="Other CPU|2|1 kB")],
+            rc=0,
+            want="host_key_mismatch 1",
+        ),
         check("bad_columns", [valid_a, "\t".join(["x"] * 14)], rc=2, want="列数"),
         check("duplicate_timestamp", [valid_a, valid_a], rc=2, want="timestamp 与第 2 行重复"),
     ]

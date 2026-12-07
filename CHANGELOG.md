@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.347（2026-12-08）
+
+- 新增 `scripts/check_host_model.py`：采样前校验 `/proc/cpuinfo` 的 CPU 型号、`MemTotal`、`nproc` 核数与 history 的 `CPU|核数|MemTotal` 指纹；用 `/proc/uptime` 与内核 `CLOCK_BOOTTIME` 的偏差识别静态 `/proc` 副本，避免把 9Y24 误报成 9Y25 后匹配到另一台宿主的 `same-key` 阈值。
+- `scripts/gate-stable.sh` 在任何采样前执行机型校验，失败直接 `exit 3`；支持 `PINYIN_IME_EXPECT_CPU` / `PINYIN_IME_EXPECT_CORES` 钉死期望机型。
+- `scripts/filter_perf_history.py` 新增 `host_key_mismatch` / `host_key_invalid`：host 指纹非空时，CPU/核数必须与 `cpu_model`/`cpu_cores` 列一致；`scripts/gate-threshold.py` 选样时跳过同类矛盾行。
+- 新增 `scripts/test_check_host_model.py` **6/6**；`filter_perf_history` 自测扩为 **6/6**，`gate-threshold` 自测扩为 **6/6**；`ci_static.sh` 接入语法、自测和 gate 调用检查。
+- 同宿重测：当前宿主 9Y24/2c 连跑 4 次，4/4 `gate ok`，p95 **3.117–3.191ms**、thr **4.0**、margin **20.23–22.07%**，第 4 次 `host-match same`；history `79→83`，0.9.346 样本 **4/4** 合格。
+- 只改门禁工具/文档，不改产品代码、词频、alpha、NBest、阈值或 **4.0ms cap**。
+
 ## v0.9.346（2026-12-08）
 
 - 新增 `scripts/filter_perf_history.py`：按 `decode-gate`、版本、host/cpu/cores 完整、`p50/p95>0`、`0<thr<=4.0`、`margin>=0`、margin 误差 ≤0.1 过滤 history；保留 15 列表头和行顺序，默认写 stdout，`--output` 落文件。

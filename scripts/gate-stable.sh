@@ -29,6 +29,19 @@ HOST_MEMTOTAL="$(awk -F': ' '/^MemTotal:/{v=$2; sub(/^[ \t]+/, "", v); print v; 
 HOST_FP="${HOST_CPU_MODEL:-unknown}|${HOST_NPROC}|${HOST_MEMTOTAL:-unknown}"
 LOAD1="$(awk '{print $1; exit}' /proc/loadavg 2>/dev/null)"
 LOAD1="${LOAD1:-unknown}"
+
+# 机型校验：拒绝静态 /proc 副本或错误机型进入采样。
+# 例如 chroot 里未挂载实时 /proc 时，cpuinfo/uptime 可能停留在旧宿主，
+# 导致 same-key 阈值匹配到另一台机器。PINYIN_IME_EXPECT_CPU/
+# PINYIN_IME_EXPECT_CORES 可再钉死期望机型。
+if ! MODEL_LINE="$(python3 "$ROOT/scripts/check_host_model.py" \
+    --cpu "$HOST_CPU_MODEL" --cores "$HOST_NPROC" --mem "$HOST_MEMTOTAL" \
+    --host-fp "$HOST_FP" 2>&1)"; then
+  echo "GATE STABLE FAIL: 机型校验未通过，拒绝采样 | $MODEL_LINE" >&2
+  exit 3
+fi
+echo "GATE MODEL | $MODEL_LINE" >&2
+
 printf 'run_idx\tp95_ms\tts\n' > "$RUNS_FILE"
 printf 'HOST\t%s\n' "$HOST_FP" >> "$RUNS_FILE"
 printf 'LOAD\t%s\n' "$LOAD1" >> "$RUNS_FILE"
