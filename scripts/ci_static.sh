@@ -207,6 +207,10 @@ check "spec 包含 inputmethod" grep -q 'pinyinime.inputmethod' packaging/pinyin
 check "spec 说明数据由 libime-data 提供" grep -q 'libime-data 提供' packaging/pinyin-ime.spec
 check "build_packages 校验 Library" grep -q 'Library=libpinyinime' scripts/build_packages.sh
 check "build_packages 校验 Version" grep -q 'Version=\$VERSION' scripts/build_packages.sh
+check "spec 包含随包补充词典" grep -qx '/usr/share/pinyin-ime/lexicon.txt' packaging/pinyin-ime.spec
+check "build_packages 安装补充词典" grep -q 'LEXICON' scripts/build_packages.sh
+check "addon 加载随包补充词典" grep -q 'loadBundledLexicon' fcitx5-addon/pinyinime.cpp
+check "addon 补充词走 UserDict 逐条合并" grep -q 'PinyinDictionary::UserDict' fcitx5-addon/pinyinime.cpp
 
 echo "=== 发布工程守卫（v0.9.187）==="
 # 架构必须由 uname -m 推导，spec 走 @ARCH@ 占位符：写死 aarch64 会让 x86_64

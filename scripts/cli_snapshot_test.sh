@@ -11,6 +11,10 @@
 #   CLI=/path/pinyin_ime_cli LM=/usr/share/libime/zh_CN.lm DICT=/usr/share/libime/sc.dict \
 #       bash scripts/cli_snapshot_test.sh
 #
+# v0.9.332：默认带 data/lexicon.txt 跑快照，锁住补充词条目的解析与首选；
+# addon 产品路径（安装包内的 lexicon.txt + 启动加载）由 addon-acceptance 覆盖。
+# 如需临时不带补充词典：EXTRA_DICT='' bash scripts/cli_snapshot_test.sh
+#
 # 说明:
 #   - 每次运行都用全新的临时 user-data 目录，避免自学习污染结果；
 #   - 期望值与环境强绑定（LM/dict 版本），文件头记录 LM/dict 的 md5，
@@ -29,6 +33,12 @@ MODE="${1:-check}"
 
 # 数据路径：显式参数优先，否则交给 CLI 自己搜索系统默认路径
 ARGS=(--batch "$CASES" --top1 --quiet --user-data "$(mktemp -d)")
+# 补充词典默认随快照加载：既验证 data/lexicon.txt 可解析，也锁住冰美式首选。
+EXTRA_DICT="${EXTRA_DICT-$ROOT/data/lexicon.txt}"
+if [ -n "$EXTRA_DICT" ]; then
+    [ -f "$EXTRA_DICT" ] || { echo "!! 找不到补充词典: $EXTRA_DICT"; exit 2; }
+    ARGS+=(--extra-dict "$EXTRA_DICT")
+fi
 # CLI 的数据文件走位置参数（lm、dict），不是 --lm/--dict 选项
 [ -n "${LM:-}" ] && ARGS+=("$LM")
 [ -n "${DICT:-}" ] && ARGS+=("$DICT")

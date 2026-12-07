@@ -23,6 +23,8 @@ CASES=(
     "xianzai|现在"
     # v0.9.332：随包 data/lexicon.txt 的补充词必须能被 addon 读到并参与首选。
     "bingmeishi|冰美式"
+    # v0.9.332：长句 #8 锁回归——补词 + CharLM 重排必须把「少糖的冰美式」顶到 top1。
+    "bangwodianyibeishaotangdebingmeishi|帮我点一杯少糖的冰美式"
     "zhongguorenmin|中国人民"
     "jintiantianqihenhao|今天天气很好"
     "qinghuadaxue|清华大学"
