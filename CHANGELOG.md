@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.337（2026-12-07）
+
+- CLI 快照新增 `#8 bangwodianyibeishaotangdebingmeishi → 帮我点一杯少糖的冰美式`（54→55）；快照默认加载 `data/lexicon.txt`，锁住 `冰美式` 补充词条和整句 top1。
+- 长句评测口径统一为带随包 `lexicon.txt`；不带 `--extra-dict` 的裸 CLI 结果单独说明，不再当作产品回归。
+- 只改测试/文档，未改产品代码、词频、alpha、NBest 或门禁阈值。
+
 ## v0.9.336（2026-12-07）
 
 - 新增事件名词 + 改期/取消动词的相邻词节点搭配分：`kEventRescheduleBonus = 1.5`；词表覆盖会议/日程/安排/时间/活动等事件名词，改到/改期/推迟/提前/取消等动词。
