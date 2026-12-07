@@ -7,6 +7,7 @@
 - `冰美式 bing'mei'shi` 的词条代价从 `0` 调到 `1`：`bingmeishi` 首选由「并没是」变为「冰美式」；代价 `0` 时仅第 4，无法稳定参与首选。
 - `scripts/test_addon_phrases.sh` 新增 `bingmeishi|冰美式`；打包脚本与 RPM `%files` 同步安装、卸载清单包含 `lexicon.txt`。
 - 未改 NBest/rerankPool/CharLM/门禁阈值。
+- CI run `47746718875` 全部 job 成功，无 failure；`addon-acceptance` 的 18 例 addon 真实上屏脚本通过。
 
 ## v0.9.331（2026-12-07）
 
