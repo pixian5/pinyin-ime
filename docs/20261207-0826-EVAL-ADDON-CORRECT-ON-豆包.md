@@ -5,6 +5,7 @@
 - 环境：Ubuntu 24.04 chroot `noble24`，fcitx5 **5.1.7**，Xvfb 800×600，GTK3 Entry + xdotool 真实按键，私有 `HOME` 与 `UserDataDir`
 - addon：`/tmp/build-addon/libpinyinime.so`（0.9.329 构建），安装到 chroot `/usr/lib/x86_64-linux-gnu/fcitx5/`
 - 配置：`EnableCorrect=True`，其余保持默认（含 `NBest=45`、`PageSize=5`）
+- 后续：0.9.330 已修 P0 统一提交路径，见 [FIX ADDON CORRECT PREVIEW](20261207-0925-FIX-ADDON-CORRECT-PREVIEW-豆包.md)；本文保留旧实现结论与矩阵，P0 段落已不再代表当前代码。
 
 ## 结论
 

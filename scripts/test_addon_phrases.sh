@@ -23,6 +23,15 @@ CASES=(
     "wangjuchuanzaijiaoxueshijianzhongtongguojiangjiebangzhuxueshengzhangwogaidongzuojichu|王据传在教学实践中通过讲解帮助学生掌握该动作基础"
 )
 
+# v0.9.330：P0 统一提交路径回归。字段：输入|期望|选词键|开纠错。
+# 覆盖空格、数字选词、标点自动选首选、长句纠错；依赖 addon 的 EnableCorrect。
+CORRECT_CASES=(
+    "zhing|中|space|1"
+    "zhing|重|2|1"
+    "zhing!|中！ |space|1"
+    "zhejiadianzhendejuile|这家店真的绝了|space|1"
+)
+
 PASS=0
 FAIL=0
 SKIP=0
@@ -43,6 +52,31 @@ for item in "${CASES[@]}"; do
         fi
     else
         echo "  ❌ $input 真实上屏失败"
+        grep -E "FAIL|未得到|未加载|未注册" "$log" | tail -4 | sed 's/^/     /'
+        FAIL=$((FAIL + 1))
+    fi
+    rm -f "$log"
+done
+
+# P0：纠错开启后的真实上屏矩阵（空格/数字/标点/长句）。
+for item in "${CORRECT_CASES[@]}"; do
+    IFS='|' read -r input expect select_key enable_correct <<< "$item"
+    echo "--- [correct] $input + $select_key → $expect ---"
+    log="$(mktemp /tmp/pinyin-addon-correct.XXXXXX)"
+    if PINYINIME_TEST_INPUT="$input" PINYINIME_TEST_EXPECT="$expect" \
+       PINYINIME_TEST_SELECT_KEY="$select_key" \
+       PINYINIME_TEST_ENABLE_CORRECT="$enable_correct" \
+       bash scripts/test_runtime_fcitx5.sh >"$log" 2>&1; then
+        if grep -q "运行时冒烟：6 通过，0 失败，0 跳过" "$log"; then
+            echo "  ✅ [correct] $input + $select_key → $expect"
+            PASS=$((PASS + 1))
+        else
+            echo "  ❌ [correct] 未完成真实上屏"
+            tail -8 "$log" | sed 's/^/     /'
+            SKIP=$((SKIP + 1))
+        fi
+    else
+        echo "  ❌ [correct] $input 真实上屏失败"
         grep -E "FAIL|未得到|未加载|未注册" "$log" | tail -4 | sed 's/^/     /'
         FAIL=$((FAIL + 1))
     fi

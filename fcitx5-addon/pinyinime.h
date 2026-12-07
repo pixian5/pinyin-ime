@@ -192,6 +192,15 @@ public:
     std::string activeInputText() const;
     // 当前紧凑拼音串（去掉 ' 和空格），供 shadow 请求/提交/云查询共用。
     std::string activeCompact() const;
+    // v0.9.330：纠错预览上下文。原始 context_ 保持用户实际输入，候选/选词
+    // 改读 correctionCtx_；这样纠错不会在逐键阶段污染原文，数字/空格/点击
+    // 又都基于同一份纠错候选。
+    libime::PinyinContext &uiContext() {
+        return correctionActive_ && correctionCtx_ ? *correctionCtx_ : context_;
+    }
+    const libime::PinyinContext &uiContext() const {
+        return correctionActive_ && correctionCtx_ ? *correctionCtx_ : context_;
+    }
     // 退出长输入态并清空 longRaw_；不负责重建主 context。
     void exitLongMode();
     // 长输入 shadow 不可用时，按 longRaw_ 从冻结前缀补齐主 context 再回退。
@@ -264,6 +273,8 @@ private:
     // 的环境下只调用 resetState()，产品 reset() 行为保持不变。
     void resetState();
     void updateUI();
+    // v0.9.330：按当前原始输入重建纠错预览；不修改 context_。
+    void rebuildCorrectionPreview();
     void ensureShadowWorker();
     void requestShadowBuild(const std::string &compact);
     void shadowWorkerLoop();
@@ -287,6 +298,11 @@ private:
     std::condition_variable shadowResultCv_;
     std::shared_ptr<const ShadowSnapshot> shadowSnapshot_;
     std::atomic<uint64_t> shadowGeneration_{0};
+    // v0.9.330：纠错预览（主线程独占）。correctionSource_ 是原始紧凑拼音，
+    // 同一串重复 refresh 时直接复用，避免每次 UI 刷新都重建解码上下文。
+    std::unique_ptr<libime::PinyinContext> correctionCtx_;
+    bool correctionActive_ = false;
+    std::string correctionSource_;
     // v0.9.232：可用性打点状态，仅主线程读写。
     std::chrono::steady_clock::time_point profileKeyAt_{};
     bool profileKeyPending_ = false;

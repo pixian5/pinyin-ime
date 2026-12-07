@@ -46,6 +46,15 @@ echo "[info] addon: $ADDON_SO"
 WORK="$(mktemp -d /tmp/pinyin-runtime.XXXXXX)" || exit 1
 HOME_DIR="$WORK/home"
 mkdir -p "$HOME_DIR/.config/fcitx5"
+# v0.9.330：P0 回归可选开启纠错；默认关闭，保持原有 6 项冒烟口径。
+if [ "${PINYINIME_TEST_ENABLE_CORRECT:-0}" = "1" ]; then
+    mkdir -p "$HOME_DIR/.config/fcitx5/conf"
+    cat > "$HOME_DIR/.config/fcitx5/conf/pinyinime.conf" <<EOF
+DataDir=/usr/share/libime
+UserDataDir=$HOME_DIR/.local/share/pinyin-ime
+EnableCorrect=True
+EOF
+fi
 cat > "$HOME_DIR/.config/fcitx5/profile" <<'EOF'
 [Groups/0]
 Name=Default

@@ -1,3 +1,12 @@
+pinyin-ime (0.9.330-1) unstable; urgency=medium
+
+  * v0.9.330: 纠错前移到统一候选预览，空格/数字/点击共享纠错结果
+  * 原始 context_ 不被纠错改写；退格/继续输入保持原始拼音
+  * 真实矩阵 zhing→中、zhing+2→重、长句 juile 修复；u1s1 未回归
+  * addon EnableCorrect 默认仍 false；新增 addon 纠错真实上屏回归
+
+ -- pinyin-ime team <laotongtian@gitcode.com>  Mon, 07 Dec 2026 09:25:00 +0800
+
 pinyin-ime (0.9.329-1) unstable; urgency=medium
 
   * v0.9.329: 纠错线程内前缀缓存，复用最后 6 个位置的 Viterbi 前沿

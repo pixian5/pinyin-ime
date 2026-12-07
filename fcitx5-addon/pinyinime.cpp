@@ -1056,6 +1056,9 @@ void PinyinIMEState::commitText(const std::string &text) {
 
 void PinyinIMEState::resetState() {
     context_.clear();
+    correctionCtx_.reset();
+    correctionActive_ = false;
+    correctionSource_.clear();
     exitLongMode();
     rawInput_.clear();
     // v0.9.219：shadow context 归工作线程所有，主线程只作废代数并清快照。
@@ -1204,7 +1207,7 @@ void PinyinIMEState::updateUI() {
         pre = longRaw_;
         cursorPos = longRaw_.size();
     } else {
-        auto preCursor = context_.preeditWithCursor();
+        auto preCursor = uiContext().preeditWithCursor();
         pre = preCursor.first;
         cursorPos = preCursor.second;
     }
@@ -1283,7 +1286,7 @@ void PinyinIMEState::updateUI() {
 
     // 候选（当前页）——仅在确实有候选时设置；空列表配 cursorIndex=0 会让
     // classicui 渲染时 candidateFromIndex(0) abort（实机崩溃，虚拟桌面实测发现）。
-    const auto &cands = context_.candidatesToCursor();
+    const auto &cands = uiContext().candidatesToCursor();
     const size_t ps = pageSize();
     if (page_ > maxPage_) {
         page_ = maxPage_;
@@ -1293,13 +1296,24 @@ void PinyinIMEState::updateUI() {
     // displayToRaw_ 是「显示索引 → 原始候选索引」的完整排列，渲染与选词共用。
     displayToRaw_.clear();
     rerankActive_ = false;
-    if (engine_->charLM() && !cands.empty() && !context_.empty()) {
-        const auto &full = context_.candidates();
+    // v0.9.330：纠错预览整页都是单字候选时不做 CharLM 重排。libime 的
+    // base score 已按词频排好（zhong→中/重/终），CharLM 对孤立单字会把
+    // 生僻字打高分。只在 correctionActive_ 下启用，避免改动普通输入排序。
+    bool allSingleChar = correctionActive_ && !cands.empty();
+    for (const auto &c : cands) {
+        if (utf8Len(c.toString()) != 1) {
+            allSingleChar = false;
+            break;
+        }
+    }
+    if (engine_->charLM() && !cands.empty() && !uiContext().empty() &&
+        !allSingleChar) {
+        const auto &full = uiContext().candidates();
         const size_t pool = std::min(full.size(), engine_->rerankPool());
         // 只重排覆盖整段拼音的候选：libime 的 candidates() 里还混有「你」这类
         // 只覆盖首音节的候选，把它们排到首位会导致空格只选中一个字（v0.9.197 实测）。
         std::string compactPreedit =
-            pinyin_ime::compactPinyin(context_.preedit());
+            pinyin_ime::compactPinyin(uiContext().preedit());
         struct Item {
             size_t raw;
             float base;
@@ -1316,7 +1330,7 @@ void PinyinIMEState::updateUI() {
             std::string text = full[i].toString();
             if (text.empty()) continue;
             std::string compactCand = pinyin_ime::compactPinyin(
-                context_.candidateFullPinyin(full[i]));
+                uiContext().candidateFullPinyin(full[i]));
             if (pinyin_ime::is_full_pinyin_input(compactPreedit) &&
                 compactCand.size() != compactPreedit.size())
                 continue;
@@ -1330,9 +1344,15 @@ void PinyinIMEState::updateUI() {
             if (raw == cands.size()) continue;
             used[raw] = true;
             float base = full[i].score();
-            const float textScore = engine_->charLM()->score(text);
+            // v0.9.330：单字候选不做 CharLM 重排。CharLM 对孤立单字会把
+            // 生僻字打高分（实测 zhong 前 25 条被狆/伀/偅占据），而 libime
+            // 的 base score 才是词频主序；多字整句仍保留 CharLM 重排。
+            const bool singleChar =
+                correctionActive_ && utf8Len(text) == 1;
+            const float textScore =
+                singleChar ? 0.0f : engine_->charLM()->score(text);
             const float ctxGain =
-                ctxBeta == 0.0f
+                (ctxBeta == 0.0f || singleChar)
                     ? 0.0f
                     : ctxBeta * contextBonus(engine_->charLM(), ctxTail,
                                              text, textScore);
@@ -1382,7 +1402,7 @@ void PinyinIMEState::updateUI() {
     textBoostWords_.clear();
     textBoostIdxBase_ = SIZE_MAX;
     if (page_ == 0 && end > begin + 1) {
-        std::string preeditStr = context_.preedit();
+        std::string preeditStr = uiContext().preedit();
         // 去掉隔音符和空格
         std::string compact;
         for (char c : preeditStr) {
@@ -1601,6 +1621,60 @@ void PinyinIMEState::kickCloudQuery() {
     }).detach();
 }
 
+void PinyinIMEState::rebuildCorrectionPreview() {
+    // 纠错预览只在短输入、无 shadow/长句/英文/符号态时启用。长句仍走
+    // shadow 候选；英文/数字/合法全拼不进入纠错，保持原候选路径。
+    if (!engine_->config().enableCorrect.value() || longMode_ || shadowActive_ ||
+        context_.empty() || englishMode_ || vMode_ || emojiMode_) {
+        correctionCtx_.reset();
+        correctionActive_ = false;
+        correctionSource_.clear();
+        return;
+    }
+
+    std::string raw;
+    raw.reserve(context_.preedit().size());
+    for (char c : context_.preedit()) {
+        if (c != '\'' && c != ' ') raw.push_back(c);
+    }
+    if (raw == correctionSource_) {
+        return;
+    }
+    correctionSource_ = raw;
+    correctionCtx_.reset();
+    correctionActive_ = false;
+
+    if (raw.empty()) return;
+    for (unsigned char c : raw) {
+        if (c >= '0' && c <= '9') return;
+    }
+    // 与空格旧路径语义保持一致：只修“非合法全拼”的错拼；合法全拼交给
+    // libime，避免把 senme/zongguo 这类正常音节组合强行改写。
+    if (pinyin_corrector::is_full_pinyin(raw)) return;
+    if (pinyin_ime::is_known_english_or_abbrev(raw)) return;
+    if (!pinyin_corrector::should_correct(raw)) return;
+
+    std::string fixed = pinyin_corrector::correct_to_string(raw);
+    if (fixed.empty()) return;
+    std::string fixedCompact;
+    fixedCompact.reserve(fixed.size());
+    for (unsigned char c : fixed) {
+        if (std::isalpha(c)) fixedCompact.push_back(static_cast<char>(c));
+    }
+    if (fixedCompact.empty() || fixedCompact == raw) return;
+
+    auto preview = std::make_unique<libime::PinyinContext>(engine_->ime());
+    if (shuangpinEnabled_) {
+        preview->setUseShuangpin(true);
+    }
+    for (char c : fixed) {
+        preview->type(std::string(1, c));
+    }
+    if (preview->empty()) return;
+    correctionCtx_ = std::move(preview);
+    correctionActive_ = true;
+}
+
 void PinyinIMEState::refreshUI() {
     if (std::getenv("PINYINIME_PROFILE_CLIENT")) {
         // v0.9.235 应用矩阵诊断：客户端上报的光标矩形 + preedit 长度/当前页。
@@ -1615,6 +1689,8 @@ void PinyinIMEState::refreshUI() {
     }
     // v0.9.219：工作线程完成事件也会走这里；先同步快照再算云候选/页数。
     syncShadowSnapshot();
+    // v0.9.330：候选/预编辑改用纠错预览上下文；原始 context_ 不动。
+    rebuildCorrectionPreview();
     const size_t ps = pageSize();
 
     // v0.9.220：长输入主 context 冻结，不再枚举它的候选/查云缓存；
@@ -1646,16 +1722,16 @@ void PinyinIMEState::refreshUI() {
         return;
     }
 
-    const auto &cands = context_.candidatesToCursor();
+    const auto &cands = uiContext().candidatesToCursor();
 
     // v0.9.175 云拼音候选：在 refreshUI 里一次算好（只读缓存，绝不阻塞输入路径），
     // updateUI 只负责把 cloudWords_ 追加到第 0 页尾部。
     cloudShift_ = 0;
     cloudWords_.clear();
-    if (ps > 2 && !context_.empty()) {
+    if (ps > 2 && !uiContext().empty()) {
         if (auto cloud = engine_->cloudClient()) {
             std::string py;
-            for (char c : context_.preedit()) {
+            for (char c : uiContext().preedit()) {
                 if (c != '\'' && c != ' ') py.push_back(c);
             }
             if (py.size() >= 2) {
@@ -1725,13 +1801,13 @@ void PinyinIMEState::selectCandidate(size_t idx) {
         refreshUI();
         return;
     }
-    const auto &cands = context_.candidatesToCursor();
+    const auto &cands = uiContext().candidatesToCursor();
     // v0.9.249：文本词库前缀/简拼插入的多条候选，按插入区间直接上屏。
     if (page_ == 0 && textBoostIdxBase_ != SIZE_MAX && idx >= textBoostIdxBase_ &&
         idx < textBoostIdxBase_ + textBoostWords_.size()) {
         const std::string word = textBoostWords_[idx - textBoostIdxBase_];
         std::string pinyin;
-        for (char c : context_.preedit()) {
+        for (char c : uiContext().preedit()) {
             if (c != '\'' && c != ' ') pinyin.push_back(c);
         }
         undoStack_.emplace_back(word, pinyin);
@@ -1754,7 +1830,7 @@ void PinyinIMEState::selectCandidate(size_t idx) {
         if (k < cloudWords_.size()) {
             const std::string word = cloudWords_[k];
             std::string pinyin;
-            for (char c : context_.preedit()) {
+            for (char c : uiContext().preedit()) {
                 if (c != '\'' && c != ' ') pinyin.push_back(c);
             }
             undoStack_.emplace_back(word, pinyin);
@@ -1773,15 +1849,15 @@ void PinyinIMEState::selectCandidate(size_t idx) {
     if (rerankActive_ && idx < displayToRaw_.size()) {
         idx = displayToRaw_[idx];
     }
-    if (context_.empty() || idx >= cands.size()) {
+    if (uiContext().empty() || idx >= cands.size()) {
         return;
     }
     // v0.9.112: 提前保存原始 preedit（含 ' 分隔音节），用于选词后记忆全拼→简拼
-    const std::string rawPreedit = context_.preedit();
+    const std::string rawPreedit = uiContext().preedit();
     // v0.9.51: boost 插入词处理：用户选首位且 boostInsertWord_ 非空时，直接提交预设词
     if (!boostInsertWord_.empty() && page_ == 0 && idx == 0) {
         std::string pinyin;
-        for (char c : context_.preedit()) {
+        for (char c : uiContext().preedit()) {
             if (c != '\'' && c != ' ') pinyin.push_back(c);
         }
         undoStack_.emplace_back(boostInsertWord_, pinyin);
@@ -1801,14 +1877,14 @@ void PinyinIMEState::selectCandidate(size_t idx) {
     // 误上屏撤回：先收集恢复拼音（必须在此刻——selectCandidatesToCursor 之后
     // preedit() 会变化/清空，撤回时才能把拼音放回候选态）。
     std::string pinyin;
-    for (char c : context_.preedit()) {
+    for (char c : uiContext().preedit()) {
         if (c != '\'' && c != ' ') {
             pinyin.push_back(c);
         }
     }
-    context_.selectCandidatesToCursor(idx);
-    if (context_.selected()) {
-        const std::string text = context_.sentence();
+    uiContext().selectCandidatesToCursor(idx);
+    if (uiContext().selected()) {
+        const std::string text = uiContext().sentence();
         if (!text.empty()) {
             // v0.9.112: 用户输入全拼并选词成功 → 记忆「全拼首字母=词」
             try_remember_abbr_from_full(rawPreedit, text);
@@ -1818,13 +1894,13 @@ void PinyinIMEState::selectCandidate(size_t idx) {
             if (undoStack_.size() > 32) {
                 undoStack_.erase(undoStack_.begin());
             }
-            context_.learn();
+            uiContext().learn();
             commitText(text);
         }
         reset();
     } else {
         // 只选了一个分段、还有后续：继续让候选指向下一段。
-        context_.learn();
+        uiContext().learn();
         refreshUI();
     }
     engine_->saveUserData();
@@ -1846,11 +1922,11 @@ void PinyinIMEState::flipPage(int dir) {
 
 void PinyinIMEState::commitPunctuation(const std::string &fullwidth) {
     // 打拼音中：先上屏首选；空闲：直接上屏标点。与 CLI 的 select_and_commit 语义一致。
-    if (!context_.empty()) {
+    if (!uiContext().empty()) {
         selectCandidate(0);
     }
     commitText(fullwidth);
-    if (!context_.empty()) {
+    if (!uiContext().empty()) {
         refreshUI();
     }
 }
@@ -2794,41 +2870,8 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
                  compactRaw.find("xx") != std::string::npos ||
                  compactRaw.find("yy") != std::string::npos ||
                  compactRaw.find("zz") != std::string::npos);
-            // M3 纠错（EnableCorrect）：全拼打错时解码前整串纠正。should_correct
-            // 门控（含重错全拼扩展）保证简拼/混合输入不误伤（与 CLI --correct 语义一致）。
-            // 英文输入（含双写辅音）跳过纠错。
-            if (config().enableCorrect.value() && !englishDoubled &&
-                !state->longMode_) {
-                std::string cont;
-                for (char c : ctx.preedit()) {
-                    if (c != '\'' && c != ' ') {
-                        cont.push_back(c);
-                    }
-                }
-                if (!cont.empty() && !pinyin_corrector::is_full_pinyin(cont) &&
-                    !pinyin_ime::is_known_english_or_abbrev(cont) &&
-                    pinyin_corrector::should_correct(cont)) {
-                    std::string fixed = pinyin_corrector::correct_to_string(cont);
-                    if (!fixed.empty() && fixed != cont) {
-                        state->page_ = 0;
-                        state->candFocus_ = 0;
-                        ctx.clear();
-                        for (char c : fixed) {
-                            ctx.type(std::string(1, c));
-                        }
-                        // 同步 rawInput_ 为纠正后的紧凑串（去 ' / 空格）：纠错已
-                        // 确认这是「疑似全拼打错」，中英混输判断不能再用纠错前的
-                        // 原文（如 zhing 5 字符 >4 且非法拼音，会在纠错成功后仍被
-                        // 原样当英文上屏，丢失拼音意图）。
-                        state->rawInput_.clear();
-                        for (char c : fixed) {
-                            if (c != '\'' && c != ' ') {
-                                state->rawInput_.push_back(c);
-                            }
-                        }
-                    }
-                }
-            }
+            // v0.9.330：纠错已前移到 refreshUI 的 correctionCtx_ 预览；
+            // 这里不再改写 ctx，空格/数字/点击统一由 selectCandidate 读预览。
             // v0.9.110: 中英自动混输 — 关键修复：只要当前有中文候选，就优先选候选，
             // 不把原始输入当英文上屏。
             // 此前条件 `candidates().empty() || size>4` 会误伤「含简拼的混合输入」
@@ -2977,7 +3020,7 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
 
             if (englishDoubled ||
                 (!compactRaw.empty() &&
-                 ctx.candidates().empty() &&
+                 state->uiContext().candidates().empty() &&
                  !is_valid_pinyin(compactRaw))) {
                 state->commitText(state->rawInput_);
                 state->reset();
@@ -3002,7 +3045,9 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
                         evalCands.push_back(state->shadowCands_[i]);
                     }
                 } else {
-                    const auto &rawCands = ctx.candidatesToCursor();
+                    // v0.9.330：纠错预览开启时，评估候选也必须取预览上下文，
+                    // 否则 displayToRaw_ 与 ctx 的候选列表长度/顺序不一致。
+                    const auto &rawCands = state->uiContext().candidatesToCursor();
                     if (!state->boostInsertWord_.empty() && state->page_ == 0) {
                         evalCands.push_back(state->boostInsertWord_);
                     }

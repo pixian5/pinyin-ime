@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.330（2026-12-07）
+
+- 修 P0：fcitx5 addon 纠错从「空格分支临时改写 `context_`」前移到 `refreshUI` 的纠错预览上下文；空格、数字选词、鼠标点击、标点自动选首选统一读 `uiContext()`，不再各走各的候选。
+- 原始 `context_` 始终保存用户逐键输入；纠错结果放入独立的 `libime::PinyinContext correctionCtx_`，退格、继续输入、英文/数字/合法全拼都不会污染原始拼音。
+- 预览仅在 `EnableCorrect` 开启且短输入非合法全拼、非英文/缩写、非数字、非 shadow/长句/符号态时建立；纠错预览内单字候选跳过 CharLM 重排，普通输入 rerank 完全保持原逻辑，`u1s1` 仍为 `u数 `。
+- 真实上屏矩阵：`zhing→中`、`zhing+2→重`、`zhing+3→终`、`zhng+1→中`、`zhng+2→重`、`zhejiadianzhendejuile→这家店真的绝了`、`zhing!→中！`、`zhing` 退格后补全仍可纠错；`hello`/`test`/`u1s1` 未回归；回车仍上屏原始输入。
+- `scripts/test_addon_phrases.sh` 增加 `EnableCorrect=True` 的空格、数字选词、标点、长句真实上屏回归；addon `EnableCorrect` 默认仍 `false`。
+- 未修普通输入 `zhong` 在 `NBest=45` 下首选生僻字“狆”的既有排序问题；该问题与纠错预览无关，需独立评估。
+
 ## v0.9.329（2026-12-07）
 
 - 纠错新增线程内前缀缓存：只保留输入前缀最后 6 个位置的 Viterbi 前沿，新输入以旧前缀开头时从窗口继续，不再整串重建。
