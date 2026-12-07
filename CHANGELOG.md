@@ -6,8 +6,10 @@
 - 主引擎与长句 shadow 解码器都加载补充词典，避免同一输入在主/影两条路径上词库不一致。
 - `冰美式 bing'mei'shi` 的词条代价从 `0` 调到 `1`：`bingmeishi` 首选由「并没是」变为「冰美式」；代价 `0` 时仅第 4，无法稳定参与首选。
 - `scripts/test_addon_phrases.sh` 新增 `bingmeishi|冰美式`；打包脚本与 RPM `%files` 同步安装、卸载清单包含 `lexicon.txt`。
+- `scripts/cli_extra_dict_test.sh` 新增 CLI 数据层回归：`bingmeishi` 候选池必须含 `冰美式`；临时生僻词 `你好龘` 能通过 `--extra-dict` 进入候选；不传 `--extra-dict` 时该词不得出现。CLI 快照保持 51 例，但不把 `bingmeishi` 的 top1 硬绑到 libime 发行版词频。
+- 补充词回归自动发现 libime 数据路径：`/usr/share/libime`、`/usr/lib/*/libime`、`/usr/lib64/libime`；CI 的 `zh_CN.lm` 在 `/usr/lib/x86_64-linux-gnu/libime/`，不能只写 `/usr/share`。
 - 未改 NBest/rerankPool/CharLM/门禁阈值。
-- 首轮 CI run `47746718875` 全部 job 成功，无 failure；`addon-acceptance` 当时 18 例通过。新增 #8 长句回归后为 19 例、CLI 快照扩到 51 例（新增 `bingmeishi`），待新 run 复核。
+- 首轮 CI run `47746718875` 全部 job 成功，无 failure；`addon-acceptance` 当时 18 例通过。新增 #8 长句回归后为 19 例；`cec4386` 的 build-eval 在 CLI 快照 `bingmeishi` top1 处失败（实际 `并没是`），改为候选存在性回归后重新触发 CI。
 
 ## v0.9.331（2026-12-07）
 

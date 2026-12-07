@@ -18,13 +18,32 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLI="${CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
-LM="${LM:-/usr/share/libime/zh_CN.lm}"
-DICT="${DICT:-/usr/share/libime/sc.dict}"
 LEXICON="${CLI_EXTRA_TEST_LEXICON:-$ROOT/data/lexicon.txt}"
 
+# LM/DICT 位置随发行版不同：Debian/Ubuntu 的 libime-data-language-model 装在
+# /usr/lib/<triplet>/libime/，部分环境又在 /usr/share/libime/。显式传入的路径
+# 优先；找不到时不必硬失败，CLI 自己会按系统默认搜索，和快照脚本保持一致。
+LM="${LM:-}"
+DICT="${DICT:-}"
+if [ -z "$LM" ] || [ ! -f "$LM" ]; then
+    LM=""
+    for p in /usr/share/libime/zh_CN.lm /usr/lib/*/libime/zh_CN.lm /usr/lib64/libime/zh_CN.lm; do
+        [ -f "$p" ] && LM="$p" && break
+    done
+fi
+if [ -z "$DICT" ] || [ ! -f "$DICT" ]; then
+    DICT=""
+    for p in /usr/share/libime/sc.dict /usr/lib/*/libime/sc.dict /usr/lib64/libime/sc.dict /usr/lib/libime/sc.dict; do
+        [ -f "$p" ] && DICT="$p" && break
+    done
+fi
+# 只找到一半时不要把单边路径传给 CLI，否则位置参数会错位；交给 CLI 默认搜索。
+if [ -z "$LM" ] || [ -z "$DICT" ]; then
+    LM=""
+    DICT=""
+fi
+
 [ -x "$CLI" ] || { echo "!! 找不到可执行 CLI: $CLI"; exit 2; }
-[ -f "$LM" ] || { echo "!! 找不到 LM: $LM"; exit 2; }
-[ -f "$DICT" ] || { echo "!! 找不到 DICT: $DICT"; exit 2; }
 [ -f "$LEXICON" ] || { echo "!! 找不到补充词典: $LEXICON"; exit 2; }
 
 tmp_dir="$(mktemp -d)"
@@ -55,8 +74,15 @@ run_case() {
 
     local args=(--batch "$case_file" --json --user-data "$user_dir")
     [ -n "$extra" ] && args+=(--extra-dict "$extra")
+    local data_args=()
+    local extra_args=()
+    if [ -n "$LM" ] && [ -n "$DICT" ]; then
+        data_args=("$LM" "$DICT")
+        extra_args=(60)
+    fi
+    # 没有可传的数据路径时不要传单独的 60：CLI 会把第一个位置参数当 LM 路径。
     local json
-    if ! json="$("$CLI" "${args[@]}" "$LM" "$DICT" 60 2>"$last_err")"; then
+    if ! json="$("$CLI" "${args[@]}" "${data_args[@]}" "${extra_args[@]}" 2>"$last_err")"; then
         echo "  ❌ $label: CLI 执行失败"
         tail -5 "$last_err" | sed 's/^/     /'
         fail=$((fail + 1))
