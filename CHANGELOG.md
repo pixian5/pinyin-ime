@@ -5,6 +5,7 @@
 - 新增 CI 趋势分组开关 `PINYIN_IME_TREND_GROUP`：默认 `1`，任意 `thr` 都记录；设为 `0` 时只记录 `thr=4.0`，回到 0.9.341 及以前的口径。
 - 趋势资格判定收敛到 `scripts/trend_policy.py`，`gate-stable.sh` 输出 `GATE TREND GROUP | on/off`；开关只影响“是否写 CI 趋势”，不影响门禁阈值、判定或 4.0ms cap。
 - `scripts/test_trend_policy.py` 覆盖默认记录、关闭分组、4.0 例外、runs 不足、本机、总开关关闭、abs 模式共 **7/7**；`ci_static.sh` 接入，workflow 通过仓库变量 `PINYIN_IME_TREND_GROUP` 透传。
+- CI run `47847541765` 全绿；artifact `perf-trend-ci-47847541765.tsv` 新增 0.9.343 / thr 3.4 / p95 2.723ms / margin 19.91% / runs 10 行；`history:sync` history +1/0 total 63、trend +1/0 total 6，重复 +0/dup 1。
 - 本机 10 次稳定表 `bench/perf-trend.tsv` 条件不变；只改门禁记录/测试/版本，未改产品代码、词频、alpha、NBest。
 
 ## v0.9.342（2026-12-07）
