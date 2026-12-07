@@ -65,7 +65,7 @@ bool is_event_reschedule_pair(std::string_view noun, std::string_view verb);
   - `zhezhuozaijialianggecaiheyiwanmifan` → `这桌再加两个菜和一碗米饭`。
 - CLI 快照：**54/54**，新增 `#6`；补充词回归 **3/3**。
 - addon 重建 `/src/fcitx5-addon/build/libpinyinime.so` 并安装后，真实按键多短语验收：**22/22**，其中 `xiazhouyidehuiyigaidaoxiawusandian + 空格 → 下周一的会议改到下午三点`。
-- 10 条长句（逐条独立空用户数据、`--top1`）：**top1 9/10、top3 9/10**；仅 #8 `少糖的冰美式` 仍错，与 0.9.334 一致。
+- 10 条长句（逐条独立空用户数据、`--top1`）：**top1 10/10、top3 10/10**（带 `--extra-dict data/lexicon.txt`）；裸 CLI 不带随包词典时 #8 缺 `冰美式`，为 9/10；详见 [查少糖](20261207-1726-查少糖-豆包.md)。
 - `PEAK30` **30/30**；`quick_input_test` **734/734**；`preflight` **5/5**。
 - 稳定 decode 门禁 10 次：`path=full`，p95 范围 `3.871-4.382ms`，中位 **3.924ms**，cap `4.0ms`，`cv 3.74%`，通过；单次采样曾出现 `4.110ms` fail，10 次中位未放宽阈值。
 - GitHub CI run [47780554804](https://github.com/pixian5/pinyin-ime/actions/runs/47780554804) 全绿：`build-eval`、`package`、`proot-ptrace-smoke`、`install-matrix`、`usability-bench`、`addon-acceptance` 均 success；`fault-injection-optional`、`addon-full-eval` 按条件 skipped。
