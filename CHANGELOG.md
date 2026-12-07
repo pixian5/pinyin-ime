@@ -7,7 +7,7 @@
 - `perf_trend.py` 增加 `--merge`、`--min-runs`；自测扩到 **7/7**，`ci_static.sh` 增加 CI 趋势表 16 列和 artifact 检查。
 - 本机 0.9.339 稳定 10 次中位 **3.773ms / 余量 5.67%**（范围 3.641–4.133、CV 4.42%、gate ok）；已自动写入 `bench/perf-trend.tsv`。
 - CI run `47806589437` `build-eval` success：CI 趋势行 **3.781ms / 5.47% / runs 10**（前 3 次未全 `<80%`，补到 10 次）；`history:sync` 首次 `+1/0`、重复 `+0/dup 1`。
-- dispatch run `47810849321` `build-eval` success：3 次 fast-pass **2.617ms / 34.58% / runs 3**；合并后 CI 趋势表两行（`runs=10` + `runs=3`），history 总数 58；重复合并 `+0/dup 1`。
+- dispatch run `47810849321` 整 run 全绿（含 `addon-acceptance` / `addon-full-eval` / `usability-bench`）：3 次 fast-pass **2.617ms / 34.58% / runs 3**；合并后 CI 趋势表两行（`runs=10` + `runs=3`），history 总数 58；重复合并 `+0/dup 1`。
 - 只改 CI/同步/记录/测试/版本镜像，未改产品代码、词频、alpha、NBest、cap 或阈值。
 
 ## v0.9.338（2026-12-07）
