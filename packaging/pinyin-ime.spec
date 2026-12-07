@@ -75,6 +75,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.343：CI 趋势加分组开关 PINYIN_IME_TREND_GROUP=0 时只记 thr=4.0
 - v0.9.340：门禁加 GATE TAIL 与趋势表 over_cap 列，尾部计数随本机/CI 行归档
 - v0.9.341：门禁宿主匹配区分 same 与 same-key，host_name 参与同宿优先选样，避免同类宿主冒充同机
 - v0.9.342：CI 趋势不再只收 thr=4.0，任意 thr 行写入 CI 表，比较按 thr_ms 分组

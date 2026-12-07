@@ -5,7 +5,8 @@
 # 相对收益/候选差异仍在每次采样里硬失败。
 # 本地 full/10 次/thr=4.0/relative 会把稳定中位自动追加到 bench/perf-trend.tsv；
 # CI 任意 thr 的 relative/abs 行写 bench/perf-trend-ci.tsv，比较时按 thr_ms 分组；
-# PINYIN_IME_TREND_RECORD=0 可关闭（见 scripts/perf_trend.py）。
+# PINYIN_IME_TREND_GROUP=0 时 CI 只记 thr=4.0（回到 0.9.341 及以前的口径）；
+# PINYIN_IME_TREND_RECORD=0 可关闭全部趋势记录（见 scripts/perf_trend.py）。
 #
 # 用法：
 #   npm run --silent gate:decode          # 默认稳定模式
@@ -140,6 +141,10 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+# 趋势资格判定放在 scripts/trend_policy.py，便于单测覆盖开关组合。
+sys.path.insert(0, str(Path(sys.argv[29]).resolve().parent))
+import trend_policy
 
 tmp = Path(sys.argv[1])
 runs = int(sys.argv[2])
@@ -361,6 +366,12 @@ print(
     f"host-samples {host_samples} | hint {hint}"
 )
 trend_enabled = os.environ.get("PINYIN_IME_TREND_RECORD", "1") != "0"
+trend_group_enabled = os.environ.get("PINYIN_IME_TREND_GROUP", "1") != "0"
+if trend_enabled:
+    print(
+        f"GATE TREND GROUP | {'on' if trend_group_enabled else 'off'} | "
+        f"env {env_label}"
+    )
 local_trend_eligible = (
     trend_enabled
     and history_ok
@@ -370,13 +381,14 @@ local_trend_eligible = (
     and abs(thr - 4.0) < 1e-9
     and runs >= 10
 )
-ci_trend_eligible = (
-    trend_enabled
-    and history_ok
-    and env_label == "ci"
-    and gate_mode in {"abs", "relative"}
-    # 0.9.342：不再只收 4.0；阈值行自带 thr_ms，比较时按该列分组。
-    and runs >= 3
+ci_trend_eligible, ci_trend_reason = trend_policy.ci_trend_eligible(
+    env=env_label,
+    gate_mode=gate_mode,
+    runs=runs,
+    history_ok=history_ok,
+    thr=thr,
+    trend_enabled=trend_enabled,
+    group_enabled=trend_group_enabled,
 )
 target = None
 min_runs = 0
@@ -391,6 +403,8 @@ elif ci_trend_eligible:
     target = ci_trend_file
     min_runs = 3
     source = f"ci-run {os.environ.get('GITHUB_RUN_ID', runs_file.stem)}"
+elif env_label == "ci" and ci_trend_reason:
+    print(f"GATE TREND | skipped | {ci_trend_reason}")
 else:
     print(
         "GATE TREND | skipped | "

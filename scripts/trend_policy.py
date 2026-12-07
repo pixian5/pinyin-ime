@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""CI 趋势记录资格判定。
+
+把 gate-stable.sh 里的 CI 趋势条件收敛到一个纯函数，方便单测覆盖
+“总开关”和“分组开关”的组合，避免只靠 shell 文本检查。
+
+语义：
+- PINYIN_IME_TREND_RECORD=0：关闭所有趋势记录（本机与 CI）。
+- PINYIN_IME_TREND_GROUP=0：关闭 CI 多阈值分组，只记录 thr=4.0 的 CI 行。
+- 默认两者都为 1，保持 0.9.342 的“任意 thr 都记录、按 thr_ms 分组”行为。
+"""
+
+from __future__ import annotations
+
+from typing import Tuple
+
+CAP_MS = 4.0
+
+
+def ci_trend_eligible(
+    *,
+    env: str,
+    gate_mode: str,
+    runs: int,
+    history_ok: bool,
+    thr: float,
+    trend_enabled: bool,
+    group_enabled: bool,
+) -> Tuple[bool, str]:
+    """返回 (是否写 CI 趋势, 跳过原因)。
+
+    只负责 CI 表；本机 10 次稳定表的条件仍留在 gate-stable.sh 中，
+    避免把两套采样口径混在一起。
+    """
+    if not trend_enabled:
+        return False, "disabled by PINYIN_IME_TREND_RECORD=0"
+    if env != "ci":
+        return False, f"env={env}"
+    if gate_mode not in {"abs", "relative"}:
+        return False, f"gate_mode={gate_mode}"
+    if not history_ok:
+        return False, "history not writable"
+    if runs < 3:
+        return False, f"runs={runs} < 3"
+    if not group_enabled and abs(thr - CAP_MS) >= 1e-9:
+        return False, "PINYIN_IME_TREND_GROUP=0 only records thr=4.0"
+    return True, ""
