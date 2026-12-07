@@ -13,7 +13,8 @@
 #
 # v0.9.332：默认带 data/lexicon.txt 跑快照，锁住补充词条目的解析与首选；
 # addon 产品路径（安装包内的 lexicon.txt + 启动加载）由 addon-acceptance 覆盖。
-# 如需临时不带补充词典：EXTRA_DICT='' bash scripts/cli_snapshot_test.sh
+# 如需临时不带补充词典：EXTRA_DICT=off bash scripts/cli_snapshot_test.sh
+# 注意：CI 可能注入空的 EXTRA_DICT；空值仍按默认加载，不能静默关掉回归。
 #
 # 说明:
 #   - 每次运行都用全新的临时 user-data 目录，避免自学习污染结果；
@@ -34,9 +35,15 @@ MODE="${1:-check}"
 # 数据路径：显式参数优先，否则交给 CLI 自己搜索系统默认路径
 ARGS=(--batch "$CASES" --top1 --quiet --user-data "$(mktemp -d)")
 # 补充词典默认随快照加载：既验证 data/lexicon.txt 可解析，也锁住冰美式首选。
-EXTRA_DICT="${EXTRA_DICT-$ROOT/data/lexicon.txt}"
+# 只有显式 off/0 才关闭；空字符串（CI 可能注入）仍走默认路径。
+if [ "${EXTRA_DICT:-}" = "off" ] || [ "${EXTRA_DICT:-}" = "0" ]; then
+    EXTRA_DICT=""
+else
+    EXTRA_DICT="${EXTRA_DICT:-$ROOT/data/lexicon.txt}"
+fi
 if [ -n "$EXTRA_DICT" ]; then
     [ -f "$EXTRA_DICT" ] || { echo "!! 找不到补充词典: $EXTRA_DICT"; exit 2; }
+    [ -s "$EXTRA_DICT" ] || { echo "!! 补充词典为空: $EXTRA_DICT"; exit 2; }
     ARGS+=(--extra-dict "$EXTRA_DICT")
 fi
 # CLI 的数据文件走位置参数（lm、dict），不是 --lm/--dict 选项
@@ -104,6 +111,6 @@ rc=$?
 if [ "$rc" -eq 0 ]; then
     echo "✅ 快照全部一致（$n_cases 例）"
 else
-    echo "❌ 快照存在差异（确认是有意变更后再 --update）"
+    echo "❌ 快照存在差异（确认是有意变更后再 --update；EXTRA_DICT=${EXTRA_DICT:-off}）"
 fi
 exit "$rc"
