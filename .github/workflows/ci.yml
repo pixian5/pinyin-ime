@@ -282,6 +282,10 @@ jobs:
             python3 \
             rpm
 
+      - name: Read version
+        id: version
+        run: echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+
       - name: Build packages
         run: bash scripts/ci_package.sh
 
@@ -293,7 +297,7 @@ jobs:
             dist/pinyin-ime_*_amd64.deb
             dist/pinyin-ime-*-1.x86_64.rpm
             dist/pinyin-ime-runtime-*-x86_64.tar.gz
-            dist/SHA256SUMS_v*
+            dist/SHA256SUMS_v${{ steps.version.outputs.version }}
           if-no-files-found: error
 
   install-matrix:

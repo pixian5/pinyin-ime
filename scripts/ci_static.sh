@@ -217,6 +217,12 @@ echo "=== 仓库卫生 ==="
 elf_count=$(git ls-files | xargs -r file 2>/dev/null | grep -Ec 'ELF|PE32|Mach-O' || true)
 check "无二进制入库（当前 ${elf_count} 个 ELF/PE/Mach-O）" test "$elf_count" -eq 0
 check "ip.txt 未入库" bash -c '! git ls-files --error-unmatch ip.txt >/dev/null 2>&1'
+# v0.9.344：dist 旧校验文件曾因“已跟踪”绕过 .gitignore 混入 package artifact
+check "dist 无入库产物" bash scripts/check_dist_clean.sh
+check "dist 清理门禁负例" bash scripts/test_dist_clean.sh
+check ".gitignore 忽略 dist 校验文件" grep -q '^dist/SHA256SUMS_v\*$' .gitignore
+check "CI 上传校验单只取当前版本" grep -Fq 'dist/SHA256SUMS_v${{ steps.version.outputs.version }}' .github/workflows/ci.yml
+check "CI 读取 VERSION 作为上传版本" grep -q 'id: version' .github/workflows/ci.yml
 
 echo "=== 打包配置 ==="
 check "spec 包含 inputmethod" grep -q 'pinyinime.inputmethod' packaging/pinyin-ime.spec
