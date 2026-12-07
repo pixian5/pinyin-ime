@@ -56,3 +56,4 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-06T22:56:33+08:00	0.9.319	decode-gate	2.654	3.635	0.000	0.000	local	4.000	9.14	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.53
 2026-12-06T22:59:15+08:00	0.9.320	decode-gate	2.633	3.593	0.000	0.000	local	4.000	10.18	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.32
 2026-12-07T11:08:44+00:00	0.9.339	decode-gate	2.724	3.781	0.000	0.000	ci	4.000	5.47	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	INTEL(R) XEON(R) PLATINUM 8573C|4|16366488 kB	1.25
+2026-12-07T11:33:18+00:00	0.9.339	decode-gate	1.937	2.617	0.000	0.000	ci	4.000	34.58	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-128-119	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.39
