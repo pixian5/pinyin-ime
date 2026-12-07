@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""按样本口径过滤 bench/perf-history.tsv。
+
+合格样本条件（与 docs/20261208-0542-样本口径-豆包.md 对齐）：
+- mode=decode-gate；
+- version 为 x.y.z，可用 --version 限定当次版本；
+- p50_ms、p95_ms > 0；
+- 0 < thr_ms <= 4.0；
+- margin_pct >= 0，且与 (thr-p95)/thr*100 的误差不超过 0.1（兼容一位小数）；
+- cpu_model、cpu_cores、host_name 完整，cpu_cores 为正整数。
+
+history 不记录 gate 状态；margin<0 只能识别部分 gate fail 行，其余 fail 行仍需日志确认。
+"""
+from __future__ import annotations
+
+import argparse
+import math
+import re
+import sys
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+HEADER = (
+    "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+)
+COLUMNS = HEADER.split("\t")
+SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+MARGIN_TOLERANCE = 0.1
+CAP_MS = 4.0
+
+
+def fail(message: str) -> "None":
+    print(f"PERF_FILTER FAIL: {message}", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines:
+        fail(f"history 为空: {path}")
+    header = lines[0].lstrip("\ufeff")
+    if header != HEADER:
+        fail(f"表头不匹配，期望 15 列: {path}")
+    rows: list[tuple[int, str, dict[str, str]]] = []
+    seen_timestamps: dict[str, int] = {}
+    for lineno, raw in enumerate(lines[1:], start=2):
+        line = raw.rstrip("\r")
+        if not line.strip():
+            continue
+        fields = line.split("\t")
+        if len(fields) != len(COLUMNS):
+            fail(f"{path} 第 {lineno} 行: 列数 {len(fields)} != {len(COLUMNS)}")
+        row = dict(zip(COLUMNS, fields))
+        for key in ("timestamp", "version", "mode"):
+            if not row[key].strip():
+                fail(f"{path} 第 {lineno} 行: {key} 为空")
+        try:
+            datetime.fromisoformat(row["timestamp"].replace("Z", "+00:00"))
+        except ValueError:
+            fail(f"{path} 第 {lineno} 行: 非法 timestamp {row['timestamp']!r}")
+        previous = seen_timestamps.get(row["timestamp"])
+        if previous is not None:
+            fail(f"{path} 第 {lineno} 行: timestamp 与第 {previous} 行重复")
+        seen_timestamps[row["timestamp"]] = lineno
+        for key in ("p50_ms", "p95_ms", "p99_ms", "mean_ms", "thr_ms", "margin_pct"):
+            try:
+                value = float(row[key])
+            except ValueError:
+                fail(f"{path} 第 {lineno} 行: {key} 不是数字: {row[key]!r}")
+            if not math.isfinite(value):
+                fail(f"{path} 第 {lineno} 行: {key} 不是有限数字: {row[key]!r}")
+        rows.append((lineno, line, row))
+    return rows
+
+
+def classify(row: dict[str, str], wanted_version: str | None) -> str:
+    """返回空字符串表示保留，否则返回丢弃原因。"""
+    if row["mode"] != "decode-gate":
+        return "mode"
+    if wanted_version is not None and row["version"] != wanted_version:
+        return "version"
+    if not SEMVER_RE.fullmatch(row["version"]):
+        return "version_format"
+
+    if not row["cpu_model"].strip() or not row["cpu_cores"].strip() or not row["host_name"].strip():
+        return "host_missing"
+    try:
+        cores = int(row["cpu_cores"])
+    except ValueError:
+        return "cores_invalid"
+    if cores < 1:
+        return "cores_invalid"
+
+    p50 = float(row["p50_ms"])
+    p95 = float(row["p95_ms"])
+    thr = float(row["thr_ms"])
+    margin = float(row["margin_pct"])
+
+    if p50 <= 0:
+        return "p50_nonpositive"
+    if p95 <= 0:
+        return "p95_nonpositive"
+    if thr <= 0:
+        return "thr_nonpositive"
+    if thr > CAP_MS:
+        return "thr_over_cap"
+    if margin < 0:
+        return "margin_negative"
+
+    calculated = (thr - p95) / thr * 100.0
+    if abs(calculated - margin) > MARGIN_TOLERANCE:
+        return "margin_mismatch"
+    return ""
+
+
+def write_output(path: Path | None, lines: list[str]) -> None:
+    text = "\n".join([HEADER, *lines]) + "\n"
+    if path is None:
+        sys.stdout.write(text)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8")
+    temporary.replace(path)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="按样本口径过滤 perf-history.tsv")
+    parser.add_argument("--history", default="bench/perf-history.tsv", help="输入 history TSV")
+    parser.add_argument("--output", help="输出 TSV；省略则写 stdout")
+    parser.add_argument("--version", help="只保留指定版本，例如 0.9.344")
+    parser.add_argument("--host", help="只保留指定 host_name")
+    args = parser.parse_args()
+
+    history = Path(args.history)
+    output = Path(args.output) if args.output else None
+    if not history.is_file():
+        fail(f"history 不存在: {history}")
+    if output is not None and output.resolve() == history.resolve():
+        fail("输出不能覆盖输入 history")
+
+    rows = read_rows(history)
+    kept: list[str] = []
+    dropped = Counter()
+    kept_hosts = Counter()
+    version_total = 0
+    version_kept = 0
+
+    for lineno, line, row in rows:
+        if args.version is not None and row["mode"] == "decode-gate" and row["version"] == args.version:
+            version_total += 1
+        if args.host is not None and row["host_name"] != args.host:
+            dropped["host_filter"] += 1
+            continue
+        reason = classify(row, args.version)
+        if reason:
+            dropped[reason] += 1
+            continue
+        kept.append(line)
+        kept_hosts[row["host_name"]] += 1
+        if args.version is not None and row["version"] == args.version:
+            version_kept += 1
+
+    write_output(output, kept)
+
+    target = str(output) if output is not None else "stdout"
+    version_text = (
+        f"version {args.version} kept {version_kept}/{version_total}"
+        if args.version is not None
+        else f"versions {len({row['version'] for _, _, row in rows})}"
+    )
+    print(
+        f"PERF_FILTER OK | input {len(rows)} | kept {len(kept)} | "
+        f"dropped {sum(dropped.values())} | {version_text} | output {target}",
+        file=sys.stderr,
+    )
+    for reason, count in sorted(dropped.items()):
+        print(f"PERF_FILTER DROP | {reason} {count}", file=sys.stderr)
+    print(
+        "PERF_FILTER NOTE | gate ok 未记录在 history；margin<0 只能排除部分 fail 行",
+        file=sys.stderr,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

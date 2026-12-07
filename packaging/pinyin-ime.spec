@@ -75,6 +75,8 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.346：新增样本过滤脚本，按 0<thr<=4.0、margin>=0、host 完整等条件过滤 history
+* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.345：新增文档索引完整性校验脚本，检查 docs 覆盖率/断链/重复并接入 ci_static
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.344：CI Decode gate 同 job 重复 4 次补同宿样本，artifact 导出全部新增 history 行

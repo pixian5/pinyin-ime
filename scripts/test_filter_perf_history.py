@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""filter_perf_history.py 的正例/负例自测。"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("filter_perf_history.py")
+HEADER = (
+    "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+)
+
+
+def row(
+    ts: str,
+    version: str = "0.9.346",
+    mode: str = "decode-gate",
+    p50: str = "1.500",
+    p95: str = "2.000",
+    thr: str = "2.500",
+    margin: str = "20.00",
+    host: str = "hostA",
+    cores: str = "2",
+    cpu: str = "CPU",
+) -> str:
+    return "\t".join(
+        [ts, version, mode, p50, p95, "0.000", "0.000", "local",
+         thr, margin, cpu, cores, host, f"{cpu}|{cores}|1 kB", "0.10"]
+    )
+
+
+def run(history: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--history", str(history), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def check(
+    name: str,
+    rows: list[str],
+    *args: str,
+    rc: int,
+    want: str,
+    output: Path | None = None,
+) -> bool:
+    with tempfile.TemporaryDirectory(prefix="perf-filter-test-") as td:
+        history = Path(td) / "history.tsv"
+        history.write_text(HEADER + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+        if output is not None:
+            args = (*args, "--output", str(output))
+        proc = run(history, *args)
+        text = proc.stdout + proc.stderr
+        ok = proc.returncode == rc and want in text
+        if output is not None and ok and rc == 0:
+            ok = output.is_file() and HEADER in output.read_text(encoding="utf-8")
+        print(f"{'PASS' if ok else 'FAIL'} {name} rc={proc.returncode}")
+        if not ok:
+            print(text)
+        return ok
+
+
+def main() -> int:
+    valid_a = row("2026-12-08T01:00:00Z")
+    valid_b = row("2026-12-08T01:01:00Z", version="0.9.345", host="hostB",
+                  p50="1.400", p95="2.200", thr="3.300", margin="33.33")
+    mixed = [
+        valid_a,
+        valid_b,
+        row("2026-12-08T01:02:00Z", mode="ipc"),
+        row("2026-12-08T01:03:00Z", p95="3.000", thr="5.100", margin="41.18"),
+        row("2026-12-08T01:04:00Z", p95="3.500", thr="3.300", margin="-6.06"),
+        row("2026-12-08T01:05:00Z", host="", cpu=""),
+        row("2026-12-08T01:06:00Z", p50="0.000"),
+    ]
+    cases = [
+        check("mixed", mixed, rc=0, want="kept 2"),
+        check("version_filter", mixed, "--version", "0.9.346", rc=0,
+              want="version 0.9.346 kept 1/5", output=Path("/tmp/perf-filter-version.tsv")),
+        check("host_filter", mixed, "--host", "hostB", rc=0, want="kept 1"),
+        check("bad_columns", [valid_a, "\t".join(["x"] * 14)], rc=2, want="列数"),
+        check("duplicate_timestamp", [valid_a, valid_a], rc=2, want="timestamp 与第 2 行重复"),
+    ]
+    passed = sum(cases)
+    print(f"PERF_FILTER_TEST {'OK' if passed == len(cases) else 'FAIL'} ({passed}/{len(cases)})")
+    return 0 if passed == len(cases) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

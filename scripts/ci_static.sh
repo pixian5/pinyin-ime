@@ -161,11 +161,13 @@ done
 
 check "gate-threshold.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/gate-threshold.py
 check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
+check "filter_perf_history.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
 check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
 check "perf-history 15 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==15{exit 0} {exit 1}'"
 check "perf-trend 17 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf-trend-ci 17 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
+check "样本过滤脚本自测" python3 scripts/test_filter_perf_history.py
 check "趋势分组开关自测" python3 scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 scripts/test_gate_threshold.py
 check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh

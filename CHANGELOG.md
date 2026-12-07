@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.346（2026-12-08）
+
+- 新增 `scripts/filter_perf_history.py`：按 `decode-gate`、版本、host/cpu/cores 完整、`p50/p95>0`、`0<thr<=4.0`、`margin>=0`、margin 误差 ≤0.1 过滤 history；保留 15 列表头和行顺序，默认写 stdout，`--output` 落文件。
+- 新增 `scripts/test_filter_perf_history.py`：混合过滤、版本过滤、宿主过滤、列数错误、重复时间戳 **5/5**；`ci_static.sh` 接入语法与自测。
+- 全表实测 `79→36`，当前 `0.9.344` **12/12**；丢弃原因 `host_missing 30 / mode 7 / margin_negative 3 / thr_over_cap 3`。
+- 只改工具/文档，不改产品代码、词频、alpha、NBest、阈值或 **4.0ms cap**。
+
 ## v0.9.345（2026-12-08）
 
 - 新增 `scripts/check_docs_index.py`：校验 `文档索引.md` 覆盖 `docs/**/*.md` 全部文档、索引链接真实存在、同一链接不重复，并检查 README 是否引用索引；成功输出 `DOCS_INDEX OK | docs N | links N`。
