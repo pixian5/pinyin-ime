@@ -495,14 +495,34 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max,
             float score = base;
             // v0.9.212：统计候选分词里的单字词数量；只对 3 字节的单个
             // 汉字计数（libime 的 word() 为 UTF-8）。
+            const auto &nodes = full[i].sentence();
             size_t singleChars = 0;
-            for (const auto *node : full[i].sentence()) {
+            for (const auto *node : nodes) {
                 if (node && node->word().size() == 3) ++singleChars;
+            }
+            // v0.9.333：长句碎片化惩罚。相邻两个单字词（“才|喝”）通常是
+            // 一个词被切碎后的结果；对每个相邻对轻罚，保留“菜|和一”这类
+            // 更完整的词边界。只在 >=24 字母且 >=6 个词时启用。
+            size_t singlePairs = 0;
+            const bool phraseLike =
+                compactPreedit.size() >= 24 && nodes.size() >= 6;
+            if (phraseLike) {
+                for (size_t k = 1; k < nodes.size(); ++k) {
+                    const auto *a = nodes[k - 1];
+                    const auto *b = nodes[k];
+                    if (a && b && a->word().size() == 3 &&
+                        b->word().size() == 3)
+                        ++singlePairs;
+                }
             }
             if (g_charLM) {
                 score += pinyin_ime::CharLM::kAlpha * g_charLM->score(text);
                 score += kCliSingleCharBonus *
                          static_cast<float>(singleChars);
+            }
+            if (phraseLike) {
+                score -= pinyin_ime::CharLM::kLongSinglePairPenalty *
+                         static_cast<float>(singlePairs);
             }
             items.push_back({std::move(text), base, score, i, singleChars});
         }

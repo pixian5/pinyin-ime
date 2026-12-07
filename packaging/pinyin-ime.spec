@@ -75,6 +75,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.333：长句相邻单字词对轻罚，修复 #10 菜和/才喝排序
 - v0.9.332：随包补充词典 lexicon.txt，addon 逐条合并进 UserDict
 - 冰美式 bing'mei'shi 代价 0→1，bingmeishi 首选由第4升到第1
 - v0.9.331：单音节 NBest45 只重排前20条，修复 zhong→狆 等生僻字首选

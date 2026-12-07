@@ -124,6 +124,10 @@ public:
     // 这样仍保留“原分差接近者优先”的约束，同时不把 Top5 里本来可用的候选
     // 全部压到后面；实测 addon Top5 45.17%→46.17%，Top1 持平。
     static constexpr float kRerankBasePenalty = 1.0f;
+    // v0.9.333：长句里相邻两个单字词（如“才|喝”）往往是把一个词切碎后
+    // 留下的碎片；对每个相邻单字词对轻罚，优先保留“菜|和一”这类更完整的
+    // 词边界。只在 >=24 个拼音字母且候选 >=6 个词时启用，避免短句误伤。
+    static constexpr float kLongSinglePairPenalty = 0.5f;
 
     bool empty() const { return vocab_.empty(); }
     size_t vocabSize() const { return vocab_.size(); }

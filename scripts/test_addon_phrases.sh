@@ -25,6 +25,8 @@ CASES=(
     "bingmeishi|冰美式"
     # v0.9.332：长句 #8 锁回归——补词 + CharLM 重排必须把「少糖的冰美式」顶到 top1。
     "bangwodianyibeishaotangdebingmeishi|帮我点一杯少糖的冰美式"
+    # v0.9.333：长句 #10 锁切分重排——相邻单字词惩罚把「菜和」顶到「才喝」前面。
+    "zhezhuozaijialianggecaiheyiwanmifan|这桌再加两个菜和一碗米饭"
     "zhongguorenmin|中国人民"
     "jintiantianqihenhao|今天天气很好"
     "qinghuadaxue|清华大学"

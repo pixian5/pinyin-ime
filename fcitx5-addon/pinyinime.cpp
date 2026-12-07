@@ -300,6 +300,7 @@ std::vector<std::string> shadowRerank(
         size_t order;
         size_t singleChars;
         size_t twoCharWords;
+        size_t singlePairs;
     };
     std::vector<Item> items;
     items.reserve(full.size());
@@ -310,14 +311,27 @@ std::vector<std::string> shadowRerank(
         std::string cpy = pinyin_ime::compactPinyin(
             shadow->candidateFullPinyin(full[i]));
         if (cpy.size() != raw.size()) continue;
+        const auto &nodes = full[i].sentence();
         size_t singleChars = 0;
         size_t twoCharWords = 0;
-        for (const auto *node : full[i].sentence()) {
+        for (const auto *node : nodes) {
             if (!node) continue;
             if (node->word().size() == 3) ++singleChars;
             // v0.9.217：二字词数量作为词长先验。中文里稳定的词多落在
             // 两字，过长的合并词和过碎的单字串都会被这个信号相对压低。
             if (node->word().size() == 6) ++twoCharWords;
+        }
+        // v0.9.333：与主路径同一套长句碎片化惩罚，避免 shadow 结果绕过。
+        size_t singlePairs = 0;
+        const bool phraseLike = raw.size() >= 24 && nodes.size() >= 6;
+        if (phraseLike) {
+            for (size_t k = 1; k < nodes.size(); ++k) {
+                const auto *a = nodes[k - 1];
+                const auto *b = nodes[k];
+                if (a && b && a->word().size() == 3 &&
+                    b->word().size() == 3)
+                    ++singlePairs;
+            }
         }
         float base = full[i].score();
         float lmScore = scoreCache ? scoreCache->score(lm, text)
@@ -331,11 +345,16 @@ std::vector<std::string> shadowRerank(
         float legacyScore = base +
                             pinyin_ime::CharLM::kAlpha * lmScore +
                             0.4f * static_cast<float>(singleChars) + ctxGain;
+        if (phraseLike) {
+            legacyScore -=
+                pinyin_ime::CharLM::kLongSinglePairPenalty *
+                static_cast<float>(singlePairs);
+        }
         float score = legacyScore +
                       kShadowTwoCharWordBonus *
                           static_cast<float>(twoCharWords);
         items.push_back({text, base, legacyScore, score, i, singleChars,
-                         twoCharWords});
+                         twoCharWords, singlePairs});
     }
     g_shadowStageProfile.scoreMs =
         std::chrono::duration<double, std::milli>(
@@ -1432,6 +1451,22 @@ void PinyinIMEState::updateUI() {
             if (raw == cands.size()) continue;
             used[raw] = true;
             float base = full[i].score();
+            // v0.9.333：长句碎片化惩罚。相邻两个单字词（“才|喝”）通常是
+            // 一个词被切碎后的结果；对每个相邻对轻罚，保留“菜|和一”这类
+            // 更完整的词边界。只在 >=24 字母且 >=6 个词时启用。
+            const auto &nodes = full[i].sentence();
+            size_t singlePairs = 0;
+            const bool phraseLike =
+                compactPreedit.size() >= 24 && nodes.size() >= 6;
+            if (phraseLike) {
+                for (size_t k = 1; k < nodes.size(); ++k) {
+                    const auto *a = nodes[k - 1];
+                    const auto *b = nodes[k];
+                    if (a && b && a->word().size() == 3 &&
+                        b->word().size() == 3)
+                        ++singlePairs;
+                }
+            }
             // v0.9.330：单字候选不做 CharLM 重排。CharLM 对孤立单字会把
             // 生僻字打高分（实测 zhong 前 25 条被狆/伀/偅占据），而 libime
             // 的 base score 才是词频主序；多字整句仍保留 CharLM 重排。
@@ -1446,6 +1481,10 @@ void PinyinIMEState::updateUI() {
                                              text, textScore);
             float score = base +
                           pinyin_ime::CharLM::kAlpha * textScore + ctxGain;
+            if (phraseLike) {
+                score -= pinyin_ime::CharLM::kLongSinglePairPenalty *
+                         static_cast<float>(singlePairs);
+            }
             items.push_back({raw, base, score, i, text});
         }
         // 短候选不套门限，保持原 top1/短词规则。

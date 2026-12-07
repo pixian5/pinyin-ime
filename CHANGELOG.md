@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.333（2026-12-07）
+
+- 长句重排新增相邻单字词对轻罚：输入 >=24 个拼音字母且候选 >=6 个词时，每出现一个相邻单字词对扣 `0.5` 分，优先保留“菜|和一”这类完整词边界，压过“才|喝”的碎片化切分。
+- CLI、addon 主路径和 addon shadow 路径统一应用；shadow 的 Top1 保护分数也纳入该惩罚，避免长句 shadow 结果绕过重排。
+- `zhezhuozaijialianggecaiheyiwanmifan` 的 top1 从 `这桌再加两个才喝一碗米饭` 改为 `这桌再加两个菜和一碗米饭`；未补 `菜和` 词条、未改词频。
+- CLI 快照新增该例（51→52）；addon 多短语验收新增该例（19→20）。
+- 未改 NBest、rerankPool、CharLM、语言模型、门禁阈值。
+
 ## v0.9.332（2026-12-07）
 
 - 新增随包补充词典：`data/lexicon.txt` 安装到 `/usr/share/pinyin-ime/lexicon.txt`；addon 在用户词库加载后逐条 `addWord` 到 `UserDict`，不调用 `load(UserDict)`，避免覆盖用户自学习词库。
