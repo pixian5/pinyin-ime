@@ -164,6 +164,7 @@ check "perf-history 15 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t'
 check "perf-trend 17 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf-trend-ci 17 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
+check "gate-threshold 宿主匹配自测" python3 scripts/test_gate_threshold.py
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 check "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml
 

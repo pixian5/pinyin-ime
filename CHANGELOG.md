@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.341（2026-12-07）
+
+- `gate-threshold.py` 的 `host-match` 细分：`same` 仅表示同 `host_name` 且样本 ≥3；同 CPU|核数 但不同 host 记 `same-key`；再退 `latest` / `none`。
+- 阈值选样改为同 `host_name` 优先，同宿不足才用同 CPU|核数；`same-key` 不再冒充同机。4.0ms cap 不变。
+- 新增 `--host` 测试夹具和 `scripts/test_gate_threshold.py`，覆盖 `same` / `same-key` / `latest` / `none` 四类，共 **5/5**；`ci_static.sh` 接入。
+- 0.9.341 稳定 10 次：中位 **3.892ms**、max **4.170ms**、`over-cap 3/10`、CV 4.42%、margin 2.70%、`gate ok`、`host-match same`；同宿 `a3sw` 相对 0.9.340 p50 2.776→2.760、p95 3.861→3.892（+0.8%），产品代码无 diff。
+- `perf-trend.tsv` / `perf-history.tsv` 追加 0.9.341 行；只改门禁脚本/测试/版本/记录，未改产品代码、词频、alpha、NBest 或阈值。
+
 ## v0.9.340（2026-12-07）
 
 - `gate-stable.sh` 新增 `GATE TAIL`：`over-cap N/runs`、`max`、`top3`、`trim`；`GATE STABLE` 同步打印 `over-cap`。

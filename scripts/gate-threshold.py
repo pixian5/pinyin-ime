@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-# v0.9.308：按宿主类别计算 portable decode 阈值。
-# 宿主类别 = CPU model + 核数；hostname 只做审计，不参与分组。
-# 默认 relative：最近窗口内同宿主中位 p95 × 系数，并硬封顶绝对上限。
+# v0.9.341：阈值分组仍按 CPU model + 核数；host_name 参与“是否同一 sandbox”的
+# 匹配标签和同宿优先选样，避免把同类宿主标成 same。
+# 默认 relative：同 host_name 优先取最近窗口 p95 中位 × 系数，不足退同宿主键；
+# 结果硬封顶绝对上限。
 import argparse
 import os
 import math
@@ -93,15 +94,24 @@ def latest_key(rows, env, current_key):
     return current_key
 
 
-def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples, fallback_key=""):
-    """同宿主优先；新宿主没有 3 条历史时，用同 env 最近宿主做 bootstrap。"""
-    def values_for(k):
+def pick(rows, env, key, host, abs_ms, factor, cap_ms, window, min_samples, fallback_key=""):
+    """同 host_name 优先，再同宿主键，最后同 env 最近宿主 bootstrap。
+
+    阈值仍按 CPU|核数 分组；host_name 只决定选样优先级和匹配标签：
+    - same：当前 host_name 有足够样本，阈值用它；
+    - same-key：host_name 样本不足，但同 CPU|核数 有足够样本；
+    - latest：当前宿主键样本不足，借同 env 最近宿主；
+    - none：没有可用历史，走绝对阈值。
+    """
+    def values_for(k, only_host=None):
         out = []
         p50 = []
         last = 0.0
         last_p50 = 0.0
         for row in rows:
             if row[7] != env or row_key(row) != k:
+                continue
+            if only_host is not None and row[12].strip() != only_host:
                 continue
             out.append(float(row[4]))
             last = float(row[4])
@@ -114,10 +124,22 @@ def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples, fallback_k
                 last_p50 = v50
         return out[-window:], last, p50[-window:], last_p50
 
-    vals, latest, p50s, latest_p50 = values_for(key)
-    same_n = len(vals)
-    match = "same"
-    if len(vals) < min_samples and fallback_key and fallback_key != key:
+    if host:
+        host_vals, host_latest, host_p50s, host_latest_p50 = values_for(key, host)
+    else:
+        host_vals, host_latest, host_p50s, host_latest_p50 = [], 0.0, [], 0.0
+    key_vals, key_latest, key_p50s, key_latest_p50 = values_for(key)
+    # host-samples 打印本次实际选样数：same 时为同宿样本，same-key/latest 为同 key 样本。
+    same_n = len(key_vals)
+    vals, latest, p50s, latest_p50 = key_vals, key_latest, key_p50s, key_latest_p50
+    match = "same-key" if key_vals else "none"
+    if len(host_vals) >= min_samples:
+        vals, latest, p50s, latest_p50 = host_vals, host_latest, host_p50s, host_latest_p50
+        match = "same"
+        same_n = len(host_vals)
+    elif len(key_vals) >= min_samples:
+        match = "same-key"
+    elif fallback_key and fallback_key != key:
         fvals, flatest, fp50s, flatest_p50 = values_for(fallback_key)
         if len(fvals) >= min_samples:
             vals, latest, p50s, latest_p50 = fvals, flatest, fp50s, flatest_p50
@@ -144,6 +166,7 @@ def main():
     ap.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES)
     ap.add_argument("--cpu", default="")
     ap.add_argument("--cores", type=int, default=0)
+    ap.add_argument("--host", default="", help=argparse.SUPPRESS)
     ap.add_argument("--mode", choices=("relative", "abs"), default="relative")
     args = ap.parse_args()
     if args.factor <= 1.0:
@@ -154,7 +177,7 @@ def main():
     rows = read_rows(Path(args.history))
     cpu = args.cpu or cpu_model()
     cores = args.cores or cpu_cores()
-    host = host_name()
+    host = args.host or host_name()
     current_key = f"{normalize_cpu(cpu)}|{cores}"
     local_key = current_key if args.env == "local" else latest_key(rows, "local", current_key)
     ci_key = current_key if args.env == "ci" else latest_key(rows, "ci", current_key)
@@ -166,11 +189,13 @@ def main():
     else:
         local_fallback = latest_key(rows, "local", local_key)
         ci_fallback = latest_key(rows, "ci", ci_key)
+        local_host = host if args.env == "local" else ""
+        ci_host = host if args.env == "ci" else ""
         local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
-            rows, "local", local_key, args.abs, args.factor, args.cap,
+            rows, "local", local_key, local_host, args.abs, args.factor, args.cap,
             args.window, args.min_samples, local_fallback)
         ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50 = pick(
-            rows, "ci", ci_key, args.abs_ci, args.factor, args.cap,
+            rows, "ci", ci_key, ci_host, args.abs_ci, args.factor, args.cap,
             args.window, args.min_samples, ci_fallback)
 
     mode = local_mode if args.env == "local" else ci_mode
