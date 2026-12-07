@@ -327,8 +327,8 @@ cd /path/to/pinyin-ime
 `bench/perf-history.tsv` 从 v0.9.320 起为 15 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms/env/thr_ms/margin_pct/cpu_model/cpu_cores/host_name/host/load1`；
 旧 6/7/10/13 列行自动补空，保持可读。`host` 为 `<cpu model>|<nproc>|<MemTotal>` 宿主指纹，`load1` 为门禁开始时的 1 分钟负载。gate 行 `mode=decode-gate`，`env=local|ci`。
 
-`bench/perf-trend.tsv` 是本机稳定门禁的趋势汇总，只收 `path=full`、10 次采样、同 cap 的中位行；列含 `version/timestamp/env/host_cpu/cores/host_name/load1/thr_ms/p50_ms/p95_min_ms/p95_median_ms/p95_max_ms/cv_pct/margin_pct/runs/source`。v0.9.338 起 `gate-stable.sh` 在本机 `full/10 次/thr=4.0/relative` 时自动调用 `scripts/perf_trend.py` 追加；`PINYIN_IME_TREND_RECORD=0` 关闭。3 次 fast-pass、单次快测和阈值实验行不写入，原始逐次采样仍放 `bench/perf-runs/`。
-`bench/perf-trend-ci.tsv` 是 CI 趋势表，列与本机表相同，但只收 `env=ci`、`thr=4.0`、`runs>=3` 的行；v0.9.339 起 CI 门禁自动追加，workflow 导出 `perf-trend-ci-<run>.tsv`，再由 `npm run history:sync` 下载、`perf_trend.py --merge` 校验去重后合并。CI 实际可能是 3 次 fast-pass，也可能前 3 次未全 `<80%` 而补到 10 次 full；两种都写 CI 表，用 `runs` 列区分，不与本机 10 次稳定中位混表。
+`bench/perf-trend.tsv` 是本机稳定门禁的趋势汇总，只收 `path=full`、10 次采样、同 cap 的中位行；v0.9.340 起为 **17 列**：`version/timestamp/env/host_cpu/cores/host_name/load1/thr_ms/p50_ms/p95_min_ms/p95_median_ms/p95_max_ms/cv_pct/margin_pct/runs/source/over_cap`。`over_cap` 是 `p95 > thr_ms` 的次数；v0.9.338 起 `gate-stable.sh` 在本机 `full/10 次/thr=4.0/relative` 时自动调用 `scripts/perf_trend.py` 追加；`PINYIN_IME_TREND_RECORD=0` 关闭。3 次 fast-pass、单次快测和阈值实验行不写入，原始逐次采样仍放 `bench/perf-runs/`。
+`bench/perf-trend-ci.tsv` 是 CI 趋势表，列与本机表相同（17 列，含 `over_cap`），但只收 `env=ci`、`thr=4.0`、`runs>=3` 的行；v0.9.339 起 CI 门禁自动追加，workflow 导出 `perf-trend-ci-<run>.tsv`，再由 `npm run history:sync` 下载、`perf_trend.py --merge` 校验去重后合并。CI 实际可能是 3 次 fast-pass，也可能前 3 次未全 `<80%` 而补到 10 次 full；两种都写 CI 表，用 `runs` 列区分，不与本机 10 次稳定中位混表。旧 16 列 artifact 仍可由 `--merge` 接收，`over_cap` 补 `-`。
 
 
 ### 分段热点（v0.9.294）

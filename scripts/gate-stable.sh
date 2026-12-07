@@ -287,16 +287,25 @@ try:
 except OSError as exc:
     print(f"GATE STABLE FAIL: 无法追加历史 {history_file}: {exc}", file=sys.stderr)
 
+sorted_p95 = sorted(fast_p95)
+over_cap = sum(1 for value in fast_p95 if value > thr)
+tail_n = min(3, runs)
+tail_top3 = statistics.mean(sorted_p95[-tail_n:])
+tail_trim = statistics.mean(sorted_p95[1:-1]) if runs > 2 else statistics.mean(sorted_p95)
 print(
     f"GATE RUNS | file {runs_file} | rows {runs} | summary {summary}"
 )
 print(
     f"GATE STABLE | path {path_label} | runs {runs} | warmup {warmup} | p95-range "
-    f"{min(fast_p95):.3f}-{max(fast_p95):.3f} | median {med_fast_p95:.3f} | "
+    f"{min(fast_p95):.3f}-{max(fast_p95):.3f} | over-cap {over_cap}/{runs} | median {med_fast_p95:.3f} | "
     f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | mode {gate_mode} | host-match {host_match} | thr {thr_label} | cpu {cpu_label} | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
     f"history {'y' if history_ok else 'n'}"
+)
+print(
+    f"GATE TAIL | over-cap {over_cap}/{runs} | max {max(fast_p95):.3f} | "
+    f"top3 {tail_top3:.3f} | trim {tail_trim:.3f} | cap {thr:.3f}"
 )
 print(
     f"GATE ADAPTIVE | path {path_label} | runs {runs} | p95 {med_fast_p95:.3f} | "
@@ -404,6 +413,7 @@ if target is not None:
         "margin_pct": margin,
         "runs": runs,
         "source": source,
+        "over_cap": over_cap,
     }
     try:
         proc = subprocess.run(

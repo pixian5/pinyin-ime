@@ -75,6 +75,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.340：门禁加 GATE TAIL 与趋势表 over_cap 列，尾部计数随本机/CI 行归档
 - v0.9.339：CI 趋势单独导出并通过 history-sync 合并，本机表不混 CI 3 次采样
 - v0.9.338：门禁稳定中位自动追加 perf-trend.tsv，含去重/校验与自测
 - v0.9.337：CLI 快照新增 #8 少糖的冰美式 top1（54→55），锁随包 lexicon

@@ -18,8 +18,9 @@ from pathlib import Path
 HEADER = (
     "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
     "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
-    "margin_pct\truns\tsource"
+    "margin_pct\truns\tsource\tover_cap"
 )
+LEGACY_HEADER = HEADER.rsplit("\t", 1)[0]
 COLUMNS = HEADER.split("\t")
 
 
@@ -78,6 +79,14 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
     margin = number(payload.get("margin_pct", ""), "margin_pct")
     runs = integer(payload.get("runs", ""), "runs", minimum=min_runs)
     source = text(payload.get("source", ""), "source")
+    raw_over_cap = str(payload.get("over_cap", "-")).strip()
+    if raw_over_cap == "-":
+        over_cap = "-"
+    else:
+        over_cap_value = integer(raw_over_cap, "over_cap", minimum=0)
+        if over_cap_value > runs:
+            fail(f"over_cap {over_cap_value} 大于 runs {runs}")
+        over_cap = str(over_cap_value)
 
     if not (p95_min <= p95_median <= p95_max):
         fail(
@@ -107,6 +116,7 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
         f"{margin:.2f}",
         str(runs),
         source,
+        over_cap,
     ]
     if len(fields) != len(COLUMNS):
         fail(f"列数错误: {len(fields)} != {len(COLUMNS)}")
@@ -153,7 +163,8 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
     fields = row.split("\t")
     print(
         f"TREND RECORDED | file {path} | version {fields[0]} | "
-        f"p95 {fields[10]}ms | margin {fields[13]}% | runs {fields[14]}"
+        f"p95 {fields[10]}ms | margin {fields[13]}% | runs {fields[14]} | "
+        f"over-cap {fields[16]}"
     )
     return 0
 
@@ -163,13 +174,17 @@ def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
     artifact_lines = artifact.read_text(encoding="utf-8", errors="replace").splitlines()
     if not artifact_lines:
         fail(f"{artifact} 为空")
-    if artifact_lines[0].lstrip("\ufeff") != HEADER:
+    artifact_header = artifact_lines[0].lstrip("\ufeff")
+    if artifact_header not in (HEADER, LEGACY_HEADER):
         fail(f"{artifact} 表头不匹配")
+    legacy_artifact = artifact_header == LEGACY_HEADER
     added: list[str] = []
     existing = set(lines)
     for lineno, line in enumerate(artifact_lines[1:], start=2):
         if not line:
             continue
+        if legacy_artifact:
+            line += "\t-"
         validate_row(line, f"{artifact} 第 {lineno} 行")
         if line in existing or line in added:
             continue
@@ -215,6 +230,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--margin-pct")
     p.add_argument("--runs")
     p.add_argument("--source")
+    p.add_argument("--over-cap", default="-", help="p95 超过 cap 的采样次数；旧数据可写 -")
     return p
 
 
@@ -252,6 +268,7 @@ def main() -> int:
             "margin_pct": args.margin_pct,
             "runs": args.runs,
             "source": args.source,
+            "over_cap": args.over_cap,
         }
     row = build_row(payload, min_runs=args.min_runs)
     return record(Path(args.trend), row, dry_run=args.dry_run)

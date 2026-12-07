@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.340（2026-12-07）
+
+- `gate-stable.sh` 新增 `GATE TAIL`：`over-cap N/runs`、`max`、`top3`、`trim`；`GATE STABLE` 同步打印 `over-cap`。
+- `perf-trend.tsv` / `perf-trend-ci.tsv` 由 16 列扩为 **17 列**，新增 `over_cap`；历史行按 `p95_max > 4.0` 回填（0.9.336=1、0.9.339=2，其余 0）。
+- `perf_trend.py` 校验 `over_cap`（`0..runs` 或 `-`），`--merge` 兼容旧 16 列 artifact；自测 **8/8**，`ci_static.sh` 检查 17 列与 source 第 16 列。
+- CI 趋势导出修正 17 列后 `$NF` 误取 `over_cap`：`source` 固定取第 16 列，避免本 run 行无法导出。
+- 0.9.340 稳定 10 次：中位 **3.861ms**、max **4.135ms**、`over-cap 2/10`、CV 3.12%、margin 3.48%、`gate ok`；已追加本机趋势行 `over_cap=2`。
+- 只改门禁记录/趋势/测试/工作流/版本镜像，未改产品代码、词频、alpha、NBest、4.0ms cap 或阈值。
+
 ## v0.9.339（2026-12-07）
 
 - CI 门禁在 `env=ci`、`thr=4.0`、`runs>=3` 时自动追加 `bench/perf-trend-ci.tsv`，与本机 10 次稳定表分开。

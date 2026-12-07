@@ -92,7 +92,8 @@ jobs:
           file="perf-trend-ci-${GITHUB_RUN_ID}.tsv"
           rows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' bench/perf-trend-ci.tsv)"
           last="$(tail -n 1 bench/perf-trend-ci.tsv)"
-          last_source="$(printf '%s\n' "$last" | awk -F'\t' '{print $NF}')"
+          # 17 列表最后一列是 over_cap，source 固定在第 16 列
+          last_source="$(printf '%s\n' "$last" | awk -F'\t' '{print $16}')"
           if [ "$rows" -gt 0 ] && [ "$last_source" = "ci-run ${GITHUB_RUN_ID}" ]; then
             { head -n 1 bench/perf-trend-ci.tsv; printf '%s\n' "$last"; } > "$file"
             echo "PERF TREND ARTIFACT | $file"

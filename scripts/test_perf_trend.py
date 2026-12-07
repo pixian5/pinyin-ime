@@ -29,6 +29,7 @@ def payload(**overrides):
         "margin_pct": 5.0,
         "runs": 10,
         "source": "run test",
+        "over_cap": 0,
     }
     data.update(overrides)
     return data
@@ -61,7 +62,7 @@ def main() -> int:
         lines = trend.read_text(encoding="utf-8").splitlines()
         assert len(lines) == 2, lines
         assert lines[0].split("\t")[0] == "version", lines[0]
-        assert len(lines[1].split("\t")) == 16, lines[1]
+        assert len(lines[1].split("\t")) == 17, lines[1]
         checks += 1
 
         duplicate = run(trend, payload())
@@ -100,7 +101,7 @@ def main() -> int:
         artifact.write_text(
             "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
             "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
-            "margin_pct\truns\tsource\n"
+            "margin_pct\truns\tsource\tover_cap\n"
             + row.replace("\trun test", "\trun merge")
             + "\n",
             encoding="utf-8",
@@ -114,7 +115,24 @@ def main() -> int:
         assert "added 0" in again.stdout, again.stdout
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/7)")
+        legacy = Path(tmp) / "legacy.tsv"
+        legacy_row = "\t".join(row.split("\t")[:16]).replace("\trun test", "\trun legacy")
+        legacy.write_text(
+            "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
+            "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
+            "margin_pct\truns\tsource\n"
+            + legacy_row
+            + "\n",
+            encoding="utf-8",
+        )
+        legacy_target = Path(tmp) / "legacy-target.tsv"
+        result = run_merge(legacy_target, legacy)
+        assert result.returncode == 0, result.stderr
+        assert "added 1" in result.stdout, result.stdout
+        assert legacy_target.read_text(encoding="utf-8").splitlines()[1].endswith("\t-")
+        checks += 1
+
+    print(f"PERF_TREND_TEST OK ({checks}/8)")
     return 0
 
 
