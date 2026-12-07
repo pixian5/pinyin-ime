@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """把一次稳定门禁的结果追加到趋势 TSV，或合并 CI artifact。
 
-本机表 bench/perf-trend.tsv 只收 10 次以上采样、同 cap 的稳定中位行；
-CI 表 bench/perf-trend-ci.tsv 收 env=ci、thr=4.0、runs>=3 的行（--min-runs 3）。
+本机表 bench/perf-trend.tsv 只收 10 次以上采样、thr=4.0 的稳定中位行；
+CI 表 bench/perf-trend-ci.tsv 收 env=ci、runs>=3 的行（--min-runs 3），
+不同 thr_ms 的行都保留；比较/汇总时按 thr_ms 分组，不能跨组算均值。
 gate-stable.sh 在对应分支自动调用。也可以用 --json 从 stdin 读字段，
 用 --merge 把 perf-trend-ci-<run>.tsv 合并进目标表，或做 dry-run/补记。
 """
@@ -22,6 +23,7 @@ HEADER = (
 )
 LEGACY_HEADER = HEADER.rsplit("\t", 1)[0]
 COLUMNS = HEADER.split("\t")
+# 趋势表允许同一 env 下存在多个 thr_ms；任何汇总都必须先按 thr_ms 分组。
 
 
 def fail(message: str) -> "None":

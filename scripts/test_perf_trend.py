@@ -96,6 +96,33 @@ def main() -> int:
         assert "TREND RECORDED" in result.stdout, result.stdout
         checks += 1
 
+        # 0.9.342：同一 CI 表可同时容纳不同 thr 的行，比较时必须按 thr_ms 分组。
+        ci_grouped = Path(tmp) / "ci-grouped.tsv"
+        result = run(
+            ci_grouped,
+            payload(
+                runs=3, env="ci", thr_ms=3.4, p50_ms=2.0,
+                p95_min_ms=2.6, p95_median_ms=2.763, p95_max_ms=2.9,
+                margin_pct=18.74, source="ci run 3.4",
+            ),
+            "--min-runs", "3",
+        )
+        assert result.returncode == 0, result.stderr
+        result = run(
+            ci_grouped,
+            payload(
+                runs=3, env="ci", thr_ms=3.8, p50_ms=2.0,
+                p95_min_ms=2.9, p95_median_ms=3.0, p95_max_ms=3.1,
+                margin_pct=21.05, source="ci run 3.8",
+            ),
+            "--min-runs", "3",
+        )
+        assert result.returncode == 0, result.stderr
+        grouped_rows = ci_grouped.read_text(encoding="utf-8").splitlines()[1:]
+        assert len(grouped_rows) == 2, grouped_rows
+        assert {row.split("\t")[7] for row in grouped_rows} == {"3.400", "3.800"}, grouped_rows
+        checks += 1
+
         artifact = Path(tmp) / "artifact.tsv"
         row = (Path(tmp) / "perf-trend.tsv").read_text(encoding="utf-8").splitlines()[1]
         artifact.write_text(
@@ -132,7 +159,7 @@ def main() -> int:
         assert legacy_target.read_text(encoding="utf-8").splitlines()[1].endswith("\t-")
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/8)")
+    print(f"PERF_TREND_TEST OK ({checks}/9)")
     return 0
 
 

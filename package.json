@@ -1,6 +1,6 @@
 {
   "name": "pinyin-ime",
-  "version": "0.9.341",
+  "version": "0.9.342",
   "private": true,
   "description": "pinyin-ime 开发辅助脚本（不参与打包）",
   "scripts": {

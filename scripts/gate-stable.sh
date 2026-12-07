@@ -4,6 +4,7 @@
 # 单次采样用 gate-decode.js --defer-abs，避免一次离群 p95 直接判红；
 # 相对收益/候选差异仍在每次采样里硬失败。
 # 本地 full/10 次/thr=4.0/relative 会把稳定中位自动追加到 bench/perf-trend.tsv；
+# CI 任意 thr 的 relative/abs 行写 bench/perf-trend-ci.tsv，比较时按 thr_ms 分组；
 # PINYIN_IME_TREND_RECORD=0 可关闭（见 scripts/perf_trend.py）。
 #
 # 用法：
@@ -374,7 +375,7 @@ ci_trend_eligible = (
     and history_ok
     and env_label == "ci"
     and gate_mode in {"abs", "relative"}
-    and abs(thr - 4.0) < 1e-9
+    # 0.9.342：不再只收 4.0；阈值行自带 thr_ms，比较时按该列分组。
     and runs >= 3
 )
 target = None
