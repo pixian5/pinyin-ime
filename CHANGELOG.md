@@ -6,6 +6,7 @@
 - 前 3 次设置 `PINYIN_IME_TREND_RECORD=0`，最后一次恢复原设置，保证每个 CI run 只新增 **1 条** CI 趋势行；新增仓库变量 `PINYIN_IME_GATE_REPEATS` 可覆盖次数（`1` 回退单次，`3` 只补 3 条）。
 - `perf-history-<run>.tsv` 改为导出本 run 新增的**全部** history 行（表头 + N 行），不再只取最后一行；新增 `perf-history-before.txt` 基线标记，`history:sync` 可一次合并多条同宿行。
 - 新增 `scripts/test_gate_repeat.sh`，用假门禁离线验证 4 次重复、history +4、趋势开关 `0,0,0,__unset__` 和 `GATE_REPEATS=0` 拒绝，**2/2**；`ci_static.sh` 接入脚本语法、workflow 入口/变量/基线检查。
+- CI run `47862963307` 整体 success：第 4 次 host `ip-10-0-135-144` **same**，gate 4 次约 **2m28s**；`perf-history` artifact 4 行、`perf-trend-ci` 1 行；`history:sync` `+4 total 71` / `+1 total 7`，重复 `+0/dup 4` / `+0/dup 1`。
 - 只改 CI 采样方式与导出/自测，不改产品代码、词频、alpha、NBest、阈值或 **4.0ms cap**。
 
 ## v0.9.343（2026-12-07）
