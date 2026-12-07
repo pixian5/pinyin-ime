@@ -222,6 +222,7 @@ check "dist 无入库产物" bash scripts/check_dist_clean.sh
 check "dist 清理门禁负例" bash scripts/test_dist_clean.sh
 check ".gitignore 忽略 dist 校验文件" grep -q '^dist/SHA256SUMS_v\*$' .gitignore
 check "CI 上传校验单只取当前版本" grep -Fq 'dist/SHA256SUMS_v${{ steps.version.outputs.version }}' .github/workflows/ci.yml
+check "CI 不再宽 glob 上传 dist 校验单" bash -c '! grep -q "dist/SHA256SUMS_v\*" .github/workflows/ci.yml'
 check "CI 读取 VERSION 作为上传版本" grep -q 'id: version' .github/workflows/ci.yml
 
 echo "=== 打包配置 ==="
