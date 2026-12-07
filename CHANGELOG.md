@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.335（2026-12-07）
+
+- `scripts/gate-stable.sh` 去掉 3 个样本的 `early-fail`：只有 3 次全部 `<80%` 阈值才 `fast-pass`，其余固定补到 `GATE_SAMPLES=10` 取中位。
+- 阈值算法、相对系数、4.0ms 绝对上限和产品代码均未改；避免共享 CI 宿主单次负载把整轮误判为红。
+- 本地门禁自测覆盖 `full` 判红、`full` 通过和 10 次中位三条路径。
+
 ## v0.9.334（2026-12-07）
 
 - 新增长句时间疑问上下文：当 `jidian` 紧跟在 `zaoshang/zaochen/shangwu/xiawu/wanshang/zhongwu/jintian/mingtian/zuotian/houtian/xianzai` 之后，给候选里的“几点”加 `0.5` 分；只影响该语境，不做全局 `jidian→几点` 替换。

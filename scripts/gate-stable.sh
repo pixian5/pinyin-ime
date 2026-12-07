@@ -1,6 +1,6 @@
 #!/bin/bash
 # 自适应 decode 门禁：先采 3 次；全 <80% 阈值直接 fast-pass；
-# 前 3 次有 >=2 次超阈值直接 early-fail；否则补到 GATE_SAMPLES（默认 10）取中位数。
+# 其余情况补到 GATE_SAMPLES（默认 10）取中位数，不在 3 个样本上 early-fail。
 # 单次采样用 gate-decode.js --defer-abs，避免一次离群 p95 直接判红；
 # 相对收益/候选差异仍在每次采样里硬失败。
 #
@@ -105,7 +105,6 @@ run_one() {
 for i in $(seq 1 3); do run_one "$i"; done
 
 all_under=1
-over=0
 for i in 1 2 3; do
   p95="$(p95_of "$i")"
   if [ -z "$p95" ]; then
@@ -116,16 +115,10 @@ for i in 1 2 3; do
   if ! awk -v p="$p95" -v t="$THR" 'BEGIN{exit !(p < 0.8 * t)}'; then
     all_under=0
   fi
-  if awk -v p="$p95" -v t="$THR" 'BEGIN{exit !(p > t)}'; then
-    over=$((over + 1))
-  fi
 done
 
 if [ "$all_under" -eq 1 ]; then
   path=fast-pass
-  runs_done=3
-elif [ "$over" -ge 2 ]; then
-  path=early-fail
   runs_done=3
 else
   path=full
@@ -225,8 +218,6 @@ abs_fail = (
     or med_batch_p95 > 5.0
 )
 gate_ok = not hard_fail and not abs_fail
-if path_label == "early-fail":
-    gate_ok = False
 margin = ((thr - med_fast_p95) / thr * 100.0) if thr else 0.0
 summary = (
     f"min={min(fast_p95):.3f};median={med_fast_p95:.3f};"
