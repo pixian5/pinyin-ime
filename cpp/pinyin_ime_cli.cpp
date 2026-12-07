@@ -474,8 +474,13 @@ std::vector<std::string> collect_candidates(PinyinContext &ctx, size_t max,
         const bool longInput = compactPreedit.size() >= 54;
         const size_t rerankPool =
             (g_charLM && longInput) ? kCliRerankPool : 10;
-        size_t pool = std::min(full.size(),
-                               std::max<size_t>(max, rerankPool));
+        size_t poolLimit = std::max<size_t>(max, rerankPool);
+        // v0.9.331：单音节不要把 NBest>20 追加的生僻单字纳入重排；保持
+        // libime 前 20 条常规候选的 base 顺序（zhong→中，zhang→长）。
+        if (pinyin_ime::is_single_syllable_pinyin(compactPreedit)) {
+            poolLimit = std::min<size_t>(poolLimit, 20);
+        }
+        size_t pool = std::min(full.size(), poolLimit);
         std::vector<Item> items;
         items.reserve(pool);
         for (size_t i = 0; i < pool; ++i) {

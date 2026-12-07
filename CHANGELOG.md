@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.331（2026-12-07）
+
+- 修单音节排序：`NBest=45` 时 libime 会在前 20 条常规候选后追加一批生僻单字，这批条目的 base score 与常规候选不在同一量纲，重排后把“狆”顶到“中”前面。
+- CLI `collect_candidates` 与 addon `updateUI` 对单音节输入（`zhong` / `zhang` / `wang` / `ta` / `zai` / `shang` 等）只重排前 20 条常规候选，避开追加生僻字；多音节、长句和 `u1s1` 路径不变。
+- 真实效果：`zhong→中`、`zhang→长`、`wang→王`、`ta→他`、`zai→在`、`shang→上`；`nihao→你好`、`zhongguo→中国`、`u1s1` 与长句无回归。
+- addon 多短语验收新增单音节用例；CLI 单音节在 `NBest=45` 下 top1 已恢复。
+- 未改 NBest 默认值（45）、未改词库/语言模型/门禁阈值。
+
 ## v0.9.330（2026-12-07）
 
 - 修 P0：fcitx5 addon 纠错从「空格分支临时改写 `context_`」前移到 `refreshUI` 的纠错预览上下文；空格、数字选词、鼠标点击、标点自动选首选统一读 `uiContext()`，不再各走各的候选。

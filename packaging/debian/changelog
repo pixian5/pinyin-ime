@@ -1,3 +1,11 @@
+pinyin-ime (0.9.331-1) unstable; urgency=medium
+
+  * v0.9.331: 单音节 NBest45 只重排前20条，修复 zhong→狆、zhang→幛等生僻字首选
+  * CLI/addon 同步；zhong→中、zhang→长、wang→王、ta→他、zai→在、shang→上
+  * 多音节/长句/u1s1 不变；新增 addon 单音节真实上屏回归
+
+ -- pinyin-ime team <laotongtian@gitcode.com>  Mon, 07 Dec 2026 09:59:00 +0800
+
 pinyin-ime (0.9.330-1) unstable; urgency=medium
 
   * v0.9.330: 纠错前移到统一候选预览，空格/数字/点击共享纠错结果

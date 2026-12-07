@@ -2417,6 +2417,17 @@ int main() {
         check("v183 带空格输入交原逻辑", disambiguate_if_needed("xian zai") == disambiguate_pinyin("xian zai"));
         check("v183 空串安全", disambiguate_if_needed("").empty());
     }
+    // v0.9.331 单音节判定：只对单个合法音节限制重排池，多音节/混输不受影响。
+    {
+        check("v331 单音节 zhong", is_single_syllable_pinyin("zhong"));
+        check("v331 单音节 zhang", is_single_syllable_pinyin("zhang"));
+        check("v331 单音节 xian", is_single_syllable_pinyin("xian"));
+        check("v331 nihao 非单音节", !is_single_syllable_pinyin("nihao"));
+        check("v331 zhongguo 非单音节", !is_single_syllable_pinyin("zhongguo"));
+        check("v331 u1s1 非单音节", !is_single_syllable_pinyin("u1s1"));
+        check("v331 空串非单音节", !is_single_syllable_pinyin(""));
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

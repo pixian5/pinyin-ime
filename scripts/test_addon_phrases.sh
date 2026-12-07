@@ -12,6 +12,11 @@ cd "$ROOT"
 # 只放已经验证过、能稳定复现的短语；新增用例先在本地跑通再加入。
 CASES=(
     "nihao|你好"
+    # v0.9.331：单音节 NBest=45 的重排池回归；旧版本会被追加的生僻单字顶掉。
+    "zhong|中"
+    "zhang|长"
+    "wang|王"
+    "ta|他"
     "shijian|时间"
     "zhongguo|中国"
     "beifang|北方"

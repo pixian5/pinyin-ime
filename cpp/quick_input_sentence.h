@@ -92,6 +92,18 @@ inline bool is_pinyin_syllable(const std::string &s) {
     return pinyin_syllable_set().count(s) > 0;
 }
 
+// v0.9.331：单个合法音节（如 zhong/shi/zhang），而不是多个音节拼成的短词。
+// libime 的 NBest 大于 20 时，candidates() 会在前 20 条常规候选后追加一批
+// 生僻单字；这些条目的 base score 与常规候选不在同一量纲，重排后会把
+// “狆”顶到“中”前面。单音节重排池限制为 20，避开这批追加项。
+inline bool is_single_syllable_pinyin(const std::string &s) {
+    if (s.empty() || s.size() > 6) return false;
+    for (char c : s) {
+        if (c < 'a' || c > 'z') return false;
+    }
+    return is_pinyin_syllable(s);
+}
+
 #include <climits>
 
 // 智能切分：动态规划，最大化合法音节数

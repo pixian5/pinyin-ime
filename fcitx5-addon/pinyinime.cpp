@@ -1309,11 +1309,18 @@ void PinyinIMEState::updateUI() {
     if (engine_->charLM() && !cands.empty() && !uiContext().empty() &&
         !allSingleChar) {
         const auto &full = uiContext().candidates();
-        const size_t pool = std::min(full.size(), engine_->rerankPool());
         // 只重排覆盖整段拼音的候选：libime 的 candidates() 里还混有「你」这类
         // 只覆盖首音节的候选，把它们排到首位会导致空格只选中一个字（v0.9.197 实测）。
         std::string compactPreedit =
             pinyin_ime::compactPinyin(uiContext().preedit());
+        size_t poolLimit = engine_->rerankPool();
+        // v0.9.331：单音节 NBest>20 时 libime 会在前 20 条常规候选后追加
+        // 生僻单字（zhong 的狆/伀/偅…）。这批条目的 base score 与常规候选
+        // 不在同一量纲，纳入重排会把生僻字顶到首位；单音节只重排前 20 条。
+        if (pinyin_ime::is_single_syllable_pinyin(compactPreedit)) {
+            poolLimit = std::min<size_t>(poolLimit, 20);
+        }
+        const size_t pool = std::min(full.size(), poolLimit);
         struct Item {
             size_t raw;
             float base;
