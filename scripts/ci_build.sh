@@ -32,8 +32,18 @@ run_ci_command() {
     set -e
     printf '%s\n' "$out"
     if [ "$rc" -ne 0 ]; then
-        echo "::error::$name 失败 rc=$rc"
+        local tailmsg
+        tailmsg="$(printf '%s\n' "$out" | tail -8 | tr '\n' ' ' | cut -c1-900)"
+        echo "::error::$name 失败 rc=$rc | $tailmsg"
         printf '%s\n' "$out" | tail -30
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+                echo "### CI 步骤失败：$name"
+                echo '```text'
+                printf '%s\n' "$out" | tail -40
+                echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+        fi
         exit "$rc"
     fi
 }
