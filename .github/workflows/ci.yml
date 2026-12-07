@@ -91,8 +91,10 @@ jobs:
         run: |
           file="perf-trend-ci-${GITHUB_RUN_ID}.tsv"
           rows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' bench/perf-trend-ci.tsv)"
-          if [ "$rows" -gt 0 ]; then
-            { head -n 1 bench/perf-trend-ci.tsv; tail -n 1 bench/perf-trend-ci.tsv; } > "$file"
+          last="$(tail -n 1 bench/perf-trend-ci.tsv)"
+          last_source="$(printf '%s\n' "$last" | awk -F'\t' '{print $NF}')"
+          if [ "$rows" -gt 0 ] && [ "$last_source" = "ci-run ${GITHUB_RUN_ID}" ]; then
+            { head -n 1 bench/perf-trend-ci.tsv; printf '%s\n' "$last"; } > "$file"
             echo "PERF TREND ARTIFACT | $file"
             echo "PERF TREND ROW | $(tail -n 1 bench/perf-trend-ci.tsv)"
             if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
@@ -104,7 +106,7 @@ jobs:
               } >> "$GITHUB_STEP_SUMMARY"
             fi
           else
-            echo "PERF TREND ARTIFACT | skip | no CI trend row"
+            echo "PERF TREND ARTIFACT | skip | no CI trend row for run ${GITHUB_RUN_ID}"
           fi
 
       - name: Upload CI trend snapshot
