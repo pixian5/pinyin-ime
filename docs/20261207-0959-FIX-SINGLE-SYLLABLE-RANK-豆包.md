@@ -68,3 +68,9 @@ inline bool is_single_syllable_pinyin(const std::string &s);
 - `bash scripts/preflight.sh --json`：5/5 通过，`PREFLIGHT OK`，42 例快照 0 差异。
 - `bash scripts/build_packages.sh all`：deb/rpm/runtime 版本均为 `0.9.331`，SHA256 清单生成成功。
 
+## CI
+
+- GitHub Actions run：[47735911114](https://github.com/pixian5/pinyin-ime/actions/runs/47735911114)，提交 `cc8312b`。
+- 所有 job 完成，无 failure：`package`、`build-eval`、`proot-ptrace-smoke`、`install-matrix`、`addon-acceptance`、`usability-bench` 成功；`fault-injection-optional`、`addon-full-eval` 按预期跳过。
+- `addon-acceptance` 执行 `scripts/test_addon_phrases.sh`（17 例）成功；脚本对 FAIL/SKIP 均退出非零，因此该 job 成功即 17/17。
+
