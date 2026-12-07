@@ -7,6 +7,7 @@
 - `#3 nimingtianzaoshangjidianchumen` 的 top1 从 `你明天早上积淀出门` 改为 `你明天早上几点出门`。
 - CLI 快照新增该例（52→53）；addon 多短语验收新增该例（20→21）。
 - 未改 NBest、rerankPool、CharLM 权重、词频、语言模型和门禁阈值。
+- CI `47770294417` attempt 2 全绿；首轮 decode gate early-fail p95 `3.942/3.6`，复跑 fast-pass `2.412/4.0`。
 
 ## v0.9.333（2026-12-07）
 

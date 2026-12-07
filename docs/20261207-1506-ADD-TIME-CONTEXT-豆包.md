@@ -57,7 +57,8 @@ jintian mingtian zuotian houtian xianzai
 - addon 真实按键：`nimingtianzaoshangjidianchumen + space → 你明天早上几点出门`，6/6 冒烟通过。
 - addon 多短语验收：**21/21**，新增 #3；原 #10 通过。
 - 10 条长句：**top1 9/10、top3 9/10**；仅 #6 `回忆/会议` 仍错。
-- `PEAK30`、`quick_input_test`、`preflight`：见本轮最终验证记录。
+- `PEAK30` **30/30**、`quick_input_test` **734/734**、`preflight` **5/5**。
+- GitHub CI run `47770294417`：首轮 attempt 1 的 `build-eval` 被 decode gate early-fail，p95 `3.942ms` / 阈值 `3.6ms`；未改门禁，重跑 attempt 2 为 fast-pass p95 `2.412ms` / 阈值 `4.0ms`。`package`、`install-matrix`、`usability-bench`、`addon-acceptance` 全绿。
 - 未改 NBest、rerankPool、CharLM 权重、词频、语言模型、门禁阈值。
 
 ## 边界
