@@ -77,7 +77,9 @@ dist/*.tar.gz
 dist/zh_CN.lm
 dist/sc.dict
 dist/custom_full.lm
+dist/SHA256SUMS
 dist/SHA256SUMS_v*
+dist/pinyinime.conf
 .secrets.env
 
 # S3 v0.9.83 large binaries (use rclone to download)
