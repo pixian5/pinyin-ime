@@ -59,14 +59,20 @@ inline bool is_single_syllable_pinyin(const std::string &s);
 - CLI `NBest=45`：`zhong→中`、`zhang→长`、`wang→王`、`li→里`、`ta→他`、`zai→在`、`shang→上`；`nihao→你好`、`zhongguo→中国`、`u1s1→有一说一` 不变。
 - addon 真实按键（默认 `NBest=45`）：新增 `zhong→中`、`zhang→长`、`wang→王`、`ta→他` 四例，连同原有用例 **17/17 通过**。
 - `quick_input_test` **734/734**（新增 7 条单音节判定）。
-- 42 例 CLI 快照差异 **0**；`warnings_check.sh --all` 无警告。
+- 修复当时 42 例 CLI 快照差异 **0**；`warnings_check.sh --all` 无警告。
 
 补充完整门禁：
 
 - `bash scripts/ci_build.sh pre-benchmark`：CLI/addon 构建、quick_input_test **734/734**、self-test **13/13**、warnings 通过、CLI 快捷词 **9/9**、fuzz 500 次通过。
-- `bash scripts/ci_build.sh benchmark-only`：42 例快照 **0 差异**；holdout 1200 句 top1 **32.42%** / top3 **86.4%**，基线门禁通过；Shadow worker TSan 并发门禁通过。
-- `bash scripts/preflight.sh --json`：5/5 通过，`PREFLIGHT OK`，42 例快照 0 差异。
+- `bash scripts/ci_build.sh benchmark-only`：扩容前 42 例快照 **0 差异**；holdout 1200 句 top1 **32.42%** / top3 **86.4%**，基线门禁通过；Shadow worker TSan 并发门禁通过。
+- `bash scripts/preflight.sh --json`：5/5 通过，`PREFLIGHT OK`，扩容前 42 例快照 0 差异。
 - `bash scripts/build_packages.sh all`：deb/rpm/runtime 版本均为 `0.9.331`，SHA256 清单生成成功。
+
+## 回归基准
+
+- CLI 快照从 **42** 扩到 **50**：新增 `u1s1`、`zhong`、`zhang`、`wang`、`ta`、`zai`、`shang`、`li`，锁定 top1；`u1s1` 同时作为“单音节限制不影响缩写预设”的负向控制。
+- chroot CLI `0.9.331`：**50/50，差异 0**；`preflight.sh --json`：**5/5 通过**，`bench_snapshot` 1s、50 例 0 差异。
+- 详见 **[单音节 CLI 基准](20261207-1056-ADD-SINGLE-SYLLABLE-BASELINE-豆包.md)**。
 
 ## CI
 

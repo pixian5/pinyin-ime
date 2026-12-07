@@ -7,6 +7,7 @@
 - 真实效果：`zhong→中`、`zhang→长`、`wang→王`、`ta→他`、`zai→在`、`shang→上`；`nihao→你好`、`zhongguo→中国`、`u1s1` 与长句无回归。
 - addon 多短语验收新增单音节用例；CLI 单音节在 `NBest=45` 下 top1 已恢复。
 - 未改 NBest 默认值（45）、未改词库/语言模型/门禁阈值。
+- 单音节 top1 纳入 CLI 快照基准：`cli_cases.txt` 42→50 例，新增 `u1s1`、`zhong`、`zhang`、`wang`、`ta`、`zai`、`shang`、`li`；chroot CLI **50/50**、preflight **5/5**。
 
 ## v0.9.330（2026-12-07）
 
