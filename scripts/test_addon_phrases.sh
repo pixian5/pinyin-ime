@@ -21,6 +21,8 @@ CASES=(
     "zhongguo|中国"
     "beifang|北方"
     "xianzai|现在"
+    # v0.9.332：随包 data/lexicon.txt 的补充词必须能被 addon 读到并参与首选。
+    "bingmeishi|冰美式"
     "zhongguorenmin|中国人民"
     "jintiantianqihenhao|今天天气很好"
     "qinghuadaxue|清华大学"

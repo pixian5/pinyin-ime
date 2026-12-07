@@ -20,6 +20,7 @@
 #   /usr/share/fcitx5/addon/pinyinime.conf   addon 描述（版本与 VERSION 同步）
 #   /usr/share/fcitx5/conf/pinyinime.conf    用户配置模板
 #   /usr/share/pinyin-ime/char_trigram.bin  字符 trigram 重排模型（3.4MB）
+#   /usr/share/pinyin-ime/lexicon.txt        小型补充词典（addon 启动时逐条合并）
 #   /usr/share/doc/pinyin-ime/README.md      说明文档
 #
 # 说明:
@@ -72,6 +73,7 @@ INPUTMETHOD="fcitx5-addon/pinyinime.inputmethod"
 CLI="${CLI:-cpp/build/pinyin_ime_cli}"
 README_FILE="README.md"
 CHAR_LM="${CHAR_LM:-data/char_trigram.bin}"
+LEXICON="${LEXICON:-data/lexicon.txt}"
 CLASSICUI_CONF="packaging/classicui.conf"
 FONT_FILE="packaging/fonts/wqy-microhei.ttc"
 FONT_LICENSE="packaging/fonts/LICENSE-wqy-microhei.txt"
@@ -94,7 +96,7 @@ if [ -z "$LM" ]; then
     done
 fi
 
-for f in "$ADDON_SO" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CLI" "$README_FILE" "$CHAR_LM" "$CLASSICUI_CONF" "$FONT_FILE" "$FONT_LICENSE" "$FONT_COPYRIGHT" "$PACKAGE_COPYRIGHT" "$PROJECT_LICENSE"; do
+for f in "$ADDON_SO" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CLI" "$README_FILE" "$CHAR_LM" "$LEXICON" "$CLASSICUI_CONF" "$FONT_FILE" "$FONT_LICENSE" "$FONT_COPYRIGHT" "$PACKAGE_COPYRIGHT" "$PROJECT_LICENSE"; do
     [ -f "$f" ] || { echo "!! 缺文件: $f（先编译 addon/CLI；数据文件用 DATA_DIR 或 LM/DICT 指定）"; exit 1; }
 done
 # v0.9.190：数据文件仅在「自带数据」的模式（runtime，或 BUNDLE_DATA=1）下必需。
@@ -148,6 +150,7 @@ stage_rootfs() {
         install -D -m644 "$DICT"   "$root/usr/share/libime/sc.dict"
     fi
     install -D -m644 "$CHAR_LM" "$root/usr/share/pinyin-ime/char_trigram.bin"
+    install -D -m644 "$LEXICON" "$root/usr/share/pinyin-ime/lexicon.txt"
     install -D -m644 "$README_FILE" "$root/usr/share/doc/pinyin-ime/README.md"
     install -D -m644 "$FONT_LICENSE" "$root/usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt"
     install -D -m644 "$FONT_COPYRIGHT" "$root/usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt"
@@ -312,6 +315,7 @@ addon_dir=$FCITX5_LIBDIR
 font=usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
 data=usr/share/libime/{zh_CN.lm,sc.dict} (self-contained)
 char_lm=usr/share/pinyin-ime/char_trigram.bin
+lexicon=usr/share/pinyin-ime/lexicon.txt
 uninstall=uninstall.sh
 EOF
 

@@ -1,3 +1,12 @@
+pinyin-ime (0.9.332-1) unstable; urgency=medium
+
+  * v0.9.332: 随包补充词典 data/lexicon.txt 安装到 /usr/share/pinyin-ime/lexicon.txt
+  * addon 用户词库之后逐条 addWord 合并，主/长句 shadow 都加载，不覆盖 user.dict
+  * 冰美式 bing'mei'shi 代价 0→1，bingmeishi 首选由第4升到第1
+  * 新增 addon bingmeishi 真实上屏回归
+
+ -- pinyin-ime team <laotongtian@gitcode.com>  Mon, 07 Dec 2026 12:00:00 +0800
+
 pinyin-ime (0.9.331-1) unstable; urgency=medium
 
   * v0.9.331: 单音节 NBest45 只重排前20条，修复 zhong→狆、zhang→幛等生僻字首选

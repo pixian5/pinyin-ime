@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.332（2026-12-07）
+
+- 新增随包补充词典：`data/lexicon.txt` 安装到 `/usr/share/pinyin-ime/lexicon.txt`；addon 在用户词库加载后逐条 `addWord` 到 `UserDict`，不调用 `load(UserDict)`，避免覆盖用户自学习词库。
+- 主引擎与长句 shadow 解码器都加载补充词典，避免同一输入在主/影两条路径上词库不一致。
+- `冰美式 bing'mei'shi` 的词条代价从 `0` 调到 `1`：`bingmeishi` 首选由「并没是」变为「冰美式」；代价 `0` 时仅第 4，无法稳定参与首选。
+- `scripts/test_addon_phrases.sh` 新增 `bingmeishi|冰美式`；打包脚本与 RPM `%files` 同步安装、卸载清单包含 `lexicon.txt`。
+- 未改 NBest/rerankPool/CharLM/门禁阈值。
+
 ## v0.9.331（2026-12-07）
 
 - 修单音节排序：`NBest=45` 时 libime 会在前 20 条常规候选后追加一批生僻单字，这批条目的 base score 与常规候选不在同一量纲，重排后把“狆”顶到“中”前面。

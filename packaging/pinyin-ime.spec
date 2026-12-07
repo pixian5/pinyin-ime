@@ -71,9 +71,12 @@ cp -a usr %{buildroot}/usr
 /usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
 %dir /usr/share/pinyin-ime
 /usr/share/pinyin-ime/char_trigram.bin
+/usr/share/pinyin-ime/lexicon.txt
 
 %changelog
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.332：随包补充词典 lexicon.txt，addon 逐条合并进 UserDict
+- 冰美式 bing'mei'shi 代价 0→1，bingmeishi 首选由第4升到第1
 - v0.9.331：单音节 NBest45 只重排前20条，修复 zhong→狆 等生僻字首选
 - v0.9.330：纠错前移到统一候选预览，空格/数字/点击共享纠错结果
 - v0.9.329：纠错线程内前缀缓存，21 字母增量扩展 0.593ms

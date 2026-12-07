@@ -26,6 +26,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -62,6 +63,86 @@ bool fileExists(const std::string &path) {
     }
     std::error_code ec;
     return std::filesystem::is_regular_file(path, ec);
+}
+
+// v0.9.332：随包安装的小型补充词典（data/lexicon.txt）。
+// 不直接用 PinyinDictionary::load(UserDict, ...) —— 那会把用户自学习词库
+// 整份覆盖掉；这里逐条 addWord 到 UserDict，与已有用户词合并。
+std::string findBundledLexicon(const std::string &dataDir) {
+    std::vector<std::string> candidates;
+    if (!dataDir.empty()) {
+        // 默认 DataDir=/usr/share/libime，补充词典在 /usr/share/pinyin-ime；
+        // 保留相对路径写法，允许自定义 DataDir 把 pinyin-ime 数据放在旁边。
+        candidates.push_back(dataDir + "/../pinyin-ime/lexicon.txt");
+        candidates.push_back(dataDir + "/pinyin-ime/lexicon.txt");
+    }
+    candidates.push_back("/usr/share/pinyin-ime/lexicon.txt");
+    candidates.push_back("/usr/local/share/pinyin-ime/lexicon.txt");
+    for (const auto &path : candidates) {
+        if (fileExists(path)) {
+            return path;
+        }
+    }
+    return {};
+}
+
+size_t loadBundledLexicon(libime::PinyinIME *ime, const std::string &path) {
+    if (ime == nullptr || path.empty()) {
+        return 0;
+    }
+    std::ifstream in(path);
+    if (!in) {
+        return 0;
+    }
+    size_t loaded = 0;
+    size_t skipped = 0;
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        const auto first = line.find_first_not_of(" \t");
+        if (first == std::string::npos || line[first] == '#') {
+            continue;
+        }
+        std::istringstream iss(line);
+        std::string word;
+        std::string pinyin;
+        float cost = 1.0f;
+        if (!(iss >> word >> pinyin)) {
+            ++skipped;
+            continue;
+        }
+        if (!(iss >> cost)) {
+            // 缺省代价取 1.0：libime 文本词典里 0 与系统词的相对强弱
+            // 取决于具体词频，补充词给 1.0 才能稳定参与排序（实测
+            // bingmeishi 由第 4 升到第 1）。
+            cost = 1.0f;
+        }
+        try {
+            ime->dict()->addWord(libime::PinyinDictionary::UserDict, pinyin,
+                                 word, cost);
+            ++loaded;
+        } catch (const std::exception &e) {
+            ++skipped;
+            FCITX_WARN() << "pinyinime: bundled lexicon skip invalid word="
+                         << word << " pinyin=" << pinyin
+                         << " error=" << e.what();
+        } catch (...) {
+            ++skipped;
+            FCITX_WARN() << "pinyinime: bundled lexicon skip invalid word="
+                         << word << " pinyin=" << pinyin << " error=unknown";
+        }
+    }
+    if (loaded > 0) {
+        FCITX_INFO() << "pinyinime: bundled lexicon loaded words=" << loaded
+                     << " path=" << path;
+    }
+    if (skipped > 0) {
+        FCITX_WARN() << "pinyinime: bundled lexicon skipped lines=" << skipped
+                     << " path=" << path;
+    }
+    return loaded;
 }
 
 // v0.9.204：评测专用候选转储。只有设置 PINYINIME_EVAL_CAND 时才写文件，
@@ -2177,6 +2258,8 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     } catch (...) {
         FCITX_WARN() << "pinyinime: user data load failed, continue: unknown";
     }
+    // v0.9.332：用户词库之后合并随包补充词，避免 load(UserDict) 覆盖用户词。
+    loadBundledLexicon(ime_.get(), findBundledLexicon(dataDir));
     const std::string extraTextPath = expandHome(config().extraDictText.value());
     if (!extraTextPath.empty()) startExtraTextLoad(extraTextPath);
     charLM_ = pinyin_ime::CharLM::findDefault();
@@ -2260,6 +2343,9 @@ bool PinyinIMEEngine::ensureShadowIME() {
     shadowIme_->dict()->load(libime::PinyinDictionary::SystemDict,
                              dictPath_.c_str(),
                              libime::PinyinDictFormat::Binary);
+    // 长句 shadow 也必须带补充词，否则同一输入在主/影两条路径上词库不一致。
+    loadBundledLexicon(shadowIme_.get(),
+                       findBundledLexicon(config().dataDir.value()));
     // 长句专用：与 CLI 的 60 候选池对齐。
     shadowIme_->setNBest(60);
     shadowIme_->setPreeditMode(libime::PinyinPreeditMode::Pinyin);
