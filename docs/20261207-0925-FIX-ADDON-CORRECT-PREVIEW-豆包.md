@@ -92,6 +92,7 @@
 - `bash scripts/ci_build.sh benchmark-only`：42 例快照 **0 差异**；holdout 1200 句 top1 **32.42%** / top3 **86.4%**，基线门禁通过；Shadow worker TSan 并发门禁通过。
 - `bash scripts/preflight.sh --json`：5/5 通过，`PREFLIGHT OK`，42 例快照 0 差异。
 - `bash scripts/build_packages.sh all`：生成 `dist/pinyin-ime_0.9.330_amd64.deb`、`dist/pinyin-ime-0.9.330-1.x86_64.rpm`、`dist/pinyin-ime-runtime-0.9.330-x86_64.tar.gz`。
+- GitHub Actions run [47731000323](https://github.com/pixian5/pinyin-ime/actions/runs/47731000323)：整体成功，9 个 job success、2 个 skip（fault-injection-optional、addon-full-eval 周任务）、0 failure；`addon-acceptance` 已在 CI 真实按键跑通新增纠错用例。
 
 ## 已知未修
 
