@@ -6,6 +6,7 @@
 - CLI、addon 主路径和 addon shadow 路径统一应用；shadow 的 Top1 保护分数也纳入该惩罚，避免长句 shadow 结果绕过重排。
 - `zhezhuozaijialianggecaiheyiwanmifan` 的 top1 从 `这桌再加两个才喝一碗米饭` 改为 `这桌再加两个菜和一碗米饭`；未补 `菜和` 词条、未改词频。
 - CLI 快照新增该例（51→52）；addon 多短语验收新增该例（19→20）。
+- 首轮 CI `47762379384` 的 decode gate p95 `3.610ms` 对阈值 `3.6ms` 失败；把单字/相邻单字对统计合并为一次节点扫描后，run `47763943636` 的 `build-eval` 通过，全部相关 job 成功；未放宽门禁。
 - 未改 NBest、rerankPool、CharLM、语言模型、门禁阈值。
 
 ## v0.9.332（2026-12-07）

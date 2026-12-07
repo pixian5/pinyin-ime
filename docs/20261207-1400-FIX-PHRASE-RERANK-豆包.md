@@ -68,7 +68,8 @@ score -= kLongSinglePairPenalty * singlePairs;
 - PEAK30：**30/30**。
 - `quick_input_test`：**734/734**。
 - `preflight`：**5/5**（本地，详见验证日志）。
-- 未改 `NBest`、`rerankPool`、CharLM、语言模型、门禁阈值；4.0ms 性能门禁未放宽。
+- CI run [47763943636](https://github.com/pixian5/pinyin-ime/actions/runs/47763943636)（`0b28cda`）全部相关 job 成功：`build-eval`、`addon-acceptance`、`install-matrix`、`usability-bench`、`package`；本次手动 dispatch 还跑了 1200 句 `addon-full-eval`，也成功。
+- 性能门禁未放宽。首轮 run `47762379384` 的 decode gate p95 `3.610ms`、阈值 `3.6ms`，2/3 样本超限 early-fail；把单字奖励、相邻单字对统计合并在同一次 `sentence()` 扫描，并把长句判定提到候选循环外后，run `47763943636` 的 `build-eval` 通过。没有改 `NBest`、`rerankPool`、CharLM、语言模型或门禁配置。
 
 ## 边界
 
