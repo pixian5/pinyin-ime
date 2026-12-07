@@ -308,6 +308,8 @@ echo "=== 文档 ==="
 check "README 存在" test -s README.md
 check "CHANGELOG 存在" test -s CHANGELOG.md
 check "文档索引存在" test -s 文档索引.md
+check "文档索引完整性" python3 scripts/check_docs_index.py
+check "文档索引校验负例" python3 scripts/test_docs_index.py
 
 echo "=== git 空白检查 ==="
 # chroot/发布源码包可能没有 .git（rsync --exclude .git），此时 git diff 直接 fatal；

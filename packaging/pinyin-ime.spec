@@ -74,6 +74,8 @@ cp -a usr %{buildroot}/usr
 /usr/share/pinyin-ime/lexicon.txt
 
 %changelog
+* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.345：新增文档索引完整性校验脚本，检查 docs 覆盖率/断链/重复并接入 ci_static
 * Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.344：CI Decode gate 同 job 重复 4 次补同宿样本，artifact 导出全部新增 history 行
 - v0.9.343：CI 趋势加分组开关 PINYIN_IME_TREND_GROUP=0 时只记 thr=4.0

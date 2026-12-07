@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.345（2026-12-08）
+
+- 新增 `scripts/check_docs_index.py`：校验 `文档索引.md` 覆盖 `docs/**/*.md` 全部文档、索引链接真实存在、同一链接不重复，并检查 README 是否引用索引；成功输出 `DOCS_INDEX OK | docs N | links N`。
+- 新增 `scripts/test_docs_index.py`：用临时目录覆盖正常、漏索引、断链、重复链接、README 缺入口 5 个用例，**5/5**；`ci_static.sh` 文档段接入完整性与负例检查。
+- 补齐 `docs/20261206-0926-TSAN-SEGV定性-豆包.md`、`docs/20261206-1538-CANDIDATE-GAP-豆包.md` 两篇漏索引；当前 docs **452** 篇 / 索引 **452** 条，0 缺失/0 重复。
+- 只改工具/文档，不改产品代码、词频、alpha、NBest、阈值或 **4.0ms cap**。
+
 ## v0.9.344（2026-12-08）
 
 - CI `build-eval` 的 Decode gate 改为同一 job 内重复门禁：新增 `scripts/gate-repeat.sh`，默认 **4 次**（前 3 次落同宿 history，第 4 次用 3 条历史验证 `host-match same`）。
