@@ -48,9 +48,9 @@ score -= kLongSinglePairPenalty * singlePairs;
 
 应用位置：
 
-- CLI `collect_candidates()`：所有长句批量/行模式路径。
+- CLI `collect_candidates()`：所有长句批量/行模式路径。单字奖励和相邻单字对计数合并在同一次节点扫描里，长句判定提到候选循环外，避免为惩罚多遍历一次 `sentence()`。
 - addon 主路径 `updateUI()`：30 字母以下仍在主 context 的候选。
-- addon shadow `shadowRerank()`：30 字母以上长句走 shadow，必须同样计入；shadow 的 `legacyScore`（Top1 保护分）也加入惩罚，否则原 top1 会被保护逻辑锁住。
+- addon shadow `shadowRerank()`：30 字母以上长句走 shadow，必须同样计入；shadow 的 `legacyScore`（Top1 保护分）也加入惩罚，否则原 top1 会被保护逻辑锁住。单字、二字词、相邻单字对也在同一次扫描里统计。
 
 ## 验证
 

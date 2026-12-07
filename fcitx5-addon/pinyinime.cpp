@@ -312,26 +312,24 @@ std::vector<std::string> shadowRerank(
             shadow->candidateFullPinyin(full[i]));
         if (cpy.size() != raw.size()) continue;
         const auto &nodes = full[i].sentence();
+        // v0.9.333：与主路径同一套长句碎片化惩罚，避免 shadow 结果绕过。
+        // 单字、二字词、相邻单字对在同一次节点扫描里统计。
+        const bool phraseLike = raw.size() >= 24 && nodes.size() >= 6;
         size_t singleChars = 0;
         size_t twoCharWords = 0;
+        size_t singlePairs = 0;
+        bool prevSingle = false;
         for (const auto *node : nodes) {
-            if (!node) continue;
-            if (node->word().size() == 3) ++singleChars;
+            const size_t len = node ? node->word().size() : 0;
+            const bool isSingle = len == 3;
+            if (isSingle) {
+                ++singleChars;
+                if (phraseLike && prevSingle) ++singlePairs;
+            }
             // v0.9.217：二字词数量作为词长先验。中文里稳定的词多落在
             // 两字，过长的合并词和过碎的单字串都会被这个信号相对压低。
-            if (node->word().size() == 6) ++twoCharWords;
-        }
-        // v0.9.333：与主路径同一套长句碎片化惩罚，避免 shadow 结果绕过。
-        size_t singlePairs = 0;
-        const bool phraseLike = raw.size() >= 24 && nodes.size() >= 6;
-        if (phraseLike) {
-            for (size_t k = 1; k < nodes.size(); ++k) {
-                const auto *a = nodes[k - 1];
-                const auto *b = nodes[k];
-                if (a && b && a->word().size() == 3 &&
-                    b->word().size() == 3)
-                    ++singlePairs;
-            }
+            if (len == 6) ++twoCharWords;
+            prevSingle = isSingle;
         }
         float base = full[i].score();
         float lmScore = scoreCache ? scoreCache->score(lm, text)
