@@ -10,6 +10,7 @@
 - 补充词回归自动发现 libime 数据路径：`/usr/share/libime`、`/usr/lib/*/libime`、`/usr/lib64/libime`；CI 的 `zh_CN.lm` 在 `/usr/lib/x86_64-linux-gnu/libime/`，不能只写 `/usr/share`。
 - 未改 NBest/rerankPool/CharLM/门禁阈值。
 - 首轮 CI run `47746718875` 全部 job 成功，无 failure；`addon-acceptance` 当时 18 例通过。新增 #8 长句回归后为 19 例；`cec4386` 的 build-eval 在 CLI 快照 `bingmeishi` top1 处失败（实际 `并没是`），改为候选存在性回归后重新触发 CI。
+- 最终 CI run `47755146077`（`a6e8ce3`）全部必需 job 成功：`build-eval`（51 例 + 3 项候选回归）、`addon-acceptance` 19/19、`package`、`install-matrix`、`usability-bench`；`fault-injection-optional`、`addon-full-eval` 按条件跳过。
 
 ## v0.9.331（2026-12-07）
 
