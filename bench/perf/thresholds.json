@@ -1,11 +1,12 @@
 {
   "schema": 1,
-  "description": "decode 门禁阈值唯一配置源。relative 先取同宿 p95 窗口中位 × factor，再受 relative_guard_ms 软护栏与 cap_ms 硬上限约束；历史不足时回退到 env 对应的 abs，且 abs 不得超过 cap。",
+  "description": "decode 门禁阈值唯一配置源。ratio 以 history 同宿主 p95 中位为 baseline，本轮 p95 中位 / baseline 超过 ratio_factor 判 fail；无同宿主样本时回退同 cpu_model+核数分组中位，再回退全局中位。4.0ms cap 为兜底硬上限。legacy relative/abs 保留兼容。",
   "local_abs_ms": 3.3,
   "ci_abs_ms": 4.0,
   "cap_ms": 4.0,
   "relative_guard_ms": 3.9,
   "relative_factor": 1.25,
+  "ratio_factor": 1.15,
   "trend_thr_ms": 4.0,
   "trend_min_runs": 10,
   "window": 10,

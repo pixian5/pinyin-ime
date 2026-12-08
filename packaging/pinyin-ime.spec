@@ -75,6 +75,7 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.353：门禁默认改 ratio：同宿主 history p95 中位 ×1.15，无同宿主回退同 CPU+核数分组、再回退全局；4.0ms cap 兜底
 - v0.9.352：门禁诊断区分 over-thr 与 4.0ms cap，趋势列保留 over_cap
 * Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.351：gate fail 样本不写 history，重复门禁失败回滚

@@ -186,9 +186,9 @@ function retestCommand() {
 }
 
 function absPass(v) {
+  // ratio 判定只看 p95；p50 仍输出，但不再单独把整次采样判红。
   return v.batchP50 <= ABS_BATCH_P50_MS &&
     v.batchP95 <= ABS_BATCH_P95_MS &&
-    v.fastP50 <= absIncMs &&
     v.fastP95 <= absIncMs;
 }
 
@@ -256,16 +256,16 @@ let historyOk = true;
 if (historyEnabled && ok) {
   historyOk = appendHistory(values, marginPct);
 } else if (historyEnabled) {
-  console.error(`GATE HISTORY | skipped fail | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(1)} | reason gate fail`);
+  console.error(`GATE HISTORY | skipped fail | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(3)} | reason gate fail`);
 }
 const historyLabel = !historyEnabled ? '-' : ok ? (historyOk ? 'y' : 'n') : 'skip-fail';
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
 console.log(`GATE HOST | cpu ${host.cpu || '-'} | cores ${host.cores} | host ${host.host || '-'}`);
-console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'} | thr ${absIncMs.toFixed(1)}ms`);
-console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${absIncMs.toFixed(1)}ms`);
-console.log(`GATE MARGIN | thr ${absIncMs.toFixed(1)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyLabel}`);
+console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | thr ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'} | thr ${absIncMs.toFixed(3)}ms`);
+console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${absIncMs.toFixed(3)}ms`);
+console.log(`GATE MARGIN | thr ${absIncMs.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyLabel}`);
 if (marginState === 'warn' || marginState === 'near') {
   console.log(`GATE MARGIN ${marginState.toUpperCase()}: 建议重测基线；RETEST: ${retestCommand()}`);
 }

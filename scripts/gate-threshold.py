@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# v0.9.350：阈值 key 加入 host_name，按 CPU|核数|host_name 选样；宿主样本不足
-# 直接回退 env abs，禁止跨宿主借样本。默认 relative：同宿主最近窗口 p95 中位 ×
-# 系数，先受 relative_guard_ms 软护栏约束，再受 cap_ms 硬上限约束。
+# v0.9.353：默认 ratio：当前宿主 p95 中位 / history 同宿主 p95 中位 > ratio_factor
+# 判 fail；无同宿主样本时回退同 CPU+核数分组中位，再回退全局中位。4.0ms 硬 cap
+# 仍然优先。legacy relative/abs 仅保留给显式调用和旧测试。
 import argparse
 import os
 import math
@@ -24,6 +24,7 @@ DEFAULT_WINDOW = int(_CFG["window"])
 DEFAULT_FACTOR = float(_CFG["relative_factor"])
 DEFAULT_CAP_MS = float(_CFG["cap_ms"])
 DEFAULT_GUARD_MS = float(_CFG["relative_guard_ms"])
+DEFAULT_RATIO_FACTOR = float(_CFG["ratio_factor"])
 
 
 def cpu_model() -> str:
@@ -139,6 +140,55 @@ def recent_host_key(rows, env, current_key):
     return current_key
 
 
+def ratio_baseline(rows, key, cpu, cores):
+    """ratio 基线：当前宿主 > 同 CPU/核数分组 > 全局，均只取可用样本。"""
+    usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
+
+    def median(values):
+        return statistics.median(values) if values else 0.0
+
+    host_values = [float(row[4]) for row in usable if row_key(row) == key]
+    if host_values:
+        return median(host_values), "host", len(host_values)
+
+    normalized_cpu = normalize_cpu(cpu)
+    group_values = [
+        float(row[4]) for row in usable
+        if normalize_cpu(row[10].strip()) == normalized_cpu
+        and row[11].strip() == str(cores)
+    ]
+    if group_values:
+        return median(group_values), "cpu-group", len(group_values)
+
+    global_values = [float(row[4]) for row in usable]
+    if global_values:
+        return median(global_values), "global", len(global_values)
+    return 0.0, "none", 0
+
+
+def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores):
+    """返回 ratio 阈值；无任何 history 时才回退 abs。"""
+    baseline, level, baseline_n = ratio_baseline(rows, key, cpu, cores)
+    if baseline <= 0:
+        return round(min(abs_ms, cap_ms), 1), "abs", 0, 0.0, "none", 0.0, 0.0, "none", 0, 0.0
+    thr = min(cap_ms, baseline * ratio_factor)
+    # 同一宿主样本数供报告；没有同宿主时 local_n 仍记 0。
+    host_n = sum(1 for row in rows if row[7] == env and row_key(row) == key
+                 and host_key_matches(row) and sample_usable(row))
+    latest = 0.0
+    for row in rows:
+        if row[7] == env and row_key(row) == key and host_key_matches(row) and sample_usable(row):
+            latest = float(row[4])
+    p50 = 0.0
+    if host_n:
+        p50 = statistics.median([
+            float(row[3]) for row in rows
+            if row[7] == env and row_key(row) == key and host_key_matches(row)
+            and sample_usable(row) and float(row[3]) > 0
+        ] or [0.0])
+    return round(thr, 3), "ratio", host_n, latest, ("same" if level == "host" else "none"), p50, baseline, level, baseline_n, thr
+
+
 def pick(rows, env, key, abs_ms, factor, cap_ms, guard_ms, window, min_samples):
     """只使用当前宿主键的样本。
 
@@ -196,13 +246,15 @@ def main():
     ap.add_argument("--factor", type=float, default=DEFAULT_FACTOR)
     ap.add_argument("--cap", type=float, default=DEFAULT_CAP_MS)
     ap.add_argument("--guard", type=float, default=DEFAULT_GUARD_MS,
-                    help="relative 软护栏 ms；只约束 relative，不约束 abs")
+                    help="relative 软护栏 ms；只约束 relative，不约束 ratio/abs")
+    ap.add_argument("--ratio-factor", type=float, default=DEFAULT_RATIO_FACTOR,
+                    help="ratio 上限；当前 p95 中位 / baseline 超过它判 fail")
     ap.add_argument("--window", type=int, default=DEFAULT_WINDOW)
     ap.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES)
     ap.add_argument("--cpu", default="")
     ap.add_argument("--cores", type=int, default=0)
     ap.add_argument("--host", default="", help=argparse.SUPPRESS)
-    ap.add_argument("--mode", choices=("relative", "abs"), default="relative")
+    ap.add_argument("--mode", choices=("ratio", "relative", "abs"), default="ratio")
     args = ap.parse_args()
     if args.factor <= 1.0:
         print("GATE THRESHOLD FAIL: factor 必须 >1", file=sys.stderr)
@@ -212,6 +264,9 @@ def main():
         raise SystemExit(2)
     if args.guard <= 0 or args.guard > args.cap:
         print("GATE THRESHOLD FAIL: guard 必须在 (0, cap] 内", file=sys.stderr)
+        raise SystemExit(2)
+    if args.ratio_factor <= 1.0:
+        print("GATE THRESHOLD FAIL: ratio-factor 必须 >1", file=sys.stderr)
         raise SystemExit(2)
     if args.abs <= 0 or args.abs > args.cap:
         print("GATE THRESHOLD FAIL: abs 必须在 (0, cap] 内", file=sys.stderr)
@@ -232,6 +287,15 @@ def main():
         local_thr, local_mode, local_n, local_p95, local_match = round(min(args.abs, args.cap), 1), "abs", 0, 0.0, "none"
         ci_thr, ci_mode, ci_n, ci_p95, ci_match = round(min(args.abs_ci, args.cap), 1), "abs", 0, 0.0, "none"
         local_p50 = ci_p50 = 0.0
+        local_baseline, local_level, local_baseline_n = 0.0, "none", 0
+        ci_baseline, ci_level, ci_baseline_n = 0.0, "none", 0
+    elif args.mode == "ratio":
+        (local_thr, local_mode, local_n, local_p95, local_match, local_p50,
+         local_baseline, local_level, local_baseline_n, _) = ratio_pick(
+            rows, "local", local_key, args.abs, args.cap, args.ratio_factor, cpu, cores)
+        (ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50,
+         ci_baseline, ci_level, ci_baseline_n, _) = ratio_pick(
+            rows, "ci", ci_key, args.abs_ci, args.cap, args.ratio_factor, cpu, cores)
     else:
         local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
             rows, "local", local_key, args.abs, args.factor, args.cap, args.guard,
@@ -239,19 +303,25 @@ def main():
         ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50 = pick(
             rows, "ci", ci_key, args.abs_ci, args.factor, args.cap, args.guard,
             args.window, args.min_samples)
+        local_baseline, local_level, local_baseline_n = 0.0, "none", 0
+        ci_baseline, ci_level, ci_baseline_n = 0.0, "none", 0
 
     mode = local_mode if args.env == "local" else ci_mode
     thr = local_thr if args.env == "local" else ci_thr
     current_match = local_match if args.env == "local" else ci_match
+    current_baseline = local_baseline if args.env == "local" else ci_baseline
+    current_level = local_level if args.env == "local" else ci_level
+    current_baseline_n = local_baseline_n if args.env == "local" else ci_baseline_n
     host_key_ok = "y" if cpu and cores and host else "n"
     # 输出固定 tab 分隔；CPU model 含空格，shell 必须用 IFS=$'\t' 读取。
     print("\t".join([
-        f"{thr:.1f}", mode, host_key_ok,
-        f"{local_thr:.1f}", f"{ci_thr:.1f}",
+        f"{thr:.3f}", mode, host_key_ok,
+        f"{local_thr:.3f}", f"{ci_thr:.3f}",
         f"{local_p95:.3f}", f"{ci_p95:.3f}",
         str(local_n), str(ci_n),
         cpu, str(cores), host, current_match,
         f"{local_p50:.3f}", f"{ci_p50:.3f}",
+        f"{current_baseline:.3f}", current_level, str(current_baseline_n),
     ]))
 
 

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """decode 门禁阈值唯一配置源。
 
-所有 gate 脚本都从这里读取：本地/CI 的绝对回退、relative 系数、relative
-软护栏、4.0ms cap、趋势固定阈值、批量上限和余量告警线。禁止在脚本里再写第二套默认值。
+所有 gate 脚本都从这里读取：本地/CI 的绝对回退、relative 系数、ratio 上限、
+relative 软护栏、4.0ms cap、趋势固定阈值、批量上限和余量告警线。禁止在脚本里再写第二套默认值。
 
 优先级：
-1. 同宿/同 key 的 p95 窗口 × relative_factor；
-2. relative 结果再受 relative_guard_ms 软护栏（默认 3.9）约束；
-3. 历史不足时用 env 对应的 abs；
+1. ratio：同宿主 history p95 中位 × ratio_factor；无同宿主时按同 CPU+核数
+   分组中位，再回退全局中位；
+2. legacy relative：同宿/同 key 的 p95 窗口 × relative_factor，再受
+   relative_guard_ms 软护栏约束；
+3. 无任何 history 时用 env 对应的 abs；
 4. 所有结果最后用 cap_ms 硬封顶（abs 本身也必须在 cap 内）。
 
 环境变量 PINYIN_IME_THRESHOLD_CONFIG 可指向另一份 JSON，供测试/临时任务使用。
@@ -28,6 +30,7 @@ REQUIRED_KEYS = (
     "cap_ms",
     "relative_guard_ms",
     "relative_factor",
+    "ratio_factor",
     "trend_thr_ms",
     "trend_min_runs",
     "window",
@@ -43,6 +46,7 @@ SHELL_NAMES = {
     "cap_ms": "CAP_MS",
     "relative_guard_ms": "RELATIVE_GUARD_MS",
     "relative_factor": "RELATIVE_FACTOR",
+    "ratio_factor": "RATIO_FACTOR",
     "trend_thr_ms": "TREND_THR_MS",
     "trend_min_runs": "TREND_MIN_RUNS",
     "window": "WINDOW",
@@ -87,6 +91,7 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
     cap = _num(data, "cap_ms")
     guard = _num(data, "relative_guard_ms")
     factor = _num(data, "relative_factor")
+    ratio_factor = _num(data, "ratio_factor")
     trend_thr = _num(data, "trend_thr_ms")
     trend_min = _num(data, "trend_min_runs")
     window = _num(data, "window")
@@ -108,6 +113,8 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         _fail(f"ci_abs_ms 必须在 (0, {cap}] 内: {ci_abs}")
     if factor <= 1.0:
         _fail(f"relative_factor 必须 > 1: {factor}")
+    if ratio_factor <= 1.0:
+        _fail(f"ratio_factor 必须 > 1: {ratio_factor}")
     if not (0 < trend_thr <= cap):
         _fail(f"trend_thr_ms 必须在 (0, {cap}] 内: {trend_thr}")
     if trend_min < 1 or trend_min != int(trend_min):

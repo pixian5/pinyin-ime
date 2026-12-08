@@ -73,8 +73,9 @@ ABS_CI_THR="${PINYIN_IME_GATE_CI_ABS_MS:-$CI_ABS_MS}"
 REL_FACTOR="${PINYIN_IME_GATE_REL_FACTOR:-$RELATIVE_FACTOR}"
 ABS_CAP="${PINYIN_IME_GATE_ABS_CAP_MS:-$CAP_MS}"
 GUARD_MS="${PINYIN_IME_GATE_GUARD_MS:-$RELATIVE_GUARD_MS}"
-GATE_MODE_ENV="${PINYIN_IME_GATE_MODE:-relative}"
-echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | trend $TREND_THR_MS" >&2
+GATE_MODE_ENV="${PINYIN_IME_GATE_MODE:-ratio}"
+RATIO_FACTOR="${PINYIN_IME_GATE_RATIO_FACTOR:-$RATIO_FACTOR}"
+echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | ratio-factor $RATIO_FACTOR | trend $TREND_THR_MS" >&2
 
 case "$RUNS" in ''|*[!0-9]*) echo "GATE STABLE FAIL: RUNS=$RUNS 非整数" >&2; exit 2;; esac
 case "$WARMUP" in ''|*[!0-9]*) echo "GATE STABLE FAIL: WARMUP=$WARMUP 非整数" >&2; exit 2;; esac
@@ -94,11 +95,12 @@ trap 'rm -rf "$TMP"' EXIT
 THRESH_LINE="$(python3 scripts/gate-threshold.py \
   --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
   --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
-  --factor "$REL_FACTOR" --cap "$ABS_CAP" --guard "$GUARD_MS" --mode "$GATE_MODE_ENV")"
-IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 <<< "$THRESH_LINE"
-case "$GATE_MODE" in relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
+  --factor "$REL_FACTOR" --cap "$ABS_CAP" --guard "$GUARD_MS" \
+  --ratio-factor "$RATIO_FACTOR" --mode "$GATE_MODE_ENV")"
+IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 BASELINE BASELINE_LEVEL BASELINE_N <<< "$THRESH_LINE"
+case "$GATE_MODE" in ratio|relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
 export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
-echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH" >&2
+echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH | baseline $BASELINE | level $BASELINE_LEVEL | baseline-n $BASELINE_N" >&2
 
 # 采样只是子样本；历史表只落一行中位数汇总；逐次 p95 落 bench/perf-runs。
 export PINYIN_IME_GATE_HISTORY=0
@@ -156,7 +158,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" "$ROOT/bench/perf-trend-ci.tsv" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" "$ROOT/bench/perf-trend-ci.tsv" "$BASELINE" "$BASELINE_LEVEL" "$RATIO_FACTOR" "$ABS_CAP" <<'PY'
 import json
 import os
 import re
@@ -200,6 +202,10 @@ load1 = sys.argv[27]
 trend_file = Path(sys.argv[28])
 trend_script = Path(sys.argv[29])
 ci_trend_file = Path(sys.argv[30])
+baseline = float(sys.argv[31])
+baseline_level = sys.argv[32]
+ratio_factor = float(sys.argv[33])
+cap_ms_arg = float(sys.argv[34])
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -249,13 +255,11 @@ cv = (sd_p95 / mean_p95 * 100.0) if mean_p95 else 0.0
 fails = sum(1 for rc in rcs if rc != 0)
 
 hard_fail = fails > 0
-abs_fail = (
-    med_fast_p50 > thr
-    or med_fast_p95 > thr
-    or med_batch_p50 > 3.0
-    or med_batch_p95 > 5.0
-)
-gate_ok = not hard_fail and not abs_fail
+ratio = (med_fast_p95 / baseline) if baseline > 0 else 0.0
+ratio_fail = baseline > 0 and ratio > ratio_factor
+hard_cap_fail = med_fast_p95 > cap_ms_arg
+batch_fail = med_batch_p50 > 3.0 or med_batch_p95 > 5.0
+gate_ok = not hard_fail and not ratio_fail and not hard_cap_fail and not batch_fail
 margin = ((thr - med_fast_p95) / thr * 100.0) if thr else 0.0
 summary = (
     f"min={min(fast_p95):.3f};median={med_fast_p95:.3f};"
@@ -338,13 +342,14 @@ print(
     f"GATE STABLE | path {path_label} | runs {runs} | warmup {warmup} | p95-range "
     f"{min(fast_p95):.3f}-{max(fast_p95):.3f} | over-thr {over_thr}/{runs} | median {med_fast_p95:.3f} | "
     f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | mode {gate_mode} | host-match {host_match} | thr {thr_label} | cpu {cpu_label} | "
+    f"ratio {ratio:.3f} | baseline {baseline:.3f} ({baseline_level}) | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
     f"history {'y' if history_ok else ('skip-fail' if not gate_ok else 'n')}"
 )
 print(
     f"GATE TAIL | over-thr {over_thr}/{runs} | max {max(fast_p95):.3f} | "
-    f"top3 {tail_top3:.3f} | trim {tail_trim:.3f} | thr {thr:.3f}"
+    f"top3 {tail_top3:.3f} | trim {tail_trim:.3f} | thr {thr:.3f} | ratio {ratio:.3f}"
 )
 print(
     f"GATE ADAPTIVE | path {path_label} | runs {runs} | p95 {med_fast_p95:.3f} | "
@@ -367,10 +372,10 @@ local_margin_hist = ((local_thr - local_p95_hist) / local_thr * 100.0) if local_
 ci_margin_hist = ((ci_thr - ci_p95_hist) / ci_thr * 100.0) if ci_thr and ci_p95_hist else 0.0
 local_warn = float(os.environ.get("LOCAL_MARGIN_WARN_PCT", "9.5"))
 ci_warn = float(os.environ.get("CI_MARGIN_WARN_PCT", "21.8"))
-cap_ms = float(os.environ["CAP_MS"])
+cap_ms = cap_ms_arg
 trend_thr = float(os.environ["TREND_THR_MS"])
 trend_min_runs = int(os.environ.get("TREND_MIN_RUNS", "10"))
-abs_hit = med_fast_p50 > thr or med_fast_p95 > thr
+ratio_hit = baseline > 0 and ratio > ratio_factor
 # 只审计当前 env 的 margin；另一个 env 的 margin 只作为上下文打印，避免
 # 本地跑时被 CI 历史 margin 误标成命中。
 local_hit = env_label == "local" and local_margin < local_warn
@@ -379,13 +384,18 @@ cap_hit = thr >= cap_ms or med_fast_p95 > cap_ms
 rel_margin_pass = not (local_hit or ci_hit)
 if gate_ok:
     hint = (f"gate ok; host p50 {host_p50:.3f} p95 {host_p95:.3f}; "
-            f"sample p95 {med_fast_p95:.3f}; rel-margin {'pass' if rel_margin_pass else 'fail'}; "
+            f"sample p95 {med_fast_p95:.3f}; ratio {ratio:.3f}/{ratio_factor:g} baseline {baseline:.3f} ({baseline_level}); "
+            f"rel-margin {'pass' if rel_margin_pass else 'fail'}; "
             f"local-margin {local_margin:.1f}% ci-margin {ci_margin:.1f}%; "
             f"samples {host_samples}{' bootstrap' if host_samples < 3 else ''}")
 else:
     why = []
-    if abs_hit:
-        why.append(f"abs({thr:.1f})")
+    if ratio_hit:
+        why.append(f"ratio({ratio:.3f}>{ratio_factor:g})")
+    if hard_cap_fail:
+        why.append(f"cap({med_fast_p95:.3f}>{cap_ms:.1f})")
+    if batch_fail:
+        why.append("batch")
     if local_hit:
         why.append(f"local-margin({local_margin:.1f}%<{local_warn:g}%)")
     if ci_hit:
@@ -393,15 +403,16 @@ else:
     if cap_hit:
         why.append(f"cap({cap_ms:.1f})")
     if not why:
-        why.append(f"relative/diff(fails={fails})")
+        why.append(f"diff(fails={fails})")
     hint = (f"FAIL by {'+'.join(why)}; host p50 {host_p50:.3f} p95 {host_p95:.3f}; "
-            f"sample p95 {med_fast_p95:.3f}; rel-margin {'pass' if rel_margin_pass else 'fail'}; "
+            f"sample p95 {med_fast_p95:.3f}; ratio {ratio:.3f}/{ratio_factor:g} baseline {baseline:.3f} ({baseline_level}); "
+            f"rel-margin {'pass' if rel_margin_pass else 'fail'}; "
             f"local-margin {local_margin:.1f}% ci-margin {ci_margin:.1f}%; "
             f"samples {host_samples}{' bootstrap' if host_samples < 3 else ''}")
 print(
-    f"GATE DIAG | abs {'y' if abs_hit else 'n'} | local {'y' if local_hit else 'n'} | "
+    f"GATE DIAG | ratio {'y' if ratio_hit else 'n'} | local {'y' if local_hit else 'n'} | "
     f"ci {'y' if ci_hit else 'n'} | cap {'y' if cap_hit else 'n'} | "
-    f"host-samples {host_samples} | hint {hint}"
+    f"baseline {baseline:.3f} | level {baseline_level} | host-samples {host_samples} | hint {hint}"
 )
 trend_enabled = os.environ.get("PINYIN_IME_TREND_RECORD", "1") != "0"
 trend_group_enabled = os.environ.get("PINYIN_IME_TREND_GROUP", "1") != "0"

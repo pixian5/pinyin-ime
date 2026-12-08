@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.353（2026-12-09）
+
+- 门禁默认判定从 `abs` 改为 `ratio`：同宿主 history p95 中位为 baseline，本轮 p95 中位 / baseline 超过 `1.15` 判 fail；无同宿主样本时自动回退同 `cpu_model + cpu_cores` 分组中位，再回退全局 p95 中位。`4.0ms` 仍为兜底硬 cap，超过直接 fail。
+- 新增 `ratio_factor=1.15` 统一配置；`gate-threshold.py` 输出 `baseline / baseline_level / baseline_n`，`GATE STABLE` / `GATE TAIL` / `GATE DIAG` 打印每轮 ratio 和实际基线级别；快速门禁同步 ratio 默认，thr 打印改为 3 位小数，避免 history 精度损失。
+- 三轮 10 采样：p95 中位 **3.074 / 3.010 / 3.070ms**，baseline **3.080（cpu-group）/ 3.074（host）/ 3.042（host）**，ratio **0.998 / 0.979 / 1.009**，全部 `gate ok`；history **108→111**，最终阈值 **3.530ms / ratio / same / local_n 3**，`perf-trend.tsv` 仍 **8** 行。
+- 测试：`GATE_THRESHOLD_TEST 16/16`、`PERF_THRESHOLDS_TEST 9/9`、`PERF_TREND_TEST 9/9`、`PERF_FILTER_TEST 6/6`、`GATE_REPEAT_TEST 3/3`。
+- 执行时实际宿主为 `vefaas-81mtt4af-...`（用户指定 m44 已随实例切换消失）；3 条样本属于 81m，未改 hostname、未跨宿主写，m44 仍 0 条。未改采样方式（1 预热 + 10 采样、CPU1）、4.0ms cap、产品代码、词频、alpha 或 NBest。
+
 ## v0.9.352（2026-12-08）
 
 - 门禁诊断文案区分“当次阈值 thr”和“4.0ms 硬 cap”：`GATE STABLE` 的 `over-cap` 改为 `over-thr`，`GATE TAIL` 的 `over-cap` 改为 `over-thr`，末段 `cap {thr}` 改为 `thr {thr}`；统计口径仍是 `p95 > thr`，判定逻辑不变。

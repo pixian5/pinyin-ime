@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gate-threshold.py 的宿主维度 + relative 护栏自测。"""
+"""gate-threshold.py 的比例/宿主维度/legacy relative 自测。"""
 from __future__ import annotations
 
 import subprocess
@@ -43,6 +43,7 @@ def run_case(
             "--cpu", cpu, "--cores", "2", "--host", host,
             "--abs", abs_ms, "--abs-ci", "4.0", "--cap", "4.0",
             "--factor", "1.25", "--min-samples", "3",
+            "--mode", "relative",
             *(["--guard", guard_ms] if guard_ms is not None else []),
         ],
         text=True, capture_output=True,
@@ -102,6 +103,88 @@ def main() -> int:
             guard_ms="3.7",
         )
         assert float(fields[0]) == 3.7, fields
+        checks += 1
+
+        # ratio：同宿主中位 3.1，thr=3.1*1.15=3.565，local_n=3，match=same。
+        fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)])
+        # run_case 目前固定 relative；单独跑 ratio 入口。
+        history = tmp / "perf-history.tsv"
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(history),
+                "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+                "--ratio-factor", "1.15", "--mode", "ratio",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr
+        fields = proc.stdout.rstrip("\n").split("\t")
+        assert fields[1] == "ratio", fields
+        assert fields[12] == "same", fields
+        assert int(fields[7]) == 3, fields
+        assert fields[16] == "host", fields
+        assert abs(float(fields[0]) - 3.565) < 0.0005, fields
+        checks += 1
+
+        # ratio：无同宿主，同 CPU+核数分组 2.0/2.1/2.2，baseline=2.1，level=cpu-group。
+        fields = run_case(tmp, [history_row(2.0 + i / 10, "host-b") for i in range(3)])
+        history = tmp / "perf-history.tsv"
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(history),
+                "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+                "--ratio-factor", "1.15", "--mode", "ratio",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr
+        fields = proc.stdout.rstrip("\n").split("\t")
+        assert fields[1] == "ratio", fields
+        assert fields[12] == "none", fields
+        assert int(fields[7]) == 0, fields
+        assert fields[16] == "cpu-group", fields
+        assert abs(float(fields[0]) - 2.415) < 0.0005, fields
+        checks += 1
+
+        # ratio：CPU 也不同，回退全局中位。
+        fields = run_case(tmp, [history_row(3.0 + i / 10, "host-b", key="Other CPU") for i in range(3)])
+        history = tmp / "perf-history.tsv"
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(history),
+                "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+                "--ratio-factor", "1.15", "--mode", "ratio",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr
+        fields = proc.stdout.rstrip("\n").split("\t")
+        assert fields[1] == "ratio", fields
+        assert fields[16] == "global", fields
+        checks += 1
+
+        # ratio：4.0ms 硬 cap 封顶，不被 1.15 放大突破。
+        fields = run_case(tmp, [history_row(3.9, "host-a") for _ in range(3)])
+        history = tmp / "perf-history.tsv"
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(history),
+                "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+                "--ratio-factor", "1.15", "--mode", "ratio",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr
+        fields = proc.stdout.rstrip("\n").split("\t")
+        assert float(fields[0]) == 4.0, fields
         checks += 1
 
         # 旧 history 的负 margin 坏行必须被阈值窗口过滤；否则 7 条坏行会把
@@ -171,7 +254,7 @@ def main() -> int:
         assert "guard 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/12)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/16)")
     return 0
 
 
