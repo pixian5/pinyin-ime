@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.349（2026-12-08）
+
+- decode 门禁阈值 key 加入 `host_name`，按 `CPU|核数|host_name` 选样；同宿主窗口 p95 中位数 × `1.25` 优先，宿主样本不足直接回退 local/CI abs，不再跨宿主借 `latest`。
+- `scripts/gate-threshold.py` 的 `pick()` 只消费当前宿主样本；`recent_host_key()` 仅保留给 local/CI 交叉展示。`same` 表示同宿主 relative，`none` 表示宿主样本不足走 abs。
+- 重写 `scripts/test_gate_threshold.py` **8/8**：新增其他宿主满 3 条不借、当前宿主 2 条不借、同 CPU 不同宿主走 abs、宿主指纹不匹配行过滤等反例。
+- 同步 `gate-stable.sh`、`check_host_model.py`、`gate-repeat.sh` 的注释口径；版本镜像更新到 `0.9.349`。
+- 本轮不新增 history 样本：`bench/perf-history.tsv` 仍 **92** 行 / 严格过滤 **49** 条，`bench/perf-trend.tsv` 仍 **8** 行。
+
 ## v0.9.348（2026-12-08）
 
 - 补 0.9.348 单条本机基线（AMD EPYC 9Y24 / 2 vCPU）：p50 `2.192ms`、p95 `3.055ms`、thr `3.8ms`、margin `19.61%`、`over-cap 0/10`、`gate ok`；history **87→88**，严格过滤 **44→45**，`0.9.348` **1/1**；trend 仍 8 行。

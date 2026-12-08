@@ -32,7 +32,7 @@ LOAD1="${LOAD1:-unknown}"
 
 # 机型校验：拒绝静态 /proc 副本或错误机型进入采样。
 # 例如 chroot 里未挂载实时 /proc 时，cpuinfo/uptime 可能停留在旧宿主，
-# 导致 same-key 阈值匹配到另一台机器。PINYIN_IME_EXPECT_CPU/
+# 导致 host-key 阈值匹配到另一台机器。PINYIN_IME_EXPECT_CPU/
 # PINYIN_IME_EXPECT_CORES 可再钉死期望机型。
 if ! MODEL_LINE="$(python3 "$ROOT/scripts/check_host_model.py" \
     --cpu "$HOST_CPU_MODEL" --cores "$HOST_NPROC" --mem "$HOST_MEMTOTAL" \

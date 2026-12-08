@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gate-threshold.py 的宿主匹配自测：same / same-key / latest / none。"""
+"""gate-threshold.py 的宿主维度自测：same / abs / none。"""
 from __future__ import annotations
 
 import subprocess
@@ -53,56 +53,65 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
 
+        # 同宿主满 3 条：relative 3.9ms。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)])
         assert fields[1] == "relative", fields
         assert fields[12] == "same", fields
         assert float(fields[0]) == 3.9, fields
         checks += 1
 
+        # 只有另一台宿主满 3 条：禁止跨宿主，回退 abs 3.3ms。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-b") for i in range(3)])
-        assert fields[12] == "same-key", fields
-        assert float(fields[0]) == 3.9, fields
+        assert fields[1] == "abs", fields
+        assert fields[12] == "none", fields
+        assert float(fields[0]) == 3.3, fields
         checks += 1
 
+        # 当前宿主只有 2 条，另一台有 3 条：仍不得借另一台。
+        rows = [history_row(3.0, "host-a") for _ in range(2)]
+        rows += [history_row(3.0 + i / 10, "host-b") for i in range(3)]
+        fields = run_case(tmp, rows)
+        assert fields[1] == "abs", fields
+        assert fields[12] == "none", fields
+        assert float(fields[0]) == 3.3, fields
+        checks += 1
+
+        # 宿主指纹 CPU 不匹配的行必须被过滤，剩余 3 条仍可算 relative。
         rows = [history_row(2.0, "host-b") for _ in range(3)]
         bad = history_row(3.0, "host-b").split("\t")
         bad[13] = "Other CPU|2|4129432 kB"
         rows.append("\t".join(bad))
-        fields = run_case(tmp, rows)
-        assert fields[12] == "same-key", fields
+        fields = run_case(tmp, rows, host="host-b")
+        assert fields[12] == "same", fields
         assert float(fields[0]) == 2.5, fields
         checks += 1
 
-        rows = [history_row(3.0, "host-a") for _ in range(2)]
-        rows += [history_row(3.0, "host-b") for _ in range(3)]
-        fields = run_case(tmp, rows)
-        assert fields[12] == "same-key", fields
-        assert float(fields[0]) == 3.8, fields
-        checks += 1
-
+        # 空 history：abs + none。
         fields = run_case(tmp, [])
         assert fields[1] == "abs", fields
         assert fields[12] == "none", fields
         assert float(fields[0]) == 3.3, fields
         checks += 1
 
+        # 同 CPU、不同宿主：abs + none，不再 latest。
         fields = run_case(
             tmp,
             [history_row(3.0 + i / 10, "host-b") for i in range(3)],
             host="host-a", cpu="Other CPU",
         )
-        assert fields[1] == "relative", fields
-        assert fields[12] == "latest", fields
-        assert float(fields[0]) == 3.9, fields
+        assert fields[1] == "abs", fields
+        assert fields[12] == "none", fields
+        assert float(fields[0]) == 3.3, fields
         checks += 1
 
+        # CI 新宿主：abs-ci 4.0 + none，不借其他 CI 宿主。
         fields = run_case(
             tmp,
             [history_row(2.8 + i / 10, "host-b", env="ci") for i in range(3)],
             host="host-a", cpu="Other CPU", env="ci", abs_ms="4.0",
         )
         assert fields[1] == "abs", fields
-        assert fields[12] == "latest", fields
+        assert fields[12] == "none", fields
         assert float(fields[0]) == 4.0, fields
         checks += 1
 

@@ -1,7 +1,8 @@
 #!/bin/bash
 # v0.9.344：同一 CI job 内重复门禁，补同宿样本。
 #
-# 默认 4 次：前 3 次追加 3 条同宿 history，第 4 次用这 3 条验证 host-match same。
+# 默认 4 次：前 3 次追加 3 条同宿 history，第 4 次用这 3 条验证 host-match same；
+# 0.9.349 起 host_name 进入阈值 key，前 3 次宿主样本不足，走 abs。
 # 前 N-1 次关闭趋势记录，最后一次按原设置记录，保证每个 CI run 只多一条 CI 趋势行。
 # 可用 GATE_REPEATS 覆盖次数；GATE_REPEATS=1 等价于原单次门禁。
 set -uo pipefail
@@ -33,7 +34,7 @@ ORIG_TREND_RECORD="${PINYIN_IME_TREND_RECORD-__unset__}"
 ENV_LABEL="${PINYIN_IME_GATE_ENV:-local}"
 echo "GATE REPEAT START | repeats $REPEATS | history-before $BEFORE | env $ENV_LABEL" >&2
 if [ "$REPEATS" -lt 4 ]; then
-  echo "GATE REPEAT NOTE | repeats<4；同 job 内最后一条仍可能是 same-key，4 次才能验证 same" >&2
+  echo "GATE REPEAT NOTE | repeats<4；同宿主样本可能不足 3 条，最后一条仍走 abs" >&2
 fi
 
 fails=0

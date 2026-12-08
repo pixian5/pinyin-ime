@@ -75,6 +75,8 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.349：decode 门禁阈值 key 加入 host_name，宿主样本不足回退 abs，禁止跨宿主借样本
+* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.348：decode 门禁阈值收敛到 bench/perf/thresholds.json，CI 5.1 改为 4.0 cap
 * Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.347：门禁采样前机型校验，拒绝静态 /proc 与机型指纹矛盾样本

@@ -2,7 +2,7 @@
 """机型校验：采样前确认 /proc 里的 CPU/核数/内存与当前机型一致。
 
 背景：chroot 里的 /proc 可能是静态副本，曾把 9Y24 误报成 9Y25，导致
-same-key 阈值匹配到另一台宿主，产生假失败。这里做三件事：
+host-key 阈值匹配到另一台宿主，产生假失败。这里做三件事：
 
 1. /proc/cpuinfo 的 model name 与传入 CPU 完全一致；
 2. /proc/meminfo 的 MemTotal 与传入内存一致；
