@@ -6,6 +6,7 @@
 - `perf_trend.py` 的 `TREND RECORDED` 同步输出 `over-thr`；`--over-cap` 参数名和趋势列 `over_cap` 保留，作为历史 schema 兼容名，help 文案明确它表示“超过 thr”而非 `4.0ms cap`。
 - `scripts/ci_static.sh` 增加诊断文案检查：要求稳定门禁输出 `over-thr`、`GATE TAIL` 使用 `thr` 标签，且不再出现 `GATE ... over-cap` 诊断。
 - 版本镜像更新到 `0.9.352`；未改门禁阈值/判定、产品代码、词频、alpha、NBest、`history`/`trend` 数据或 `4.0ms` cap。当前阈值仍 `relative 3.9 / same / local_n 3`。
+- CI：[run 47999640059](https://github.com/pixian5/pinyin-ime/actions/runs/47999640059) 最终 **Success**（attempt 2）；首轮仅 `addon-acceptance` 短语验收失败，单独重跑该 job 后通过，`history`/`trend` 数据未变。
 
 ## v0.9.351（2026-12-08）
 
