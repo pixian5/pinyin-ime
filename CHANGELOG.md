@@ -3,6 +3,7 @@
 ## v0.9.348（2026-12-08）
 
 - 补 0.9.348 单条本机基线（AMD EPYC 9Y24 / 2 vCPU）：p50 `2.192ms`、p95 `3.055ms`、thr `3.8ms`、margin `19.61%`、`over-cap 0/10`、`gate ok`；history **87→88**，严格过滤 **44→45**，`0.9.348` **1/1**；trend 仍 8 行。
+- 补 0.9.348 四次复测（同一 CLI / 同源 LM+dict）：p95 `3.184–3.322ms`、median `3.260ms`、mean `3.256ms`、margin `14.81–18.35%`，四次均 `over-cap 0/10` / `gate ok`；history **88→92**，严格过滤 **45→49**，`0.9.348` **5/5**；trend 仍 8 行。
 - 新增 `bench/perf/thresholds.json` 作为 decode 门禁唯一阈值配置源，固定 `local_abs_ms=3.3`、`ci_abs_ms=4.0`、`cap_ms=4.0`、`relative_factor=1.25`、`trend_thr_ms=4.0`、`trend_min_runs=10`、`window=10`、`min_samples=3`、batch `3.0/5.0` 与 margin 告警线。
 - 新增 `scripts/perf_thresholds.py`：读取仓库默认配置或 `PINYIN_IME_THRESHOLD_CONFIG`，校验字段、数值范围及 `local_abs/ci_abs/trend_thr <= cap`，提供 `--get`、`--json`、`--shell`；非法配置直接报错。
 - `scripts/gate-threshold.py`、`scripts/gate-stable.sh`、`scripts/gate-decode.sh`、`bench/perf/gate-decode.js`、`scripts/filter_perf_history.py`、`scripts/trend_policy.py`、`scripts/perf_trend.py` 全部改为读取同一配置；`gate-stable.sh` 输出 `GATE THRESHOLD PROFILE`。
