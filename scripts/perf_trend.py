@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把一次稳定门禁的结果追加到趋势 TSV，或合并 CI artifact。
 
-本机表 bench/perf-trend.tsv 只收 10 次以上采样、thr=4.0 的稳定中位行；
+本机表 bench/perf-trend.tsv 只收 10 次以上采样、thr=trend_thr_ms（默认 4.0）的稳定中位行；
 CI 表 bench/perf-trend-ci.tsv 收 env=ci、runs>=3 的行（--min-runs 3），
 不同 thr_ms 的行都保留；比较/汇总时按 thr_ms 分组，不能跨组算均值。
 gate-stable.sh 在对应分支自动调用。也可以用 --json 从 stdin 读字段，
@@ -15,6 +15,10 @@ import math
 import sys
 from datetime import datetime
 from pathlib import Path
+
+import perf_thresholds
+
+_CFG = perf_thresholds.load()
 
 HEADER = (
     "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
@@ -215,7 +219,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="从 stdin 读 JSON 字段")
     p.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
     p.add_argument("--merge", metavar="TSV", help="合并另一个趋势 TSV（CI artifact）")
-    p.add_argument("--min-runs", type=int, default=10, help="最少采样次数（CI 用 3）")
+    p.add_argument("--min-runs", type=int, default=int(_CFG["trend_min_runs"]), help="最少采样次数（CI 用 3）")
     p.add_argument("--version")
     p.add_argument("--timestamp")
     p.add_argument("--env")

@@ -8,6 +8,13 @@ case "${1:-}" in
   --fast)
     ENV_LABEL="${PINYIN_IME_GATE_ENV:-local}"
     if [ -z "${PINYIN_IME_GATE_ENV:-}" ] && [ "${CI:-}" = "true" ]; then ENV_LABEL=ci; fi
+    THRESHOLD_CONFIG="${PINYIN_IME_THRESHOLD_CONFIG:-$ROOT/bench/perf/thresholds.json}"
+    export PINYIN_IME_THRESHOLD_CONFIG="$THRESHOLD_CONFIG"
+    if ! THRESHOLD_SHELL="$(python3 "$ROOT/scripts/perf_thresholds.py" --config "$THRESHOLD_CONFIG" --shell 2>&1)"; then
+      echo "GATE DECODE FAIL: 阈值配置不可用 | $THRESHOLD_SHELL" >&2
+      exit 2
+    fi
+    eval "$THRESHOLD_SHELL"
     if ! MODEL_LINE="$(python3 "$ROOT/scripts/check_host_model.py" 2>&1)"; then
       echo "GATE DECODE FAIL: 机型校验未通过 | $MODEL_LINE" >&2
       exit 3
@@ -15,10 +22,10 @@ case "${1:-}" in
     echo "GATE MODEL | $MODEL_LINE" >&2
     THRESH_LINE="$(python3 scripts/gate-threshold.py \
       --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
-      --abs "${PINYIN_IME_DECODE_ABS_INC_MS:-3.3}" \
-      --abs-ci "${PINYIN_IME_GATE_CI_ABS_MS:-5.1}" \
-      --factor "${PINYIN_IME_GATE_REL_FACTOR:-1.25}" \
-      --cap "${PINYIN_IME_GATE_ABS_CAP_MS:-4.0}" \
+      --abs "${PINYIN_IME_DECODE_ABS_INC_MS:-$LOCAL_ABS_MS}" \
+      --abs-ci "${PINYIN_IME_GATE_CI_ABS_MS:-$CI_ABS_MS}" \
+      --factor "${PINYIN_IME_GATE_REL_FACTOR:-$RELATIVE_FACTOR}" \
+      --cap "${PINYIN_IME_GATE_ABS_CAP_MS:-$CAP_MS}" \
       --mode "${PINYIN_IME_GATE_MODE:-relative}")"
     IFS=$'\t' read -r THR _ _ _ _ _ _ _ _ _ _ _ _ <<< "$THRESH_LINE"
     PINYIN_IME_DECODE_ABS_INC_MS="$THR" exec node bench/perf/gate-decode.js

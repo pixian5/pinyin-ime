@@ -87,7 +87,21 @@ def main() -> int:
         assert float(fields[0]) == 3.9, fields
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/6)")
+        history = tmp / "perf-history.tsv"
+        history.write_text(HEADER + "\n", encoding="utf-8")
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(history),
+                "--abs", "5.1", "--abs-ci", "4.0", "--cap", "4.0",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 2, proc
+        assert "abs 必须在" in proc.stderr, proc.stderr
+        checks += 1
+
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/7)")
     return 0
 
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // v0.9.304：decode 分环境门禁 + 余量带。跑缩减版 10 句（100 次 A/B），
 // 同时校验“相对收益”“绝对耗时”和“阈值余量”，防止误红/真回归混在一起。
-// 绝对阈值按环境配置：本地默认 3.3ms（本地 p95 2.502 × 1.3 ≈ 3.3），
-// CI 由 PINYIN_IME_DECODE_ABS_INC_MS=5.1 覆盖（CI 3 次 p95 max 3.851 × 1.3）。
+// 阈值统一从 bench/perf/thresholds.json 读取；本地/CI 的 abs 都不得高于 cap。
 'use strict';
 
 const { spawnSync } = require('child_process');
@@ -10,15 +9,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// 绝对上限（ms）。batch 来源：v0.9.297 实测 p50 2.129 / p95 2.902，
-// 留约 40% / 70% 余量。
-// CI 比本地慢约 50% 的原因：CI 是 4 vCPU AMD EPYC 7763（2 物理核 × SMT，
-// 共享 ubuntu-24.04 VM，单线程约 2.45GHz），本地是 2 vCPU Xeon 8457C
-// （2 物理核、单线程更高频）；gate 又跑在完整构建之后，邻居/热负载更高。
-// 因此不能用 CI 的松阈值量本地；CI 必须显式覆盖。
-const ABS_BATCH_P50_MS = 3.0;
-const ABS_BATCH_P95_MS = 5.0;
-const DEFAULT_ABS_INC_MS = 3.3;
 // 双慢自检样本：batch 5ms / fastpath 50ms，delta -90%，必须被绝对阈值挡下。
 const DBL_SLOW = { batchP50: 5.0, batchP95: 6.0, fastP50: 50.0, fastP95: 60.0 };
 // 稳定门禁的单次采样用 --defer-abs：绝对阈值留到 10 次中位数再判，
@@ -49,19 +39,44 @@ function fail(msg) {
   process.exit(1);
 }
 
-function readAbsIncMs() {
-  const raw = process.env.PINYIN_IME_DECODE_ABS_INC_MS;
-  if (raw === undefined || raw === '') return DEFAULT_ABS_INC_MS;
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) fail(`PINYIN_IME_DECODE_ABS_INC_MS 非法: ${raw}`);
-  return n;
+const thresholdFile = process.env.PINYIN_IME_THRESHOLD_CONFIG ||
+  path.join(root, 'bench', 'perf', 'thresholds.json');
+let THRESHOLDS;
+try {
+  THRESHOLDS = JSON.parse(fs.readFileSync(thresholdFile, 'utf8'));
+} catch (err) {
+  fail(`无法读取阈值配置 ${thresholdFile}: ${err.message}`);
+}
+function thresholdNumber(key) {
+  const value = Number(THRESHOLDS[key]);
+  if (!Number.isFinite(value) || value <= 0) fail(`阈值字段 ${key} 非法: ${THRESHOLDS[key]}`);
+  return value;
+}
+const THRESHOLD_CAP_MS = thresholdNumber('cap_ms');
+const THRESHOLD_LOCAL_ABS_MS = thresholdNumber('local_abs_ms');
+const THRESHOLD_CI_ABS_MS = thresholdNumber('ci_abs_ms');
+const ABS_BATCH_P50_MS = thresholdNumber('batch_p50_ms');
+const ABS_BATCH_P95_MS = thresholdNumber('batch_p95_ms');
+if (THRESHOLD_LOCAL_ABS_MS > THRESHOLD_CAP_MS || THRESHOLD_CI_ABS_MS > THRESHOLD_CAP_MS) {
+  fail(`abs 阈值不得超过 cap: local=${THRESHOLD_LOCAL_ABS_MS} ci=${THRESHOLD_CI_ABS_MS} cap=${THRESHOLD_CAP_MS}`);
 }
 
-const absIncMs = readAbsIncMs();
+function readAbsIncMs(defaultMs) {
+  const raw = process.env.PINYIN_IME_DECODE_ABS_INC_MS;
+  if (raw === undefined || raw === '') return defaultMs;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) fail(`PINYIN_IME_DECODE_ABS_INC_MS 非法: ${raw}`);
+  if (n > THRESHOLD_CAP_MS) {
+    fail(`PINYIN_IME_DECODE_ABS_INC_MS=${n} 超过 cap=${THRESHOLD_CAP_MS}`);
+  }
+  return n;
+}
 
 const gateEnv = process.env.PINYIN_IME_GATE_ENV ||
   (process.env.CI === 'true' ? 'ci' : 'local');
 if (gateEnv !== 'local' && gateEnv !== 'ci') fail(`PINYIN_IME_GATE_ENV 非法: ${gateEnv}`);
+const defaultAbsMs = gateEnv === 'ci' ? THRESHOLD_CI_ABS_MS : THRESHOLD_LOCAL_ABS_MS;
+const absIncMs = readAbsIncMs(defaultAbsMs);
 
 function readMemTotal() {
   try {
@@ -165,7 +180,7 @@ function appendHistory(values, marginPct) {
 
 function retestCommand() {
   if (gateEnv === 'ci') {
-    return 'PINYIN_IME_GATE_ENV=ci PINYIN_IME_DECODE_ABS_INC_MS=5.1 npm run --silent gate:decode';
+    return `PINYIN_IME_GATE_ENV=ci PINYIN_IME_DECODE_ABS_INC_MS=${THRESHOLD_CI_ABS_MS.toFixed(1)} npm run --silent gate:decode`;
   }
   return 'npm run --silent gate:decode';
 }

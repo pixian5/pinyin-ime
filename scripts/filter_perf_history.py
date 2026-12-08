@@ -5,7 +5,7 @@
 - mode=decode-gate；
 - version 为 x.y.z，可用 --version 限定当次版本；
 - p50_ms、p95_ms > 0；
-- 0 < thr_ms <= 4.0；
+- 0 < thr_ms <= cap_ms（默认 4.0）；
 - margin_pct >= 0，且与 (thr-p95)/thr*100 的误差不超过 0.1（兼容一位小数）；
 - cpu_model、cpu_cores、host_name 完整，cpu_cores 为正整数；
 - host 指纹非空时必须是 `CPU|核数|MemTotal` 三段，且 CPU/核数与列一致，
@@ -23,6 +23,8 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+import perf_thresholds
+
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
@@ -30,7 +32,11 @@ HEADER = (
 COLUMNS = HEADER.split("\t")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 MARGIN_TOLERANCE = 0.1
-CAP_MS = 4.0
+try:
+    CAP_MS = float(perf_thresholds.load()["cap_ms"])
+except perf_thresholds.ThresholdError as exc:
+    print(f"PERF_FILTER FAIL: {exc}", file=sys.stderr)
+    raise SystemExit(2)
 
 
 def normalize_cpu(value: str) -> str:

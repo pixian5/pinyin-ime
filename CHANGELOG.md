@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.348（2026-12-08）
+
+- 新增 `bench/perf/thresholds.json` 作为 decode 门禁唯一阈值配置源，固定 `local_abs_ms=3.3`、`ci_abs_ms=4.0`、`cap_ms=4.0`、`relative_factor=1.25`、`trend_thr_ms=4.0`、`trend_min_runs=10`、`window=10`、`min_samples=3`、batch `3.0/5.0` 与 margin 告警线。
+- 新增 `scripts/perf_thresholds.py`：读取仓库默认配置或 `PINYIN_IME_THRESHOLD_CONFIG`，校验字段、数值范围及 `local_abs/ci_abs/trend_thr <= cap`，提供 `--get`、`--json`、`--shell`；非法配置直接报错。
+- `scripts/gate-threshold.py`、`scripts/gate-stable.sh`、`scripts/gate-decode.sh`、`bench/perf/gate-decode.js`、`scripts/filter_perf_history.py`、`scripts/trend_policy.py`、`scripts/perf_trend.py` 全部改为读取同一配置；`gate-stable.sh` 输出 `GATE THRESHOLD PROFILE`。
+- 判定语义保持不变：同宿/同 key 窗口 p95 中位数 × `1.25` 优先；历史不足回退 env abs；最终受 `4.0ms` 硬 cap；env abs 本身不得超过 cap。CI 原来的 `5.1ms` 在 4.0 cap 下从未生效，改为实际生效的 `4.0ms`。
+- 趋势表继续固定 `trend_thr_ms=4.0` 作为跨版本审计点；当前动态门禁可能算出 `3.8ms`，两者分别代表“趋势审计口径”和“当次判定口径”，不再混写。
+- 新增 `scripts/test_perf_thresholds.py` **7/7**；`test_gate_threshold.py` 扩为 **7/7**（含 abs>cap 拒绝）；`ci_static` 接入配置语法/自测/消费方检查。chroot 实跑快速门禁 `thr 3.8ms / p95 3.015ms / margin 20.7% / gate ok`，三次稳定门禁 `p95 3.028–3.145ms / median 3.046ms / CV 2.05% / 3/3 ok`。
+
 ## v0.9.347（2026-12-08）
 
 - 新增 `scripts/check_host_model.py`：采样前校验 `/proc/cpuinfo` 的 CPU 型号、`MemTotal`、`nproc` 核数与 history 的 `CPU|核数|MemTotal` 指纹；用 `/proc/uptime` 与内核 `CLOCK_BOOTTIME` 的偏差识别静态 `/proc` 副本，避免把 9Y24 误报成 9Y25 后匹配到另一台宿主的 `same-key` 阈值。

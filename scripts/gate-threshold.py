@@ -12,11 +12,18 @@ import statistics
 import sys
 from pathlib import Path
 
+import perf_thresholds
+
 HISTORY_FIELDS = 15
-DEFAULT_MIN_SAMPLES = 3
-DEFAULT_WINDOW = 10
-DEFAULT_FACTOR = 1.25
-DEFAULT_CAP_MS = 4.0
+try:
+    _CFG = perf_thresholds.load()
+except perf_thresholds.ThresholdError as exc:
+    print(f"GATE THRESHOLD FAIL: {exc}", file=sys.stderr)
+    raise SystemExit(2)
+DEFAULT_MIN_SAMPLES = int(_CFG["min_samples"])
+DEFAULT_WINDOW = int(_CFG["window"])
+DEFAULT_FACTOR = float(_CFG["relative_factor"])
+DEFAULT_CAP_MS = float(_CFG["cap_ms"])
 
 
 def cpu_model() -> str:
@@ -164,7 +171,7 @@ def pick(rows, env, key, host, abs_ms, factor, cap_ms, window, min_samples, fall
         return (math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10,
                 "relative", same_n, latest, match,
                 statistics.median(p50s) if p50s else 0.0)
-    # 绝对回退也必须守住绝对上限，不能让 5.1 的 CI 回退绕过 4.0。
+    # 绝对回退也必须守住 cap，不能让任何 env 的回退绕过统一上限。
     return (round(min(abs_ms, cap_ms), 1), "abs", same_n, latest, "none",
             statistics.median(p50s) if p50s else 0.0)
 
@@ -174,8 +181,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--env", choices=("local", "ci"), required=True)
     ap.add_argument("--history", required=True)
-    ap.add_argument("--abs", type=float, default=3.3)
-    ap.add_argument("--abs-ci", type=float, default=5.1)
+    ap.add_argument("--abs", type=float, default=float(_CFG["local_abs_ms"]))
+    ap.add_argument("--abs-ci", type=float, default=float(_CFG["ci_abs_ms"]))
     ap.add_argument("--factor", type=float, default=DEFAULT_FACTOR)
     ap.add_argument("--cap", type=float, default=DEFAULT_CAP_MS)
     ap.add_argument("--window", type=int, default=DEFAULT_WINDOW)
@@ -186,9 +193,17 @@ def main():
     ap.add_argument("--mode", choices=("relative", "abs"), default="relative")
     args = ap.parse_args()
     if args.factor <= 1.0:
-        raise SystemExit("GATE THRESHOLD FAIL: factor 必须 >1")
+        print("GATE THRESHOLD FAIL: factor 必须 >1", file=sys.stderr)
+        raise SystemExit(2)
     if args.cap <= 0:
-        raise SystemExit("GATE THRESHOLD FAIL: cap 必须 >0")
+        print("GATE THRESHOLD FAIL: cap 必须 >0", file=sys.stderr)
+        raise SystemExit(2)
+    if args.abs <= 0 or args.abs > args.cap:
+        print("GATE THRESHOLD FAIL: abs 必须在 (0, cap] 内", file=sys.stderr)
+        raise SystemExit(2)
+    if args.abs_ci <= 0 or args.abs_ci > args.cap:
+        print("GATE THRESHOLD FAIL: abs-ci 必须在 (0, cap] 内", file=sys.stderr)
+        raise SystemExit(2)
 
     rows = read_rows(Path(args.history))
     cpu = args.cpu or cpu_model()

@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""decode 门禁阈值唯一配置源。
+
+所有 gate 脚本都从这里读取：本地/CI 的绝对回退、relative 系数、4.0ms cap、
+趋势固定阈值、批量上限和余量告警线。禁止在脚本里再写第二套默认值。
+
+优先级：
+1. 同宿/同 key 的 p95 窗口 × relative_factor；
+2. 历史不足时用 env 对应的 abs；
+3. 所有结果最后用 cap_ms 硬封顶（abs 本身也必须在 cap 内）。
+
+环境变量 PINYIN_IME_THRESHOLD_CONFIG 可指向另一份 JSON，供测试/临时任务使用。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+DEFAULT_PATH = Path(__file__).resolve().parents[1] / "bench" / "perf" / "thresholds.json"
+REQUIRED_KEYS = (
+    "local_abs_ms",
+    "ci_abs_ms",
+    "cap_ms",
+    "relative_factor",
+    "trend_thr_ms",
+    "trend_min_runs",
+    "window",
+    "min_samples",
+    "batch_p50_ms",
+    "batch_p95_ms",
+    "local_margin_warn_pct",
+    "ci_margin_warn_pct",
+)
+SHELL_NAMES = {
+    "local_abs_ms": "LOCAL_ABS_MS",
+    "ci_abs_ms": "CI_ABS_MS",
+    "cap_ms": "CAP_MS",
+    "relative_factor": "RELATIVE_FACTOR",
+    "trend_thr_ms": "TREND_THR_MS",
+    "trend_min_runs": "TREND_MIN_RUNS",
+    "window": "WINDOW",
+    "min_samples": "MIN_SAMPLES",
+    "batch_p50_ms": "BATCH_P50_MS",
+    "batch_p95_ms": "BATCH_P95_MS",
+    "local_margin_warn_pct": "LOCAL_MARGIN_WARN_PCT",
+    "ci_margin_warn_pct": "CI_MARGIN_WARN_PCT",
+}
+
+
+class ThresholdError(RuntimeError):
+    """配置缺失、非法或越界。"""
+
+
+def _fail(message: str) -> None:
+    raise ThresholdError(message)
+
+
+def _num(data: dict[str, Any], key: str) -> float:
+    if key not in data:
+        _fail(f"缺少字段 {key}")
+    value = data[key]
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        _fail(f"{key} 不是数字: {value!r}")
+    value = float(value)
+    if value != value or value in (float("inf"), float("-inf")):
+        _fail(f"{key} 不是有限数字")
+    return value
+
+
+def validate(data: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(data, dict):
+        _fail("配置根节点必须是对象")
+    if data.get("schema") != 1:
+        _fail(f"schema 必须是 1，当前 {data.get('schema')!r}")
+    for key in REQUIRED_KEYS:
+        _num(data, key)
+
+    local_abs = _num(data, "local_abs_ms")
+    ci_abs = _num(data, "ci_abs_ms")
+    cap = _num(data, "cap_ms")
+    factor = _num(data, "relative_factor")
+    trend_thr = _num(data, "trend_thr_ms")
+    trend_min = _num(data, "trend_min_runs")
+    window = _num(data, "window")
+    min_samples = _num(data, "min_samples")
+    batch_p50 = _num(data, "batch_p50_ms")
+    batch_p95 = _num(data, "batch_p95_ms")
+    local_warn = _num(data, "local_margin_warn_pct")
+    ci_warn = _num(data, "ci_margin_warn_pct")
+
+    if cap <= 0:
+        _fail(f"cap_ms 必须 > 0: {cap}")
+    if not (0 < local_abs <= cap):
+        _fail(f"local_abs_ms 必须在 (0, {cap}] 内: {local_abs}")
+    if not (0 < ci_abs <= cap):
+        _fail(f"ci_abs_ms 必须在 (0, {cap}] 内: {ci_abs}")
+    if factor <= 1.0:
+        _fail(f"relative_factor 必须 > 1: {factor}")
+    if not (0 < trend_thr <= cap):
+        _fail(f"trend_thr_ms 必须在 (0, {cap}] 内: {trend_thr}")
+    if trend_min < 1 or trend_min != int(trend_min):
+        _fail(f"trend_min_runs 必须是 >=1 的整数: {trend_min}")
+    if window < 1 or window != int(window):
+        _fail(f"window 必须是 >=1 的整数: {window}")
+    if min_samples < 1 or min_samples != int(min_samples) or min_samples > window:
+        _fail(f"min_samples 必须是 1..window 的整数: {min_samples}")
+    if batch_p50 <= 0 or batch_p95 <= 0:
+        _fail("batch_p50_ms / batch_p95_ms 必须 > 0")
+    if local_warn < 0 or ci_warn < 0:
+        _fail("margin warn 百分比必须 >= 0")
+    return data
+
+
+def load(path: str | Path | None = None) -> dict[str, Any]:
+    config_path = Path(path or os.environ.get("PINYIN_IME_THRESHOLD_CONFIG") or DEFAULT_PATH)
+    try:
+        raw = config_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        _fail(f"无法读取 {config_path}: {exc}")
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        _fail(f"{config_path} JSON 解析失败: {exc}")
+    return validate(data)
+
+
+def get(data: dict[str, Any], key: str) -> Any:
+    normalized = key.strip()
+    if normalized in data:
+        return data[normalized]
+    for config_key, shell_key in SHELL_NAMES.items():
+        if normalized == shell_key:
+            return data[config_key]
+    _fail(f"未知阈值字段 {key!r}")
+
+
+def shell_lines(data: dict[str, Any]) -> list[str]:
+    lines = []
+    for key, name in SHELL_NAMES.items():
+        value = data[key]
+        if isinstance(value, float):
+            value = f"{value:.1f}" if value.is_integer() else str(value)
+        lines.append(f"{name}={value}")
+    return lines
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="decode 门禁阈值配置")
+    parser.add_argument("--config", default="", help="配置 JSON；缺省读仓库/环境变量")
+    parser.add_argument("--get", default="", help="打印单个字段（小写或大写名）")
+    parser.add_argument("--json", action="store_true", help="打印完整 JSON")
+    parser.add_argument("--shell", action="store_true", help="打印 shell KEY=VALUE")
+    args = parser.parse_args()
+    try:
+        data = load(args.config or None)
+        if args.get:
+            value = get(data, args.get)
+            print(value)
+        elif args.shell:
+            print("\n".join(shell_lines(data)))
+        else:
+            print(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True))
+        return 0
+    except ThresholdError as exc:
+        print(f"THRESHOLD FAIL: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

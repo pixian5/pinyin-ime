@@ -59,11 +59,20 @@ ENV_LABEL="${PINYIN_IME_GATE_ENV:-local}"
 if [ -z "${PINYIN_IME_GATE_ENV:-}" ] && [ "${CI:-}" = "true" ]; then
   ENV_LABEL=ci
 fi
-ABS_THR="${PINYIN_IME_DECODE_ABS_INC_MS:-3.3}"
-ABS_CI_THR="${PINYIN_IME_GATE_CI_ABS_MS:-5.1}"
-REL_FACTOR="${PINYIN_IME_GATE_REL_FACTOR:-1.25}"
-ABS_CAP="${PINYIN_IME_GATE_ABS_CAP_MS:-4.0}"
+THRESHOLD_CONFIG="${PINYIN_IME_THRESHOLD_CONFIG:-$ROOT/bench/perf/thresholds.json}"
+export PINYIN_IME_THRESHOLD_CONFIG="$THRESHOLD_CONFIG"
+if ! THRESHOLD_SHELL="$(python3 "$ROOT/scripts/perf_thresholds.py" --config "$THRESHOLD_CONFIG" --shell 2>&1)"; then
+  echo "GATE STABLE FAIL: 阈值配置不可用 | $THRESHOLD_SHELL" >&2
+  exit 2
+fi
+eval "$THRESHOLD_SHELL"
+export TREND_THR_MS TREND_MIN_RUNS LOCAL_MARGIN_WARN_PCT CI_MARGIN_WARN_PCT CAP_MS
+ABS_THR="${PINYIN_IME_DECODE_ABS_INC_MS:-$LOCAL_ABS_MS}"
+ABS_CI_THR="${PINYIN_IME_GATE_CI_ABS_MS:-$CI_ABS_MS}"
+REL_FACTOR="${PINYIN_IME_GATE_REL_FACTOR:-$RELATIVE_FACTOR}"
+ABS_CAP="${PINYIN_IME_GATE_ABS_CAP_MS:-$CAP_MS}"
 GATE_MODE_ENV="${PINYIN_IME_GATE_MODE:-relative}"
+echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | cap $ABS_CAP | factor $REL_FACTOR | trend $TREND_THR_MS" >&2
 
 case "$RUNS" in ''|*[!0-9]*) echo "GATE STABLE FAIL: RUNS=$RUNS 非整数" >&2; exit 2;; esac
 case "$WARMUP" in ''|*[!0-9]*) echo "GATE STABLE FAIL: WARMUP=$WARMUP 非整数" >&2; exit 2;; esac
@@ -345,12 +354,17 @@ host_p50 = local_p50_hist if env_label == "local" else ci_p50_hist
 host_p95 = local_p95_hist if env_label == "local" else ci_p95_hist
 local_margin_hist = ((local_thr - local_p95_hist) / local_thr * 100.0) if local_thr and local_p95_hist else 0.0
 ci_margin_hist = ((ci_thr - ci_p95_hist) / ci_thr * 100.0) if ci_thr and ci_p95_hist else 0.0
+local_warn = float(os.environ.get("LOCAL_MARGIN_WARN_PCT", "9.5"))
+ci_warn = float(os.environ.get("CI_MARGIN_WARN_PCT", "21.8"))
+cap_ms = float(os.environ["CAP_MS"])
+trend_thr = float(os.environ["TREND_THR_MS"])
+trend_min_runs = int(os.environ.get("TREND_MIN_RUNS", "10"))
 abs_hit = med_fast_p50 > thr or med_fast_p95 > thr
 # 只审计当前 env 的 margin；另一个 env 的 margin 只作为上下文打印，避免
 # 本地跑时被 CI 历史 margin 误标成命中。
-local_hit = env_label == "local" and local_margin < 9.5
-ci_hit = env_label == "ci" and ci_margin < 21.8
-cap_hit = thr >= 4.0 or med_fast_p95 > 4.0
+local_hit = env_label == "local" and local_margin < local_warn
+ci_hit = env_label == "ci" and ci_margin < ci_warn
+cap_hit = thr >= cap_ms or med_fast_p95 > cap_ms
 rel_margin_pass = not (local_hit or ci_hit)
 if gate_ok:
     hint = (f"gate ok; host p50 {host_p50:.3f} p95 {host_p95:.3f}; "
@@ -362,11 +376,11 @@ else:
     if abs_hit:
         why.append(f"abs({thr:.1f})")
     if local_hit:
-        why.append(f"local-margin({local_margin:.1f}%<9.5%)")
+        why.append(f"local-margin({local_margin:.1f}%<{local_warn:g}%)")
     if ci_hit:
-        why.append(f"ci-margin({ci_margin:.1f}%<21.8%)")
+        why.append(f"ci-margin({ci_margin:.1f}%<{ci_warn:g}%)")
     if cap_hit:
-        why.append(f"cap({4.0:.1f})")
+        why.append(f"cap({cap_ms:.1f})")
     if not why:
         why.append(f"relative/diff(fails={fails})")
     hint = (f"FAIL by {'+'.join(why)}; host p50 {host_p50:.3f} p95 {host_p95:.3f}; "
@@ -391,8 +405,8 @@ local_trend_eligible = (
     and path_label == "full"
     and env_label == "local"
     and gate_mode == "relative"
-    and abs(thr - 4.0) < 1e-9
-    and runs >= 10
+    and abs(thr - trend_thr) < 1e-9
+    and runs >= trend_min_runs
 )
 ci_trend_eligible, ci_trend_reason = trend_policy.ci_trend_eligible(
     env=env_label,
@@ -410,7 +424,7 @@ if not trend_enabled:
     print("GATE TREND | skipped | disabled by PINYIN_IME_TREND_RECORD=0")
 elif local_trend_eligible:
     target = trend_file
-    min_runs = 10
+    min_runs = trend_min_runs
     source = f"run {runs_file.stem}"
 elif ci_trend_eligible:
     target = ci_trend_file

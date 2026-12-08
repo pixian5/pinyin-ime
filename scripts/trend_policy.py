@@ -6,7 +6,7 @@
 
 语义：
 - PINYIN_IME_TREND_RECORD=0：关闭所有趋势记录（本机与 CI）。
-- PINYIN_IME_TREND_GROUP=0：关闭 CI 多阈值分组，只记录 thr=4.0 的 CI 行。
+- PINYIN_IME_TREND_GROUP=0：关闭 CI 多阈值分组，只记录 thr=trend_thr_ms（默认 4.0）的 CI 行。
 - 默认两者都为 1，保持 0.9.342 的“任意 thr 都记录、按 thr_ms 分组”行为。
 """
 
@@ -14,7 +14,9 @@ from __future__ import annotations
 
 from typing import Tuple
 
-CAP_MS = 4.0
+import perf_thresholds
+
+TREND_THR_MS = float(perf_thresholds.load()["trend_thr_ms"])
 
 
 def ci_trend_eligible(
@@ -42,6 +44,6 @@ def ci_trend_eligible(
         return False, "history not writable"
     if runs < 3:
         return False, f"runs={runs} < 3"
-    if not group_enabled and abs(thr - CAP_MS) >= 1e-9:
-        return False, "PINYIN_IME_TREND_GROUP=0 only records thr=4.0"
+    if not group_enabled and abs(thr - TREND_THR_MS) >= 1e-9:
+        return False, f"PINYIN_IME_TREND_GROUP=0 only records thr={TREND_THR_MS:g}"
     return True, ""
