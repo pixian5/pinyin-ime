@@ -179,6 +179,9 @@ check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gat
 check "门禁稳定入口读统一阈值" grep -q 'perf_thresholds.py' scripts/gate-stable.sh
 check "快速门禁入口读统一阈值" grep -q 'perf_thresholds.py' scripts/gate-decode.sh
 check "阈值选择器读统一配置" grep -q 'perf_thresholds' scripts/gate-threshold.py
+check "稳定门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-stable.sh
+check "快速门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-decode.sh
+check "阈值配置含 relative 护栏" test "$(python3 scripts/perf_thresholds.py --get relative_guard_ms)" = 3.9
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
 check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'

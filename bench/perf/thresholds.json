@@ -1,9 +1,10 @@
 {
   "schema": 1,
-  "description": "decode 门禁阈值唯一配置源。relative 先取同宿 p95 窗口中位 × factor，再受 cap 硬封顶；历史不足时回退到 env 对应的 abs，且 abs 不得超过 cap。",
+  "description": "decode 门禁阈值唯一配置源。relative 先取同宿 p95 窗口中位 × factor，再受 relative_guard_ms 软护栏与 cap_ms 硬上限约束；历史不足时回退到 env 对应的 abs，且 abs 不得超过 cap。",
   "local_abs_ms": 3.3,
   "ci_abs_ms": 4.0,
   "cap_ms": 4.0,
+  "relative_guard_ms": 3.9,
   "relative_factor": 1.25,
   "trend_thr_ms": 4.0,
   "trend_min_runs": 10,

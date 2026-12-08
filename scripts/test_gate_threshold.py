@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gate-threshold.py 的宿主维度自测：same / abs / none。"""
+"""gate-threshold.py 的宿主维度 + relative 护栏自测。"""
 from __future__ import annotations
 
 import subprocess
@@ -31,6 +31,7 @@ def run_case(
     cpu: str = "Test CPU",
     env: str = "local",
     abs_ms: str = "3.3",
+    guard_ms: str | None = None,
 ) -> list[str]:
     history = tmp / "perf-history.tsv"
     history.write_text(HEADER + "\n" + "\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
@@ -41,6 +42,7 @@ def run_case(
             "--cpu", cpu, "--cores", "2", "--host", host,
             "--abs", abs_ms, "--abs-ci", "4.0", "--cap", "4.0",
             "--factor", "1.25", "--min-samples", "3",
+            *(["--guard", guard_ms] if guard_ms is not None else []),
         ],
         text=True, capture_output=True,
     )
@@ -86,6 +88,21 @@ def main() -> int:
         assert float(fields[0]) == 2.5, fields
         checks += 1
 
+        # 同宿主 raw 4.25：默认软护栏 3.9，不允许顶到 4.0 cap。
+        fields = run_case(tmp, [history_row(3.3 + i / 10, "host-a") for i in range(3)])
+        assert fields[1] == "relative", fields
+        assert fields[12] == "same", fields
+        assert float(fields[0]) == 3.9, fields
+        checks += 1
+
+        # 自定义软护栏 3.7：同一组 raw 4.25 被压到 3.7。
+        fields = run_case(
+            tmp, [history_row(3.3 + i / 10, "host-a") for i in range(3)],
+            guard_ms="3.7",
+        )
+        assert float(fields[0]) == 3.7, fields
+        checks += 1
+
         # 空 history：abs + none。
         fields = run_case(tmp, [])
         assert fields[1] == "abs", fields
@@ -129,7 +146,20 @@ def main() -> int:
         assert "abs 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/8)")
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(history),
+                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+                "--guard", "4.1",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 2, proc
+        assert "guard 必须在" in proc.stderr, proc.stderr
+        checks += 1
+
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/11)")
     return 0
 
 

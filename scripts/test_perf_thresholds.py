@@ -30,6 +30,8 @@ def main() -> int:
     assert data["local_abs_ms"] == 3.3, data
     assert data["ci_abs_ms"] == 4.0, data
     assert data["cap_ms"] == 4.0, data
+    assert data["relative_guard_ms"] == 3.9, data
+    assert data["relative_guard_ms"] <= data["cap_ms"], data
     assert data["relative_factor"] == 1.25, data
     assert data["trend_thr_ms"] == 4.0, data
     assert data["ci_abs_ms"] <= data["cap_ms"], data
@@ -42,6 +44,7 @@ def main() -> int:
     proc = run("--shell")
     assert proc.returncode == 0, proc.stderr
     assert "LOCAL_ABS_MS=3.3" in proc.stdout, proc.stdout
+    assert "RELATIVE_GUARD_MS=3.9" in proc.stdout, proc.stdout
     assert "TREND_THR_MS=4.0" in proc.stdout, proc.stdout
     checks += 1
 
@@ -78,7 +81,15 @@ def main() -> int:
         assert "cap_ms" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"PERF_THRESHOLDS_TEST OK ({checks}/7)")
+        payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
+        payload["relative_guard_ms"] = 4.1
+        bad.write_text(json.dumps(payload), encoding="utf-8")
+        proc = run("--config", str(bad))
+        assert proc.returncode == 2, proc
+        assert "relative_guard_ms" in proc.stderr, proc.stderr
+        checks += 1
+
+    print(f"PERF_THRESHOLDS_TEST OK ({checks}/8)")
     return 0
 
 

@@ -1,5 +1,15 @@
 # pinyin-ime 发布说明
 
+## v0.9.350（2026-12-08）
+
+- 新增 `bench/perf/thresholds.json` 字段 `relative_guard_ms=3.9`，作为 relative 自适应阈值的软护栏；只约束同宿主 relative，不改变 local/CI abs 回退，也不放宽 `4.0ms` 硬 cap。
+- `scripts/gate-threshold.py` 新增 `--guard`：relative 先算 `ceil(min(cap, median × factor) × 10) / 10`，若超过 guard 则压到 guard，并在 stderr 输出 `GATE THRESHOLD GUARD | raw ... -> 3.9 (cap 4.0)`；`--guard` 必须在 `(0, cap]` 内。
+- `scripts/gate-stable.sh` 从统一配置读取 `RELATIVE_GUARD_MS`，profile 增加 `guard`，调用 `gate-threshold.py` 时显式传 `--guard`；`scripts/gate-decode.sh --fast` 同步传递，避免两个入口口径分叉。
+- `scripts/perf_thresholds.py` 把 `relative_guard_ms` 纳入必填字段、`--shell` 输出和校验（`0 < guard <= cap`）；`ci_static` 新增稳定/快速入口传参与配置值检查。
+- 自测：`scripts/test_gate_threshold.py` **11/11**（新增 raw 4.250 截到 3.9、自定义 guard 3.7、guard>cap 拒绝），`scripts/test_perf_thresholds.py` **8/8**（新增 guard 默认值/shell/越界拒绝）。
+- 复核当前 history **105** 行 / 严格过滤 **62** 条、`0.9.349` **13/13**；当前阈值仍 `relative 3.9 / same / local_n 10`，护栏不改变当前判定。3 次稳定短跑 `p95 3.347–3.672ms`、`over-cap 0/3`、`fails 0`、`gate ok`；`gate-decode.sh --fast` 同 guard 输出 `p95 3.356ms / gate ok / thr 3.9ms`；样本均已还原，history 不增行。
+- 未改产品代码、词频、alpha、NBest、`local_abs_ms=3.3`、`ci_abs_ms=4.0` 或 `4.0ms` cap。
+
 ## v0.9.349（2026-12-08）
 
 - decode 门禁阈值 key 加入 `host_name`，按 `CPU|核数|host_name` 选样；同宿主窗口 p95 中位数 × `1.25` 优先，宿主样本不足直接回退 local/CI abs，不再跨宿主借 `latest`。

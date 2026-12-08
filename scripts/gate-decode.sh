@@ -26,6 +26,7 @@ case "${1:-}" in
       --abs-ci "${PINYIN_IME_GATE_CI_ABS_MS:-$CI_ABS_MS}" \
       --factor "${PINYIN_IME_GATE_REL_FACTOR:-$RELATIVE_FACTOR}" \
       --cap "${PINYIN_IME_GATE_ABS_CAP_MS:-$CAP_MS}" \
+      --guard "${PINYIN_IME_GATE_GUARD_MS:-$RELATIVE_GUARD_MS}" \
       --mode "${PINYIN_IME_GATE_MODE:-relative}")"
     IFS=$'\t' read -r THR _ _ _ _ _ _ _ _ _ _ _ _ <<< "$THRESH_LINE"
     PINYIN_IME_DECODE_ABS_INC_MS="$THR" exec node bench/perf/gate-decode.js

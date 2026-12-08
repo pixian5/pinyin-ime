@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# v0.9.349：阈值 key 加入 host_name，按 CPU|核数|host_name 选样；宿主样本不足
+# v0.9.350：阈值 key 加入 host_name，按 CPU|核数|host_name 选样；宿主样本不足
 # 直接回退 env abs，禁止跨宿主借样本。默认 relative：同宿主最近窗口 p95 中位 ×
-# 系数，结果硬封顶绝对上限。
+# 系数，先受 relative_guard_ms 软护栏约束，再受 cap_ms 硬上限约束。
 import argparse
 import os
 import math
@@ -23,6 +23,7 @@ DEFAULT_MIN_SAMPLES = int(_CFG["min_samples"])
 DEFAULT_WINDOW = int(_CFG["window"])
 DEFAULT_FACTOR = float(_CFG["relative_factor"])
 DEFAULT_CAP_MS = float(_CFG["cap_ms"])
+DEFAULT_GUARD_MS = float(_CFG["relative_guard_ms"])
 
 
 def cpu_model() -> str:
@@ -115,12 +116,15 @@ def recent_host_key(rows, env, current_key):
     return current_key
 
 
-def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples):
+def pick(rows, env, key, abs_ms, factor, cap_ms, guard_ms, window, min_samples):
     """只使用当前宿主键的样本。
 
     key 已包含 CPU|核数|host_name，禁止跨宿主借样本。
     - same：当前宿主窗口 >= min_samples，使用 relative；
     - none：宿主样本不足，回退 env abs。
+
+    relative 结果先按 relative_guard_ms 软护栏封顶，再由 cap_ms 硬封顶；
+    软护栏只约束 relative，abs 回退仍按 env abs（不超过 cap）。
     """
     def values_for(k):
         out = []
@@ -145,7 +149,15 @@ def pick(rows, env, key, abs_ms, factor, cap_ms, window, min_samples):
     n = len(vals)
     p50 = statistics.median(p50s) if p50s else 0.0
     if n >= min_samples:
-        rel = math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10
+        raw = statistics.median(vals) * factor
+        rel = math.ceil(min(cap_ms, raw) * 10) / 10
+        if rel > guard_ms:
+            print(
+                f"GATE THRESHOLD GUARD | raw {raw:.3f} -> {guard_ms:.1f} "
+                f"(cap {cap_ms:.1f})",
+                file=sys.stderr,
+            )
+            rel = guard_ms
         return rel, "relative", n, latest, "same", p50
     # 样本不足只走 abs；不再借同 CPU 的其他 host_name。
     return round(min(abs_ms, cap_ms), 1), "abs", n, latest, "none", p50
@@ -160,6 +172,8 @@ def main():
     ap.add_argument("--abs-ci", type=float, default=float(_CFG["ci_abs_ms"]))
     ap.add_argument("--factor", type=float, default=DEFAULT_FACTOR)
     ap.add_argument("--cap", type=float, default=DEFAULT_CAP_MS)
+    ap.add_argument("--guard", type=float, default=DEFAULT_GUARD_MS,
+                    help="relative 软护栏 ms；只约束 relative，不约束 abs")
     ap.add_argument("--window", type=int, default=DEFAULT_WINDOW)
     ap.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES)
     ap.add_argument("--cpu", default="")
@@ -172,6 +186,9 @@ def main():
         raise SystemExit(2)
     if args.cap <= 0:
         print("GATE THRESHOLD FAIL: cap 必须 >0", file=sys.stderr)
+        raise SystemExit(2)
+    if args.guard <= 0 or args.guard > args.cap:
+        print("GATE THRESHOLD FAIL: guard 必须在 (0, cap] 内", file=sys.stderr)
         raise SystemExit(2)
     if args.abs <= 0 or args.abs > args.cap:
         print("GATE THRESHOLD FAIL: abs 必须在 (0, cap] 内", file=sys.stderr)
@@ -194,10 +211,10 @@ def main():
         local_p50 = ci_p50 = 0.0
     else:
         local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
-            rows, "local", local_key, args.abs, args.factor, args.cap,
+            rows, "local", local_key, args.abs, args.factor, args.cap, args.guard,
             args.window, args.min_samples)
         ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50 = pick(
-            rows, "ci", ci_key, args.abs_ci, args.factor, args.cap,
+            rows, "ci", ci_key, args.abs_ci, args.factor, args.cap, args.guard,
             args.window, args.min_samples)
 
     mode = local_mode if args.env == "local" else ci_mode
