@@ -8,7 +8,8 @@
 - `scripts/gate-threshold.py` 新增 `sample_usable()` 兜底：旧 history 行必须 `p95>0`、`0<thr<=cap`、`margin>=0`，且 margin 与 `(thr-p95)/thr` 误差 ≤0.1；负 margin/超 cap/不一致旧行不再参与 relative。
 - 测试：`test_gate_threshold.py` **12/12**（7 条负 margin 坏行 + 3 条好样本，阈值只算好样本的 2.7ms），`test_gate_repeat.sh` **3/3**（第 2 次 fail 时 4 行全部回滚到 0）；`ci_static` 增加失败不写/回滚/坏样本过滤检查。
 - 故障注入验证：`PINYIN_IME_GATE_DIAG_FAKE_P95=4.5` 的 stable 3 次为 `gate fail / history skip-fail`，history **105→105**；fast 单次同样 `gate fail / history skip-fail`、**105→105**；样本已还原。
-- 当前 history 仍 **105** 行 / 严格过滤 **62** 条、`0.9.349` **13/13**，阈值仍 `relative 3.9 / same / local_n 10`。
+- 补样前 history **105** 行 / 严格过滤 **62** 条、`0.9.349` **13/13**，阈值仍 `relative 3.9 / same / local_n 10`。
+- 补当前新宿主 `vefaas-llu7ntyk-...` 三条 bootstrap：p95 **3.293 / 3.287 / 3.290ms**，均 `fails 0 / gate ok`；history **105→108**、严格过滤 **62→65**、新宿主 **3/3**；补后阈值 `relative 3.9 / same / local_n 3`（raw 4.112 被 guard 截到 3.9），快速复验 p95 **3.175ms / gate ok / thr 3.9ms**；`perf-trend.tsv` 仍 **8** 行。
 - [CI run 47989532805](https://github.com/pixian5/pinyin-ime/actions/runs/47989532805) 为 Success；本轮源码改动已推送 GitHub 与 GitCode。
 - 未改产品代码、词频、alpha、NBest、`local_abs_ms=3.3`、`ci_abs_ms=4.0` 或 `4.0ms` cap。
 
