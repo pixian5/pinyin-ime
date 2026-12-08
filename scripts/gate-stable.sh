@@ -259,7 +259,12 @@ ratio = (med_fast_p95 / baseline) if baseline > 0 else 0.0
 ratio_fail = baseline > 0 and ratio > ratio_factor
 hard_cap_fail = med_fast_p95 > cap_ms_arg
 batch_fail = med_batch_p50 > 3.0 or med_batch_p95 > 5.0
-gate_ok = not hard_fail and not ratio_fail and not hard_cap_fail and not batch_fail
+if gate_mode == "ratio":
+    gate_ok = not hard_fail and not ratio_fail and not hard_cap_fail and not batch_fail
+else:
+    # legacy relative/abs：保留旧 thr 判定，避免显式回退模式变成只看 cap。
+    legacy_thr_fail = med_fast_p50 > thr or med_fast_p95 > thr
+    gate_ok = not hard_fail and not legacy_thr_fail and not batch_fail
 margin = ((thr - med_fast_p95) / thr * 100.0) if thr else 0.0
 summary = (
     f"min={min(fast_p95):.3f};median={med_fast_p95:.3f};"
