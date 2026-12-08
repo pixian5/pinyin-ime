@@ -186,6 +186,10 @@ check "稳定门禁失败不写 history" grep -q 'GATE HISTORY' scripts/gate-sta
 check "快速门禁失败不写 history" grep -q 'GATE HISTORY' bench/perf/gate-decode.js
 check "重复门禁失败回滚 history" grep -q 'GATE REPEAT ROLLBACK' scripts/gate-repeat.sh
 check "阈值选择器过滤坏样本" grep -q 'sample_usable' scripts/gate-threshold.py
+check "稳定门禁诊断用 over-thr" grep -Fq 'over-thr {over_thr}/{runs}' scripts/gate-stable.sh
+check "稳定门禁尾部用 thr 标签" grep -Fq '| thr {thr:.3f}' scripts/gate-stable.sh
+check "趋势诊断用 over-thr" grep -Fq 'over-thr {fields[16]}' scripts/perf_trend.py
+check "稳定门禁诊断不再用 over-cap" bash -c '! grep -q "over-cap" scripts/gate-stable.sh'
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
 check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'

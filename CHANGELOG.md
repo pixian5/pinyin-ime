@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.352（2026-12-08）
+
+- 门禁诊断文案区分“当次阈值 thr”和“4.0ms 硬 cap”：`GATE STABLE` 的 `over-cap` 改为 `over-thr`，`GATE TAIL` 的 `over-cap` 改为 `over-thr`，末段 `cap {thr}` 改为 `thr {thr}`；统计口径仍是 `p95 > thr`，判定逻辑不变。
+- `perf_trend.py` 的 `TREND RECORDED` 同步输出 `over-thr`；`--over-cap` 参数名和趋势列 `over_cap` 保留，作为历史 schema 兼容名，help 文案明确它表示“超过 thr”而非 `4.0ms cap`。
+- `scripts/ci_static.sh` 增加诊断文案检查：要求稳定门禁输出 `over-thr`、`GATE TAIL` 使用 `thr` 标签，且不再出现 `GATE ... over-cap` 诊断。
+- 版本镜像更新到 `0.9.352`；未改门禁阈值/判定、产品代码、词频、alpha、NBest、`history`/`trend` 数据或 `4.0ms` cap。当前阈值仍 `relative 3.9 / same / local_n 3`。
+
 ## v0.9.351（2026-12-08）
 
 - 修坏样本自举：`scripts/gate-stable.sh` 的汇总行只在 `gate ok` 时写入 `bench/perf-history.tsv`；gate fail 输出 `GATE HISTORY | skipped fail`，`GATE STABLE` 标 `history skip-fail`，不再把失败中位写进阈值窗口。

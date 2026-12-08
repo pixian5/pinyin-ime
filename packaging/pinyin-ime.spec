@@ -75,6 +75,8 @@ cp -a usr %{buildroot}/usr
 
 %changelog
 * Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- v0.9.352：门禁诊断区分 over-thr 与 4.0ms cap，趋势列保留 over_cap
+* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.351：gate fail 样本不写 history，重复门禁失败回滚
 * Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
 - v0.9.350：relative 阈值加 3.9ms 软护栏，保留 4.0ms 硬 cap

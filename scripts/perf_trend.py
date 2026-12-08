@@ -170,7 +170,7 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
     print(
         f"TREND RECORDED | file {path} | version {fields[0]} | "
         f"p95 {fields[10]}ms | margin {fields[13]}% | runs {fields[14]} | "
-        f"over-cap {fields[16]}"
+        f"over-thr {fields[16]}"
     )
     return 0
 
@@ -236,7 +236,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--margin-pct")
     p.add_argument("--runs")
     p.add_argument("--source")
-    p.add_argument("--over-cap", default="-", help="p95 超过 cap 的采样次数；旧数据可写 -")
+    p.add_argument("--over-cap", default="-", help="p95 超过当前门禁 thr 的采样次数；趋势列历史名 over_cap，旧数据可写 -")
     return p
 
 
