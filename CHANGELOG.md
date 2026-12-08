@@ -9,6 +9,7 @@
 - 测试：`test_gate_threshold.py` **12/12**（7 条负 margin 坏行 + 3 条好样本，阈值只算好样本的 2.7ms），`test_gate_repeat.sh` **3/3**（第 2 次 fail 时 4 行全部回滚到 0）；`ci_static` 增加失败不写/回滚/坏样本过滤检查。
 - 故障注入验证：`PINYIN_IME_GATE_DIAG_FAKE_P95=4.5` 的 stable 3 次为 `gate fail / history skip-fail`，history **105→105**；fast 单次同样 `gate fail / history skip-fail`、**105→105**；样本已还原。
 - 当前 history 仍 **105** 行 / 严格过滤 **62** 条、`0.9.349` **13/13**，阈值仍 `relative 3.9 / same / local_n 10`。
+- [CI run 47989532805](https://github.com/pixian5/pinyin-ime/actions/runs/47989532805) 为 Success；本轮源码改动已推送 GitHub 与 GitCode。
 - 未改产品代码、词频、alpha、NBest、`local_abs_ms=3.3`、`ci_abs_ms=4.0` 或 `4.0ms` cap。
 
 ## v0.9.350（2026-12-08）
