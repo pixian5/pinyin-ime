@@ -6,7 +6,7 @@
 - 新增 `scripts/perf_thresholds.py`：读取仓库默认配置或 `PINYIN_IME_THRESHOLD_CONFIG`，校验字段、数值范围及 `local_abs/ci_abs/trend_thr <= cap`，提供 `--get`、`--json`、`--shell`；非法配置直接报错。
 - `scripts/gate-threshold.py`、`scripts/gate-stable.sh`、`scripts/gate-decode.sh`、`bench/perf/gate-decode.js`、`scripts/filter_perf_history.py`、`scripts/trend_policy.py`、`scripts/perf_trend.py` 全部改为读取同一配置；`gate-stable.sh` 输出 `GATE THRESHOLD PROFILE`。
 - 判定语义保持不变：同宿/同 key 窗口 p95 中位数 × `1.25` 优先；历史不足回退 env abs；最终受 `4.0ms` 硬 cap；env abs 本身不得超过 cap。CI 原来的 `5.1ms` 在 4.0 cap 下从未生效；删除 workflow 的 abs 覆盖，CI 直接从配置读 `ci_abs_ms=4.0`。
-- 修正新宿主 bootstrap：`latest` 借同 env 最近宿主的 relative 阈值时，若低于当前 env 的 abs，则改用 abs。首个 0.9.348 CI run 中 `runnervmdxvd2` 只有 2 条同 key 样本，借到 Intel 宿主的 `3.4ms`，而当前 p95 3.6ms 导致 `over-cap 10/10`；改为 `4.0ms` 后同 run 通过。
+- 修正新宿主 bootstrap：`latest` 借同 env 最近宿主的 relative 阈值时，若低于当前 env 的 abs，则改用 abs。首个 0.9.348 CI run 中 `runnervmdxvd2` 只有 2 条同 key 样本，借到 Intel 宿主的 `3.4ms`，而当前 p95 3.6ms 导致 `over-cap 10/10`；修正后同一夹具输出 `4.0ms`；[CI run 47968758276](https://github.com/pixian5/pinyin-ime/actions/runs/47968758276) 全绿（8 job，0 失败，2 skipped），首跑 `mode abs | latest | thr 4.0 | p95 3.585 | gate ok`。
 - 趋势表继续固定 `trend_thr_ms=4.0` 作为跨版本审计点；当前动态门禁可能算出 `3.8ms`，两者分别代表“趋势审计口径”和“当次判定口径”，不再混写。
 - 新增 `scripts/test_perf_thresholds.py` **7/7**；`test_gate_threshold.py` 扩为 **8/8**（含 abs>cap 拒绝、CI latest 不低于 abs）；`ci_static` 接入配置语法/自测/消费方检查。chroot 实跑快速门禁 `thr 3.8ms / p95 3.015ms / margin 20.7% / gate ok`，三次稳定门禁 `p95 3.028–3.145ms / median 3.046ms / CV 2.05% / 3/3 ok`。
 
