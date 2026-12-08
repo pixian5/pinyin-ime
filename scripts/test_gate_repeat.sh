@@ -52,6 +52,48 @@ FAKE
   fi
 }
 
+case_fail_rollback() {
+  local dir="$TMP/fail"
+  mkdir -p "$dir/scripts" "$dir/bench"
+  cp "$ROOT/scripts/gate-repeat.sh" "$dir/scripts/gate-repeat.sh"
+  printf 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\n' > "$dir/bench/perf-history.tsv"
+
+  # 假门禁：每次都追加一行；第 2 次返回 1，验证 gate-repeat 会回滚本次全部行。
+  cat > "$dir/scripts/gate-stable.sh" <<'FAKE'
+#!/bin/bash
+set -euo pipefail
+count=$(( $(cat calls.count 2>/dev/null || echo 0) + 1 ))
+echo "$count" > calls.count
+printf '2026-12-08T00:00:00+08:00\t0.9.351\tdecode-gate\t2.000\t3.000\t0.000\t0.000\tci\t3.400\t11.76\tfake\t2\tfake-host\tfake|2\t0.10\n' >> bench/perf-history.tsv
+if [ "$count" -eq 2 ]; then exit 1; fi
+exit 0
+FAKE
+  chmod +x "$dir/scripts/gate-stable.sh"
+
+  set +e
+  GATE_REPEATS=4 bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
+  local rc=$?
+  set -e
+  if [ "$rc" -ne 1 ]; then
+    echo "FAIL: fail-rollback exit=$rc expected=1"
+    fail=1
+  fi
+  local rows
+  rows="$(awk 'NR > 1 && NF > 0 {n++} END{print n+0}' "$dir/bench/perf-history.tsv")"
+  if [ "$rows" -ne 0 ]; then
+    echo "FAIL: fail-rollback rows=$rows expected=0"
+    fail=1
+  fi
+  if ! grep -q 'GATE REPEAT ROLLBACK' "$dir/out"; then
+    echo "FAIL: fail-rollback missing ROLLBACK"
+    fail=1
+  fi
+  if ! grep -q 'history +0' "$dir/out"; then
+    echo "FAIL: fail-rollback summary not +0"
+    fail=1
+  fi
+}
+
 case_zero() {
   local dir="$TMP/zero"
   mkdir -p "$dir/scripts" "$dir/bench"
@@ -72,9 +114,10 @@ case_zero() {
 }
 
 case_4
+case_fail_rollback
 case_zero
 if [ "$fail" -ne 0 ]; then
   echo "GATE_REPEAT_TEST FAIL"
   exit 1
 fi
-echo "GATE_REPEAT_TEST OK (2/2)"
+echo "GATE_REPEAT_TEST OK (3/3)"

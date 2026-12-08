@@ -2,7 +2,8 @@
 # 自适应 decode 门禁：先采 3 次；全 <80% 阈值直接 fast-pass；
 # 其余情况补到 GATE_SAMPLES（默认 10）取中位数，不在 3 个样本上 early-fail。
 # 单次采样用 gate-decode.js --defer-abs，避免一次离群 p95 直接判红；
-# 相对收益/候选差异仍在每次采样里硬失败。
+# 相对收益/候选差异仍在每次采样里硬失败；gate fail 的汇总行不写 history，
+# 防止坏样本进入阈值窗口后被后续重复门禁当 bootstrap。
 # 本地 full/10 次/thr=4.0/relative 会把稳定中位自动追加到 bench/perf-trend.tsv；
 # CI 任意 thr 的 relative/abs 行写 bench/perf-trend-ci.tsv，比较时按 thr_ms 分组；
 # PINYIN_IME_TREND_GROUP=0 时 CI 只记 thr=4.0（回到 0.9.341 及以前的口径）；
@@ -290,31 +291,38 @@ except OSError:
     pass
 
 history_ok = False
-try:
-    version = version_file.read_text().strip() or "unknown"
-    now = __import__("datetime").datetime.now().astimezone().isoformat(timespec="seconds")
-    row = "\t".join([
-        now,
-        version,
-        "decode-gate",
-        f"{med_fast_p50:.3f}",
-        f"{med_fast_p95:.3f}",
-        "0.000",
-        "0.000",
-        env_label,
-        f"{thr:.3f}",
-        f"{margin:.2f}",
-        host_cpu or '-',
-        host_cores,
-        host_name or '-',
-        host_fp,
-        load1,
-    ])
-    with history_file.open("a", encoding="utf-8") as fh:
-        fh.write(row + "\n")
-    history_ok = True
-except OSError as exc:
-    print(f"GATE STABLE FAIL: 无法追加历史 {history_file}: {exc}", file=sys.stderr)
+if not gate_ok:
+    print(
+        f"GATE HISTORY | skipped fail | p95 {med_fast_p95:.3f} | thr {thr:.3f} | "
+        f"path {path_label} | runs {runs} | reason gate fail",
+        file=sys.stderr,
+    )
+else:
+    try:
+        version = version_file.read_text().strip() or "unknown"
+        now = __import__("datetime").datetime.now().astimezone().isoformat(timespec="seconds")
+        row = "\t".join([
+            now,
+            version,
+            "decode-gate",
+            f"{med_fast_p50:.3f}",
+            f"{med_fast_p95:.3f}",
+            "0.000",
+            "0.000",
+            env_label,
+            f"{thr:.3f}",
+            f"{margin:.2f}",
+            host_cpu or '-',
+            host_cores,
+            host_name or '-',
+            host_fp,
+            load1,
+        ])
+        with history_file.open("a", encoding="utf-8") as fh:
+            fh.write(row + "\n")
+        history_ok = True
+    except OSError as exc:
+        print(f"GATE STABLE FAIL: 无法追加历史 {history_file}: {exc}", file=sys.stderr)
 
 sorted_p95 = sorted(fast_p95)
 over_cap = sum(1 for value in fast_p95 if value > thr)
@@ -330,7 +338,7 @@ print(
     f"mean {mean_p95:.3f} | cv {cv:.2f}% | env {env_label} | mode {gate_mode} | host-match {host_match} | thr {thr_label} | cpu {cpu_label} | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
-    f"history {'y' if history_ok else 'n'}"
+    f"history {'y' if history_ok else ('skip-fail' if not gate_ok else 'n')}"
 )
 print(
     f"GATE TAIL | over-cap {over_cap}/{runs} | max {max(fast_p95):.3f} | "

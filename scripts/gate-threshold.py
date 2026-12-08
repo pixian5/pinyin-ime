@@ -92,6 +92,29 @@ def row_key(row) -> str:
     return f"{normalize_cpu(row[10].strip())}|{row[11].strip()}|{row[12].strip()}"
 
 
+def sample_usable(row) -> bool:
+    """只让通过口径的旧样本进入阈值窗口。
+
+    新写入的 gate fail 行已在 gate-stable / gate-decode 侧拦截；这里再兜底
+    过滤旧 history 里的负 margin、超 cap、margin 不一致行，避免历史坏样本
+    继续影响 relative 阈值。
+    """
+    try:
+        p95 = float(row[4])
+        thr = float(row[8])
+        margin = float(row[9])
+    except (IndexError, ValueError):
+        return False
+    if p95 <= 0 or thr <= 0 or thr > DEFAULT_CAP_MS:
+        return False
+    if margin < 0:
+        return False
+    calculated = (thr - p95) / thr * 100.0
+    if abs(calculated - margin) > 0.1:
+        return False
+    return True
+
+
 def host_key_matches(row) -> bool:
     """history 的 host 指纹必须与 CPU/核数列一致；空指纹是旧行，保留。"""
     fingerprint = row[13].strip()
@@ -133,7 +156,7 @@ def pick(rows, env, key, abs_ms, factor, cap_ms, guard_ms, window, min_samples):
         for row in rows:
             if row[7] != env or row_key(row) != k:
                 continue
-            if not host_key_matches(row):
+            if not host_key_matches(row) or not sample_usable(row):
                 continue
             out.append(float(row[4]))
             last = float(row[4])

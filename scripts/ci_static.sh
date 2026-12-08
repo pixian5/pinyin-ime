@@ -182,6 +182,10 @@ check "阈值选择器读统一配置" grep -q 'perf_thresholds' scripts/gate-th
 check "稳定门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-stable.sh
 check "快速门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-decode.sh
 check "阈值配置含 relative 护栏" test "$(python3 scripts/perf_thresholds.py --get relative_guard_ms)" = 3.9
+check "稳定门禁失败不写 history" grep -q 'GATE HISTORY' scripts/gate-stable.sh
+check "快速门禁失败不写 history" grep -q 'GATE HISTORY' bench/perf/gate-decode.js
+check "重复门禁失败回滚 history" grep -q 'GATE REPEAT ROLLBACK' scripts/gate-repeat.sh
+check "阈值选择器过滤坏样本" grep -q 'sample_usable' scripts/gate-threshold.py
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
 check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'

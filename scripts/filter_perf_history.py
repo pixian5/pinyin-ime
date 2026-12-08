@@ -11,7 +11,7 @@
 - host 指纹非空时必须是 `CPU|核数|MemTotal` 三段，且 CPU/核数与列一致，
   防止机型字段和宿主指纹互相矛盾。
 
-history 不记录 gate 状态；margin<0 只能识别部分 gate fail 行，其余 fail 行仍需日志确认。
+新写入只落 gate ok 样本；旧 history 没有 gate 状态，margin<0 仍作为部分 fail 行识别。
 """
 from __future__ import annotations
 
@@ -211,7 +211,7 @@ def main() -> int:
     for reason, count in sorted(dropped.items()):
         print(f"PERF_FILTER DROP | {reason} {count}", file=sys.stderr)
     print(
-        "PERF_FILTER NOTE | gate ok 未记录在 history；margin<0 只能排除部分 fail 行",
+        "PERF_FILTER NOTE | 新 history 只落 gate ok 样本；旧行无 gate 状态，margin<0 仍作为部分 fail 识别",
         file=sys.stderr,
     )
     return 0

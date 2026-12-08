@@ -16,9 +16,10 @@ HEADER = (
 
 def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local") -> str:
     fingerprint_key = fp_key if fp_key is not None else key
+    margin = (4.0 - p95) / 4.0 * 100.0
     return "\t".join([
         "2026-12-07T20:00:00+08:00", "0.9.999", "decode-gate",
-        "2.500", f"{p95:.3f}", "0.000", "0.000", env, "4.000", "37.50",
+        "2.500", f"{p95:.3f}", "0.000", "0.000", env, "4.000", f"{margin:.2f}",
         key, "2", host_name, f"{fingerprint_key}|2|4129432 kB", "0.47",
     ])
 
@@ -103,6 +104,17 @@ def main() -> int:
         assert float(fields[0]) == 3.7, fields
         checks += 1
 
+        # 旧 history 的负 margin 坏行必须被阈值窗口过滤；否则 7 条坏行会把
+        # 中位数抬到 3.9，剩下的 3 条好样本应只算出 2.7。
+        good = [history_row(2.0 + i / 10, "host-a") for i in range(3)]
+        bad = history_row(3.9, "host-a").split("\t")
+        bad[8] = "3.600"
+        bad[9] = "-8.33"
+        fields = run_case(tmp, good + ["\t".join(bad) for _ in range(7)])
+        assert fields[1] == "relative", fields
+        assert float(fields[0]) == 2.7, fields
+        checks += 1
+
         # 空 history：abs + none。
         fields = run_case(tmp, [])
         assert fields[1] == "abs", fields
@@ -159,7 +171,7 @@ def main() -> int:
         assert "guard 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/11)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/12)")
     return 0
 
 

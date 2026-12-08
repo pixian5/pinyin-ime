@@ -4,6 +4,8 @@
 # 默认 4 次：前 3 次追加 3 条同宿 history，第 4 次用这 3 条验证 host-match same；
 # 0.9.349 起 host_name 进入阈值 key，前 3 次宿主样本不足，走 abs。
 # 前 N-1 次关闭趋势记录，最后一次按原设置记录，保证每个 CI run 只多一条 CI 趋势行。
+# 任何一次 fail 都会在结束时把本次新增 history 回滚，避免失败门禁的（部分）样本
+# 进入下一次重复的阈值窗口；逐次指标仍保留在 bench/perf-runs 和 job 日志里。
 # 可用 GATE_REPEATS 覆盖次数；GATE_REPEATS=1 等价于原单次门禁。
 set -uo pipefail
 
@@ -20,6 +22,14 @@ if [ "$REPEATS" -lt 1 ]; then
 fi
 
 HISTORY="$ROOT/bench/perf-history.tsv"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+HISTORY_BACKUP="$TMP/perf-history.before.tsv"
+HISTORY_EXISTED=0
+if [ -f "$HISTORY" ]; then
+  cp "$HISTORY" "$HISTORY_BACKUP"
+  HISTORY_EXISTED=1
+fi
 history_rows() {
   awk 'NR > 1 && NF > 0 { n++ } END { print n + 0 }' "$HISTORY" 2>/dev/null || echo 0
 }
@@ -61,6 +71,17 @@ AFTER="$(history_rows)"
 ADDED=$((AFTER - BEFORE))
 if [ "$ADDED" -lt 0 ]; then
   ADDED=0
+fi
+if [ "$fails" -gt 0 ]; then
+  ROLLBACK=$ADDED
+  if [ "$HISTORY_EXISTED" -eq 1 ]; then
+    cp "$HISTORY_BACKUP" "$HISTORY"
+  else
+    rm -f "$HISTORY"
+  fi
+  AFTER="$(history_rows)"
+  ADDED=0
+  echo "GATE REPEAT ROLLBACK | removed $ROLLBACK rows | total $AFTER | fails $fails" >&2
 fi
 echo "GATE REPEAT SUMMARY | repeats $REPEATS | history +$ADDED | total $AFTER | fails $fails" >&2
 

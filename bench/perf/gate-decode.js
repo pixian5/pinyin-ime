@@ -252,18 +252,24 @@ const marginState = values.fastP95 > absIncMs
   ? 'fail'
   : marginPct >= 10 ? 'ok' : marginPct >= 3 ? 'warn' : 'near';
 const historyEnabled = process.env.PINYIN_IME_GATE_HISTORY !== '0';
-const historyOk = historyEnabled ? appendHistory(values, marginPct) : true;
+let historyOk = true;
+if (historyEnabled && ok) {
+  historyOk = appendHistory(values, marginPct);
+} else if (historyEnabled) {
+  console.error(`GATE HISTORY | skipped fail | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(1)} | reason gate fail`);
+}
+const historyLabel = !historyEnabled ? '-' : ok ? (historyOk ? 'y' : 'n') : 'skip-fail';
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
 console.log(`GATE HOST | cpu ${host.cpu || '-'} | cores ${host.cores} | host ${host.host || '-'}`);
 console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | abs ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'} | thr ${absIncMs.toFixed(1)}ms`);
 console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${absIncMs.toFixed(1)}ms`);
-console.log(`GATE MARGIN | thr ${absIncMs.toFixed(1)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyEnabled ? (historyOk ? 'y' : 'n') : '-'}`);
+console.log(`GATE MARGIN | thr ${absIncMs.toFixed(1)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyLabel}`);
 if (marginState === 'warn' || marginState === 'near') {
   console.log(`GATE MARGIN ${marginState.toUpperCase()}: 建议重测基线；RETEST: ${retestCommand()}`);
 }
-if (!historyOk) fail(`无法追加历史 ${historyFile}`);
+if (historyEnabled && ok && !historyOk) fail(`无法追加历史 ${historyFile}`);
 if (!ok) {
   console.error(`断言失败：relative=${relativeOk} abs=${absOk} dblslow=${dblSlowCaught} ` +
     `fastP50=${values.fastP50} fastP95=${values.fastP95} fastDelta=${fastDelta}% fastDiff=${fastDiff} ` +
