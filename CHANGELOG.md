@@ -6,7 +6,7 @@
 - `scripts/gate-threshold.py` 的 `pick()` 只消费当前宿主样本；`recent_host_key()` 仅保留给 local/CI 交叉展示。`same` 表示同宿主 relative，`none` 表示宿主样本不足走 abs。
 - 重写 `scripts/test_gate_threshold.py` **8/8**：新增其他宿主满 3 条不借、当前宿主 2 条不借、同 CPU 不同宿主走 abs、宿主指纹不匹配行过滤等反例。
 - 同步 `gate-stable.sh`、`check_host_model.py`、`gate-repeat.sh` 的注释口径；版本镜像更新到 `0.9.349`。
-- 本轮不新增 history 样本：`bench/perf-history.tsv` 仍 **92** 行 / 严格过滤 **49** 条，`bench/perf-trend.tsv` 仍 **8** 行。
+- 补 0.9.349 当前宿主三条 bootstrap 样本：p95 `3.043 / 2.983 / 3.034ms`，均 `over-cap 0/10`、`gate ok`；`bench/perf-history.tsv` **92→95**，严格过滤 **49→52**，`0.9.349` **3/3**；补后阈值切 `relative 3.8 / same`，`bench/perf-trend.tsv` 仍 **8** 行。
 - [CI run 47980322249](https://github.com/pixian5/pinyin-ime/actions/runs/47980322249) 全绿：**8 job，0 失败，2 skipped**；`build-eval` 通过，宿主维度门禁未出现跨宿主混样失败。
 
 ## v0.9.348（2026-12-08）
