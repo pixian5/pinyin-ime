@@ -7,6 +7,7 @@
 - 重写 `scripts/test_gate_threshold.py` **8/8**：新增其他宿主满 3 条不借、当前宿主 2 条不借、同 CPU 不同宿主走 abs、宿主指纹不匹配行过滤等反例。
 - 同步 `gate-stable.sh`、`check_host_model.py`、`gate-repeat.sh` 的注释口径；版本镜像更新到 `0.9.349`。
 - 补 0.9.349 当前宿主三条 bootstrap 样本：p95 `3.043 / 2.983 / 3.034ms`，均 `over-cap 0/10`、`gate ok`；`bench/perf-history.tsv` **92→95**，严格过滤 **49→52**，`0.9.349` **3/3**；补后阈值切 `relative 3.8 / same`，`bench/perf-trend.tsv` 仍 **8** 行。
+- 连续跑 10 次门禁：**10/10 `gate ok`、`fails 0`、每次 `over-cap 0`**；p95 中位 `3.001–3.099ms`，最大单次 p95 `3.278ms`；history **95→105**，严格过滤 **52→62**，`0.9.349` **13/13**；当前阈值 `relative 3.9 / same`，trend 仍 **8** 行。
 - [CI run 47980322249](https://github.com/pixian5/pinyin-ime/actions/runs/47980322249) 全绿：**8 job，0 失败，2 skipped**；`build-eval` 通过，宿主维度门禁未出现跨宿主混样失败。
 
 ## v0.9.348（2026-12-08）
