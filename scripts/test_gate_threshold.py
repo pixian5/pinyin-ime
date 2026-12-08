@@ -14,24 +14,33 @@ HEADER = (
 )
 
 
-def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None) -> str:
+def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local") -> str:
     fingerprint_key = fp_key if fp_key is not None else key
     return "\t".join([
         "2026-12-07T20:00:00+08:00", "0.9.999", "decode-gate",
-        "2.500", f"{p95:.3f}", "0.000", "0.000", "local", "4.000", "37.50",
+        "2.500", f"{p95:.3f}", "0.000", "0.000", env, "4.000", "37.50",
         key, "2", host_name, f"{fingerprint_key}|2|4129432 kB", "0.47",
     ])
 
 
-def run_case(tmp: Path, rows: list[str], *, host: str = "host-a", cpu: str = "Test CPU") -> list[str]:
+def run_case(
+    tmp: Path,
+    rows: list[str],
+    *,
+    host: str = "host-a",
+    cpu: str = "Test CPU",
+    env: str = "local",
+    abs_ms: str = "3.3",
+) -> list[str]:
     history = tmp / "perf-history.tsv"
     history.write_text(HEADER + "\n" + "\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
     proc = subprocess.run(
         [
             sys.executable, str(SCRIPT),
-            "--env", "local", "--history", str(history),
+            "--env", env, "--history", str(history),
             "--cpu", cpu, "--cores", "2", "--host", host,
-            "--abs", "3.3", "--cap", "4.0", "--factor", "1.25", "--min-samples", "3",
+            "--abs", abs_ms, "--abs-ci", "4.0", "--cap", "4.0",
+            "--factor", "1.25", "--min-samples", "3",
         ],
         text=True, capture_output=True,
     )
@@ -87,6 +96,16 @@ def main() -> int:
         assert float(fields[0]) == 3.9, fields
         checks += 1
 
+        fields = run_case(
+            tmp,
+            [history_row(2.8 + i / 10, "host-b", env="ci") for i in range(3)],
+            host="host-a", cpu="Other CPU", env="ci", abs_ms="4.0",
+        )
+        assert fields[1] == "abs", fields
+        assert fields[12] == "latest", fields
+        assert float(fields[0]) == 4.0, fields
+        checks += 1
+
         history = tmp / "perf-history.tsv"
         history.write_text(HEADER + "\n", encoding="utf-8")
         proc = subprocess.run(
@@ -101,7 +120,7 @@ def main() -> int:
         assert "abs 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/7)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/8)")
     return 0
 
 

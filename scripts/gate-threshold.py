@@ -121,7 +121,8 @@ def pick(rows, env, key, host, abs_ms, factor, cap_ms, window, min_samples, fall
     阈值仍按 CPU|核数 分组；host_name 只决定选样优先级和匹配标签：
     - same：当前 host_name 有足够样本，阈值用它；
     - same-key：host_name 样本不足，但同 CPU|核数 有足够样本；
-    - latest：当前宿主键样本不足，借同 env 最近宿主；
+    - latest：当前宿主键样本不足，借同 env 最近宿主；借来的 relative 不得低于当前 env 的 abs，
+  否则新宿主第一次 bootstrap 会被旧宿主更低的 p95 误判为回归。
     - none：没有可用历史，走绝对阈值。
     """
     def values_for(k, only_host=None):
@@ -168,8 +169,13 @@ def pick(rows, env, key, host, abs_ms, factor, cap_ms, window, min_samples, fall
             vals, latest, p50s, latest_p50 = fvals, flatest, fp50s, flatest_p50
             match = "latest"
     if len(vals) >= min_samples:
-        return (math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10,
-                "relative", same_n, latest, match,
+        rel = math.ceil(min(cap_ms, statistics.median(vals) * factor) * 10) / 10
+        # latest 借的是同 env 最近宿主，不能比当前 env 的 abs 更紧；
+        # 否则新宿主第一次 bootstrap 会被旧宿主更低的 p95 误判为回归。
+        if match == "latest" and rel < abs_ms:
+            return (round(min(abs_ms, cap_ms), 1), "abs", same_n, latest, match,
+                    statistics.median(p50s) if p50s else 0.0)
+        return (rel, "relative", same_n, latest, match,
                 statistics.median(p50s) if p50s else 0.0)
     # 绝对回退也必须守住 cap，不能让任何 env 的回退绕过统一上限。
     return (round(min(abs_ms, cap_ms), 1), "abs", same_n, latest, "none",
