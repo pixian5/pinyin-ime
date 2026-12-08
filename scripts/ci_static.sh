@@ -181,7 +181,7 @@ check "快速门禁入口读统一阈值" grep -q 'perf_thresholds.py' scripts/g
 check "阈值选择器读统一配置" grep -q 'perf_thresholds' scripts/gate-threshold.py
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
-check "CI 使用 4.0 绝对阈值" grep -Fq 'PINYIN_IME_DECODE_ABS_INC_MS: "4.0"' .github/workflows/ci.yml
+check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'
 check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 check "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml

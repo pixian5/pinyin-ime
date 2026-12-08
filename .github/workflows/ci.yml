@@ -53,9 +53,8 @@ jobs:
 
       - name: Decode gate
         env:
-          # 统一按 4.0ms cap；CI abs 与 cap 同值，不再保留无效的 5.1。
+          # 不写死 abs；CI 走 thresholds.json 的 ci_abs_ms=4.0。
           PINYIN_IME_GATE_ENV: "ci"
-          PINYIN_IME_DECODE_ABS_INC_MS: "4.0"
           # 仓库变量 PINYIN_IME_TREND_GROUP=0 可只记 thr=4.0；未设时脚本默认 1。
           PINYIN_IME_TREND_GROUP: ${{ vars.PINYIN_IME_TREND_GROUP }}
           # 同一 job 内重复门禁补同宿样本；默认 4（3 条种子 + 第 4 次验证 same）。
