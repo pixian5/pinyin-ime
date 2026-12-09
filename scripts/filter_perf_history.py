@@ -27,7 +27,7 @@ import perf_thresholds
 
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate"
 )
 COLUMNS = HEADER.split("\t")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")

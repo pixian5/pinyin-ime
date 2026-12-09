@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.355（2026-12-09）
+
+- `bench/perf-history.tsv` 增加第 16 列 `gate`：`gate-stable.sh` 写盘行固定填 `ok`，历史缺列行统一回填 `unknown`（旧数据可读、不改语义）。
+- 迁移点同步：`ci_static.sh` 表头断言改 16 列；`merge-history.sh` 表头/新行校验 16 列、读旧 15 列历史自动补 `unknown`；`filter_perf_history.py` 表头加 `gate` 并更新夹具。
+- 目的：给“门禁通过才落盘”的状态留出显式字段，后续可安全记录 skip-fail 而在数据层区分，不用靠行数推断。
+- 验证：`PERF_FILTER_TEST OK (6/6)`；`perf-history.tsv` 121 行（含表头）全部 16 列。
+
 ## v0.9.354（2026-12-09）
 
 - 修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘：`gate-stable.sh` 原先无条件 `export PINYIN_IME_GATE_HISTORY=0`，只压住 10 次子采样，末尾仍追加 1 行汇总；实测显式设 0 时 history 仍 **117→118**。

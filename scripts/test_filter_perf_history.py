@@ -10,7 +10,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("filter_perf_history.py")
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate"
 )
 
 
@@ -30,7 +30,7 @@ def row(
     fingerprint = host_fp if host_fp is not None else f"{cpu}|{cores}|1 kB"
     return "\t".join(
         [ts, version, mode, p50, p95, "0.000", "0.000", "local",
-         thr, margin, cpu, cores, host, fingerprint, "0.10"]
+         thr, margin, cpu, cores, host, fingerprint, "0.10", "ok"]
     )
 
 
@@ -91,7 +91,7 @@ def main() -> int:
             rc=0,
             want="host_key_mismatch 1",
         ),
-        check("bad_columns", [valid_a, "\t".join(["x"] * 14)], rc=2, want="列数"),
+        check("bad_columns", [valid_a, "\t".join(["x"] * 15)], rc=2, want="列数"),
         check("duplicate_timestamp", [valid_a, valid_a], rc=2, want="timestamp 与第 2 行重复"),
     ]
     passed = sum(cases)

@@ -1,121 +1,121 @@
-timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1
-2026-12-05T19:34:18.907+08:00	0.9.292	ipc	21.462	30.873	33.856	20.622	-	0.000	0.000					-
-2026-12-05T20:11:46+08:00	0.9.293	core	15.085	21.875	23.364	14.895	-	0.000	0.000					-
-2026-12-05T20:11:55.014+08:00	0.9.293	ipc	15.264	21.554	23.169	14.924	-	0.000	0.000					-
-2026-12-05T20:53:17+08:00	0.9.294	split	0.056	0.071	0.085	0.055	-	0.000	0.000					-
-2026-12-06T01:32:45.878+08:00	0.9.300	decode-ci	2.677	3.781	3.941	0.000	-	0.000	0.000					-
-2026-12-06T02:09:08.817+08:00	0.9.300	decode-ci	2.780	3.851	4.001	0.000	-	0.000	0.000					-
-2026-12-06T02:16:00.129+08:00	0.9.300	decode-ci	2.656	3.681	3.760	0.000	-	0.000	0.000					-
-2026-12-06T04:46:38.993+08:00	0.9.304	decode-gate	2.285	3.171	0.000	0.000	local	3.300	3.91					-
-2026-12-06T04:46:46.438+08:00	0.9.304	decode-gate	2.288	3.187	0.000	0.000	ci	5.100	37.51					-
-2026-12-06T05:43:26.499+08:00	0.9.304	decode-gate	2.183	3.026	0.000	0.000	local	3.300	8.30					-
-2026-12-06T05:43:31.282+08:00	0.9.304	decode-gate	2.209	3.045	0.000	0.000	local	3.300	7.73					-
-2026-12-06T05:43:36.101+08:00	0.9.304	decode-gate	2.193	3.034	0.000	0.000	local	3.300	8.06					-
-2026-12-06T05:43:40.884+08:00	0.9.304	decode-gate	2.169	3.012	0.000	0.000	local	3.300	8.73					-
-2026-12-06T05:43:45.627+08:00	0.9.304	decode-gate	2.176	3.035	0.000	0.000	local	3.300	8.03					-
-2026-12-06T05:43:50.368+08:00	0.9.304	decode-gate	2.179	3.004	0.000	0.000	local	3.300	8.97					-
-2026-12-06T05:43:55.147+08:00	0.9.304	decode-gate	2.185	3.031	0.000	0.000	local	3.300	8.15					-
-2026-12-06T05:43:59.906+08:00	0.9.304	decode-gate	2.178	3.027	0.000	0.000	local	3.300	8.27					-
-2026-12-06T05:44:04.706+08:00	0.9.304	decode-gate	2.185	3.090	0.000	0.000	local	3.300	6.36					-
-2026-12-06T05:44:09.500+08:00	0.9.304	decode-gate	2.181	3.038	0.000	0.000	local	3.300	7.94					-
-2026-12-06T05:44:18.199+08:00	0.9.304	decode-gate	2.230	3.100	0.000	0.000	local	3.300	6.06					-
-2026-12-06T05:44:22.996+08:00	0.9.304	decode-gate	2.190	3.031	0.000	0.000	local	3.300	8.15					-
-2026-12-06T05:44:27.778+08:00	0.9.304	decode-gate	2.181	3.034	0.000	0.000	local	3.300	8.06					-
-2026-12-06T05:44:32.575+08:00	0.9.304	decode-gate	2.179	3.018	0.000	0.000	local	3.300	8.55					-
-2026-12-06T05:44:37.367+08:00	0.9.304	decode-gate	2.181	3.035	0.000	0.000	local	3.300	8.03					-
-2026-12-06T05:45:12.926+08:00	0.9.304	decode-gate	2.205	3.022	0.000	0.000	local	3.300	8.42					-
-2026-12-06T05:45:17.682+08:00	0.9.304	decode-gate	2.176	3.018	0.000	0.000	local	3.300	8.55					-
-2026-12-06T05:45:51.604+08:00	0.9.305	decode-gate	2.198	3.051	0.000	0.000	local	3.300	7.55					-
-2026-12-06T05:45:56.482+08:00	0.9.305	decode-gate	2.191	3.065	0.000	0.000	local	3.300	7.12					-
-2026-12-06T06:14:01+08:00	0.9.305	decode-gate	2.214	3.101	0.000	0.000	local	3.300	6.03					-
-2026-12-06T06:14:59+08:00	0.9.305	decode-gate	2.213	3.109	0.000	0.000	local	3.300	5.80					-
-2026-12-06T06:15:07.668+08:00	0.9.305	decode-gate	2.292	3.230	0.000	0.000	local	3.300	2.12					-
-2026-12-06T06:41:41+08:00	0.9.306	decode-gate	2.396	3.244	0.000	0.000	local	3.300	1.71					-
-2026-12-06T06:41:58.625+08:00	0.9.307	decode-gate	2.613	3.524	0.000	0.000	local	3.300	-6.79					-
-2026-12-06T06:42:18+08:00	0.9.307	decode-gate	2.384	3.234	0.000	0.000	local	4.100	21.12					-
-2026-12-06T06:43:07+08:00	0.9.307	decode-gate	2.593	3.511	0.000	0.000	local	4.100	14.37					-
-2026-12-06T06:43:22+08:00	0.9.307	decode-gate	3.124	4.220	0.000	0.000	local	4.100	-2.93					-
-2026-12-06T06:44:27+08:00	0.9.307	decode-gate	2.379	3.232	0.000	0.000	local	3.300	2.06					-
-2026-12-06T07:53:14.479+08:00	0.9.307	decode-gate	2.646	3.617	0.000	0.000	local	3.300	-9.61	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T07:53:20.149+08:00	0.9.307	decode-gate	2.702	3.666	0.000	0.000	local	3.300	-11.09	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T07:53:25.501+08:00	0.9.307	decode-gate	2.595	3.514	0.000	0.000	local	3.300	-6.48	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T06:18:58+08:00	0.9.306	decode-gate	1.969	2.654	0.000	0.000	ci	5.100	47.96	AMD EPYC 7763	4	GitHub Actions 1000020831		-
-2026-12-06T06:47:21+08:00	0.9.307	decode-gate	2.020	2.807	0.000	0.000	ci	5.100	44.96	AMD EPYC 7763	4	GitHub Actions 1000020879		-
-2026-12-06T06:54:53+08:00	0.9.307	decode-gate	2.478	3.352	0.000	0.000	ci	5.100	34.27	AMD EPYC 7763	4	GitHub Actions 1000020879		-
-2026-12-06T07:54:55+08:00	0.9.307	decode-gate	2.648	3.607	0.000	0.000	local	4.000	9.82	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T07:55:02.965+08:00	0.9.307	decode-gate	2.669	3.672	0.000	0.000	local	4.000	8.20	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T07:56:37+08:00	0.9.307	decode-gate	2.620	3.577	0.000	0.000	local	4.000	10.58	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T07:58:16+08:00	0.9.308	decode-gate	2.614	3.568	0.000	0.000	local	4.000	10.80	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T08:09:11+08:00	0.9.308	decode-gate	2.659	3.619	0.000	0.000	local	4.000	9.54	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-
-2026-12-06T03:43:53Z	0.9.311	decode-gate	2.208	3.138	0.000	3.152	ci	3.600	12.8	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2		-
-2026-12-06T03:59:24+00:00	0.9.313	decode-gate	1.993	2.713	0.000	0.000	ci	4.000	32.17	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-130-149		-
-2026-12-06T04:04:35+00:00	0.9.313	decode-gate	2.455	3.458	0.000	0.000	ci	4.000	13.55	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2		-
-2026-12-06T21:49:20+08:00	0.9.318	decode-gate	2.807	3.939	0.000	0.000	local	4.000	1.51	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-g6g4ruzm-zogmb9n92y-dcambu05usr4qj0lrgkg-sandbox		-
-2026-12-06T22:28:04+08:00	0.9.319	decode-gate	2.401	3.260	0.000	0.000	local	3.300	1.23	Intel(R) Xeon(R) 6986P-C	2	vefaas-8u4p86q1-4gzikj6fmg-dcan0co4kn3tjm2utjhg-sandbox		-
-2026-12-06T22:42:31+08:00	0.9.319	decode-gate	2.723	3.767	0.000	0.000	local	4.000	5.83	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox		-
-2026-12-06T22:56:33+08:00	0.9.319	decode-gate	2.654	3.635	0.000	0.000	local	4.000	9.14	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.53
-2026-12-06T22:59:15+08:00	0.9.320	decode-gate	2.633	3.593	0.000	0.000	local	4.000	10.18	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.32
-2026-12-07T11:08:44+00:00	0.9.339	decode-gate	2.724	3.781	0.000	0.000	ci	4.000	5.47	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	INTEL(R) XEON(R) PLATINUM 8573C|4|16366488 kB	1.25
-2026-12-07T11:33:18+00:00	0.9.339	decode-gate	1.937	2.617	0.000	0.000	ci	4.000	34.58	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-128-119	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.39
-2026-12-07T12:33:04+00:00	0.9.340	decode-gate	1.965	2.665	0.000	0.000	ci	4.000	33.38	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-132-81	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.17
-2026-12-07T21:02:36+08:00	0.9.341	decode-gate	2.760	3.892	0.000	0.000	local	4.000	2.70	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-7v9y9ffhtt-dcbaal05rgr30c810qn0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47
-2026-12-07T13:08:13+00:00	0.9.341	decode-gate	2.004	2.763	0.000	0.000	ci	3.400	18.75	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-165	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.25
-2026-12-07T13:29:42+00:00	0.9.342	decode-gate	1.433	1.971	0.000	0.000	ci	3.400	42.03	AMD EPYC 9V45 96-Core Processor	4	runnervmdxvd2	AMD EPYC 9V45 96-Core Processor|4|16367492 kB	1.25
-2026-12-07T14:57:38+00:00	0.9.343	decode-gate	1.989	2.723	0.000	0.000	ci	3.400	19.91	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-136-145	Intel(R) Xeon(R) 6975P-C|4|16078388 kB	1.39
-2026-12-07T23:56:22+08:00	0.9.343	decode-gate	2.247	3.141	0.000	0.000	local	4.000	21.48	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47
-2026-12-07T23:57:14+08:00	0.9.343	decode-gate	2.335	3.214	0.000	0.000	local	4.000	19.65	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47
-2026-12-07T23:58:04+08:00	0.9.343	decode-gate	2.291	3.197	0.000	0.000	local	4.000	20.07	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47
-2026-12-07T23:58:20+08:00	0.9.343	decode-gate	2.268	3.145	0.000	0.000	local	4.000	21.38	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47
-2026-12-07T16:12:38+00:00	0.9.344	decode-gate	1.989	2.707	0.000	0.000	ci	3.400	20.38	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.28
-2026-12-07T16:13:22+00:00	0.9.344	decode-gate	1.977	2.692	0.000	0.000	ci	3.400	20.82	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.20
-2026-12-07T16:14:05+00:00	0.9.344	decode-gate	1.985	2.710	0.000	0.000	ci	3.400	20.28	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.10
-2026-12-07T16:14:50+00:00	0.9.344	decode-gate	2.000	2.718	0.000	0.000	ci	3.400	20.04	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.05
-2026-12-08T03:05:55+08:00	0.9.344	decode-gate	2.216	3.140	0.000	0.000	local	4.000	21.50	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
-2026-12-08T03:06:49+08:00	0.9.344	decode-gate	2.241	3.164	0.000	0.000	local	3.300	4.12	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
-2026-12-08T03:07:42+08:00	0.9.344	decode-gate	2.230	3.161	0.000	0.000	local	3.300	4.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
-2026-12-08T03:08:01+08:00	0.9.344	decode-gate	2.230	3.154	0.000	0.000	local	4.000	21.15	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50
-2026-12-08T05:10:16+08:00	0.9.344	decode-gate	1.603	2.204	0.000	0.000	local	4.000	44.90	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29
-2026-12-08T05:10:31+08:00	0.9.344	decode-gate	1.602	2.208	0.000	0.000	local	3.300	33.09	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29
-2026-12-08T05:10:46+08:00	0.9.344	decode-gate	1.613	2.206	0.000	0.000	local	3.300	33.15	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29
-2026-12-08T05:11:01+08:00	0.9.344	decode-gate	1.597	2.169	0.000	0.000	local	2.800	22.54	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29
-2026-12-08T07:43:48+08:00	0.9.346	decode-gate	2.265	3.148	0.000	0.000	local	4.000	21.30	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69
-2026-12-08T07:44:44+08:00	0.9.346	decode-gate	2.284	3.191	0.000	0.000	local	4.000	20.23	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69
-2026-12-08T07:45:05+08:00	0.9.346	decode-gate	2.248	3.117	0.000	0.000	local	4.000	22.07	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69
-2026-12-08T07:45:26+08:00	0.9.346	decode-gate	2.269	3.138	0.000	0.000	local	4.000	21.55	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69
-2026-12-08T08:30:07+08:00	0.9.347	decode-gate	2.169	2.998	0.000	0.000	local	4.000	25.05	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54
-2026-12-08T08:30:27+08:00	0.9.347	decode-gate	2.177	3.036	0.000	0.000	local	4.000	24.10	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54
-2026-12-08T08:30:46+08:00	0.9.347	decode-gate	2.156	3.023	0.000	0.000	local	4.000	24.42	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54
-2026-12-08T08:31:06+08:00	0.9.347	decode-gate	2.152	3.013	0.000	0.000	local	3.800	20.71	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54
-2026-12-08T10:35:26+08:00	0.9.348	decode-gate	2.192	3.055	0.000	0.000	local	3.800	19.61	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.23
-2026-12-08T10:58:44+08:00	0.9.348	decode-gate	2.258	3.248	0.000	0.000	local	3.900	16.72	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.26
-2026-12-08T10:59:42+08:00	0.9.348	decode-gate	2.229	3.184	0.000	0.000	local	3.900	18.35	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.00
-2026-12-08T11:00:37+08:00	0.9.348	decode-gate	2.274	3.322	0.000	0.000	local	3.900	14.81	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.08
-2026-12-08T11:01:32+08:00	0.9.348	decode-gate	2.279	3.271	0.000	0.000	local	4.000	18.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.03
-2026-12-08T11:58:57+08:00	0.9.349	decode-gate	2.175	3.043	0.000	0.000	local	3.300	7.79	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.25
-2026-12-08T11:59:47+08:00	0.9.349	decode-gate	2.150	2.983	0.000	0.000	local	3.300	9.61	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.70
-2026-12-08T12:00:39+08:00	0.9.349	decode-gate	2.163	3.034	0.000	0.000	local	3.300	8.06	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.98
-2026-12-08T12:09:34+08:00	0.9.349	decode-gate	2.203	3.099	0.000	0.000	local	3.800	18.45	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.00
-2026-12-08T12:10:26+08:00	0.9.349	decode-gate	2.180	3.080	0.000	0.000	local	3.800	18.93	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.60
-2026-12-08T12:10:45+08:00	0.9.349	decode-gate	2.197	3.059	0.000	0.000	local	3.900	21.56	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.20
-2026-12-08T12:11:04+08:00	0.9.349	decode-gate	2.175	3.054	0.000	0.000	local	3.900	21.69	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.14
-2026-12-08T12:11:23+08:00	0.9.349	decode-gate	2.177	3.061	0.000	0.000	local	3.900	21.51	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.10
-2026-12-08T12:11:42+08:00	0.9.349	decode-gate	2.184	3.037	0.000	0.000	local	3.900	22.13	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.07
-2026-12-08T12:12:34+08:00	0.9.349	decode-gate	2.171	3.026	0.000	0.000	local	3.900	22.42	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.05
-2026-12-08T12:12:54+08:00	0.9.349	decode-gate	2.194	3.025	0.000	0.000	local	3.900	22.44	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.06
-2026-12-08T12:13:46+08:00	0.9.349	decode-gate	2.164	3.037	0.000	0.000	local	3.900	22.14	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.04
-2026-12-08T12:14:05+08:00	0.9.349	decode-gate	2.171	3.001	0.000	0.000	local	3.900	23.05	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.02
-2026-12-08T13:34:53+08:00	0.9.351	decode-gate	2.352	3.293	0.000	0.000	local	3.300	0.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-llu7ntyk-2han8wit5c-dcbp9co5b078b10e635g-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.15
-2026-12-08T13:35:52+08:00	0.9.351	decode-gate	2.350	3.287	0.000	0.000	local	3.300	0.41	AMD EPYC 9Y24 96-Core Processor	2	vefaas-llu7ntyk-2han8wit5c-dcbp9co5b078b10e635g-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69
-2026-12-08T13:36:50+08:00	0.9.351	decode-gate	2.328	3.290	0.000	0.000	local	3.300	0.30	AMD EPYC 9Y24 96-Core Processor	2	vefaas-llu7ntyk-2han8wit5c-dcbp9co5b078b10e635g-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.81
-2026-12-09T00:19:07+08:00	0.9.353	decode-gate	2.192	3.074	0.000	0.000	local	3.542	13.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-81mtt4af-vzvp77pe4k-dcc2p5o3ce630cbgbkq0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.61
-2026-12-09T00:19:59+08:00	0.9.353	decode-gate	2.156	3.010	0.000	0.000	local	3.535	14.85	AMD EPYC 9Y24 96-Core Processor	2	vefaas-81mtt4af-vzvp77pe4k-dcc2p5o3ce630cbgbkq0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.84
-2026-12-09T00:20:52+08:00	0.9.353	decode-gate	2.183	3.070	0.000	0.000	local	3.498	12.24	AMD EPYC 9Y24 96-Core Processor	2	vefaas-81mtt4af-vzvp77pe4k-dcc2p5o3ce630cbgbkq0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.93
-2026-12-09T03:28:33+08:00	0.9.353	decode-gate	2.246	3.096	0.000	0.000	local	3.533	12.35	AMD EPYC 9Y24 96-Core Processor	2	vefaas-g6g4ruzm-fzru9myu14-dcc5jd85vvegi202rvlg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.27
-2026-12-09T03:29:28+08:00	0.9.353	decode-gate	2.271	3.134	0.000	0.000	local	3.560	11.98	AMD EPYC 9Y24 96-Core Processor	2	vefaas-g6g4ruzm-fzru9myu14-dcc5jd85vvegi202rvlg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.75
-2026-12-09T03:30:22+08:00	0.9.353	decode-gate	2.272	3.138	0.000	0.000	local	3.582	12.40	AMD EPYC 9Y24 96-Core Processor	2	vefaas-g6g4ruzm-fzru9myu14-dcc5jd85vvegi202rvlg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.90
-2026-12-09T13:54:40+08:00	0.9.353	decode-gate	2.151	2.985	0.000	0.000	local	3.542	15.74	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8u4p86q1-aa3x1b9wap-dccep384lpatnmg21050-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.24
-2026-12-09T13:55:32+08:00	0.9.353	decode-gate	2.176	3.032	0.000	0.000	local	3.433	11.67	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8u4p86q1-aa3x1b9wap-dccep384lpatnmg21050-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.67
-2026-12-09T13:56:23+08:00	0.9.353	decode-gate	2.175	3.018	0.000	0.000	local	3.460	12.79	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8u4p86q1-aa3x1b9wap-dccep384lpatnmg21050-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.86
-2026-12-09T16:23:00+08:00	0.9.354	decode-gate	2.722	3.493	0.000	0.000	local	3.533	1.13	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dccgv1g2llu5sno35adg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.30
-2026-12-09T16:24:00+08:00	0.9.354	decode-gate	2.745	3.618	0.000	0.000	local	4.000	9.55	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dccgv1g2llu5sno35adg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.11
-2026-12-09T16:25:01+08:00	0.9.354	decode-gate	2.681	3.518	0.000	0.000	local	4.000	12.05	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dccgv1g2llu5sno35adg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.04
+timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1	gate
+2026-12-05T19:34:18.907+08:00	0.9.292	ipc	21.462	30.873	33.856	20.622	-	0.000	0.000					-	unknown
+2026-12-05T20:11:46+08:00	0.9.293	core	15.085	21.875	23.364	14.895	-	0.000	0.000					-	unknown
+2026-12-05T20:11:55.014+08:00	0.9.293	ipc	15.264	21.554	23.169	14.924	-	0.000	0.000					-	unknown
+2026-12-05T20:53:17+08:00	0.9.294	split	0.056	0.071	0.085	0.055	-	0.000	0.000					-	unknown
+2026-12-06T01:32:45.878+08:00	0.9.300	decode-ci	2.677	3.781	3.941	0.000	-	0.000	0.000					-	unknown
+2026-12-06T02:09:08.817+08:00	0.9.300	decode-ci	2.780	3.851	4.001	0.000	-	0.000	0.000					-	unknown
+2026-12-06T02:16:00.129+08:00	0.9.300	decode-ci	2.656	3.681	3.760	0.000	-	0.000	0.000					-	unknown
+2026-12-06T04:46:38.993+08:00	0.9.304	decode-gate	2.285	3.171	0.000	0.000	local	3.300	3.91					-	unknown
+2026-12-06T04:46:46.438+08:00	0.9.304	decode-gate	2.288	3.187	0.000	0.000	ci	5.100	37.51					-	unknown
+2026-12-06T05:43:26.499+08:00	0.9.304	decode-gate	2.183	3.026	0.000	0.000	local	3.300	8.30					-	unknown
+2026-12-06T05:43:31.282+08:00	0.9.304	decode-gate	2.209	3.045	0.000	0.000	local	3.300	7.73					-	unknown
+2026-12-06T05:43:36.101+08:00	0.9.304	decode-gate	2.193	3.034	0.000	0.000	local	3.300	8.06					-	unknown
+2026-12-06T05:43:40.884+08:00	0.9.304	decode-gate	2.169	3.012	0.000	0.000	local	3.300	8.73					-	unknown
+2026-12-06T05:43:45.627+08:00	0.9.304	decode-gate	2.176	3.035	0.000	0.000	local	3.300	8.03					-	unknown
+2026-12-06T05:43:50.368+08:00	0.9.304	decode-gate	2.179	3.004	0.000	0.000	local	3.300	8.97					-	unknown
+2026-12-06T05:43:55.147+08:00	0.9.304	decode-gate	2.185	3.031	0.000	0.000	local	3.300	8.15					-	unknown
+2026-12-06T05:43:59.906+08:00	0.9.304	decode-gate	2.178	3.027	0.000	0.000	local	3.300	8.27					-	unknown
+2026-12-06T05:44:04.706+08:00	0.9.304	decode-gate	2.185	3.090	0.000	0.000	local	3.300	6.36					-	unknown
+2026-12-06T05:44:09.500+08:00	0.9.304	decode-gate	2.181	3.038	0.000	0.000	local	3.300	7.94					-	unknown
+2026-12-06T05:44:18.199+08:00	0.9.304	decode-gate	2.230	3.100	0.000	0.000	local	3.300	6.06					-	unknown
+2026-12-06T05:44:22.996+08:00	0.9.304	decode-gate	2.190	3.031	0.000	0.000	local	3.300	8.15					-	unknown
+2026-12-06T05:44:27.778+08:00	0.9.304	decode-gate	2.181	3.034	0.000	0.000	local	3.300	8.06					-	unknown
+2026-12-06T05:44:32.575+08:00	0.9.304	decode-gate	2.179	3.018	0.000	0.000	local	3.300	8.55					-	unknown
+2026-12-06T05:44:37.367+08:00	0.9.304	decode-gate	2.181	3.035	0.000	0.000	local	3.300	8.03					-	unknown
+2026-12-06T05:45:12.926+08:00	0.9.304	decode-gate	2.205	3.022	0.000	0.000	local	3.300	8.42					-	unknown
+2026-12-06T05:45:17.682+08:00	0.9.304	decode-gate	2.176	3.018	0.000	0.000	local	3.300	8.55					-	unknown
+2026-12-06T05:45:51.604+08:00	0.9.305	decode-gate	2.198	3.051	0.000	0.000	local	3.300	7.55					-	unknown
+2026-12-06T05:45:56.482+08:00	0.9.305	decode-gate	2.191	3.065	0.000	0.000	local	3.300	7.12					-	unknown
+2026-12-06T06:14:01+08:00	0.9.305	decode-gate	2.214	3.101	0.000	0.000	local	3.300	6.03					-	unknown
+2026-12-06T06:14:59+08:00	0.9.305	decode-gate	2.213	3.109	0.000	0.000	local	3.300	5.80					-	unknown
+2026-12-06T06:15:07.668+08:00	0.9.305	decode-gate	2.292	3.230	0.000	0.000	local	3.300	2.12					-	unknown
+2026-12-06T06:41:41+08:00	0.9.306	decode-gate	2.396	3.244	0.000	0.000	local	3.300	1.71					-	unknown
+2026-12-06T06:41:58.625+08:00	0.9.307	decode-gate	2.613	3.524	0.000	0.000	local	3.300	-6.79					-	unknown
+2026-12-06T06:42:18+08:00	0.9.307	decode-gate	2.384	3.234	0.000	0.000	local	4.100	21.12					-	unknown
+2026-12-06T06:43:07+08:00	0.9.307	decode-gate	2.593	3.511	0.000	0.000	local	4.100	14.37					-	unknown
+2026-12-06T06:43:22+08:00	0.9.307	decode-gate	3.124	4.220	0.000	0.000	local	4.100	-2.93					-	unknown
+2026-12-06T06:44:27+08:00	0.9.307	decode-gate	2.379	3.232	0.000	0.000	local	3.300	2.06					-	unknown
+2026-12-06T07:53:14.479+08:00	0.9.307	decode-gate	2.646	3.617	0.000	0.000	local	3.300	-9.61	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T07:53:20.149+08:00	0.9.307	decode-gate	2.702	3.666	0.000	0.000	local	3.300	-11.09	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T07:53:25.501+08:00	0.9.307	decode-gate	2.595	3.514	0.000	0.000	local	3.300	-6.48	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T06:18:58+08:00	0.9.306	decode-gate	1.969	2.654	0.000	0.000	ci	5.100	47.96	AMD EPYC 7763	4	GitHub Actions 1000020831		-	unknown
+2026-12-06T06:47:21+08:00	0.9.307	decode-gate	2.020	2.807	0.000	0.000	ci	5.100	44.96	AMD EPYC 7763	4	GitHub Actions 1000020879		-	unknown
+2026-12-06T06:54:53+08:00	0.9.307	decode-gate	2.478	3.352	0.000	0.000	ci	5.100	34.27	AMD EPYC 7763	4	GitHub Actions 1000020879		-	unknown
+2026-12-06T07:54:55+08:00	0.9.307	decode-gate	2.648	3.607	0.000	0.000	local	4.000	9.82	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T07:55:02.965+08:00	0.9.307	decode-gate	2.669	3.672	0.000	0.000	local	4.000	8.20	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T07:56:37+08:00	0.9.307	decode-gate	2.620	3.577	0.000	0.000	local	4.000	10.58	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T07:58:16+08:00	0.9.308	decode-gate	2.614	3.568	0.000	0.000	local	4.000	10.80	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T08:09:11+08:00	0.9.308	decode-gate	2.659	3.619	0.000	0.000	local	4.000	9.54	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcaa6no5deboh2860840-sandbox		-	unknown
+2026-12-06T03:43:53Z	0.9.311	decode-gate	2.208	3.138	0.000	3.152	ci	3.600	12.8	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2		-	unknown
+2026-12-06T03:59:24+00:00	0.9.313	decode-gate	1.993	2.713	0.000	0.000	ci	4.000	32.17	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-130-149		-	unknown
+2026-12-06T04:04:35+00:00	0.9.313	decode-gate	2.455	3.458	0.000	0.000	ci	4.000	13.55	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2		-	unknown
+2026-12-06T21:49:20+08:00	0.9.318	decode-gate	2.807	3.939	0.000	0.000	local	4.000	1.51	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-g6g4ruzm-zogmb9n92y-dcambu05usr4qj0lrgkg-sandbox		-	unknown
+2026-12-06T22:28:04+08:00	0.9.319	decode-gate	2.401	3.260	0.000	0.000	local	3.300	1.23	Intel(R) Xeon(R) 6986P-C	2	vefaas-8u4p86q1-4gzikj6fmg-dcan0co4kn3tjm2utjhg-sandbox		-	unknown
+2026-12-06T22:42:31+08:00	0.9.319	decode-gate	2.723	3.767	0.000	0.000	local	4.000	5.83	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox		-	unknown
+2026-12-06T22:56:33+08:00	0.9.319	decode-gate	2.654	3.635	0.000	0.000	local	4.000	9.14	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.53	unknown
+2026-12-06T22:59:15+08:00	0.9.320	decode-gate	2.633	3.593	0.000	0.000	local	4.000	10.18	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.32	unknown
+2026-12-07T11:08:44+00:00	0.9.339	decode-gate	2.724	3.781	0.000	0.000	ci	4.000	5.47	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	INTEL(R) XEON(R) PLATINUM 8573C|4|16366488 kB	1.25	unknown
+2026-12-07T11:33:18+00:00	0.9.339	decode-gate	1.937	2.617	0.000	0.000	ci	4.000	34.58	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-128-119	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.39	unknown
+2026-12-07T12:33:04+00:00	0.9.340	decode-gate	1.965	2.665	0.000	0.000	ci	4.000	33.38	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-132-81	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.17	unknown
+2026-12-07T21:02:36+08:00	0.9.341	decode-gate	2.760	3.892	0.000	0.000	local	4.000	2.70	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-7v9y9ffhtt-dcbaal05rgr30c810qn0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47	unknown
+2026-12-07T13:08:13+00:00	0.9.341	decode-gate	2.004	2.763	0.000	0.000	ci	3.400	18.75	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-165	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.25	unknown
+2026-12-07T13:29:42+00:00	0.9.342	decode-gate	1.433	1.971	0.000	0.000	ci	3.400	42.03	AMD EPYC 9V45 96-Core Processor	4	runnervmdxvd2	AMD EPYC 9V45 96-Core Processor|4|16367492 kB	1.25	unknown
+2026-12-07T14:57:38+00:00	0.9.343	decode-gate	1.989	2.723	0.000	0.000	ci	3.400	19.91	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-136-145	Intel(R) Xeon(R) 6975P-C|4|16078388 kB	1.39	unknown
+2026-12-07T23:56:22+08:00	0.9.343	decode-gate	2.247	3.141	0.000	0.000	local	4.000	21.48	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47	unknown
+2026-12-07T23:57:14+08:00	0.9.343	decode-gate	2.335	3.214	0.000	0.000	local	4.000	19.65	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47	unknown
+2026-12-07T23:58:04+08:00	0.9.343	decode-gate	2.291	3.197	0.000	0.000	local	4.000	20.07	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47	unknown
+2026-12-07T23:58:20+08:00	0.9.343	decode-gate	2.268	3.145	0.000	0.000	local	4.000	21.38	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-v7rtvflj-lkrsnnk0pj-dcbdb385b078b1044l40-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.47	unknown
+2026-12-07T16:12:38+00:00	0.9.344	decode-gate	1.989	2.707	0.000	0.000	ci	3.400	20.38	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.28	unknown
+2026-12-07T16:13:22+00:00	0.9.344	decode-gate	1.977	2.692	0.000	0.000	ci	3.400	20.82	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.20	unknown
+2026-12-07T16:14:05+00:00	0.9.344	decode-gate	1.985	2.710	0.000	0.000	ci	3.400	20.28	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.10	unknown
+2026-12-07T16:14:50+00:00	0.9.344	decode-gate	2.000	2.718	0.000	0.000	ci	3.400	20.04	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-144	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.05	unknown
+2026-12-08T03:05:55+08:00	0.9.344	decode-gate	2.216	3.140	0.000	0.000	local	4.000	21.50	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50	unknown
+2026-12-08T03:06:49+08:00	0.9.344	decode-gate	2.241	3.164	0.000	0.000	local	3.300	4.12	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50	unknown
+2026-12-08T03:07:42+08:00	0.9.344	decode-gate	2.230	3.161	0.000	0.000	local	3.300	4.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50	unknown
+2026-12-08T03:08:01+08:00	0.9.344	decode-gate	2.230	3.154	0.000	0.000	local	4.000	21.15	AMD EPYC 9Y24 96-Core Processor	2	vefaas-wpyy12pu-sh8xou0x95-dcbg15o4a60lgmbh3jc0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.50	unknown
+2026-12-08T05:10:16+08:00	0.9.344	decode-gate	1.603	2.204	0.000	0.000	local	4.000	44.90	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29	unknown
+2026-12-08T05:10:31+08:00	0.9.344	decode-gate	1.602	2.208	0.000	0.000	local	3.300	33.09	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29	unknown
+2026-12-08T05:10:46+08:00	0.9.344	decode-gate	1.613	2.206	0.000	0.000	local	3.300	33.15	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29	unknown
+2026-12-08T05:11:01+08:00	0.9.344	decode-gate	1.597	2.169	0.000	0.000	local	2.800	22.54	AMD EPYC 9Y25 128-Core Processor	2	vefaas-rma92r81-nzuhbye2vx-dcbh9t84kn3tjm3h57f0-sandbox	AMD EPYC 9Y25 128-Core Processor|2|4129432 kB	0.29	unknown
+2026-12-08T07:43:48+08:00	0.9.346	decode-gate	2.265	3.148	0.000	0.000	local	4.000	21.30	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69	unknown
+2026-12-08T07:44:44+08:00	0.9.346	decode-gate	2.284	3.191	0.000	0.000	local	4.000	20.23	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69	unknown
+2026-12-08T07:45:05+08:00	0.9.346	decode-gate	2.248	3.117	0.000	0.000	local	4.000	22.07	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69	unknown
+2026-12-08T07:45:26+08:00	0.9.346	decode-gate	2.269	3.138	0.000	0.000	local	4.000	21.55	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ofcr5kws-olzz0ieir5-dcbjmrg5b078b105ijrg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69	unknown
+2026-12-08T08:30:07+08:00	0.9.347	decode-gate	2.169	2.998	0.000	0.000	local	4.000	25.05	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54	unknown
+2026-12-08T08:30:27+08:00	0.9.347	decode-gate	2.177	3.036	0.000	0.000	local	4.000	24.10	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54	unknown
+2026-12-08T08:30:46+08:00	0.9.347	decode-gate	2.156	3.023	0.000	0.000	local	4.000	24.42	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54	unknown
+2026-12-08T08:31:06+08:00	0.9.347	decode-gate	2.152	3.013	0.000	0.000	local	3.800	20.71	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.54	unknown
+2026-12-08T10:35:26+08:00	0.9.348	decode-gate	2.192	3.055	0.000	0.000	local	3.800	19.61	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.23	unknown
+2026-12-08T10:58:44+08:00	0.9.348	decode-gate	2.258	3.248	0.000	0.000	local	3.900	16.72	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.26	unknown
+2026-12-08T10:59:42+08:00	0.9.348	decode-gate	2.229	3.184	0.000	0.000	local	3.900	18.35	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.00	unknown
+2026-12-08T11:00:37+08:00	0.9.348	decode-gate	2.274	3.322	0.000	0.000	local	3.900	14.81	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.08	unknown
+2026-12-08T11:01:32+08:00	0.9.348	decode-gate	2.279	3.271	0.000	0.000	local	4.000	18.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-oxrmsoqa-l9edo2xoc2-dcbn19o2u53dbl33u7j0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.03	unknown
+2026-12-08T11:58:57+08:00	0.9.349	decode-gate	2.175	3.043	0.000	0.000	local	3.300	7.79	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.25	unknown
+2026-12-08T11:59:47+08:00	0.9.349	decode-gate	2.150	2.983	0.000	0.000	local	3.300	9.61	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.70	unknown
+2026-12-08T12:00:39+08:00	0.9.349	decode-gate	2.163	3.034	0.000	0.000	local	3.300	8.06	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.98	unknown
+2026-12-08T12:09:34+08:00	0.9.349	decode-gate	2.203	3.099	0.000	0.000	local	3.800	18.45	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.00	unknown
+2026-12-08T12:10:26+08:00	0.9.349	decode-gate	2.180	3.080	0.000	0.000	local	3.800	18.93	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.60	unknown
+2026-12-08T12:10:45+08:00	0.9.349	decode-gate	2.197	3.059	0.000	0.000	local	3.900	21.56	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.20	unknown
+2026-12-08T12:11:04+08:00	0.9.349	decode-gate	2.175	3.054	0.000	0.000	local	3.900	21.69	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.14	unknown
+2026-12-08T12:11:23+08:00	0.9.349	decode-gate	2.177	3.061	0.000	0.000	local	3.900	21.51	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.10	unknown
+2026-12-08T12:11:42+08:00	0.9.349	decode-gate	2.184	3.037	0.000	0.000	local	3.900	22.13	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.07	unknown
+2026-12-08T12:12:34+08:00	0.9.349	decode-gate	2.171	3.026	0.000	0.000	local	3.900	22.42	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.05	unknown
+2026-12-08T12:12:54+08:00	0.9.349	decode-gate	2.194	3.025	0.000	0.000	local	3.900	22.44	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.06	unknown
+2026-12-08T12:13:46+08:00	0.9.349	decode-gate	2.164	3.037	0.000	0.000	local	3.900	22.14	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.04	unknown
+2026-12-08T12:14:05+08:00	0.9.349	decode-gate	2.171	3.001	0.000	0.000	local	3.900	23.05	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-lxtdd7guxo-dcbnh5o48llp74kblplg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.02	unknown
+2026-12-08T13:34:53+08:00	0.9.351	decode-gate	2.352	3.293	0.000	0.000	local	3.300	0.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-llu7ntyk-2han8wit5c-dcbp9co5b078b10e635g-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.15	unknown
+2026-12-08T13:35:52+08:00	0.9.351	decode-gate	2.350	3.287	0.000	0.000	local	3.300	0.41	AMD EPYC 9Y24 96-Core Processor	2	vefaas-llu7ntyk-2han8wit5c-dcbp9co5b078b10e635g-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.69	unknown
+2026-12-08T13:36:50+08:00	0.9.351	decode-gate	2.328	3.290	0.000	0.000	local	3.300	0.30	AMD EPYC 9Y24 96-Core Processor	2	vefaas-llu7ntyk-2han8wit5c-dcbp9co5b078b10e635g-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.81	unknown
+2026-12-09T00:19:07+08:00	0.9.353	decode-gate	2.192	3.074	0.000	0.000	local	3.542	13.21	AMD EPYC 9Y24 96-Core Processor	2	vefaas-81mtt4af-vzvp77pe4k-dcc2p5o3ce630cbgbkq0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.61	unknown
+2026-12-09T00:19:59+08:00	0.9.353	decode-gate	2.156	3.010	0.000	0.000	local	3.535	14.85	AMD EPYC 9Y24 96-Core Processor	2	vefaas-81mtt4af-vzvp77pe4k-dcc2p5o3ce630cbgbkq0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.84	unknown
+2026-12-09T00:20:52+08:00	0.9.353	decode-gate	2.183	3.070	0.000	0.000	local	3.498	12.24	AMD EPYC 9Y24 96-Core Processor	2	vefaas-81mtt4af-vzvp77pe4k-dcc2p5o3ce630cbgbkq0-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.93	unknown
+2026-12-09T03:28:33+08:00	0.9.353	decode-gate	2.246	3.096	0.000	0.000	local	3.533	12.35	AMD EPYC 9Y24 96-Core Processor	2	vefaas-g6g4ruzm-fzru9myu14-dcc5jd85vvegi202rvlg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.27	unknown
+2026-12-09T03:29:28+08:00	0.9.353	decode-gate	2.271	3.134	0.000	0.000	local	3.560	11.98	AMD EPYC 9Y24 96-Core Processor	2	vefaas-g6g4ruzm-fzru9myu14-dcc5jd85vvegi202rvlg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.75	unknown
+2026-12-09T03:30:22+08:00	0.9.353	decode-gate	2.272	3.138	0.000	0.000	local	3.582	12.40	AMD EPYC 9Y24 96-Core Processor	2	vefaas-g6g4ruzm-fzru9myu14-dcc5jd85vvegi202rvlg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.90	unknown
+2026-12-09T13:54:40+08:00	0.9.353	decode-gate	2.151	2.985	0.000	0.000	local	3.542	15.74	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8u4p86q1-aa3x1b9wap-dccep384lpatnmg21050-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.24	unknown
+2026-12-09T13:55:32+08:00	0.9.353	decode-gate	2.176	3.032	0.000	0.000	local	3.433	11.67	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8u4p86q1-aa3x1b9wap-dccep384lpatnmg21050-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.67	unknown
+2026-12-09T13:56:23+08:00	0.9.353	decode-gate	2.175	3.018	0.000	0.000	local	3.460	12.79	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8u4p86q1-aa3x1b9wap-dccep384lpatnmg21050-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.86	unknown
+2026-12-09T16:23:00+08:00	0.9.354	decode-gate	2.722	3.493	0.000	0.000	local	3.533	1.13	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dccgv1g2llu5sno35adg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.30	unknown
+2026-12-09T16:24:00+08:00	0.9.354	decode-gate	2.745	3.618	0.000	0.000	local	4.000	9.55	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dccgv1g2llu5sno35adg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.11	unknown
+2026-12-09T16:25:01+08:00	0.9.354	decode-gate	2.681	3.518	0.000	0.000	local	4.000	12.05	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dccgv1g2llu5sno35adg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	1.04	unknown

@@ -281,7 +281,7 @@ with runs_file.open("a", encoding="utf-8") as fh:
 
 history_header = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate"
 )
 try:
     if not history_file.exists():
@@ -300,6 +300,17 @@ try:
             elif len(cols) == 14:
                 cols += ["-"]
             if len(cols) == 15:
+                cols.append("unknown")
+            if len(cols) == 16:
+                migrated.append("\t".join(cols))
+        history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
+    elif old_lines and "\tgate" not in old_lines[0]:
+        migrated = [history_header]
+        for line in old_lines[1:]:
+            if line:
+                cols = line.split("\t")
+                if len(cols) == 15:
+                    cols.append("unknown")
                 migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
 except OSError:
@@ -334,6 +345,7 @@ else:
             host_name or '-',
             host_fp,
             load1,
+            "ok",
         ])
         with history_file.open("a", encoding="utf-8") as fh:
             fh.write(row + "\n")
