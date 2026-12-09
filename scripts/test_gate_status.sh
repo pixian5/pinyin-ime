@@ -55,6 +55,21 @@ else
     bad "SPREAD n = BASE baseline-n" "base=$BASE_N spread=$SP_N"
 fi
 
+# 自伤行：over 必落在 [0, n] 内，worst-margin 带正负号，state 只允许四值。
+# 不锁具体数字：history 每轮都在长，锁数字等于造第二个易碎门禁。
+if grep -qE "^GATE STATUS RISK \| level (host|cpu-group|global-skip|none) \| n [0-9]+ \| thr [0-9.]+ \| over-thr [0-9]+/[0-9]+ [0-9.]+% \| max [0-9.]+ \| worst-margin [-+][0-9.]+% \| state (ok|warn|high|none)$" <<< "$OUT"; then
+    ok "RISK 行格式"
+else
+    bad "RISK 行格式"
+fi
+RK_N="$(awk -F'n ' '/^GATE STATUS RISK \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
+RK_OVER="$(awk -F'over-thr ' '/^GATE STATUS RISK \|/{split($2,a,"/"); print a[1]}' <<< "$OUT")"
+if [ -n "$RK_N" ] && [ "$RK_N" = "$SP_N" ] && [ -n "$RK_OVER" ] && [ "$RK_OVER" -le "$RK_N" ]; then
+    ok "RISK n = SPREAD n 且 over <= n ($RK_OVER/$RK_N)"
+else
+    bad "RISK n/over 自洽" "risk_n=$RK_N spread_n=$SP_N over=$RK_OVER"
+fi
+
 # CLI 缺失时必须是 NOT-READY，不能假装 READY。
 if grep -qF "GATE STATUS CLI |" <<< "$OUT" && ! grep -qF "GATE STATUS CLI | path  | version" <<< "$OUT"; then
     ok "CLI 行有 path/version"

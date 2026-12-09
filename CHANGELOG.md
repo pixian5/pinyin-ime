@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.367（2026-12-10）
+
+- `gate-threshold.py` 新增 `--risk`（隐含 `--spread`）：把该 baseline 实际使用的样本套回本 env 的 `thr`，追加 4 字段 `over / over_pct / worst_margin / state`，量化「阈值自伤率」——新宿主在 history 里 0 条样本，首跑只能借这批分布，`over/n` 就是首跑被判 fail 的经验概率；`state` 分 `ok`（0 条）/ `warn`（≤5%）/ `high`（>5%）。默认关闭，不改变判定与阈值。
+- `gate-status.sh` 新增 `GATE STATUS RISK` 行：`level cpu-group | n 48 | thr 3.562 | over-thr 1/48 2.1% | max 3.618 | worst-margin -1.5% | state warn`。分散度只说样本有多宽，自伤率才说「这批样本里有几条自己过不了本阈值」。
+- 当前实测：`EPYC 9Y24|2` 分组 48 条里 1 条（`huf53m4u` 3.618）超过 `thr 3.562`，`worst-margin -1.5%` → 若新实例落在该尾部，首跑即判 fail；这也是待拍板口径三选的实际代价。
+- 自测：`GATE_THRESHOLD_TEST 25/25`（新增 4 条：ok / high / warn / 无样本中性值），`GATE_STATUS_TEST 19/19`（新增 RISK 行格式与 `n`/`over` 自洽）。
+
 ## v0.9.366（2026-12-10）
 
 - 修 `gate-backtest.py --cpu` 不归一化：入参走 `normalize_cpu()`，可直接粘贴 history 里的机型全名（含 `(R)`/`(TM)`/`CPU` 后缀），不再把「参数写法不对」伪装成「该分组无可用样本」。

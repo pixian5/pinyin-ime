@@ -211,6 +211,26 @@ def spread_fields(values):
     ]
 
 
+def risk_fields(values, thr):
+    """把同一批 baseline 样本套回当前阈值，压成 4 个 tab 字段（--risk 诊断用）。
+
+    为什么看「自伤率」而不是只看分散度：分散度（--spread）只说样本有多宽，
+    真正决定新宿主首跑结果的，是这批历史里有多少条 p95 本身就超过当前 thr。
+    新宿主在 history 里 0 条样本（云主机每会话换实例名），首跑只能借分组分布，
+    所以「over / n」就是首跑被判 fail 的经验概率；max 那一端超过 thr 越多，
+    说明尾部真会被误判。只读，不改变阈值、不参与判定。
+    """
+    if not values:
+        return ["0", "0.0", "+0.0", "none"]
+    over = sum(1 for value in values if value > thr + 1e-9)
+    pct = over / len(values) * 100.0
+    worst = max(values)
+    margin = (thr / worst - 1.0) * 100.0 if worst > 0 else 0.0
+    # 分级只用于人眼快速取舍：0 条 = ok；≤5% = warn（偶发，先看实例）；更多 = high。
+    state = "ok" if over == 0 else ("warn" if pct <= 5.0 else "high")
+    return [str(over), f"{pct:.1f}", f"{margin:+.1f}", state]
+
+
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
                host_min_samples=1, allow_global=False):
     """返回 ratio 阈值。
@@ -316,6 +336,8 @@ def main():
     ap.add_argument("--mode", choices=("ratio", "relative", "abs"), default="ratio")
     ap.add_argument("--spread", action="store_true",
                     help="追加 baseline 样本分散度 6 字段（n/min/p25/med/p75/max），不改变判定")
+    ap.add_argument("--risk", action="store_true",
+                    help="追加阈值自伤 4 字段（over/over_pct/worst_margin/state），隐含 --spread，不改变判定")
     args = ap.parse_args()
     if args.factor <= 1.0:
         print("GATE THRESHOLD FAIL: factor 必须 >1", file=sys.stderr)
@@ -391,9 +413,13 @@ def main():
         f"{local_p50:.3f}", f"{ci_p50:.3f}",
         f"{current_baseline:.3f}", current_level, str(current_baseline_n),
     ]
-    if args.spread:
+    if args.spread or args.risk:
         spread_key = local_key if args.env == "local" else ci_key
-        fields += spread_fields(baseline_spread_values(rows, current_level, spread_key, cpu, cores))
+        spread_values = baseline_spread_values(rows, current_level, spread_key, cpu, cores)
+        fields += spread_fields(spread_values)
+        if args.risk:
+            # 自伤率：同一批 baseline 样本套回本 env 的 thr，看有多少条自己就过不了。
+            fields += risk_fields(spread_values, thr)
     print("\t".join(fields))
 
 

@@ -177,8 +177,11 @@ check "门禁开工快照存在" test -x scripts/gate-status.sh
 check "门禁开工快照语法" bash -n scripts/gate-status.sh
 check "门禁开工快照用法" bash scripts/gate-status.sh --help
 check "门禁开工快照自测" bash scripts/test_gate_status.sh
-check "门禁快照请求分散度" grep -q -- '--spread' scripts/gate-status.sh
+# 快照一次调用同时要分散度 6 字段和自伤率 4 字段：--risk 隐含 --spread，所以只认 --risk，
+# 但两处开关都必须还在，避免以后有人删掉一个却以为另一个还生效。
+check "门禁快照请求自伤率" grep -q -- '--risk' scripts/gate-status.sh
 check "阈值选择器支持分散度" grep -q -- '"--spread"' scripts/gate-threshold.py
+check "阈值选择器支持自伤率" grep -q -- '"--risk"' scripts/gate-threshold.py
 check "门禁判定回放自测" python3 scripts/test_gate_backtest.py
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py

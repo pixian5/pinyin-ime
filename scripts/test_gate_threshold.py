@@ -281,6 +281,33 @@ def main() -> int:
         assert fields[19] == "3.000" and fields[23] == "3.200", fields
         checks += 1
 
+        # --risk 隐含 --spread：24 字段后再追加 over/over_pct/worst_margin/state。
+        # 样本 3.0/3.1/3.2，宿主中位 3.1 × 1.15 = 3.565，三条全在阈值内 → ok。
+        fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)],
+                          extra=["--risk"], mode="ratio")
+        assert len(fields) == 28, fields
+        assert float(fields[0]) == 3.565, fields
+        assert fields[24:] == ["0", "0.0", "+11.4", "ok"], fields
+        checks += 1
+
+        # 尾部越过阈值：3.9 > 3.565，1/3 条自己就过不了，worst-margin 转负 → high。
+        fields = run_case(tmp, [history_row(v, "host-a") for v in (3.0, 3.1, 3.9)],
+                          extra=["--risk"], mode="ratio")
+        assert fields[24:] == ["1", "33.3", "-8.6", "high"], fields
+        checks += 1
+
+        # 只有偶发一条越界时给 warn（<=5%）：40 条里 1 条，thr = 3.0×1.15 = 3.450。
+        fields = run_case(tmp, [history_row(3.0, "host-a")] * 39 + [history_row(3.9, "host-a")],
+                          extra=["--risk"], mode="ratio")
+        assert fields[24:] == ["1", "2.5", "-11.5", "warn"], fields
+        checks += 1
+
+        # 没有任何可用样本时不允许伪造数字：4 个字段全是中性值。
+        fields = run_case(tmp, [], host="host-a", extra=["--risk"], mode="ratio")
+        assert fields[16] == "none", fields
+        assert fields[24:] == ["0", "0.0", "+0.0", "none"], fields
+        checks += 1
+
         history = tmp / "perf-history.tsv"
         history.write_text(HEADER + "\n", encoding="utf-8")
         proc = subprocess.run(
@@ -308,7 +335,7 @@ def main() -> int:
         assert "guard 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/21)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/25)")
     return 0
 
 
