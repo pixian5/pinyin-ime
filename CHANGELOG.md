@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.360（2026-12-09）
+
+- `scripts/gate-decode.sh --fast` 单次快测路径接入 `check_cli_version.sh`：CLI `--version` 与 `VERSION` 不一致时 `GATE DECODE FAIL`、exit 3，和 `gate-stable.sh` 保持同一口径，避免快测样本记错版本。
+- `ci_static` 新增"快速门禁校验 CLI 版本"断言。
+- 实测：`PINYIN_IME_CLI=/tmp/pinyin_ime_cli.sh`（chroot 0.9.356）对 `VERSION 0.9.359` 走快测 → exit 3，未产生 history 行。
+
 ## v0.9.359（2026-12-09）
 
 - 新增 `scripts/check_cli_version.sh` 并在 `gate-stable.sh` 采样前调用：读取实际 CLI 的 `--version`，与 `VERSION` 不一致时直接 exit 3，避免把旧二进制的样本记到新版本名下（history `version` 列取自 VERSION 文件，此前无任何校验）。

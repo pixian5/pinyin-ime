@@ -20,6 +20,11 @@ case "${1:-}" in
       exit 3
     fi
     echo "GATE MODEL | $MODEL_LINE" >&2
+    # CLI 版本校验：与 gate-stable 共用同一脚本，避免快测样本记错版本。
+    if ! "$ROOT/scripts/check_cli_version.sh"; then
+      echo "GATE DECODE FAIL: CLI 版本与 VERSION 不一致，拒绝采样" >&2
+      exit 3
+    fi
     THRESH_LINE="$(python3 scripts/gate-threshold.py \
       --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
       --abs "${PINYIN_IME_DECODE_ABS_INC_MS:-$LOCAL_ABS_MS}" \
