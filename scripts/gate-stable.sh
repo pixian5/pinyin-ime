@@ -357,7 +357,7 @@ sorted_p95 = sorted(fast_p95)
 # history 列：off=显式关闭，y=已写，skip-fail=门禁失败未写，n=写失败。
 history_label = "off" if not history_write else ("y" if history_ok else ("skip-fail" if not gate_ok else "n"))
 # 诊断文案用 over-thr：这里统计 p95 > 当次门禁阈值 thr，不是 4.0ms 硬 cap。
-# 趋势列仍叫 over_cap，保持 17 列 schema 与历史数据兼容。
+# 趋势列已于 v0.9.356 改名 over_thr，旧表头读入时自动迁移。
 over_thr = sum(1 for value in fast_p95 if value > thr)
 tail_n = min(3, runs)
 tail_top3 = statistics.mean(sorted_p95[-tail_n:])
@@ -504,7 +504,7 @@ if target is not None:
         "margin_pct": margin,
         "runs": runs,
         "source": source,
-        "over_cap": over_thr,  # 趋势列历史名；诊断文案统一用 over-thr
+        "over_thr": over_thr,  # v0.9.356 起趋势列改名为 over_thr
     }
     try:
         proc = subprocess.run(

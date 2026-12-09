@@ -29,7 +29,7 @@ def payload(**overrides):
         "margin_pct": 5.0,
         "runs": 10,
         "source": "run test",
-        "over_cap": 0,
+        "over_thr": 0,
     }
     data.update(overrides)
     return data
@@ -128,7 +128,7 @@ def main() -> int:
         artifact.write_text(
             "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
             "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
-            "margin_pct\truns\tsource\tover_cap\n"
+            "margin_pct\truns\tsource\tover_thr\n"
             + row.replace("\trun test", "\trun merge")
             + "\n",
             encoding="utf-8",

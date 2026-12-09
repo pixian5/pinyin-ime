@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.355`（2026-12-09）
+当前源码版本：`0.9.356`（2026-12-09）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 ## 【当前开发进度】【下一步待实现】
 
 - **GATE HISTORY 开关（0.9.354）**：修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘。实测显式设 0 时 `gate-stable.sh` 仍追加 1 行汇总（history **117→118**），原因是脚本无条件 `export PINYIN_IME_GATE_HISTORY=0`，只压住子采样。现先保存调用方原值：显式 0 时整轮不写盘，`GATE STABLE` 打 `history off`、stderr 打 `GATE HISTORY | disabled by PINYIN_IME_GATE_HISTORY=0`；未设置时行为不变（只写 1 行）。同宿主 3 采样验证：显式 0 为 **117→117**，默认路径 **117→118** 且 `history y`；测试行已回滚，history 保持 117。只改门禁脚本、文档与版本镜像，未改阈值、cap、产品代码。详见 **[GATE_HISTORY 开关](docs/20261209-1532-GATE_HISTORY关闭仍写盘-豆包.md)**。
+- **TREND OVER_THR（0.9.356）**：趋势第 17 列 `over_cap` 改名 `over_thr`（列数与语义不变），与诊断文案统一；旧表头读入自动迁移，旧 JSON 键/CLI 参数 `over_cap` 保留兼容。`PERF_TREND_TEST 9/9`、`ci_static` 全过。详见 **[趋势列改名](docs/20261209-1735-趋势列改名-豆包.md)**。
 - **HISTORY GATE 列（0.9.355）**：`perf-history.tsv` 升 **16 列**，新增 `gate`（写盘行 `ok`、历史行回填 `unknown`）；`ci_static` 断言、`merge-history.sh` 表头/新行校验、`filter_perf_history.py` 表头同步。目的：显式记录门禁状态，后续可安全落 skip-fail 行而不靠行数推断。`PERF_FILTER_TEST OK (6/6)`；history 121 行（含表头）全部 16 列。详见 **[history gate 列](docs/20261209-1700-history-gate列-豆包.md)**。
 - **RATIO GATE（0.9.353）**：门禁默认从 `abs` 改为 `ratio`：同宿主 history p95 中位为 baseline，本轮 p95 中位 / baseline > `1.15` 判 fail；无同宿主样本时依次回退同 `cpu_model+核数` 分组中位、全局中位；`4.0ms` 硬 cap 仍直接 fail。新增 `ratio_factor=1.15` 配置，`GATE STABLE`/`GATE TAIL`/`GATE DIAG` 打印 ratio 与 baseline 级别；三轮 10 采样 p95 中位 **3.074 / 3.010 / 3.070ms**、ratio **0.998 / 0.979 / 1.009**，全部 `gate ok`，history **108→111**；最终阈值 **3.530ms / ratio / same / local_n 3**。执行时实际宿主已从 `m44` 变为 `vefaas-81mtt4af-...`，3 条样本写在 81m；未改 hostname、未跨宿主伪写，m44 仍 0 条。测试 16/16、9/9、9/9、6/6、3/3。详见 **[ratio 门禁](docs/20261209-0021-ratio门禁-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261209-0021-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261209-0021-下一步待实现-豆包.md)**。
 - **DIAG LABEL（0.9.352，历史）**：门禁诊断把 `over-cap` 改为 `over-thr`，`GATE TAIL` 末段 `cap` 改为 `thr`，`TREND RECORDED` 同步改 `over-thr`；只改文案，`p95 > 当次 thr` 的统计口径、门禁判定、阈值、`4.0ms` cap 和趋势列 `over_cap` 都不变。`ci_static` 新增文案检查；当前 history 108 行 / 严格过滤 65、阈值 `relative 3.9 / same / local_n 3`（这是 14:04 上一个宿主的记录；交接时新宿主 `vefaas-y76cswiu-...` 为 0 样本，实测回退 `abs 3.3`，见 **[HANDOFF](docs/HANDOFF.md)**）；[CI run 47999640059](https://github.com/pixian5/pinyin-ime/actions/runs/47999640059) 最终 Success（attempt 2，首轮 addon 短语验收失败后单独重跑通过）。详见 **[诊断文案](docs/20261208-1404-诊断文案-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261208-1404-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261208-1404-下一步待实现-豆包.md)**。
@@ -269,7 +270,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 - **wiki 召回审计**：wiki 正确句仅 43% 出现在 NBest100；NBest500+beam100 在 50 难例只捞回 4 条，字符 beam 0 条；瓶颈是实体词表/领域 LM，不是候选池或重排。详见 **[wiki 召回上限分析](docs/20261127-2319-wiki召回上限分析-豆包.md)**。
 - **v0.9.211 CLI 长句候选池**：只对 `>=54` 个拼音字母的长输入把重排池从 10 扩到 60；默认 CLI 1200 句 **Top1 377→383（+6 句，31.42%→31.92%）**，42 例快照 0 差异。固定 NBest=60 虽到 386，但会把单键 `e` 从「俄」改成「娥」，故按长度动态放宽。addon 侧 50/60/70 全量均回退，默认 NBest 保持 45，指标仍为 **30.92% / 46.17% / 86.45%**。GitHub Actions run `46014311318` 四 job success、nightly skipped，安装矩阵 30/30。详见 **[v0.9.211 长句候选池](docs/20261127-2120-v0.9.211长句候选池-豆包.md)**。
 - **v0.9.210 软门限**：低于 `kRerankBaseGate=1.0` 的候选从 `-100` 硬淘汰改为 `-1` 软降权；addon 1200 句 **Top1 30.92%（持平）/ Top5 46.17%（+1.00pp）/ Top10 49.75%（+0.58pp）**，CLI nbest=45 **31.92% / 45.58%**（+0.25pp / +0.42pp）。同时把 addon 门限判断改为与 CLI 一样使用「过滤后的首个整句候选」文本长度，避免用原始 `full[0]` 的短候选误跳过门限。GitHub Actions run `46000055750` 四 job success、nightly 按预期 skipped；安装矩阵 30/30，三件套 SHA256 校验 OK。详见 **[v0.9.210 软门限与 Top5 提升](docs/20261127-2035-v0.9.210软门限与Top5提升-豆包.md)**、**[v0.9.210 CI 五 job 全绿](docs/20261127-2045-v0.9.210-CI五job全绿-豆包.md)**。
-- 当前源码版本：`0.9.355`（唯一来源见 `VERSION`）。
+- 当前源码版本：`0.9.356`（唯一来源见 `VERSION`）。
 - **v0.9.209 addon 保守重排门限**：4-gram 换位只在 libime 原始分差 `<=1.0` 的候选间进行；短候选跳过门限。addon 1200 句 **30.92% / 86.37%**，比 v0.9.207 的 30.17% 提升 **+0.75pp**，也超过 v0.9.204 的 30.25%；CLI 31.67%。GitHub Actions run `45969921394` 五 job 全绿，CI 产物已落盘 `dist/`。详见 **[addon 保守重排门限](docs/20261127-1650-addon保守重排门限-豆包.md)**、**[v0.9.209 CI 五 job 全绿](docs/20261127-1715-v0.9.209-CI五job全绿-豆包.md)**。
 - **v0.9.208 GitHub Actions 微软源 403 修复**：runner 自带 `packages.microsoft.com` apt 源返回 403，`build-eval` 在装依赖阶段失败；workflow 在 `apt-get update` 前移除该无关源。v0.9.207 的 package/install-matrix/addon-acceptance 均已通过；v0.9.208 修复后五 job 全绿。详见 **[微软源 403 修复](docs/20261127-1605-GitHubActions微软源403修复-豆包.md)**。
 - **v0.9.207 字符 4-gram 重排落地**：把 v1 trigram（0.55/0.30/0.15 插值）升级为 v2 4-gram + stupid backoff（命中 4-gram 用 `log(c4/t4)`，回退 3/2/1-gram 乘 0.4）；CLI nbest=45 全量 1200 句 Top1 从 **30.33%** 提升到 **31.58%**，字级 86.40%；addon 1200 句 30.17%，相对 30.25% 基本持平（-0.08pp，1 句）。模型 v1 仍兼容；v2 经低频剪枝后 3.17MB（原 2.9MB，仅 +0.2MB）；`ci_build.sh` 全门禁已通过。详见 **[字符 4-gram 重排落地](docs/20261127-1540-字符4gram重排落地-豆包.md)**。

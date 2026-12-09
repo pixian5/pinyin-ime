@@ -23,9 +23,11 @@ _CFG = perf_thresholds.load()
 HEADER = (
     "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
     "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
-    "margin_pct\truns\tsource\tover_cap"
+    "margin_pct\truns\tsource\tover_thr"
 )
 LEGACY_HEADER = HEADER.rsplit("\t", 1)[0]
+# 旧 17 列表头：最后一列历史名为 over_cap，读入时自动迁移为 over_thr。
+OLD_HEADER = LEGACY_HEADER + "\tover_cap"
 COLUMNS = HEADER.split("\t")
 # 趋势表允许同一 env 下存在多个 thr_ms；任何汇总都必须先按 thr_ms 分组。
 
@@ -85,14 +87,16 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
     margin = number(payload.get("margin_pct", ""), "margin_pct")
     runs = integer(payload.get("runs", ""), "runs", minimum=min_runs)
     source = text(payload.get("source", ""), "source")
-    raw_over_cap = str(payload.get("over_cap", "-")).strip()
-    if raw_over_cap == "-":
-        over_cap = "-"
+    # 新键 over_thr；兼容旧生产者仍在发的 over_cap。
+    raw_over = payload.get("over_thr", payload.get("over_cap", "-"))
+    raw_over = str(raw_over).strip()
+    if raw_over == "-":
+        over_thr = "-"
     else:
-        over_cap_value = integer(raw_over_cap, "over_cap", minimum=0)
-        if over_cap_value > runs:
-            fail(f"over_cap {over_cap_value} 大于 runs {runs}")
-        over_cap = str(over_cap_value)
+        over_thr_value = integer(raw_over, "over_thr", minimum=0)
+        if over_thr_value > runs:
+            fail(f"over_thr {over_thr_value} 大于 runs {runs}")
+        over_thr = str(over_thr_value)
 
     if not (p95_min <= p95_median <= p95_max):
         fail(
@@ -122,7 +126,7 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
         f"{margin:.2f}",
         str(runs),
         source,
-        over_cap,
+        over_thr,
     ]
     if len(fields) != len(COLUMNS):
         fail(f"列数错误: {len(fields)} != {len(COLUMNS)}")
@@ -143,7 +147,13 @@ def existing_lines(path: Path) -> list[str]:
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     if not lines:
         return []
-    if lines[0].lstrip("\ufeff") != HEADER:
+    header = lines[0].lstrip("\ufeff")
+    if header == OLD_HEADER:
+        # 旧表头迁移：只换表头行，数据列含义不变。
+        lines[0] = HEADER
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"TREND MIGRATE | {path} | over_cap -> over_thr")
+    elif header != HEADER:
         fail(f"{path} 表头不匹配")
     for lineno, line in enumerate(lines[1:], start=2):
         if not line:
@@ -181,7 +191,7 @@ def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
     if not artifact_lines:
         fail(f"{artifact} 为空")
     artifact_header = artifact_lines[0].lstrip("\ufeff")
-    if artifact_header not in (HEADER, LEGACY_HEADER):
+    if artifact_header not in (HEADER, LEGACY_HEADER, OLD_HEADER):
         fail(f"{artifact} 表头不匹配")
     legacy_artifact = artifact_header == LEGACY_HEADER
     added: list[str] = []
@@ -236,7 +246,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--margin-pct")
     p.add_argument("--runs")
     p.add_argument("--source")
-    p.add_argument("--over-cap", default="-", help="p95 超过当前门禁 thr 的采样次数；趋势列历史名 over_cap，旧数据可写 -")
+    p.add_argument("--over-thr", "--over-cap", dest="over_thr", default="-", help="p95 超过当前门禁 thr 的采样次数（旧名 --over-cap 仍兼容）；旧数据可写 -")
     return p
 
 
@@ -274,7 +284,7 @@ def main() -> int:
             "margin_pct": args.margin_pct,
             "runs": args.runs,
             "source": args.source,
-            "over_cap": args.over_cap,
+            "over_thr": args.over_thr,
         }
     row = build_row(payload, min_runs=args.min_runs)
     return record(Path(args.trend), row, dry_run=args.dry_run)

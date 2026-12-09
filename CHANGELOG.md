@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.356（2026-12-09）
+
+- 趋势列 `over_cap` 改名 `over_thr`（`bench/perf-trend.tsv`、`bench/perf-trend-ci.tsv` 表头与 `perf_trend.py` 输出），与 `GATE TAIL`/`TREND RECORDED` 已统一的 `over-thr` 文案对齐；列数仍 17，含义不变（`p95 > 当次 thr` 的采样次数）。
+- 兼容：`perf_trend.py` 读入旧 17 列表头自动迁移为 `over_thr`；JSON 负载接受 `over_thr`，旧键 `over_cap` 仍可用；CLI `--over-thr`，旧 `--over-cap` 作为别名保留。
+- `gate-stable.sh` 趋势负载键改 `over_thr`；CI 导出注释同步。
+- 验证：`PERF_TREND_TEST OK (9/9)`、`ci_static` 全部通过（`MIRROR OK 0.9.356`、`CHANGELOG_SEQUENCE OK v0.9.356 -> v0.9.270`）。
+
 ## v0.9.355（2026-12-09）
 
 - `bench/perf-history.tsv` 增加第 16 列 `gate`：`gate-stable.sh` 写盘行固定填 `ok`，历史缺列行统一回填 `unknown`（旧数据可读、不改语义）。
