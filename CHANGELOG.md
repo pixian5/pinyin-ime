@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.359（2026-12-09）
+
+- 新增 `scripts/check_cli_version.sh` 并在 `gate-stable.sh` 采样前调用：读取实际 CLI 的 `--version`，与 `VERSION` 不一致时直接 exit 3，避免把旧二进制的样本记到新版本名下（history `version` 列取自 VERSION 文件，此前无任何校验）。
+- 取不到版本（无二进制 / 旧构建不支持 `--version`）只告警放行；`PINYIN_IME_ALLOW_CLI_VERSION_MISMATCH=1` 可显式放行不一致，仅调试用。
+- 新增 `scripts/test_cli_version.sh`（一致/不一致/放行/取不到版本 4 项）并接入 `ci_static`。
+- 实测：chroot CLI 0.9.356 vs VERSION 0.9.359 → `rc=3` 拒绝；同版本 → `ok`。
+
 ## v0.9.358（2026-12-09）
 
 - `perf_trend.py` 新增 `--export-legacy [--out FILE]`：导出末列仍为 `over_cap` 的旧表头副本，行内容/列序不变，16 列旧文件自动补 `-`，供仍按 `over_cap` 取列的外部消费方过渡；不能与 `--merge` / `--json` 同用。

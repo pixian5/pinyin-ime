@@ -43,6 +43,12 @@ if ! MODEL_LINE="$(python3 "$ROOT/scripts/check_host_model.py" \
 fi
 echo "GATE MODEL | $MODEL_LINE" >&2
 
+# CLI 版本校验：history 的 version 取自 VERSION 文件，若跑的是旧二进制会把样本记错版本。
+if ! "$ROOT/scripts/check_cli_version.sh"; then
+  echo "GATE STABLE FAIL: CLI 版本与 VERSION 不一致，拒绝采样" >&2
+  exit 3
+fi
+
 printf 'run_idx\tp95_ms\tts\n' > "$RUNS_FILE"
 printf 'HOST\t%s\n' "$HOST_FP" >> "$RUNS_FILE"
 printf 'LOAD\t%s\n' "$LOAD1" >> "$RUNS_FILE"

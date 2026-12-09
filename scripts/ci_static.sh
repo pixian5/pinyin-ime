@@ -168,6 +168,7 @@ check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.ar
 check "perf-history 16 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==16{exit 0} {exit 1}'"
 check "perf-trend 17 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf-trend-ci 17 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
+check "CLI 版本校验自测" bash scripts/test_cli_version.sh
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py
 check "机型校验脚本自测" python3 scripts/test_check_host_model.py
