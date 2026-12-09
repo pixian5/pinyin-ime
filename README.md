@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.361`（2026-12-10）
+当前源码版本：`0.9.362`（2026-12-10）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **GATE CLI REBUILD（0.9.362）**：新增 `scripts/rebuild_gate_cli.sh`，一条命令完成 chroot 源码同步、`pinyin_ime_cli` 增量编译与 `/tmp/pinyin_ime_cli.sh`（ld-linux 包装）重写，并按 `VERSION` 校验。默认已一致即秒退，`--force/--skip-build/--skip-sync` 可调；`CHROOT/SRC/WRAPPER` 可覆盖。旧 CLI 0.9.356 → 0.9.361 实测 37s，重建 0.9.362 后 `--fast` 门禁 `p95 3.356ms / thr 3.562 / gate ok / history -`。详见 **[门禁 CLI 重建脚本](docs/20261210-0127-gate-CLI重建脚本-豆包.md)**。
 - **GATE HISTORY 开关（0.9.354）**：修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘。实测显式设 0 时 `gate-stable.sh` 仍追加 1 行汇总（history **117→118**），原因是脚本无条件 `export PINYIN_IME_GATE_HISTORY=0`，只压住子采样。现先保存调用方原值：显式 0 时整轮不写盘，`GATE STABLE` 打 `history off`、stderr 打 `GATE HISTORY | disabled by PINYIN_IME_GATE_HISTORY=0`；未设置时行为不变（只写 1 行）。同宿主 3 采样验证：显式 0 为 **117→117**，默认路径 **117→118** 且 `history y`；测试行已回滚，history 保持 117。只改门禁脚本、文档与版本镜像，未改阈值、cap、产品代码。详见 **[GATE_HISTORY 开关](docs/20261209-1532-GATE_HISTORY关闭仍写盘-豆包.md)**。
 - **RATIO NO GLOBAL（0.9.361）**：ratio 基线默认不再借全局中位，只有同宿主或同 `cpu_model+核数` 才按 1.15 判 fail，否则回落 abs（CI 4.0），修掉 CI 7763 runner 被全局中位误判（ratio 1.29 连挂 4 次）。开关 `ratio_global_fallback`/`--ratio-global`。`GATE_THRESHOLD_TEST 18/18`、`PERF_THRESHOLDS_TEST 10/10`。详见 **[ratio 不回退全局](docs/20261210-0900-ratio不回退全局-豆包.md)**。
 - **FAST CLI GUARD（0.9.360）**：`gate-decode.sh --fast` 单次快测也接入 CLI 版本校验，与稳定门禁同口径；`ci_static` 增加对应断言。详见 **[快测版本校验](docs/20261209-2000-快测版本校验-豆包.md)**。

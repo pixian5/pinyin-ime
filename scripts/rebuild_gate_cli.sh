@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# scripts/rebuild_gate_cli.sh —— 把 chroot 里的门禁 CLI 重建到当前 VERSION，并生成 ld-linux 包装脚本
+#
+# 背景：宿主 glibc 低于 Ubuntu 24.04 构建产物所需，门禁只能调用 chroot 内的 CLI，
+# 且必须用 chroot 的 ld-linux + --library-path 包装；这套流程此前只在交接文档里口口相传：
+#   rsync 源码到 $CHROOT/src347 → chroot 内 cmake/make → 写 /tmp/pinyin_ime_cli.sh。
+# 每次发版后 CLI 落后于 VERSION，会被 scripts/check_cli_version.sh 以 exit 3 拒绝采样，
+# 而 /tmp 又会随会话清空。本脚本把「同步 → 增量编译 → 生成包装 → 校验版本」固定成一条命令。
+#
+# 用法：
+#   bash scripts/rebuild_gate_cli.sh                # 版本已一致则秒退；否则同步+增量编译
+#   bash scripts/rebuild_gate_cli.sh --force        # 强制同步+编译
+#   bash scripts/rebuild_gate_cli.sh --skip-build   # 只同步源码/重建包装，不编译
+#   CHROOT=/path/to/rootfs SRC=/path/to/src347 bash scripts/rebuild_gate_cli.sh
+#
+# 退出码：0 = 可用且版本一致；2 = 环境/参数错误；3 = 编译后版本仍不一致；1 = 编译失败。
+
+set -euo pipefail
+
+REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+CHROOT=${CHROOT:-/home/user/chroots/noble24}
+SRC=${SRC:-"$CHROOT/src347"}
+WRAPPER=${WRAPPER:-/tmp/pinyin_ime_cli.sh}
+FORCE=0
+SKIP_BUILD=0
+SKIP_SYNC=0
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --force) FORCE=1 ;;
+        --skip-build) SKIP_BUILD=1 ;;
+        --skip-sync) SKIP_SYNC=1 ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        *) echo "未知参数：$1（-h 查看用法）" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+die() { echo "REBUILD CLI | fail $*" >&2; exit 2; }
+
+[ -d "$CHROOT" ] || die "找不到 chroot：$CHROOT（用 CHROOT=/path 指定）"
+[ -d "$SRC" ] || die "找不到源码树：$SRC（用 SRC=/path 指定，须与 chroot 内路径对应）"
+# SRC 必须位于 CHROOT 内，才能换算出 chroot 内绝对路径
+case "$SRC" in
+    "$CHROOT"/*) IN_SRC="/${SRC#"$CHROOT"/}" ;;
+    *) die "SRC 必须位于 CHROOT 之内：SRC=$SRC CHROOT=$CHROOT" ;;
+esac
+
+VERSION=$(tr -d '[:space:]' < "$REPO_DIR/VERSION")
+[ -n "$VERSION" ] || die "VERSION 为空"
+
+# sudo -n：沙箱内已配免密；失败直接报环境错误，不静默降级
+sudo -n chroot "$CHROOT" /bin/true 2>/dev/null || die "需要免密 sudo chroot（sudo -n chroot $CHROOT true 失败）"
+
+# 1) 包装脚本：/tmp 每会话会清空，所以每次都重写（幂等、极快）
+write_wrapper() {
+    local dir tmp
+    dir=$(dirname "$WRAPPER")
+    mkdir -p "$dir" 2>/dev/null || true
+    tmp="${WRAPPER}.tmp.$$"
+    cat > "$tmp" <<EOF
+#!/bin/bash
+# 由 scripts/rebuild_gate_cli.sh 生成：chroot 内 CLI 需要本机 ld-linux 才能跑
+CH=$CHROOT
+exec \$CH/lib64/ld-linux-x86-64.so.2 --library-path "\$CH/lib/x86_64-linux-gnu:\$CH/usr/lib/x86_64-linux-gnu:\$CH/usr/local/lib" \$CH$IN_SRC/cpp/build/pinyin_ime_cli "\$@"
+EOF
+    chmod +x "$tmp"
+    mv -f "$tmp" "$WRAPPER"
+}
+write_wrapper
+
+cli_version() {
+    "$WRAPPER" --version 2>/dev/null \
+        | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' \
+        | head -1 || true
+}
+
+CUR=$(cli_version)
+if [ "$FORCE" -eq 0 ] && [ "$CUR" = "$VERSION" ]; then
+    echo "REBUILD CLI | up-to-date | $CUR | src $IN_SRC | wrapper $WRAPPER"
+    echo "PINYIN_IME_CLI=$WRAPPER"
+    exit 0
+fi
+
+# 2) 同步源码。--delete 保持树一致；排除 .git / 采样输出 / 构建目录（保留增量缓存）。
+# 已知：bench/perf-runs 属 root 时 rsync 会报 chmod 失败并以 rc=23 结束，源码本身已到位，按警告处理。
+if [ "$SKIP_SYNC" -eq 0 ]; then
+    echo "REBUILD CLI | sync $REPO_DIR → $SRC"
+    rc=0
+    sudo rsync -a --delete \
+        --exclude '.git' --exclude 'bench/perf-runs' --exclude 'bench/results' \
+        --exclude 'cpp/build' --exclude '__pycache__' \
+        "$REPO_DIR/" "$SRC/" || rc=$?
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 23 ]; then
+        echo "REBUILD CLI | fail rsync rc=$rc" >&2
+        exit 2
+    fi
+    [ "$rc" -eq 23 ] && echo "REBUILD CLI | warn rsync rc=23（权限告警，源码已同步）" >&2
+fi
+
+# 3) chroot 内增量编译（cmake 缓存已指向 $IN_SRC，无需重配前缀）
+if [ "$SKIP_BUILD" -eq 0 ]; then
+    echo "REBUILD CLI | build pinyin_ime_cli @ $IN_SRC"
+    LOG=$(mktemp /tmp/rebuild_gate_cli.XXXXXX.log)
+    if ! sudo chroot "$CHROOT" /bin/bash -c "
+        set -e
+        cmake -S $IN_SRC/cpp -B $IN_SRC/cpp/build -DCMAKE_BUILD_TYPE=Release >/dev/null
+        make -C $IN_SRC/cpp/build pinyin_ime_cli -j\$(nproc)
+    " >"$LOG" 2>&1; then
+        echo "REBUILD CLI | fail build，日志尾部：" >&2
+        tail -30 "$LOG" >&2
+        echo "REBUILD CLI | 完整日志 $LOG" >&2
+        exit 1
+    fi
+    tail -2 "$LOG" | sed 's/^/REBUILD CLI | build /' >&2
+    rm -f "$LOG"
+fi
+
+# 4) 校验：版本必须等于 VERSION，否则样本会被记错版本
+NEW=$(cli_version)
+if [ -z "$NEW" ]; then
+    echo "REBUILD CLI | fail 取不到 CLI --version（包装 $WRAPPER）" >&2
+    exit 3
+fi
+if [ "$NEW" != "$VERSION" ]; then
+    echo "REBUILD CLI | fail cli $NEW != VERSION $VERSION（试试 --force）" >&2
+    exit 3
+fi
+echo "REBUILD CLI | rebuilt | $NEW | src $IN_SRC | wrapper $WRAPPER"
+echo "PINYIN_IME_CLI=$WRAPPER"

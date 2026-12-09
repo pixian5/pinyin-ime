@@ -1,13 +1,15 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-09 00:24（Asia/Shanghai），15:32 增补
+- 交接时间：2026-12-09 00:24（Asia/Shanghai），2026-12-10 01:27 增补（版本 0.9.362）
 - 仓库：`/home/user/code/pinyin-ime`
-- 当前版本：`0.9.354`
+- 当前版本：`0.9.362`（脚本/门禁侧；产品代码未动）
 - 分支：`main`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：推送后核对 GitHub Actions；本轮不预称已绿
 
+> **12-10 01:27 增补**：新增 `scripts/rebuild_gate_cli.sh`（同步+编译+ld-linux 包装+版本校验，幂等），CLI 已重建到 `0.9.362`；`ratio_global_fallback` 默认 false（v0.9.361）。本文第 1 节表格仍是 12-09 快照，宿主/行数以 `/home/user/handoff/Linux输入法.md` 为准。详见 [门禁 CLI 重建脚本](20261210-0127-gate-CLI重建脚本-豆包.md)。
+>
 > **15:32 增补**：`0.9.354` 修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘（详见 [GATE_HISTORY 关闭仍写盘](20261209-1532-GATE_HISTORY关闭仍写盘-豆包.md)）；history **117** 行；宿主已漂到 `vefaas-huf53m4u-...`（Intel Xeon 8457C，cpu-group baseline 3.6 / thr 4.0，尚无 10 采样 bootstrap）。第 1 节表格是 00:24 快照，宿主/行数以本增补为准。
 
 本文是接手入口；详细变更只看 `docs/` 对应日期文档，不要把本文当成完整历史。

@@ -26,5 +26,5 @@ if [ "${PINYIN_IME_ALLOW_CLI_VERSION_MISMATCH:-0}" = "1" ]; then
   echo "CLI VERSION | warn cli $CLI_VERSION != VERSION $VERSION_FILE（已显式放行）" >&2
   exit 0
 fi
-echo "CLI VERSION | fail cli $CLI_VERSION != VERSION $VERSION_FILE，拒绝把样本记到错误版本（PINYIN_IME_ALLOW_CLI_VERSION_MISMATCH=1 可放行）" >&2
+echo "CLI VERSION | fail cli $CLI_VERSION != VERSION $VERSION_FILE，拒绝把样本记到错误版本（先跑 bash scripts/rebuild_gate_cli.sh 重建；PINYIN_IME_ALLOW_CLI_VERSION_MISMATCH=1 可放行）" >&2
 exit 3

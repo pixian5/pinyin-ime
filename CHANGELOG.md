@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.362（2026-12-10）
+
+- 新增 `scripts/rebuild_gate_cli.sh`：一条命令把 chroot 内门禁 CLI 重建到当前 `VERSION`，并重写 `/tmp/pinyin_ime_cli.sh` 包装（ld-linux + `--library-path`）。此前这套 rsync/cmake/make/包装流程只在交接文档里口述，发版后 CLI 落后即被 `check_cli_version.sh` 拒绝采样。
+- 默认幂等：先比对包装出来的 `--version`，已等于 `VERSION` 直接秒退；`--force` 强制重建，`--skip-build` 只同步源码/重写包装，`--skip-sync` 只编译；`CHROOT`/`SRC`/`WRAPPER` 可覆盖。
+- 环境校验：chroot 与 `SRC` 必须存在且 `SRC` 位于 `CHROOT` 内，`sudo -n chroot` 不可用直接 exit 2；编译失败回显日志末 30 行；编译后版本仍不一致 exit 3。
+- `check_cli_version.sh` 失败提示补一句「先跑 `bash scripts/rebuild_gate_cli.sh`」；`ci_static` 增加脚本语法/可执行/帮助断言。
+- 实测：0.9.356 的旧 CLI 一次跑到 `0.9.361` 用时 37s；重复执行输出 `up-to-date`；随后重建到 `0.9.362` 通过 `CLI VERSION | 0.9.362 | ok`。
+
 ## v0.9.361（2026-12-10）
 
 - ratio 基线默认不再回退"全局中位"：只有同宿主（达到 `host_min_samples`）或同 `cpu_model+核数` 分组才按 `ratio_factor` 算阈值；两者都没有时回落本 env 的 abs（local 3.3 / ci 4.0），诊断 level 记 `global-skip`。
