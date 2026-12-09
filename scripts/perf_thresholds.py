@@ -55,6 +55,7 @@ SHELL_NAMES = {
     "batch_p95_ms": "BATCH_P95_MS",
     "local_margin_warn_pct": "LOCAL_MARGIN_WARN_PCT",
     "ci_margin_warn_pct": "CI_MARGIN_WARN_PCT",
+    "ratio_global_fallback": "RATIO_GLOBAL_FALLBACK",
 }
 
 
@@ -123,6 +124,9 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         _fail(f"window 必须是 >=1 的整数: {window}")
     if min_samples < 1 or min_samples != int(min_samples) or min_samples > window:
         _fail(f"min_samples 必须是 1..window 的整数: {min_samples}")
+    if "ratio_global_fallback" in data:
+        if not isinstance(data["ratio_global_fallback"], bool):
+            _fail(f"ratio_global_fallback 必须是布尔值: {data['ratio_global_fallback']!r}")
     if "host_min_samples" in data:
         host_min = _num(data, "host_min_samples")
         if host_min < 1 or host_min != int(host_min) or host_min > window:
@@ -160,8 +164,12 @@ def get(data: dict[str, Any], key: str) -> Any:
 def shell_lines(data: dict[str, Any]) -> list[str]:
     lines = []
     for key, name in SHELL_NAMES.items():
+        if key not in data:
+            continue
         value = data[key]
-        if isinstance(value, float):
+        if isinstance(value, bool):
+            value = 1 if value else 0
+        elif isinstance(value, float):
             value = f"{value:.1f}" if value.is_integer() else str(value)
         lines.append(f"{name}={value}")
     return lines

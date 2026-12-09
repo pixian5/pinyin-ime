@@ -81,7 +81,10 @@ ABS_CAP="${PINYIN_IME_GATE_ABS_CAP_MS:-$CAP_MS}"
 GUARD_MS="${PINYIN_IME_GATE_GUARD_MS:-$RELATIVE_GUARD_MS}"
 GATE_MODE_ENV="${PINYIN_IME_GATE_MODE:-ratio}"
 RATIO_FACTOR="${PINYIN_IME_GATE_RATIO_FACTOR:-$RATIO_FACTOR}"
-echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | ratio-factor $RATIO_FACTOR | trend $TREND_THR_MS" >&2
+RATIO_GLOBAL="${PINYIN_IME_GATE_RATIO_GLOBAL:-$RATIO_GLOBAL_FALLBACK}"
+RATIO_GLOBAL_ARGS=()
+if [ "$RATIO_GLOBAL" = "1" ]; then RATIO_GLOBAL_ARGS=(--ratio-global); fi
+echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL | trend $TREND_THR_MS" >&2
 
 case "$RUNS" in ''|*[!0-9]*) echo "GATE STABLE FAIL: RUNS=$RUNS 非整数" >&2; exit 2;; esac
 case "$WARMUP" in ''|*[!0-9]*) echo "GATE STABLE FAIL: WARMUP=$WARMUP 非整数" >&2; exit 2;; esac
@@ -102,7 +105,7 @@ THRESH_LINE="$(python3 scripts/gate-threshold.py \
   --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
   --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
   --factor "$REL_FACTOR" --cap "$ABS_CAP" --guard "$GUARD_MS" \
-  --ratio-factor "$RATIO_FACTOR" --mode "$GATE_MODE_ENV")"
+  --ratio-factor "$RATIO_FACTOR" "${RATIO_GLOBAL_ARGS[@]}" --mode "$GATE_MODE_ENV")"
 IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 BASELINE BASELINE_LEVEL BASELINE_N <<< "$THRESH_LINE"
 case "$GATE_MODE" in ratio|relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
 export PINYIN_IME_DECODE_ABS_INC_MS="$THR"

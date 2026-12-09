@@ -15,6 +15,9 @@ case "${1:-}" in
       exit 2
     fi
     eval "$THRESHOLD_SHELL"
+    RATIO_GLOBAL="${PINYIN_IME_GATE_RATIO_GLOBAL:-$RATIO_GLOBAL_FALLBACK}"
+    RATIO_GLOBAL_ARGS=()
+    if [ "$RATIO_GLOBAL" = "1" ]; then RATIO_GLOBAL_ARGS=(--ratio-global); fi
     if ! MODEL_LINE="$(python3 "$ROOT/scripts/check_host_model.py" 2>&1)"; then
       echo "GATE DECODE FAIL: 机型校验未通过 | $MODEL_LINE" >&2
       exit 3
@@ -33,6 +36,7 @@ case "${1:-}" in
       --cap "${PINYIN_IME_GATE_ABS_CAP_MS:-$CAP_MS}" \
       --guard "${PINYIN_IME_GATE_GUARD_MS:-$RELATIVE_GUARD_MS}" \
       --ratio-factor "${PINYIN_IME_GATE_RATIO_FACTOR:-$RATIO_FACTOR}" \
+      "${RATIO_GLOBAL_ARGS[@]}" \
       --mode "${PINYIN_IME_GATE_MODE:-ratio}")"
     IFS=$'\t' read -r THR _ _ _ _ _ _ _ _ _ _ _ _ <<< "$THRESH_LINE"
     PINYIN_IME_DECODE_ABS_INC_MS="$THR" exec node bench/perf/gate-decode.js

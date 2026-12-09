@@ -34,6 +34,7 @@ def main() -> int:
     assert data["relative_guard_ms"] <= data["cap_ms"], data
     assert data["relative_factor"] == 1.25, data
     assert data["ratio_factor"] == 1.15, data
+    assert data["ratio_global_fallback"] is False, data
     assert data["trend_thr_ms"] == 4.0, data
     assert data["ci_abs_ms"] <= data["cap_ms"], data
     checks += 1
@@ -47,6 +48,7 @@ def main() -> int:
     assert "LOCAL_ABS_MS=3.3" in proc.stdout, proc.stdout
     assert "RELATIVE_GUARD_MS=3.9" in proc.stdout, proc.stdout
     assert "RATIO_FACTOR=1.15" in proc.stdout, proc.stdout
+    assert "RATIO_GLOBAL_FALLBACK=0" in proc.stdout, proc.stdout
     assert "TREND_THR_MS=4.0" in proc.stdout, proc.stdout
     checks += 1
 
@@ -84,6 +86,14 @@ def main() -> int:
         checks += 1
 
         payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
+        payload["ratio_global_fallback"] = "yes"
+        bad.write_text(json.dumps(payload), encoding="utf-8")
+        proc = run("--config", str(bad))
+        assert proc.returncode == 2, proc
+        assert "ratio_global_fallback" in proc.stderr, proc.stderr
+        checks += 1
+
+        payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
         del payload["cap_ms"]
         bad.write_text(json.dumps(payload), encoding="utf-8")
         proc = run("--config", str(bad))
@@ -99,7 +109,7 @@ def main() -> int:
         assert "relative_guard_ms" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"PERF_THRESHOLDS_TEST OK ({checks}/9)")
+    print(f"PERF_THRESHOLDS_TEST OK ({checks}/10)")
     return 0
 
 

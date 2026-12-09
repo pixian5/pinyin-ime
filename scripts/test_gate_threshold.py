@@ -170,23 +170,30 @@ def main() -> int:
         assert fields[16] == "cpu-group", fields
         checks += 1
 
-        # ratio：CPU 也不同，回退全局中位。
+        # ratio：CPU 也不同 → 默认不借全局中位，回落 abs；显式 --ratio-global 才恢复。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-b", key="Other CPU") for i in range(3)])
         history = tmp / "perf-history.tsv"
-        proc = subprocess.run(
-            [
-                sys.executable, str(SCRIPT),
-                "--env", "local", "--history", str(history),
-                "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
-                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
-                "--ratio-factor", "1.15", "--mode", "ratio",
-            ],
-            text=True, capture_output=True,
-        )
+        base_args = [
+            sys.executable, str(SCRIPT),
+            "--env", "local", "--history", str(history),
+            "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+            "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+            "--ratio-factor", "1.15", "--mode", "ratio",
+        ]
+        proc = subprocess.run(base_args, text=True, capture_output=True)
+        assert proc.returncode == 0, proc.stderr
+        fields = proc.stdout.rstrip("\n").split("\t")
+        assert fields[1] == "abs", fields
+        assert float(fields[0]) == 3.3, fields
+        assert fields[16] == "global-skip", fields
+        checks += 1
+
+        proc = subprocess.run(base_args + ["--ratio-global"], text=True, capture_output=True)
         assert proc.returncode == 0, proc.stderr
         fields = proc.stdout.rstrip("\n").split("\t")
         assert fields[1] == "ratio", fields
         assert fields[16] == "global", fields
+        assert float(fields[0]) == 3.565, fields
         checks += 1
 
         # ratio：4.0ms 硬 cap 封顶，不被 1.15 放大突破。
@@ -274,7 +281,7 @@ def main() -> int:
         assert "guard 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/16)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/18)")
     return 0
 
 

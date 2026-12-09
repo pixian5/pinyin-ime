@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.361（2026-12-10）
+
+- ratio 基线默认不再回退"全局中位"：只有同宿主（达到 `host_min_samples`）或同 `cpu_model+核数` 分组才按 `ratio_factor` 算阈值；两者都没有时回落本 env 的 abs（local 3.3 / ci 4.0），诊断 level 记 `global-skip`。
+- 原因：CI run `48330366411`（`83d863b`）在 `runnervmdxvd2`（AMD EPYC 7763 / 4c）实测 p95 3.955/3.974，全局中位 3.074 → ratio 1.287/1.293 > 1.15 连挂 4 次；该 runner 比本地 9Y24 机器慢约 29%，跨机型全局中位不可比。
+- 新增 `bench/perf/thresholds.json` 可选键 `ratio_global_fallback`（默认 false）；`--ratio-global` / `--no-ratio-global` 可覆盖，`PINYIN_IME_GATE_RATIO_GLOBAL=1` 供 shell 强制恢复旧行为。
+- `perf_thresholds.py` 校验布尔值并导出 `RATIO_GLOBAL_FALLBACK`；`gate-stable.sh`、`gate-decode.sh --fast` 均透传；`ci_static` 增加 3 条断言。
+- 验证：`GATE_THRESHOLD_TEST 18/18`（新增全局关闭/显式开启 2 项）、`PERF_THRESHOLDS_TEST 10/10`；复现 CI 场景：默认 thr 4.000/abs/global-skip，`--ratio-global` 才回到 3.535/ratio/global。
+
 ## v0.9.360（2026-12-09）
 
 - `scripts/gate-decode.sh --fast` 单次快测路径接入 `check_cli_version.sh`：CLI `--version` 与 `VERSION` 不一致时 `GATE DECODE FAIL`、exit 3，和 `gate-stable.sh` 保持同一口径，避免快测样本记错版本。
