@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.357（2026-12-09）
+
+- 新增可选配置 `host_min_samples`（默认 `1`，即旧行为）：host 级 ratio baseline 需要达到该样本数才启用，否则按原优先级回落 `cpu-group` / `global`，用于压住“单条 host baseline 在 ratio 1.15 边缘抖动”（实测 1.189 fail / 1.144 pass）。
+- `gate-threshold.py` 新增 `--host-min-samples` 覆盖配置；`perf_thresholds.py` 校验范围 `1..window`。
+- 默认值不变，**当前门禁行为零变化**；是否把线上配置改成 `3` 仍需用户决定。
+- 验证：`GATE_THRESHOLD_TEST OK (17)`（新增“单条宿主 + host_min_samples=3 → 回落 cpu-group”用例）、`PERF_THRESHOLDS_TEST OK (9/9)`。
+
 ## v0.9.356（2026-12-09）
 
 - 趋势列 `over_cap` 改名 `over_thr`（`bench/perf-trend.tsv`、`bench/perf-trend-ci.tsv` 表头与 `perf_trend.py` 输出），与 `GATE TAIL`/`TREND RECORDED` 已统一的 `over-thr` 文案对齐；列数仍 17，含义不变（`p95 > 当次 thr` 的采样次数）。

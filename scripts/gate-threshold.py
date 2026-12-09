@@ -25,6 +25,8 @@ DEFAULT_FACTOR = float(_CFG["relative_factor"])
 DEFAULT_CAP_MS = float(_CFG["cap_ms"])
 DEFAULT_GUARD_MS = float(_CFG["relative_guard_ms"])
 DEFAULT_RATIO_FACTOR = float(_CFG["ratio_factor"])
+# host 级 baseline 启用门槛；默认 1 即旧行为，设 3 可压住单条样本的 ratio 抖动。
+DEFAULT_HOST_MIN_SAMPLES = int(_CFG.get("host_min_samples", 1))
 
 
 def cpu_model() -> str:
@@ -140,15 +142,15 @@ def recent_host_key(rows, env, current_key):
     return current_key
 
 
-def ratio_baseline(rows, key, cpu, cores):
-    """ratio 基线：当前宿主 > 同 CPU/核数分组 > 全局，均只取可用样本。"""
+def ratio_baseline(rows, key, cpu, cores, host_min_samples=1):
+    """ratio 基线：当前宿主（样本数需 >= host_min_samples）> 同 CPU/核数分组 > 全局，均只取可用样本。"""
     usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
 
     def median(values):
         return statistics.median(values) if values else 0.0
 
     host_values = [float(row[4]) for row in usable if row_key(row) == key]
-    if host_values:
+    if host_values and len(host_values) >= host_min_samples:
         return median(host_values), "host", len(host_values)
 
     normalized_cpu = normalize_cpu(cpu)
@@ -166,9 +168,9 @@ def ratio_baseline(rows, key, cpu, cores):
     return 0.0, "none", 0
 
 
-def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores):
+def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores, host_min_samples=1):
     """返回 ratio 阈值；无任何 history 时才回退 abs。"""
-    baseline, level, baseline_n = ratio_baseline(rows, key, cpu, cores)
+    baseline, level, baseline_n = ratio_baseline(rows, key, cpu, cores, host_min_samples)
     if baseline <= 0:
         return round(min(abs_ms, cap_ms), 1), "abs", 0, 0.0, "none", 0.0, 0.0, "none", 0, 0.0
     thr = min(cap_ms, baseline * ratio_factor)
@@ -254,6 +256,8 @@ def main():
     ap.add_argument("--cpu", default="")
     ap.add_argument("--cores", type=int, default=0)
     ap.add_argument("--host", default="", help=argparse.SUPPRESS)
+    ap.add_argument("--host-min-samples", type=int, default=None,
+                    help="host 级 baseline 启用门槛（默认读配置，1=旧行为）")
     ap.add_argument("--mode", choices=("ratio", "relative", "abs"), default="ratio")
     args = ap.parse_args()
     if args.factor <= 1.0:
@@ -279,6 +283,10 @@ def main():
     cpu = args.cpu or cpu_model()
     cores = args.cores or cpu_cores()
     host = args.host or host_name()
+    host_min_samples = args.host_min_samples if args.host_min_samples is not None else DEFAULT_HOST_MIN_SAMPLES
+    if host_min_samples < 1:
+        print(f"GATE THRESHOLD FAIL: host-min-samples 必须 >=1: {host_min_samples}", file=sys.stderr)
+        return 2
     current_key = f"{normalize_cpu(cpu)}|{cores}|{host}"
     local_key = current_key if args.env == "local" else recent_host_key(rows, "local", current_key)
     ci_key = current_key if args.env == "ci" else recent_host_key(rows, "ci", current_key)
@@ -292,10 +300,12 @@ def main():
     elif args.mode == "ratio":
         (local_thr, local_mode, local_n, local_p95, local_match, local_p50,
          local_baseline, local_level, local_baseline_n, _) = ratio_pick(
-            rows, "local", local_key, args.abs, args.cap, args.ratio_factor, cpu, cores)
+            rows, "local", local_key, args.abs, args.cap, args.ratio_factor, cpu, cores,
+            host_min_samples)
         (ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50,
          ci_baseline, ci_level, ci_baseline_n, _) = ratio_pick(
-            rows, "ci", ci_key, args.abs_ci, args.cap, args.ratio_factor, cpu, cores)
+            rows, "ci", ci_key, args.abs_ci, args.cap, args.ratio_factor, cpu, cores,
+            host_min_samples)
     else:
         local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
             rows, "local", local_key, args.abs, args.factor, args.cap, args.guard,

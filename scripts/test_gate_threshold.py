@@ -150,6 +150,26 @@ def main() -> int:
         assert abs(float(fields[0]) - 2.415) < 0.0005, fields
         checks += 1
 
+        # ratio：host_min_samples=3 时，单条宿主样本不足以当 baseline，回落 cpu-group。
+        rows = [history_row(2.0, "host-a")]
+        rows += [history_row(3.0 + i / 10, "host-b") for i in range(3)]
+        history = tmp / "perf-history.tsv"
+        history.write_text(HEADER + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(history),
+                "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+                "--ratio-factor", "1.15", "--mode", "ratio", "--host-min-samples", "3",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr
+        fields = proc.stdout.rstrip("\n").split("\t")
+        assert fields[16] == "cpu-group", fields
+        checks += 1
+
         # ratio：CPU 也不同，回退全局中位。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-b", key="Other CPU") for i in range(3)])
         history = tmp / "perf-history.tsv"

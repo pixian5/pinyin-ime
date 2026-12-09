@@ -123,6 +123,10 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         _fail(f"window 必须是 >=1 的整数: {window}")
     if min_samples < 1 or min_samples != int(min_samples) or min_samples > window:
         _fail(f"min_samples 必须是 1..window 的整数: {min_samples}")
+    if "host_min_samples" in data:
+        host_min = _num(data, "host_min_samples")
+        if host_min < 1 or host_min != int(host_min) or host_min > window:
+            _fail(f"host_min_samples 必须是 1..window 的整数: {host_min}")
     if batch_p50 <= 0 or batch_p95 <= 0:
         _fail("batch_p50_ms / batch_p95_ms 必须 > 0")
     if local_warn < 0 or ci_warn < 0:
