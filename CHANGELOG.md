@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.354（2026-12-09）
+
+- 修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘：`gate-stable.sh` 原先无条件 `export PINYIN_IME_GATE_HISTORY=0`，只压住 10 次子采样，末尾仍追加 1 行汇总；实测显式设 0 时 history 仍 **117→118**。
+- 现在先保存调用方原值：显式 `0` 时整轮不落盘，`GATE STABLE` 打 `history off`、stderr 打 `GATE HISTORY | disabled by PINYIN_IME_GATE_HISTORY=0`；未设置或非 0 时行为不变（子采样不写、只写 1 行汇总，`history y`）。
+- 验证（同一宿主、3 采样）：显式 0 行数 **117→117**、`history off`；默认路径 **117→118**、`history y`；测试行已回滚，`perf-history.tsv` 保持 **117** 行。
+- 只改门禁脚本、文档与版本镜像，不改产品代码、阈值、`ratio_factor=1.15`、4.0ms cap 或采样方式。
+
 ## v0.9.353（2026-12-09）
 
 - 门禁默认判定从 `abs` 改为 `ratio`：同宿主 history p95 中位为 baseline，本轮 p95 中位 / baseline 超过 `1.15` 判 fail；无同宿主样本时自动回退同 `cpu_model + cpu_cores` 分组中位，再回退全局 p95 中位。`4.0ms` 仍为兜底硬 cap，超过直接 fail。

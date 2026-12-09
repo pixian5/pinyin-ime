@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.353`（2026-12-09）
+当前源码版本：`0.9.354`（2026-12-09）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **GATE HISTORY 开关（0.9.354）**：修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘。实测显式设 0 时 `gate-stable.sh` 仍追加 1 行汇总（history **117→118**），原因是脚本无条件 `export PINYIN_IME_GATE_HISTORY=0`，只压住子采样。现先保存调用方原值：显式 0 时整轮不写盘，`GATE STABLE` 打 `history off`、stderr 打 `GATE HISTORY | disabled by PINYIN_IME_GATE_HISTORY=0`；未设置时行为不变（只写 1 行）。同宿主 3 采样验证：显式 0 为 **117→117**，默认路径 **117→118** 且 `history y`；测试行已回滚，history 保持 117。只改门禁脚本、文档与版本镜像，未改阈值、cap、产品代码。详见 **[GATE_HISTORY 开关](docs/20261209-1532-GATE_HISTORY关闭仍写盘-豆包.md)**。
 - **RATIO GATE（0.9.353）**：门禁默认从 `abs` 改为 `ratio`：同宿主 history p95 中位为 baseline，本轮 p95 中位 / baseline > `1.15` 判 fail；无同宿主样本时依次回退同 `cpu_model+核数` 分组中位、全局中位；`4.0ms` 硬 cap 仍直接 fail。新增 `ratio_factor=1.15` 配置，`GATE STABLE`/`GATE TAIL`/`GATE DIAG` 打印 ratio 与 baseline 级别；三轮 10 采样 p95 中位 **3.074 / 3.010 / 3.070ms**、ratio **0.998 / 0.979 / 1.009**，全部 `gate ok`，history **108→111**；最终阈值 **3.530ms / ratio / same / local_n 3**。执行时实际宿主已从 `m44` 变为 `vefaas-81mtt4af-...`，3 条样本写在 81m；未改 hostname、未跨宿主伪写，m44 仍 0 条。测试 16/16、9/9、9/9、6/6、3/3。详见 **[ratio 门禁](docs/20261209-0021-ratio门禁-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261209-0021-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261209-0021-下一步待实现-豆包.md)**。
 - **DIAG LABEL（0.9.352，历史）**：门禁诊断把 `over-cap` 改为 `over-thr`，`GATE TAIL` 末段 `cap` 改为 `thr`，`TREND RECORDED` 同步改 `over-thr`；只改文案，`p95 > 当次 thr` 的统计口径、门禁判定、阈值、`4.0ms` cap 和趋势列 `over_cap` 都不变。`ci_static` 新增文案检查；当前 history 108 行 / 严格过滤 65、阈值 `relative 3.9 / same / local_n 3`（这是 14:04 上一个宿主的记录；交接时新宿主 `vefaas-y76cswiu-...` 为 0 样本，实测回退 `abs 3.3`，见 **[HANDOFF](docs/HANDOFF.md)**）；[CI run 47999640059](https://github.com/pixian5/pinyin-ime/actions/runs/47999640059) 最终 Success（attempt 2，首轮 addon 短语验收失败后单独重跑通过）。详见 **[诊断文案](docs/20261208-1404-诊断文案-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261208-1404-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261208-1404-下一步待实现-豆包.md)**。
 - **HOST SAMPLE REFILL（0.9.351 补样）**：云主机迁移到新宿主 `vefaas-llu7ntyk-...` 后，同宿主 history 为 0、门禁回退 `abs 3.3`；用 chroot `pinyin_ime_cli 0.9.349` 连跑 3 次稳定门禁（每次 1 预热 + 10 采样、CPU1），补 3 条 bootstrap，p95 **3.293 / 3.287 / 3.290ms**，均 `fails 0 / gate ok`，history **105→108**、严格过滤 **62→65**、新宿主 **3/3**。补后 `relative 3.9 / same / local_n 3`（raw 4.112 被 guard 截到 3.9），快速复验 p95 **3.175ms / gate ok / thr 3.9ms**；单次 `over-thr` 5/10、4/10、3/10，但稳定中位均 ≤3.3ms，未放宽判据；[CI run 47995877043](https://github.com/pixian5/pinyin-ime/actions/runs/47995877043) 为 Success。详见 **[补宿主样本](docs/20261208-1337-补宿主样本-豆包.md)**。

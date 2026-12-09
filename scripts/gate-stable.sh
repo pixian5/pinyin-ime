@@ -103,6 +103,11 @@ export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
 echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH | baseline $BASELINE | level $BASELINE_LEVEL | baseline-n $BASELINE_N" >&2
 
 # 采样只是子样本；历史表只落一行中位数汇总；逐次 p95 落 bench/perf-runs。
+# 外部显式 PINYIN_IME_GATE_HISTORY=0 表示整轮不写盘：子采样和汇总行都跳过，
+# 避免“关了历史仍多一行”。未设置时保持原行为（只写 1 行汇总）。
+ORIG_GATE_HISTORY="${PINYIN_IME_GATE_HISTORY-__unset__}"
+HISTORY_WRITE=1
+if [ "$ORIG_GATE_HISTORY" = "0" ]; then HISTORY_WRITE=0; fi
 export PINYIN_IME_GATE_HISTORY=0
 
 for i in $(seq 1 "$WARMUP"); do
@@ -158,7 +163,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" "$ROOT/bench/perf-trend-ci.tsv" "$BASELINE" "$BASELINE_LEVEL" "$RATIO_FACTOR" "$ABS_CAP" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" "$ROOT/bench/perf-trend-ci.tsv" "$BASELINE" "$BASELINE_LEVEL" "$RATIO_FACTOR" "$ABS_CAP" "$HISTORY_WRITE" <<'PY'
 import json
 import os
 import re
@@ -206,6 +211,7 @@ baseline = float(sys.argv[31])
 baseline_level = sys.argv[32]
 ratio_factor = float(sys.argv[33])
 cap_ms_arg = float(sys.argv[34])
+history_write = sys.argv[35] != "0"
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -300,7 +306,9 @@ except OSError:
     pass
 
 history_ok = False
-if not gate_ok:
+if not history_write:
+    print("GATE HISTORY | disabled by PINYIN_IME_GATE_HISTORY=0", file=sys.stderr)
+elif not gate_ok:
     print(
         f"GATE HISTORY | skipped fail | p95 {med_fast_p95:.3f} | thr {thr:.3f} | "
         f"path {path_label} | runs {runs} | reason gate fail",
@@ -334,6 +342,8 @@ else:
         print(f"GATE STABLE FAIL: 无法追加历史 {history_file}: {exc}", file=sys.stderr)
 
 sorted_p95 = sorted(fast_p95)
+# history 列：off=显式关闭，y=已写，skip-fail=门禁失败未写，n=写失败。
+history_label = "off" if not history_write else ("y" if history_ok else ("skip-fail" if not gate_ok else "n"))
 # 诊断文案用 over-thr：这里统计 p95 > 当次门禁阈值 thr，不是 4.0ms 硬 cap。
 # 趋势列仍叫 over_cap，保持 17 列 schema 与历史数据兼容。
 over_thr = sum(1 for value in fast_p95 if value > thr)
@@ -350,7 +360,7 @@ print(
     f"ratio {ratio:.3f} | baseline {baseline:.3f} ({baseline_level}) | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
-    f"history {'y' if history_ok else ('skip-fail' if not gate_ok else 'n')}"
+    f"history {history_label}"
 )
 print(
     f"GATE TAIL | over-thr {over_thr}/{runs} | max {max(fast_p95):.3f} | "

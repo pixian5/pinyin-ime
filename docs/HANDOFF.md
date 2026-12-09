@@ -1,12 +1,14 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-09 00:24（Asia/Shanghai）
+- 交接时间：2026-12-09 00:24（Asia/Shanghai），15:32 增补
 - 仓库：`/home/user/code/pinyin-ime`
-- 当前版本：`0.9.353`
+- 当前版本：`0.9.354`
 - 分支：`main`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：推送后核对 GitHub Actions；本轮不预称已绿
+
+> **15:32 增补**：`0.9.354` 修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘（详见 [GATE_HISTORY 关闭仍写盘](20261209-1532-GATE_HISTORY关闭仍写盘-豆包.md)）；history **117** 行；宿主已漂到 `vefaas-huf53m4u-...`（Intel Xeon 8457C，cpu-group baseline 3.6 / thr 4.0，尚无 10 采样 bootstrap）。第 1 节表格是 00:24 快照，宿主/行数以本增补为准。
 
 本文是接手入口；详细变更只看 `docs/` 对应日期文档，不要把本文当成完整历史。
 
@@ -65,7 +67,7 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 
 ### P0：CI 验证
 
-0.9.353 尚未推送/跑 CI。推送后核对 `ci_static`、`gate:repeat`、`build-eval`、`addon-acceptance`；若 addon 首轮 flake，先看失败 phrase 再单独重跑该 job。
+`0.9.353` 已推送（`cbe2ff7`）；`0.9.354` 推送后核对 `ci_static`、`gate:repeat`、`build-eval`、`addon-acceptance`；若 addon 首轮 flake，先看失败 phrase 再单独重跑该 job。
 
 ### P1：ratio 长跑观察
 
