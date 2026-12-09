@@ -1,6 +1,6 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 01:45（Asia/Shanghai）整体刷新；此前快照为 12-09 00:24 / 15:32
+- 交接时间：2026-12-10 03:30（新增 gate-status 快照脚本，0.9.363）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
 - 当前版本：`0.9.362`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
@@ -13,7 +13,7 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.362` |
+| 源码版本 | `0.9.363` |
 | 当前 history | **123** 行数据（文件 124 行含表头，16 列） |
 | 严格过滤后 | **80** 条 |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
@@ -23,7 +23,7 @@
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位** |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.362`，由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.363`，由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
@@ -91,6 +91,7 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 | `scripts/perf_thresholds.py` | 统一阈值配置读取/校验；导出 shell 变量 |
 | `bench/perf/thresholds.json` | `local_abs 3.3 / ci_abs 4.0 / cap 4.0 / guard 3.9 / factor 1.25 / ratio_factor 1.15 / ratio_global_fallback false / host_min_samples 1` |
 | `scripts/rebuild_gate_cli.sh` | chroot 同步 + 增量编译 + ld-linux 包装 + 版本校验（幂等） |
+| `scripts/gate-status.sh` | 开工快照：宿主/机型/CLI 版本/history 计数/趋势/阈值/baseline 级别（只读） |
 | `scripts/check_cli_version.sh` | 采样前比对 CLI `--version` 与 `VERSION`，不一致 exit 3 |
 | `bench/perf-history.tsv` | 16 列门禁历史；123 行数据 |
 | `bench/perf-trend.tsv` | 本机趋势（17 列，末列 `over_thr`）；8 行 |
@@ -117,6 +118,7 @@ bash scripts/rebuild_gate_cli.sh          # 同步+编译+写 /tmp/pinyin_ime_cl
 ```bash
 cd /home/user/code/pinyin-ime
 
+bash scripts/gate-status.sh              # 开工先跑：状态一行行看完再决定要不要采样
 bash scripts/ci_static.sh
 python3 scripts/test_gate_threshold.py      # 18/18
 python3 scripts/test_perf_thresholds.py     # 10/10
@@ -124,6 +126,7 @@ python3 scripts/test_perf_trend.py          # 11/11
 python3 scripts/test_filter_perf_history.py # 6/6
 bash scripts/test_gate_repeat.sh            # 3/3
 bash scripts/test_cli_version.sh            # 4/4
+bash scripts/test_gate_status.sh            # 14/14
 python3 scripts/test_check_host_model.py    # 6/6
 
 python3 scripts/gate-threshold.py \
@@ -153,7 +156,7 @@ bash scripts/gate-repeat.sh
 
 ## 7. 接手顺序
 
-1. `hostname`、`git log -1 --oneline`、`cat VERSION`、`git status --short`；不干净先停。
+1. `bash scripts/gate-status.sh`（含 hostname/版本/HEAD/脏文件/history 计数/baseline 级别）；工作区不干净先停。
 2. 读本文 + 最近两篇 docs（`20261210-0900`、`20261210-0127`）。
 3. `bash scripts/rebuild_gate_cli.sh`（版本一致会秒退），确认 CLI 与 `VERSION` 对齐。
 4. 跑 `gate-threshold.py` 确认 `mode / local_n / match / baseline level`；再跑第 6 节自测。

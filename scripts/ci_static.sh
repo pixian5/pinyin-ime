@@ -173,6 +173,10 @@ check "门禁 CLI 重建脚本存在" test -x scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本语法" bash -n scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本用法" bash scripts/rebuild_gate_cli.sh --help
 check "CLI 版本失败提示重建入口" grep -q 'rebuild_gate_cli.sh' scripts/check_cli_version.sh
+check "门禁开工快照存在" test -x scripts/gate-status.sh
+check "门禁开工快照语法" bash -n scripts/gate-status.sh
+check "门禁开工快照用法" bash scripts/gate-status.sh --help
+check "门禁开工快照自测" bash scripts/test_gate_status.sh
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py
 check "机型校验脚本自测" python3 scripts/test_check_host_model.py

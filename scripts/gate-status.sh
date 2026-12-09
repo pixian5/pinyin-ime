@@ -1,0 +1,153 @@
+#!/bin/bash
+# gate-status.sh — 门禁开工快照（v0.9.363）
+#
+# 为什么需要：每轮自巡检开工都要手敲 hostname / VERSION / 历史行数 /
+# CLI 版本 / 阈值 / baseline 级别，口径容易漂（有人看行数含表头、有人看过滤后）。
+# 这里把「我是谁 + 用哪份 baseline + 阈值多少 + 数据多少」压成固定几行，
+# 不采样、不编译、不写盘，秒级返回，交接文档的验证步骤也直接引用它。
+#
+# 用法:
+#   bash scripts/gate-status.sh              # 默认 local 口径
+#   bash scripts/gate-status.sh --env ci     # 按 CI 口径算 baseline
+#   bash scripts/gate-status.sh --strict     # CLI 版本不一致/机型校验失败时 exit 3
+#
+# 环境变量:
+#   HISTORY            历史文件（默认 bench/perf-history.tsv）
+#   PINYIN_IME_CLI     CLI 路径（默认 /tmp/pinyin_ime_cli.sh）
+#   PINYIN_IME_THRESHOLD_CONFIG  阈值配置（默认 bench/perf/thresholds.json）
+#
+# 退出码: 0=正常输出；2=历史/配置不可用；3=--strict 下 CLI 版本或机型校验失败
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT" || exit 2
+
+ENV_LABEL="local"
+STRICT=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --env) ENV_LABEL="${2:-}"; shift 2 ;;
+        --env=*) ENV_LABEL="${1#*=}"; shift ;;
+        --strict) STRICT=1; shift ;;
+        -h|--help)
+            echo "用法: bash scripts/gate-status.sh [--env local|ci] [--strict]"
+            echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、趋势行数、阈值、baseline 判定。"
+            echo "不采样、不编译、不写盘；--strict 时 CLI 版本或机型不符 exit 3。"
+            exit 0 ;;
+        *) echo "GATE STATUS FAIL: 未知参数 $1" >&2; exit 2 ;;
+    esac
+done
+case "$ENV_LABEL" in local|ci) ;; *) echo "GATE STATUS FAIL: --env 只能是 local 或 ci" >&2; exit 2 ;; esac
+
+HISTORY="${HISTORY:-$ROOT/bench/perf-history.tsv}"
+CLI_PATH="${PINYIN_IME_CLI:-/tmp/pinyin_ime_cli.sh}"
+CFG="${PINYIN_IME_THRESHOLD_CONFIG:-$ROOT/bench/perf/thresholds.json}"
+
+[ -s "$CFG" ] || { echo "GATE STATUS FAIL: 阈值配置不存在 $CFG" >&2; exit 2; }
+[ -s "$HISTORY" ] || { echo "GATE STATUS FAIL: history 不存在 $HISTORY" >&2; exit 2; }
+
+VERSION="$(cat VERSION 2>/dev/null || echo unknown)"
+HEAD_SHA="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+DIRTY="$(git status --short 2>/dev/null | wc -l | tr -d ' ')"
+
+HOST_FULL="$(hostname 2>/dev/null || echo unknown)"
+CPU_MODEL="$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)"
+CORES="$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 0)"
+MEMTOTAL="$(awk -F': ' '/^MemTotal:/{v=$2; sub(/^[ \t]+/, "", v); print v; exit}' /proc/meminfo 2>/dev/null)"
+HOST_FP="${CPU_MODEL:-unknown}|${CORES}|${MEMTOTAL:-unknown}"
+
+echo "GATE STATUS | repo $ROOT | version $VERSION | head $HEAD_SHA | dirty $DIRTY"
+echo "GATE STATUS HOST | host $HOST_FULL | cpu ${CPU_MODEL:-unknown} | cores $CORES | mem ${MEMTOTAL:-unknown} | host-fp $HOST_FP"
+
+# CLI 版本：只读 --version，不触发任何构建；缺 CLI 只告警。
+CLI_STATE="missing"
+CLI_VER="-"
+if [ -x "$CLI_PATH" ]; then
+    CLI_VER="$(timeout 20 "$CLI_PATH" --version 2>/dev/null | awk 'NR==1{print $2}')"
+    if [ -z "$CLI_VER" ]; then
+        CLI_STATE="unknown"
+    elif [ "$CLI_VER" = "$VERSION" ]; then
+        CLI_STATE="ok"
+    else
+        CLI_STATE="mismatch"
+    fi
+fi
+echo "GATE STATUS CLI | path $CLI_PATH | version $CLI_VER | expect $VERSION | $CLI_STATE"
+
+# 机型校验：/proc 是否为静态副本、CPU/内存是否与当前机器一致。
+MODEL_STATE="skip"
+if [ -n "${CPU_MODEL:-}" ]; then
+    if MODEL_LINE="$(python3 scripts/check_host_model.py --cpu "$CPU_MODEL" --cores "$CORES" \
+        --mem "${MEMTOTAL:-}" --host-fp "$HOST_FP" 2>&1)"; then
+        MODEL_STATE="ok"
+    else
+        MODEL_STATE="fail"
+    fi
+    echo "GATE STATUS MODEL | $MODEL_STATE | $MODEL_LINE"
+fi
+
+# history / trend 行数：同时给出含表头与纯数据口径，避免交接文档再算错。
+read -r H_ROWS H_DATA H_THIS H_GROUP H_HOSTS < <(awk -F'\t' -v cpu="${CPU_MODEL:-}" -v cores="$CORES" -v host="$HOST_FULL" '
+    NR==1 && $1=="timestamp" { next }
+    NF<13 { next }
+    { data++; if ($13!="") { seen[$13]=1 } }
+    $11==cpu && $12==cores { group++ }
+    $11==cpu && $12==cores && $13==host { mine++ }
+    END { print NR, data+0, mine+0, group+0, length(seen) }
+' "$HISTORY")
+
+if [ -s bench/perf-trend.tsv ]; then
+    T_LOCAL=$(( $(wc -l < bench/perf-trend.tsv) - 1 ))
+else
+    T_LOCAL="-"
+fi
+if [ -s bench/perf-trend-ci.tsv ]; then
+    T_CI=$(( $(wc -l < bench/perf-trend-ci.tsv) - 1 ))
+else
+    T_CI="-"
+fi
+# filter 脚本把明细打 stdout、汇总行打 stderr，这里合并后只取 kept 数。
+KEPT="$(python3 scripts/filter_perf_history.py --history "$HISTORY" 2>&1 \
+    | awk -F'|' '/PERF_FILTER OK/{n=$3; gsub(/[^0-9]/,"",n); print n; exit}')"
+KEPT="${KEPT:--}"
+echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS"
+echo "GATE STATUS TREND | local $T_LOCAL | ci $T_CI"
+
+# 阈值：统一从 perf_thresholds.py 导出，禁止在脚本里再写一份默认值。
+if ! THRESHOLD_SHELL="$(python3 scripts/perf_thresholds.py --config "$CFG" --shell 2>&1)"; then
+    echo "GATE STATUS FAIL: 阈值配置不可用 | $THRESHOLD_SHELL" >&2
+    exit 2
+fi
+eval "$THRESHOLD_SHELL"
+# --shell 不导出 host_min_samples（只有 gate-threshold 用），单独取一次。
+HOST_MIN_SAMPLES="$(python3 scripts/perf_thresholds.py --config "$CFG" --get host_min_samples 2>/dev/null)"
+HOST_MIN_SAMPLES="${HOST_MIN_SAMPLES:-1}"
+echo "GATE STATUS THR | mode ${PINYIN_IME_GATE_MODE:-ratio} | local-abs $LOCAL_ABS_MS | ci-abs $CI_ABS_MS | cap $CAP_MS | factor $RELATIVE_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL_FALLBACK | host-min-samples $HOST_MIN_SAMPLES | window $WINDOW | min-samples $MIN_SAMPLES"
+
+# baseline 判定直接复用 gate-threshold.py，禁止这里再实现一遍回退链。
+RATIO_GLOBAL_ARGS=()
+case "$RATIO_GLOBAL_FALLBACK" in 1|true|yes) RATIO_GLOBAL_ARGS=(--ratio-global) ;; esac
+if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
+        --env "$ENV_LABEL" --history "$HISTORY" \
+        --cpu "${CPU_MODEL:-}" --cores "${CORES:-0}" --host "$HOST_FULL" \
+        --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
+        --guard "$RELATIVE_GUARD_MS" --factor "$RELATIVE_FACTOR" \
+        --ratio-factor "$RATIO_FACTOR" --window "$WINDOW" --min-samples "$MIN_SAMPLES" \
+        --host-min-samples "$HOST_MIN_SAMPLES" "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
+    echo "GATE STATUS FAIL: baseline 判定失败 | $THRESH_LINE" >&2
+    exit 2
+fi
+IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N <<< "$THRESH_LINE"
+echo "GATE STATUS BASE | env $ENV_LABEL | mode $MODE | level $LEVEL | match $MATCH | baseline $BASELINE | baseline-n $BASELINE_N | local-n $L_N | ci-n $C_N | thr $THR | local-p50 $L_P50 | ci-p50 $C_P50 | host-key $KEY_OK"
+
+# 结论行：一眼看出这轮能不能直接开跑。
+if [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
+    echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样"
+else
+    echo "GATE STATUS NOT-READY | cli $CLI_STATE | model $MODEL_STATE | 先跑 bash scripts/rebuild_gate_cli.sh"
+fi
+
+if [ "$STRICT" = "1" ] && { [ "$CLI_STATE" != "ok" ] || [ "$MODEL_STATE" = "fail" ]; }; then
+    exit 3
+fi
+exit 0

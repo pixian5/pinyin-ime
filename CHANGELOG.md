@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.363（2026-12-10）
+
+- 新增 `scripts/gate-status.sh`：一条命令打印门禁开工快照（repo/version/HEAD/dirty、宿主与机型指纹、CLI 版本比对、history 行数与过滤数/本宿主/同 CPU 分组、趋势行数、阈值、baseline 级别与阈值），只读不采样不编译，秒级返回。
+- 口径统一：阈值全部经 `perf_thresholds.py --shell` 导出（`host_min_samples` 不在其中，单独 `--get`），baseline 判定直接调 `gate-threshold.py` 并按 `ratio_global_fallback` 决定是否加 `--ratio-global`，shell 侧不再复刻回退链；`--cpu/--cores/--host` 显式传入，避免 `taskset` 下 affinity 探测与 `/proc` 口径不一致。
+- 退出码：`0` 正常、`2` history/配置不可用、`3` 仅 `--strict` 下 CLI 版本不符或机型校验失败；缺 CLI 记 `missing` 不失败，CI 无 chroot CLI 也能跑。
+- 新增 `scripts/test_gate_status.sh`（14/14）：语法、`--help`、必需输出行、结论行二选一、缺 history/非法 `--env` 报错、`--strict` 下 CLI 不匹配 exit 3；`ci_static` 增加「脚本存在/语法/用法/自测」4 条断言。
+- 实测（新宿主 `vefaas-xagd2x3c-...`，EPYC 9Y24 / 2c）：`lines 124 / rows 123 / kept 80 / this-host 0 / cpu-group 48 / hosts 27`，`level cpu-group | baseline 3.098 | baseline-n 48 | thr 3.562`，与 `filter_perf_history.py`、`gate-threshold.py` 直算一致。
+
 ## v0.9.362（2026-12-10）
 
 - 新增 `scripts/rebuild_gate_cli.sh`：一条命令把 chroot 内门禁 CLI 重建到当前 `VERSION`，并重写 `/tmp/pinyin_ime_cli.sh` 包装（ld-linux + `--library-path`）。此前这套 rsync/cmake/make/包装流程只在交接文档里口述，发版后 CLI 落后即被 `check_cli_version.sh` 拒绝采样。
