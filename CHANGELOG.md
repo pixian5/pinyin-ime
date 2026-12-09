@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.365（2026-12-10）
+
+- 新增 `scripts/gate-backtest.py`：把 history 里同 `CPU|核数` 分组的可用样本按时间顺序重放（第 i 条只用之前的样本算 baseline），比较 `host-first` / `hybrid` / `group-med` / `group-p75` / `group-max` 五种选样口径会判出多少 fail。
+- 输出四段：`POLICY`（scored/fail/false/first）、`SENSITIVITY`（稳态 thr 对各实例中位的可检测变慢幅度）、`INSTANCE`（每实例 n/med/自身 noise/det，`det<noise` 标 `*` 即结构性误判）、`FAILS` 明细。只读 history，不改阈值、不参与判定。
+- 样本口径动态 import `gate-threshold.py` 的 `read_rows` / `host_key_matches` / `sample_usable`，与真实判定同源，不复制过滤逻辑。
+- 实跑 `AMD EPYC 9Y24 96-Core Processor|2`（48 条 / 11 实例）：`host-first` 与 `hybrid` 0 fail、`group-med` 1 条误判（`huf53m4u` 3.618）、`p75`/`max` 0 fail；med 给最慢实例只留 **1.3%** 余量而它自身噪声 2.8%，即结构性必挂。
+- 新增 `scripts/test_gate_backtest.py`（`GATE_BACKTEST_TEST 15/15`），`ci_static.sh` 接入。
 ## v0.9.364（2026-12-10）
 
 - `gate-threshold.py` 新增 `--spread`（默认关闭）：追加 `n/min/p25/med/p75/max` 六个 tab 字段，统计「本次实际参与取中位的 level」的样本分散度；不传时输出仍 18 字段，老消费方按列号取值不受影响。

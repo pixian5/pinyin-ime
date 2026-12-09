@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+# v0.9.365：门禁判定回放（只读诊断）。
+#
+# 为什么需要：`ratio` 门禁的 baseline 来自 history 的选样口径（现状 host →
+# cpu-group 中位）。要判断「换口径会不会让历史判定翻转」，靠推演不可靠，
+# 只能把 history 按时间顺序逐条重放：第 i 条的 baseline 只取它之前的样本
+# （与生产一致），再比较几种口径判出的 fail 条数。
+#
+# 口径：
+#   host-first  现状：同宿主样本 >= host_min_samples 用宿主中位，否则分组中位
+#   group-med   忽略宿主，一律分组中位
+#   group-p75   忽略宿主，一律分组 p75（inclusive）
+#   group-max   忽略宿主，一律分组最大值
+#   hybrid      宿主优先；新实例首跑用分组 p75（只放宽首跑那一次）
+#
+# 误判（false）定义：该条 fail，但它的 p95 不超过「本实例中位 × factor」——
+# 也就是相对自己这台机器的常态没有变慢，fail 只可能来自实例间系统性偏移。
+# 只读 history，不写盘、不改阈值、不参与门禁判定。
+import argparse
+import importlib.util
+import statistics
+import sys
+from collections import Counter
+from pathlib import Path
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+POLICIES = ("host-first", "hybrid", "group-med", "group-p75", "group-max")
+_POLICY_STAT = {
+    # host-first 的 group 分支是 med；hybrid 只在「新实例首跑」用 p75，
+    # 一旦有宿主样本就切回宿主中位 —— 灵敏度损失只落在首跑那一条。
+    "host-first": "med",
+    "hybrid": "p75",
+    "group-med": "med",
+    "group-p75": "p75",
+    "group-max": "max",
+}
+
+
+def load_gate_threshold():
+    """动态加载 gate-threshold.py，复用它的 read_rows / 过滤口径。
+
+    复用而不是复制：history 的可用样本口径（host_key_matches + sample_usable）
+    只能有一份实现，否则回放结论和真实判定会静默分叉。
+    """
+    spec = importlib.util.spec_from_file_location(
+        "gate_threshold_shared", SCRIPT_DIR / "gate-threshold.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def stat_of(values, how):
+    """按口径取一个统计量；样本不足时退化成中位。"""
+    if not values:
+        return None
+    if how == "med":
+        return statistics.median(values)
+    if how == "max":
+        return max(values)
+    if len(values) < 2:
+        return statistics.median(values)
+    # inclusive：与 gate-threshold.py --spread 的分位数口径保持一致。
+    return statistics.quantiles(sorted(values), n=4, method="inclusive")[2]
+
+
+def pick_group(rows, gt, cpu=None, cores=None):
+    """选出要回放的分组：默认取可用样本最多的 CPU|核数 组合。"""
+    if cpu and cores:
+        return cpu, str(cores)
+    counter = Counter(
+        (gt.normalize_cpu(row[10].strip()), row[11].strip()) for row in rows
+    )
+    if not counter:
+        return None, None
+    return counter.most_common(1)[0][0]
+
+
+def replay(rows, policy, factor, cap, host_min):
+    """按时间顺序重放一组样本，返回 (scored, fails)。
+
+    fails 元素：(host, p95, thr, level)；level 记录该条走的是宿主还是分组基线。
+    """
+    ordered = sorted(rows, key=lambda row: row[0])
+    prior = []
+    scored = 0
+    fails = []
+    for row in ordered:
+        p95 = float(row[4])
+        host = row[12]
+        host_values = [float(item[4]) for item in prior if item[12] == host]
+        level = "group"
+        if policy in ("host-first", "hybrid") and len(host_values) >= host_min:
+            base = stat_of(host_values, "med")
+            level = "host"
+        else:
+            base = stat_of([float(item[4]) for item in prior], _POLICY_STAT[policy])
+        if base is not None:
+            scored += 1
+            thr = min(cap, base * factor)
+            if p95 > thr + 1e-9:
+                fails.append((host, p95, thr, level))
+        prior.append(row)
+    return scored, fails
+
+
+def instance_medians(rows):
+    """每个 host_name 的 p95 中位：作为「这台机器的常态」基准。"""
+    values = {}
+    for row in rows:
+        values.setdefault(row[12], []).append(float(row[4]))
+    return {host: statistics.median(items) for host, items in values.items()}
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="按几种 baseline 选样口径回放 history，统计会判 fail 的条数（只读）"
+    )
+    parser.add_argument("--history", default="bench/perf-history.tsv")
+    parser.add_argument("--cpu", default="", help="分组 CPU 型号；默认取样本最多的分组")
+    parser.add_argument("--cores", default="", help="分组核数；与 --cpu 同时给出")
+    parser.add_argument("--factor", type=float, default=None, help="ratio 容差，默认读统一配置")
+    parser.add_argument("--cap", type=float, default=None, help="硬 cap，默认读统一配置")
+    parser.add_argument("--host-min", type=int, default=None, help="宿主基线最少样本数")
+    parser.add_argument("--fail-limit", type=int, default=20, help="FAILS 明细最多打印多少条")
+    args = parser.parse_args(argv)
+
+    gt = load_gate_threshold()
+    factor = args.factor if args.factor is not None else float(gt.DEFAULT_RATIO_FACTOR)
+    cap = args.cap if args.cap is not None else float(gt.DEFAULT_CAP_MS)
+    host_min = args.host_min if args.host_min is not None else int(gt.DEFAULT_HOST_MIN_SAMPLES)
+
+    path = Path(args.history)
+    if not path.is_absolute() and not path.exists():
+        path = Path.cwd() / args.history
+    rows = [
+        row for row in gt.read_rows(path)
+        if gt.host_key_matches(row) and gt.sample_usable(row)
+    ]
+    cpu, cores = pick_group(rows, gt, args.cpu or None, args.cores or None)
+    if not cpu:
+        print("GATE BACKTEST: no usable samples")
+        return 1
+    group = [
+        row for row in rows
+        if gt.normalize_cpu(row[10].strip()) == cpu and row[11].strip() == str(cores)
+    ]
+    if not group:
+        print(f"GATE BACKTEST: group {cpu}|{cores} has no usable samples")
+        return 1
+
+    medians = instance_medians(group)
+    display_cpu = next((row[10].strip() for row in group if row[10].strip()), cpu)
+    print(
+        f"GATE BACKTEST | group {display_cpu}|{cores} | usable {len(group)} "
+        f"| instances {len(medians)} | factor {factor:.2f} | cap {cap:.3f} | host-min {host_min}"
+    )
+    # 口径边界：history 只落过关行（margin<0 的 fail 行被 sample_usable 过滤），
+    # 所以回放能量「误判」不能量「漏判」；漏判由运行时 4.0 cap 兜底。
+    print("NOTE         history 仅含 margin>=0 的过关行，本回放只能量误判、量不了漏判")
+    print(f"{'POLICY':<11}{'scored':>7}{'fail':>6}{'false':>7}{'first':>7}")
+
+    # 新实例首跑：该 host 在它之前没有任何样本 —— host-first 只能借分组中位，
+    # 这是实例偏移唯一真正会影响判定的时刻。
+    first_run = 0
+    seen_hosts = set()
+    for row in sorted(group, key=lambda row: row[0]):
+        if row[12] not in seen_hosts:
+            first_run += 1
+            seen_hosts.add(row[12])
+
+    details = {}
+    for policy in POLICIES:
+        scored, fails = replay(group, policy, factor, cap, host_min)
+        false = [
+            item for item in fails
+            if item[1] <= medians[item[0]] * factor + 1e-9
+        ]
+        details[policy] = fails
+        print(f"{policy:<11}{scored:>7}{len(fails):>6}{len(false):>7}{first_run:>7}")
+
+    # 稳态灵敏度：用整组算 thr，再看每台机器还能容忍多大比例的真实变慢。
+    print("SENSITIVITY | 稳态 thr 相对各实例中位的可检测变慢幅度（越大越钝）")
+    steady_values = [float(row[4]) for row in group]
+    for how in ("med", "p75", "max"):
+        base = stat_of(steady_values, how)
+        thr = min(cap, base * factor)
+        det = sorted((thr / med - 1.0) * 100.0 for med in medians.values())
+        print(
+            f"{how:<5}thr {thr:.3f}  det {det[0]:.1f}%..{det[-1]:.1f}%"
+            f"  (最慢 {det[0]:.1f}% / 最快 {det[-1]:.1f}%)"
+        )
+
+    # 实例表：noise=（该实例自身 max/med-1），det 小于 noise 的口径会把它自己的
+    # 正常抖动判成 fail —— 标 star，这就是「结构性误判」。
+    print("INSTANCE | noise=自身 max/med-1；det<noise 记 *")
+    print(f"{'INSTANCE':<12}{'n':>3}{'med':>8}{'noise':>8}{'det-med':>9}{'det-p75':>9}{'det-max':>9}")
+    steady = {how: min(cap, stat_of(steady_values, how) * factor) for how in ("med", "p75", "max")}
+    for host, med in sorted(medians.items(), key=lambda item: item[1]):
+        values = [float(row[4]) for row in group if row[12] == host]
+        noise = (max(values) / med - 1.0) * 100.0
+        short = host.split("-")[1] if host.startswith("vefaas-") else host
+        cells = []
+        for how in ("med", "p75", "max"):
+            det = (steady[how] / med - 1.0) * 100.0
+            cells.append(f"{det:>8.1f}{'*' if det < noise else ' '}")
+        print(f"{short:<12}{len(values):>3}{med:>8.3f}{noise:>7.1f}%{''.join(cells)}")
+
+    ordered_fails = [(policy, *item) for policy in POLICIES for item in details[policy]]
+    if ordered_fails:
+        print("FAILS")
+        for policy, host, p95, thr, level in ordered_fails[:args.fail_limit]:
+            offset = (p95 / medians[host] - 1.0) * 100.0
+            tag = "误判" if p95 <= medians[host] * factor + 1e-9 else "真实变慢"
+            short = host.split("-")[1] if host.startswith("vefaas-") else host
+            print(
+                f"{policy:<11}{short:<10}"
+                f"  p95 {p95:.3f}  thr {thr:.3f}  {level:<6}"
+                f"  相对实例中位 {offset:+.1f}%  {tag}"
+            )
+    else:
+        print("FAILS none")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        # 管道给 head/tail 时静默退出，别把 traceback 当结果。
+        sys.exit(0)

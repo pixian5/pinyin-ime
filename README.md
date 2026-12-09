@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.364`（2026-12-10）
+当前源码版本：`0.9.365`（2026-12-10）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **GATE BACKTEST（0.9.365）**：新增 `scripts/gate-backtest.py`，把 history 同 `CPU|核数` 分组的可用样本按时间顺序重放（第 i 条只用之前的样本算 baseline），对比 `host-first` / `hybrid` / `group-med` / `group-p75` / `group-max` 五种选样口径。实跑 48 条 / 11 实例：`host-first` 与 `hybrid` 0 fail，`group-med` 1 条误判（`huf53m4u` 3.618，相对自身中位 +2.8%）；关键是结构性余量——med 给最慢实例只留 **1.3%**，而它自身噪声 **2.8%**，属结构性必挂，p75 给 4.8% 刚好盖住。结论：实例偏移只影响**新实例首跑**（47 条里 11 条），历史 fail 条数不足以区分口径。`GATE_BACKTEST_TEST 15/15`。详见 **[门禁判定回放](docs/20261210-0530-门禁判定回放-豆包.md)**。
 - **GATE SPREAD（0.9.364）**：`gate-status.sh` 增加 `GATE STATUS SPREAD` 行，`gate-threshold.py --spread` 追加 `n/min/p25/med/p75/max` 六字段（默认关闭，不改判定）。起因：云主机宿主名带随机实例后缀，host 级 baseline 永远 0 条，判定长期落 `cpu-group`，而同分组 48 条样本极差 **20.5%**（`2.983–3.618`，中位 `3.098`），实例间偏移是系统性的且已超过 15% 的 ratio 容差——慢实例会被误判 fail、快实例又被放松。`GATE_THRESHOLD_TEST 21/21`、`GATE_STATUS_TEST 17/17`、`ci_static` +2 断言。改判定口径（med→p75）留待拍板。详见 **[门禁基线分散度](docs/20261210-0430-门禁基线分散度-豆包.md)**。
 - **GATE STATUS（0.9.363）**：新增 `scripts/gate-status.sh`，一条命令给出开工快照：宿主/机型指纹、CLI 版本比对、history `lines/rows/kept/this-host/cpu-group/hosts`、趋势行数、阈值与 baseline 级别（`host`/`cpu-group`/`global-skip`），只读不采样。阈值统一从 `perf_thresholds.py` 取、baseline 判定直接复用 `gate-threshold.py`，shell 不复刻回退链；`--strict` 下 CLI 版本或机型不符 exit 3。`GATE_STATUS_TEST 14/14`，`ci_static` 加 4 条断言。实测新宿主 `xagd2x3c`（9Y24/2c）0 样本走 `cpu-group`：`baseline 3.098 / baseline-n 48 / thr 3.562`。详见 **[门禁开工快照](docs/20261210-0330-gate-status快照-豆包.md)**。
 - **GATE CLI REBUILD（0.9.362）**：新增 `scripts/rebuild_gate_cli.sh`，一条命令完成 chroot 源码同步、`pinyin_ime_cli` 增量编译与 `/tmp/pinyin_ime_cli.sh`（ld-linux 包装）重写，并按 `VERSION` 校验。默认已一致即秒退，`--force/--skip-build/--skip-sync` 可调；`CHROOT/SRC/WRAPPER` 可覆盖。旧 CLI 0.9.356 → 0.9.361 实测 37s，重建 0.9.362 后 `--fast` 门禁 `p95 3.356ms / thr 3.562 / gate ok / history -`。详见 **[门禁 CLI 重建脚本](docs/20261210-0127-gate-CLI重建脚本-豆包.md)**。

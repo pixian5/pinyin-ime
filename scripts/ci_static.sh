@@ -179,6 +179,7 @@ check "门禁开工快照用法" bash scripts/gate-status.sh --help
 check "门禁开工快照自测" bash scripts/test_gate_status.sh
 check "门禁快照请求分散度" grep -q -- '--spread' scripts/gate-status.sh
 check "阈值选择器支持分散度" grep -q -- '"--spread"' scripts/gate-threshold.py
+check "门禁判定回放自测" python3 scripts/test_gate_backtest.py
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py
 check "机型校验脚本自测" python3 scripts/test_check_host_model.py
