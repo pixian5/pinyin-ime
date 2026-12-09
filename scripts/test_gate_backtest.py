@@ -98,6 +98,37 @@ def main() -> int:
     check("mode/margin 坏样本被排除", "usable 5" in noisy_text and "instances 2" in noisy_text,
           noisy_text.splitlines()[0] if noisy_text else "")
 
+    # v0.9.366：--cpu 允许直接粘贴机型全名（含 (R)/(TM)/CPU 后缀）。
+    code_api, text_api = run_history(base_rows, ["--cpu", "Test (R) CPU", "--cores", "2"])
+    check("--cpu 带 (R) 后缀可命中分组", code_api == 0 and "usable 5" in text_api,
+          (text_api.strip().splitlines() or [""])[0])
+
+    # 多机型：--all-groups 逐组一行，且默认跳过样本不足 2 的分组。
+    multi_rows = base_rows + [
+        history_row("2026-12-10T09:07:00+08:00", 2.900, "host-c", cpu="Other CPU"),
+        history_row("2026-12-10T09:08:00+08:00", 3.100, "host-c", cpu="Other CPU"),
+        history_row("2026-12-10T09:09:00+08:00", 3.000, "host-d", cpu="Thin CPU"),
+    ]
+    code_all, text_all = run_history(multi_rows, ["--all-groups"])
+    check("--all-groups 退出码 0", code_all == 0, text_all.strip()[:80])
+    check("--all-groups 输出分组表头", "GATE BACKTEST GROUPS" in text_all and "det-med" in text_all)
+    check("--all-groups 含两个达标分组", "Test CPU|2" in text_all and "Other CPU|2" in text_all,
+          text_all)
+    check("--all-groups 默认跳过单样本分组", "Thin CPU|2" not in text_all)
+    code_thin, text_thin = run_history(multi_rows, ["--all-groups", "--min-group-samples", "1"])
+    check("--min-group-samples 1 纳入单样本分组", "Thin CPU|2" in text_thin, text_thin)
+
+    # 稳态 med 口径 thr 顶到 cap 时 cap 列应为 yes（此时各口径判定等价）。
+    capped_rows = [history_row(f"2026-12-10T09:1{i}:00+08:00", 3.600, f"host-{i % 2}")
+                   for i in range(4)]
+    _, text_cap = run_history(capped_rows, ["--all-groups"])
+    check("cap 列标记顶到 cap 的分组", "yes" in text_cap, text_cap)
+
+    # 两个模式互斥，避免参数歧义。
+    code_bad, text_bad = run_history(base_rows, ["--all-groups", "--cpu", "Test CPU"])
+    check("--all-groups 与 --cpu 互斥", code_bad == 2 and "不能同时使用" in text_bad,
+          f"exit {code_bad}")
+
     # 显式指定不存在的分组要报错而不是沉默输出。
     _, empty_text = run_history(base_rows, ["--cpu", "No Such CPU", "--cores", "8"])
     check("不存在的分组给出提示", "no usable samples" in empty_text, empty_text.strip()[:60])

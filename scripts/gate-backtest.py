@@ -69,7 +69,10 @@ def stat_of(values, how):
 def pick_group(rows, gt, cpu=None, cores=None):
     """选出要回放的分组：默认取可用样本最多的 CPU|核数 组合。"""
     if cpu and cores:
-        return cpu, str(cores)
+        # v0.9.366：允许直接粘贴 history / 门禁输出里的机型全名（含 (R)/(TM)/CPU
+        # 后缀）。以前原样返回，随后拿未归一化的串去比 normalize_cpu 后的列，
+        # 任何带后缀的写法都静默报「no usable samples」。
+        return gt.normalize_cpu(cpu), str(cores).strip()
     counter = Counter(
         (gt.normalize_cpu(row[10].strip()), row[11].strip()) for row in rows
     )
@@ -106,6 +109,72 @@ def replay(rows, policy, factor, cap, host_min):
     return scored, fails
 
 
+def group_buckets(rows, gt):
+    """按 CPU|核数 聚簇，返回 {(normalized_cpu, cores): [row, ...]}。
+
+    机型列为空的旧行不参与：它们无法成为 cpu-group 的 key，列进来只会误导。
+    """
+    buckets = {}
+    for row in rows:
+        cpu = gt.normalize_cpu(row[10].strip())
+        if not cpu:
+            continue
+        buckets.setdefault((cpu, row[11].strip()), []).append(row)
+    return buckets
+
+
+def summarize_groups(rows, gt, factor, cap, host_min, min_samples):
+    """逐分组一行汇总：口径差异是不是只出现在某一机型上一眼可见。"""
+    buckets = group_buckets(rows, gt)
+    picked = [(key, items) for key, items in buckets.items() if len(items) >= min_samples]
+    picked.sort(key=lambda item: (-len(item[1]), item[0]))
+    if not picked:
+        print(f"GATE BACKTEST GROUPS: 没有可用样本 >= {min_samples} 的分组")
+        return 1
+    print(
+        f"GATE BACKTEST GROUPS | groups {len(picked)} | factor {factor:.2f} "
+        f"| cap {cap:.3f} | host-min {host_min} | min-samples {min_samples}"
+    )
+    print("NOTE         history 仅含 margin>=0 的过关行，本回放只能量误判、量不了漏判")
+    rows_out = []
+    for (cpu, cores), group in picked:
+        display = next((row[10].strip() for row in group if row[10].strip()), cpu)
+        label = f"{display}|{cores}"
+        medians = instance_medians(group)
+        steady_med = stat_of([float(row[4]) for row in group], "med")
+        thr_med = min(cap, steady_med * factor)
+        det_min, star = None, False
+        for host, med in medians.items():
+            values = [float(row[4]) for row in group if row[12] == host]
+            noise = (max(values) / med - 1.0) * 100.0
+            det = (thr_med / med - 1.0) * 100.0
+            if det_min is None or det < det_min:
+                det_min, star = det, det < noise
+        first_run, seen = 0, set()
+        for row in group:
+            if row[12] not in seen:
+                first_run += 1
+                seen.add(row[12])
+        fails = {}
+        for policy in ("host-first", "group-med", "group-p75"):
+            scored, items = replay(group, policy, factor, cap, host_min)
+            fails[policy] = len(items)
+        rows_out.append((
+            label, len(group), len(medians), first_run,
+            fails["host-first"], fails["group-med"], fails["group-p75"],
+            "yes" if steady_med * factor >= cap else "-",
+            f"{det_min:.1f}%{'*' if star else ''}",
+        ))
+    width = min(44, max(len(item[0]) for item in rows_out) + 1)
+    print(f"{'GROUP':<{width}}{'n':>4}{'inst':>5}{'first':>6}"
+          f"{'f-host':>7}{'f-med':>6}{'f-p75':>6}{'cap':>5}{'det-med':>9}")
+    for label, n, inst, first, fh, fm, fp, cap_state, det in rows_out:
+        print(f"{label:<{width}}{n:>4}{inst:>5}{first:>6}{fh:>7}{fm:>6}{fp:>6}{cap_state:>5}{det:>9}")
+    print("cap   稳态 med 口径 thr 顶到 cap（此分组内各口径判定等价）")
+    print("det-med  最慢实例在 med 口径下的可检测变慢幅度，* 表示小于该实例自身噪声")
+    return 0
+
+
 def instance_medians(rows):
     """每个 host_name 的 p95 中位：作为「这台机器的常态」基准。"""
     values = {}
@@ -125,7 +194,17 @@ def main(argv=None):
     parser.add_argument("--cap", type=float, default=None, help="硬 cap，默认读统一配置")
     parser.add_argument("--host-min", type=int, default=None, help="宿主基线最少样本数")
     parser.add_argument("--fail-limit", type=int, default=20, help="FAILS 明细最多打印多少条")
+    parser.add_argument(
+        "--all-groups", action="store_true",
+        help="逐分组一行汇总（不做单组明细），用于判断口径问题是否只在某一机型",
+    )
+    parser.add_argument(
+        "--min-group-samples", type=int, default=2,
+        help="--all-groups 时最少可用样本数（默认 2）",
+    )
     args = parser.parse_args(argv)
+    if args.all_groups and (args.cpu or args.cores):
+        parser.error("--all-groups 与 --cpu/--cores 不能同时使用")
 
     gt = load_gate_threshold()
     factor = args.factor if args.factor is not None else float(gt.DEFAULT_RATIO_FACTOR)
@@ -139,6 +218,10 @@ def main(argv=None):
         row for row in gt.read_rows(path)
         if gt.host_key_matches(row) and gt.sample_usable(row)
     ]
+    if args.all_groups:
+        return summarize_groups(
+            rows, gt, factor, cap, host_min, max(1, args.min_group_samples)
+        )
     cpu, cores = pick_group(rows, gt, args.cpu or None, args.cores or None)
     if not cpu:
         print("GATE BACKTEST: no usable samples")

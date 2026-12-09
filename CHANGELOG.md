@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.366（2026-12-10）
+
+- 修 `gate-backtest.py --cpu` 不归一化：入参走 `normalize_cpu()`，可直接粘贴 history 里的机型全名（含 `(R)`/`(TM)`/`CPU` 后缀），不再把「参数写法不对」伪装成「该分组无可用样本」。
+- 新增 `--all-groups`（逐分组一行汇总：`n/inst/first/f-host/f-med/f-p75/cap/det-med`）与 `--min-group-samples`（默认 2），与 `--cpu/--cores` 互斥；单组四段输出不变。
+- 实跑 5 个分组：只有 `EPYC 9Y24|2` 既未顶 cap 又余量不足（1.3% < 噪声 2.8%）；`Xeon 8457C|2` 的 `med×1.15=4.14` 已顶 cap（三口径等价），`Xeon 6975P-C|4` 最慢实例余量 12.8% —— 待拍板的口径三选实际只影响 EPYC 9Y24 机型。
+- `scripts/test_gate_backtest.py` 扩到 `23/23`（新增 8 条：`--cpu` 后缀命中、`--all-groups` 表头/双分组/默认跳过单样本/`--min-group-samples 1`、cap 标记、两模式互斥）。
+
 ## v0.9.365（2026-12-10）
 
 - 新增 `scripts/gate-backtest.py`：把 history 里同 `CPU|核数` 分组的可用样本按时间顺序重放（第 i 条只用之前的样本算 baseline），比较 `host-first` / `hybrid` / `group-med` / `group-p75` / `group-max` 五种选样口径会判出多少 fail。
