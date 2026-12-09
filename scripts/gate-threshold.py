@@ -169,6 +169,48 @@ def ratio_baseline(rows, key, cpu, cores, host_min_samples=1):
     return 0.0, "none", 0
 
 
+def baseline_spread_values(rows, level, key, cpu, cores):
+    """返回该 level 实际参与取中位的样本 p95 列表（--spread 诊断用）。
+
+    只读，不改变阈值判定：目的是让「这批 baseline 到底有多散」可见——同一
+    CPU|核数 分组里不同实例的系统性偏移可达 ±20%，与 15% 的 ratio 容差同量级，
+    看不到分散度就无法判断一次 fail 是回归还是换了台慢机器。
+    """
+    usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
+    if level == "host":
+        return [float(row[4]) for row in usable if row_key(row) == key]
+    if level == "cpu-group":
+        normalized_cpu = normalize_cpu(cpu)
+        return [
+            float(row[4]) for row in usable
+            if normalize_cpu(row[10].strip()) == normalized_cpu
+            and row[11].strip() == str(cores)
+        ]
+    if level in ("global", "global-skip"):
+        return [float(row[4]) for row in usable]
+    return []
+
+
+def spread_fields(values):
+    """把样本列表压成 6 个 tab 字段：n / min / p25 / med / p75 / max。"""
+    if not values:
+        return ["0", "0.000", "0.000", "0.000", "0.000", "0.000"]
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        p25 = p75 = ordered[0]
+    else:
+        # inclusive：端点参与插值，小样本下 p25/p75 不会退化成 min/max。
+        p25, _, p75 = statistics.quantiles(ordered, n=4, method="inclusive")
+    return [
+        str(len(ordered)),
+        f"{ordered[0]:.3f}",
+        f"{p25:.3f}",
+        f"{statistics.median(ordered):.3f}",
+        f"{p75:.3f}",
+        f"{ordered[-1]:.3f}",
+    ]
+
+
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
                host_min_samples=1, allow_global=False):
     """返回 ratio 阈值。
@@ -272,6 +314,8 @@ def main():
     ap.add_argument("--ratio-global", action=argparse.BooleanOptionalAction, default=None,
                     help="ratio 无同宿主/同 CPU 分组样本时是否回退全局中位（默认读配置，false）")
     ap.add_argument("--mode", choices=("ratio", "relative", "abs"), default="ratio")
+    ap.add_argument("--spread", action="store_true",
+                    help="追加 baseline 样本分散度 6 字段（n/min/p25/med/p75/max），不改变判定")
     args = ap.parse_args()
     if args.factor <= 1.0:
         print("GATE THRESHOLD FAIL: factor 必须 >1", file=sys.stderr)
@@ -338,7 +382,7 @@ def main():
     current_baseline_n = local_baseline_n if args.env == "local" else ci_baseline_n
     host_key_ok = "y" if cpu and cores and host else "n"
     # 输出固定 tab 分隔；CPU model 含空格，shell 必须用 IFS=$'\t' 读取。
-    print("\t".join([
+    fields = [
         f"{thr:.3f}", mode, host_key_ok,
         f"{local_thr:.3f}", f"{ci_thr:.3f}",
         f"{local_p95:.3f}", f"{ci_p95:.3f}",
@@ -346,7 +390,11 @@ def main():
         cpu, str(cores), host, current_match,
         f"{local_p50:.3f}", f"{ci_p50:.3f}",
         f"{current_baseline:.3f}", current_level, str(current_baseline_n),
-    ]))
+    ]
+    if args.spread:
+        spread_key = local_key if args.env == "local" else ci_key
+        fields += spread_fields(baseline_spread_values(rows, current_level, spread_key, cpu, cores))
+    print("\t".join(fields))
 
 
 if __name__ == "__main__":

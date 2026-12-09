@@ -33,6 +33,8 @@ def run_case(
     env: str = "local",
     abs_ms: str = "3.3",
     guard_ms: str | None = None,
+    extra: list[str] | None = None,
+    mode: str = "relative",
 ) -> list[str]:
     history = tmp / "perf-history.tsv"
     history.write_text(HEADER + "\n" + "\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
@@ -43,8 +45,9 @@ def run_case(
             "--cpu", cpu, "--cores", "2", "--host", host,
             "--abs", abs_ms, "--abs-ci", "4.0", "--cap", "4.0",
             "--factor", "1.25", "--min-samples", "3",
-            "--mode", "relative",
+            "--mode", mode,
             *(["--guard", guard_ms] if guard_ms is not None else []),
+            *(extra or []),
         ],
         text=True, capture_output=True,
     )
@@ -254,6 +257,30 @@ def main() -> int:
         assert float(fields[0]) == 4.0, fields
         checks += 1
 
+        # --spread 默认关闭：不传时仍是 18 字段，老消费方按列号取值不受影响。
+        fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)])
+        assert len(fields) == 18, fields
+        checks += 1
+
+        # --spread 打开：追加 n/min/p25/med/p75/max 六字段，且不改判定。
+        fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)],
+                          extra=["--spread"], mode="ratio")
+        assert len(fields) == 24, fields
+        assert float(fields[0]) == 3.565, fields
+        assert fields[12] == "same" and fields[16] == "host", fields
+        assert fields[18:] == ["3", "3.000", "3.050", "3.100", "3.150", "3.200"], fields
+        checks += 1
+
+        # 回退到 cpu-group 时，分散度统计的也是该分组样本，不是全部历史。
+        fields = run_case(
+            tmp, [history_row(3.0 + i / 10, "host-b") for i in range(3)],
+            host="host-a", extra=["--spread"], mode="ratio",
+        )
+        assert fields[16] == "cpu-group", fields
+        assert fields[18] == "3", fields
+        assert fields[19] == "3.000" and fields[23] == "3.200", fields
+        checks += 1
+
         history = tmp / "perf-history.tsv"
         history.write_text(HEADER + "\n", encoding="utf-8")
         proc = subprocess.run(
@@ -281,7 +308,7 @@ def main() -> int:
         assert "guard 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/18)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/21)")
     return 0
 
 

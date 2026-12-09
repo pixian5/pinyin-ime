@@ -1,11 +1,11 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 03:30（新增 gate-status 快照脚本，0.9.363）
+- 交接时间：2026-12-10 04:30（gate-status 增加 baseline 分散度，0.9.364）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.362`
+- 当前版本：`0.9.364`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
-- CI：`5fff00b` 的 [run 48363329874](https://github.com/pixian5/pinyin-ime/actions/runs/48363329874) 为 **success**
+- CI：`c5d9e4f`（0.9.363）的 [run 48387089007](https://github.com/pixian5/pinyin-ime/actions/runs/48387089007) 为 **success**
 
 本文是接手入口；详细变更只看 `docs/` 对应日期文档，不要把本文当成完整历史。
 
@@ -13,7 +13,7 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.363` |
+| 源码版本 | `0.9.364` |
 | 当前 history | **123** 行数据（文件 124 行含表头，16 列） |
 | 严格过滤后 | **80** 条 |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
@@ -23,7 +23,7 @@
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位** |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.363`，由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.364`，由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
@@ -42,6 +42,8 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 5. `p95 > 4.0ms` 直接 fail，不受 ratio 影响；batch p50>3.0 / p95>5.0 仍 fail。
 
 `thr = min(4.0, baseline × factor)` 只用于打印和 history 审计；判定按未四舍五入的 ratio 比较。
+
+`bash scripts/gate-status.sh` 的 `GATE STATUS SPREAD` 行给出这批 baseline 的 `n/min/p25/med/p75/max` 与 `range=(max-min)/med`。当前 `cpu-group`（EPYC 9Y24 / 2c）48 条：`2.983–3.618`、med `3.098`、range **20.5%**，已超过 15% 的 ratio 容差——慢实例可能被误判 fail，读到 fail 先看 SPREAD。
 
 为什么去掉全局回退：CI `runnervmdxvd2`（AMD EPYC 7763 / 4c）实测 p95 约 3.96，全局中位 3.074 → ratio 1.29 连挂 4 次；该 runner 比本地 9Y24 慢约 29%，跨机型不可比。修复后 `8d2c965` 的 `build-eval` 日志为 `ratio-global 0`、`ratio 0.994/1.004`、`thr 4.000`。
 

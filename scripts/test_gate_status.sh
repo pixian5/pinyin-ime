@@ -32,7 +32,7 @@ OUT="$(bash scripts/gate-status.sh 2>&1)"
 RC=$?
 if [ "$RC" = "0" ]; then ok "exit 0"; else bad "exit 0" "rc=$RC"; fi
 for key in "GATE STATUS |" "GATE STATUS HOST |" "GATE STATUS CLI |" "GATE STATUS HISTORY |" \
-           "GATE STATUS THR |" "GATE STATUS BASE |" ; do
+           "GATE STATUS THR |" "GATE STATUS BASE |" "GATE STATUS SPREAD |" ; do
     if grep -qF "$key" <<< "$OUT"; then ok "含 $key"; else bad "含 $key"; fi
 done
 # 结论行二选一：有 CLI 才 READY，无 CLI 必须 NOT-READY（CI 里没有 CLI，不能要求 READY）。
@@ -41,6 +41,20 @@ if grep -qE "^GATE STATUS (READY|NOT-READY) \\|" <<< "$OUT"; then
 else
     bad "含结论行"
 fi
+# 分散度行：字段齐全且 n 与 BASE 的 baseline-n 一致（两行同源，不许各算一套）。
+if grep -qE "^GATE STATUS SPREAD \| level (host|cpu-group|global-skip|none) \| n [0-9]+ \| min [0-9.]+ \| p25 [0-9.]+ \| med [0-9.]+ \| p75 [0-9.]+ \| max [0-9.]+ \| range [0-9.]+%$" <<< "$OUT"; then
+    ok "SPREAD 行格式"
+else
+    bad "SPREAD 行格式"
+fi
+BASE_N="$(awk -F'baseline-n ' '/^GATE STATUS BASE \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
+SP_N="$(awk -F'n ' '/^GATE STATUS SPREAD \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
+if [ -n "$BASE_N" ] && [ "$BASE_N" = "$SP_N" ]; then
+    ok "SPREAD n = BASE baseline-n ($BASE_N)"
+else
+    bad "SPREAD n = BASE baseline-n" "base=$BASE_N spread=$SP_N"
+fi
+
 # CLI 缺失时必须是 NOT-READY，不能假装 READY。
 if grep -qF "GATE STATUS CLI |" <<< "$OUT" && ! grep -qF "GATE STATUS CLI | path  | version" <<< "$OUT"; then
     ok "CLI 行有 path/version"

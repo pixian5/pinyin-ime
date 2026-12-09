@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.364（2026-12-10）
+
+- `gate-threshold.py` 新增 `--spread`（默认关闭）：追加 `n/min/p25/med/p75/max` 六个 tab 字段，统计「本次实际参与取中位的 level」的样本分散度；不传时输出仍 18 字段，老消费方按列号取值不受影响。
+- 新增 `baseline_spread_values()`，复用 `host_key_matches` / `sample_usable` / `row_key`，与 `ratio_baseline` 同源；分位数用 `inclusive`，3 条样本时 p25/p75 不退化成 min/max。
+- `gate-status.sh` 传 `--spread` 并新增 `GATE STATUS SPREAD` 行（含 `range=(max-min)/med`），与 `THR` 行 `ratio-factor 1.15` 并排即可看出容差是否被实例偏移吃掉。
+- 测试：`test_gate_threshold.py` 21/21（新增 3 条）、`test_gate_status.sh` 17/17（新增 SPREAD 格式与 `SPREAD n == BASE baseline-n`）、`ci_static` 新增 2 条断言。
+- 实测 `cpu-group`（EPYC 9Y24 / 2c）48 条：`min 2.983 / med 3.098 / max 3.618`，极差 **20.5%**；按实例聚簇后偏移是系统性的（`ujuojcg1` 2.98–3.10、`huf53m4u` 3.49–3.62），已超过 15% 的 ratio 容差，故先交付诊断、改判定口径留待拍板。
+
 ## v0.9.363（2026-12-10）
 
 - 新增 `scripts/gate-status.sh`：一条命令打印门禁开工快照（repo/version/HEAD/dirty、宿主与机型指纹、CLI 版本比对、history 行数与过滤数/本宿主/同 CPU 分组、趋势行数、阈值、baseline 级别与阈值），只读不采样不编译，秒级返回。

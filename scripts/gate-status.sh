@@ -1,5 +1,5 @@
 #!/bin/bash
-# gate-status.sh — 门禁开工快照（v0.9.363）
+# gate-status.sh — 门禁开工快照（v0.9.364）
 #
 # 为什么需要：每轮自巡检开工都要手敲 hostname / VERSION / 历史行数 /
 # CLI 版本 / 阈值 / baseline 级别，口径容易漂（有人看行数含表头、有人看过滤后）。
@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do
         --strict) STRICT=1; shift ;;
         -h|--help)
             echo "用法: bash scripts/gate-status.sh [--env local|ci] [--strict]"
-            echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、趋势行数、阈值、baseline 判定。"
+            echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、趋势行数、阈值、baseline 判定与分散度。"
             echo "不采样、不编译、不写盘；--strict 时 CLI 版本或机型不符 exit 3。"
             exit 0 ;;
         *) echo "GATE STATUS FAIL: 未知参数 $1" >&2; exit 2 ;;
@@ -133,12 +133,18 @@ if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
         --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
         --guard "$RELATIVE_GUARD_MS" --factor "$RELATIVE_FACTOR" \
         --ratio-factor "$RATIO_FACTOR" --window "$WINDOW" --min-samples "$MIN_SAMPLES" \
-        --host-min-samples "$HOST_MIN_SAMPLES" "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
+        --host-min-samples "$HOST_MIN_SAMPLES" --spread "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
     echo "GATE STATUS FAIL: baseline 判定失败 | $THRESH_LINE" >&2
     exit 2
 fi
-IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N <<< "$THRESH_LINE"
+IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX <<< "$THRESH_LINE"
 echo "GATE STATUS BASE | env $ENV_LABEL | mode $MODE | level $LEVEL | match $MATCH | baseline $BASELINE | baseline-n $BASELINE_N | local-n $L_N | ci-n $C_N | thr $THR | local-p50 $L_P50 | ci-p50 $C_P50 | host-key $KEY_OK"
+
+# 分散度：这批 baseline 样本本身横跨多宽。ratio 容差是 15%，范围若接近或超过它，
+# 说明同组不同实例的系统性偏移就能吃掉容差，fail 未必是回归。
+SPREAD_RANGE="$(awk -v a="${SP_MIN:-0}" -v b="${SP_MAX:-0}" -v m="${SP_MED:-0}" \
+    'BEGIN { if (m > 0 && b >= a) printf "%.1f", (b - a) / m * 100; else printf "0.0" }')"
+echo "GATE STATUS SPREAD | level $LEVEL | n ${SP_N:-0} | min ${SP_MIN:-0.000} | p25 ${SP_P25:-0.000} | med ${SP_MED:-0.000} | p75 ${SP_P75:-0.000} | max ${SP_MAX:-0.000} | range ${SPREAD_RANGE}%"
 
 # 结论行：一眼看出这轮能不能直接开跑。
 if [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
