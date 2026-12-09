@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.357`（2026-12-09）
+当前源码版本：`0.9.358`（2026-12-09）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 ## 【当前开发进度】【下一步待实现】
 
 - **GATE HISTORY 开关（0.9.354）**：修复 `PINYIN_IME_GATE_HISTORY=0` 仍写盘。实测显式设 0 时 `gate-stable.sh` 仍追加 1 行汇总（history **117→118**），原因是脚本无条件 `export PINYIN_IME_GATE_HISTORY=0`，只压住子采样。现先保存调用方原值：显式 0 时整轮不写盘，`GATE STABLE` 打 `history off`、stderr 打 `GATE HISTORY | disabled by PINYIN_IME_GATE_HISTORY=0`；未设置时行为不变（只写 1 行）。同宿主 3 采样验证：显式 0 为 **117→117**，默认路径 **117→118** 且 `history y`；测试行已回滚，history 保持 117。只改门禁脚本、文档与版本镜像，未改阈值、cap、产品代码。详见 **[GATE_HISTORY 开关](docs/20261209-1532-GATE_HISTORY关闭仍写盘-豆包.md)**。
+- **OVER_CAP 兼容导出（0.9.358）**：`perf_trend.py` 新增 `--export-legacy [--out FILE]`，把趋势表导出为旧表头（末列 `over_cap`）副本，行内容与列序不变、16 列旧文件自动补 `-`，供尚未迁移的外部消费方继续按列名取数；`PERF_TREND_TEST 11/11`。趋势表自身仍用 `over_thr`。详见 **[over_cap 兼容公告](docs/20261209-1900-over-cap兼容公告-豆包.md)**。
 - **HOST MIN SAMPLES（0.9.357）**：新增可选配置 `host_min_samples`（默认 1 = 旧行为）；设为 3 时 host 级 baseline 不足 3 条自动回落 `cpu-group`，专治 CI 单条 baseline 的 ratio 边缘抖动。`gate-threshold.py` 支持 `--host-min-samples` 覆盖；是否切 3 待定。`GATE_THRESHOLD_TEST 17`、`PERF_THRESHOLDS_TEST 9/9`。详见 **[host 样本门槛](docs/20261209-1825-host样本门槛-豆包.md)**。
 - **TREND OVER_THR（0.9.356）**：趋势第 17 列 `over_cap` 改名 `over_thr`（列数与语义不变），与诊断文案统一；旧表头读入自动迁移，旧 JSON 键/CLI 参数 `over_cap` 保留兼容。`PERF_TREND_TEST 9/9`、`ci_static` 全过。详见 **[趋势列改名](docs/20261209-1735-趋势列改名-豆包.md)**。
 - **HISTORY GATE 列（0.9.355）**：`perf-history.tsv` 升 **16 列**，新增 `gate`（写盘行 `ok`、历史行回填 `unknown`）；`ci_static` 断言、`merge-history.sh` 表头/新行校验、`filter_perf_history.py` 表头同步。目的：显式记录门禁状态，后续可安全落 skip-fail 行而不靠行数推断。`PERF_FILTER_TEST OK (6/6)`；history 121 行（含表头）全部 16 列。详见 **[history gate 列](docs/20261209-1700-history-gate列-豆包.md)**。

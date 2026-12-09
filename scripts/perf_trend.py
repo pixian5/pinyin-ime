@@ -185,6 +185,41 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
     return 0
 
 
+def export_legacy(source: Path, out: Path | None) -> int:
+    """导出旧表头（末列 over_cap）的副本，供尚未迁移的外部消费方继续读取。
+
+    只换表头名与输出位置，行内容与列序不变；16 列旧 artifact 自动补 `-`。
+    """
+    if not source.exists():
+        fail(f"{source} 不存在")
+    lines = source.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines:
+        fail(f"{source} 为空")
+    header = lines[0].lstrip("\ufeff")
+    if header not in (HEADER, OLD_HEADER, LEGACY_HEADER):
+        fail(f"{source} 表头不匹配")
+    pad_legacy = header == LEGACY_HEADER
+    rows: list[str] = []
+    for lineno, line in enumerate(lines[1:], start=2):
+        if not line:
+            continue
+        if pad_legacy:
+            line += "\t-"
+        validate_row(line, f"{source} 第 {lineno} 行")
+        rows.append(line)
+    payload = "\n".join([OLD_HEADER, *rows]) + "\n"
+    if out is None:
+        sys.stdout.write(payload)
+        print(
+            f"TREND EXPORT LEGACY | {source} | rows {len(rows)} | stdout",
+            file=sys.stderr,
+        )
+    else:
+        out.write_text(payload, encoding="utf-8")
+        print(f"TREND EXPORT LEGACY | {source} | rows {len(rows)} | {out}")
+    return 0
+
+
 def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
     lines = existing_lines(path)
     artifact_lines = artifact.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -229,6 +264,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="从 stdin 读 JSON 字段")
     p.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
     p.add_argument("--merge", metavar="TSV", help="合并另一个趋势 TSV（CI artifact）")
+    p.add_argument("--export-legacy", action="store_true", help="导出旧表头（末列 over_cap）副本，供旧消费方读取")
+    p.add_argument("--out", help="配合 --export-legacy 写文件；缺省输出到 stdout")
     p.add_argument("--min-runs", type=int, default=int(_CFG["trend_min_runs"]), help="最少采样次数（CI 用 3）")
     p.add_argument("--version")
     p.add_argument("--timestamp")
@@ -252,6 +289,10 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = parser().parse_args()
+    if args.export_legacy:
+        if args.merge or args.json:
+            fail("--export-legacy 不能与 --merge/--json 同时使用")
+        return export_legacy(Path(args.trend), Path(args.out) if args.out else None)
     if args.merge:
         if args.json:
             fail("--merge 与 --json 不能同时使用")

@@ -1,5 +1,11 @@
 # pinyin-ime 发布说明
 
+## v0.9.358（2026-12-09）
+
+- `perf_trend.py` 新增 `--export-legacy [--out FILE]`：导出末列仍为 `over_cap` 的旧表头副本，行内容/列序不变，16 列旧文件自动补 `-`，供仍按 `over_cap` 取列的外部消费方过渡；不能与 `--merge` / `--json` 同用。
+- `bench/README.md` 更正趋势表末列说明（v0.9.356 起为 `over_thr`，旧名 `over_cap`），并写明自动迁移与导出命令。
+- 验证：`PERF_TREND_TEST 11/11`（新增 2 条导出用例）、`ci_static` 全过。
+
 ## v0.9.357（2026-12-09）
 
 - 新增可选配置 `host_min_samples`（默认 `1`，即旧行为）：host 级 ratio baseline 需要达到该样本数才启用，否则按原优先级回落 `cpu-group` / `global`，用于压住“单条 host baseline 在 ratio 1.15 边缘抖动”（实测 1.189 fail / 1.144 pass）。

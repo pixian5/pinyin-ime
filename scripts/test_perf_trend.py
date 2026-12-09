@@ -159,7 +159,33 @@ def main() -> int:
         assert legacy_target.read_text(encoding="utf-8").splitlines()[1].endswith("\t-")
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/9)")
+        # v0.9.358：--export-legacy 给旧消费方输出末列仍叫 over_cap 的副本。
+        exported = Path(tmp) / "export-legacy.tsv"
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--trend", str(trend),
+             "--export-legacy", "--out", str(exported)],
+            text=True, capture_output=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "TREND EXPORT LEGACY" in result.stdout, result.stdout
+        export_lines = exported.read_text(encoding="utf-8").splitlines()
+        assert export_lines[0].endswith("\tover_cap"), export_lines[0]
+        assert len(export_lines) == 2, export_lines
+        checks += 1
+
+        legacy_export = Path(tmp) / "export-from-16col.tsv"
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--trend", str(legacy),
+             "--export-legacy", "--out", str(legacy_export)],
+            text=True, capture_output=True,
+        )
+        assert result.returncode == 0, result.stderr
+        legacy_lines = legacy_export.read_text(encoding="utf-8").splitlines()
+        assert legacy_lines[0].endswith("\tover_cap"), legacy_lines[0]
+        assert legacy_lines[1].endswith("\t-"), legacy_lines[1]
+        checks += 1
+
+    print(f"PERF_TREND_TEST OK ({checks}/11)")
     return 0
 
 
