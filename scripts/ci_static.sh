@@ -174,6 +174,15 @@ check "filter 校验 judge 取值" grep -q 'judge 非法' scripts/filter_perf_hi
 check "回放跳过 abs 行" grep -q 'def judged_by_ratio' scripts/gate-backtest.py
 check "回放表头打印判定分布" grep -q 'GATE BACKTEST JUDGE |' scripts/gate-backtest.py
 check "合并脚本接受 16 列 artifact" grep -q 'HEADER_16' scripts/merge-history.sh
+# v0.9.379：CI 行回写仓库。build-eval 一直上传 perf-history-<run>.tsv，但从没人下载合并，
+# env=ci 长期只有 17 行——样本不够，任何「CI 还剩几 % 余量」的说法都只能从 job 日志手抄。
+check "CI 历史追赶脚本存在" test -x scripts/pull-ci-history.sh
+check "CI 历史追赶复用 history-sync" grep -q 'history-sync.sh' scripts/pull-ci-history.sh
+check "CI 历史追赶支持显式 run 列表" grep -q -- '--runs' scripts/pull-ci-history.sh
+check "CI 历史追赶打印汇总行" grep -q 'CI PULL | runs' scripts/pull-ci-history.sh
+check "合并脚本先去重后校验" grep -q 'if line in existing or line in added:' scripts/merge-history.sh
+check "CI 历史追赶自测" bash scripts/test_pull_ci_history.sh
+check "合并脚本自测" bash scripts/test_merge_history.sh
 # 表头是 17 列，但 bench/README 的列说明曾长期停在上一个口径（v0.9.320 的 15 列），
 # 改语义（fail 留痕、判定方式）却不改 schema 说明，等于让下一个人按旧文档读新数据。
 check "bench/README 声明 17 列" grep -q 'perf-history.tsv` 从 v0.9.374 起为 \*\*17 列\*\*' bench/README.md

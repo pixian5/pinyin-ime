@@ -57,6 +57,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+# v0.9.379：先按整行去重、再只校验要追加的行。
+# 起因：cancelled / 早期 run 的 artifact 里可能带整份 history（128 行），
+# 其中 0.9.29x 的老行 `env` 是 `-`、cpu_model/host_name 为空——这些行本地早就有了，
+# 却因为「先校验」被当成非法新行，整次合并直接失败（run 48618048311 就是这么挂的）。
 src_path, history_path = Path(sys.argv[1]), Path(sys.argv[2])
 HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
 # v0.9.374：16 列 artifact（0.9.370–0.9.373 的 CI run）仍可合并，judge 补 unknown。
@@ -136,9 +140,9 @@ _, artifact_rows = read_tsv(src_path, "artifact")
 
 added: list[str] = []
 for lineno, line in artifact_rows:
-    validate_new(lineno, line)
     if line in existing or line in added:
         continue
+    validate_new(lineno, line)
     added.append(line)
     existing.add(line)
 

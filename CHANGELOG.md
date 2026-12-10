@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.379（2026-12-11）
+
+- 新增 `scripts/pull-ci-history.sh`：CI 历史「追赶」入口。`history-sync.sh` 一次只同步**最近一次** run，断几轮就没人逐个 `--run` 补，仓库里 `env=ci` 长期停在 17 行。新脚本只做「挑 run id + 循环调用」，下载/合并/去重全部复用 `history-sync.sh`，`--limit N`（默认 5）/`--runs id1,id2`/`--dry-run`，汇总行 `CI PULL | runs N | ok K | skip S | fail F`。
+- 修 `merge-history.sh` 的校验顺序：**先按整行去重，再只校验要追加的行**。原来先校验，导致「artifact 里带整份 history」的 run 必然失败——cancelled 的 run `48618048311` 的 artifact 有 128 行，其中 0.9.29x 的老行 `env` 是 `-`、cpu/host 为空，本地早就有，却因为 `env 为空` 被当成非法新行，整次合并 rc=2。新行本身坏掉仍然失败（去重不等于放宽校验）。
+- 实测追平最近 20 次 run：history 128 → 193 行，`env=ci` 17 → 81 行（usable 77）。`--budget-sweep --env ci` 因此第一次有真实分布：最坏 `batch p50 2.849 @ runnervmdxvd2`，对 `batch_p50_ms 3.0` 只剩 **+5.3%** 余量（0.9.377 从 job 日志手抄的「5–7%」得到仓库内数据证实）；local 104 条不变（`3.0` → 2 条红、最坏 3.156 `-4.9%`）。
+- 新增测试：`PULL_CI_HISTORY_TEST 8/8`（假 `history-sync.sh` 验证挑 run / 计数 / 透传 / 退出码）、`MERGE_HISTORY_TEST 5/5`（正常追加、整份快照含老行、坏新行仍失败、16 列补 `judge`、非法 `judge` 拒绝）；`ci_static` +6 断言。
+
 ## v0.9.378（2026-12-11）
 
 - `gate-threshold.py` 新增 `--budget-sweep` 与 `--budget-candidates`：把候选 batch p50 预算灌回 history，在 **stderr** 打印 `GATE BUDGET SWEEP | <cand> | over k/n (p%) | worst <p50> @ <host> (<±h>%) | hosts a(n),b(n)`。stdout 仍是那一条 tab 行，契约不变。
