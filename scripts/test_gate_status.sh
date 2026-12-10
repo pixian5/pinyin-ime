@@ -230,21 +230,46 @@ fi
 rm -rf "$TMPG"
 
 echo "=== 9. batch 预算 over 时不许说可直接采样 ==="
-# 把 batch_p50 压到 0.5（低于任何真实 p50），余量必为负 → state over，
-# 此时即便 CLI/机型都正常，也必须输出 NOT-READY 而不是 READY。
+# 把 batch_p50 压到 0.5（低于任何真实 p50），余量必为负 → state over；此时即便
+# CLI/机型都正常，也必须输出 NOT-READY 而不是 READY。
+# 注意：CI runner 的 CPU/宿主常常在 history 里一条样本都没有（本轮真踩：
+# src none → state none，断言直接挂），所以这里用**当前机器自己的身份**造两条
+# 合成样本，保证 src=host 与机器无关。
 TMPB="$(mktemp -d)"
-python3 - "$TMPB/thresholds.json" <<'PYJSON'
+python3 - "$TMPB" <<'PYJSON'
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
+tmp = Path(sys.argv[1])
 data = json.loads(Path("bench/perf/thresholds.json").read_text(encoding="utf-8"))
 data["batch_p50_ms"] = 0.5
-Path(sys.argv[1]).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+(tmp / "thresholds.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+out = subprocess.run(["bash", "scripts/gate-status.sh", "--env", "local"],
+                     text=True, capture_output=True).stdout
+host_line = next(line for line in out.splitlines() if line.startswith("GATE STATUS HOST | "))
+cpu = re.search(r"\| cpu (.*?) \| cores", host_line).group(1)
+cores = re.search(r"\| cores (\d+) \|", host_line).group(1)
+mem = re.search(r"\| mem (\d+ kB)", host_line).group(1)
+host = re.search(r"\| host (.*?) \| cpu", host_line).group(1)
+fp = f"{cpu}|{cores}|{mem}"
+header = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\t"
+          "margin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge")
+rows = []
+for env in ("local", "ci"):  # 两个 env 都写：CI 里 gate-status 默认 env=ci
+    for ts in ("2026-12-11T02:00:00+08:00", "2026-12-11T02:01:00+08:00"):
+        rows.append("\t".join([ts, "0.9.999", "decode-gate", "1.000", "2.000", "0.000",
+                               "0.000", env, "4.000", "50.00", cpu, cores, host, fp,
+                               "0.47", "ok", "ratio"]))
+(tmp / "h.tsv").write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+print("synthetic history ready")
 PYJSON
-B_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPB/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"
-if grep -q "| state over$" <<< "$B_OUT"; then
-    ok "压紧 batch_p50 后 state=over"
+B_OUT="$(HISTORY="$TMPB/h.tsv" PINYIN_IME_THRESHOLD_CONFIG="$TMPB/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"
+if grep -qE "^GATE STATUS BUDGET \| src host \| n 2 \| p50 1.000/0.500 \(-50.0%\)" <<< "$B_OUT" && grep -q "| state over$" <<< "$B_OUT"; then
+    ok "合成样本 + 压紧 batch_p50 → src host / state over"
 else
     bad "压紧 batch_p50 应 state=over" "$(grep '^GATE STATUS BUDGET' <<< "$B_OUT")"
 fi

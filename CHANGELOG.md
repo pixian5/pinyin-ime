@@ -8,6 +8,7 @@
 - `gate-status.sh` 新增 `GATE STATUS BUDGET` 行；预算 `state over` 时输出 `GATE STATUS NOT-READY`，不再说「可直接采样」。
 - 起因：history 出现 `p95 3.961 < thr 4.000` 却 `gate=fail` 的行——真因是 batch p50 3.156 > `batch_p50_ms` 3.0。这两条预算与 baseline 无关、不进 ratio，此前完全不可见。
 - 自测：`GATE_THRESHOLD_TEST 35/35`、`GATE_STATUS_TEST 33/33`、`ci_static` +8 断言。
+- 修 `test_gate_status.sh` 第 9 节的环境依赖：首版直接压 `batch_p50_ms` 后断言 `state over`，但 CI runner 的 CPU/宿主在 history 里一条样本都没有（`src none → state none`），首个 CI run `48618048311` 因此 `build-eval` 红。改为用**当前机器自己的身份**（从 `GATE STATUS HOST` 行取 cpu/cores/mem/host）造两条合成样本，`src host` 与机器无关。
 
 ## v0.9.376（2026-12-11）
 
