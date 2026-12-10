@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.374`（2026-12-10）
+当前源码版本：`0.9.375`（2026-12-10）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CI MODE SWITCH（0.9.375）**：CI 判定口径改成配置驱动。待拍的 B 方案（`env=ci` 一律 abs 4.0）原先只能靠 `ci.yml` 注入 `PINYIN_IME_GATE_MODE`，而 PAT 没有 `workflow` scope、推不动 workflow——「推荐了三轮」却根本没有落地路径。现在 `bench/perf/thresholds.json` 新增 `ci_mode`（`""`/`ratio`/`relative`/`abs`，空=沿用 ratio），新增 `scripts/lib_gate_mode.sh` 统一解析（显式环境变量 > `ci_mode`(仅 `env=ci`) > ratio），`gate-stable.sh`/`gate-decode.sh --fast`/`gate-status.sh` 三处共用，不再各写一份默认值；`GATE THRESHOLD PROFILE` 与 `GATE STATUS THR` 行尾追加 `| ci-mode <值|->`，`GATE STATUS --env ci` 会预演 CI 真会用的阈值（`mode abs` / `thr 4.000`）。默认 `ci_mode` 为空，local/CI 判定零变化。`GATE_MODE_TEST 9/9`（新增）、`PERF_THRESHOLDS_TEST 12/12`、`GATE_STATUS_TEST 26/26`、`ci_static` +8 断言。详见 **[CI 口径配置开关](docs/20261210-2235-CI口径配置开关-豆包.md)**。
 - **JUDGE COLUMN（0.9.374）**：`bench/perf-history.tsv` 加第 17 列 `judge`（`ratio`/`relative`/`abs`/`unknown`），把「这条是用哪类阈值判的」落到数据里。起因是回放造假 fail：`gate-backtest.py` 会把 12-06 那批「当时用 env abs（3.3/4.0/4.1）判过」的行拿去套 ratio 阈值，105 条可用样本里有 4 条被凭空判成 fail，且事后无法从 `thr_ms` 分辨。写侧 `gate-stable.sh` 写 `$GATE_MODE`、`gate-decode.sh --fast` 经 `PINYIN_IME_GATE_JUDGE_MODE` 透传给 JS；读侧 filter 校验四值并分桶、`GATE STATUS HISTORY` 行尾加 `ratio N`（ratio 门禁的证据量）、回放只判 ratio 家族并先打 `GATE BACKTEST JUDGE | usable … skip-abs …` 行、`merge-history.sh` 兼容 16 列 artifact。`PERF_FILTER_TEST 11/11`、`GATE_BACKTEST_TEST 35/35`、`GATE_STATUS_TEST 23/23`、`ci_static` +7 断言。详见 **[判定方式列](docs/20261210-2033-判定方式列-豆包.md)**。
 - **BASE FRESHNESS（0.9.373）**：`gate-threshold.py --spread` 追加 `since/until/age` 三字段——这批 baseline 样本最老/最新一条的采样时间、以及最新一条距今多少天；`GATE STATUS SPREAD` 行与 `GATE STABLE HOST` 行同步打印。起因：0.9.372 之前那次 CI 全红，真实原因是该宿主全部可用基线只有 **12-07 一条**（n=1、三天前、还是全表最快的一条），当天同机 p50 已从 1.43 涨到 1.75；baseline 不设过期，这种「拿旧单条判今天」原本在快照上完全看不到。选样口径收成一份（`baseline_pairs()`），分散度与新鲜度同源；不传 `--spread` 时输出仍 18 字段，判定零变化。`GATE_THRESHOLD_TEST 29/29`、`GATE_STATUS_TEST 23/23`、`ci_static` +4 断言。详见 **[基线新鲜度](docs/20261210-1829-基线新鲜度-豆包.md)**。
 - **FAIL ROW VISIBILITY（0.9.371）**：`gate-status.sh` 的 `HISTORY` 行补 `fail N`（`gate=fail` 原始行数）与 `gate-drop N`（因 `gate_fail` 被剔的可用样本数），把 0.9.370 之后「rows 涨而 kept 不涨」的两种原因（新机型不匹配 / 门禁失败）在开工第一眼分开；`bench/README.md` 的 schema 从 15 列口径纠回 **16 列**并写清 `gate` 三值「留痕不参与基线」；`gate-backtest.py` 改掉「history 只落过关行」的过期边界说明。实测合成 1 条 fail 行：`fail 1 / gate-drop 1 / kept 80` 不变。`GATE_STATUS_TEST 22/22`、`ci_static` 新增 6 条断言。详见 **[失败行可见化](docs/20261210-1436-失败行可见化-豆包.md)**。

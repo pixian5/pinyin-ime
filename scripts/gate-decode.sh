@@ -15,6 +15,9 @@ case "${1:-}" in
       exit 2
     fi
     eval "$THRESHOLD_SHELL"
+    # v0.9.375：与 gate-stable 共用同一套模式解析，避免 CI 侧两入口口径不一致。
+    # shellcheck source=scripts/lib_gate_mode.sh
+    . "$ROOT/scripts/lib_gate_mode.sh"
     RATIO_GLOBAL="${PINYIN_IME_GATE_RATIO_GLOBAL:-$RATIO_GLOBAL_FALLBACK}"
     RATIO_GLOBAL_ARGS=()
     if [ "$RATIO_GLOBAL" = "1" ]; then RATIO_GLOBAL_ARGS=(--ratio-global); fi
@@ -37,7 +40,7 @@ case "${1:-}" in
       --guard "${PINYIN_IME_GATE_GUARD_MS:-$RELATIVE_GUARD_MS}" \
       --ratio-factor "${PINYIN_IME_GATE_RATIO_FACTOR:-$RATIO_FACTOR}" \
       "${RATIO_GLOBAL_ARGS[@]}" \
-      --mode "${PINYIN_IME_GATE_MODE:-ratio}")"
+      --mode "$(gate_effective_mode "$ENV_LABEL")")"
     # v0.9.374：第 2 字段是判定方式（ratio/relative/abs），透传给 JS 写进
     # history 第 17 列。快测的 thr 有时就是 ratio 算出来的，若不记下来，
     # 回放脚本会把这些行当 abs 判定，或反过来把 abs 行套 ratio 阈值。

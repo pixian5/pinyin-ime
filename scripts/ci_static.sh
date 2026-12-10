@@ -223,10 +223,22 @@ check "稳定门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-sta
 check "快速门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-decode.sh
 check "阈值配置含 relative 护栏" test "$(python3 scripts/perf_thresholds.py --get relative_guard_ms)" = 3.9
 check "阈值配置含 ratio 上限" test "$(python3 scripts/perf_thresholds.py --get ratio_factor)" = 1.15
-check "稳定门禁默认 ratio" grep -q 'PINYIN_IME_GATE_MODE:-ratio' scripts/gate-stable.sh
+check "稳定门禁模式走统一解析" grep -q 'gate_effective_mode' scripts/gate-stable.sh
 check "快速门禁校验 CLI 版本" grep -q 'check_cli_version.sh' scripts/gate-decode.sh
-check "快速门禁默认 ratio" grep -q 'PINYIN_IME_GATE_MODE:-ratio' scripts/gate-decode.sh
+check "快速门禁模式走统一解析" grep -q 'gate_effective_mode' scripts/gate-decode.sh
 check "阈值默认不回退全局" test "$(python3 scripts/perf_thresholds.py --get ratio_global_fallback)" = False
+# v0.9.375：CI 口径切换从「改 workflow 注入 PINYIN_IME_GATE_MODE」改成配置驱动（ci_mode）。
+# 动因是 PAT 没有 workflow scope、推不动 .github/workflows/*，B 方案（CI 一律 abs 4.0）
+# 在纸面被推荐却无法落地；这条断言锁住「配置里真有这个键，且三个入口共用一套解析」。
+check "模式解析库存在" test -x scripts/lib_gate_mode.sh
+check "模式解析库语法" bash -n scripts/lib_gate_mode.sh
+check "模式解析自测" bash scripts/test_gate_mode.sh
+check "阈值配置含 ci_mode" python3 scripts/perf_thresholds.py --get ci_mode
+check "阈值校验 ci_mode 取值" grep -q 'ci_mode 只能是' scripts/perf_thresholds.py
+check "快照按 env 预演 CI 口径" grep -q 'gate_effective_mode "\$ENV_LABEL"' scripts/gate-status.sh
+check "快照打印 ci-mode" grep -q 'ci-mode \${CI_MODE:--}' scripts/gate-status.sh
+check "稳定门禁打印 ci-mode" grep -q 'ci-mode \${CI_MODE:--}' scripts/gate-stable.sh
+check "快照自测覆盖 ci_mode 预演" grep -q 'ci_mode=abs 时快照要预演' scripts/test_gate_status.sh
 check "稳定门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-stable.sh
 check "快速门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-decode.sh
 check "稳定门禁传递 ratio 系数" grep -q -- '--ratio-factor' scripts/gate-stable.sh

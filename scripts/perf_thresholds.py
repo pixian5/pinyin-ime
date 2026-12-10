@@ -12,6 +12,11 @@ relative 软护栏、4.0ms cap、趋势固定阈值、批量上限和余量告�
 3. 无任何 history 时用 env 对应的 abs；
 4. 所有结果最后用 cap_ms 硬封顶（abs 本身也必须在 cap 内）。
 
+另有 ci_mode（v0.9.375）：CI 侧默认沿用 ratio，填 abs/relative 可把 CI 判定换成
+对应口径。之所以做成配置而不是靠 workflow 注入环境变量，是因为 PAT 没有 workflow
+scope、推不动 .github/workflows/*，「CI 一律 abs」这类口径切换在配置里才落得了地。
+解析优先级见 scripts/lib_gate_mode.sh：显式 PINYIN_IME_GATE_MODE > ci_mode > ratio。
+
 环境变量 PINYIN_IME_THRESHOLD_CONFIG 可指向另一份 JSON，供测试/临时任务使用。
 """
 from __future__ import annotations
@@ -56,6 +61,7 @@ SHELL_NAMES = {
     "local_margin_warn_pct": "LOCAL_MARGIN_WARN_PCT",
     "ci_margin_warn_pct": "CI_MARGIN_WARN_PCT",
     "ratio_global_fallback": "RATIO_GLOBAL_FALLBACK",
+    "ci_mode": "CI_MODE",
 }
 
 
@@ -131,6 +137,11 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         host_min = _num(data, "host_min_samples")
         if host_min < 1 or host_min != int(host_min) or host_min > window:
             _fail(f"host_min_samples 必须是 1..window 的整数: {host_min}")
+    # ci_mode 可选：空串表示「CI 侧沿用 ratio」，是默认与现状。
+    if "ci_mode" in data:
+        ci_mode = data["ci_mode"]
+        if not isinstance(ci_mode, str) or ci_mode not in ("", "ratio", "relative", "abs"):
+            _fail(f"ci_mode 只能是 \"\"/ratio/relative/abs: {ci_mode!r}")
     if batch_p50 <= 0 or batch_p95 <= 0:
         _fail("batch_p50_ms / batch_p95_ms 必须 > 0")
     if local_warn < 0 or ci_warn < 0:

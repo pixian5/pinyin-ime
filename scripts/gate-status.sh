@@ -129,10 +129,13 @@ if ! THRESHOLD_SHELL="$(python3 scripts/perf_thresholds.py --config "$CFG" --she
     exit 2
 fi
 eval "$THRESHOLD_SHELL"
+# v0.9.375：有效模式同样走 lib_gate_mode.sh，快照才敢叫「CI 真会用的口径」。
+# shellcheck source=scripts/lib_gate_mode.sh
+. "$ROOT/scripts/lib_gate_mode.sh"
 # --shell 不导出 host_min_samples（只有 gate-threshold 用），单独取一次。
 HOST_MIN_SAMPLES="$(python3 scripts/perf_thresholds.py --config "$CFG" --get host_min_samples 2>/dev/null)"
 HOST_MIN_SAMPLES="${HOST_MIN_SAMPLES:-1}"
-echo "GATE STATUS THR | mode ${PINYIN_IME_GATE_MODE:-ratio} | local-abs $LOCAL_ABS_MS | ci-abs $CI_ABS_MS | cap $CAP_MS | factor $RELATIVE_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL_FALLBACK | host-min-samples $HOST_MIN_SAMPLES | window $WINDOW | min-samples $MIN_SAMPLES"
+echo "GATE STATUS THR | mode $(gate_effective_mode "$ENV_LABEL") | local-abs $LOCAL_ABS_MS | ci-abs $CI_ABS_MS | cap $CAP_MS | factor $RELATIVE_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL_FALLBACK | host-min-samples $HOST_MIN_SAMPLES | window $WINDOW | min-samples $MIN_SAMPLES | ci-mode ${CI_MODE:--}"
 
 # baseline 判定直接复用 gate-threshold.py，禁止这里再实现一遍回退链。
 RATIO_GLOBAL_ARGS=()
@@ -143,7 +146,8 @@ if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
         --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
         --guard "$RELATIVE_GUARD_MS" --factor "$RELATIVE_FACTOR" \
         --ratio-factor "$RATIO_FACTOR" --window "$WINDOW" --min-samples "$MIN_SAMPLES" \
-        --host-min-samples "$HOST_MIN_SAMPLES" --risk "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
+        --host-min-samples "$HOST_MIN_SAMPLES" --mode "$(gate_effective_mode "$ENV_LABEL")" \
+        --risk "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
     echo "GATE STATUS FAIL: baseline 判定失败 | $THRESH_LINE" >&2
     exit 2
 fi

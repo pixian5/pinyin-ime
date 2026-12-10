@@ -1,11 +1,13 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 20:33（history 第 17 列 judge，0.9.374）
+- 交接时间：2026-12-10 22:35（CI 口径配置开关 ci_mode，0.9.375）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.374`
+- 当前版本：`0.9.375`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success；**0.9.370 之后的纯文档提交 `2f5c9d8` 的 [run 48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559) `build-eval` failure**（Decode gate，`runnervmdxvd2`/EPYC 9V45 唯一一条 12-07 样本形成 n=1 基线；0.9.371 的 [run 48489028243](https://github.com/pixian5/pinyin-ime/actions/runs/48489028243) 分到 `ip-10-0-131-124`/6975P-C 则 `build-eval` success——该红是**绑定 runner 的偶发**，见待办 P0；随后文档提交 `3f563f3` 的 [run 48489920401](https://github.com/pixian5/pinyin-ime/actions/runs/48489920401) 又被分回该宿主，三次 `ratio 1.348/1.365/1.394` 全挂，其余 7 job 全 success）；0.9.372 的 [run 48505479546](https://github.com/pixian5/pinyin-ime/actions/runs/48505479546) 为 **success**（6 success / 2 skipped，`build-eval` 通过，未命中坏宿主）；0.9.373 的 [run 48526095843](https://github.com/pixian5/pinyin-ime/actions/runs/48526095843) **attempt 1 `build-eval` fail**（`runnervmdxvd2`/EPYC 9V74 4c，`baseline 3.298 | baseline-n 2 | age 4.3d`，四次 `ratio 1.151–1.159`、`cv<1.4%`），**attempt 2（`rerun-failed-jobs`）同机同型号 pass**（`p95 3.002–3.562`、`ratio 1.031–1.052`）——同宿主字符串两次差约 15%，整 run 最终 **success**
+
+0.9.375 把「CI 判定口径」做成配置项：`bench/perf/thresholds.json` 新增 `ci_mode`（`""` / `ratio` / `relative` / `abs`，**默认空 = 沿用 ratio**），新增 `scripts/lib_gate_mode.sh` 的 `gate_effective_mode <env>` 统一解析（显式 `PINYIN_IME_GATE_MODE` > `ci_mode`（只对 `env=ci` 生效）> `ratio`），`gate-stable.sh`、`gate-decode.sh --fast`、`gate-status.sh` 三处不再各写 `${PINYIN_IME_GATE_MODE:-ratio}`。动因是待拍的 B 方案（`env=ci` 一律 abs 4.0）**原先没有落地路径**：`ci.yml` 从不注入 `PINYIN_IME_GATE_MODE`，而 PAT 没有 `workflow` scope、推不动 workflow——推荐了三轮却做不了。现在切口径只改一行 JSON；`GATE STATUS --env ci` 可直接预演结果（`mode abs` / `thr 4.000`），`judge` 列保证切完能分辨历史行。默认值等于旧行为，local/CI 判定零变化。
 
 0.9.374 给 history 加了第 17 列 `judge`（判定方式：`ratio`/`relative`/`abs`/`unknown`）。动因是回放造假 fail：`gate-backtest.py` 会把 12-06 那批「当时用 env abs（3.3/4.0/4.1）判过」的行拿去套 ratio 阈值，105 条可用样本里有 4 条被凭空判成 fail，而 `thr_ms` 只有一个数字、事后无法分辨阈值是 ratio 算的还是 abs 落的。现在 `gate-stable.sh` 写 `$GATE_MODE`、`gate-decode.sh --fast` 经 `PINYIN_IME_GATE_JUDGE_MODE` 透传给 `gate-decode.js`；回放只判 ratio/relative/旧 unknown 行（abs 行只当基线样本）并先打 `GATE BACKTEST JUDGE | usable … skip-abs …`；`GATE STATUS HISTORY` 行尾多一个 `ratio N`，那是 ratio 门禁真正的证据量——abs 行再多也不能拿来验 ratio 口径。
 
@@ -19,9 +21,9 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.374` |
-| 当前 history | **124** 行数据（文件 125 行含表头，**17 列**；第 16 列 `gate` = `ok`/`fail`/`unknown`，第 17 列 `judge` = `ratio`/`relative`/`abs`/`unknown`） |
-| 严格过滤后 | **81** 条（其中 `judge=ratio` 只有 1 条，其余 80 条是旧 `unknown`） |
+| 源码版本 | `0.9.375` |
+| 当前 history | **126** 行数据（文件 125 行含表头，**17 列**；第 16 列 `gate` = `ok`/`fail`/`unknown`，第 17 列 `judge` = `ratio`/`relative`/`abs`/`unknown`） |
+| 严格过滤后 | **83** 条（其中 `judge=ratio` 3 条，其余 80 条是旧 `unknown`） |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
 | `perf-trend-ci.tsv` | **7** 行数据（文件 8 行含表头） |
 | 本次会话宿主 | `vefaas-9eehdji0-vz1s9yhnpx-…-sandbox`（EPYC 9Y24 / 2c），**0 条**样本 |
@@ -29,13 +31,13 @@
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位** |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.371`，由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.375`，由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
 
 ```text
-PERF_FILTER OK | input 123 | kept 80 | dropped 43 | versions 28
+PERF_FILTER OK | input 126 | kept 83 | dropped 43 | versions 31 | output stdout | judge ratio 3 relative 0 abs 0 unknown 80
 DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 ```
 

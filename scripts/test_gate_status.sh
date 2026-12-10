@@ -147,6 +147,39 @@ else
     bad "CLI unknown → exit 3" "rc=$RC"
 fi
 
+echo "=== 7. ci_mode=abs 时快照要预演 CI 真口径 ==="
+# v0.9.375：CI 口径改成配置驱动（ci_mode）。快照必须能回答「CI 那边真会用 abs 吗」，
+# 否则切口径仍然只能靠跑一次 CI 才知道。
+TMPC="$(mktemp -d)"
+python3 - "$TMPC/thresholds.json" <<'PYJSON'
+import json
+import sys
+from pathlib import Path
+
+data = json.loads(Path("bench/perf/thresholds.json").read_text(encoding="utf-8"))
+data["ci_mode"] = "abs"
+Path(sys.argv[1]).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+PYJSON
+C_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env ci 2>&1)"
+if grep -qE "^GATE STATUS THR \| mode abs \|.*\| ci-mode abs$" <<< "$C_OUT"; then
+    ok "CI 口径 mode abs / ci-mode abs"
+else
+    bad "CI 口径预演" "$(grep '^GATE STATUS THR' <<< "$C_OUT")"
+fi
+if grep -qE "^GATE STATUS BASE \| env ci \| mode abs \|" <<< "$C_OUT"; then
+    ok "BASE 行按 abs 判定"
+else
+    bad "BASE 行 mode abs" "$(grep '^GATE STATUS BASE' <<< "$C_OUT")"
+fi
+# 同一份配置在 local 下必须仍是 ratio：ci_mode 只影响 CI。
+L_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"
+if grep -qE "^GATE STATUS THR \| mode ratio \|.*\| ci-mode abs$" <<< "$L_OUT"; then
+    ok "local 仍 ratio（只报 ci-mode abs）"
+else
+    bad "local 不受 ci_mode 影响" "$(grep '^GATE STATUS THR' <<< "$L_OUT")"
+fi
+rm -rf "$TMPC"
+
 echo ""
 if [ "$FAIL" = "0" ]; then
     echo "GATE_STATUS_TEST OK ($PASS/$PASS)"

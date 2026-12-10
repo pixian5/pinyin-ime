@@ -74,18 +74,21 @@ if ! THRESHOLD_SHELL="$(python3 "$ROOT/scripts/perf_thresholds.py" --config "$TH
   exit 2
 fi
 eval "$THRESHOLD_SHELL"
+# v0.9.375：模式解析统一收在 lib_gate_mode.sh（显式 env > ci_mode > ratio）。
+# shellcheck source=scripts/lib_gate_mode.sh
+. "$ROOT/scripts/lib_gate_mode.sh"
 export TREND_THR_MS TREND_MIN_RUNS LOCAL_MARGIN_WARN_PCT CI_MARGIN_WARN_PCT CAP_MS
 ABS_THR="${PINYIN_IME_DECODE_ABS_INC_MS:-$LOCAL_ABS_MS}"
 ABS_CI_THR="${PINYIN_IME_GATE_CI_ABS_MS:-$CI_ABS_MS}"
 REL_FACTOR="${PINYIN_IME_GATE_REL_FACTOR:-$RELATIVE_FACTOR}"
 ABS_CAP="${PINYIN_IME_GATE_ABS_CAP_MS:-$CAP_MS}"
 GUARD_MS="${PINYIN_IME_GATE_GUARD_MS:-$RELATIVE_GUARD_MS}"
-GATE_MODE_ENV="${PINYIN_IME_GATE_MODE:-ratio}"
+GATE_MODE_ENV="$(gate_effective_mode "$ENV_LABEL")"
 RATIO_FACTOR="${PINYIN_IME_GATE_RATIO_FACTOR:-$RATIO_FACTOR}"
 RATIO_GLOBAL="${PINYIN_IME_GATE_RATIO_GLOBAL:-$RATIO_GLOBAL_FALLBACK}"
 RATIO_GLOBAL_ARGS=()
 if [ "$RATIO_GLOBAL" = "1" ]; then RATIO_GLOBAL_ARGS=(--ratio-global); fi
-echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL | trend $TREND_THR_MS" >&2
+echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL | trend $TREND_THR_MS | ci-mode ${CI_MODE:--} | mode $GATE_MODE_ENV" >&2
 
 case "$RUNS" in ''|*[!0-9]*) echo "GATE STABLE FAIL: RUNS=$RUNS 非整数" >&2; exit 2;; esac
 case "$WARMUP" in ''|*[!0-9]*) echo "GATE STABLE FAIL: WARMUP=$WARMUP 非整数" >&2; exit 2;; esac

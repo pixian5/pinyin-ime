@@ -101,6 +101,23 @@ def main() -> int:
         assert "cap_ms" in proc.stderr, proc.stderr
         checks += 1
 
+        # v0.9.375：ci_mode 是「CI 口径不改 workflow 就能切换」的唯一开关。
+        payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
+        payload["ci_mode"] = "abs"
+        custom.write_text(json.dumps(payload), encoding="utf-8")
+        proc = run("--config", str(custom), "--shell")
+        assert proc.returncode == 0, proc.stderr
+        assert "CI_MODE=abs" in proc.stdout, proc.stdout
+        checks += 1
+
+        payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
+        payload["ci_mode"] = "bogus"
+        bad.write_text(json.dumps(payload), encoding="utf-8")
+        proc = run("--config", str(bad))
+        assert proc.returncode == 2, proc
+        assert "ci_mode" in proc.stderr, proc.stderr
+        checks += 1
+
         payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
         payload["relative_guard_ms"] = 4.1
         bad.write_text(json.dumps(payload), encoding="utf-8")
@@ -109,7 +126,7 @@ def main() -> int:
         assert "relative_guard_ms" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"PERF_THRESHOLDS_TEST OK ({checks}/10)")
+    print(f"PERF_THRESHOLDS_TEST OK ({checks}/12)")
     return 0
 
 

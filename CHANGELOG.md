@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.375（2026-12-10）
+
+- CI 口径改为配置驱动：`bench/perf/thresholds.json` 新增 `ci_mode`（`""` / `ratio` / `relative` / `abs`，默认空=沿用 ratio）。动因是待拍板 B 方案（`env=ci` 一律 abs 4.0）**在纸面被推荐、实际落不了地**——唯一入口是 workflow 往步骤注入 `PINYIN_IME_GATE_MODE`，而当前 PAT 没有 `workflow` scope、推不动 `.github/workflows/*`。改成配置后，切口径只是改一行 JSON。
+- 新增 `scripts/lib_gate_mode.sh`：`gate_effective_mode <env>` 统一解析，优先级 `PINYIN_IME_GATE_MODE`（显式）> `ci_mode`（只对 `env=ci` 生效）> `ratio`。`gate-stable.sh`、`gate-decode.sh --fast`、`gate-status.sh` 三处都改调它，不再各自写 `${PINYIN_IME_GATE_MODE:-ratio}`，避免 CI 侧两入口口径打架。
+- 可见性：`GATE THRESHOLD PROFILE` 与 `GATE STATUS THR` 行尾追加 `| ci-mode <值|->`；`GATE STATUS --env ci` 会把 `--mode` 传给 `gate-threshold.py`，即快照直接预演「CI 那边真会用哪套阈值」，不必跑一次 CI 才知道。判定零变化：默认 `ci_mode` 为空，local/CI 仍走 ratio。
+- 校验与测试：`perf_thresholds.py` 校验 `ci_mode` 四值（非法 exit 2）并导出 `CI_MODE`；新增 `scripts/test_gate_mode.sh`（优先级 5 例 + 三入口接入，`GATE_MODE_TEST 9/9`）；`test_perf_thresholds.py` 加「合法导出 / 非法拒绝」，`PERF_THRESHOLDS_TEST 10/10 → 12/12`；`test_gate_status.sh` 加 `ci_mode=abs` 快照预演三例，`GATE_STATUS_TEST 23/23 → 26/26`；`ci_static.sh` 换掉两条 `PINYIN_IME_GATE_MODE:-ratio` 断言、新增 8 条（解析库、自测、配置键、校验、三处可见性）。
+- 实测：默认配置下 `GATE STATUS THR | mode ratio | … | ci-mode -`；临时配置 `ci_mode=abs` 时 `--env ci` 得 `mode abs | … | ci-mode abs`、`BASE … thr 4.000`，`--env local` 仍 `mode ratio`；`PINYIN_IME_GATE_MODE=relative` 能盖住 `ci_mode`。
+
 ## v0.9.374（2026-12-10）
 
 - `bench/perf-history.tsv` 增加第 17 列 `judge`（判定方式）：`ratio` / `relative` / `abs` / `unknown`。起因是回放脚本的假 fail——`gate-backtest.py` 把每条历史行都套 ratio 阈值重判，可 12-06 那批行当时用的是 env abs（3.3 / 4.0 / 4.1），全表 105 条可用样本里有 4 条就是这么被「判 fail」的；判定方式没落盘，回放只能靠猜。
