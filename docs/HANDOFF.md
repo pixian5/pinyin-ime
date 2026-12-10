@@ -1,11 +1,11 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 12:31（失败行改回 history 留痕 + 选样侧剔除，0.9.370）
+- 交接时间：2026-12-10 14:36（失败行在开工快照可见 + history schema 文档纠偏，0.9.371）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.370`
+- 当前版本：`0.9.371`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
-- CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success
+- CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success；**0.9.370 之后的纯文档提交 `2f5c9d8` 的 [run 48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559) `build-eval` failure**（Decode gate，`runnervmdxvd2`/EPYC 9V45 唯一一条 12-07 样本形成 n=1 基线，见待办 2b）
 
 本文是接手入口；详细变更只看 `docs/` 对应日期文档，不要把本文当成完整历史。
 
@@ -13,7 +13,7 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.370` |
+| 源码版本 | `0.9.371` |
 | 当前 history | **123** 行数据（文件 124 行含表头，16 列；第 16 列 `gate` 现可能为 `ok` / `fail` / `unknown`） |
 | 严格过滤后 | **80** 条 |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
@@ -23,7 +23,7 @@
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位** |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.369`（源码已 0.9.370，纯脚本改动，CLI 无需重建），由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.371`，由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
@@ -54,6 +54,14 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 为什么去掉全局回退：CI `runnervmdxvd2`（AMD EPYC 7763 / 4c）实测 p95 约 3.96，全局中位 3.074 → ratio 1.29 连挂 4 次；该 runner 比本地 9Y24 慢约 29%，跨机型不可比。修复后 `8d2c965` 的 `build-eval` 日志为 `ratio-global 0`、`ratio 0.994/1.004`、`thr 4.000`。
 
 ## 3. 未完成项
+
+### P0（新增，优先于下面一条）：ratio 的 cpu-group 层缺样本数门槛
+
+`gate-threshold.py::ratio_baseline` 只给 host 层校验 `host_min_samples`，cpu-group 层 `if group_values:` 无条件接受 n=1，`min_samples 3` 只被 relative 模式的 `pick()` 读。后果：新 CPU 型号首次进表的那条样本，会成为该机型后续所有 run 的基线。
+
+2026-12-10 实测（run [48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559)，纯文档提交 `2f5c9d8` 被判红）：`runnervmdxvd2`（EPYC 9V45/4c）只有一条 12-07 样本 `p50 1.433 / p95 1.971`（全表最快 CI 样本），当天同机 `p50 1.756 / p95 2.576–2.671` → `ratio 1.307/1.355 > 1.15` 连挂两次；同一 history 下 `--host-min-samples 1` 与 `3` 输出完全相同（group n=1，baseline 仍 1.971）。
+
+候选：A 给 group 层套 `min_samples`（配置里已写 3，属落实既有配置）/ B `env=ci` 一律走 abs 4.0（承认 CI 上 ratio 无意义）/ C 人工删异常行（不可审计，会复现）。A 下今天这次会 pass（abs 4.0 vs 2.671，余量 33%），6975P-C|4(9)、EPYC 9Y24|2(48) 不受影响。详见 [CI 比率基线单样本](20261210-1452-CI比率基线单样本-豆包.md)。
 
 ### P0：`host_min_samples` 是否切 3（等用户拍板）
 
