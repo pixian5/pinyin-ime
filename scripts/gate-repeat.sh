@@ -4,8 +4,11 @@
 # 默认 4 次：前 3 次追加 3 条同宿 history，第 4 次用这 3 条验证 host-match same；
 # 0.9.349 起 host_name 进入阈值 key，前 3 次宿主样本不足，走 abs。
 # 前 N-1 次关闭趋势记录，最后一次按原设置记录，保证每个 CI run 只多一条 CI 趋势行。
-# 任何一次 fail 都会在结束时把本次新增 history 回滚，避免失败门禁的（部分）样本
+# 任何一次 fail 都会在结束时回滚本次新增 history，避免失败门禁的（部分）样本
 # 进入下一次重复的阈值窗口；逐次指标仍保留在 bench/perf-runs 和 job 日志里。
+# v0.9.372：回滚只撤「非 fail 行」。0.9.370 起失败本身会写一条 gate=fail 留痕，
+# 而选样侧（sample_usable）已按 gate 列剔除，fail 行不可能污染阈值窗口；整文件
+# 还原只会把唯一会失败的场景（CI）里的留痕一起抹掉，等于白写。
 # 可用 GATE_REPEATS 覆盖次数；GATE_REPEATS=1 等价于原单次门禁。
 set -uo pipefail
 
@@ -24,10 +27,8 @@ fi
 HISTORY="$ROOT/bench/perf-history.tsv"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-HISTORY_BACKUP="$TMP/perf-history.before.tsv"
 HISTORY_EXISTED=0
 if [ -f "$HISTORY" ]; then
-  cp "$HISTORY" "$HISTORY_BACKUP"
   HISTORY_EXISTED=1
 fi
 history_rows() {
@@ -73,15 +74,30 @@ if [ "$ADDED" -lt 0 ]; then
   ADDED=0
 fi
 if [ "$fails" -gt 0 ]; then
-  ROLLBACK=$ADDED
-  if [ "$HISTORY_EXISTED" -eq 1 ]; then
-    cp "$HISTORY_BACKUP" "$HISTORY"
+  RAW_ADDED=$ADDED
+  # 保留表头与原始行，末尾新增行里只留 gate=fail（第 16 列）；ok/unknown 一律撤掉。
+  # 旧 history 没有第 16 列，NF>=16 不成立，等价于旧版整文件还原。
+  # 必须 -F'\t'：CPU 型号与 host 列本身带空格（如 "AMD EPYC 9V45 96-Core Processor"），
+  # 用默认空白分隔会把一行折成 25 个字段，$16 就取到 "2" 之类的东西，fail 行全部漏判。
+  awk -F'\t' -v keep="$BEFORE" '
+    NR == 1 { print; next }
+    NF == 0 { next }
+    { n++ }
+    n <= keep { print; next }
+    NF >= 16 && tolower($16) == "fail" { print }
+  ' "$HISTORY" > "$TMP/perf-history.keep.tsv"
+  KEPT_ROWS="$(awk 'NR > 1 && NF > 0 { n++ } END { print n + 0 }' "$TMP/perf-history.keep.tsv")"
+  if [ "$HISTORY_EXISTED" -eq 1 ] || [ "$KEPT_ROWS" -gt 0 ]; then
+    cp "$TMP/perf-history.keep.tsv" "$HISTORY"
   else
     rm -f "$HISTORY"
   fi
   AFTER="$(history_rows)"
-  ADDED=0
-  echo "GATE REPEAT ROLLBACK | removed $ROLLBACK rows | total $AFTER | fails $fails" >&2
+  ADDED=$((AFTER - BEFORE))
+  if [ "$ADDED" -lt 0 ]; then
+    ADDED=0
+  fi
+  echo "GATE REPEAT ROLLBACK | removed $((RAW_ADDED - KEPT_ROWS)) rows | kept fail $KEPT_ROWS | total $AFTER | fails $fails" >&2
 fi
 echo "GATE REPEAT SUMMARY | repeats $REPEATS | history +$ADDED | total $AFTER | fails $fails" >&2
 

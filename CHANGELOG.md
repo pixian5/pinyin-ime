@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.372（2026-12-10）
+
+- 修 `gate-repeat.sh` 的失败回滚**把留痕一起撤掉**：0.9.351 时代回滚是整文件快照还原（当时 fail 行不落盘，撤掉的是失败 run 的 `ok` 样本）；0.9.370 起失败本身会写一条 `gate=fail`，整文件还原就把这条记录也抹了——等于「失败行留痕」在最会失败的场景（CI）里从未生效。现改为按行取舍：原始行全留，本 run 新增行里只保留 `gate=fail`，`ok`/`unknown` 照旧撤掉。选样侧 `sample_usable` 已按 gate 列剔除 fail 行，保留它不会进入任何阈值窗口，所以严格性零变化。`GATE REPEAT ROLLBACK` 现在打 `removed N rows | kept fail K | total T | fails F`。
+- 修 `gate-repeat.sh` 的 awk **没按 tab 分列**：CPU 型号与 host 列本身带空格（`AMD EPYC 9V45 96-Core Processor|4|...`），默认空白分隔会把一行折成 25 段，`$16` 取到的是核数而不是 `gate`，fail 行会全部漏判。改为 `-F'\t'` 并在代码里写明这个坑。
+- 测试：`test_gate_repeat.sh` 新增 `case_fail_keep`（16 列 + 带空格机型，第 2 次写 `gate=fail` 并返回 1），断言只留 1 行、该行 `gate=fail`、残留 `ok` 行数为 0、输出含 `kept fail 1` 与 `history +1`，`GATE_REPEAT_TEST 3/3 → 4/4`；`ci_static.sh` 新增 3 条断言（按 tab 分列、保留 fail 行、文档写清取舍口径）。
+- 文档：`bench/README.md` 把「`gate-repeat` 任一次失败回滚本 run 新增行」改为「只回滚非 fail 行」，并在 history 段写明**读第 16 列必须按 tab 切**。
+- 验证：真实 history（123 行）末尾追加 1 条 `ok` + 1 条 `fail`，取舍后 `kept 124 / tail gate=fail / 原 ok 行 3 条全留`。
+
 ## v0.9.371（2026-12-10）
 
 - `gate-status.sh` 的 `HISTORY` 行新增 `fail N` 与 `gate-drop N`：前者是第 16 列 `gate=fail` 的原始行数，后者是 `filter_perf_history.py` 因 `gate_fail` 剔除的可用样本数。0.9.370 之后「rows 涨、kept 不涨」有两种原因（新机型不匹配 / 门禁失败），这两个计数让开工第一眼就能分开；filter 同时从跑两次改为跑一次。

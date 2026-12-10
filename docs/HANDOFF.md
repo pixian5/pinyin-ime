@@ -1,11 +1,13 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 14:36（失败行在开工快照可见 + history schema 文档纠偏，0.9.371）
+- 交接时间：2026-12-10 16:27（重复门禁回滚保留失败行 + awk 分列纠偏，0.9.372）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.371`
+- 当前版本：`0.9.372`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success；**0.9.370 之后的纯文档提交 `2f5c9d8` 的 [run 48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559) `build-eval` failure**（Decode gate，`runnervmdxvd2`/EPYC 9V45 唯一一条 12-07 样本形成 n=1 基线；0.9.371 的 [run 48489028243](https://github.com/pixian5/pinyin-ime/actions/runs/48489028243) 分到 `ip-10-0-131-124`/6975P-C 则 `build-eval` success——该红是**绑定 runner 的偶发**，见待办 P0；随后文档提交 `3f563f3` 的 [run 48489920401](https://github.com/pixian5/pinyin-ime/actions/runs/48489920401) 又被分回该宿主，三次 `ratio 1.348/1.365/1.394` 全挂，其余 7 job 全 success）
+
+0.9.372 修掉一条「留痕从未生效」的链路：`gate-repeat.sh` 的失败回滚是 0.9.351 时代的整文件快照还原，0.9.370 让失败行也落盘后，这条规则开始把 `gate=fail` 一起删掉——只有在失败的 run 里才需要留痕，而恰好这些 run 的留痕被抹了，所以仓库 history 的 `fail` 计数一直恒为 0。现改为按行取舍：原始行全留、本 run 新增行只留 `gate=fail`（选样侧 `sample_usable` 本就剔除它，阈值零变化）。同处 awk 还漏了 `-F'\t'`，机型带空格会把一行折成 25 段、`$16` 取到核数，fail 行全漏判。`GATE_REPEAT_TEST 4/4`。
 
 本文是接手入口；详细变更只看 `docs/` 对应日期文档，不要把本文当成完整历史。
 
@@ -13,7 +15,7 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.371` |
+| 源码版本 | `0.9.372` |
 | 当前 history | **123** 行数据（文件 124 行含表头，16 列；第 16 列 `gate` 现可能为 `ok` / `fail` / `unknown`） |
 | 严格过滤后 | **80** 条 |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
@@ -101,7 +103,7 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 |---|---|
 | `scripts/gate-threshold.py` | ratio baseline 选择、thr 计算、`sample_usable()`；输出 18 列 |
 | `scripts/gate-stable.sh` | 稳定门禁；CLI 版本/机型校验、ratio 判定、4.0 cap、batch 门限、只在 gate ok 写 history |
-| `scripts/gate-repeat.sh` | 同宿重复门禁；失败整 run 回滚 |
+| `scripts/gate-repeat.sh` | 同宿重复门禁；失败只回滚本 run 的**非 fail** 行（`gate=fail` 留痕保留，0.9.372 起） |
 | `scripts/gate-decode.sh` | 门禁入口；`--fast` 单次自查，默认 ratio |
 | `bench/perf/gate-decode.js` | 单次采样；thr 打印 3 位小数；v0.9.370 起表头/行都带第 16 列 `gate`，失败写 `fail`（`PINYIN_IME_HISTORY_FAIL=0` 关闭），诊断假样本一律不写 |
 | `scripts/perf_thresholds.py` | 统一阈值配置读取/校验；导出 shell 变量 |
@@ -157,7 +159,7 @@ PINYIN_IME_CLI=/tmp/pinyin_ime_cli.sh PINYIN_IME_GATE_HISTORY=0 \
 PINYIN_IME_TREND_RECORD=0 bash scripts/gate-decode.sh --fast
 ```
 
-补样（宿主必须与样本一致；fail 行会落盘但选样侧剔除，任一次 fail 整 run 仍回滚）：
+补样（宿主必须与样本一致；fail 行会落盘且 0.9.372 起不再被回滚撤掉，选样侧一律剔除）：
 
 ```bash
 cp bench/perf-history.tsv /tmp/perf-history-before-bootstrap.tsv

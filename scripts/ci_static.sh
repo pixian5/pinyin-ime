@@ -223,6 +223,10 @@ check "快速门禁写第16列 gate" grep -q 'gateState' bench/perf/gate-decode.
 check "阈值选择器剔除 fail 行" grep -q '"fail"' scripts/gate-threshold.py
 check "样本过滤器剔除 fail 行" grep -q 'gate_fail' scripts/filter_perf_history.py
 check "重复门禁失败回滚 history" grep -q 'GATE REPEAT ROLLBACK' scripts/gate-repeat.sh
+check "重复门禁按 tab 分列读 history" grep -Fq "awk -F'\t' -v keep" scripts/gate-repeat.sh
+check "重复门禁回滚保留失败行" grep -q 'kept fail' scripts/gate-repeat.sh
+check "重复门禁测试覆盖带空格机型" grep -q '96-Core Processor' scripts/test_gate_repeat.sh
+check "bench/README 写清按 tab 分列" grep -q '读第 16 列必须按 tab 切分' bench/README.md
 check "阈值选择器过滤坏样本" grep -q 'sample_usable' scripts/gate-threshold.py
 check "稳定门禁诊断用 over-thr" grep -Fq 'over-thr {over_thr}/{runs}' scripts/gate-stable.sh
 check "稳定门禁尾部用 thr 标签" grep -Fq '| thr {thr:.3f}' scripts/gate-stable.sh

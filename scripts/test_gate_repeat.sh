@@ -94,6 +94,63 @@ FAKE
   fi
 }
 
+# v0.9.372：失败回滚不能连 gate=fail 留痕一起撤。
+case_fail_keep() {
+  local dir="$TMP/failkeep"
+  mkdir -p "$dir/scripts" "$dir/bench"
+  cp "$ROOT/scripts/gate-repeat.sh" "$dir/scripts/gate-repeat.sh"
+  printf 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\n' > "$dir/bench/perf-history.tsv"
+
+  # 假门禁：16 列，且 CPU 型号带空格（真实 history 就长这样，默认空白分隔会把一行折成 25 段）。
+  # 第 2 次写 gate=fail 并返回 1，其余写 gate=ok 返回 0。
+  cat > "$dir/scripts/gate-stable.sh" <<'FAKE'
+#!/bin/bash
+set -euo pipefail
+count=$(( $(cat calls.count 2>/dev/null || echo 0) + 1 ))
+echo "$count" > calls.count
+if [ "$count" -eq 2 ]; then
+  printf '2026-12-10T00:00:00+08:00\t0.9.372\tdecode-gate\t2.000\t3.000\t0.000\t0.000\tci\t2.267\t-32.3\tAMD EPYC 9V45 96-Core Processor\t4\trunnervmdxvd2\trunnervmdxvd2|4\t0.10\tfail\n' >> bench/perf-history.tsv
+  exit 1
+fi
+printf '2026-12-10T00:00:00+08:00\t0.9.372\tdecode-gate\t1.700\t2.000\t0.000\t0.000\tci\t2.267\t11.7\tAMD EPYC 9V45 96-Core Processor\t4\trunnervmdxvd2\trunnervmdxvd2|4\t0.10\tok\n' >> bench/perf-history.tsv
+exit 0
+FAKE
+  chmod +x "$dir/scripts/gate-stable.sh"
+
+  set +e
+  GATE_REPEATS=4 bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
+  local rc=$?
+  set -e
+  if [ "$rc" -ne 1 ]; then
+    echo "FAIL: fail-keep exit=$rc expected=1"
+    fail=1
+  fi
+  local rows gate ok_rows
+  rows="$(awk 'NR > 1 && NF > 0 {n++} END{print n+0}' "$dir/bench/perf-history.tsv")"
+  if [ "$rows" -ne 1 ]; then
+    echo "FAIL: fail-keep rows=$rows expected=1（只留 fail 行）"
+    fail=1
+  fi
+  gate="$(awk -F'\t' 'NR > 1 && NF >= 16 {print $16}' "$dir/bench/perf-history.tsv" | paste -sd, -)"
+  if [ "$gate" != "fail" ]; then
+    echo "FAIL: fail-keep gate=$gate expected=fail"
+    fail=1
+  fi
+  ok_rows="$(awk -F'\t' 'NR > 1 && NF >= 16 && $16 == "ok" {n++} END{print n+0}' "$dir/bench/perf-history.tsv")"
+  if [ "$ok_rows" -ne 0 ]; then
+    echo "FAIL: fail-keep 残留 ok 行 $ok_rows"
+    fail=1
+  fi
+  if ! grep -q 'kept fail 1' "$dir/out"; then
+    echo "FAIL: fail-keep 缺少 kept fail 计数"
+    fail=1
+  fi
+  if ! grep -q 'history +1' "$dir/out"; then
+    echo "FAIL: fail-keep summary 不是 +1"
+    fail=1
+  fi
+}
+
 case_zero() {
   local dir="$TMP/zero"
   mkdir -p "$dir/scripts" "$dir/bench"
@@ -115,9 +172,10 @@ case_zero() {
 
 case_4
 case_fail_rollback
+case_fail_keep
 case_zero
 if [ "$fail" -ne 0 ]; then
   echo "GATE_REPEAT_TEST FAIL"
   exit 1
 fi
-echo "GATE_REPEAT_TEST OK (3/3)"
+echo "GATE_REPEAT_TEST OK (4/4)"
