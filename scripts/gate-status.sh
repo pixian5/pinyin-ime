@@ -116,7 +116,11 @@ KEPT="$(awk -F'|' '/PERF_FILTER OK/{n=$3; gsub(/[^0-9]/,"",n); print n; exit}' <
 KEPT="${KEPT:--}"
 GATE_DROP="$(awk '/PERF_FILTER DROP \| gate_fail/{print $NF; exit}' <<< "$FILTER_OUT")"
 GATE_DROP="${GATE_DROP:-0}"
-echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS"
+# v0.9.374：kept 里 ratio-judged 的行数。这是「ratio 门禁真被验证过几次」的证据量：
+# abs 判定的行不能拿来验 ratio 口径，回放也只认这几行。
+RATIO_JUDGED="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="ratio"){print $(i+1); exit}}' <<< "$FILTER_OUT")"
+RATIO_JUDGED="${RATIO_JUDGED:--}"
+echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED"
 echo "GATE STATUS TREND | local $T_LOCAL | ci $T_CI"
 
 # 阈值：统一从 perf_thresholds.py 导出，禁止在脚本里再写一份默认值。

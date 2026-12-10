@@ -19,9 +19,11 @@ const root = path.resolve(__dirname, '..', '..');
 const historyFile = path.join(root, 'bench', 'perf-history.tsv');
 const versionFile = path.join(root, 'VERSION');
 // v0.9.370：表头补齐第 16 列 gate，与 scripts/gate-stable.sh 写入侧保持一致。
+// v0.9.374：表头再补第 17 列 judge（ratio/abs），让回放能区分「这条是 ratio 判的」
+// 还是「abs 判的」——否则回放会把 abs 行套 ratio 阈值，凭空造出 fail。
 // 之前这里只有 15 列，快测先跑时会把 history 建成 15 列表头，stable 再迁移成
 // 16 列并把快测行标成 unknown，导致快测行永远没有 ok 标记。
-const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\n';
+const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\n';
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
 const candidates = [
   process.env.PINYIN_IME_LM,
@@ -80,6 +82,13 @@ const gateEnv = process.env.PINYIN_IME_GATE_ENV ||
 if (gateEnv !== 'local' && gateEnv !== 'ci') fail(`PINYIN_IME_GATE_ENV 非法: ${gateEnv}`);
 const defaultAbsMs = gateEnv === 'ci' ? THRESHOLD_CI_ABS_MS : THRESHOLD_LOCAL_ABS_MS;
 const absIncMs = readAbsIncMs(defaultAbsMs);
+// v0.9.374：这条行是靠哪类阈值判的。快测经 scripts/gate-decode.sh --fast 调用时，
+// 该脚本会把 gate-threshold.py 的第 2 字段（ratio/relative/abs）传进来；直接
+// `npm run gate:decode` 则只用 env abs，固默认 abs。
+const judgeMode = process.env.PINYIN_IME_GATE_JUDGE_MODE || 'abs';
+if (!['ratio', 'relative', 'abs'].includes(judgeMode)) {
+  fail(`PINYIN_IME_GATE_JUDGE_MODE 非法: ${judgeMode}`);
+}
 
 function readMemTotal() {
   try {
@@ -142,7 +151,8 @@ function ensureHistoryHeader() {
     return true;
   }
   const lines = fs.readFileSync(historyFile, 'utf8').split(/\r?\n/);
-  if (lines.length && lines[0].includes('load1') && lines[0].includes('gate')) return true;
+  if (lines.length && lines[0].includes('load1') && lines[0].includes('gate')
+      && lines[0].includes('judge')) return true;
 
   const migrated = [HISTORY_HEADER.trimEnd()];
   for (const line of lines.slice(1)) {
@@ -155,7 +165,9 @@ function ensureHistoryHeader() {
     if (cols.length === 14) cols.push('-');
     // 15 列 = 旧 gate-decode.js 写出的行，没有 gate 状态，按 unknown 处理。
     if (cols.length === 15) cols.push('unknown');
-    if (cols.length === 16) migrated.push(cols.join('\t'));
+    // 16 列 = v0.9.370–v0.9.373 的行，没有判定方式，按 unknown 处理。
+    if (cols.length === 16) cols.push('unknown');
+    if (cols.length === 17) migrated.push(cols.join('\t'));
   }
   fs.writeFileSync(historyFile, migrated.join('\n') + '\n', 'utf8');
   return true;
@@ -180,6 +192,7 @@ function appendHistory(values, marginPct, gateState) {
     hostFingerprint,
     startLoad1,
     gateState,
+    judgeMode,
   ].join('\t');
   fs.appendFileSync(historyFile, row + '\n', 'utf8');
   return true;

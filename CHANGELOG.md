@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.374（2026-12-10）
+
+- `bench/perf-history.tsv` 增加第 17 列 `judge`（判定方式）：`ratio` / `relative` / `abs` / `unknown`。起因是回放脚本的假 fail——`gate-backtest.py` 把每条历史行都套 ratio 阈值重判，可 12-06 那批行当时用的是 env abs（3.3 / 4.0 / 4.1），全表 105 条可用样本里有 4 条就是这么被「判 fail」的；判定方式没落盘，回放只能靠猜。
+- 写入侧：`gate-stable.sh` 直接写 `$GATE_MODE`（CLI 第 2 字段，已校验 ratio/relative/abs）；`gate-decode.sh --fast` 把同一字段经 `PINYIN_IME_GATE_JUDGE_MODE` 透传给 `gate-decode.js`，直接 `npm run gate:decode` 时默认 `abs`（那条路只用 env abs 阈值）。两侧 `ensureHistoryHeader` 都把 16 列旧行补 `unknown`，`gate-stable.sh` 另加「16 列文件只补一列」的迁移分支。
+- 读取侧：`filter_perf_history.py` 表头改 17 列并校验 judge 四值，汇总行尾部追加 `judge ratio N relative N abs N unknown N`；`gate-status.sh` 的 HISTORY 行尾追加 `ratio N`（kept 里 ratio 判过的行数，这才是 ratio 门禁的证据量）；`merge-history.sh` 接受 17 列并继续兼容 16 列 artifact（补 `unknown`），新行校验 judge 取值。
+- `gate-backtest.py` 只判 ratio 家族行（`ratio`/`relative`/旧 `unknown`）：`abs` 行只进 prior 当基线样本、不进 scored/fails，并在表头打一行 `GATE BACKTEST JUDGE | usable N | ratio … | abs … | unknown … | skip-abs N`。旧 `unknown` 行仍按老口径回放（否则整张表都不可回放），但表头会明示条数。
+- 测试：`test_filter_perf_history.py` 加 `judge_counts`（三值分桶）与 `judge_illegal`（非法值 exit 2），`PERF_FILTER_TEST 9/9 → 11/11`；`test_gate_backtest.py` 加「abs 行不产生假 fail」+ 同一条标 ratio 必须 fail 的对照组，`GATE_BACKTEST_TEST 31/31 → 35/35`；`test_gate_status.sh` 的 HISTORY 正则补 `ratio`，`GATE_STATUS_TEST 23/23`；`ci_static.sh` 新增 7 条断言（两侧写列、透传、filter 校验、回放跳过、发布分布行、合并兼容 16 列）。
+- 实测：真跑一次稳定门禁，新行落盘为 17 列且 `judge=ratio`；`PERF_FILTER OK | kept 81 | judge ratio 1 … unknown 80`；`GATE STATUS HISTORY | … | ratio 1`；`GATE BACKTEST JUDGE | usable 106 | ratio 1 | abs 0 | unknown 105 | skip-abs 0`。
+
 ## v0.9.373（2026-12-10）
 
 - `gate-threshold.py --spread` 追加 3 个字段 `since/until/age`：这批 baseline 样本里最老/最新的一条采样时间，以及最新一条距今多少天。起因是 0.9.372 之前那次 CI 全红——该宿主全部可用基线只有 12-07 一条样本（n=1、三天前、还是全表最快的一条），当天同机 p50 已从 1.43 涨到 1.75，于是 ratio 恒在 1.35 以上；这种「拿很旧的单条样本判今天的机器」在快照上原本完全看不出来。

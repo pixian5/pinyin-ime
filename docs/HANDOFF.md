@@ -1,11 +1,13 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 18:29（基线新鲜度 since/until/age，0.9.373）
+- 交接时间：2026-12-10 20:33（history 第 17 列 judge，0.9.374）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.373`
+- 当前版本：`0.9.374`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success；**0.9.370 之后的纯文档提交 `2f5c9d8` 的 [run 48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559) `build-eval` failure**（Decode gate，`runnervmdxvd2`/EPYC 9V45 唯一一条 12-07 样本形成 n=1 基线；0.9.371 的 [run 48489028243](https://github.com/pixian5/pinyin-ime/actions/runs/48489028243) 分到 `ip-10-0-131-124`/6975P-C 则 `build-eval` success——该红是**绑定 runner 的偶发**，见待办 P0；随后文档提交 `3f563f3` 的 [run 48489920401](https://github.com/pixian5/pinyin-ime/actions/runs/48489920401) 又被分回该宿主，三次 `ratio 1.348/1.365/1.394` 全挂，其余 7 job 全 success）；0.9.372 的 [run 48505479546](https://github.com/pixian5/pinyin-ime/actions/runs/48505479546) 为 **success**（6 success / 2 skipped，`build-eval` 通过，未命中坏宿主）；0.9.373 的 [run 48526095843](https://github.com/pixian5/pinyin-ime/actions/runs/48526095843) **attempt 1 `build-eval` fail**（`runnervmdxvd2`/EPYC 9V74 4c，`baseline 3.298 | baseline-n 2 | age 4.3d`，四次 `ratio 1.151–1.159`、`cv<1.4%`），**attempt 2（`rerun-failed-jobs`）同机同型号 pass**（`p95 3.002–3.562`、`ratio 1.031–1.052`）——同宿主字符串两次差约 15%，整 run 最终 **success**
+
+0.9.374 给 history 加了第 17 列 `judge`（判定方式：`ratio`/`relative`/`abs`/`unknown`）。动因是回放造假 fail：`gate-backtest.py` 会把 12-06 那批「当时用 env abs（3.3/4.0/4.1）判过」的行拿去套 ratio 阈值，105 条可用样本里有 4 条被凭空判成 fail，而 `thr_ms` 只有一个数字、事后无法分辨阈值是 ratio 算的还是 abs 落的。现在 `gate-stable.sh` 写 `$GATE_MODE`、`gate-decode.sh --fast` 经 `PINYIN_IME_GATE_JUDGE_MODE` 透传给 `gate-decode.js`；回放只判 ratio/relative/旧 unknown 行（abs 行只当基线样本）并先打 `GATE BACKTEST JUDGE | usable … skip-abs …`；`GATE STATUS HISTORY` 行尾多一个 `ratio N`，那是 ratio 门禁真正的证据量——abs 行再多也不能拿来验 ratio 口径。
 
 0.9.373 给 baseline 加了「新鲜度」这一维：`gate-threshold.py --spread` 现在多输出 `since/until/age`（这批样本最老/最新一条的采样时间、最新一条距今多少天），`GATE STATUS SPREAD` 与 `GATE STABLE HOST` 两行都会带上；选样口径收成 `baseline_pairs()` 一份，分散度与新鲜度同源，不传 `--spread` 时仍 18 字段、判定零变化。动因是 0.9.372 之前那次 CI 全红：坏宿主在表里只有 12-07 一条样本（n=1、三天前、还是全表最快的一条），快照和日志里只写 `baseline-n 1`，看不出它有多旧。
 
@@ -17,9 +19,9 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.373` |
-| 当前 history | **123** 行数据（文件 124 行含表头，16 列；第 16 列 `gate` 现可能为 `ok` / `fail` / `unknown`） |
-| 严格过滤后 | **80** 条 |
+| 源码版本 | `0.9.374` |
+| 当前 history | **124** 行数据（文件 125 行含表头，**17 列**；第 16 列 `gate` = `ok`/`fail`/`unknown`，第 17 列 `judge` = `ratio`/`relative`/`abs`/`unknown`） |
+| 严格过滤后 | **81** 条（其中 `judge=ratio` 只有 1 条，其余 80 条是旧 `unknown`） |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
 | `perf-trend-ci.tsv` | **7** 行数据（文件 8 行含表头） |
 | 本次会话宿主 | `vefaas-9eehdji0-vz1s9yhnpx-…-sandbox`（EPYC 9Y24 / 2c），**0 条**样本 |

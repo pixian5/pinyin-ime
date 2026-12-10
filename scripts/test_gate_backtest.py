@@ -16,13 +16,18 @@ CPU = "Test CPU"
 
 
 def history_row(ts: str, p95: float, host: str, *, mode: str = "decode-gate",
-                margin: float | None = None, cpu: str = CPU) -> str:
+                margin: float | None = None, cpu: str = CPU,
+                judge: str | None = None) -> str:
     real_margin = (4.0 - p95) / 4.0 * 100.0 if margin is None else margin
-    return "\t".join([
+    fields = [
         ts, "0.9.999", mode, "2.500", f"{p95:.3f}", "0.000", "0.000", "local",
         "4.000", f"{real_margin:.2f}", cpu, "2", host,
         f"{cpu}|2|4129432 kB", "0.47",
-    ])
+    ]
+    # v0.9.374：judge 非空时写 17 列（gate=ok + 判定方式），用于验证 abs 行不被回放。
+    if judge is not None:
+        fields += ["ok", judge]
+    return "\t".join(fields)
 
 
 def run_history(rows: list[str], extra: list[str] | None = None) -> tuple[int, str]:
@@ -166,6 +171,30 @@ def main() -> int:
 
     _, text_frg = run_history(fr_rows, ["--all-groups", "--first-run"])
     check("--all-groups --first-run 输出分组冷启动表", "FIRST RUN GROUPS" in text_frg and "saved" in text_frg, text_frg)
+
+    # v0.9.374：judge=abs 的行不进 ratio 判定统计（只当基线样本）。
+    # 前四条建立 host-a 基线（med 3.0 → thr 3.45）；第 5 条 3.900 若按 ratio 会 fail，
+    # 但它当时是 abs 4.0 判的，属于「假 fail」，必须被跳过。
+    abs_rows = [
+        history_row("2026-12-10T09:40:00+08:00", 2.800, "host-a", judge="ratio"),
+        history_row("2026-12-10T09:41:00+08:00", 3.000, "host-a", judge="ratio"),
+        history_row("2026-12-10T09:42:00+08:00", 3.200, "host-a", judge="ratio"),
+        history_row("2026-12-10T09:43:00+08:00", 3.900, "host-a", judge="abs"),
+        history_row("2026-12-10T09:44:00+08:00", 3.000, "host-a", judge="ratio"),
+    ]
+    _, text_abs = run_history(abs_rows)
+    abs_counts = policy_counts(text_abs)
+    check("abs 行不产生假 fail", all(v["fail"] == 0 for v in abs_counts.values()), text_abs)
+    check("judge 分布表头可见", "GATE BACKTEST JUDGE | usable 5 | ratio 4" in text_abs
+          and "skip-abs 1" in text_abs, text_abs.splitlines()[0] if text_abs else "")
+    check("abs 行跳过有明示", "不参与 ratio 判定统计" in text_abs)
+    # 对照组：同一条 3.900 若标 ratio，就必须被判 fail —— 证明上面的 0 不是别的原因。
+    ratio_rows = list(abs_rows)
+    ratio_rows[3] = history_row("2026-12-10T09:43:00+08:00", 3.900, "host-a", judge="ratio")
+    _, text_ratio = run_history(ratio_rows)
+    check("同一行标 ratio 则判 fail（对照）",
+          policy_counts(text_ratio).get("host-first", {}).get("fail") == 1,
+          str(policy_counts(text_ratio).get("host-first")))
 
     # 两个模式互斥，避免参数歧义。
     code_bad, text_bad = run_history(base_rows, ["--all-groups", "--cpu", "Test CPU"])

@@ -165,10 +165,18 @@ check "check_host_model.py 语法" python3 -c 'import ast,sys; ast.parse(open(sy
 check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
 check "filter_perf_history.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
 check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
-check "perf-history 16 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==16{exit 0} {exit 1}'"
-# 表头是 16 列，但 bench/README 的列说明曾长期停在 15 列（v0.9.320 口径），
-# 改语义（fail 留痕）却不改 schema 说明，等于让下一个人按旧文档读新数据。
-check "bench/README 声明 16 列" grep -q 'perf-history.tsv` 从 v0.9.355 起为 \*\*16 列\*\*' bench/README.md
+check "perf-history 17 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
+# v0.9.374：judge 列（判定方式）三处必须同时存在，否则回放会退回「把 abs 行当 ratio」。
+check "gate-stable 写 judge 列" grep -q 'gate_mode if gate_mode in' scripts/gate-stable.sh
+check "gate-decode.js 写 judge 列" grep -q "PINYIN_IME_GATE_JUDGE_MODE" bench/perf/gate-decode.js
+check "gate-decode.sh 透传判定方式" grep -q 'PINYIN_IME_GATE_JUDGE_MODE=' scripts/gate-decode.sh
+check "filter 校验 judge 取值" grep -q 'judge 非法' scripts/filter_perf_history.py
+check "回放跳过 abs 行" grep -q 'def judged_by_ratio' scripts/gate-backtest.py
+check "回放表头打印判定分布" grep -q 'GATE BACKTEST JUDGE |' scripts/gate-backtest.py
+check "合并脚本接受 16 列 artifact" grep -q 'HEADER_16' scripts/merge-history.sh
+# 表头是 17 列，但 bench/README 的列说明曾长期停在上一个口径（v0.9.320 的 15 列），
+# 改语义（fail 留痕、判定方式）却不改 schema 说明，等于让下一个人按旧文档读新数据。
+check "bench/README 声明 17 列" grep -q 'perf-history.tsv` 从 v0.9.374 起为 \*\*17 列\*\*' bench/README.md
 check "bench/README 说明 gate 三值" grep -q '`ok`（门禁通过）、`fail`（门禁失败' bench/README.md
 check "bench/README 说明 fail 不参与基线" grep -q '留痕是给回放和排查用的，不是给阈值用的' bench/README.md
 check "perf-trend 17 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"

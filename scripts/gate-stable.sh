@@ -297,7 +297,7 @@ with runs_file.open("a", encoding="utf-8") as fh:
 
 history_header = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
 )
 try:
     if not history_file.exists():
@@ -317,7 +317,10 @@ try:
                 cols += ["-"]
             if len(cols) == 15:
                 cols.append("unknown")
+            # v0.9.374：第 17 列 judge（判定走 ratio 还是 abs），旧 16 列行补 unknown。
             if len(cols) == 16:
+                cols.append("unknown")
+            if len(cols) == 17:
                 migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
     elif old_lines and "\tgate" not in old_lines[0]:
@@ -327,7 +330,20 @@ try:
                 cols = line.split("\t")
                 if len(cols) == 15:
                     cols.append("unknown")
+                if len(cols) == 16:
+                    cols.append("unknown")
                 migrated.append("\t".join(cols))
+        history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
+    elif old_lines and "\tjudge" not in old_lines[0]:
+        # 16 列时代的文件：只做「补一列 unknown」，不动已有 16 列的内容。
+        migrated = [history_header]
+        for line in old_lines[1:]:
+            if not line:
+                continue
+            cols = line.split("\t")
+            if len(cols) == 16:
+                cols.append("unknown")
+            migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
 except OSError:
     pass
@@ -366,6 +382,10 @@ else:
             host_fp,
             load1,
             "ok" if gate_ok else "fail",
+            # v0.9.374：记下这一行是靠哪类阈值判的。回放脚本（gate-backtest.py）
+            # 只判 ratio/relative 行，否则会把 abs 判过的行拿去套 ratio 阈值，
+            # 凭空造出「fail」（本轮实测 105 条里有 4 条是这种假 fail）。
+            gate_mode if gate_mode in ("ratio", "relative", "abs") else "unknown",
         ])
         with history_file.open("a", encoding="utf-8") as fh:
             fh.write(row + "\n")

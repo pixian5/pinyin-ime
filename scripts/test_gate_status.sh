@@ -66,10 +66,11 @@ fi
 
 # HISTORY 行：v0.9.371 起带 fail（原始失败行数）与 gate-drop（因 gate 列被剔的可用样本数）。
 # 失败行落盘后 kept 会落后于 rows，这两个计数是唯一让人一眼看出「是失败还是机型不匹配」的字段。
-if grep -qE "^GATE STATUS HISTORY \| file .+ \| lines [0-9]+ \| rows [0-9]+ \| kept [0-9-]+ \| fail [0-9]+ \| gate-drop [0-9]+ \| this-host [0-9]+ \| cpu-group [0-9]+ \| hosts [0-9]+$" <<< "$OUT"; then
-    ok "HISTORY 行含 fail/gate-drop"
+# v0.9.374：行尾再追加 ratio N（kept 里 ratio 判定过的行数，ratio 门禁的证据量）。
+if grep -qE "^GATE STATUS HISTORY \| file .+ \| lines [0-9]+ \| rows [0-9]+ \| kept [0-9-]+ \| fail [0-9]+ \| gate-drop [0-9]+ \| this-host [0-9]+ \| cpu-group [0-9]+ \| hosts [0-9]+ \| ratio ([0-9]+|-)$" <<< "$OUT"; then
+    ok "HISTORY 行含 fail/gate-drop/ratio"
 else
-    bad "HISTORY 行含 fail/gate-drop"
+    bad "HISTORY 行含 fail/gate-drop/ratio"
 fi
 # fail 不能超过 rows，gate-drop 不能超过 fail（gate 列先判、一条 fail 行最多被计一次）。
 H_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
@@ -108,7 +109,7 @@ fi
 echo "=== 3b. 合成 fail 行必须被计数 ==="
 TMPD="$(mktemp -d)"
 cp bench/perf-history.tsv "$TMPD/h.tsv"
-printf '2026-12-10T13:40:00+08:00\t0.9.371\tdecode-gate\t3.100\t3.400\t3.500\t0.000\tlocal\t2.000\t-41.20\tAMD EPYC 9Y24 96-Core Processor\t2\tvefaas-testfail-xyz\tsomehost|-|-\t-\tfail\n' >> "$TMPD/h.tsv"
+printf '2026-12-10T13:40:00+08:00\t0.9.371\tdecode-gate\t3.100\t3.400\t3.500\t0.000\tlocal\t2.000\t-41.20\tAMD EPYC 9Y24 96-Core Processor\t2\tvefaas-testfail-xyz\tsomehost|-|-\t-\tfail\tunknown\n' >> "$TMPD/h.tsv"
 S_OUT="$(HISTORY="$TMPD/h.tsv" bash scripts/gate-status.sh 2>&1)"
 S_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"
 S_DROP="$(awk -F'gate-drop ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"

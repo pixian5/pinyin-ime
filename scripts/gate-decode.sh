@@ -38,7 +38,11 @@ case "${1:-}" in
       --ratio-factor "${PINYIN_IME_GATE_RATIO_FACTOR:-$RATIO_FACTOR}" \
       "${RATIO_GLOBAL_ARGS[@]}" \
       --mode "${PINYIN_IME_GATE_MODE:-ratio}")"
-    IFS=$'\t' read -r THR _ _ _ _ _ _ _ _ _ _ _ _ <<< "$THRESH_LINE"
+    # v0.9.374：第 2 字段是判定方式（ratio/relative/abs），透传给 JS 写进
+    # history 第 17 列。快测的 thr 有时就是 ratio 算出来的，若不记下来，
+    # 回放脚本会把这些行当 abs 判定，或反过来把 abs 行套 ratio 阈值。
+    IFS=$'\t' read -r THR JUDGE_MODE _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <<< "$THRESH_LINE"
+    export PINYIN_IME_GATE_JUDGE_MODE="${JUDGE_MODE:-abs}"
     PINYIN_IME_DECODE_ABS_INC_MS="$THR" exec node bench/perf/gate-decode.js
     ;;
   "")

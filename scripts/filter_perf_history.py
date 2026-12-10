@@ -29,7 +29,7 @@ import perf_thresholds
 
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
 )
 COLUMNS = HEADER.split("\t")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -72,7 +72,7 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         fail(f"history 为空: {path}")
     header = lines[0].lstrip("\ufeff")
     if header != HEADER:
-        fail(f"表头不匹配，期望 15 列: {path}")
+        fail(f"表头不匹配，期望 17 列: {path}")
     rows: list[tuple[int, str, dict[str, str]]] = []
     seen_timestamps: dict[str, int] = {}
     for lineno, raw in enumerate(lines[1:], start=2):
@@ -94,6 +94,10 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         if previous is not None:
             fail(f"{path} 第 {lineno} 行: timestamp 与第 {previous} 行重复")
         seen_timestamps[row["timestamp"]] = lineno
+        # v0.9.374：第 17 列 judge 只允许四种值，写错会让回放静默跳过整批行。
+        judge = row.get("judge", "").strip().lower()
+        if judge not in ("ratio", "relative", "abs", "unknown", ""):
+            fail(f"{path} 第 {lineno} 行: judge 非法 {row['judge']!r}")
         for key in ("p50_ms", "p95_ms", "p99_ms", "mean_ms", "thr_ms", "margin_pct"):
             try:
                 value = float(row[key])
@@ -181,6 +185,7 @@ def main() -> int:
     rows = read_rows(history)
     kept: list[str] = []
     dropped = Counter()
+    kept_judge = Counter()
     kept_hosts = Counter()
     version_total = 0
     version_kept = 0
@@ -196,6 +201,8 @@ def main() -> int:
             dropped[reason] += 1
             continue
         kept.append(line)
+        # v0.9.374：kept 里按判定方式分桶（ratio 才是 ratio 门禁的证据量）。
+        kept_judge[row.get("judge", "").strip().lower() or "unknown"] += 1
         kept_hosts[row["host_name"]] += 1
         if args.version is not None and row["version"] == args.version:
             version_kept += 1
@@ -208,9 +215,14 @@ def main() -> int:
         if args.version is not None
         else f"versions {len({row['version'] for _, _, row in rows})}"
     )
+    # v0.9.374：kept 里各判定方式的行数。ratio 是「ratio 门禁真正判过」的证据量，
+    # 回放/拍板看它；abs 行只说明当时 thr 落到 env abs，不能拿来验 ratio 口径。
+    judge_text = " ".join(f"{name} {kept_judge[name]}" for name in
+                          ("ratio", "relative", "abs", "unknown"))
     print(
         f"PERF_FILTER OK | input {len(rows)} | kept {len(kept)} | "
-        f"dropped {sum(dropped.values())} | {version_text} | output {target}",
+        f"dropped {sum(dropped.values())} | {version_text} | output {target} | "
+        f"judge {judge_text}",
         file=sys.stderr,
     )
     for reason, count in sorted(dropped.items()):

@@ -16,6 +16,11 @@
 # 误判（false）定义：该条 fail，但它的 p95 不超过「本实例中位 × factor」——
 # 也就是相对自己这台机器的常态没有变慢，fail 只可能来自实例间系统性偏移。
 # 只读 history，不写盘、不改阈值、不参与门禁判定。
+#
+# v0.9.374：只判「当时真是 ratio 判的」行。history 第 17 列 judge 为 abs 的行，
+# 判定用的是 env abs（如 4.0ms），拿它的 p95 去套 ratio 阈值必然「fail」——
+# 这是假的。实测全表 105 条里 4 条属此类。judge=unknown 的旧行仍按老口径打分
+# （否则整张表都不能回放），但表头会写明有多少条是这种不确定行。
 import argparse
 import importlib.util
 import statistics
@@ -81,6 +86,23 @@ def pick_group(rows, gt, cpu=None, cores=None):
     return counter.most_common(1)[0][0]
 
 
+JUDGE_ABS = ("abs",)
+
+
+def judged_by_ratio(row) -> bool:
+    """这行的判定方式是否属于 ratio 家族（含旧行 unknown/空）。
+
+    judge 列不存在（16 列旧表）或为 unknown 时按 True：无法证明是 abs，
+    沿用老口径，由调用方在表头写明不确定条数。
+    """
+    if len(row) < 17:
+        return True
+    judge = (row[16] or "").strip().lower()
+    if judge in JUDGE_ABS:
+        return False
+    return True
+
+
 def replay(rows, policy, factor, cap, host_min):
     """按时间顺序重放一组样本，返回 (scored, fails)。
 
@@ -92,6 +114,11 @@ def replay(rows, policy, factor, cap, host_min):
     fails = []
     for row in ordered:
         p95 = float(row[4])
+        if not judged_by_ratio(row):
+            # abs 判过的行：只进 prior（它的 p95 仍是有效测量，可当基线样本），
+            # 不进 scored/fails —— 拿它套 ratio 阈值只会生产假 fail。
+            prior.append(row)
+            continue
         host = row[12]
         host_values = [float(item[4]) for item in prior if item[12] == host]
         level = "group"
@@ -202,6 +229,10 @@ def first_run_rows(rows, factor, cap, host_min=1):
     out = []
     for row in ordered:
         p95 = float(row[4])
+        if not judged_by_ratio(row):
+            seen[row[12]] += 1
+            prior.append(row)
+            continue
         if seen[row[12]] < host_min:
             base_values = [float(item[4]) for item in prior]
             # 本组第一条没有先验，任何口径都给不出 baseline，跳过而不是记 0。
@@ -311,6 +342,19 @@ def main(argv=None):
         row for row in gt.read_rows(path)
         if gt.host_key_matches(row) and gt.sample_usable(row)
     ]
+    # v0.9.374：先亮出判定方式分布。abs 行不进判定统计（只当基线样本），
+    # unknown 是 16 列时代的旧行，无法证明判定方式，仍按 ratio 口径回放。
+    judge_counts = Counter(
+        (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
+        for row in rows
+    )
+    print(
+        f"GATE BACKTEST JUDGE | usable {len(rows)} | ratio {judge_counts['ratio']} "
+        f"| relative {judge_counts['relative']} | abs {judge_counts['abs']} "
+        f"| unknown {judge_counts['unknown']} | skip-abs {judge_counts['abs']}"
+    )
+    if judge_counts["abs"]:
+        print("NOTE         abs 行判定用 env abs（如 4.0ms），不参与 ratio 判定统计，只当基线样本")
     if args.all_groups:
         if args.first_run:
             return summarize_first_runs(
