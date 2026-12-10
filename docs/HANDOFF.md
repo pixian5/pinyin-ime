@@ -1,11 +1,13 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-11 00:40（分组最小样本数 group_min_samples，0.9.376）
+- 交接时间：2026-12-11 02:40（batch 预算可见化，0.9.377）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.376`
+- 当前版本：`0.9.377`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success；**0.9.370 之后的纯文档提交 `2f5c9d8` 的 [run 48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559) `build-eval` failure**（Decode gate，`runnervmdxvd2`/EPYC 9V45 唯一一条 12-07 样本形成 n=1 基线；0.9.371 的 [run 48489028243](https://github.com/pixian5/pinyin-ime/actions/runs/48489028243) 分到 `ip-10-0-131-124`/6975P-C 则 `build-eval` success——该红是**绑定 runner 的偶发**，见待办 P0；随后文档提交 `3f563f3` 的 [run 48489920401](https://github.com/pixian5/pinyin-ime/actions/runs/48489920401) 又被分回该宿主，三次 `ratio 1.348/1.365/1.394` 全挂，其余 7 job 全 success）；0.9.372 的 [run 48505479546](https://github.com/pixian5/pinyin-ime/actions/runs/48505479546) 为 **success**（6 success / 2 skipped，`build-eval` 通过，未命中坏宿主）；0.9.373 的 [run 48526095843](https://github.com/pixian5/pinyin-ime/actions/runs/48526095843) **attempt 1 `build-eval` fail**（`runnervmdxvd2`/EPYC 9V74 4c，`baseline 3.298 | baseline-n 2 | age 4.3d`，四次 `ratio 1.151–1.159`、`cv<1.4%`），**attempt 2（`rerun-failed-jobs`）同机同型号 pass**（`p95 3.002–3.562`、`ratio 1.031–1.052`）——同宿主字符串两次差约 15%，整 run 最终 **success**
+
+0.9.377 把 **batch 绝对预算**（`batch_p50_ms 3.0` / `batch_p95_ms 5.0`）从隐形变可见。动因是 0.9.376 落的真 fail 行自相矛盾：`p95 3.961 < thr 4.000 | margin +1.0% | gate fail`——真因是 `absPass()` 里的 batch p50 3.156 > 3.0，而 history 只有一列 `thr_ms`，读表的人只能反推（我先怀疑配置、再怀疑抖动，最后才对上 p50）。现在：`gate-decode.js` 拆出 `absFailReason()`，`DECODE GATE` 行尾打印 `reason`（`relative`/`dblslow`/`batch-p50`/`batch-p95`/`fast-p95`），`GATE MARGIN` **行尾**追加两条预算余量；`gate-threshold.py` 新增 `--budget`（9 字段，本机无样本时退同 CPU/核数分组中位预测首跑）；`gate-status.sh` 新增 `GATE STATUS BUDGET | src host/group/none | n | p50 x/3.000 (+h%) | p95 y/5.000 (+h%) | state ok/warn/near/over`，`state over` 时结论直接 `NOT-READY`。默认判定零变化（只加输出）。实跑：`GATE STATUS BUDGET | src group | n 50 | state ok`；稳定门禁 `p95 3.480 / ratio 1.123 / gate ok`、`history y`。
 
 0.9.376 把 cpu-group 层的样本数门槛做成配置：`bench/perf/thresholds.json` 新增 `group_min_samples`（默认 **1 = 旧行为**，合法 1..window）。此前只有 host 层有 `host_min_samples`，分组层是 `if group_values:` 无条件接受 n=1——某机型全组只剩一条三天前、还偏快的样本时，阈值就被永久钉在另一台机器上（0.9.373 那次 CI 全红的同款病）。现在分组样本不足门槛时不再拿分组中位，落到本 env 的 abs，并在快照里标 `level group-skip`（与「连全局都没有」的 `none`、「只有全局被跳过」的 `global-skip` 区分开）。`gate-backtest.py` 同时新增 `--group-min`（分组先验不足时按该行 env 的 abs 判），把待拍的 A 方案（`host_min_samples` + `group_min_samples`）变成可回放。**回放结论推翻了「A 是放宽」的直觉**：A 形态在本地新增 6 条冷启动 fail（9Y24 +1 / 8457C +3 / 6986P +2），根因是 `local_abs_ms 3.3` 比 8457C 中位 3.61、6986P 中位 3.39 都紧——A 实际是把首跑改判到更严的口径。默认值等于旧行为，判定零变化。
 
@@ -23,17 +25,17 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.376` |
-| 当前 history | **127** 行数据（文件 128 行含表头，**17 列**；第 16 列 `gate` = `ok`/`fail`/`unknown`，第 17 列 `judge` = `ratio`/`relative`/`abs`/`unknown`；`fail 1` = 0.9.376 本机慢沙箱快测落的第一条真 fail 行，因 batch p50 3.156 > 3.0 判红、p95 3.961 仍在 4.0 内） |
-| 严格过滤后 | **83** 条（`gate-drop 1`；其中 `judge=ratio` 3 条，其余 80 条是旧 `unknown`） |
+| 源码版本 | `0.9.377` |
+| 当前 history | **128** 行数据（文件 129 行含表头，**17 列**；第 16 列 `gate` = `ok`/`fail`/`unknown`，第 17 列 `judge` = `ratio`/`relative`/`abs`/`unknown`；`fail 1` = 0.9.376 本机慢沙箱快测落的第一条真 fail 行，因 batch p50 3.156 > 3.0 判红、p95 3.961 仍在 4.0 内） |
+| 严格过滤后 | **84** 条（`gate-drop 1`；其中 `judge=ratio` 4 条，其余 80 条是旧 `unknown`） |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
 | `perf-trend-ci.tsv` | **7** 行数据（文件 8 行含表头） |
-| 本次会话宿主 | `vefaas-v7rtvflj-…-sandbox`（Xeon 8457C / 2c），**1 条**快测 fail 样本（不进基线） |
-| 同 CPU 分组 | `Intel(R) Xeon(R) Platinum 8457C|2`（14 条，baseline 3.600，thr 被 cap 顶到 4.000，`worst-margin +1.5%`）|
+| 本次会话宿主 | `vefaas-s1hw14bh-…-sandbox`（EPYC 9Y24 / 2c），1 条 `gate-stable` 样本（p95 3.480 / ratio 1.123 / gate ok）；上一会话的 `vefaas-v7rtvflj-…`（8457C / 2c）留 1 条 fail 样本（不进基线） |
+| 同 CPU 分组 | `AMD EPYC 9Y24 96-Core|2`（50 条，baseline 3.099，thr 3.564，`GATE STATUS BUDGET | src group | p50 2.216/3.000 (+35.4%) | state ok`）|
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位**；host/group 两层门槛默认都是 1 |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.376`，由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.377`，由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
@@ -84,6 +86,12 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 ### P0：`local_abs_ms 3.3` 对新硬件是否过紧（新，独立于 A/B）
 
 任何**全新 CPU 家族**首跑：host 无样本、group 无样本、全局被默认跳过 → 落 abs 3.3；只要该机真实速度 3.4–3.6ms（8457C 中位 3.61 就是），首跑必红且无法自证。候选：把 `local_abs_ms` 提到 3.6 / 给 abs 加首跑宽限 / 接受（新机型首跑本来就要人看一眼）。
+
+### P0：`batch_p50_ms 3.0` 对 CI runner 只剩 5–7% 余量（新，0.9.377 取证）
+
+`absPass()` 里除了本 env abs 还卡 `batch_p50_ms 3.0` / `batch_p95_ms 5.0`，两条都**与 baseline 无关**。0.9.376 的 CI run `48595194963`（`runnervmdxvd2` / EPYC 9V74 4c）四次采样的 batch p50 是 `2.548 / 2.798 / 2.849 / 2.800`，对 3.0 只剩 `17.7% / 7.2% / 5.3% / 7.1%`；而同一条样本的 p95 ratio 只有 `1.054–1.103`（对 1.15 还有 4–8pp）。**结论：该宿主上最紧的判据是 p50 预算，不是 ratio**，p50 抖 5% 就红，而 p95 还稳稳的。0.9.376 本机那条 `p95 3.961 < thr 4.000 却 gate=fail` 是同一个病（batch p50 3.156）。
+
+候选：① `batch_p50_ms` 提到 3.3（与 `local_abs_ms` 同量级）；② 让预算跟阈值联动（如 `max(batch_p50_ms, thr*0.85)`，比例口径下自动放宽）；③ 不动，接受慢机器必红。三种都只改配置或一行代码，等拍板。
 
 ### P0：`host_min_samples` 是否切 3（等用户拍板）
 

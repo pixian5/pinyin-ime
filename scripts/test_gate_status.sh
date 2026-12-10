@@ -32,7 +32,7 @@ OUT="$(bash scripts/gate-status.sh 2>&1)"
 RC=$?
 if [ "$RC" = "0" ]; then ok "exit 0"; else bad "exit 0" "rc=$RC"; fi
 for key in "GATE STATUS |" "GATE STATUS HOST |" "GATE STATUS CLI |" "GATE STATUS HISTORY |" \
-           "GATE STATUS THR |" "GATE STATUS BASE |" "GATE STATUS SPREAD |" ; do
+           "GATE STATUS THR |" "GATE STATUS BASE |" "GATE STATUS SPREAD |" "GATE STATUS BUDGET |" ; do
     if grep -qF "$key" <<< "$OUT"; then ok "含 $key"; else bad "含 $key"; fi
 done
 # 结论行二选一：有 CLI 才 READY，无 CLI 必须 NOT-READY（CI 里没有 CLI，不能要求 READY）。
@@ -125,6 +125,22 @@ else
 fi
 rm -rf "$TMPD"
 
+# v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）是隐形硬门槛——它不进 ratio，
+# 却能在 p95 还没超 thr 时把整次采样判红（真例：p95 3.961 < thr 4.000 仍 fail）。
+# 快照必须把余量印出来，否则每次红都要翻两次日志才知道是比例还是预算。
+if grep -qE "^GATE STATUS BUDGET \| src (host|group|none) \| n [0-9]+ \| p50 [0-9.]+/[0-9.]+ \([+-][0-9.]+%\) \| p95 [0-9.]+/[0-9.]+ \([+-][0-9.]+%\) \| state (ok|warn|near|over|none)$" <<< "$OUT"; then
+    ok "BUDGET 行格式"
+else
+    bad "BUDGET 行格式" "$(grep '^GATE STATUS BUDGET' <<< "$OUT")"
+fi
+# BUDGET 的 p50 预算必须与配置同源，不许在 shell 里另写一个 3.0。
+BUDGET_P50="$(sed -n 's/^GATE STATUS BUDGET .*| p50 [0-9.]*\/\([0-9.]*\) .*/\1/p' <<< "$OUT")"
+if [ "$BUDGET_P50" = "3.000" ]; then
+    ok "BUDGET p50 预算取自配置 ($BUDGET_P50)"
+else
+    bad "BUDGET p50 预算与配置不一致" "got=$BUDGET_P50"
+fi
+
 echo "=== 4. 缺 history 必须 exit 2 ==="
 OUT="$(HISTORY=/tmp/definitely-missing-history.tsv bash scripts/gate-status.sh 2>&1)"
 RC=$?
@@ -212,6 +228,32 @@ else
     bad "默认 group-min 应保持旧行为" "$(grep '^GATE STATUS THR' <<< "$D_OUT")"
 fi
 rm -rf "$TMPG"
+
+echo "=== 9. batch 预算 over 时不许说可直接采样 ==="
+# 把 batch_p50 压到 0.5（低于任何真实 p50），余量必为负 → state over，
+# 此时即便 CLI/机型都正常，也必须输出 NOT-READY 而不是 READY。
+TMPB="$(mktemp -d)"
+python3 - "$TMPB/thresholds.json" <<'PYJSON'
+import json
+import sys
+from pathlib import Path
+
+data = json.loads(Path("bench/perf/thresholds.json").read_text(encoding="utf-8"))
+data["batch_p50_ms"] = 0.5
+Path(sys.argv[1]).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+PYJSON
+B_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPB/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"
+if grep -q "| state over$" <<< "$B_OUT"; then
+    ok "压紧 batch_p50 后 state=over"
+else
+    bad "压紧 batch_p50 应 state=over" "$(grep '^GATE STATUS BUDGET' <<< "$B_OUT")"
+fi
+if grep -qE "^GATE STATUS NOT-READY \|" <<< "$B_OUT" && ! grep -qE "^GATE STATUS READY \|" <<< "$B_OUT"; then
+    ok "over 时输出 NOT-READY"
+else
+    bad "over 时不应 READY" "$(grep '^GATE STATUS' <<< "$B_OUT" | tail -2)"
+fi
+rm -rf "$TMPB"
 
 echo ""
 if [ "$FAIL" = "0" ]; then

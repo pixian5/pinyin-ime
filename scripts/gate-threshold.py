@@ -26,6 +26,8 @@ DEFAULT_FACTOR = float(_CFG["relative_factor"])
 DEFAULT_CAP_MS = float(_CFG["cap_ms"])
 DEFAULT_GUARD_MS = float(_CFG["relative_guard_ms"])
 DEFAULT_RATIO_FACTOR = float(_CFG["ratio_factor"])
+DEFAULT_BATCH_P50_MS = float(_CFG["batch_p50_ms"])
+DEFAULT_BATCH_P95_MS = float(_CFG["batch_p95_ms"])
 DEFAULT_RATIO_GLOBAL = bool(_CFG.get("ratio_global_fallback", False))
 # host 级 baseline 启用门槛；默认 1 即旧行为，设 3 可压住单条样本的 ratio 抖动。
 DEFAULT_HOST_MIN_SAMPLES = int(_CFG.get("host_min_samples", 1))
@@ -313,6 +315,48 @@ def risk_fields(values, thr):
     return [str(over), f"{pct:.1f}", f"{margin:+.1f}", state]
 
 
+def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95):
+    """把 batch 绝对预算套到本机实际 p50/p95 上，算余量（--budget 诊断用，只读）。
+
+    为什么单列这条：`gate-decode.js` 的 `absPass()` 除了本 env 的 abs 阈值，还隐含
+    卡 batch p50 <= batch_p50_ms、batch p95 <= batch_p95_ms。后两条是**与 baseline
+    无关的绝对下限**，不会出现在 ratio 计算里，也不在 `GATE STATUS BASE` 里——所以
+    会出现「p95 3.961 < thr 4.000 却 gate=fail」这种表里矛盾的行（本机 batch p50
+    3.156 > 3.000）。这条预算在慢机器上比 thr 更早触底，必须提前看见余量。
+    样本来源：本机 usable 样本中位；本机没样本（新实例首跑）时退到同 CPU/核数分组中位。
+    """
+    def med(values):
+        vals = sorted(values)
+        n = len(vals)
+        if n == 0:
+            return 0.0
+        mid = n // 2
+        return vals[mid] if n % 2 else (vals[mid - 1] + vals[mid]) / 2.0
+
+    host_rows = [row for row in rows
+                 if row[7] == env and row_key(row) == key
+                 and host_key_matches(row) and sample_usable(row)]
+    src = "host"
+    pool = host_rows
+    if not pool:
+        pool = [row for row in rows
+                if row[7] == env and normalize_cpu(row[10].strip()) == normalize_cpu(cpu)
+                and row[11].strip() == str(cores) and sample_usable(row)]
+        src = "group" if pool else "none"
+    if not pool:
+        return ["none", "0", f"{budget_p50:.3f}", "0.000", "+0.0",
+                f"{budget_p95:.3f}", "0.000", "+0.0", "none"]
+    p50 = med([float(row[3]) for row in pool if float(row[3]) > 0])
+    p95 = med([float(row[4]) for row in pool])
+    hr50 = (budget_p50 / p50 - 1.0) * 100.0 if p50 > 0 else 0.0
+    hr95 = (budget_p95 / p95 - 1.0) * 100.0 if p95 > 0 else 0.0
+    worst = min(hr50, hr95)
+    # 分级：>=10% ok / >=3% warn / >=0 near / <0 over（历史中位就已超预算=必红）。
+    state = "ok" if worst >= 10.0 else ("warn" if worst >= 3.0 else ("near" if worst >= 0 else "over"))
+    return [src, str(len(pool)), f"{budget_p50:.3f}", f"{p50:.3f}", f"{hr50:+.1f}",
+            f"{budget_p95:.3f}", f"{p95:.3f}", f"{hr95:+.1f}", state]
+
+
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
                host_min_samples=1, allow_global=False, group_min_samples=1):
     """返回 ratio 阈值。
@@ -427,6 +471,12 @@ def main():
                     help="追加 baseline 样本分散度 6 字段（n/min/p25/med/p75/max）与新鲜度 3 字段（since/until/age），不改变判定")
     ap.add_argument("--risk", action="store_true",
                     help="追加阈值自伤 4 字段（over/over_pct/worst_margin/state），隐含 --spread，不改变判定")
+    ap.add_argument("--batch-p50", type=float, default=DEFAULT_BATCH_P50_MS,
+                    help="batch p50 绝对预算（默认读配置 batch_p50_ms）")
+    ap.add_argument("--batch-p95", type=float, default=DEFAULT_BATCH_P95_MS,
+                    help="batch p95 绝对预算（默认读配置 batch_p95_ms）")
+    ap.add_argument("--budget", action="store_true",
+                    help="追加 batch 绝对预算 9 字段（src/n/b50/p50/hr50/b95/p95/hr95/state），只读诊断")
     args = ap.parse_args()
     if args.factor <= 1.0:
         print("GATE THRESHOLD FAIL: factor 必须 >1", file=sys.stderr)
@@ -517,6 +567,10 @@ def main():
         if args.risk:
             # 自伤率：同一批 baseline 样本套回本 env 的 thr，看有多少条自己就过不了。
             fields += risk_fields(spread_values, thr)
+    if args.budget:
+        # batch 预算：与 baseline 无关的绝对下限，慢机器上比 thr 更早判红。
+        fields += budget_fields(rows, args.env, local_key if args.env == "local" else ci_key,
+                                cpu, cores, args.batch_p50, args.batch_p95)
     print("\t".join(fields))
 
 

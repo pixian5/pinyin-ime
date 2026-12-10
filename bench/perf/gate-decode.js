@@ -205,11 +205,26 @@ function retestCommand() {
   return 'npm run --silent gate:decode';
 }
 
+// v0.9.377：把「为什么红」显式说出来。此前 absPass 只返回布尔，history 里出现
+// p95 3.961 < thr 4.000 却 gate=fail 的行，读表的人无法分辨是比例超了还是被
+// batch 绝对预算挡了（本机 batch p50 3.156 > 3.000）。这里按三条预算逐条判，
+// 返回首个触发的名字，'' 表示全过。
+function absFailReason(v) {
+  if (v.batchP50 > ABS_BATCH_P50_MS) return 'batch-p50';
+  if (v.batchP95 > ABS_BATCH_P95_MS) return 'batch-p95';
+  if (v.fastP95 > absIncMs) return 'fast-p95';
+  return '';
+}
+
 function absPass(v) {
   // ratio 判定只看 p95；p50 仍输出，但不再单独把整次采样判红。
-  return v.batchP50 <= ABS_BATCH_P50_MS &&
-    v.batchP95 <= ABS_BATCH_P95_MS &&
-    v.fastP95 <= absIncMs;
+  return absFailReason(v) === '';
+}
+
+// 预算余量：budget/value-1，正值=还有多少余量，负值=已超（该条预算必红）。
+function budgetHeadroomPct(budget, value) {
+  if (!(value > 0)) return 0;
+  return (budget / value - 1) * 100;
 }
 
 if (!fs.existsSync(cli)) fail(`找不到 CLI ${cli}`);
@@ -266,11 +281,17 @@ const mismatch = Number(diff[1]);
 const total = Number(diff[2]);
 const detail = { top1: Number(diff[3]), list: Number(diff[4]), preedit: Number(diff[5]), cursor: Number(diff[6]) };
 const detailSum = Object.values(detail).reduce((a, b) => a + b, 0);
-const absOk = absPass(values);
+const absFail = absFailReason(values);
+const absOk = absFail === '';
 // 自检：双慢样本必须不通过绝对阈值；否则说明阈值被放得太松。
 const dblSlowCaught = !absPass(DBL_SLOW);
 const relativeOk = delta <= -85 && fastDelta <= -85 && mismatch === 0 && fastDiff === 0 && detailSum === 0;
 const ok = relativeOk && dblSlowCaught && (deferAbs || absOk);
+// 整次采样的失败原因：先相对判定，再双慢自检，最后落到具体那条绝对预算。
+const failReason = ok ? ''
+  : (!relativeOk ? 'relative'
+    : (!dblSlowCaught ? 'dblslow'
+      : (absFail || 'unknown')));
 const marginPct = ((absIncMs - values.fastP95) / absIncMs) * 100;
 const marginState = values.fastP95 > absIncMs
   ? 'fail'
@@ -284,7 +305,7 @@ let historyOk = true;
 if (historyEnabled && (ok || historyFailRecord)) {
   historyOk = appendHistory(values, marginPct, ok ? 'ok' : 'fail');
   if (!ok) {
-    console.error(`GATE HISTORY | fail row | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(3)} | margin ${marginPct.toFixed(2)}% | note 只留痕，不进基线`);
+    console.error(`GATE HISTORY | fail row | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(3)} | margin ${marginPct.toFixed(2)}% | reason ${failReason || 'relative'} | note 只留痕，不进基线`);
   }
 } else if (historyEnabled) {
   console.error(`GATE HISTORY | skipped fail | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(3)} | reason gate fail | kept off by PINYIN_IME_HISTORY_FAIL=0`);
@@ -292,11 +313,14 @@ if (historyEnabled && (ok || historyFailRecord)) {
 const historyLabel = !historyEnabled ? '-' : (ok ? (historyOk ? 'y' : 'n') : (historyFailRecord ? (historyOk ? 'fail' : 'n') : 'skip-fail'));
 
 console.log(out.trim());
-console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
+console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'} | reason ${failReason || '-'}`);
 console.log(`GATE HOST | cpu ${host.cpu || '-'} | cores ${host.cores} | host ${host.host || '-'}`);
 console.log(`DECODE GATE2 | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | thr ${absOk ? 'pass' : 'fail'} | dblslow ${dblSlowCaught ? 'caught' : 'miss'} | thr ${absIncMs.toFixed(3)}ms`);
 console.log(`DECODE FASTPATH | p50 ${values.fastP50.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | delta ${fastDelta.toFixed(1)}% | diff ${fastDiff} | gate ${ok ? 'ok' : 'fail'} | thr ${absIncMs.toFixed(3)}ms`);
-console.log(`GATE MARGIN | thr ${absIncMs.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyLabel}`);
+// batch 预算是隐形硬门槛（p50 3.0 / p95 5.0），比 thr 更早把慢机器判红；
+// 余量追加在行尾——`gate-stable.sh` 的正则要求 `state … | history y` 相邻，
+// 插在中间会让整批采样解析失败（本轮即踩到）。
+console.log(`GATE MARGIN | thr ${absIncMs.toFixed(3)} | p95 ${values.fastP95.toFixed(3)} | margin ${marginPct.toFixed(1)}% | state ${marginState} | history ${historyLabel} | batch-p50 ${values.batchP50.toFixed(3)}/${ABS_BATCH_P50_MS.toFixed(3)} (${budgetHeadroomPct(ABS_BATCH_P50_MS, values.batchP50).toFixed(1)}%) | batch-p95 ${values.batchP95.toFixed(3)}/${ABS_BATCH_P95_MS.toFixed(3)} (${budgetHeadroomPct(ABS_BATCH_P95_MS, values.batchP95).toFixed(1)}%)`);
 if (marginState === 'warn' || marginState === 'near') {
   console.log(`GATE MARGIN ${marginState.toUpperCase()}: 建议重测基线；RETEST: ${retestCommand()}`);
 }

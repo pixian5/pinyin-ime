@@ -9,19 +9,19 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 32
+EXPECTED_CHECKS = 35
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
 )
 
 
-def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None, ts: str = "2026-12-07T20:00:00+08:00") -> str:
+def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None, ts: str = "2026-12-07T20:00:00+08:00", p50: float = 2.5) -> str:
     fingerprint_key = fp_key if fp_key is not None else key
     margin = (4.0 - p95) / 4.0 * 100.0
     cols = [
         ts, "0.9.999", "decode-gate",
-        "2.500", f"{p95:.3f}", "0.000", "0.000", env, "4.000", f"{margin:.2f}",
+        f"{p50:.3f}", f"{p95:.3f}", "0.000", "0.000", env, "4.000", f"{margin:.2f}",
         key, "2", host_name, f"{fingerprint_key}|2|4129432 kB", "0.47",
     ]
     # gate=None 写出 15 列旧行（无 gate 列），否则追加第 16 列。
@@ -408,6 +408,33 @@ def main() -> int:
         )
         assert fields[1] == "ratio", fields
         assert fields[16] == "global", fields
+        checks += 1
+
+        # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）的余量必须能看见。
+        # 同宿主 2 条 p50 2.5 / p95 3.4 → 两条预算都宽松，state ok。
+        budget_rows = [history_row(3.40, "host-a", p50=2.500),
+                       history_row(3.40, "host-a", p50=2.500)]
+        fields = run_case(tmp, budget_rows, host="host-a", extra=["--budget"], mode="ratio")
+        assert fields[18] == "host", fields
+        assert fields[19] == "2", fields
+        assert fields[20:23] == ["3.000", "2.500", "+20.0"], fields
+        assert fields[23:26] == ["5.000", "3.400", "+47.1"], fields
+        assert fields[26] == "ok", fields
+        checks += 1
+
+        # 慢实例：p50 3.15 > 预算 3.0（本机真 red 的成因）→ 余量为负，state over（必红）。
+        slow_rows = [history_row(3.40, "host-slow", p50=3.150),
+                     history_row(3.40, "host-slow", p50=3.150)]
+        fields = run_case(tmp, slow_rows, host="host-slow", extra=["--budget"], mode="ratio")
+        assert fields[20:23] == ["3.000", "3.150", "-4.8"], fields
+        assert fields[26] == "over", fields
+        checks += 1
+
+        # 完全没有样本：不许编数字，src/n 明确 none/0，预算原样回显。
+        fields = run_case(tmp, [], host="host-none", extra=["--budget"], mode="ratio")
+        assert fields[18] == "none" and fields[19] == "0", fields
+        assert fields[20] == "3.000" and fields[23] == "5.000", fields
+        assert fields[26] == "none", fields
         checks += 1
 
     assert checks == EXPECTED_CHECKS, f"用例数 {checks} != EXPECTED_CHECKS {EXPECTED_CHECKS}"

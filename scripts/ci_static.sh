@@ -250,6 +250,16 @@ check "快照打印 group-min-samples" grep -q 'group-min-samples \$GROUP_MIN_SA
 check "回放支持 group-min" grep -q -- '--group-min' scripts/gate-backtest.py
 check "回放自测覆盖 group-min" grep -q 'group-min 3：先验不足按 abs 判' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
+# v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
+# 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。
+check "快速门禁按预算给失败原因" grep -q 'batch-p50' bench/perf/gate-decode.js
+check "快速门禁打印预算余量" grep -q 'batch-p50 \${values.batchP50' bench/perf/gate-decode.js
+check "阈值选择器支持 --budget" grep -q -- '--budget' scripts/gate-threshold.py
+check "预算余量按本机样本算" grep -q 'def budget_fields' scripts/gate-threshold.py
+check "快照传递 batch 预算" grep -q -- '--batch-p50 "\$BATCH_P50_MS"' scripts/gate-status.sh
+check "快照打印 BUDGET 行" grep -q 'GATE STATUS BUDGET | src' scripts/gate-status.sh
+check "预算 over 时不给 READY" grep -q 'GATE STATUS NOT-READY | batch 预算已超' scripts/gate-status.sh
+check "阈值自测覆盖预算余量" grep -q 'state over' scripts/test_gate_threshold.py
 check "稳定门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-stable.sh
 check "快速门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-decode.sh
 check "稳定门禁传递 ratio 系数" grep -q -- '--ratio-factor' scripts/gate-stable.sh

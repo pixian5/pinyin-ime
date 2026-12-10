@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.377（2026-12-11）
+
+- `gate-decode.js` 把 `absPass()` 拆成 `absFailReason()`，失败时在 `DECODE GATE` 行打印 `reason`（`relative` / `dblslow` / `batch-p50` / `batch-p95` / `fast-p95`），不再只给布尔。
+- `GATE MARGIN` 行**行尾**新增 batch 预算余量：`history - | batch-p50 3.156/3.000 (-5.2%) | batch-p95 …`（只能加在行尾：`gate-stable.sh` 用 `state … | history y` 相邻匹配，插中间会让整批解析失败）。
+- `gate-threshold.py` 新增 `--budget`（+9 字段）与 `--batch-p50/--batch-p95`：按本机 usable 样本中位算余量，本机无样本时退同 CPU/核数分组中位（`src=host|group|none`）；分级 `ok`(≥10%) / `warn`(≥3%) / `near`(≥0) / `over`(<0)。
+- `gate-status.sh` 新增 `GATE STATUS BUDGET` 行；预算 `state over` 时输出 `GATE STATUS NOT-READY`，不再说「可直接采样」。
+- 起因：history 出现 `p95 3.961 < thr 4.000` 却 `gate=fail` 的行——真因是 batch p50 3.156 > `batch_p50_ms` 3.0。这两条预算与 baseline 无关、不进 ratio，此前完全不可见。
+- 自测：`GATE_THRESHOLD_TEST 35/35`、`GATE_STATUS_TEST 33/33`、`ci_static` +8 断言。
+
 ## v0.9.376（2026-12-11）
 
 - 新增 `group_min_samples`（cpu-group 层最小样本数，默认 1=旧行为）：`gate-threshold.py` 在分组样本不足门槛时不再拿分组中位当基线，落到本 env 的 abs，并在快照里标 `level group-skip`（`GATE STATUS BASE`）。对应待拍板「A 方案」的完整形态。

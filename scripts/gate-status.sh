@@ -150,11 +150,12 @@ if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
         --ratio-factor "$RATIO_FACTOR" --window "$WINDOW" --min-samples "$MIN_SAMPLES" \
         --host-min-samples "$HOST_MIN_SAMPLES" --group-min-samples "$GROUP_MIN_SAMPLES" \
         --mode "$(gate_effective_mode "$ENV_LABEL")" \
-        --risk "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
+        --batch-p50 "$BATCH_P50_MS" --batch-p95 "$BATCH_P95_MS" \
+        --risk --budget "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
     echo "GATE STATUS FAIL: baseline 判定失败 | $THRESH_LINE" >&2
     exit 2
 fi
-IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX SP_SINCE SP_UNTIL SP_AGE RK_OVER RK_PCT RK_WORST RK_STATE <<< "$THRESH_LINE"
+IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX SP_SINCE SP_UNTIL SP_AGE RK_OVER RK_PCT RK_WORST RK_STATE BD_SRC BD_N BD_B50 BD_P50 BD_HR50 BD_B95 BD_P95 BD_HR95 BD_STATE <<< "$THRESH_LINE"
 echo "GATE STATUS BASE | env $ENV_LABEL | mode $MODE | level $LEVEL | match $MATCH | baseline $BASELINE | baseline-n $BASELINE_N | local-n $L_N | ci-n $C_N | thr $THR | local-p50 $L_P50 | ci-p50 $C_P50 | host-key $KEY_OK"
 
 # 分散度：这批 baseline 样本本身横跨多宽。ratio 容差是 15%，范围若接近或超过它，
@@ -170,8 +171,16 @@ echo "GATE STATUS SPREAD | level $LEVEL | n ${SP_N:-0} | min ${SP_MIN:-0.000} | 
 # worst-margin = thr/max-1，负数表示历史最慢那条本就会被判 fail（尾部误判）。
 echo "GATE STATUS RISK | level $LEVEL | n ${SP_N:-0} | thr $THR | over-thr ${RK_OVER:-0}/${SP_N:-0} ${RK_PCT:-0.0}% | max ${SP_MAX:-0.000} | worst-margin ${RK_WORST:-+0.0}% | state ${RK_STATE:-none}"
 
+# batch 预算（v0.9.377）：gate-decode 除本 env abs 外还隐含卡 batch p50<=3.0、p95<=5.0，
+# 这两条与 baseline 无关、不进 ratio，慢机器上会比 thr 更早判红（本机曾有
+# p95 3.961<thr 4.000 却 gate=fail，真因 batch p50 3.156>3.0）。余量按本机 usable
+# 样本中位算，本机没样本时退同 CPU/核数分组中位（src=group），首跑前也能预判。
+echo "GATE STATUS BUDGET | src ${BD_SRC:-none} | n ${BD_N:-0} | p50 ${BD_P50:-0.000}/${BD_B50:-0.000} (${BD_HR50:-+0.0}%) | p95 ${BD_P95:-0.000}/${BD_B95:-0.000} (${BD_HR95:-+0.0}%) | state ${BD_STATE:-none}"
+
 # 结论行：一眼看出这轮能不能直接开跑。
-if [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
+if [ "${BD_STATE:-ok}" = "over" ]; then
+    echo "GATE STATUS NOT-READY | batch 预算已超（state over）| 先查 p50/p95 是否被慢实例或配置顶住 | CLI $CLI_VER | baseline $LEVEL"
+elif [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
     echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样"
 else
     echo "GATE STATUS NOT-READY | cli $CLI_STATE | model $MODEL_STATE | 先跑 bash scripts/rebuild_gate_cli.sh"
