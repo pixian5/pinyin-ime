@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.369（2026-12-10）
+
+- `gate-backtest.py` 新增 `--first-run`：只预演「宿主先验样本 < `host_min_samples`、必须借分组基线」的行，逐条列出 `prior / p95 / thr-med / thr-p75` 与两种口径的判定，末尾给 `SUMMARY | cold N | fail-med K | fail-p75 M | saved`。可与 `--all-groups`（逐组一行）和 `--host-min` 组合。
+- 实测现状（host-min 1）：`EPYC 9Y24|2` 冷启动 10 条，med / p75 **都是 0 fail**；`Xeon 8457C|2` 4 条、`6975P-C|4` 5 条同样 0。即待拍板的口径三选在本 history 上**收益为 0**。
+- 由此修正 0.9.367 的一处口径说法：`over/n` 是**静态上界**而非首跑误判概率——`huf53m4u 3.618` 越界发生在该宿主已有样本之后，host-first 用其宿主中位（3.518×1.15→cap 4.0）已放行；`risk_fields` docstring 已补此限定。
+- 顺带量化第二个待拍板项：`--host-min 3` 把 EPYC 冷启动窗口从 10 条扩到 32 条，并在 med 口径下多 1 条误判（p75 可盖住）。改 `host_min_samples` 不是「几乎无意义」，代价就在这 32 条里。
+- 自测：`GATE_BACKTEST_TEST 26→31`（`--first-run` 退出码/SUMMARY/`saved 1`、尊重 `--host-min`、`--all-groups` 组合）。
+
 ## v0.9.368（2026-12-10）
 
 - `gate-backtest.py --all-groups` 表尾新增 `ov-med` / `ov-p75` 两列（`k/n`）：把该分组全量可用样本套回本组 med / p75 口径的稳态 `thr`，数「有几条自己过不了」。越界定义复用 `gate-threshold.py` 的 `risk_fields`，不另写一份。

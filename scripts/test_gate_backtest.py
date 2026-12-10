@@ -143,6 +143,30 @@ def main() -> int:
     check("ov-med 数到慢尾 1/5", tail_parts[-2:] == ["1/5", "0/5"], tail_line or text_tail)
     check("自伤率两列给出分母说明", "越界条数" in text_tail, text_tail)
 
+    # v0.9.369：--first-run 首跑预演（宿主样本不足 host-min 时借分组基线的那些行）。
+    # 先验 3.0/3.0/3.0/3.6：med 口径 thr 3.45、p75（inclusive 3.15）口径 thr 3.62；
+    # host-b 首跑 3.5 → med 判 fail、p75 通过，即 hybrid 的首跑分支能救回 1 条。
+    fr_rows = [
+        history_row("2026-12-10T09:30:00+08:00", 3.000, "host-a"),
+        history_row("2026-12-10T09:31:00+08:00", 3.000, "host-a"),
+        history_row("2026-12-10T09:32:00+08:00", 3.000, "host-a"),
+        history_row("2026-12-10T09:33:00+08:00", 3.600, "host-a"),
+        history_row("2026-12-10T09:34:00+08:00", 3.500, "host-b"),
+    ]
+    code_fr, text_fr = run_history(fr_rows, ["--first-run"])
+    check("--first-run 退出码 0", code_fr == 0, text_fr.strip()[:80])
+    check("--first-run 输出 SUMMARY", "SUMMARY" in text_fr and "saved 1" in text_fr, text_fr)
+    check("--first-run 标出 med fail / p75 ok", "fail" in text_fr and "ok" in text_fr, text_fr)
+
+    # host-min 3 会把「冷启动窗口」从 1 条扩到 3 条：host-a 的 prior1/prior2
+    # 加上 host-b 的 prior0（基线取全组先验，非空即计入）= 3 条。
+    _, text_h3 = run_history(fr_rows, ["--first-run", "--host-min", "3"])
+    cold_line = next((line for line in text_h3.splitlines() if line.startswith("GATE BACKTEST FIRST RUN")), "")
+    check("--first-run 尊重 --host-min", "cold 3" in cold_line, cold_line or text_h3)
+
+    _, text_frg = run_history(fr_rows, ["--all-groups", "--first-run"])
+    check("--all-groups --first-run 输出分组冷启动表", "FIRST RUN GROUPS" in text_frg and "saved" in text_frg, text_frg)
+
     # 两个模式互斥，避免参数歧义。
     code_bad, text_bad = run_history(base_rows, ["--all-groups", "--cpu", "Test CPU"])
     check("--all-groups 与 --cpu 互斥", code_bad == 2 and "不能同时使用" in text_bad,

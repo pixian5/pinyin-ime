@@ -187,6 +187,83 @@ def summarize_groups(rows, gt, factor, cap, host_min, min_samples):
     return 0
 
 
+def first_run_rows(rows, factor, cap, host_min=1):
+    """「借分组基线」的那几条：宿主先验样本不足 host_min_samples 时逐条预演。
+
+    为什么单列这段：宿主一旦攒够样本，host-first 就切到宿主中位，实例偏移不再
+    影响判定；med 与 p75 的差别全部落在这几条上。`host_min=1` 即现状（只有真首跑），
+    传 3 就是「若把 host_min_samples 改成 3」的代价面。
+    history 只落过关行，所以这里量的仍然是「误判」方向。
+    返回 [(host, n_prior, p95, thr_med, thr_p75, fail_med, fail_p75), ...]。
+    """
+    ordered = sorted(rows, key=lambda row: row[0])
+    seen = Counter()
+    prior = []
+    out = []
+    for row in ordered:
+        p95 = float(row[4])
+        if seen[row[12]] < host_min:
+            base_values = [float(item[4]) for item in prior]
+            # 本组第一条没有先验，任何口径都给不出 baseline，跳过而不是记 0。
+            if base_values:
+                thr_med = min(cap, statistics.median(base_values) * factor)
+                thr_p75 = min(cap, stat_of(base_values, "p75") * factor)
+                out.append((row[12], seen[row[12]], p95, thr_med, thr_p75,
+                            p95 > thr_med + 1e-9, p95 > thr_p75 + 1e-9))
+        seen[row[12]] += 1
+        prior.append(row)
+    return out
+
+
+def report_first_runs(group, factor, cap, host_min=1):
+    """单组首跑明细：每条首跑一行，末尾给 med / p75 的误判条数对比。"""
+    items = first_run_rows(group, factor, cap, host_min)
+    print(f"GATE BACKTEST FIRST RUN | usable {len(group)} | cold {len(items)} "
+          f"| host-min {host_min} | factor {factor:.2f} | cap {cap:.3f}")
+    if not items:
+        print("FIRST RUN none | 本组没有「宿主样本不足 host-min 的先验行」")
+        return 0
+    print("NOTE          history 只含过关行，故本表量的是首跑误判，量不了漏判")
+    print(f"{'INSTANCE':<12}{'prior':>6}{'p95':>7}{'thr-med':>9}{'thr-p75':>9}{'med':>6}{'p75':>6}")
+    for host, n_prior, p95, thr_med, thr_p75, f_med, f_p75 in items:
+        short = host.split("-")[1] if host.startswith("vefaas-") else host
+        print(f"{short:<12}{n_prior:>6}{p95:>7.3f}{thr_med:>9.3f}{thr_p75:>9.3f}"
+              f"{'fail' if f_med else 'ok':>6}{'fail' if f_p75 else 'ok':>6}")
+    bad_med = sum(1 for item in items if item[5])
+    bad_p75 = sum(1 for item in items if item[6])
+    print(f"SUMMARY | cold {len(items)} | fail-med {bad_med} | fail-p75 {bad_p75} "
+          f"| saved {bad_med - bad_p75}")
+    print("saved    p75 口径（hybrid 的首跑分支）比现状 med 少误判的条数")
+    return 0
+
+
+def summarize_first_runs(rows, gt, factor, cap, min_samples, host_min=1):
+    """--all-groups --first-run：分组各一行，看哪一组还有首跑误判。"""
+    buckets = group_buckets(rows, gt)
+    picked = [(key, items) for key, items in buckets.items() if len(items) >= min_samples]
+    picked.sort(key=lambda item: (-len(item[1]), item[0]))
+    if not picked:
+        print(f"GATE BACKTEST FIRST RUN GROUPS: 没有可用样本 >= {min_samples} 的分组")
+        return 1
+    print(f"GATE BACKTEST FIRST RUN GROUPS | groups {len(picked)} | host-min {host_min} "
+          f"| factor {factor:.2f} | cap {cap:.3f} | min-samples {min_samples}")
+    print("NOTE          history 只含过关行，本表量的是首跑误判，量不了漏判")
+    rows_out = []
+    for (cpu, cores), group in picked:
+        display = next((row[10].strip() for row in group if row[10].strip()), cpu)
+        items = first_run_rows(group, factor, cap, host_min)
+        bad_med = sum(1 for item in items if item[5])
+        bad_p75 = sum(1 for item in items if item[6])
+        rows_out.append((f"{display}|{cores}", len(items), bad_med, bad_p75,
+                         bad_med - bad_p75))
+    width = min(44, max(len(item[0]) for item in rows_out) + 1)
+    print(f"{'GROUP':<{width}}{'cold':>6}{'fail-med':>9}{'fail-p75':>9}{'saved':>7}")
+    for label, first, bad_med, bad_p75, saved in rows_out:
+        print(f"{label:<{width}}{first:>6}{bad_med:>9}{bad_p75:>9}{saved:>7}")
+    print("saved   p75 口径（hybrid 的首跑分支）比现状 med 少误判的条数")
+    return 0
+
+
 def instance_medians(rows):
     """每个 host_name 的 p95 中位：作为「这台机器的常态」基准。"""
     values = {}
@@ -214,6 +291,10 @@ def main(argv=None):
         "--min-group-samples", type=int, default=2,
         help="--all-groups 时最少可用样本数（默认 2）",
     )
+    parser.add_argument(
+        "--first-run", action="store_true",
+        help="只看新实例首跑：med / p75 口径各会误判几条（只读，可与 --all-groups 组合）",
+    )
     args = parser.parse_args(argv)
     if args.all_groups and (args.cpu or args.cores):
         parser.error("--all-groups 与 --cpu/--cores 不能同时使用")
@@ -231,6 +312,10 @@ def main(argv=None):
         if gt.host_key_matches(row) and gt.sample_usable(row)
     ]
     if args.all_groups:
+        if args.first_run:
+            return summarize_first_runs(
+                rows, gt, factor, cap, max(1, args.min_group_samples), host_min
+            )
         return summarize_groups(
             rows, gt, factor, cap, host_min, max(1, args.min_group_samples)
         )
@@ -245,6 +330,9 @@ def main(argv=None):
     if not group:
         print(f"GATE BACKTEST: group {cpu}|{cores} has no usable samples")
         return 1
+
+    if args.first_run:
+        return report_first_runs(group, factor, cap, host_min)
 
     medians = instance_medians(group)
     display_cpu = next((row[10].strip() for row in group if row[10].strip()), cpu)
