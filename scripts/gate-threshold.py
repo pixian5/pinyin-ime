@@ -9,6 +9,7 @@ import platform
 import socket
 import statistics
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import perf_thresholds
@@ -173,6 +174,51 @@ def ratio_baseline(rows, key, cpu, cores, host_min_samples=1):
     return 0.0, "none", 0
 
 
+def _parse_ts(text: str):
+    """history 第一列是 ISO8601（如 `2026-12-07T20:00:00+08:00`）；解析不了返回 None。
+
+    老行/空列不该让整个门禁崩掉，所以这里是「尽力而为」：拿不到时间就当没有，
+    新鲜度字段退化成 `-`，判定完全不受影响。
+    """
+    s = (text or "").strip()
+    if not s:
+        return None
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def baseline_pairs(rows, level, key, cpu, cores):
+    """返回该 level 实际参与取中位的 (时间戳, p95) 对。
+
+    这是 `baseline_spread_values` / `provenance_fields` 的唯一选样口径：分散度
+    和新鲜度必须来自同一批样本，否则「n 与 SPREAD 的 n 对不上」这类不一致会
+    再次出现（0.9.371 刚为 HISTORY 行修过一次同类问题）。
+    时间戳解析失败时给 None，由 provenance_fields 跳过。
+    """
+    usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
+    if level == "host":
+        picked = [row for row in usable if row_key(row) == key]
+    elif level == "cpu-group":
+        normalized_cpu = normalize_cpu(cpu)
+        picked = [
+            row for row in usable
+            if normalize_cpu(row[10].strip()) == normalized_cpu
+            and row[11].strip() == str(cores)
+        ]
+    elif level in ("global", "global-skip"):
+        picked = list(usable)
+    else:
+        picked = []
+    return [(_parse_ts(row[0]), float(row[4])) for row in picked]
+
+
 def baseline_spread_values(rows, level, key, cpu, cores):
     """返回该 level 实际参与取中位的样本 p95 列表（--spread 诊断用）。
 
@@ -180,19 +226,34 @@ def baseline_spread_values(rows, level, key, cpu, cores):
     CPU|核数 分组里不同实例的系统性偏移可达 ±20%，与 15% 的 ratio 容差同量级，
     看不到分散度就无法判断一次 fail 是回归还是换了台慢机器。
     """
-    usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
-    if level == "host":
-        return [float(row[4]) for row in usable if row_key(row) == key]
-    if level == "cpu-group":
-        normalized_cpu = normalize_cpu(cpu)
-        return [
-            float(row[4]) for row in usable
-            if normalize_cpu(row[10].strip()) == normalized_cpu
-            and row[11].strip() == str(cores)
-        ]
-    if level in ("global", "global-skip"):
-        return [float(row[4]) for row in usable]
-    return []
+    return [p95 for _, p95 in baseline_pairs(rows, level, key, cpu, cores)]
+
+
+def provenance_fields(pairs, now=None):
+    """把 (时间戳, p95) 对压成 3 个 tab 字段：since / until / age。
+
+    为什么快照里要报新鲜度：0.9.372 之前排一次 CI 全红，真实原因只有翻 history
+    才看得见——该宿主全部可用基线只有 12-07 一条样本（n=1、约三天前、还是全表
+    最快的一条），当天同机 p50 已从 1.43 涨到 1.75，于是 ratio 恒在 1.35 以上。
+    基线不设过期，样本越老越可能代表另一台机器或另一个负载档位；把「这批样本
+    最老/最新一条是什么时候」「距现在多久」直接摆到开工快照上，就不用再靠人肉
+    grep 才发现「我在拿三天前的单条样本判今天这台机器」。
+    只读诊断，不改变判定。
+    """
+    stamps = sorted(ts for ts, _ in pairs if ts is not None)
+    if not stamps:
+        return ["-", "-", "-"]
+    if now is None:
+        now = datetime.now(timezone.utc)
+    oldest, newest = stamps[0], stamps[-1]
+    age_days = (now - newest).total_seconds() / 86400.0
+    if age_days < 0:  # 时钟漂移/未来样本：不显示负数，按刚采过处理
+        age_days = 0.0
+    return [
+        oldest.strftime("%Y-%m-%dT%H:%M"),
+        newest.strftime("%Y-%m-%dT%H:%M"),
+        f"{age_days:.1f}d",
+    ]
 
 
 def spread_fields(values):
@@ -341,7 +402,7 @@ def main():
                     help="ratio 无同宿主/同 CPU 分组样本时是否回退全局中位（默认读配置，false）")
     ap.add_argument("--mode", choices=("ratio", "relative", "abs"), default="ratio")
     ap.add_argument("--spread", action="store_true",
-                    help="追加 baseline 样本分散度 6 字段（n/min/p25/med/p75/max），不改变判定")
+                    help="追加 baseline 样本分散度 6 字段（n/min/p25/med/p75/max）与新鲜度 3 字段（since/until/age），不改变判定")
     ap.add_argument("--risk", action="store_true",
                     help="追加阈值自伤 4 字段（over/over_pct/worst_margin/state），隐含 --spread，不改变判定")
     args = ap.parse_args()
@@ -421,8 +482,11 @@ def main():
     ]
     if args.spread or args.risk:
         spread_key = local_key if args.env == "local" else ci_key
-        spread_values = baseline_spread_values(rows, current_level, spread_key, cpu, cores)
+        spread_pairs = baseline_pairs(rows, current_level, spread_key, cpu, cores)
+        spread_values = [p95 for _, p95 in spread_pairs]
         fields += spread_fields(spread_values)
+        # 新鲜度（0.9.373）：since/until/age，跟分散度同一批样本，只读不改判定。
+        fields += provenance_fields(spread_pairs)
         if args.risk:
             # 自伤率：同一批 baseline 样本套回本 env 的 thr，看有多少条自己就过不了。
             fields += risk_fields(spread_values, thr)

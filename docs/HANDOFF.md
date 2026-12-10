@@ -1,11 +1,13 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 16:27（重复门禁回滚保留失败行 + awk 分列纠偏，0.9.372）
+- 交接时间：2026-12-10 18:29（基线新鲜度 since/until/age，0.9.373）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.372`
+- 当前版本：`0.9.373`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success；**0.9.370 之后的纯文档提交 `2f5c9d8` 的 [run 48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559) `build-eval` failure**（Decode gate，`runnervmdxvd2`/EPYC 9V45 唯一一条 12-07 样本形成 n=1 基线；0.9.371 的 [run 48489028243](https://github.com/pixian5/pinyin-ime/actions/runs/48489028243) 分到 `ip-10-0-131-124`/6975P-C 则 `build-eval` success——该红是**绑定 runner 的偶发**，见待办 P0；随后文档提交 `3f563f3` 的 [run 48489920401](https://github.com/pixian5/pinyin-ime/actions/runs/48489920401) 又被分回该宿主，三次 `ratio 1.348/1.365/1.394` 全挂，其余 7 job 全 success）；0.9.372 的 [run 48505479546](https://github.com/pixian5/pinyin-ime/actions/runs/48505479546) 为 **success**（6 success / 2 skipped，`build-eval` 通过，未命中坏宿主）
+
+0.9.373 给 baseline 加了「新鲜度」这一维：`gate-threshold.py --spread` 现在多输出 `since/until/age`（这批样本最老/最新一条的采样时间、最新一条距今多少天），`GATE STATUS SPREAD` 与 `GATE STABLE HOST` 两行都会带上；选样口径收成 `baseline_pairs()` 一份，分散度与新鲜度同源，不传 `--spread` 时仍 18 字段、判定零变化。动因是 0.9.372 之前那次 CI 全红：坏宿主在表里只有 12-07 一条样本（n=1、三天前、还是全表最快的一条），快照和日志里只写 `baseline-n 1`，看不出它有多旧。
 
 0.9.372 修掉一条「留痕从未生效」的链路：`gate-repeat.sh` 的失败回滚是 0.9.351 时代的整文件快照还原，0.9.370 让失败行也落盘后，这条规则开始把 `gate=fail` 一起删掉——只有在失败的 run 里才需要留痕，而恰好这些 run 的留痕被抹了，所以仓库 history 的 `fail` 计数一直恒为 0。现改为按行取舍：原始行全留、本 run 新增行只留 `gate=fail`（选样侧 `sample_usable` 本就剔除它，阈值零变化）。同处 awk 还漏了 `-F'\t'`，机型带空格会把一行折成 25 段、`$16` 取到核数，fail 行全漏判。`GATE_REPEAT_TEST 4/4`。
 
@@ -15,7 +17,7 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.372` |
+| 源码版本 | `0.9.373` |
 | 当前 history | **123** 行数据（文件 124 行含表头，16 列；第 16 列 `gate` 现可能为 `ok` / `fail` / `unknown`） |
 | 严格过滤后 | **80** 条 |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
@@ -45,7 +47,7 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 
 `thr = min(4.0, baseline × factor)` 只用于打印和 history 审计；判定按未四舍五入的 ratio 比较。
 
-`bash scripts/gate-status.sh` 的 `GATE STATUS SPREAD` 行给出这批 baseline 的 `n/min/p25/med/p75/max` 与 `range=(max-min)/med`。当前 `cpu-group`（EPYC 9Y24 / 2c）48 条：`2.983–3.618`、med `3.098`、range **20.5%**，已超过 15% 的 ratio 容差——慢实例可能被误判 fail，读到 fail 先看 SPREAD。
+`bash scripts/gate-status.sh` 的 `GATE STATUS SPREAD` 行给出这批 baseline 的 `n/min/p25/med/p75/max`、`range=(max-min)/med`，以及新鲜度 `since/until/age`（0.9.373）。**先看 `n` 和 `age` 再看结论**：`n` 小说明基线是借来的，`age` 大说明它可能代表另一台机器/另一个负载档位——`baseline-n 1 / age 3.2d` 这种组合基本可以直接判定「阈值不可信」，而不是回归。当前 `cpu-group`（EPYC 9Y24 / 2c）48 条：`2.983–3.618`、med `3.098`、range **20.5%**，已超过 15% 的 ratio 容差——慢实例可能被误判 fail，读到 fail 先看 SPREAD。
 
 `python3 scripts/gate-backtest.py` 是配套回放（0.9.365，只读）：按时间顺序重放同分组样本，第 i 条只用之前的样本算 baseline，比较 `host-first`（现状）/ `hybrid`（首跑放宽到分组 p75）/ `group-med` / `group-p75` / `group-max`。实跑 48 条 / 11 实例：`host-first`、`hybrid`、`p75`、`max` 都是 **0 fail**，只有 `group-med` 误判 1 条（`huf53m4u` 3.618）；结论是实例偏移只影响**新实例首跑**（47 条里 11 条），且 med 给最慢实例只留 1.3% 余量（自身噪声 2.8%）属结构性必挂。要改口径先跑它，别用 fail 条数当依据。
 `python3 scripts/gate-backtest.py --all-groups`（0.9.366）逐分组一行汇总 `n/inst/first/f-host/f-med/f-p75/cap/det-med/ov-med/ov-p75`：5 组实跑只有 `EPYC 9Y24|2` 既未顶 cap 又余量不足（1.3% < 噪声 2.8%），`Xeon 8457C|2` 的 `med×1.15=4.14` 顶 cap（三口径等价）、`Xeon 6975P-C|4` 余量 12.8%，即**口径三选只影响 EPYC 9Y24 机型**；`--cpu` 入参已归一化，可直接粘贴机型全名。0.9.368 起表尾追加 `ov-med`/`ov-p75`（`k/n`，复用 `risk_fields`）：该组只有 `1/48` vs `0/48`，其余全 `0/n`，即 p75 方案的全部收益是消掉这 1 条。
@@ -101,15 +103,15 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 
 | 路径 | 作用 |
 |---|---|
-| `scripts/gate-threshold.py` | ratio baseline 选择、thr 计算、`sample_usable()`；输出 18 列 |
-| `scripts/gate-stable.sh` | 稳定门禁；CLI 版本/机型校验、ratio 判定、4.0 cap、batch 门限、只在 gate ok 写 history |
+| `scripts/gate-threshold.py` | ratio baseline 选择、thr 计算、`sample_usable()`；输出 18 列（`--spread` 再 +6 分散度 +3 新鲜度，`--risk` 再 +4 自伤率） |
+| `scripts/gate-stable.sh` | 稳定门禁；CLI 版本/机型校验、ratio 判定、4.0 cap、batch 门限、只在 gate ok 写 history；带 `--spread`，`GATE STABLE HOST` 打 `since/until/age` |
 | `scripts/gate-repeat.sh` | 同宿重复门禁；失败只回滚本 run 的**非 fail** 行（`gate=fail` 留痕保留，0.9.372 起） |
 | `scripts/gate-decode.sh` | 门禁入口；`--fast` 单次自查，默认 ratio |
 | `bench/perf/gate-decode.js` | 单次采样；thr 打印 3 位小数；v0.9.370 起表头/行都带第 16 列 `gate`，失败写 `fail`（`PINYIN_IME_HISTORY_FAIL=0` 关闭），诊断假样本一律不写 |
 | `scripts/perf_thresholds.py` | 统一阈值配置读取/校验；导出 shell 变量 |
 | `bench/perf/thresholds.json` | `local_abs 3.3 / ci_abs 4.0 / cap 4.0 / guard 3.9 / factor 1.25 / ratio_factor 1.15 / ratio_global_fallback false / host_min_samples 1` |
 | `scripts/rebuild_gate_cli.sh` | chroot 同步 + 增量编译 + ld-linux 包装 + 版本校验（幂等） |
-| `scripts/gate-status.sh` | 开工快照：宿主/机型/CLI 版本/history 计数/趋势/阈值/baseline 级别/分散度/自伤率（只读） |
+| `scripts/gate-status.sh` | 开工快照：宿主/机型/CLI 版本/history 计数/趋势/阈值/baseline 级别/分散度/新鲜度/自伤率（只读） |
 | `scripts/check_cli_version.sh` | 采样前比对 CLI `--version` 与 `VERSION`，不一致 exit 3 |
 | `bench/perf-history.tsv` | 16 列门禁历史；123 行数据 |
 | `bench/perf-trend.tsv` | 本机趋势（17 列，末列 `over_thr`）；8 行 |

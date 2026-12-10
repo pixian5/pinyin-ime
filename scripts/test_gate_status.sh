@@ -42,10 +42,19 @@ else
     bad "含结论行"
 fi
 # 分散度行：字段齐全且 n 与 BASE 的 baseline-n 一致（两行同源，不许各算一套）。
-if grep -qE "^GATE STATUS SPREAD \| level (host|cpu-group|global-skip|none) \| n [0-9]+ \| min [0-9.]+ \| p25 [0-9.]+ \| med [0-9.]+ \| p75 [0-9.]+ \| max [0-9.]+ \| range [0-9.]+%$" <<< "$OUT"; then
-    ok "SPREAD 行格式"
+# v0.9.373 起行尾追加新鲜度 since/until/age，age 用 N.Nd 表示，缺样本时三段都是 `-`。
+if grep -qE "^GATE STATUS SPREAD \| level (host|cpu-group|global-skip|none) \| n [0-9]+ \| min [0-9.]+ \| p25 [0-9.]+ \| med [0-9.]+ \| p75 [0-9.]+ \| max [0-9.]+ \| range [0-9.]+% \| since ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}|-) \| until ([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}|-) \| age ([0-9]+\.[0-9]+d|-)$" <<< "$OUT"; then
+    ok "SPREAD 行格式（含新鲜度）"
 else
-    bad "SPREAD 行格式"
+    bad "SPREAD 行格式（含新鲜度）"
+fi
+# since/until 必须同源且有序：since <= until（ISO8601 可直接按字符串比）。
+SP_SINCE="$(sed -n 's/^GATE STATUS SPREAD .*| since \([^ ]*\) | until.*/\1/p' <<< "$OUT")"
+SP_UNTIL="$(sed -n 's/^GATE STATUS SPREAD .*| until \([^ ]*\) | age.*/\1/p' <<< "$OUT")"
+if [ -n "$SP_SINCE" ] && [ "$SP_SINCE" != "-" ] && [ ! "$SP_SINCE" \> "$SP_UNTIL" ]; then
+    ok "SPREAD since <= until ($SP_SINCE..$SP_UNTIL)"
+else
+    bad "SPREAD since <= until" "since=$SP_SINCE until=$SP_UNTIL"
 fi
 BASE_N="$(awk -F'baseline-n ' '/^GATE STATUS BASE \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
 SP_N="$(awk -F'n ' '/^GATE STATUS SPREAD \|/{split($2,a," "); print a[1]}' <<< "$OUT")"

@@ -8,17 +8,19 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
+# 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
+EXPECTED_CHECKS = 29
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
 )
 
 
-def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None) -> str:
+def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None, ts: str = "2026-12-07T20:00:00+08:00") -> str:
     fingerprint_key = fp_key if fp_key is not None else key
     margin = (4.0 - p95) / 4.0 * 100.0
     cols = [
-        "2026-12-07T20:00:00+08:00", "0.9.999", "decode-gate",
+        ts, "0.9.999", "decode-gate",
         "2.500", f"{p95:.3f}", "0.000", "0.000", env, "4.000", f"{margin:.2f}",
         key, "2", host_name, f"{fingerprint_key}|2|4129432 kB", "0.47",
     ]
@@ -282,13 +284,37 @@ def main() -> int:
         assert len(fields) == 18, fields
         checks += 1
 
-        # --spread 打开：追加 n/min/p25/med/p75/max 六字段，且不改判定。
+        # --spread 打开：追加 n/min/p25/med/p75/max 六字段 + 新鲜度 since/until/age 三字段，且不改判定。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)],
                           extra=["--spread"], mode="ratio")
-        assert len(fields) == 24, fields
+        assert len(fields) == 27, fields
         assert float(fields[0]) == 3.565, fields
         assert fields[12] == "same" and fields[16] == "host", fields
-        assert fields[18:] == ["3", "3.000", "3.050", "3.100", "3.150", "3.200"], fields
+        assert fields[18:24] == ["3", "3.000", "3.050", "3.100", "3.150", "3.200"], fields
+        # 新鲜度：三条同一时间戳 → since == until，age 只能是 `N.Nd` 形态（随当前时间漂移，不写死）。
+        assert fields[24] == fields[25] == "2026-12-07T20:00", fields
+        assert fields[26].endswith("d") and float(fields[26][:-1]) > 0, fields
+        checks += 1
+
+        # 样本新旧混排：since 取最老、until 取最新，age 按最新一条算，不能被最老那条带跑。
+        fields = run_case(
+            tmp,
+            [history_row(3.0, "host-a", ts="2026-11-01T08:00:00+08:00"),
+             history_row(3.1, "host-a", ts="2026-12-07T20:00:00+08:00"),
+             history_row(3.2, "host-a", ts="2026-12-09T20:00:00+08:00")],
+            extra=["--spread"], mode="ratio",
+        )
+        assert fields[24] == "2026-11-01T08:00" and fields[25] == "2026-12-09T20:00", fields
+        assert float(fields[26][:-1]) < 5, fields
+        checks += 1
+
+        # 单条陈旧样本（CI 坏宿主的真实形态）：n=1、since == until、age 很大——这就是
+        # 「拿三天前/一个月前的单条样本判今天的机器」在快照上的样子。
+        fields = run_case(tmp, [history_row(3.1, "host-a", ts="2026-01-02T09:00:00+08:00")],
+                          extra=["--spread"], mode="ratio")
+        assert fields[16] == "host" and fields[18] == "1", fields
+        assert fields[24] == fields[25] == "2026-01-02T09:00", fields
+        assert float(fields[26][:-1]) > 30, fields
         checks += 1
 
         # 回退到 cpu-group 时，分散度统计的也是该分组样本，不是全部历史。
@@ -299,33 +325,36 @@ def main() -> int:
         assert fields[16] == "cpu-group", fields
         assert fields[18] == "3", fields
         assert fields[19] == "3.000" and fields[23] == "3.200", fields
+        assert fields[24] == fields[25] == "2026-12-07T20:00", fields
         checks += 1
 
-        # --risk 隐含 --spread：24 字段后再追加 over/over_pct/worst_margin/state。
+        # --risk 隐含 --spread：27 字段（含新鲜度）后再追加 over/over_pct/worst_margin/state。
         # 样本 3.0/3.1/3.2，宿主中位 3.1 × 1.15 = 3.565，三条全在阈值内 → ok。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)],
                           extra=["--risk"], mode="ratio")
-        assert len(fields) == 28, fields
+        assert len(fields) == 31, fields
         assert float(fields[0]) == 3.565, fields
-        assert fields[24:] == ["0", "0.0", "+11.4", "ok"], fields
+        assert fields[27:] == ["0", "0.0", "+11.4", "ok"], fields
         checks += 1
 
         # 尾部越过阈值：3.9 > 3.565，1/3 条自己就过不了，worst-margin 转负 → high。
         fields = run_case(tmp, [history_row(v, "host-a") for v in (3.0, 3.1, 3.9)],
                           extra=["--risk"], mode="ratio")
-        assert fields[24:] == ["1", "33.3", "-8.6", "high"], fields
+        assert fields[27:] == ["1", "33.3", "-8.6", "high"], fields
         checks += 1
 
         # 只有偶发一条越界时给 warn（<=5%）：40 条里 1 条，thr = 3.0×1.15 = 3.450。
         fields = run_case(tmp, [history_row(3.0, "host-a")] * 39 + [history_row(3.9, "host-a")],
                           extra=["--risk"], mode="ratio")
-        assert fields[24:] == ["1", "2.5", "-11.5", "warn"], fields
+        assert fields[27:] == ["1", "2.5", "-11.5", "warn"], fields
         checks += 1
 
         # 没有任何可用样本时不允许伪造数字：4 个字段全是中性值。
         fields = run_case(tmp, [], host="host-a", extra=["--risk"], mode="ratio")
         assert fields[16] == "none", fields
-        assert fields[24:] == ["0", "0.0", "+0.0", "none"], fields
+        # 没有样本时不许编造时间：新鲜度三段全是 `-`，age 不能是 0.0d（那会被读成「刚采过」）。
+        assert fields[24:27] == ["-", "-", "-"], fields
+        assert fields[27:] == ["0", "0.0", "+0.0", "none"], fields
         checks += 1
 
         history = tmp / "perf-history.tsv"
@@ -355,7 +384,8 @@ def main() -> int:
         assert "guard 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/27)")
+    assert checks == EXPECTED_CHECKS, f"用例数 {checks} != EXPECTED_CHECKS {EXPECTED_CHECKS}"
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/{EXPECTED_CHECKS})")
     return 0
 
 

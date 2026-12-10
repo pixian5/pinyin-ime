@@ -190,6 +190,13 @@ check "门禁快照请求自伤率" grep -q -- '--risk' scripts/gate-status.sh
 check "门禁快照报告失败行数" grep -q -- 'fail \$H_FAIL' scripts/gate-status.sh
 check "门禁快照报告 gate 剔除数" grep -q -- 'gate-drop' scripts/gate-status.sh
 check "门禁快照自测覆盖合成失败行" grep -q '合成 1 条 fail 行' scripts/test_gate_status.sh
+# v0.9.373：baseline 不设过期，单条很旧的样本会把阈值钉在另一台机器上（CI 坏宿主 n=1 即此
+# 形态）。新鲜度必须同时出现在两处：选样脚本产出 since/until/age、快照行把它们打出来，
+# 否则「n=1 且三天前」这种最危险的情况在开工第一眼仍然看不见。
+check "阈值选择器输出基线新鲜度" grep -q 'provenance_fields' scripts/gate-threshold.py
+check "门禁快照打印基线新鲜度" grep -q -- '| since \${SP_SINCE:--}' scripts/gate-status.sh
+check "基线新鲜度自测覆盖单条陈旧样本" grep -q '2026-01-02T09:00' scripts/test_gate_threshold.py
+check "门禁快照自测校验 since<=until" grep -q 'SPREAD since <= until' scripts/test_gate_status.sh
 check "阈值选择器支持分散度" grep -q -- '"--spread"' scripts/gate-threshold.py
 check "阈值选择器支持自伤率" grep -q -- '"--risk"' scripts/gate-threshold.py
 check "门禁判定回放自测" python3 scripts/test_gate_backtest.py

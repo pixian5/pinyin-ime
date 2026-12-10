@@ -1,5 +1,5 @@
 #!/bin/bash
-# gate-status.sh — 门禁开工快照（v0.9.367）
+# gate-status.sh — 门禁开工快照（v0.9.373：SPREAD 行补 baseline 新鲜度 since/until/age）
 #
 # 为什么需要：每轮自巡检开工都要手敲 hostname / VERSION / 历史行数 /
 # CLI 版本 / 阈值 / baseline 级别，口径容易漂（有人看行数含表头、有人看过滤后）。
@@ -143,14 +143,16 @@ if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
     echo "GATE STATUS FAIL: baseline 判定失败 | $THRESH_LINE" >&2
     exit 2
 fi
-IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX RK_OVER RK_PCT RK_WORST RK_STATE <<< "$THRESH_LINE"
+IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX SP_SINCE SP_UNTIL SP_AGE RK_OVER RK_PCT RK_WORST RK_STATE <<< "$THRESH_LINE"
 echo "GATE STATUS BASE | env $ENV_LABEL | mode $MODE | level $LEVEL | match $MATCH | baseline $BASELINE | baseline-n $BASELINE_N | local-n $L_N | ci-n $C_N | thr $THR | local-p50 $L_P50 | ci-p50 $C_P50 | host-key $KEY_OK"
 
 # 分散度：这批 baseline 样本本身横跨多宽。ratio 容差是 15%，范围若接近或超过它，
 # 说明同组不同实例的系统性偏移就能吃掉容差，fail 未必是回归。
 SPREAD_RANGE="$(awk -v a="${SP_MIN:-0}" -v b="${SP_MAX:-0}" -v m="${SP_MED:-0}" \
     'BEGIN { if (m > 0 && b >= a) printf "%.1f", (b - a) / m * 100; else printf "0.0" }')"
-echo "GATE STATUS SPREAD | level $LEVEL | n ${SP_N:-0} | min ${SP_MIN:-0.000} | p25 ${SP_P25:-0.000} | med ${SP_MED:-0.000} | p75 ${SP_P75:-0.000} | max ${SP_MAX:-0.000} | range ${SPREAD_RANGE}%"
+# 新鲜度（v0.9.373）：baseline 不设过期，单条/很旧的样本会把阈值钉在另一台机器上。
+# 例如 CI 坏宿主 n=1、样本三天前、还是全表最快的一条，ratio 就恒在 1.35 以上。
+echo "GATE STATUS SPREAD | level $LEVEL | n ${SP_N:-0} | min ${SP_MIN:-0.000} | p25 ${SP_P25:-0.000} | med ${SP_MED:-0.000} | p75 ${SP_P75:-0.000} | max ${SP_MAX:-0.000} | range ${SPREAD_RANGE}% | since ${SP_SINCE:--} | until ${SP_UNTIL:--} | age ${SP_AGE:--}"
 
 # 自伤率：把这批 baseline 样本套回本 env 的 thr，有几条自己就过不了。新宿主在
 # history 里 0 条样本，首跑只能借这批分布，所以 over/n 就是首跑被判 fail 的经验概率；

@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.373（2026-12-10）
+
+- `gate-threshold.py --spread` 追加 3 个字段 `since/until/age`：这批 baseline 样本里最老/最新的一条采样时间，以及最新一条距今多少天。起因是 0.9.372 之前那次 CI 全红——该宿主全部可用基线只有 12-07 一条样本（n=1、三天前、还是全表最快的一条），当天同机 p50 已从 1.43 涨到 1.75，于是 ratio 恒在 1.35 以上；这种「拿很旧的单条样本判今天的机器」在快照上原本完全看不出来。
+- 选样口径只留一份：新增 `baseline_pairs()` 返回 `(时间戳, p95)`，`baseline_spread_values()` 改为从它派生，避免分散度和新鲜度各算一套（0.9.371 刚为同类不一致修过 HISTORY 行）。时间戳解析失败按无时间处理（`-`），不影响判定；不传 `--spread` 时输出仍 18 字段。
+- `gate-status.sh` 的 `GATE STATUS SPREAD` 行追加 `| since … | until … | age …`；`gate-stable.sh` 也带 `--spread`，`GATE STABLE HOST` 行同样打这三段——CI 只留日志，下次命中「单条老样本」时不必再回去翻 history。两者 `read` 的变量数都与字段数严格对齐（少一个会把剩余字段全塞进 `BASELINE_N`，把报告行搞坏）。
+- 测试：`test_gate_threshold.py` 新增 2 例（同日多列 + 新旧混排 + 单条陈旧样本），`GATE_THRESHOLD_TEST 27/27 → 29/29`；顺带把用例总数改成 `EXPECTED_CHECKS` 自校验（首跑就打出过 `29/27` 这种没人会看的告示）。`test_gate_status.sh` 的 SPREAD 正则补 `since/until/age` 并断言 `since <= until`，`GATE_STATUS_TEST 22/22 → 23/23`；`ci_static` 新增 4 条断言。
+
 ## v0.9.372（2026-12-10）
 
 - 修 `gate-repeat.sh` 的失败回滚**把留痕一起撤掉**：0.9.351 时代回滚是整文件快照还原（当时 fail 行不落盘，撤掉的是失败 run 的 `ok` 样本）；0.9.370 起失败本身会写一条 `gate=fail`，整文件还原就把这条记录也抹了——等于「失败行留痕」在最会失败的场景（CI）里从未生效。现改为按行取舍：原始行全留，本 run 新增行里只保留 `gate=fail`，`ok`/`unknown` 照旧撤掉。选样侧 `sample_usable` 已按 gate 列剔除 fail 行，保留它不会进入任何阈值窗口，所以严格性零变化。`GATE REPEAT ROLLBACK` 现在打 `removed N rows | kept fail K | total T | fails F`。

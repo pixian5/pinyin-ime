@@ -102,15 +102,21 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+# --spread（v0.9.373）：多要 9 个诊断字段（分散度 + 新鲜度），判定仍只看第 1 个字段 THR。
+# 为什么要进这条热路径：CI 只留日志，命中「该宿主只有一条很老的样本」时，日志里
+# `baseline-n 1` 看不出这条样本是今天的还是三天前的，排查要回去翻 history。多打的
+# 字段读进独立变量，出错也影响不到 THR；下面 read 的变量数必须与字段数一致，
+# 少一个会把剩余字段全塞进最后一个变量（BASELINE_N），把报告行搞坏。
 THRESH_LINE="$(python3 scripts/gate-threshold.py \
   --env "$ENV_LABEL" --history "$ROOT/bench/perf-history.tsv" \
   --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
   --factor "$REL_FACTOR" --cap "$ABS_CAP" --guard "$GUARD_MS" \
-  --ratio-factor "$RATIO_FACTOR" "${RATIO_GLOBAL_ARGS[@]}" --mode "$GATE_MODE_ENV")"
-IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 BASELINE BASELINE_LEVEL BASELINE_N <<< "$THRESH_LINE"
+  --ratio-factor "$RATIO_FACTOR" "${RATIO_GLOBAL_ARGS[@]}" --mode "$GATE_MODE_ENV" \
+  --spread)"
+IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 BASELINE BASELINE_LEVEL BASELINE_N S_N S_MIN S_P25 S_MED S_P75 S_MAX S_SINCE S_UNTIL S_AGE <<< "$THRESH_LINE"
 case "$GATE_MODE" in ratio|relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
 export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
-echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH | baseline $BASELINE | level $BASELINE_LEVEL | baseline-n $BASELINE_N" >&2
+echo "GATE STABLE HOST | cpu $HOST_CPU | cores $HOST_CORES | host $HOST_NAME | match $HOST_MATCH | baseline $BASELINE | level $BASELINE_LEVEL | baseline-n $BASELINE_N | since ${S_SINCE:--} | until ${S_UNTIL:--} | age ${S_AGE:--}" >&2
 
 # 采样只是子样本；历史表只落一行中位数汇总；逐次 p95 落 bench/perf-runs。
 # 外部显式 PINYIN_IME_GATE_HISTORY=0 表示整轮不写盘：子采样和汇总行都跳过，
