@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.377`（2026-12-11）
+当前源码版本：`0.9.378`（2026-12-11）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **BATCH 候选预算扫描（0.9.378）**：0.9.377 只能说「本机余量多少」，说不出「换一档会怎样」，于是 `batch_p50_ms` 这道配置题只能凭感觉拍。现在 `gate-threshold.py --budget-sweep`（候选 `--budget-candidates`，默认 `3.0,3.2,3.3,3.5,thr*0.85`）把候选灌回 history，逐档打印红线条数、最坏 p50 与其宿主：`GATE BUDGET SWEEP | 3.2 | over 0/104 (0.0%) | worst 3.156 @ … (+1.4%) | hosts -`。`thr*系数` 按每行自己的 `thr_ms` 联动且以现值为地板，等价于 `max(batch_p50_ms, thr*0.85)` 方案。口径含 `gate=fail` 行（只数 usable 会漏掉已经红过的那条）。`GATE_STATUS_SWEEP=1 bash scripts/gate-status.sh` 可直接看到。`GATE_THRESHOLD_TEST 39/39`、`ci_static` +5 断言。详见 **[batch 预算候选扫描](docs/20261211-0430-batch预算候选扫描-豆包.md)**。
 - **BATCH 预算可见化（0.9.377）**：`gate-decode.js` 的 `absPass()` 里除了本 env abs，还隐含卡 `batch_p50_ms 3.0` / `batch_p95_ms 5.0`。这两条与 baseline 无关、不进 ratio、也不在 `GATE STATUS BASE` 里，于是出现了 `p95 3.961 < thr 4.000` 却 `gate=fail` 的行（真因 batch p50 3.156 > 3.0），读表的人只能猜。现在：失败行打印 `reason`（`relative`/`dblslow`/`batch-p50`/`batch-p95`/`fast-p95`）；`GATE MARGIN` 行尾带预算余量；`gate-status.sh` 新增 `GATE STATUS BUDGET | src host/group/none | n | p50 x/3.000 (+h%) | p95 y/5.000 (+h%) | state ok/warn/near/over`，本机没样本时用同 CPU/核数分组中位预判首跑；`state over`（历史中位就已超预算）时结论直接给 `NOT-READY`。`GATE_THRESHOLD_TEST 35/35`、`GATE_STATUS_TEST 33/33`、`ci_static` +8 断言。详见 **[batch 预算可见化](docs/20261211-0130-batch预算可见化-豆包.md)**。
 - **GROUP MIN SAMPLES（0.9.376）**：`bench/perf/thresholds.json` 新增 `group_min_samples`（cpu-group 层最小样本数，默认 1=旧行为）。此前只有 host 层有门槛，分组层无条件接受 n=1——某机型全组只有一条三天前、还偏快的样本时，阈值就被永久钉死在另一台机器上（0.9.373 那次 CI 全红的同款病）。现在门槛由配置决定，分组样本不足时不再用分组中位，落本 env abs 并在快照标 `level group-skip`。顺带把 A 方案（`host_min_samples` + `group_min_samples`）变成可回放：`gate-backtest.py --group-min`。**回放结论推翻了「A 是放宽」的直觉**——A 形态在本地会新增 6 条冷启动 fail（9Y24 +1 / 8457C +3 / 6986P +2），因为 `local_abs_ms 3.3` 比这两组真实中位（3.61 / 3.39）还紧，等于把首跑改判到更严的口径。`GATE_THRESHOLD_TEST 32/32`、`PERF_THRESHOLDS_TEST 14/14`、`GATE_BACKTEST_TEST 38/38`、`GATE_STATUS_TEST 28/28`、`ci_static` +9 断言。详见 **[分组最小样本数](docs/20261211-0035-分组最小样本数-豆包.md)**。
 - **CI MODE SWITCH（0.9.375）**：CI 判定口径改成配置驱动。待拍的 B 方案（`env=ci` 一律 abs 4.0）原先只能靠 `ci.yml` 注入 `PINYIN_IME_GATE_MODE`，而 PAT 没有 `workflow` scope、推不动 workflow——「推荐了三轮」却根本没有落地路径。现在 `bench/perf/thresholds.json` 新增 `ci_mode`（`""`/`ratio`/`relative`/`abs`，空=沿用 ratio），新增 `scripts/lib_gate_mode.sh` 统一解析（显式环境变量 > `ci_mode`(仅 `env=ci`) > ratio），`gate-stable.sh`/`gate-decode.sh --fast`/`gate-status.sh` 三处共用，不再各写一份默认值；`GATE THRESHOLD PROFILE` 与 `GATE STATUS THR` 行尾追加 `| ci-mode <值|->`，`GATE STATUS --env ci` 会预演 CI 真会用的阈值（`mode abs` / `thr 4.000`）。默认 `ci_mode` 为空，local/CI 判定零变化。`GATE_MODE_TEST 9/9`（新增）、`PERF_THRESHOLDS_TEST 12/12`、`GATE_STATUS_TEST 26/26`、`ci_static` +8 断言。详见 **[CI 口径配置开关](docs/20261210-2235-CI口径配置开关-豆包.md)**。

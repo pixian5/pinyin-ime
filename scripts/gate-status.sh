@@ -33,6 +33,7 @@ while [ $# -gt 0 ]; do
             echo "用法: bash scripts/gate-status.sh [--env local|ci] [--strict]"
             echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、趋势行数、阈值、baseline 判定与分散度。"
             echo "不采样、不编译、不写盘；--strict 时 CLI 版本或机型不符 exit 3。"
+            echo "GATE_STATUS_SWEEP=1 时额外在 stderr 打印 batch p50 候选预算的红线条数（只读，供拍板）。"
             exit 0 ;;
         *) echo "GATE STATUS FAIL: 未知参数 $1" >&2; exit 2 ;;
     esac
@@ -176,6 +177,18 @@ echo "GATE STATUS RISK | level $LEVEL | n ${SP_N:-0} | thr $THR | over-thr ${RK_
 # p95 3.961<thr 4.000 却 gate=fail，真因 batch p50 3.156>3.0）。余量按本机 usable
 # 样本中位算，本机没样本时退同 CPU/核数分组中位（src=group），首跑前也能预判。
 echo "GATE STATUS BUDGET | src ${BD_SRC:-none} | n ${BD_N:-0} | p50 ${BD_P50:-0.000}/${BD_B50:-0.000} (${BD_HR50:-+0.0}%) | p95 ${BD_P95:-0.000}/${BD_B95:-0.000} (${BD_HR95:-+0.0}%) | state ${BD_STATE:-none}"
+
+# 候选预算扫描（v0.9.378，可选）：单独一次调用，**不能并进上面那条 2>&1**——
+# 那条命令的 stderr 会和 tab 行拼在一起被 read 吃掉。只在显式 GATE_STATUS_SWEEP=1 时跑，
+# 因为它是「改配置前先看后果」的动作，不是每次开工都要看的常态。
+if [ "${GATE_STATUS_SWEEP:-0}" = "1" ]; then
+    python3 scripts/gate-threshold.py --env "$ENV_LABEL" --history "$HISTORY" \
+        --cpu "${CPU_MODEL:-}" --cores "${CORES:-0}" --host "$HOST_FULL" \
+        --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
+        --ratio-factor "$RATIO_FACTOR" --mode "$(gate_effective_mode "$ENV_LABEL")" \
+        --batch-p50 "$BATCH_P50_MS" --budget-sweep >/dev/null || \
+        echo "GATE STATUS SWEEP FAIL | 候选预算扫描失败" >&2
+fi
 
 # 结论行：一眼看出这轮能不能直接开跑。
 if [ "${BD_STATE:-ok}" = "over" ]; then

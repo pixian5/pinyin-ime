@@ -260,6 +260,13 @@ check "快照传递 batch 预算" grep -q -- '--batch-p50 "\$BATCH_P50_MS"' scri
 check "快照打印 BUDGET 行" grep -q 'GATE STATUS BUDGET | src' scripts/gate-status.sh
 check "预算 over 时不给 READY" grep -q 'GATE STATUS NOT-READY | batch 预算已超' scripts/gate-status.sh
 check "阈值自测覆盖预算余量" grep -q 'state over' scripts/test_gate_threshold.py
+# v0.9.378：候选预算扫描。0.9.377 只能说「本机余量多少」，说不出「换一档会怎样」，
+# 于是 batch p50 这道配置题只能凭感觉拍。扫描把候选灌回历史，红线条数直接可读。
+check "阈值选择器支持 --budget-sweep" grep -q -- '--budget-sweep' scripts/gate-threshold.py
+check "候选预算支持 thr 联动地板" grep -q 'max(base_p50, float(row\[8\]) \* factor)' scripts/gate-threshold.py
+check "候选扫描把结论写 stderr" grep -q 'GATE BUDGET SWEEP | ' scripts/gate-threshold.py
+check "快照可按需打印候选扫描" grep -q 'GATE_STATUS_SWEEP' scripts/gate-status.sh
+check "阈值自测覆盖候选扫描" grep -q 'over 1/2 (50.0%)' scripts/test_gate_threshold.py
 check "稳定门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-stable.sh
 check "快速门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-decode.sh
 check "稳定门禁传递 ratio 系数" grep -q -- '--ratio-factor' scripts/gate-stable.sh

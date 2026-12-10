@@ -1,11 +1,13 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-11 02:40（batch 预算可见化，0.9.377）
+- 交接时间：2026-12-11 04:45（batch 预算候选扫描，0.9.378）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.377`
+- 当前版本：`0.9.378`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success；0.9.370 的 [run 48472853854](https://github.com/pixian5/pinyin-ime/actions/runs/48472853854) success；**0.9.370 之后的纯文档提交 `2f5c9d8` 的 [run 48474787559](https://github.com/pixian5/pinyin-ime/actions/runs/48474787559) `build-eval` failure**（Decode gate，`runnervmdxvd2`/EPYC 9V45 唯一一条 12-07 样本形成 n=1 基线；0.9.371 的 [run 48489028243](https://github.com/pixian5/pinyin-ime/actions/runs/48489028243) 分到 `ip-10-0-131-124`/6975P-C 则 `build-eval` success——该红是**绑定 runner 的偶发**，见待办 P0；随后文档提交 `3f563f3` 的 [run 48489920401](https://github.com/pixian5/pinyin-ime/actions/runs/48489920401) 又被分回该宿主，三次 `ratio 1.348/1.365/1.394` 全挂，其余 7 job 全 success）；0.9.372 的 [run 48505479546](https://github.com/pixian5/pinyin-ime/actions/runs/48505479546) 为 **success**（6 success / 2 skipped，`build-eval` 通过，未命中坏宿主）；0.9.373 的 [run 48526095843](https://github.com/pixian5/pinyin-ime/actions/runs/48526095843) **attempt 1 `build-eval` fail**（`runnervmdxvd2`/EPYC 9V74 4c，`baseline 3.298 | baseline-n 2 | age 4.3d`，四次 `ratio 1.151–1.159`、`cv<1.4%`），**attempt 2（`rerun-failed-jobs`）同机同型号 pass**（`p95 3.002–3.562`、`ratio 1.031–1.052`）——同宿主字符串两次差约 15%，整 run 最终 **success**；0.9.377 的 [run 48618048311](https://github.com/pixian5/pinyin-ime/actions/runs/48618048311)（`4e14069`）`build-eval` **fail**——不是判定问题，是 `test_gate_status.sh` 第 9 节依赖「本机在 history 里有样本」，CI runner 上 `src none → state none`，断言挂；已在 `5017254` 改为用本机身份造合成样本。修后 [run 48620253557](https://github.com/pixian5/pinyin-ime/actions/runs/48620253557) **success**（6 success / 2 skipped），`build-eval` 落 `ip-10-0-139-215`（Xeon 6975P-C / 4c），四次 `ratio 1.048/0.999/0.989/0.979 / gate ok`、`batch-p50 2.03–2.06`（余量 45%+）、`ci-mode - | mode ratio`、`GATE_STATUS_TEST 33/33`
+
+0.9.378 把「**换一档预算会怎样**」做成一次只读命令。0.9.377 只能说清本机余量，说不出候选值的后果，于是 `batch_p50_ms` 这道配置题只能改 JSON、重跑门禁、再改回来。现在 `gate-threshold.py --budget-sweep`（`--budget-candidates`，默认 `3.0,3.2,3.3,3.5,thr*0.85`）把候选灌回 history，在 **stderr** 逐档打印 `over k/n (p%) | worst <p50> @ <host> (±h%) | hosts a(n)`；`thr*系数` 按每行自己的 `thr_ms` 联动且**以现值为地板**（等价 `max(batch_p50_ms, thr*0.85)`，少了地板快机器会先红）。口径刻意**含 `gate=fail` 行**：问的是「这条预算会不会判红」，只数 usable 会把已红的那条剔掉（首版就把它滤没了，显示 `over 0/104`）。`GATE_STATUS_SWEEP=1 bash scripts/gate-status.sh` 可直接看，但必须单独一次调用——原命令用 `2>&1` 收 tab 行，stderr 混流会让 47 个字段全错位。实测 104 条 local：`3.0` → 2 条红、`3.2` → 0 条（最坏行只剩 +1.4%）、`3.3` → 0 条（+4.6%）、`thr*0.85` → 0 条（+7.7%）；17 条 ci 最坏 2.724，对 3.0 余量 +10.1%。**局限**：CI 跑出来的行不回写仓库，ci 档解释力有限，0.9.377 那个「只剩 5–7%」是从 job 日志得出、不是从 history。`GATE_THRESHOLD_TEST 39/39`、`ci_static` +5 断言。
 
 0.9.377 把 **batch 绝对预算**（`batch_p50_ms 3.0` / `batch_p95_ms 5.0`）从隐形变可见。动因是 0.9.376 落的真 fail 行自相矛盾：`p95 3.961 < thr 4.000 | margin +1.0% | gate fail`——真因是 `absPass()` 里的 batch p50 3.156 > 3.0，而 history 只有一列 `thr_ms`，读表的人只能反推（我先怀疑配置、再怀疑抖动，最后才对上 p50）。现在：`gate-decode.js` 拆出 `absFailReason()`，`DECODE GATE` 行尾打印 `reason`（`relative`/`dblslow`/`batch-p50`/`batch-p95`/`fast-p95`），`GATE MARGIN` **行尾**追加两条预算余量；`gate-threshold.py` 新增 `--budget`（9 字段，本机无样本时退同 CPU/核数分组中位预测首跑）；`gate-status.sh` 新增 `GATE STATUS BUDGET | src host/group/none | n | p50 x/3.000 (+h%) | p95 y/5.000 (+h%) | state ok/warn/near/over`，`state over` 时结论直接 `NOT-READY`。默认判定零变化（只加输出）。实跑：`GATE STATUS BUDGET | src group | n 50 | state ok`；稳定门禁 `p95 3.480 / ratio 1.123 / gate ok`、`history y`。
 
@@ -25,17 +27,17 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.377` |
+| 源码版本 | `0.9.378` |
 | 当前 history | **128** 行数据（文件 129 行含表头，**17 列**；第 16 列 `gate` = `ok`/`fail`/`unknown`，第 17 列 `judge` = `ratio`/`relative`/`abs`/`unknown`；`fail 1` = 0.9.376 本机慢沙箱快测落的第一条真 fail 行，因 batch p50 3.156 > 3.0 判红、p95 3.961 仍在 4.0 内） |
 | 严格过滤后 | **84** 条（`gate-drop 1`；其中 `judge=ratio` 4 条，其余 80 条是旧 `unknown`） |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
 | `perf-trend-ci.tsv` | **7** 行数据（文件 8 行含表头） |
-| 本次会话宿主 | `vefaas-s1hw14bh-…-sandbox`（EPYC 9Y24 / 2c），1 条 `gate-stable` 样本（p95 3.480 / ratio 1.123 / gate ok）；上一会话的 `vefaas-v7rtvflj-…`（8457C / 2c）留 1 条 fail 样本（不进基线） |
+| 本次会话宿主 | `vefaas-s1hw14bh-…-sandbox`（EPYC 9Y24 / 2c），1 条 `gate-stable` 样本（p95 3.480 / ratio 1.123 / gate ok）。**0.9.378 收尾时该实例明显变慢**：10 次采样 `p95-range 3.582–4.480 / median 3.652 / cv 8.32% / ratio 1.175`（thr 3.574）→ `gate fail`，`batch-p50 2.821`（余量 6%）；本轮**未落盘**（`PINYIN_IME_GATE_HISTORY=0`），避免把实例漂移当回归写进 history；上一会话的 `vefaas-v7rtvflj-…`（8457C / 2c）留 1 条 fail 样本（不进基线） |
 | 同 CPU 分组 | `AMD EPYC 9Y24 96-Core|2`（50 条，baseline 3.099，thr 3.564，`GATE STATUS BUDGET | src group | p50 2.216/3.000 (+35.4%) | state ok`）|
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位**；host/group 两层门槛默认都是 1 |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.377`，由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.378`，由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
@@ -92,6 +94,18 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 `absPass()` 里除了本 env abs 还卡 `batch_p50_ms 3.0` / `batch_p95_ms 5.0`，两条都**与 baseline 无关**。0.9.376 的 CI run `48595194963`（`runnervmdxvd2` / EPYC 9V74 4c）四次采样的 batch p50 是 `2.548 / 2.798 / 2.849 / 2.800`，对 3.0 只剩 `17.7% / 7.2% / 5.3% / 7.1%`；而同一条样本的 p95 ratio 只有 `1.054–1.103`（对 1.15 还有 4–8pp）。**结论：该宿主上最紧的判据是 p50 预算，不是 ratio**，p50 抖 5% 就红，而 p95 还稳稳的。0.9.376 本机那条 `p95 3.961 < thr 4.000 却 gate=fail` 是同一个病（batch p50 3.156）。
 
 候选：① `batch_p50_ms` 提到 3.3（与 `local_abs_ms` 同量级）；② 让预算跟阈值联动（如 `max(batch_p50_ms, thr*0.85)`，比例口径下自动放宽）；③ 不动，接受慢机器必红。三种都只改配置或一行代码，等拍板。
+
+**0.9.378 扫描给的数字**（`--budget-sweep`，104 条 local / 17 条 ci）：
+
+| 候选 | local 红线 | 最坏行余量 |
+|---|---|---|
+| 3.0（现状） | 2/104 (1.9%) | -4.9% |
+| 3.2 | 0/104 | +1.4% |
+| 3.3 | 0/104 | +4.6% |
+| 3.5 | 0/104 | +10.9% |
+| `thr*0.85`（带地板） | 0/104 | +7.7% |
+
+读法：3.2 是「刚好够」，3.3 留 4.6% 抗噪，`thr*0.85` 给慢实例自动放宽、快机器维持 3.0。**注意 ci 档只有 17 行（usable 13），最坏 2.724 → 余量 +10.1%**，与上面从 job 日志读到的 5–7% 不一致，因为 CI 的行不回写仓库——要判断 CI runner 必须看日志。
 
 ### P0：`host_min_samples` 是否切 3（等用户拍板）
 

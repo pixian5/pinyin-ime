@@ -1,5 +1,14 @@
 # pinyin-ime 发布说明
 
+## v0.9.378（2026-12-11）
+
+- `gate-threshold.py` 新增 `--budget-sweep` 与 `--budget-candidates`：把候选 batch p50 预算灌回 history，在 **stderr** 打印 `GATE BUDGET SWEEP | <cand> | over k/n (p%) | worst <p50> @ <host> (<±h>%) | hosts a(n),b(n)`。stdout 仍是那一条 tab 行，契约不变。
+- 候选支持常量（`3.2`）与 `thr*系数`（按每行自己的 `thr_ms` 联动，**以现值为地板**，等价于 `max(batch_p50_ms, thr*0.85)`）——拍板前能直接看到「放宽一档少几条红」。
+- 口径：数本 env **全部** p50>0 的行，连 `gate=fail` 一起算（问的是「这条预算会不会判红」，与选不选进基线无关）；只数 usable 会把已红过的行剔掉，结论恒偏小（本机那条 p50 3.156 的 fail 行就是这么消失的）。usable 条数单列在表头。
+- `gate-status.sh`：`GATE_STATUS_SWEEP=1` 时额外打印扫描。必须单独一次调用——原来那条命令用 `2>&1` 收 tab 行，把 stderr 并进去会让 `read` 解析失败。
+- 实测（104 条 local / 17 条 ci）：local `3.0` → 2 条红、`3.2` → 0 条（最坏行只剩 +1.4%）、`3.3` → 0 条（+4.6%）、`thr*0.85` → 0 条（+7.7%）；ci 最坏 p50 2.724 对 3.0 余量 +10.1%。**注意**：CI 自己跑出来的行不回写仓库，ci 档只有 17 行历史（usable 13），CI 日志里的 2.55–2.85 不在表里，扫描对 CI 的解释力有限。
+- 自测：`GATE_THRESHOLD_TEST 39/39`（+4：常量候选、fail 行也计入、`thr*` 地板、非法候选先失败）、`ci_static` +5 断言。
+
 ## v0.9.377（2026-12-11）
 
 - `gate-decode.js` 把 `absPass()` 拆成 `absFailReason()`，失败时在 `DECODE GATE` 行打印 `reason`（`relative` / `dblslow` / `batch-p50` / `batch-p95` / `fast-p95`），不再只给布尔。

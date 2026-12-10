@@ -33,6 +33,9 @@ DEFAULT_RATIO_GLOBAL = bool(_CFG.get("ratio_global_fallback", False))
 DEFAULT_HOST_MIN_SAMPLES = int(_CFG.get("host_min_samples", 1))
 # group_min_samples（v0.9.376）：cpu-group 层最小样本数；默认 1 = 旧行为。
 DEFAULT_GROUP_MIN_SAMPLES = int(_CFG.get("group_min_samples", 1))
+# --budget-sweep 候选（v0.9.378）：现值 3.0、几档更松的常量、以及跟 thr 联动的
+# `thr*0.85`（慢实例按自己当时的阈值抬预算，快机器不受影响）。
+DEFAULT_BUDGET_CANDIDATES = "3.0,3.2,3.3,3.5,thr*0.85"
 
 
 def cpu_model() -> str:
@@ -357,6 +360,67 @@ def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95):
             f"{budget_p95:.3f}", f"{p95:.3f}", f"{hr95:+.1f}", state]
 
 
+def parse_budget_candidate(text):
+    """解析候选预算：`3.3` 这种常量，或 `thr*0.85` 这种按行联动的形态。"""
+    raw = text.strip()
+    if not raw:
+        raise ValueError("空候选")
+    if raw.startswith("thr*"):
+        factor = float(raw[4:])
+        if factor <= 0:
+            raise ValueError(f"候选 {raw}: 系数必须 >0")
+        return "thr", factor
+    value = float(raw)
+    if value <= 0:
+        raise ValueError(f"候选 {raw}: 预算必须 >0")
+    return "abs", value
+
+
+def budget_sweep(rows, env, candidates, base_p50):
+    """把候选 batch p50 预算灌回历史，数「会红几条 / 最坏是谁」（--budget-sweep，只读）。
+
+    为什么需要：batch p50 是**绝对**预算，调它是一道配置题。拍板前要能回答
+    「放宽到 X 少几条红」「还有没有别的宿主在 X 下依然贴地」——0.9.377 只让当前
+    主机的余量可见，看不到别的宿主、也看不到换档后的后果，于是每条候选只能凭感觉挑。
+    这里给的是**同一批历史样本上**不同预算的红线条数与最坏宿主，不是预测：样本换了
+    数字就换，所以每次现跑，不落盘。
+    口径：数本 env **全部** p50>0 的行，连 gate=fail 一起算——问的是「这条预算会不会
+    把历史的这一条判红」，与被不被选进基线无关；只数 usable 会把已经红过的行剔掉，
+    结果恒偏小（本机那条 p50 3.156 的 fail 行就是这么消失的）。usable 条数单列在表头
+    供对照。`thr*0.85` 按每行自己的 thr_ms 联动，且以 base 为地板，即 P0 里那个
+    `max(batch_p50_ms, thr*0.85)` 方案——快机器 thr 低，但不会因此比现值更紧。
+    """
+    pool = [row for row in rows if row[7] == env and float(row[3]) > 0]
+    out = []
+    for raw in candidates:
+        kind, factor = parse_budget_candidate(raw)
+        limit_of = ((lambda row: max(base_p50, float(row[8]) * factor)) if kind == "thr"
+                    else (lambda row: factor))
+        over_rows = [row for row in pool if float(row[3]) > limit_of(row) + 1e-9]
+        worst_row, worst_hr = None, None
+        for row in pool:
+            hr = (limit_of(row) / float(row[3]) - 1.0) * 100.0
+            if worst_hr is None or hr < worst_hr:
+                worst_row, worst_hr = row, hr
+        # 红线散布在哪些宿主：同 hostname 会跨机型复用，只报条数不报机型没意义。
+        counts = {}
+        for row in over_rows:
+            name = row[12].strip() or "-"
+            counts[name] = counts.get(name, 0) + 1
+        ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        hosts = ",".join(f"{name}({n})" for name, n in ranked[:3]) or "-"
+        if len(ranked) > 3:
+            hosts += f",+{len(ranked) - 3}"
+        n = len(pool)
+        pct = len(over_rows) / n * 100.0 if n else 0.0
+        out.append([raw, f"{len(over_rows)}/{n}", f"{pct:.1f}",
+                    f"{float(worst_row[3]):.3f}" if worst_row else "0.000",
+                    (worst_row[12].strip() or "-") if worst_row else "-",
+                    f"{worst_hr:+.1f}" if worst_hr is not None else "+0.0",
+                    hosts])
+    return len([row for row in pool if sample_usable(row)]), len(pool), out
+
+
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
                host_min_samples=1, allow_global=False, group_min_samples=1):
     """返回 ratio 阈值。
@@ -477,6 +541,10 @@ def main():
                     help="batch p95 绝对预算（默认读配置 batch_p95_ms）")
     ap.add_argument("--budget", action="store_true",
                     help="追加 batch 绝对预算 9 字段（src/n/b50/p50/hr50/b95/p95/hr95/state），只读诊断")
+    ap.add_argument("--budget-sweep", action="store_true",
+                    help="在 stderr 打印 batch p50 候选预算的红线条数与最坏宿主（只读，供拍板）")
+    ap.add_argument("--budget-candidates", default=DEFAULT_BUDGET_CANDIDATES,
+                    help=f"逗号分隔的候选预算，支持 thr*系数（默认 {DEFAULT_BUDGET_CANDIDATES}）")
     args = ap.parse_args()
     if args.factor <= 1.0:
         print("GATE THRESHOLD FAIL: factor 必须 >1", file=sys.stderr)
@@ -498,6 +566,16 @@ def main():
         raise SystemExit(2)
 
     rows = read_rows(Path(args.history))
+    sweep = None
+    if args.budget_sweep:
+        # 候选写错要在跑判定前就失败，别让半条输出先落到 stdout。
+        try:
+            sweep = budget_sweep(rows, args.env,
+                                 [c for c in args.budget_candidates.split(",") if c.strip()],
+                                 args.batch_p50)
+        except ValueError as exc:
+            print(f"GATE THRESHOLD FAIL: {exc}", file=sys.stderr)
+            raise SystemExit(2)
     cpu = args.cpu or cpu_model()
     cores = args.cores or cpu_cores()
     host = args.host or host_name()
@@ -572,6 +650,13 @@ def main():
         fields += budget_fields(rows, args.env, local_key if args.env == "local" else ci_key,
                                 cpu, cores, args.batch_p50, args.batch_p95)
     print("\t".join(fields))
+    if sweep is not None:
+        usable_n, pool_n, sweep_rows = sweep
+        print(f"GATE BUDGET SWEEP | env {args.env} | n {pool_n} | usable {usable_n} "
+              f"| base {args.batch_p50:.3f} | cand {len(sweep_rows)}", file=sys.stderr)
+        for raw, frac, pct, worst, worst_host, hr, hosts in sweep_rows:
+            print(f"GATE BUDGET SWEEP | {raw} | over {frac} ({pct}%) "
+                  f"| worst {worst} @ {worst_host} ({hr}%) | hosts {hosts}", file=sys.stderr)
 
 
 if __name__ == "__main__":

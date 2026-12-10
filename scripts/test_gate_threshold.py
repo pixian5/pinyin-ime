@@ -9,19 +9,20 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 35
+EXPECTED_CHECKS = 39
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
 )
 
 
-def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None, ts: str = "2026-12-07T20:00:00+08:00", p50: float = 2.5) -> str:
+def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None, ts: str = "2026-12-07T20:00:00+08:00", p50: float = 2.5, thr: float = 4.0) -> str:
     fingerprint_key = fp_key if fp_key is not None else key
-    margin = (4.0 - p95) / 4.0 * 100.0
+    # margin 必须与 thr 自洽，否则 sample_usable 会把这条当坏样本（usable 计数会少）。
+    margin = (thr - p95) / thr * 100.0
     cols = [
         ts, "0.9.999", "decode-gate",
-        f"{p50:.3f}", f"{p95:.3f}", "0.000", "0.000", env, "4.000", f"{margin:.2f}",
+        f"{p50:.3f}", f"{p95:.3f}", "0.000", "0.000", env, f"{thr:.3f}", f"{margin:.2f}",
         key, "2", host_name, f"{fingerprint_key}|2|4129432 kB", "0.47",
     ]
     # gate=None 写出 15 列旧行（无 gate 列），否则追加第 16 列。
@@ -59,6 +60,34 @@ def run_case(
     )
     assert proc.returncode == 0, proc.stderr
     return proc.stdout.rstrip("\n").split("\t")
+
+
+def run_sweep(tmp: Path, rows: list[str], *, host: str = "host-a", candidates: str | None = None,
+              base: str = "3.000") -> subprocess.CompletedProcess:
+    """跑 --budget-sweep：候选预算的结论在 stderr，stdout 仍然是那一条 tab 行。"""
+    history = tmp / "perf-history.tsv"
+    history.write_text(HEADER + "\n" + "\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
+    cmd = [
+        sys.executable, str(SCRIPT), "--env", "local", "--history", str(history),
+        "--cpu", "Test CPU", "--cores", "2", "--host", host,
+        "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+        "--factor", "1.25", "--min-samples", "3", "--mode", "ratio",
+        "--batch-p50", base, "--budget-sweep",
+    ]
+    if candidates:
+        cmd += ["--budget-candidates", candidates]
+    return subprocess.run(cmd, text=True, capture_output=True)
+
+
+def sweep_lines(proc: subprocess.CompletedProcess) -> dict[str, list[str]]:
+    """把 `GATE BUDGET SWEEP | <cand> | …` 拆成 {候选: 字段列表}，表头（带 env/n）跳过。"""
+    out = {}
+    for line in proc.stderr.splitlines():
+        if not line.startswith("GATE BUDGET SWEEP | ") or " | over " not in line:
+            continue
+        parts = [part.strip() for part in line.split("|")]
+        out[parts[1]] = parts[2:]
+    return out
 
 
 def main() -> int:
@@ -435,6 +464,44 @@ def main() -> int:
         assert fields[18] == "none" and fields[19] == "0", fields
         assert fields[20] == "3.000" and fields[23] == "5.000", fields
         assert fields[26] == "none", fields
+        checks += 1
+
+        # v0.9.378：候选预算扫描。3.0 会把 p50 3.10 判红、3.3 不会——这就是拍板要的
+        # 「放宽一档少几条红」，不需要先改配置再跑一遍门禁。
+        proc = run_sweep(tmp, [history_row(3.40, "host-a", p50=2.500),
+                              history_row(3.40, "host-a", p50=3.100)],
+                         candidates="3.0,3.4")
+        swept = sweep_lines(proc)
+        assert swept["3.0"][0] == "over 1/2 (50.0%)", swept
+        assert swept["3.4"][0] == "over 0/2 (0.0%)", swept
+        assert swept["3.0"][1] == "worst 3.100 @ host-a (-3.2%)", swept
+        checks += 1
+
+        # 口径：gate=fail 的行也要算红线。它们不进基线，但「这条预算会不会判红」
+        # 问的就是全部历史行；只数 usable 会把已经红过的行剔掉，结论恒偏小。
+        proc = run_sweep(tmp, [history_row(3.90, "host-slow", p50=3.900, gate="fail")],
+                         candidates="3.0")
+        swept = sweep_lines(proc)
+        assert swept["3.0"][0] == "over 1/1 (100.0%)", swept
+        assert "usable 0" in proc.stderr, proc.stderr
+        checks += 1
+
+        # `thr*系数` 联动：以 base 为地板。thr 3.3 的行 3.3*0.85=2.805 低于地板，
+        # 限值回到 3.000 → p50 3.05 判红、2.95 不判；快机器不会因此比现值更紧。
+        proc = run_sweep(tmp, [history_row(2.80, "host-fast", p50=3.050, thr=3.300)],
+                         candidates="thr*0.85")
+        swept = sweep_lines(proc)
+        assert swept["thr*0.85"][0] == "over 1/1 (100.0%)", swept
+        proc = run_sweep(tmp, [history_row(2.80, "host-fast", p50=2.950, thr=3.300)],
+                         candidates="thr*0.85")
+        assert sweep_lines(proc)["thr*0.85"][0] == "over 0/1 (0.0%)", proc.stderr
+        checks += 1
+
+        # 候选写错要在判定前就失败，不能先吐半条 stdout。
+        proc = run_sweep(tmp, [history_row(3.40, "host-a")], candidates="thr*0")
+        assert proc.returncode == 2, proc
+        assert "系数必须 >0" in proc.stderr, proc.stderr
+        assert proc.stdout == "", proc.stdout
         checks += 1
 
     assert checks == EXPECTED_CHECKS, f"用例数 {checks} != EXPECTED_CHECKS {EXPECTED_CHECKS}"
