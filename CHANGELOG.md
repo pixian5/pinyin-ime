@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.368（2026-12-10）
+
+- `gate-backtest.py --all-groups` 表尾新增 `ov-med` / `ov-p75` 两列（`k/n`）：把该分组全量可用样本套回本组 med / p75 口径的稳态 `thr`，数「有几条自己过不了」。越界定义复用 `gate-threshold.py` 的 `risk_fields`，不另写一份。
+- 为什么要并排：0.9.367 只答「现状 med 自伤几条」，`p75` 方案能消掉几条仍要单组跑两次 `--risk` 再人脑对齐；现在同一行直接读 `ov-med 1/48` → `ov-p75 0/48`。
+- 实跑 5 组：`EPYC 9Y24|2` 48 条 `ov-med 1/48`、`ov-p75 0/48`（其余组全 `0/n`，含顶 cap 的 `Xeon 8457C|2`）——再次确认口径分歧只在 EPYC 9Y24。
+- 顺带修一处变量遮蔽：`ov-*` 两列初版误用内层 `values`（被 `for host, med in medians.items()` 覆写成最后实例的样本），分母变成实例样本数（`0/3`），已改为 `host_values` 并把分组全量值提到循环外。
+- 自测：`GATE_BACKTEST_TEST 23→26`（表头含两列、慢尾样本 `1/5` vs `0/5`、分母说明文案）。
+
 ## v0.9.367（2026-12-10）
 
 - `gate-threshold.py` 新增 `--risk`（隐含 `--spread`）：把该 baseline 实际使用的样本套回本 env 的 `thr`，追加 4 字段 `over / over_pct / worst_margin / state`，量化「阈值自伤率」——新宿主在 history 里 0 条样本，首跑只能借这批分布，`over/n` 就是首跑被判 fail 的经验概率；`state` 分 `ok`（0 条）/ `warn`（≤5%）/ `high`（>5%）。默认关闭，不改变判定与阈值。

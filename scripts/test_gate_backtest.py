@@ -124,6 +124,25 @@ def main() -> int:
     _, text_cap = run_history(capped_rows, ["--all-groups"])
     check("cap 列标记顶到 cap 的分组", "yes" in text_cap, text_cap)
 
+    # v0.9.368：--all-groups 增加 ov-med / ov-p75 自伤率两列。
+    # 表头必须同时有这两列，否则「哪一组在自伤」又要退回去单组跑 --risk。
+    check("--all-groups 输出自伤率两列", "ov-med" in text_all and "ov-p75" in text_all, text_all)
+
+    # 尾部一条慢样本：med 口径（2.8/3.0/3.2/3.4/3.9 → med 3.2、thr 3.68）会数到 1 条越界，
+    # p75 口径（inclusive p75=3.4、thr 3.91）归零 —— 这正是 med/p75 拍板的代价曲线。
+    tail_rows = [
+        history_row("2026-12-10T09:20:00+08:00", 2.800, "host-a"),
+        history_row("2026-12-10T09:21:00+08:00", 3.000, "host-a"),
+        history_row("2026-12-10T09:22:00+08:00", 3.200, "host-a"),
+        history_row("2026-12-10T09:23:00+08:00", 3.400, "host-b"),
+        history_row("2026-12-10T09:24:00+08:00", 3.900, "host-b"),
+    ]
+    _, text_tail = run_history(tail_rows, ["--all-groups"])
+    tail_line = next((line for line in text_tail.splitlines() if line.startswith("Test CPU|2")), "")
+    tail_parts = tail_line.split()
+    check("ov-med 数到慢尾 1/5", tail_parts[-2:] == ["1/5", "0/5"], tail_line or text_tail)
+    check("自伤率两列给出分母说明", "越界条数" in text_tail, text_tail)
+
     # 两个模式互斥，避免参数歧义。
     code_bad, text_bad = run_history(base_rows, ["--all-groups", "--cpu", "Test CPU"])
     check("--all-groups 与 --cpu 互斥", code_bad == 2 and "不能同时使用" in text_bad,

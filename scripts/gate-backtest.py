@@ -141,12 +141,13 @@ def summarize_groups(rows, gt, factor, cap, host_min, min_samples):
         display = next((row[10].strip() for row in group if row[10].strip()), cpu)
         label = f"{display}|{cores}"
         medians = instance_medians(group)
-        steady_med = stat_of([float(row[4]) for row in group], "med")
+        values = [float(row[4]) for row in group]
+        steady_med = stat_of(values, "med")
         thr_med = min(cap, steady_med * factor)
         det_min, star = None, False
         for host, med in medians.items():
-            values = [float(row[4]) for row in group if row[12] == host]
-            noise = (max(values) / med - 1.0) * 100.0
+            host_values = [float(row[4]) for row in group if row[12] == host]
+            noise = (max(host_values) / med - 1.0) * 100.0
             det = (thr_med / med - 1.0) * 100.0
             if det_min is None or det < det_min:
                 det_min, star = det, det < noise
@@ -159,19 +160,30 @@ def summarize_groups(rows, gt, factor, cap, host_min, min_samples):
         for policy in ("host-first", "group-med", "group-p75"):
             scored, items = replay(group, policy, factor, cap, host_min)
             fails[policy] = len(items)
+        # 自伤率（v0.9.368）：把分组全量样本套回本组稳态 thr，数有几条自己过不了。
+        # 复用 gate-threshold.py 的 risk_fields，保证「over」的定义只有一份；
+        # med 口径即现状（新宿主首跑借用），p75 口径即待拍板的放宽方案，
+        # 两列并排后「放宽能消掉几条误判、代价是多少余量」在同一行里能直接读出来。
+        ov_med = gt.risk_fields(values, thr_med)
+        ov_p75 = gt.risk_fields(values, min(cap, stat_of(values, "p75") * factor))
         rows_out.append((
             label, len(group), len(medians), first_run,
             fails["host-first"], fails["group-med"], fails["group-p75"],
             "yes" if steady_med * factor >= cap else "-",
             f"{det_min:.1f}%{'*' if star else ''}",
+            f"{ov_med[0]}/{len(values)}", f"{ov_p75[0]}/{len(values)}",
         ))
     width = min(44, max(len(item[0]) for item in rows_out) + 1)
     print(f"{'GROUP':<{width}}{'n':>4}{'inst':>5}{'first':>6}"
-          f"{'f-host':>7}{'f-med':>6}{'f-p75':>6}{'cap':>5}{'det-med':>9}")
-    for label, n, inst, first, fh, fm, fp, cap_state, det in rows_out:
-        print(f"{label:<{width}}{n:>4}{inst:>5}{first:>6}{fh:>7}{fm:>6}{fp:>6}{cap_state:>5}{det:>9}")
+          f"{'f-host':>7}{'f-med':>6}{'f-p75':>6}{'cap':>5}{'det-med':>9}"
+          f"{'ov-med':>8}{'ov-p75':>8}")
+    for row in rows_out:
+        label, n, inst, first, fh, fm, fp, cap_state, det, ov_med, ov_p75 = row
+        print(f"{label:<{width}}{n:>4}{inst:>5}{first:>6}{fh:>7}{fm:>6}{fp:>6}"
+              f"{cap_state:>5}{det:>9}{ov_med:>8}{ov_p75:>8}")
     print("cap   稳态 med 口径 thr 顶到 cap（此分组内各口径判定等价）")
     print("det-med  最慢实例在 med 口径下的可检测变慢幅度，* 表示小于该实例自身噪声")
+    print("ov-med/ov-p75  本组样本套回 med / p75 口径稳态 thr 后的越界条数（分母=本组可用样本）")
     return 0
 
 

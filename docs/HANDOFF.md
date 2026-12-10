@@ -1,11 +1,11 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 07:28（阈值自伤率 `--risk` + `GATE STATUS RISK`，0.9.367）
+- 交接时间：2026-12-10 08:27（分组表补 `ov-med`/`ov-p75` 自伤率两列，0.9.368）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.367`
+- 当前版本：`0.9.368`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
-- CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 run 待推后生成
+- CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 run 待推后生成
 
 本文是接手入口；详细变更只看 `docs/` 对应日期文档，不要把本文当成完整历史。
 
@@ -13,7 +13,7 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.367` |
+| 源码版本 | `0.9.368` |
 | 当前 history | **123** 行数据（文件 124 行含表头，16 列） |
 | 严格过滤后 | **80** 条 |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
@@ -23,7 +23,7 @@
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位** |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.367`，由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.368`，由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
@@ -46,7 +46,7 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 `bash scripts/gate-status.sh` 的 `GATE STATUS SPREAD` 行给出这批 baseline 的 `n/min/p25/med/p75/max` 与 `range=(max-min)/med`。当前 `cpu-group`（EPYC 9Y24 / 2c）48 条：`2.983–3.618`、med `3.098`、range **20.5%**，已超过 15% 的 ratio 容差——慢实例可能被误判 fail，读到 fail 先看 SPREAD。
 
 `python3 scripts/gate-backtest.py` 是配套回放（0.9.365，只读）：按时间顺序重放同分组样本，第 i 条只用之前的样本算 baseline，比较 `host-first`（现状）/ `hybrid`（首跑放宽到分组 p75）/ `group-med` / `group-p75` / `group-max`。实跑 48 条 / 11 实例：`host-first`、`hybrid`、`p75`、`max` 都是 **0 fail**，只有 `group-med` 误判 1 条（`huf53m4u` 3.618）；结论是实例偏移只影响**新实例首跑**（47 条里 11 条），且 med 给最慢实例只留 1.3% 余量（自身噪声 2.8%）属结构性必挂。要改口径先跑它，别用 fail 条数当依据。
-`python3 scripts/gate-backtest.py --all-groups`（0.9.366）逐分组一行汇总 `n/inst/first/f-host/f-med/f-p75/cap/det-med`：5 组实跑只有 `EPYC 9Y24|2` 既未顶 cap 又余量不足（1.3% < 噪声 2.8%），`Xeon 8457C|2` 的 `med×1.15=4.14` 顶 cap（三口径等价）、`Xeon 6975P-C|4` 余量 12.8%，即**口径三选只影响 EPYC 9Y24 机型**；`--cpu` 入参已归一化，可直接粘贴机型全名。
+`python3 scripts/gate-backtest.py --all-groups`（0.9.366）逐分组一行汇总 `n/inst/first/f-host/f-med/f-p75/cap/det-med/ov-med/ov-p75`：5 组实跑只有 `EPYC 9Y24|2` 既未顶 cap 又余量不足（1.3% < 噪声 2.8%），`Xeon 8457C|2` 的 `med×1.15=4.14` 顶 cap（三口径等价）、`Xeon 6975P-C|4` 余量 12.8%，即**口径三选只影响 EPYC 9Y24 机型**；`--cpu` 入参已归一化，可直接粘贴机型全名。0.9.368 起表尾追加 `ov-med`/`ov-p75`（`k/n`，复用 `risk_fields`）：该组只有 `1/48` vs `0/48`，其余全 `0/n`，即 p75 方案的全部收益是消掉这 1 条。
 
 开工快照另有 `GATE STATUS RISK`（0.9.367）：`gate-threshold.py --risk` 把该 level 实际使用的样本套回当前 `thr`，给 `over-thr 1/48 2.1%`、`worst-margin -1.5%`、`state warn`——分散度只说样本多宽，自伤率才说「有几条自己过不了本阈值」，新宿主首跑只能借分组分布，`over/n` 即首跑误判的经验概率。
 

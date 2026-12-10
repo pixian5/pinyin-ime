@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.367`（2026-12-10）
+当前源码版本：`0.9.368`（2026-12-10）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **GROUP RISK COLUMN（0.9.368）**：`gate-backtest.py --all-groups` 表尾新增 `ov-med` / `ov-p75` 两列（`k/n`），把每组样本套回本组 med / p75 口径的稳态 `thr`，数有几条自己过不了——复用 `gate-threshold.py` 的 `risk_fields`，越界定义只有一份。实跑 5 组：只有 `EPYC 9Y24|2` 是 `ov-med 1/48`、`ov-p75 0/48`，其余全 `0/n`；即待拍板口径的收益（少 1 条首跑误判）与代价（稳态灵敏度降约 4pp）现在同一行可读。`GATE_BACKTEST_TEST 26/26`。详见 **[分组自伤率](docs/20261210-0827-分组自伤率-豆包.md)**。
 - **GATE RISK（0.9.367）**：`gate-threshold.py --risk`（隐含 `--spread`）把 baseline 样本套回当前 `thr`，输出 `over/over_pct/worst_margin/state` 四字段；`gate-status.sh` 增加 `GATE STATUS RISK` 行（当前 `cpu-group` 48 条里 1 条越界、`worst-margin -1.5%`、`state warn`）。分散度只说样本多宽，自伤率才说「有几条自己过不了本阈值」——新宿主首跑只能借分组分布，`over/n` 就是首跑判 fail 的经验概率。不改判定/阈值；`GATE_THRESHOLD_TEST 25/25`、`GATE_STATUS_TEST 19/19`。详见 **[阈值自伤率](docs/20261210-0728-阈值自伤率-豆包.md)**。
 - **GATE BACKTEST GROUPS（0.9.366）**：`gate-backtest.py` 修 `--cpu` 不归一化（可直接粘贴含 `(R)`/`(TM)`/`CPU` 后缀的机型全名），新增 `--all-groups` 逐分组一行汇总（`n/inst/first/f-host/f-med/f-p75/cap/det-med`）与 `--min-group-samples`。实跑 5 组：只有 `EPYC 9Y24|2` 既未顶 cap 又余量不足（1.3% < 噪声 2.8%，标 `*`）；`Xeon 8457C|2` 的 `med×1.15=4.14` 已顶 4.0 cap，三口径判定等价；`Xeon 6975P-C|4` 最慢实例余量 12.8%。结论：待拍板的口径三选**实际只影响 EPYC 9Y24 机型**。`GATE_BACKTEST_TEST 23/23`。详见 **[分组回放汇总](docs/20261210-0630-分组回放汇总-豆包.md)**。
 - **GATE BACKTEST（0.9.365）**：新增 `scripts/gate-backtest.py`，把 history 同 `CPU|核数` 分组的可用样本按时间顺序重放（第 i 条只用之前的样本算 baseline），对比 `host-first` / `hybrid` / `group-med` / `group-p75` / `group-max` 五种选样口径。实跑 48 条 / 11 实例：`host-first` 与 `hybrid` 0 fail，`group-med` 1 条误判（`huf53m4u` 3.618，相对自身中位 +2.8%）；关键是结构性余量——med 给最慢实例只留 **1.3%**，而它自身噪声 **2.8%**，属结构性必挂，p75 给 4.8% 刚好盖住。结论：实例偏移只影响**新实例首跑**（47 条里 11 条），历史 fail 条数不足以区分口径。`GATE_BACKTEST_TEST 15/15`。详见 **[门禁判定回放](docs/20261210-0530-门禁判定回放-豆包.md)**。
