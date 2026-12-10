@@ -109,14 +109,19 @@ fi
 echo "=== 3b. 合成 fail 行必须被计数 ==="
 TMPD="$(mktemp -d)"
 cp bench/perf-history.tsv "$TMPD/h.tsv"
+# 真 history 里可能已经有真实 fail 行（0.9.376 起本机快测就落过一条），
+# 所以先量基线计数，再断言「加一条 fail → 两个计数各 +1」，不写死 1。
+B_OUT="$(HISTORY="$TMPD/h.tsv" bash scripts/gate-status.sh 2>&1)"
+B_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$B_OUT")"
+B_DROP="$(awk -F'gate-drop ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$B_OUT")"
 printf '2026-12-10T13:40:00+08:00\t0.9.371\tdecode-gate\t3.100\t3.400\t3.500\t0.000\tlocal\t2.000\t-41.20\tAMD EPYC 9Y24 96-Core Processor\t2\tvefaas-testfail-xyz\tsomehost|-|-\t-\tfail\tunknown\n' >> "$TMPD/h.tsv"
 S_OUT="$(HISTORY="$TMPD/h.tsv" bash scripts/gate-status.sh 2>&1)"
 S_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"
 S_DROP="$(awk -F'gate-drop ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"
-if [ "$S_FAIL" = "1" ] && [ "$S_DROP" = "1" ]; then
-    ok "合成 1 条 fail 行 → fail 1 / gate-drop 1"
+if [ "${S_FAIL:-0}" = "$(( ${B_FAIL:-0} + 1 ))" ] && [ "${S_DROP:-0}" = "$(( ${B_DROP:-0} + 1 ))" ]; then
+    ok "合成 1 条 fail 行 → fail $B_FAIL→$S_FAIL / gate-drop $B_DROP→$S_DROP"
 else
-    bad "合成 fail 行计数" "fail=$S_FAIL drop=$S_DROP"
+    bad "合成 fail 行计数" "fail=$B_FAIL→$S_FAIL drop=$B_DROP→$S_DROP"
 fi
 rm -rf "$TMPD"
 
@@ -179,6 +184,34 @@ else
     bad "local 不受 ci_mode 影响" "$(grep '^GATE STATUS THR' <<< "$L_OUT")"
 fi
 rm -rf "$TMPC"
+
+echo "=== 8. group_min_samples 要能在快照里看见 ==="
+# v0.9.376：分组层门槛也是配置开关，快照必须把它印出来，否则「A 方案到底有没有
+# 生效」又只能靠翻配置。这里只验可见性；降级行为由 test_gate_threshold.py 用合成
+# history 验（gate-status 读的是本机实时 CPU，造不出可控分组）。
+TMPG="$(mktemp -d)"
+python3 - "$TMPG/thresholds.json" <<'PYJSON'
+import json
+import sys
+from pathlib import Path
+
+data = json.loads(Path("bench/perf/thresholds.json").read_text(encoding="utf-8"))
+data["group_min_samples"] = 10
+Path(sys.argv[1]).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+PYJSON
+G_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPG/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"
+if grep -q "| group-min-samples 10 |" <<< "$G_OUT"; then
+    ok "THR 行打印 group-min-samples 10"
+else
+    bad "THR 行缺 group-min-samples" "$(grep '^GATE STATUS THR' <<< "$G_OUT")"
+fi
+D_OUT="$(bash scripts/gate-status.sh --env local 2>&1)"
+if grep -q "| group-min-samples 1 |" <<< "$D_OUT" && grep -qE "level (cpu-group|host) \|" <<< "$D_OUT"; then
+    ok "默认 group-min 1 不改变现状"
+else
+    bad "默认 group-min 应保持旧行为" "$(grep '^GATE STATUS THR' <<< "$D_OUT")"
+fi
+rm -rf "$TMPG"
 
 echo ""
 if [ "$FAIL" = "0" ]; then

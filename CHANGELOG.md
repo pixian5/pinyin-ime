@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.376（2026-12-11）
+
+- 新增 `group_min_samples`（cpu-group 层最小样本数，默认 1=旧行为）：`gate-threshold.py` 在分组样本不足门槛时不再拿分组中位当基线，落到本 env 的 abs，并在快照里标 `level group-skip`（`GATE STATUS BASE`）。对应待拍板「A 方案」的完整形态。
+- `perf_thresholds.py` 导出 `GROUP_MIN_SAMPLES` 并校验 1..window；`gate-status.sh` 的 `GATE STATUS THR` 增加 `group-min-samples` 字段并把参数透传给阈值选择器。
+- `gate-backtest.py` 新增 `--group-min`：分组先验不足时按该行 env 的 abs 判（local 3.3 / ci 4.0），让「A 方案实施后历史会怎样」可回放。
+- 回放结论（同 commit、同 history）：A 形态（`host-min 3` + `group-min 3`）在本地会新增 6 条冷启动 fail（9Y24 +1、8457C +3、6986P +2），根因是 `local_abs_ms 3.3` 比这两组的真实中位（3.61 / 3.39）还紧——A 不是放宽，而是把首跑改判到更紧的本地 abs。
+- 自测：`GATE_THRESHOLD_TEST 32/32`、`PERF_THRESHOLDS_TEST 14/14`、`GATE_BACKTEST_TEST 38/38`、`GATE_STATUS_TEST 28/28`、`ci_static` +9 断言。
+
 ## v0.9.375（2026-12-10）
 
 - CI 口径改为配置驱动：`bench/perf/thresholds.json` 新增 `ci_mode`（`""` / `ratio` / `relative` / `abs`，默认空=沿用 ratio）。动因是待拍板 B 方案（`env=ci` 一律 abs 4.0）**在纸面被推荐、实际落不了地**——唯一入口是 workflow 往步骤注入 `PINYIN_IME_GATE_MODE`，而当前 PAT 没有 `workflow` scope、推不动 `.github/workflows/*`。改成配置后，切口径只是改一行 JSON。

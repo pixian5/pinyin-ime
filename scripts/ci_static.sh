@@ -239,6 +239,17 @@ check "快照按 env 预演 CI 口径" grep -q 'gate_effective_mode "\$ENV_LABEL
 check "快照打印 ci-mode" grep -q 'ci-mode \${CI_MODE:--}' scripts/gate-status.sh
 check "稳定门禁打印 ci-mode" grep -q 'ci-mode \${CI_MODE:--}' scripts/gate-stable.sh
 check "快照自测覆盖 ci_mode 预演" grep -q 'ci_mode=abs 时快照要预演' scripts/test_gate_status.sh
+# v0.9.376：cpu-group 层的最小样本数（A 方案的完整形态）。没有这条时「分组只有 1 条
+# 样本也当基线」，A 方案只能靠改代码才能试；现在和 ci_mode 一样是配置开关。
+check "阈值配置含 group_min_samples" python3 scripts/perf_thresholds.py --get group_min_samples
+check "阈值校验 group_min_samples" grep -q 'group_min_samples 必须是' scripts/perf_thresholds.py
+check "阈值选择器接受 group-min-samples" grep -q -- '--group-min-samples' scripts/gate-threshold.py
+check "阈值选择器区分 group-skip" grep -q 'group-skip' scripts/gate-threshold.py
+check "快照传递 group-min-samples" grep -q -- '--group-min-samples "$GROUP_MIN_SAMPLES"' scripts/gate-status.sh
+check "快照打印 group-min-samples" grep -q 'group-min-samples \$GROUP_MIN_SAMPLES' scripts/gate-status.sh
+check "回放支持 group-min" grep -q -- '--group-min' scripts/gate-backtest.py
+check "回放自测覆盖 group-min" grep -q 'group-min 3：先验不足按 abs 判' scripts/test_gate_backtest.py
+check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 check "稳定门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-stable.sh
 check "快速门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-global)' scripts/gate-decode.sh
 check "稳定门禁传递 ratio 系数" grep -q -- '--ratio-factor' scripts/gate-stable.sh

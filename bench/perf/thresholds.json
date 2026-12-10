@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "description": "decode 门禁阈值唯一配置源。host_min_samples 控制 host 级 baseline 启用门槛（默认 1=旧行为；设 3 可压住单条 baseline 的 ratio 抖动，不足时回退 cpu-group）。ratio 以 history 同宿主 p95 中位为 baseline，本轮 p95 中位 / baseline 超过 ratio_factor 判 fail；无同宿主样本时回退同 cpu_model+核数分组中位，默认不回退全局中位（跨机型不可比，直接回落本 env 的 abs）；ratio_global_fallback=true 可恢复旧行为。4.0ms cap 为兜底硬上限。legacy relative/abs 保留兼容。ci_mode 为空=CI 侧沿用 ratio（默认）；填 abs/relative 可把 CI 判定切成对应口径（v0.9.375 起配置驱动，不需要改 workflow）。",
+  "description": "decode 门禁阈值唯一配置源。host_min_samples 控制 host 级 baseline 启用门槛（默认 1=旧行为；设 3 可压住单条 baseline 的 ratio 抖动，不足时回退 cpu-group）。group_min_samples 控制 cpu-group 级 baseline 的启用门槛（默认 1=旧行为：分组 1 条样本也当基线；设 3 表示分组样本不足就整段信任降级到 abs，这正是「A 方案：给分组层套最小样本数」的完整形态）。ratio 以 history 同宿主 p95 中位为 baseline，本轮 p95 中位 / baseline 超过 ratio_factor 判 fail；无同宿主样本时回退同 cpu_model+核数分组中位，默认不回退全局中位（跨机型不可比，直接回落本 env 的 abs）；ratio_global_fallback=true 可恢复旧行为。4.0ms cap 为兜底硬上限。legacy relative/abs 保留兼容。ci_mode 为空=CI 侧沿用 ratio（默认）；填 abs/relative 可把 CI 判定切成对应口径（v0.9.375 起配置驱动，不需要改 workflow）。",
   "local_abs_ms": 3.3,
   "ci_abs_ms": 4.0,
   "cap_ms": 4.0,
@@ -13,6 +13,7 @@
   "window": 10,
   "min_samples": 3,
   "host_min_samples": 1,
+  "group_min_samples": 1,
   "ci_mode": "",
   "batch_p50_ms": 3.0,
   "batch_p95_ms": 5.0,

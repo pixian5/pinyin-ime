@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 29
+EXPECTED_CHECKS = 32
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
@@ -382,6 +382,32 @@ def main() -> int:
         )
         assert proc.returncode == 2, proc
         assert "guard 必须在" in proc.stderr, proc.stderr
+        checks += 1
+
+        # v0.9.376：cpu-group 层的样本数门槛（A 方案）。分组只有 2 条，门槛 3 →
+        # 不许拿分组中位当基线，掉到 abs，并把 level 标成 group-skip 让快照一眼可见。
+        two = [history_row(3.40, "host-b", key="Test CPU", env="local"),
+               history_row(3.45, "host-b", key="Test CPU", env="local")]
+        fields = run_case(tmp, two, host="host-a", extra=["--group-min-samples", "3"], mode="ratio")
+        assert fields[0] == "3.300", fields
+        assert fields[1] == "abs", fields
+        assert fields[16] == "group-skip", fields
+        assert fields[17] == "2", fields
+        checks += 1
+
+        # 同一份数据门槛放宽到 2 → 分组基线成立。
+        fields = run_case(tmp, two, host="host-a", extra=["--group-min-samples", "2"], mode="ratio")
+        assert fields[1] == "ratio", fields
+        assert fields[16] == "cpu-group", fields
+        checks += 1
+
+        # 门槛不足但显式开了 --ratio-global：按旧链回退全局，而不是 abs。
+        fields = run_case(
+            tmp, two, host="host-a",
+            extra=["--group-min-samples", "3", "--ratio-global"], mode="ratio",
+        )
+        assert fields[1] == "ratio", fields
+        assert fields[16] == "global", fields
         checks += 1
 
     assert checks == EXPECTED_CHECKS, f"用例数 {checks} != EXPECTED_CHECKS {EXPECTED_CHECKS}"

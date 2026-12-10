@@ -29,6 +29,8 @@ DEFAULT_RATIO_FACTOR = float(_CFG["ratio_factor"])
 DEFAULT_RATIO_GLOBAL = bool(_CFG.get("ratio_global_fallback", False))
 # host 级 baseline 启用门槛；默认 1 即旧行为，设 3 可压住单条样本的 ratio 抖动。
 DEFAULT_HOST_MIN_SAMPLES = int(_CFG.get("host_min_samples", 1))
+# group_min_samples（v0.9.376）：cpu-group 层最小样本数；默认 1 = 旧行为。
+DEFAULT_GROUP_MIN_SAMPLES = int(_CFG.get("group_min_samples", 1))
 
 
 def cpu_model() -> str:
@@ -148,8 +150,15 @@ def recent_host_key(rows, env, current_key):
     return current_key
 
 
-def ratio_baseline(rows, key, cpu, cores, host_min_samples=1):
-    """ratio 基线：当前宿主（样本数需 >= host_min_samples）> 同 CPU/核数分组 > 全局，均只取可用样本。"""
+def ratio_baseline(rows, key, cpu, cores, host_min_samples=1, group_min_samples=1,
+                   allow_global=False):
+    """ratio 基线：当前宿主（样本数需 >= host_min_samples）> 同 CPU/核数分组 > 全局，均只取可用样本。
+
+    v0.9.376：分组层也加样本数门槛 group_min_samples。分组有样本但不足门槛时：
+    - allow_global 开着 → 继续回退全局（旧链的下一级）；
+    - 否则返回 level="group-skip"（baseline 仍给分组中位，只作诊断），
+      由 ratio_pick 落成该 env 的 abs —— 对应待拍板的 A 方案。
+    """
     usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
 
     def median(values):
@@ -165,12 +174,18 @@ def ratio_baseline(rows, key, cpu, cores, host_min_samples=1):
         if normalize_cpu(row[10].strip()) == normalized_cpu
         and row[11].strip() == str(cores)
     ]
-    if group_values:
+    group_ok = len(group_values) >= group_min_samples
+    if group_values and group_ok:
         return median(group_values), "cpu-group", len(group_values)
 
     global_values = [float(row[4]) for row in usable]
+    if group_values and not allow_global:
+        # 分组样本可数但不够门槛：不当基线，也不偷偷借全局中位（跨机型不可比）。
+        return median(group_values), "group-skip", len(group_values)
     if global_values:
         return median(global_values), "global", len(global_values)
+    if group_values:
+        return median(group_values), "group-skip", len(group_values)
     return 0.0, "none", 0
 
 
@@ -299,18 +314,23 @@ def risk_fields(values, thr):
 
 
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
-               host_min_samples=1, allow_global=False):
+               host_min_samples=1, allow_global=False, group_min_samples=1):
     """返回 ratio 阈值。
 
     baseline 只认同宿主或同 CPU+核数 分组：跨机型借全局中位会把慢机器误判成
     回归（CI 7763 4c 实测 3.97ms 对全局 3.074ms 即 ratio 1.29）。默认不再回退
     全局，直接走 abs；`--ratio-global` / `ratio_global_fallback: true` 可恢复。
     """
-    baseline, level, baseline_n = ratio_baseline(rows, key, cpu, cores, host_min_samples)
-    if level == "global" and not allow_global:
+    baseline, level, baseline_n = ratio_baseline(
+        rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global)
+    if level in ("global", "group-skip") and not allow_global:
         # 保留 baseline 数值供诊断，但阈值按本 env 的 abs。
+        # `global-skip` = 只有全局可用，被「不回退全局」跳过；`group-skip` = 分组样本
+        # 不足 group_min_samples 被跳过（A 方案生效时的典型快照）。两种都要留痕，
+        # 否则看快照分不清是「没样本」还是「样本数不够」。
+        tag = "global-skip" if level == "global" else "group-skip"
         return (round(min(abs_ms, cap_ms), 1), "abs", 0, 0.0, "none", 0.0, 0.0,
-                "global-skip", baseline_n, 0.0)
+                tag, baseline_n, 0.0)
     if baseline <= 0:
         return round(min(abs_ms, cap_ms), 1), "abs", 0, 0.0, "none", 0.0, 0.0, "none", 0, 0.0
     thr = min(cap_ms, baseline * ratio_factor)
@@ -398,6 +418,8 @@ def main():
     ap.add_argument("--host", default="", help=argparse.SUPPRESS)
     ap.add_argument("--host-min-samples", type=int, default=None,
                     help="host 级 baseline 启用门槛（默认读配置，1=旧行为）")
+    ap.add_argument("--group-min-samples", type=int, default=None,
+                    help="cpu-group 级 baseline 启用门槛（默认读配置，1=旧行为）")
     ap.add_argument("--ratio-global", action=argparse.BooleanOptionalAction, default=None,
                     help="ratio 无同宿主/同 CPU 分组样本时是否回退全局中位（默认读配置，false）")
     ap.add_argument("--mode", choices=("ratio", "relative", "abs"), default="ratio")
@@ -430,9 +452,14 @@ def main():
     cores = args.cores or cpu_cores()
     host = args.host or host_name()
     host_min_samples = args.host_min_samples if args.host_min_samples is not None else DEFAULT_HOST_MIN_SAMPLES
+    group_min_samples = (args.group_min_samples if args.group_min_samples is not None
+                         else DEFAULT_GROUP_MIN_SAMPLES)
     allow_global = args.ratio_global if args.ratio_global is not None else DEFAULT_RATIO_GLOBAL
     if host_min_samples < 1:
         print(f"GATE THRESHOLD FAIL: host-min-samples 必须 >=1: {host_min_samples}", file=sys.stderr)
+        return 2
+    if group_min_samples < 1:
+        print(f"GATE THRESHOLD FAIL: group-min-samples 必须 >=1: {group_min_samples}", file=sys.stderr)
         return 2
     current_key = f"{normalize_cpu(cpu)}|{cores}|{host}"
     local_key = current_key if args.env == "local" else recent_host_key(rows, "local", current_key)
@@ -448,11 +475,11 @@ def main():
         (local_thr, local_mode, local_n, local_p95, local_match, local_p50,
          local_baseline, local_level, local_baseline_n, _) = ratio_pick(
             rows, "local", local_key, args.abs, args.cap, args.ratio_factor, cpu, cores,
-            host_min_samples, allow_global)
+            host_min_samples, allow_global, group_min_samples)
         (ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50,
          ci_baseline, ci_level, ci_baseline_n, _) = ratio_pick(
             rows, "ci", ci_key, args.abs_ci, args.cap, args.ratio_factor, cpu, cores,
-            host_min_samples, allow_global)
+            host_min_samples, allow_global, group_min_samples)
     else:
         local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
             rows, "local", local_key, args.abs, args.factor, args.cap, args.guard,

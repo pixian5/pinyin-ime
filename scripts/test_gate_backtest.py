@@ -206,7 +206,29 @@ def main() -> int:
     check("不存在的分组给出提示", "no usable samples" in empty_text, empty_text.strip()[:60])
 
     proc = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True)
-    check("--help 可用", proc.returncode == 0 and "--host-min" in proc.stdout)
+    check("--help 可用", proc.returncode == 0 and "--host-min" in proc.stdout
+          and "--group-min" in proc.stdout)
+
+    # v0.9.376：group-min 模拟 A 方案。两组对照——分组先验样本不足 3 条时，
+    # 真实门禁不拿分组中位，而按该 env 的 abs；3.50 高于 local abs 3.3 就该判 fail，
+    # 证明回放确实换成了 abs 而不是「什么都不判」。
+    cold = [
+        history_row("2026-12-10T09:00:00+08:00", 3.500, "host-a", judge="ratio"),
+        history_row("2026-12-10T09:01:00+08:00", 3.520, "host-b", judge="ratio"),
+        history_row("2026-12-10T09:02:00+08:00", 3.540, "host-c", judge="ratio"),
+    ]
+    _, text_old = run_history(cold, ["--group-min", "1"])
+    check("group-min 1：分组首条即当基线，不判 fail",
+          policy_counts(text_old).get("host-first", {}).get("fail") == 0,
+          str(policy_counts(text_old).get("host-first")))
+    _, text_new = run_history(cold, ["--group-min", "3"])
+    counts = policy_counts(text_new)
+    # 三条都是「先验不足 3」的冷启动行，全部改判 abs；3.50/3.52/3.54 都高于本地
+    # abs 3.3，所以三条全 fail —— 这正是 A 方案在本地会制造冷启动假红的地方。
+    check("group-min 3：先验不足按 abs 判，三条冷启动行全 fail",
+          counts.get("host-first", {}).get("fail") == 3, str(counts.get("host-first")))
+    check("group-min 生效时打出 NOTE 提示",
+          "模拟 A 方案" in text_new, text_new.strip()[:80])
 
     passed = sum(1 for _, ok, _ in checks if ok)
     for name, ok, detail in checks:

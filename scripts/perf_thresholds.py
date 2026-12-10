@@ -17,6 +17,12 @@ relative 软护栏、4.0ms cap、趋势固定阈值、批量上限和余量告�
 scope、推不动 .github/workflows/*，「CI 一律 abs」这类口径切换在配置里才落得了地。
 解析优先级见 scripts/lib_gate_mode.sh：显式 PINYIN_IME_GATE_MODE > ci_mode > ratio。
 
+另有 group_min_samples（v0.9.376）：cpu-group 层的最小样本数，默认 1（旧行为）。
+ratio 回退链是 host → cpu-group → global，此前只有 host 层有 host_min_samples 门槛，
+分组层无条件接受 n=1——于是「某机型全组只有一条三天前、还偏快的样本」会把阈值锁死。
+把它做成配置后，待拍板的 A 方案（分组层套最小样本数）与 B 方案（ci_mode=abs）
+都只需改一行 JSON 就能切换/对比，不必等改代码。
+
 环境变量 PINYIN_IME_THRESHOLD_CONFIG 可指向另一份 JSON，供测试/临时任务使用。
 """
 from __future__ import annotations
@@ -61,6 +67,7 @@ SHELL_NAMES = {
     "local_margin_warn_pct": "LOCAL_MARGIN_WARN_PCT",
     "ci_margin_warn_pct": "CI_MARGIN_WARN_PCT",
     "ratio_global_fallback": "RATIO_GLOBAL_FALLBACK",
+    "group_min_samples": "GROUP_MIN_SAMPLES",
     "ci_mode": "CI_MODE",
 }
 
@@ -137,6 +144,13 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         host_min = _num(data, "host_min_samples")
         if host_min < 1 or host_min != int(host_min) or host_min > window:
             _fail(f"host_min_samples 必须是 1..window 的整数: {host_min}")
+    # group_min_samples（v0.9.376）：cpu-group 层的最小样本数。默认 1 即旧行为
+    # （分组 1 条也算基线）；设 3 后分组样本不足就降级到 abs——这是「A 方案」的
+    # 完整形态，和 ci_mode 一样属于「决定只改配置、不改代码」的开关。
+    if "group_min_samples" in data:
+        group_min = _num(data, "group_min_samples")
+        if group_min < 1 or group_min != int(group_min) or group_min > window:
+            _fail(f"group_min_samples 必须是 1..window 的整数: {group_min}")
     # ci_mode 可选：空串表示「CI 侧沿用 ratio」，是默认与现状。
     if "ci_mode" in data:
         ci_mode = data["ci_mode"]

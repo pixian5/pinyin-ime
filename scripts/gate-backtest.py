@@ -103,10 +103,15 @@ def judged_by_ratio(row) -> bool:
     return True
 
 
-def replay(rows, policy, factor, cap, host_min):
+def replay(rows, policy, factor, cap, host_min, group_min=1, abs_ms=None):
     """按时间顺序重放一组样本，返回 (scored, fails)。
 
-    fails 元素：(host, p95, thr, level)；level 记录该条走的是宿主还是分组基线。
+    fails 元素：(host, p95, thr, level)；level 记录该条走的是宿主、分组基线还是 abs。
+
+    v0.9.376：`group_min` 模拟待拍板的 A 方案（cpu-group 层最小样本数）。分组先验样本
+    不足 group_min 时，真实门禁不会拿分组中位当基线，而是落到该 env 的 abs；这里同样
+    用 abs 判（abs_ms 为 {"local": x, "ci": y}），level 记 "abs"。abs_ms=None 时退回
+    旧行为（只看分组有没有样本），保证 `--group-min 1` 与历史输出完全一致。
     """
     ordered = sorted(rows, key=lambda row: row[0])
     prior = []
@@ -125,6 +130,15 @@ def replay(rows, policy, factor, cap, host_min):
         if policy in ("host-first", "hybrid") and len(host_values) >= host_min:
             base = stat_of(host_values, "med")
             level = "host"
+        elif abs_ms is not None and len(prior) < group_min:
+            # 分组先验样本不足 A 方案门槛 → 真实门禁降级到该 env 的 abs。
+            base = None
+            scored += 1
+            thr = min(cap, float(abs_ms.get((row[7] or "local").strip(), cap)))
+            if p95 > thr + 1e-9:
+                fails.append((host, p95, thr, "abs"))
+            prior.append(row)
+            continue
         else:
             base = stat_of([float(item[4]) for item in prior], _POLICY_STAT[policy])
         if base is not None:
@@ -150,7 +164,8 @@ def group_buckets(rows, gt):
     return buckets
 
 
-def summarize_groups(rows, gt, factor, cap, host_min, min_samples):
+def summarize_groups(rows, gt, factor, cap, host_min, min_samples,
+                     group_min=1, abs_ms=None):
     """逐分组一行汇总：口径差异是不是只出现在某一机型上一眼可见。"""
     buckets = group_buckets(rows, gt)
     picked = [(key, items) for key, items in buckets.items() if len(items) >= min_samples]
@@ -160,7 +175,8 @@ def summarize_groups(rows, gt, factor, cap, host_min, min_samples):
         return 1
     print(
         f"GATE BACKTEST GROUPS | groups {len(picked)} | factor {factor:.2f} "
-        f"| cap {cap:.3f} | host-min {host_min} | min-samples {min_samples}"
+        f"| cap {cap:.3f} | host-min {host_min} | group-min {group_min} "
+        f"| min-samples {min_samples}"
     )
     print("NOTE         history 仅含 margin>=0 的过关行，本回放只能量误判、量不了漏判")
     rows_out = []
@@ -185,7 +201,7 @@ def summarize_groups(rows, gt, factor, cap, host_min, min_samples):
                 seen.add(row[12])
         fails = {}
         for policy in ("host-first", "group-med", "group-p75"):
-            scored, items = replay(group, policy, factor, cap, host_min)
+            scored, items = replay(group, policy, factor, cap, host_min, group_min, abs_ms)
             fails[policy] = len(items)
         # 自伤率（v0.9.368）：把分组全量样本套回本组稳态 thr，数有几条自己过不了。
         # 复用 gate-threshold.py 的 risk_fields，保证「over」的定义只有一份；
@@ -313,6 +329,10 @@ def main(argv=None):
     parser.add_argument("--factor", type=float, default=None, help="ratio 容差，默认读统一配置")
     parser.add_argument("--cap", type=float, default=None, help="硬 cap，默认读统一配置")
     parser.add_argument("--host-min", type=int, default=None, help="宿主基线最少样本数")
+    parser.add_argument(
+        "--group-min", type=int, default=None,
+        help="cpu-group 基线最少样本数（模拟 A 方案）；不足时按该 env 的 abs 判，默认读配置",
+    )
     parser.add_argument("--fail-limit", type=int, default=20, help="FAILS 明细最多打印多少条")
     parser.add_argument(
         "--all-groups", action="store_true",
@@ -334,6 +354,12 @@ def main(argv=None):
     factor = args.factor if args.factor is not None else float(gt.DEFAULT_RATIO_FACTOR)
     cap = args.cap if args.cap is not None else float(gt.DEFAULT_CAP_MS)
     host_min = args.host_min if args.host_min is not None else int(gt.DEFAULT_HOST_MIN_SAMPLES)
+    group_min = (args.group_min if args.group_min is not None
+                 else int(getattr(gt, "DEFAULT_GROUP_MIN_SAMPLES", 1)))
+    group_min = max(1, group_min)
+    # 分组不足时的兜底阈值：按行自己的 env 取 abs（CI 4.0 / 本地 3.3）。
+    abs_ms = {"local": float(gt._CFG["local_abs_ms"]), "ci": float(gt._CFG["ci_abs_ms"])} \
+        if group_min > 1 else None
 
     path = Path(args.history)
     if not path.is_absolute() and not path.exists():
@@ -353,6 +379,11 @@ def main(argv=None):
         f"| relative {judge_counts['relative']} | abs {judge_counts['abs']} "
         f"| unknown {judge_counts['unknown']} | skip-abs {judge_counts['abs']}"
     )
+    if group_min > 1:
+        print(
+            f"NOTE         group-min {group_min}：分组先验样本不足时按该 env abs 判"
+            f"（local {abs_ms['local']:.1f} / ci {abs_ms['ci']:.1f}），模拟 A 方案"
+        )
     if judge_counts["abs"]:
         print("NOTE         abs 行判定用 env abs（如 4.0ms），不参与 ratio 判定统计，只当基线样本")
     if args.all_groups:
@@ -361,7 +392,8 @@ def main(argv=None):
                 rows, gt, factor, cap, max(1, args.min_group_samples), host_min
             )
         return summarize_groups(
-            rows, gt, factor, cap, host_min, max(1, args.min_group_samples)
+            rows, gt, factor, cap, host_min, max(1, args.min_group_samples),
+            group_min, abs_ms,
         )
     cpu, cores = pick_group(rows, gt, args.cpu or None, args.cores or None)
     if not cpu:
@@ -376,13 +408,16 @@ def main(argv=None):
         return 1
 
     if args.first_run:
+        if group_min > 1:
+            print(f"NOTE         --first-run 不含 group-min {group_min} 的影响（只对比 med/p75 选样）")
         return report_first_runs(group, factor, cap, host_min)
 
     medians = instance_medians(group)
     display_cpu = next((row[10].strip() for row in group if row[10].strip()), cpu)
     print(
         f"GATE BACKTEST | group {display_cpu}|{cores} | usable {len(group)} "
-        f"| instances {len(medians)} | factor {factor:.2f} | cap {cap:.3f} | host-min {host_min}"
+        f"| instances {len(medians)} | factor {factor:.2f} | cap {cap:.3f} "
+        f"| host-min {host_min} | group-min {group_min}"
     )
     # 口径边界（v0.9.371 更新）：v0.9.370 起失败行会以 gate=fail 落盘，但 sample_usable
     # 仍把 fail 行整段剔掉——所以回放用的还是「只含可用过关样本」的基线。失败行不参与
@@ -402,7 +437,7 @@ def main(argv=None):
 
     details = {}
     for policy in POLICIES:
-        scored, fails = replay(group, policy, factor, cap, host_min)
+        scored, fails = replay(group, policy, factor, cap, host_min, group_min, abs_ms)
         false = [
             item for item in fails
             if item[1] <= medians[item[0]] * factor + 1e-9

@@ -118,6 +118,23 @@ def main() -> int:
         assert "ci_mode" in proc.stderr, proc.stderr
         checks += 1
 
+        # v0.9.376：group_min_samples 必须能导出到 shell，且非法值拒绝。
+        payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
+        payload["group_min_samples"] = 3
+        custom.write_text(json.dumps(payload), encoding="utf-8")
+        proc = run("--config", str(custom), "--shell")
+        assert proc.returncode == 0, proc.stderr
+        assert "GROUP_MIN_SAMPLES=3" in proc.stdout, proc.stdout
+        checks += 1
+
+        payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
+        payload["group_min_samples"] = 0
+        bad.write_text(json.dumps(payload), encoding="utf-8")
+        proc = run("--config", str(bad))
+        assert proc.returncode == 2, proc
+        assert "group_min_samples" in proc.stderr, proc.stderr
+        checks += 1
+
         payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
         payload["relative_guard_ms"] = 4.1
         bad.write_text(json.dumps(payload), encoding="utf-8")
@@ -126,7 +143,7 @@ def main() -> int:
         assert "relative_guard_ms" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"PERF_THRESHOLDS_TEST OK ({checks}/12)")
+    print(f"PERF_THRESHOLDS_TEST OK ({checks}/14)")
     return 0
 
 
