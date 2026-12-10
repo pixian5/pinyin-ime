@@ -207,8 +207,11 @@ check "快速门禁可传 ratio-global" grep -q -- 'RATIO_GLOBAL_ARGS=(--ratio-g
 check "稳定门禁传递 ratio 系数" grep -q -- '--ratio-factor' scripts/gate-stable.sh
 check "快速门禁传递 ratio 系数" grep -q -- '--ratio-factor' scripts/gate-decode.sh
 check "稳定门禁输出 baseline 级别" grep -q 'baseline {baseline:.3f} ({baseline_level})' scripts/gate-stable.sh
-check "稳定门禁失败不写 history" grep -q 'GATE HISTORY' scripts/gate-stable.sh
-check "快速门禁失败不写 history" grep -q 'GATE HISTORY' bench/perf/gate-decode.js
+check "稳定门禁失败留痕可关" grep -q 'PINYIN_IME_HISTORY_FAIL' scripts/gate-stable.sh
+check "快速门禁失败留痕可关" grep -q 'PINYIN_IME_HISTORY_FAIL' bench/perf/gate-decode.js
+check "快速门禁写第16列 gate" grep -q 'gateState' bench/perf/gate-decode.js
+check "阈值选择器剔除 fail 行" grep -q '"fail"' scripts/gate-threshold.py
+check "样本过滤器剔除 fail 行" grep -q 'gate_fail' scripts/filter_perf_history.py
 check "重复门禁失败回滚 history" grep -q 'GATE REPEAT ROLLBACK' scripts/gate-repeat.sh
 check "阈值选择器过滤坏样本" grep -q 'sample_usable' scripts/gate-threshold.py
 check "稳定门禁诊断用 over-thr" grep -Fq 'over-thr {over_thr}/{runs}' scripts/gate-stable.sh

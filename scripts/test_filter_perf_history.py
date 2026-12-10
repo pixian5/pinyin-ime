@@ -26,11 +26,12 @@ def row(
     cores: str = "2",
     cpu: str = "CPU",
     host_fp: str | None = None,
+    gate: str = "ok",
 ) -> str:
     fingerprint = host_fp if host_fp is not None else f"{cpu}|{cores}|1 kB"
     return "\t".join(
         [ts, version, mode, p50, p95, "0.000", "0.000", "local",
-         thr, margin, cpu, cores, host, fingerprint, "0.10", "ok"]
+         thr, margin, cpu, cores, host, fingerprint, "0.10", gate]
     )
 
 
@@ -93,6 +94,25 @@ def main() -> int:
         ),
         check("bad_columns", [valid_a, "\t".join(["x"] * 15)], rc=2, want="列数"),
         check("duplicate_timestamp", [valid_a, valid_a], rc=2, want="timestamp 与第 2 行重复"),
+        # v0.9.370：失败行留痕但不进基线；unknown（旧行/旧快测行）仍按可用来。
+        check(
+            "gate_fail_dropped",
+            [row("2026-12-08T01:08:00Z", gate="fail")],
+            rc=0,
+            want="gate_fail 1",
+        ),
+        check(
+            "gate_fail_mixed",
+            [valid_a, row("2026-12-08T01:09:00Z", gate="fail")],
+            rc=0,
+            want="kept 1",
+        ),
+        check(
+            "gate_unknown_kept",
+            [row("2026-12-08T01:10:00Z", gate="unknown")],
+            rc=0,
+            want="kept 1",
+        ),
     ]
     passed = sum(cases)
     print(f"PERF_FILTER_TEST {'OK' if passed == len(cases) else 'FAIL'} ({passed}/{len(cases)})")

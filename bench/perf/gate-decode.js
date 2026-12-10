@@ -18,7 +18,10 @@ const deferAbs = process.argv.includes('--defer-abs');
 const root = path.resolve(__dirname, '..', '..');
 const historyFile = path.join(root, 'bench', 'perf-history.tsv');
 const versionFile = path.join(root, 'VERSION');
-const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\n';
+// v0.9.370：表头补齐第 16 列 gate，与 scripts/gate-stable.sh 写入侧保持一致。
+// 之前这里只有 15 列，快测先跑时会把 history 建成 15 列表头，stable 再迁移成
+// 16 列并把快测行标成 unknown，导致快测行永远没有 ok 标记。
+const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\n';
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
 const candidates = [
   process.env.PINYIN_IME_LM,
@@ -130,7 +133,8 @@ function readVersion() {
   }
 }
 
-// 历史表 v0.9.320 起为 15 列；旧 10/13 列行补空，保持旧行可读。
+// 历史表 v0.9.320 起为 15 列，v0.9.370 起补第 16 列 gate；
+// 旧 10/13/15 列行补空（15 列的 gate 补 unknown），保持旧行可读。
 function ensureHistoryHeader() {
   if (!fs.existsSync(historyFile) || fs.statSync(historyFile).size === 0) {
     fs.mkdirSync(path.dirname(historyFile), { recursive: true });
@@ -138,7 +142,7 @@ function ensureHistoryHeader() {
     return true;
   }
   const lines = fs.readFileSync(historyFile, 'utf8').split(/\r?\n/);
-  if (lines.length && lines[0].includes('load1')) return true;
+  if (lines.length && lines[0].includes('load1') && lines[0].includes('gate')) return true;
 
   const migrated = [HISTORY_HEADER.trimEnd()];
   for (const line of lines.slice(1)) {
@@ -149,13 +153,15 @@ function ensureHistoryHeader() {
     if (cols.length === 10) cols.push('-', '-', '-');
     if (cols.length === 13) cols.push('-', '-');
     if (cols.length === 14) cols.push('-');
-    if (cols.length === 15) migrated.push(cols.join('\t'));
+    // 15 列 = 旧 gate-decode.js 写出的行，没有 gate 状态，按 unknown 处理。
+    if (cols.length === 15) cols.push('unknown');
+    if (cols.length === 16) migrated.push(cols.join('\t'));
   }
   fs.writeFileSync(historyFile, migrated.join('\n') + '\n', 'utf8');
   return true;
 }
 
-function appendHistory(values, marginPct) {
+function appendHistory(values, marginPct, gateState) {
   if (!ensureHistoryHeader()) return false;
   const row = [
     timestamp(),
@@ -173,6 +179,7 @@ function appendHistory(values, marginPct) {
     host.host || '-',
     hostFingerprint,
     startLoad1,
+    gateState,
   ].join('\t');
   fs.appendFileSync(historyFile, row + '\n', 'utf8');
   return true;
@@ -229,11 +236,15 @@ const values = {
 };
 // 诊断专用：只改本次内存中的样本，不写历史；用于验证 GATE DIAG 的
 // “abs 3.6 / host p95 3.88”失败形态。正常 CI 不设此环境变量。
+// v0.9.370：失败行也落盘后，这个钩子必须显式关闭写入，否则假样本会进
+// history（还可能被当 fail 行留痕），污染后续基线。
+let diagnosticFake = false;
 const fakeP95 = process.env.PINYIN_IME_GATE_DIAG_FAKE_P95;
 if (fakeP95 !== undefined && fakeP95 !== '') {
   const n = Number(fakeP95);
   if (!Number.isFinite(n) || n <= 0) fail(`PINYIN_IME_GATE_DIAG_FAKE_P95 非法: ${fakeP95}`);
   values.fastP95 = n;
+  diagnosticFake = true;
 }
 const delta = Number(ab[3]);
 const fastDelta = Number(fast[3]);
@@ -251,14 +262,21 @@ const marginPct = ((absIncMs - values.fastP95) / absIncMs) * 100;
 const marginState = values.fastP95 > absIncMs
   ? 'fail'
   : marginPct >= 10 ? 'ok' : marginPct >= 3 ? 'warn' : 'near';
-const historyEnabled = process.env.PINYIN_IME_GATE_HISTORY !== '0';
+// 诊断假样本一律不落历史（0.9.370 前靠“失败不写”隐式保证，现在要显式挡）。
+const historyEnabled = process.env.PINYIN_IME_GATE_HISTORY !== '0' && !diagnosticFake;
+// v0.9.370：失败行默认也落 history 留痕（gate=fail），基线侧按 gate 列剔除；
+// PINYIN_IME_HISTORY_FAIL=0 回到“失败不落盘”的旧行为。
+const historyFailRecord = process.env.PINYIN_IME_HISTORY_FAIL !== '0';
 let historyOk = true;
-if (historyEnabled && ok) {
-  historyOk = appendHistory(values, marginPct);
+if (historyEnabled && (ok || historyFailRecord)) {
+  historyOk = appendHistory(values, marginPct, ok ? 'ok' : 'fail');
+  if (!ok) {
+    console.error(`GATE HISTORY | fail row | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(3)} | margin ${marginPct.toFixed(2)}% | note 只留痕，不进基线`);
+  }
 } else if (historyEnabled) {
-  console.error(`GATE HISTORY | skipped fail | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(3)} | reason gate fail`);
+  console.error(`GATE HISTORY | skipped fail | p95 ${values.fastP95.toFixed(3)} | thr ${absIncMs.toFixed(3)} | reason gate fail | kept off by PINYIN_IME_HISTORY_FAIL=0`);
 }
-const historyLabel = !historyEnabled ? '-' : ok ? (historyOk ? 'y' : 'n') : 'skip-fail';
+const historyLabel = !historyEnabled ? '-' : (ok ? (historyOk ? 'y' : 'n') : (historyFailRecord ? (historyOk ? 'fail' : 'n') : 'skip-fail'));
 
 console.log(out.trim());
 console.log(`DECODE GATE | delta ${delta.toFixed(1)}% | cases ${mismatch} | dur ${dur.toFixed(2)}s | ci ${ok ? 'ok' : 'fail'}`);
@@ -269,7 +287,7 @@ console.log(`GATE MARGIN | thr ${absIncMs.toFixed(3)} | p95 ${values.fastP95.toF
 if (marginState === 'warn' || marginState === 'near') {
   console.log(`GATE MARGIN ${marginState.toUpperCase()}: 建议重测基线；RETEST: ${retestCommand()}`);
 }
-if (historyEnabled && ok && !historyOk) fail(`无法追加历史 ${historyFile}`);
+if (historyEnabled && (ok || historyFailRecord) && !historyOk) fail(`无法追加历史 ${historyFile}`);
 if (!ok) {
   console.error(`断言失败：relative=${relativeOk} abs=${absOk} dblslow=${dblSlowCaught} ` +
     `fastP50=${values.fastP50} fastP95=${values.fastP95} fastDelta=${fastDelta}% fastDiff=${fastDiff} ` +

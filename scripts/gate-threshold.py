@@ -99,10 +99,14 @@ def row_key(row) -> str:
 def sample_usable(row) -> bool:
     """只让通过口径的旧样本进入阈值窗口。
 
-    新写入的 gate fail 行已在 gate-stable / gate-decode 侧拦截；这里再兜底
-    过滤旧 history 里的负 margin、超 cap、margin 不一致行，避免历史坏样本
-    继续影响 relative 阈值。
+    v0.9.370 起 `gate-stable.sh` 也把门禁失败行落盘（第 16 列 `gate` 写 `fail`），
+    目的是让回归在 history/趋势里留痕；这些行必须挡在基线之外，否则失败样本
+    会把宿主中位（或分组中位）拖高，等于自己抬高门槛、掩盖真实回归（自伤）。
+    旧 history 没有 gate 列、或写的是 `unknown` 时按“未标记”处理，继续走下面的
+    数值兜底（负 margin、超 cap、margin 不一致）。
     """
+    if len(row) > 15 and row[15].strip().lower() == "fail":
+        return False
     try:
         p95 = float(row[4])
         thr = float(row[8])

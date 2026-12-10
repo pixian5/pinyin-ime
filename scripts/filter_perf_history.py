@@ -11,7 +11,9 @@
 - host 指纹非空时必须是 `CPU|核数|MemTotal` 三段，且 CPU/核数与列一致，
   防止机型字段和宿主指纹互相矛盾。
 
-新写入只落 gate ok 样本；旧 history 没有 gate 状态，margin<0 仍作为部分 fail 行识别。
+v0.9.370 起 gate-stable 会把门禁失败行也落盘（gate=fail）留痕，这类行一律丢弃
+（原因 `gate_fail`），不进基线样本；旧 history 没有 gate 状态（或为 unknown），
+margin<0 仍作为部分 fail 行识别。
 """
 from __future__ import annotations
 
@@ -107,6 +109,9 @@ def classify(row: dict[str, str], wanted_version: str | None) -> str:
     """返回空字符串表示保留，否则返回丢弃原因。"""
     if row["mode"] != "decode-gate":
         return "mode"
+    # v0.9.370：失败行也落盘（留痕），但绝不参与基线；unknown/缺失按旧行处理。
+    if row.get("gate", "").strip().lower() == "fail":
+        return "gate_fail"
     if wanted_version is not None and row["version"] != wanted_version:
         return "version"
     if not SEMVER_RE.fullmatch(row["version"]):
@@ -211,7 +216,7 @@ def main() -> int:
     for reason, count in sorted(dropped.items()):
         print(f"PERF_FILTER DROP | {reason} {count}", file=sys.stderr)
     print(
-        "PERF_FILTER NOTE | 新 history 只落 gate ok 样本；旧行无 gate 状态，margin<0 仍作为部分 fail 识别",
+        "PERF_FILTER NOTE | v0.9.370 起失败行也落盘（gate=fail），一律按 gate_fail 剔除；旧行无 gate 状态，margin<0 仍作为部分 fail 识别",
         file=sys.stderr,
     )
     return 0

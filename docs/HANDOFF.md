@@ -1,8 +1,8 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-10 09:12（新增 `--first-run` 首跑预演，0.9.369）
+- 交接时间：2026-12-10 12:31（失败行改回 history 留痕 + 选样侧剔除，0.9.370）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.369`
+- 当前版本：`0.9.370`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - 工作区：提交前有本轮改动；提交后应 clean
 - CI：`af441aa`+`a0b7ba0`（0.9.364）的 [run 48398886443](https://github.com/pixian5/pinyin-ime/actions/runs/48398886443) 为 **success**（6 success / 2 skipped）；0.9.365 的 [run 48409933042](https://github.com/pixian5/pinyin-ime/actions/runs/48409933042) success（6 success / 2 skipped）；0.9.367 的 [run 48431148825](https://github.com/pixian5/pinyin-ime/actions/runs/48431148825) success；0.9.368 的 [run 48440133988](https://github.com/pixian5/pinyin-ime/actions/runs/48440133988) success；0.9.369 的 [run 48456982364](https://github.com/pixian5/pinyin-ime/actions/runs/48456982364) success
@@ -13,8 +13,8 @@
 
 | 项 | 当前值 |
 |---|---|
-| 源码版本 | `0.9.369` |
-| 当前 history | **123** 行数据（文件 124 行含表头，16 列） |
+| 源码版本 | `0.9.370` |
+| 当前 history | **123** 行数据（文件 124 行含表头，16 列；第 16 列 `gate` 现可能为 `ok` / `fail` / `unknown`） |
 | 严格过滤后 | **80** 条 |
 | `perf-trend.tsv` | **8** 行数据（文件 9 行含表头，17 列） |
 | `perf-trend-ci.tsv` | **7** 行数据（文件 8 行含表头） |
@@ -23,7 +23,7 @@
 | 门禁模式 | `ratio`，baseline 级别 host → cpu-group；**默认不回退全局中位** |
 | ratio 上限 | `1.15` |
 | 硬 cap | `4.0ms`（CI 与本地一致） |
-| chroot CLI | `0.9.369`，由 `scripts/rebuild_gate_cli.sh` 重建 |
+| chroot CLI | `0.9.369`（源码已 0.9.370，纯脚本改动，CLI 无需重建），由 `scripts/rebuild_gate_cli.sh` 重建 |
 | 已知宿主 | `huf53m4u`（3 条，baseline 3.518）、`xsd9rmow`（3 条，3.298）、`81m`/`g6g4`/`8u4p`（各 3 条）、`m44`（0 条，实例不可达） |
 
 严格过滤统计（`scripts/filter_perf_history.py --history bench/perf-history.tsv`）：
@@ -82,7 +82,7 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 | 放宽 `4.0ms` 硬 cap | 否决。cap 是审计边界，不用机器慢换通过率。 |
 | 跨机型借全局中位算 ratio | 否决（0.9.361）。CI 7763 与本地 9Y24 差约 29%，ratio 1.29 连挂 4 次。 |
 | 伪造/补造 history 样本 | 否决。只能真实采样；其它宿主样本不能写成 m44。 |
-| 失败样本继续写 history | 否决。只在 gate ok 时写，gate-repeat 失败整 run 回滚。 |
+| 失败样本继续写 history | **0.9.370 起改为写**：`gate=fail` 只留痕，选样侧（`gate-threshold.py` / `filter_perf_history.py`）按 `gate` 列剔除；`PINYIN_IME_HISTORY_FAIL=0` 回旧行为。0.9.351 的「失败不写」已否决（会挖空时间序列）。 |
 | 把 ratio 的 `thr` 四舍五入到 1 位 | 否决。会把 3.542 写成 3.500，history 审计失真。 |
 | 用宿主 glibc 直接跑 chroot CLI | 否决。glibc/GLIBCXX 版本不够，必须 ld-linux 包装。 |
 | 手写 rsync/cmake/包装流程 | 否决（0.9.362）。已固化为 `scripts/rebuild_gate_cli.sh`。 |
@@ -95,7 +95,7 @@ DROP host_missing 30 / margin_negative 3 / mode 7 / thr_over_cap 3
 | `scripts/gate-stable.sh` | 稳定门禁；CLI 版本/机型校验、ratio 判定、4.0 cap、batch 门限、只在 gate ok 写 history |
 | `scripts/gate-repeat.sh` | 同宿重复门禁；失败整 run 回滚 |
 | `scripts/gate-decode.sh` | 门禁入口；`--fast` 单次自查，默认 ratio |
-| `bench/perf/gate-decode.js` | 单次采样；thr 打印 3 位小数；失败不写 history |
+| `bench/perf/gate-decode.js` | 单次采样；thr 打印 3 位小数；v0.9.370 起表头/行都带第 16 列 `gate`，失败写 `fail`（`PINYIN_IME_HISTORY_FAIL=0` 关闭），诊断假样本一律不写 |
 | `scripts/perf_thresholds.py` | 统一阈值配置读取/校验；导出 shell 变量 |
 | `bench/perf/thresholds.json` | `local_abs 3.3 / ci_abs 4.0 / cap 4.0 / guard 3.9 / factor 1.25 / ratio_factor 1.15 / ratio_global_fallback false / host_min_samples 1` |
 | `scripts/rebuild_gate_cli.sh` | chroot 同步 + 增量编译 + ld-linux 包装 + 版本校验（幂等） |
@@ -149,7 +149,7 @@ PINYIN_IME_CLI=/tmp/pinyin_ime_cli.sh PINYIN_IME_GATE_HISTORY=0 \
 PINYIN_IME_TREND_RECORD=0 bash scripts/gate-decode.sh --fast
 ```
 
-补样（宿主必须与样本一致；只落 `gate ok` 行，任一次 fail 整 run 回滚）：
+补样（宿主必须与样本一致；fail 行会落盘但选样侧剔除，任一次 fail 整 run 仍回滚）：
 
 ```bash
 cp bench/perf-history.tsv /tmp/perf-history-before-bootstrap.tsv

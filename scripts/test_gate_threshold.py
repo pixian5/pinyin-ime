@@ -14,14 +14,18 @@ HEADER = (
 )
 
 
-def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local") -> str:
+def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None) -> str:
     fingerprint_key = fp_key if fp_key is not None else key
     margin = (4.0 - p95) / 4.0 * 100.0
-    return "\t".join([
+    cols = [
         "2026-12-07T20:00:00+08:00", "0.9.999", "decode-gate",
         "2.500", f"{p95:.3f}", "0.000", "0.000", env, "4.000", f"{margin:.2f}",
         key, "2", host_name, f"{fingerprint_key}|2|4129432 kB", "0.47",
-    ])
+    ]
+    # gate=None 写出 15 列旧行（无 gate 列），否则追加第 16 列。
+    if gate is not None:
+        cols.append(gate)
+    return "\t".join(cols)
 
 
 def run_case(
@@ -91,6 +95,22 @@ def main() -> int:
         fields = run_case(tmp, rows, host="host-b")
         assert fields[12] == "same", fields
         assert float(fields[0]) == 2.5, fields
+        checks += 1
+
+        # v0.9.370：gate=fail 行即使 p95 很低也不得进基线（否则会拉低中位、
+        # 把门槛放到看不见回归）。3 条 ok(3.0/3.1/3.2) + 3 条 fail(0.5) → med 仍 3.1。
+        ok_rows = [history_row(3.0 + i / 10, "host-a", gate="ok") for i in range(3)]
+        control = run_case(tmp, ok_rows)
+        polluted = run_case(tmp, ok_rows + [history_row(0.5, "host-a", gate="fail") for _ in range(3)])
+        assert polluted[0] == control[0], (polluted, control)
+        assert polluted[12] == "same", polluted
+        assert polluted[15:18] == control[15:18], (polluted, control)
+        checks += 1
+
+        # gate=unknown（旧行/旧快测行）仍按可用样本处理，不能被误杀。
+        unknown = run_case(tmp, [history_row(3.0 + i / 10, "host-a", gate="unknown") for i in range(3)])
+        assert unknown[0] == control[0], (unknown, control)
+        assert unknown[12] == "same", unknown
         checks += 1
 
         # 同宿主 raw 4.25：默认软护栏 3.9，不允许顶到 4.0 cap。
@@ -335,7 +355,7 @@ def main() -> int:
         assert "guard 必须在" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"GATE_THRESHOLD_TEST OK ({checks}/25)")
+    print(f"GATE_THRESHOLD_TEST OK ({checks}/27)")
     return 0
 
 

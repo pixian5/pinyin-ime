@@ -2,8 +2,9 @@
 # 自适应 decode 门禁：先采 3 次；全 <80% 阈值直接 fast-pass；
 # 其余情况补到 GATE_SAMPLES（默认 10）取中位数，不在 3 个样本上 early-fail。
 # 单次采样用 gate-decode.js --defer-abs，避免一次离群 p95 直接判红；
-# 相对收益/候选差异仍在每次采样里硬失败；gate fail 的汇总行不写 history，
-# 防止坏样本进入阈值窗口后被后续重复门禁当 bootstrap。
+# 相对收益/候选差异仍在每次采样里硬失败。v0.9.370 起门禁失败行也写 history
+# （第 16 列 gate=fail）留痕，但基线选样一律剔除，防止坏样本被当 bootstrap；
+# 只想留旧行为（失败不落盘）用 PINYIN_IME_HISTORY_FAIL=0。
 # 本地 full/10 次/thr=4.0/relative 会把稳定中位自动追加到 bench/perf-trend.tsv；
 # CI 任意 thr 的 relative/abs 行写 bench/perf-trend-ci.tsv，比较时按 thr_ms 分组；
 # PINYIN_IME_TREND_GROUP=0 时 CI 只记 thr=4.0（回到 0.9.341 及以前的口径）；
@@ -326,12 +327,16 @@ except OSError:
     pass
 
 history_ok = False
+# v0.9.370：失败行默认也落盘（gate=fail），只做留痕，基线选样由
+# gate-threshold.py / filter_perf_history.py 按 gate 列剔除。
+history_fail_record = os.environ.get("PINYIN_IME_HISTORY_FAIL", "1") != "0"
 if not history_write:
     print("GATE HISTORY | disabled by PINYIN_IME_GATE_HISTORY=0", file=sys.stderr)
-elif not gate_ok:
+elif not gate_ok and not history_fail_record:
     print(
         f"GATE HISTORY | skipped fail | p95 {med_fast_p95:.3f} | thr {thr:.3f} | "
-        f"path {path_label} | runs {runs} | reason gate fail",
+        f"path {path_label} | runs {runs} | reason gate fail | "
+        f"kept off by PINYIN_IME_HISTORY_FAIL=0",
         file=sys.stderr,
     )
 else:
@@ -354,17 +359,32 @@ else:
             host_name or '-',
             host_fp,
             load1,
-            "ok",
+            "ok" if gate_ok else "fail",
         ])
         with history_file.open("a", encoding="utf-8") as fh:
             fh.write(row + "\n")
         history_ok = True
+        if not gate_ok:
+            print(
+                f"GATE HISTORY | fail row | p95 {med_fast_p95:.3f} | thr {thr:.3f} | "
+                f"margin {margin:+.2f}% | path {path_label} | runs {runs} | "
+                f"note 只留痕，不进基线",
+                file=sys.stderr,
+            )
     except OSError as exc:
         print(f"GATE STABLE FAIL: 无法追加历史 {history_file}: {exc}", file=sys.stderr)
 
 sorted_p95 = sorted(fast_p95)
-# history 列：off=显式关闭，y=已写，skip-fail=门禁失败未写，n=写失败。
-history_label = "off" if not history_write else ("y" if history_ok else ("skip-fail" if not gate_ok else "n"))
+# history 列：off=显式关闭，y=已写通过行，fail=已写失败行（仅留痕），
+# skip-fail=门禁失败且 PINYIN_IME_HISTORY_FAIL=0 未写，n=写失败。
+if not history_write:
+    history_label = "off"
+elif history_ok:
+    history_label = "y" if gate_ok else "fail"
+elif not gate_ok:
+    history_label = "skip-fail"
+else:
+    history_label = "n"
 # 诊断文案用 over-thr：这里统计 p95 > 当次门禁阈值 thr，不是 4.0ms 硬 cap。
 # 趋势列已于 v0.9.356 改名 over_thr，旧表头读入时自动迁移。
 over_thr = sum(1 for value in fast_p95 if value > thr)
@@ -457,9 +477,12 @@ if trend_enabled:
         f"GATE TREND GROUP | {'on' if trend_group_enabled else 'off'} | "
         f"env {env_label}"
     )
+# 趋势只收通过行：失败行虽已落 history 留痕，但趋势表被外部消费方当“健康曲线”读，
+# 混入 fail 行会破坏 thr/p95 单调与 over_thr 的口径，故这里显式要求 gate_ok。
+history_ok_for_trend = history_ok and gate_ok
 local_trend_eligible = (
     trend_enabled
-    and history_ok
+    and history_ok_for_trend
     and path_label == "full"
     and env_label == "local"
     and gate_mode == "relative"
@@ -470,7 +493,7 @@ ci_trend_eligible, ci_trend_reason = trend_policy.ci_trend_eligible(
     env=env_label,
     gate_mode=gate_mode,
     runs=runs,
-    history_ok=history_ok,
+    history_ok=history_ok_for_trend,
     thr=thr,
     trend_enabled=trend_enabled,
     group_enabled=trend_group_enabled,

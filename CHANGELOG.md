@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.370（2026-12-10）
+
+- 门禁失败行改为**落盘留痕**：`gate-stable.sh` 在 `gate fail` 时也追加 history，第 16 列写 `gate=fail`（通过写 `ok`），`PINYIN_IME_HISTORY_FAIL=0` 可回到 0.9.351 的「失败不写」；`history` 标签细分为 `fail` / `skip-fail`。趋势仍只收通过行（新增 `history_ok_for_trend = history_ok and gate_ok`），避免失败点混进被外部当健康曲线读的趋势表。
+- 修 `bench/perf/gate-decode.js` **少写第 16 列**：此前快测侧表头只有 15 列，快测先跑会把 history 建成 15 列，`gate-stable.sh` 再迁移成 16 列并把快测行标为 `unknown`，快测行永远没有 ok 标记；现在表头带 `gate`、`ensureHistoryHeader` 要求 `load1` 与 `gate` 并存、15 列旧行补 `unknown`，`appendHistory` 增参 `gateState`。
+- 诊断钩子 `PINYIN_IME_GATE_DIAG_FAKE_P95` 显式不落历史（0.9.370 前靠「失败不写」隐式保证，失败行落盘后该保证失效）。
+- 选样侧双保险：`gate-threshold.py::sample_usable` 与 `filter_perf_history.py::classify` 均剔除 `gate=fail`（原因 `gate_fail`），缺列/`unknown` 按旧行放行。
+- 实测：同 history 加 1 条 fail 行，filter 仍 `kept 80`（`gate_fail 1`）、`gate-threshold --risk` 输出逐字段不变；`GATE_THRESHOLD_TEST 27/27`、`PERF_FILTER_TEST 9/9`、`ci_static` 新增 5 条断言。
+
 ## v0.9.369（2026-12-10）
 
 - `gate-backtest.py` 新增 `--first-run`：只预演「宿主先验样本 < `host_min_samples`、必须借分组基线」的行，逐条列出 `prior / p95 / thr-med / thr-p75` 与两种口径的判定，末尾给 `SUMMARY | cold N | fail-med K | fail-p75 M | saved`。可与 `--all-groups`（逐组一行）和 `--host-min` 组合。
