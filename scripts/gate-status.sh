@@ -87,13 +87,16 @@ if [ -n "${CPU_MODEL:-}" ]; then
 fi
 
 # history / trend 行数：同时给出含表头与纯数据口径，避免交接文档再算错。
-read -r H_ROWS H_DATA H_THIS H_GROUP H_HOSTS < <(awk -F'\t' -v cpu="${CPU_MODEL:-}" -v cores="$CORES" -v host="$HOST_FULL" '
+# v0.9.371：顺带数第 16 列 gate=fail 的行数——失败行自 0.9.370 起会落盘，
+# 但被基线剔除，所以「rows 涨了而 kept 没涨」必须是可见的，不能靠人肉跑 filter 才发现。
+read -r H_ROWS H_DATA H_THIS H_GROUP H_HOSTS H_FAIL < <(awk -F'\t' -v cpu="${CPU_MODEL:-}" -v cores="$CORES" -v host="$HOST_FULL" '
     NR==1 && $1=="timestamp" { next }
     NF<13 { next }
     { data++; if ($13!="") { seen[$13]=1 } }
+    NF>=16 && tolower($16)=="fail" { fail++ }
     $11==cpu && $12==cores { group++ }
     $11==cpu && $12==cores && $13==host { mine++ }
-    END { print NR, data+0, mine+0, group+0, length(seen) }
+    END { print NR, data+0, mine+0, group+0, length(seen), fail+0 }
 ' "$HISTORY")
 
 if [ -s bench/perf-trend.tsv ]; then
@@ -106,11 +109,14 @@ if [ -s bench/perf-trend-ci.tsv ]; then
 else
     T_CI="-"
 fi
-# filter 脚本把明细打 stdout、汇总行打 stderr，这里合并后只取 kept 数。
-KEPT="$(python3 scripts/filter_perf_history.py --history "$HISTORY" 2>&1 \
-    | awk -F'|' '/PERF_FILTER OK/{n=$3; gsub(/[^0-9]/,"",n); print n; exit}')"
+# filter 脚本把明细打 stdout、汇总行打 stderr，这里合并后取 kept 与 gate_fail 剔除数。
+# 只跑一次：明细有上百行，跑两次会拖慢开工快照，也不保证两次看到同一份文件。
+FILTER_OUT="$(python3 scripts/filter_perf_history.py --history "$HISTORY" 2>&1)"
+KEPT="$(awk -F'|' '/PERF_FILTER OK/{n=$3; gsub(/[^0-9]/,"",n); print n; exit}' <<< "$FILTER_OUT")"
 KEPT="${KEPT:--}"
-echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS"
+GATE_DROP="$(awk '/PERF_FILTER DROP \| gate_fail/{print $NF; exit}' <<< "$FILTER_OUT")"
+GATE_DROP="${GATE_DROP:-0}"
+echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS"
 echo "GATE STATUS TREND | local $T_LOCAL | ci $T_CI"
 
 # 阈值：统一从 perf_thresholds.py 导出，禁止在脚本里再写一份默认值。

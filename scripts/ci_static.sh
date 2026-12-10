@@ -166,6 +166,11 @@ check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv
 check "filter_perf_history.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
 check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
 check "perf-history 16 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==16{exit 0} {exit 1}'"
+# 表头是 16 列，但 bench/README 的列说明曾长期停在 15 列（v0.9.320 口径），
+# 改语义（fail 留痕）却不改 schema 说明，等于让下一个人按旧文档读新数据。
+check "bench/README 声明 16 列" grep -q 'perf-history.tsv` 从 v0.9.355 起为 \*\*16 列\*\*' bench/README.md
+check "bench/README 说明 gate 三值" grep -q '`ok`（门禁通过）、`fail`（门禁失败' bench/README.md
+check "bench/README 说明 fail 不参与基线" grep -q '留痕是给回放和排查用的，不是给阈值用的' bench/README.md
 check "perf-trend 17 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "perf-trend-ci 17 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
 check "CLI 版本校验自测" bash scripts/test_cli_version.sh
@@ -180,6 +185,11 @@ check "门禁开工快照自测" bash scripts/test_gate_status.sh
 # 快照一次调用同时要分散度 6 字段和自伤率 4 字段：--risk 隐含 --spread，所以只认 --risk，
 # 但两处开关都必须还在，避免以后有人删掉一个却以为另一个还生效。
 check "门禁快照请求自伤率" grep -q -- '--risk' scripts/gate-status.sh
+# v0.9.371：失败行落盘后 kept 会落后于 rows，快照必须自带 fail / gate-drop 两个计数，
+# 否则「失败变多」和「机型不匹配变多」在开工第一眼分不开。
+check "门禁快照报告失败行数" grep -q -- 'fail \$H_FAIL' scripts/gate-status.sh
+check "门禁快照报告 gate 剔除数" grep -q -- 'gate-drop' scripts/gate-status.sh
+check "门禁快照自测覆盖合成失败行" grep -q '合成 1 条 fail 行' scripts/test_gate_status.sh
 check "阈值选择器支持分散度" grep -q -- '"--spread"' scripts/gate-threshold.py
 check "阈值选择器支持自伤率" grep -q -- '"--risk"' scripts/gate-threshold.py
 check "门禁判定回放自测" python3 scripts/test_gate_backtest.py

@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.370`（2026-12-10）
+当前源码版本：`0.9.371`（2026-12-10）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **FAIL ROW VISIBILITY（0.9.371）**：`gate-status.sh` 的 `HISTORY` 行补 `fail N`（`gate=fail` 原始行数）与 `gate-drop N`（因 `gate_fail` 被剔的可用样本数），把 0.9.370 之后「rows 涨而 kept 不涨」的两种原因（新机型不匹配 / 门禁失败）在开工第一眼分开；`bench/README.md` 的 schema 从 15 列口径纠回 **16 列**并写清 `gate` 三值「留痕不参与基线」；`gate-backtest.py` 改掉「history 只落过关行」的过期边界说明。实测合成 1 条 fail 行：`fail 1 / gate-drop 1 / kept 80` 不变。`GATE_STATUS_TEST 22/22`、`ci_static` 新增 6 条断言。详见 **[失败行可见化](docs/20261210-1436-失败行可见化-豆包.md)**。
 - **FAIL ROW TRACE（0.9.370）**：门禁失败行改回 history 落盘，第 16 列写 `gate=fail`，只做留痕、由选样侧（`gate-threshold.py` / `filter_perf_history.py`）按 `gate` 列剔除，`PINYIN_IME_HISTORY_FAIL=0` 可回旧行为；趋势仍只收通过行。顺带修 `gate-decode.js` 少写第 16 列（快测行此前永远是 `unknown`），并让诊断假样本显式不落历史。实测：加 1 条 fail 行后 filter 仍 `kept 80`、`--risk` 输出不变；`GATE_THRESHOLD_TEST 27/27`、`PERF_FILTER_TEST 9/9`。详见 **[失败样本留痕](docs/20261210-1231-失败样本留痕-豆包.md)**。
 - **FIRST-RUN REPLAY（0.9.369）**：`gate-backtest.py --first-run`（可配 `--host-min`，可叠 `--all-groups`）只预演「宿主先验样本不足 `host_min_samples`、必须借分组基线」的那几条，逐条给 `thr-med` / `thr-p75` 与判定。实测现状（host-min 1）：`EPYC 9Y24|2` 冷启动 **10 条、med 与 p75 都是 0 fail** —— 待拍板口径三选在本 history 上的收益是 **0**，`ov-med 1/48` 那条越界发生在 `huf53m4u` 已有样本之后，host-first 用宿主中位已放行；`--host-min 3` 则把窗口扩到 32 条并多 1 条误判。`GATE_BACKTEST_TEST 31/31`。详见 **[首跑预演](docs/20261210-0912-首跑预演-豆包.md)**。
 - **GROUP RISK COLUMN（0.9.368）**：`gate-backtest.py --all-groups` 表尾新增 `ov-med` / `ov-p75` 两列（`k/n`），把每组样本套回本组 med / p75 口径的稳态 `thr`，数有几条自己过不了——复用 `gate-threshold.py` 的 `risk_fields`，越界定义只有一份。实跑 5 组：只有 `EPYC 9Y24|2` 是 `ov-med 1/48`、`ov-p75 0/48`，其余全 `0/n`；即待拍板口径的收益（少 1 条首跑误判）与代价（稳态灵敏度降约 4pp）现在同一行可读。`GATE_BACKTEST_TEST 26/26`。详见 **[分组自伤率](docs/20261210-0827-分组自伤率-豆包.md)**。

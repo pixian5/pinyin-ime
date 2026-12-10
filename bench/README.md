@@ -324,8 +324,9 @@ cd /path/to/pinyin-ime
 | `core` | 纯引擎候选生成 | `ctx.type()` + `ctx.candidates()` |
 | `ipc` | 常驻 CLI 行模式 | 含 stdin/stdout 管道与行模式后处理 |
 
-`bench/perf-history.tsv` 从 v0.9.320 起为 15 列：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms/env/thr_ms/margin_pct/cpu_model/cpu_cores/host_name/host/load1`；
-旧 6/7/10/13 列行自动补空，保持可读。`host` 为 `<cpu model>|<nproc>|<MemTotal>` 宿主指纹，`load1` 为门禁开始时的 1 分钟负载。gate 行 `mode=decode-gate`，`env=local|ci`。
+`bench/perf-history.tsv` 从 v0.9.355 起为 **16 列**：`timestamp/version/mode/p50_ms/p95_ms/p99_ms/mean_ms/env/thr_ms/margin_pct/cpu_model/cpu_cores/host_name/host/load1/gate`；
+旧 6/7/10/13/15 列行自动补空，保持可读。`host` 为 `<cpu model>|<nproc>|<MemTotal>` 宿主指纹，`load1` 为门禁开始时的 1 分钟负载。gate 行 `mode=decode-gate`，`env=local|ci`。
+第 16 列 `gate` 三值：`ok`（门禁通过）、`fail`（门禁失败，**留痕但不参与基线**）、`unknown`（旧行/无状态）。v0.9.370 起失败行也落盘（`gate-stable.sh` 与 `gate-decode.js` 两侧都写，`PINYIN_IME_HISTORY_FAIL=0` 回旧行为），选样侧 `gate-threshold.py`/`filter_perf_history.py` 一律按 `gate_fail` 剔除——留痕是给回放和排查用的，不是给阈值用的；趋势表仍只收通过行。开工快照看 `GATE STATUS HISTORY | ... kept N | fail N | gate-drop N ...`（`fail` 是原始失败行数，`gate-drop` 是因 gate 列被剔的可用样本数）。
 
 `bench/perf-trend.tsv` 是本机稳定门禁的趋势汇总，只收 `path=full`、10 次采样、同 cap 的中位行；v0.9.340 起为 **17 列**：`version/timestamp/env/host_cpu/cores/host_name/load1/thr_ms/p50_ms/p95_min_ms/p95_median_ms/p95_max_ms/cv_pct/margin_pct/runs/source/over_thr`（v0.9.356 前末列叫 `over_cap`）。`over_thr` 是 `p95 > thr_ms` 的次数；v0.9.338 起 `gate-stable.sh` 在本机 `full/10 次/thr=4.0/relative` 时自动调用 `scripts/perf_trend.py` 追加；`PINYIN_IME_TREND_RECORD=0` 关闭。3 次 fast-pass、单次快测和阈值实验行不写入，原始逐次采样仍放 `bench/perf-runs/`。v0.9.352 起诊断输出写作 `over-thr`、`GATE TAIL ... thr`，表示超过当次门禁阈值，不是 `4.0ms` 硬 cap；趋势列名自 v0.9.356 起为 `over_thr`，读入旧表头会就地迁移；仍按 `over_cap` 取列的外部消费方用 `perf_trend.py --export-legacy --out <file>` 导出旧表头副本（行内容不变）。
 `bench/perf-trend-ci.tsv` 是 CI 趋势表，列与本机表相同（17 列，含 `over_thr`；旧文件末列 `over_cap` 读入自动迁移），但只收 `env=ci`、`thr=4.0`、`runs>=3` 的行；v0.9.339 起 CI 门禁自动追加，workflow 导出 `perf-trend-ci-<run>.tsv`，再由 `npm run history:sync` 下载、`perf_trend.py --merge` 校验去重后合并。CI 实际可能是 3 次 fast-pass，也可能前 3 次未全 `<80%` 而补到 10 次 full；两种都写 CI 表，用 `runs` 列区分，不与本机 10 次稳定中位混表。旧 16 列 artifact 仍可由 `--merge` 接收，末列补 `-`；需要旧列名的下游可用 `--export-legacy` 导出。
@@ -386,7 +387,7 @@ GATE_SAMPLES=20 GATE_STABLE_WARMUP=1 GATE_STABLE_CPU=1 npm run --silent gate:sta
 
 默认预热 1 次、`taskset -c 1` 固定单核；v0.9.307 起自适应；v0.9.335 起先采 3 次，只有全 `<80% thr` 才走 `fast-pass`，其余一律补到 10 次取中位 `full`，不再用 3 个样本的“≥2 次超阈值”early-fail。v0.9.308 起阈值 portable：`perf-history.tsv` 15 列（新增 `cpu_model`/`cpu_cores`/`host_name`/`host`/`load1`），同宿主类别最近 10 条 p95 中位 ×1.25、向上取 0.1ms、硬封顶 4.0ms；同宿主不足 3 条先用同 env 最近宿主 bootstrap，仍不足才回绝对阈值，绝对回退也受 4.0 硬顶。输出 `GATE ADAPTIVE | path ... | runs ... | p95 ... | saved ...`、`GATE STABLE | path ... | mode relative|abs | ...` 与 `GATE PORTABLE | col-added 3 | host-key y|n | gate-mode ... | local-margin ... | ci-margin ...`。容器内 `/proc/sys/vm/drop_caches` 只读时不强行清缓存。
 
-v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**；v0.9.303 拆成环境变量 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**；v0.9.304 加余量带：`margin=(thr-p95)/thr`，≥10% ok、3%–10% warn、<3% near、p95>thr fail，warn/near 提示重测基线。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `GATE MARGIN | thr ... | p95 ... | margin ...% | state ... | history y`；v0.9.351 起 gate fail 不写 history，输出 `history skip-fail`，`gate-repeat` 任一次失败会回滚本 run 新增行。
+v0.9.298 曾用 incremental p50 ≤30ms；v0.9.300 收到 3.8ms；v0.9.301 按 3 次 CI p95 最大值 3.851×1.3 改为 **5.1ms**；v0.9.303 拆成环境变量 `PINYIN_IME_DECODE_ABS_INC_MS`：本地默认 **3.3ms**（本地 p95 2.502×1.3），CI 显式覆盖 **5.1ms**；v0.9.304 加余量带：`margin=(thr-p95)/thr`，≥10% ok、3%–10% warn、<3% near、p95>thr fail，warn/near 提示重测基线。内置 batch 5ms / fast 50ms 的“双慢”样本必须被挡。输出 `GATE MARGIN | thr ... | p95 ... | margin ...% | state ... | history y`；v0.9.351–v0.9.369 期间 gate fail 不写 history（`history skip-fail`），**v0.9.370 起改为写 `gate=fail` 留痕、由选样侧剔除**（`PINYIN_IME_HISTORY_FAIL=0` 回 `skip-fail`），`gate-repeat` 任一次失败仍会回滚本 run 新增行。
 
 
 ### 增量解码分段（v0.9.299）

@@ -340,9 +340,11 @@ def main(argv=None):
         f"GATE BACKTEST | group {display_cpu}|{cores} | usable {len(group)} "
         f"| instances {len(medians)} | factor {factor:.2f} | cap {cap:.3f} | host-min {host_min}"
     )
-    # 口径边界：history 只落过关行（margin<0 的 fail 行被 sample_usable 过滤），
-    # 所以回放能量「误判」不能量「漏判」；漏判由运行时 4.0 cap 兜底。
-    print("NOTE         history 仅含 margin>=0 的过关行，本回放只能量误判、量不了漏判")
+    # 口径边界（v0.9.371 更新）：v0.9.370 起失败行会以 gate=fail 落盘，但 sample_usable
+    # 仍把 fail 行整段剔掉——所以回放用的还是「只含可用过关样本」的基线。失败行不参与
+    # 计算，能量「误判」不能量「漏判」；漏判由运行时 4.0 cap 兜底。失败行目前只用于排查，
+    # 等 history 里攒到真 fail 行，再单开「拿 fail 行做召回」的口径（现在做等于无数据空跑）。
+    print("NOTE         history 的 fail 行被 sample_usable 剔除，本回放只能量误判、量不了漏判")
     print(f"{'POLICY':<11}{'scored':>7}{'fail':>6}{'false':>7}{'first':>7}")
 
     # 新实例首跑：该 host 在它之前没有任何样本 —— host-first 只能借分组中位，

@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.371（2026-12-10）
+
+- `gate-status.sh` 的 `HISTORY` 行新增 `fail N` 与 `gate-drop N`：前者是第 16 列 `gate=fail` 的原始行数，后者是 `filter_perf_history.py` 因 `gate_fail` 剔除的可用样本数。0.9.370 之后「rows 涨、kept 不涨」有两种原因（新机型不匹配 / 门禁失败），这两个计数让开工第一眼就能分开；filter 同时从跑两次改为跑一次。
+- `bench/README.md` 的 history schema 回到 **16 列**（此前停 v0.9.320 的 15 列口径），补 `gate` 三值 `ok`/`fail`/`unknown` 与「留痕不参与基线」的规则；门禁段「v0.9.351 起 fail 不写 history」改为「0.9.351–0.9.369 不写，0.9.370 起写 `gate=fail` 后由选样侧剔除」。
+- `gate-backtest.py` 的 NOTE 与注释改掉过期边界说明：回放仍只能量误判、量不了漏判，但理由是 fail 行被 `sample_usable` 剔除（不再是「fail 不落盘」）；召回口径等 history 里攒到真 fail 行再做。
+- 测试：`test_gate_status.sh` 新增 HISTORY 格式、`fail<=rows`/`gate-drop<=fail` 自洽、合成 fail 行计数三个用例，`GATE_STATUS_TEST 19→22`；`ci_static.sh` 新增 6 条断言（含 `bench/README` 16 列/三值/不参与基线三条文档断言）。
+- 验证：`GATE_THRESHOLD_TEST 27/27`、`PERF_FILTER_TEST 9/9`、`GATE_BACKTEST_TEST 31/31`、`GATE_STATUS_TEST 22/22`、`GATE_REPEAT_TEST 3/3`、`ci_static` 全过；CLI 重建 0.9.371。
+
 ## v0.9.370（2026-12-10）
 
 - 门禁失败行改为**落盘留痕**：`gate-stable.sh` 在 `gate fail` 时也追加 history，第 16 列写 `gate=fail`（通过写 `ok`），`PINYIN_IME_HISTORY_FAIL=0` 可回到 0.9.351 的「失败不写」；`history` 标签细分为 `fail` / `skip-fail`。趋势仍只收通过行（新增 `history_ok_for_trend = history_ok and gate_ok`），避免失败点混进被外部当健康曲线读的趋势表。

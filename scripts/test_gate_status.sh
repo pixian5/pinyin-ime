@@ -55,6 +55,25 @@ else
     bad "SPREAD n = BASE baseline-n" "base=$BASE_N spread=$SP_N"
 fi
 
+# HISTORY 行：v0.9.371 起带 fail（原始失败行数）与 gate-drop（因 gate 列被剔的可用样本数）。
+# 失败行落盘后 kept 会落后于 rows，这两个计数是唯一让人一眼看出「是失败还是机型不匹配」的字段。
+if grep -qE "^GATE STATUS HISTORY \| file .+ \| lines [0-9]+ \| rows [0-9]+ \| kept [0-9-]+ \| fail [0-9]+ \| gate-drop [0-9]+ \| this-host [0-9]+ \| cpu-group [0-9]+ \| hosts [0-9]+$" <<< "$OUT"; then
+    ok "HISTORY 行含 fail/gate-drop"
+else
+    bad "HISTORY 行含 fail/gate-drop"
+fi
+# fail 不能超过 rows，gate-drop 不能超过 fail（gate 列先判、一条 fail 行最多被计一次）。
+H_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
+H_DROP="$(awk -F'gate-drop ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
+H_DATA="$(awk -F'rows ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
+if [ -n "$H_FAIL" ] && [ -n "$H_DROP" ] && [ -n "$H_DATA" ] \
+   && [ "$H_FAIL" -le "$H_DATA" ] && [ "$H_DROP" -le "$H_FAIL" ]; then
+    ok "fail<=rows 且 gate-drop<=fail ($H_FAIL/$H_DROP/$H_DATA)"
+else
+    bad "fail/gate-drop 自洽" "fail=$H_FAIL drop=$H_DROP rows=$H_DATA"
+fi
+
+
 # 自伤行：over 必落在 [0, n] 内，worst-margin 带正负号，state 只允许四值。
 # 不锁具体数字：history 每轮都在长，锁数字等于造第二个易碎门禁。
 if grep -qE "^GATE STATUS RISK \| level (host|cpu-group|global-skip|none) \| n [0-9]+ \| thr [0-9.]+ \| over-thr [0-9]+/[0-9]+ [0-9.]+% \| max [0-9.]+ \| worst-margin [-+][0-9.]+% \| state (ok|warn|high|none)$" <<< "$OUT"; then
@@ -76,6 +95,20 @@ if grep -qF "GATE STATUS CLI |" <<< "$OUT" && ! grep -qF "GATE STATUS CLI | path
 else
     bad "CLI 行有 path/version"
 fi
+
+echo "=== 3b. 合成 fail 行必须被计数 ==="
+TMPD="$(mktemp -d)"
+cp bench/perf-history.tsv "$TMPD/h.tsv"
+printf '2026-12-10T13:40:00+08:00\t0.9.371\tdecode-gate\t3.100\t3.400\t3.500\t0.000\tlocal\t2.000\t-41.20\tAMD EPYC 9Y24 96-Core Processor\t2\tvefaas-testfail-xyz\tsomehost|-|-\t-\tfail\n' >> "$TMPD/h.tsv"
+S_OUT="$(HISTORY="$TMPD/h.tsv" bash scripts/gate-status.sh 2>&1)"
+S_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"
+S_DROP="$(awk -F'gate-drop ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"
+if [ "$S_FAIL" = "1" ] && [ "$S_DROP" = "1" ]; then
+    ok "合成 1 条 fail 行 → fail 1 / gate-drop 1"
+else
+    bad "合成 fail 行计数" "fail=$S_FAIL drop=$S_DROP"
+fi
+rm -rf "$TMPD"
 
 echo "=== 4. 缺 history 必须 exit 2 ==="
 OUT="$(HISTORY=/tmp/definitely-missing-history.tsv bash scripts/gate-status.sh 2>&1)"
