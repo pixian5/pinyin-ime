@@ -194,8 +194,8 @@ check "合并脚本自测" bash scripts/test_merge_history.sh
 check "bench/README 声明 18 列" grep -q 'perf-history.tsv` 从 v0.9.389 起为 \*\*18 列\*\*' bench/README.md
 check "bench/README 说明 gate 三值" grep -q '`ok`（门禁通过）、`fail`（门禁失败' bench/README.md
 check "bench/README 说明 fail 不参与基线" grep -q '留痕是给回放和排查用的，不是给阈值用的' bench/README.md
-check "perf-trend 18 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==18{exit 0} {exit 1}'"
-check "perf-trend-ci 18 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==18{exit 0} {exit 1}'"
+check "perf-trend 19 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==19{exit 0} {exit 1}'"
+check "perf-trend-ci 19 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==19{exit 0} {exit 1}'"
 check "perf-trend 末列 judge" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' '\$18==\"judge\"{exit 0} {exit 1}'"
 check "perf-trend-ci 末列 judge" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' '\$18==\"judge\"{exit 0} {exit 1}'"
 check "CLI 版本校验自测" bash scripts/test_cli_version.sh
@@ -309,8 +309,11 @@ check "阈值选择器标 seed 级别" grep -q 'seed-{seed_level}' scripts/gate-
 check "快照按数据口径选基线" grep -q 'DATA_ARGS=(--data chroot)' scripts/gate-status.sh
 check "快照打印数据口径与 seed" grep -q 'data-seed \${DATA_SEED:-host}' scripts/gate-status.sh
 check "阈值自测覆盖 chroot 起步口径" grep -q 'seed-host' scripts/test_gate_threshold.py
-check "趋势策略挡住无口径列的数据" grep -q 'f"data={data}"' scripts/trend_policy.py
-check "门禁把口径传给趋势策略" grep -q 'data=data_mode' scripts/gate-stable.sh
+# v0.9.391：趋势表补第 19 列 data（0.9.390 只能先把 chroot 行挡在表外）。
+check "趋势表 19 列含 data" grep -q 'HEADER = HEADER_18 + "\\tdata"' scripts/perf_trend.py
+check "门禁写趋势行带口径" grep -q '"data": data_mode' scripts/gate-stable.sh
+check "漂移按口径分组" grep -q 'data_family(r)' scripts/perf_trend.py
+check "快照漂移段带口径" grep -q 'drift_field "$2" data' scripts/gate-status.sh
 # v0.9.382：ci 口径两选（B=abs / C=删行）一直靠推演。--modes 必须在同一份数据上
 # 同时算「换 abs 救回几条」和「换 abs 又新杀几条」，少任何一半都只是劝人放宽。
 check "回放支持 env 口径对比" grep -q -- '--modes' scripts/gate-backtest.py

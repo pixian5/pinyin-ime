@@ -532,8 +532,6 @@ local_trend_ok, local_trend_reason = trend_policy.local_trend_eligible(
     thr=thr,
     min_runs=trend_min_runs,
     trend_thr=trend_thr,
-    # v0.9.390：趋势表还没有口径列，chroot 行先不收（理由见 trend_policy）。
-    data=data_mode,
 )
 ci_trend_eligible, ci_trend_reason = trend_policy.ci_trend_eligible(
     env=env_label,
@@ -543,7 +541,6 @@ ci_trend_eligible, ci_trend_reason = trend_policy.ci_trend_eligible(
     thr=thr,
     trend_enabled=trend_enabled,
     group_enabled=trend_group_enabled,
-    data=data_mode,
 )
 target = None
 min_runs = 0
@@ -588,6 +585,9 @@ if target is not None:
         "source": source,
         "over_thr": over_thr,  # v0.9.356 起趋势列改名为 over_thr
         "judge": gate_mode,    # v0.9.380 起趋势第 18 列，记录本行判定规则
+        # v0.9.391 起趋势第 19 列：这行测的是哪套数据。chroot 行的 thr 是 seed 起步
+        # 借来的宿主基线 ×1.15，与 host 行同列不同义，不记口径就没法分组比较。
+        "data": data_mode,
     }
     try:
         proc = subprocess.run(

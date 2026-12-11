@@ -1,3 +1,12 @@
+## v0.9.391（2026-12-11）
+
+- 趋势表补第 19 列 `data`（`host`/`chroot`/`unknown`），与 history 第 18 列同义。0.9.390 只能把 chroot 行挡在表外（`trend_policy` 直接拒绝），等于 pin 之后永远没有放量曲线；现在行自带口径，`--drift` 分组键扩成 `env+机型+核数+judge+data`，`TREND DRIFT` 行尾与开工快照 `GATE STATUS DRIFT` 每段都打 `data`。**为什么必须分组**：chroot 行的 `thr_ms` 是「借宿主基线 ×1.15」，按利用率 `p95_median/thr` 混比会把「换了一套更快的数据」读成「快 10~15%」——与 0.9.384 修掉的 abs/ratio 混比是同一类假信号。
+- `perf_trend.py`：18 列旧表/旧 artifact 读入就地迁移（末列补 `unknown`）并打 `TREND MIGRATE | +data`；`build_row` 校验 `data` 三值、缺省 `unknown`；`--export-legacy` 仍出 17 列（`judge`/`data` 都砍）；`--json`/CLI 新增 `--data`。
+- `trend_policy` 撤掉 0.9.390 的临时口径门槛（`data != host` 拒绝），chroot 行恢复记录；`gate-stable.sh` 的趋势 payload 写 `data: <归一后的口径>`。
+- `perf_trend.py --drift --data-family host|chroot`：默认跟末行口径，但 chroot 行一旦成为末行，host 的漂移就看不见了。`gate-status.sh` 的 `GATE STATUS DRIFT` 改为跟**实际在跑的路径**（默认 host、`PINYIN_IME_GATE_DATA=chroot` 时 chroot），否则快照等于被实验口径 hijack。
+- 自测：`PERF_TREND_TEST 26/26`（+4：18 列迁移、host/chroot 分组隔离、`--data-family` 指定口径、非法 data 拒绝）、`GATE_STATUS_TEST 42/42`、`TREND_POLICY_TEST 21/21`、`ci_static` 改列数断言 + 新增 4 条。
+- 实测：两张趋势表就地迁移为 19 列（本机 9 行、CI 19 行，全部补 `unknown`，读侧报 `data host`，漂移数字不变：ci `n 2 data host state flat delta +0.8%`）。真跑一次 chroot 10 次门禁：`median 3.063 / thr 3.671 / ratio 0.960 / gate ok`，趋势写出首条 `data chroot`（`TREND RECORDED | … | data chroot`）；快照随口径切换 `local n 1 data chroot` ↔ `local n 1 data host`。
+
 ## v0.9.390（2026-12-11）
 
 - 拆掉 pin 参考数据的首跑自锁：`--data chroot` 桶 0 条时不再落 `abs 3.3`（chroot 实测 p95 3.31~3.44 本就高于它 → 首跑必红 → fail 行不进基线 → 桶永远长不出第一条）。新增 `bench/perf/thresholds.json` 的 `data_seed`（默认 `host`）：chroot 桶为空时借同 env 的 host 基线起步、仍走 ratio，level 记 `seed-host`/`seed-cpu-group`。方向固定 chroot←host（参考数据实测快 3.6~9.6%，借宿主口径只会偏宽松），旧行为保留给 `data_seed: off`。

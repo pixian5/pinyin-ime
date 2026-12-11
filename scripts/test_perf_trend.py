@@ -70,8 +70,9 @@ def main() -> int:
         lines = trend.read_text(encoding="utf-8").splitlines()
         assert len(lines) == 2, lines
         assert lines[0].split("\t")[0] == "version", lines[0]
-        assert len(lines[1].split("\t")) == 18, lines[1]
-        assert lines[1].split("\t")[-1] == "unknown", lines[1]  # 缺省 judge
+        assert len(lines[1].split("\t")) == 19, lines[1]
+        assert lines[1].split("\t")[-1] == "unknown", lines[1]  # 缺省 data
+        assert lines[1].split("\t")[-2] == "unknown", lines[1]  # 缺省 judge
         checks += 1
 
         duplicate = run(trend, payload())
@@ -148,7 +149,7 @@ def main() -> int:
         assert result.returncode == 0, result.stderr
         assert "added 1" in result.stdout, result.stdout
         merged_row = merge_target.read_text(encoding="utf-8").splitlines()[1]
-        assert merged_row.endswith("\tunknown"), merged_row
+        assert merged_row.endswith("\tunknown\tunknown"), merged_row  # judge + data
         again = run_merge(merge_target, artifact)
         assert again.returncode == 0, again.stderr
         assert "added 0" in again.stdout, again.stdout
@@ -169,10 +170,11 @@ def main() -> int:
         assert result.returncode == 0, result.stderr
         assert "added 1" in result.stdout, result.stdout
         legacy_merged = legacy_target.read_text(encoding="utf-8").splitlines()[1]
-        assert legacy_merged.endswith("\t-\tunknown"), legacy_merged
+        assert legacy_merged.endswith("\t-\tunknown\tunknown"), legacy_merged
         checks += 1
 
-        # v0.9.380：17 列旧表（末列 over_thr）读入时就地迁移成 18 列，行补 judge。
+        # v0.9.380/v0.9.391：17 列旧表（末列 over_thr）读入时就地迁移成 19 列，
+        # 行补 judge 与 data（都记 unknown，读侧 unknown 归 host 家族）。
         old17 = Path(tmp) / "old17.tsv"
         old17.write_text(
             "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
@@ -186,16 +188,16 @@ def main() -> int:
         assert result.returncode == 0, result.stderr
         assert "TREND MIGRATE" in result.stdout, result.stdout
         migrated = old17.read_text(encoding="utf-8").splitlines()
-        assert migrated[0].endswith("\tjudge"), migrated[0]
-        assert all(len(line.split("\t")) == 18 for line in migrated[1:]), migrated
-        assert migrated[1].endswith("\tunknown"), migrated[1]
+        assert migrated[0].endswith("\tjudge\tdata"), migrated[0]
+        assert all(len(line.split("\t")) == 19 for line in migrated[1:]), migrated
+        assert migrated[1].endswith("\tunknown\tunknown"), migrated[1]
         checks += 1
 
         # judge 显式写入与非法值拒绝
         judged = Path(tmp) / "judged.tsv"
         result = run(judged, payload(source="run ratio", judge="ratio"), "--min-runs", "1")
         assert result.returncode == 0, result.stderr
-        assert judged.read_text(encoding="utf-8").splitlines()[1].endswith("\tratio")
+        assert judged.read_text(encoding="utf-8").splitlines()[1].endswith("\tratio\tunknown")
         bad_judge = run(Path(tmp) / "bad-judge.tsv", payload(source="run bad judge", judge="strict"), "--min-runs", "1")
         assert bad_judge.returncode != 0, bad_judge.stdout
         assert "judge 必须是" in bad_judge.stderr, bad_judge.stderr
@@ -238,7 +240,7 @@ def main() -> int:
         assert line.startswith("TREND STATUS | file "), line
         assert "| rows 1 |" in line, line
         assert "| version 0.9.999 |" in line, line
-        assert "| judge unknown |" in line, line
+        assert "| judge unknown | data host |" in line, line
         assert "| source run_test |" in line, line      # 空格替成 _，方便按空格取字段
         age_field = [part for part in line.split(" | ") if part.startswith("age_h ")][0]
         assert float(age_field.split()[1]) >= 0, line
@@ -250,7 +252,7 @@ def main() -> int:
             text=True, capture_output=True,
         )
         assert result.returncode == 0, result.stderr
-        assert "| rows 0 | last - | version - | judge - | source - | age_h -" in result.stdout, result.stdout
+        assert "| rows 0 | last - | version - | judge - | data - | source - | age_h -" in result.stdout, result.stdout
         checks += 1
 
         # v0.9.384：--drift 只比同口径（env+机型+核数+judge）的利用率 p95/thr，
@@ -271,7 +273,7 @@ def main() -> int:
         assert result.returncode == 0, result.stderr
         out = run_drift(drift_tbl)
         assert out.returncode == 0, out.stderr
-        assert "| judge ratio | n 3 | skip-judge 1 |" in out.stdout, out.stdout
+        assert "| data host | judge ratio | n 3 | skip-judge 1 |" in out.stdout, out.stdout
         assert "last 0.950 | prev-med 0.905 | delta +5.0% | tol 3.0% | reason - | state up" in out.stdout, out.stdout
         checks += 1
 
@@ -287,7 +289,7 @@ def main() -> int:
         assert result.returncode == 0, result.stderr
         out = run_drift(solo)
         assert out.returncode == 0, out.stderr
-        assert "| n 1 | skip-judge 0 | reason few | state unknown | note 同口径不足 2 行" in out.stdout, out.stdout
+        assert "| data host | judge ratio | n 1 | skip-judge 0 | reason few | state unknown | note 同口径不足 2 行" in out.stdout, out.stdout
         checks += 1
 
         # 只有 judge unknown 的旧行时，宁可说「口径未记录」也不给数字。
@@ -334,7 +336,57 @@ def main() -> int:
         assert "缺少时区" in result.stderr, result.stderr
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/22)")
+        # v0.9.391：18 列旧表（0.9.380~0.9.390 写的）读入时就地补 data=unknown，
+        # 并打 `+data`；不能悄悄当成 host，否则「事实上只跑过 host」会变成不可追溯的断言。
+        old18 = Path(tmp) / "old18.tsv"
+        old18.write_text(
+            "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\ttr_ms\tp50_ms\t"
+            "p95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\tmargin_pct\truns\tsource\tover_thr\tjudge\n"
+            "0.9.390\t2026-12-11T14:32:59+08:00\tlocal\tTest CPU\t2\ttest-host\t0.10\t3.574\t2.7\t"
+            "3.4\t3.439\t3.6\t2.8\t3.8\t10\trun old18\t0\tratio\n".replace("\ttr_ms", "\tthr_ms"),
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--trend", str(old18), "--status"],
+            text=True, capture_output=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "+data" in result.stdout, result.stdout
+        migrated18 = old18.read_text(encoding="utf-8").splitlines()
+        assert migrated18[0].endswith("\tdata"), migrated18[0]
+        assert migrated18[1].endswith("\tunknown"), migrated18[1]
+        assert len(migrated18[1].split("\t")) == 19, migrated18[1]
+        checks += 1
+
+        # 同机型并存 host/chroot 时，--drift 只比末行所属口径；混组会把「换了套
+        # 更快的数据」读成漂移（chroot 的 thr 是 seed 借来的宿主基线 ×1.15）。
+        mixed = Path(tmp) / "mixed.tsv"
+        for p95 in (3.10, 3.12, 3.14):
+            run(mixed, payload(thr_ms=3.5, p95_min_ms=p95 - 0.1, p95_median_ms=p95,
+                               p95_max_ms=p95 + 0.1, margin_pct=(3.5 - p95) / 3.5 * 100,
+                               source=f"run host {p95}", judge="ratio", data="host"))
+        for p95 in (3.20, 3.30):
+            run(mixed, payload(thr_ms=3.8, p95_min_ms=p95 - 0.1, p95_median_ms=p95,
+                               p95_max_ms=p95 + 0.1, margin_pct=(3.8 - p95) / 3.8 * 100,
+                               source=f"run chroot {p95}", judge="ratio", data="chroot"))
+        out = run_drift(mixed)
+        assert out.returncode == 0, out.stderr
+        assert "| data chroot | judge ratio | n 2 |" in out.stdout, out.stdout
+        assert "| data host |" not in out.stdout, out.stdout
+        # chroot 行成为末行后，host 的漂移不在默认视图里；--data-family 要能指定。
+        out_host = run_drift(mixed, "--data-family", "host")
+        assert out_host.returncode == 0, out_host.stderr
+        assert "| data host | judge ratio | n 3 |" in out_host.stdout, out_host.stdout
+        # 上面两条：分组隔离 + --data-family 指定口径。
+        checks += 2
+
+        # data 只认三值：手滑写成别的值要直接失败，不能落进表再说。
+        bad_data = run(Path(tmp) / "bad-data.tsv", payload(source="run bad data", data="reference"), "--min-runs", "1")
+        assert bad_data.returncode != 0, bad_data.stdout
+        assert "data 必须是" in bad_data.stderr, bad_data.stderr
+        checks += 1
+
+    print(f"PERF_TREND_TEST OK ({checks}/26)")
     return 0
 
 

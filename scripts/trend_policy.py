@@ -36,7 +36,6 @@ def ci_trend_eligible(
     thr: float,
     trend_enabled: bool,
     group_enabled: bool,
-    data: str = "host",
 ) -> Tuple[bool, str]:
     """返回 (是否写 CI 趋势, 跳过原因)。
 
@@ -47,11 +46,6 @@ def ci_trend_eligible(
         return False, "disabled by PINYIN_IME_TREND_RECORD=0"
     if env != "ci":
         return False, f"env={env}"
-    # v0.9.390：趋势表还没有口径列（history 有了）。chroot 行的 thr 是「借宿主基线
-    # ×1.15」，与 host 行的 thr 不可比；混进 `--drift` 的利用率会把「换了一套数据」
-    # 读成「变快了 15%」。宁可先不收，也不要在表里留一条无法解释的行。
-    if data != "host":
-        return False, f"data={data}"
     if gate_mode not in {"abs", "relative", "ratio"}:
         return False, f"gate_mode={gate_mode}"
     if not history_ok:
@@ -74,7 +68,6 @@ def local_trend_eligible(
     thr: float,
     min_runs: int,
     trend_thr: float | None = None,
-    data: str = "host",
 ) -> Tuple[bool, str]:
     """返回 (是否写本机趋势, 跳过原因)。
 
@@ -94,9 +87,6 @@ def local_trend_eligible(
         return False, f"env={env}"
     if path_label != "full":
         return False, f"path={path_label}"
-    # v0.9.390：同上——本机趋势表没有口径列，chroot 行先不收。
-    if data != "host":
-        return False, f"data={data}"
     if gate_mode not in {"abs", "relative", "ratio"}:
         return False, f"gate_mode={gate_mode}"
     if runs < min_runs:

@@ -1,10 +1,11 @@
-version	timestamp	env	host_cpu	cores	host_name	load1	thr_ms	p50_ms	p95_min_ms	p95_median_ms	p95_max_ms	cv_pct	margin_pct	runs	source	over_thr	judge
-0.9.320	2026-12-06T22:59:15+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	0.32	4.000	2.633	3.552	3.593	3.826	2.73	10.18	10	run 20261206T145809Z	0	unknown
-0.9.336	2026-12-07T16:19:40+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hivifv7n-zwd69160xi-dcb2dl05703udpov1rc0-sandbox	0.47	4.000	2.827	3.871	3.924	4.382	3.74	1.90	10	run 20261207T081833Z	1	unknown
-0.9.337	2026-12-07T18:11:49+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcb7n205rmatpn99esh0-sandbox	0.47	4.000	2.728	3.684	3.789	3.979	2.37	5.26	10	run 20261207T101043Z	0	unknown
-0.9.338	2026-12-07T18:36:17+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-8rnz44j2-t076lh126u-dcb8ibo26rsm0oapq660-sandbox	0.47	4.000	2.665	3.546	3.659	3.958	3.21	8.53	10	run 20261207T103512Z	0	unknown
-0.9.339	2026-12-07T19:04:11+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-8rnz44j2-t076lh126u-dcb8ibo26rsm0oapq660-sandbox	0.47	4.000	2.742	3.641	3.773	4.133	4.42	5.67	10	run 20261207T110305Z	2	unknown
-0.9.340	2026-12-07T20:27:35+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-7v9y9ffhtt-dcbaal05rgr30c810qn0-sandbox	0.47	4.000	2.776	3.734	3.861	4.135	3.12	3.48	10	run 20261207T122628Z	2	unknown
-0.9.341	2026-12-07T21:02:36+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-7v9y9ffhtt-dcbaal05rgr30c810qn0-sandbox	0.47	4.000	2.760	3.734	3.892	4.170	4.42	2.70	10	run 20261207T130127Z	3	unknown
-0.9.347	2026-12-08T08:54:05+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	0.08	4.000	2.172	2.990	3.019	3.131	1.46	24.52	10	run 20261208T005405Z	0	unknown
-0.9.383	2026-12-11T14:32:59+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dcdpfeo2sq04ah01pp9g-sandbox	0.16	3.574	2.637	3.339	3.439	3.598	2.82	3.76	10	run 20261211T063202Z	2	ratio
+version	timestamp	env	host_cpu	cores	host_name	load1	thr_ms	p50_ms	p95_min_ms	p95_median_ms	p95_max_ms	cv_pct	margin_pct	runs	source	over_thr	judge	data
+0.9.320	2026-12-06T22:59:15+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hwz9n2xb-24yfldr16t-dcan7gg5deboh28mpfm0-sandbox	0.32	4.000	2.633	3.552	3.593	3.826	2.73	10.18	10	run 20261206T145809Z	0	unknown	unknown
+0.9.336	2026-12-07T16:19:40+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-hivifv7n-zwd69160xi-dcb2dl05703udpov1rc0-sandbox	0.47	4.000	2.827	3.871	3.924	4.382	3.74	1.90	10	run 20261207T081833Z	1	unknown	unknown
+0.9.337	2026-12-07T18:11:49+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-jgljqffk-wqf764i7ww-dcb7n205rmatpn99esh0-sandbox	0.47	4.000	2.728	3.684	3.789	3.979	2.37	5.26	10	run 20261207T101043Z	0	unknown	unknown
+0.9.338	2026-12-07T18:36:17+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-8rnz44j2-t076lh126u-dcb8ibo26rsm0oapq660-sandbox	0.47	4.000	2.665	3.546	3.659	3.958	3.21	8.53	10	run 20261207T103512Z	0	unknown	unknown
+0.9.339	2026-12-07T19:04:11+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-8rnz44j2-t076lh126u-dcb8ibo26rsm0oapq660-sandbox	0.47	4.000	2.742	3.641	3.773	4.133	4.42	5.67	10	run 20261207T110305Z	2	unknown	unknown
+0.9.340	2026-12-07T20:27:35+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-7v9y9ffhtt-dcbaal05rgr30c810qn0-sandbox	0.47	4.000	2.776	3.734	3.861	4.135	3.12	3.48	10	run 20261207T122628Z	2	unknown	unknown
+0.9.341	2026-12-07T21:02:36+08:00	local	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-7v9y9ffhtt-dcbaal05rgr30c810qn0-sandbox	0.47	4.000	2.760	3.734	3.892	4.170	4.42	2.70	10	run 20261207T130127Z	3	unknown	unknown
+0.9.347	2026-12-08T08:54:05+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-9eehdji0-fosu1bm3ji-dcbkrv04pc5kujjhrn50-sandbox	0.08	4.000	2.172	2.990	3.019	3.131	1.46	24.52	10	run 20261208T005405Z	0	unknown	unknown
+0.9.383	2026-12-11T14:32:59+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dcdpfeo2sq04ah01pp9g-sandbox	0.16	3.574	2.637	3.339	3.439	3.598	2.82	3.76	10	run 20261211T063202Z	2	ratio	unknown
+0.9.391	2026-12-11T22:35:06+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8rnz44j2-rkiy1h1fbf-dce067g2ao5rrf09tca0-sandbox	0.35	3.671	2.178	3.003	3.063	3.100	1.02	16.55	10	run 20261211T143415Z	0	ratio	chroot

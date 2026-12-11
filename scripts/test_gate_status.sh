@@ -103,7 +103,7 @@ fi
 # 漂移行（v0.9.385）：`--drift` 有了，但没人会在开工时手动敲——快照必须自己打印。
 # 只锁格式与 state↔证据的自洽：up 必须带 delta/last，unknown 必须带 reason，
 # 否则「不知道」和「没变慢」又会被同一行糊过去。
-if grep -qE "^GATE STATUS DRIFT \| local n ([0-9]+|-) state (flat|up|down|unknown)( delta [-+][0-9.]+% last [0-9.]+| reason (empty|no-rows|no-judge|few|-)) \| ci n ([0-9]+|-) state (flat|up|down|unknown)( delta [-+][0-9.]+% last [0-9.]+| reason (empty|no-rows|no-judge|few|-)) \| tol [0-9.]+% \| window [0-9]+$" <<< "$OUT"; then
+if grep -qE "^GATE STATUS DRIFT \| local n ([0-9]+|-) data (host|chroot|-) state (flat|up|down|unknown)( delta [-+][0-9.]+% last [0-9.]+| reason (empty|no-rows|no-judge|few|-)) \| ci n ([0-9]+|-) data (host|chroot|-) state (flat|up|down|unknown)( delta [-+][0-9.]+% last [0-9.]+| reason (empty|no-rows|no-judge|few|-)) \| tol [0-9.]+% \| window [0-9]+$" <<< "$OUT"; then
     ok "DRIFT 行格式"
 else
     bad "DRIFT 行格式" "$(grep '^GATE STATUS DRIFT' <<< "$OUT")"
@@ -195,7 +195,7 @@ for ts, p95, margin in rows:
 Path(sys.argv[1]).write_text("\n".join(lines) + "\n", encoding="utf-8")
 PYTSV
 D_OUT="$(PINYIN_IME_TREND_LOCAL="$TMPT/local.tsv" bash scripts/gate-status.sh 2>&1)"
-if grep -qE "^GATE STATUS DRIFT \| local n 3 state up delta \+[0-9.]+% last [0-9.]+ \|" <<< "$D_OUT"; then
+if grep -qE "^GATE STATUS DRIFT \| local n 3 data host state up delta \+[0-9.]+% last [0-9.]+ \|" <<< "$D_OUT"; then
     ok "合成趋势表 → local state up"
 else
     bad "合成趋势表应报 up" "$(grep '^GATE STATUS DRIFT' <<< "$D_OUT")"

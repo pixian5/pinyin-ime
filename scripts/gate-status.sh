@@ -172,23 +172,32 @@ echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | 
 # 漂移是遥测，READY 只在 local 变慢时加一句提示，避免把实例漂移当回归。
 DRIFT_WINDOW="${PINYIN_IME_DRIFT_WINDOW:-5}"
 DRIFT_TOL="${PINYIN_IME_DRIFT_TOL:-3.0}"
+# v0.9.391：漂移只看「你实际在跑的那条路径」的口径——默认 host，pin 了就看 chroot。
+# 否则 chroot 行一旦成为末行，默认视图会被它 hijack，host 的漂移反而看不见。
+case "${PINYIN_IME_GATE_DATA:-host}" in
+    chroot) DRIFT_LOCAL_DATA="chroot" ;;
+    *) DRIFT_LOCAL_DATA="host" ;;
+esac
 DRIFT_LOCAL_OUT="$(python3 scripts/perf_trend.py --drift --trend "$TREND_LOCAL_PATH" \
-    --window "$DRIFT_WINDOW" --drift-tol "$DRIFT_TOL" 2>/dev/null || true)"
+    --window "$DRIFT_WINDOW" --drift-tol "$DRIFT_TOL" --data-family "$DRIFT_LOCAL_DATA" 2>/dev/null || true)"
 DRIFT_CI_OUT="$(python3 scripts/perf_trend.py --drift --trend "$TREND_CI_PATH" \
     --window "$DRIFT_WINDOW" --drift-tol "$DRIFT_TOL" 2>/dev/null || true)"
 drift_field() { # $1=drift 行 $2=键；与 trend_field 同构，取不到给 -
     awk -F'|' -v k="$2" '{for(i=2;i<=NF;i++){split($i,p," "); if(p[1]==k){print p[2]; exit}}}' <<< "$1"
 }
 drift_seg() { # $1=标签 $2=drift 输出 → 一段紧凑描述
-    local st rs nn dl ls
+    local st rs nn dl ls dt
     st="$(drift_field "$2" state)"; st="${st:--}"
     rs="$(drift_field "$2" reason)"; rs="${rs:--}"
     nn="$(drift_field "$2" n)"; nn="${nn:--}"
+    # v0.9.391：带上这段漂移属于哪套数据。chroot 行进表后，末行可能来自 chroot
+    # 口径，不写明就会把「换数据」的差当成同一批数字在看。
+    dt="$(drift_field "$2" data)"; dt="${dt:--}"
     if [ "$st" = "flat" ] || [ "$st" = "up" ] || [ "$st" = "down" ]; then
         dl="$(drift_field "$2" delta)"; ls="$(drift_field "$2" last)"
-        printf '%s n %s state %s delta %s last %s' "$1" "$nn" "$st" "${dl:--}" "${ls:--}"
+        printf '%s n %s data %s state %s delta %s last %s' "$1" "$nn" "$dt" "$st" "${dl:--}" "${ls:--}"
     else
-        printf '%s n %s state %s reason %s' "$1" "$nn" "$st" "$rs"
+        printf '%s n %s data %s state %s reason %s' "$1" "$nn" "$dt" "$st" "$rs"
     fi
 }
 DRIFT_SEG_LOCAL="$(drift_seg local "$DRIFT_LOCAL_OUT")"

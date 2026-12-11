@@ -8,7 +8,10 @@ gate-stable.sh 在对应分支自动调用。也可以用 --json 从 stdin 读�
 用 --merge 把 perf-trend-ci-<run>.tsv 合并进目标表，或做 dry-run/补记。
 v0.9.380 起表为 18 列，末列 judge 记录该行是被 ratio/relative/abs 哪条规则判的
 （ratio 成为默认后，thr_ms 相同已不足以区分判定语义）；16/17 列旧行读入补 unknown。
-v0.9.384 起 --drift 提供该表第一个分析型消费方：按 env+机型+核数+judge 分组，比「利用率」p95_median/thr（thr 已含该宿主基线），末行 vs 前 window 行中位。
+v0.9.384 起 --drift 提供该表第一个分析型消费方：按 env+机型+核数+judge+data 分组，比「利用率」p95_median/thr（thr 已含该宿主基线），末行 vs 前 window 行中位。
+v0.9.391 起表为 19 列，末列 data（host/chroot/unknown）与 history 第 18 列同义：chroot 行的 thr 是
+「借宿主基线 ×1.15」（seed 起步），利用率与 host 行不可比，混进同一个分组必然读出假漂移；
+18 列旧行读入补 unknown（读侧 unknown 归 host 家族，与 history 口径一致）。
 v0.9.385 起 --drift 每行都带 ascii 的 `reason <token>`（empty/no-rows/no-judge/few/-）与行尾 `note <中文>`，
 供 gate-status.sh 直接按字段消费；unknown 不再只能从中文括号里猜。
 """
@@ -25,19 +28,29 @@ import perf_thresholds
 
 _CFG = perf_thresholds.load()
 
-HEADER = (
+HEADER_18 = (
     "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
     "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
     "margin_pct\truns\tsource\tover_thr\tjudge"
 )
+# v0.9.391：第 19 列 data（host/chroot/unknown）。0.9.390 给 chroot 首跑加了 seed
+# 起步口径后，chroot 行会开始进趋势表，而它的 thr 是「借宿主基线 ×1.15」——
+# 与 host 行同列不同义，不记口径就只能靠 thr 数字猜，`--drift` 会把换数据读成快 15%。
+HEADER = HEADER_18 + "\tdata"
 # v0.9.380：第 18 列 judge（ratio/relative/abs/unknown），与 history 第 17 列同义，
 # 因为 ratio 模式成为默认后「thr_ms 相等」已不足以说明这行是被哪条规则判的。
-HEADER_17 = HEADER.rsplit("\t", 1)[0]
+HEADER_17 = HEADER_18.rsplit("\t", 1)[0]
 LEGACY_HEADER = HEADER_17.rsplit("\t", 1)[0]
 # 旧 17 列表头：最后一列历史名为 over_cap，读入时自动迁移为 over_thr。
 OLD_HEADER = LEGACY_HEADER + "\tover_cap"
 COLUMNS = HEADER.split("\t")
 JUDGES = {"ratio", "relative", "abs", "unknown"}
+DATAS = {"host", "chroot", "unknown"}
+
+
+def data_family(fields: dict[str, str]) -> str:
+    """这一行站哪套数据；unknown（18 列旧行）按 host 家族处理，与 history 同口径。"""
+    return "chroot" if str(fields.get("data", "")).strip().lower() == "chroot" else "host"
 # 趋势表允许同一 env 下存在多个 thr_ms；任何汇总都必须先按 thr_ms 分组。
 
 
@@ -123,6 +136,11 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
     if judge not in JUDGES:
         fail(f"judge 必须是 {'/'.join(sorted(JUDGES))}: {judge}")
 
+    # 缺省 unknown：兼容只发 16/17/18 列字段的旧生产者（CI artifact 目前仍是 18 列）。
+    data = str(payload.get("data", "") or "").strip().lower() or "unknown"
+    if data not in DATAS:
+        fail(f"data 必须是 {'/'.join(sorted(DATAS))}: {data}")
+
     fields = [
         version,
         timestamp,
@@ -142,6 +160,7 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
         source,
         over_thr,
         judge,
+        data,
     ]
     if len(fields) != len(COLUMNS):
         fail(f"列数错误: {len(fields)} != {len(COLUMNS)}")
@@ -157,13 +176,20 @@ def validate_row(line: str, where: str) -> None:
 
 
 def upgrade_row(line: str, header: str) -> str:
-    """把 16/17 列旧行补齐到当前 18 列（judge=unknown），不改列含义。"""
+    """把 16/17/18 列旧行补齐到当前 19 列，不改列含义。
+
+    data 一律补 unknown（不是 host）：0.9.391 之前的行无从追溯——虽然事实上那段
+    时间只跑过 host，但「事实上」正是 0.9.389 在 history 上拒绝直接写 host 的理由。
+    读侧 data_family() 把 unknown 归 host 家族，所以基线与分组行为不变。
+    """
     if header == HEADER:
         return line
+    if header == HEADER_18:
+        return line + "\tunknown"                  # 只缺 data
     if header == LEGACY_HEADER:
-        return line + "\t-\tunknown"   # 无 over_thr 列：补 `-`，再补 judge
+        return line + "\t-\tunknown\tunknown"      # 无 over_thr：补 `-`、judge、data
     if header in (OLD_HEADER, HEADER_17):
-        return line + "\tunknown"
+        return line + "\tunknown\tunknown"
     fail(f"表头不匹配: {header!r}")
     return line
 
@@ -176,13 +202,16 @@ def existing_lines(path: Path) -> list[str]:
         return []
     header = lines[0].lstrip("\ufeff")
     if header != HEADER:
-        if header not in (OLD_HEADER, HEADER_17, LEGACY_HEADER):
+        if header not in (HEADER_18, OLD_HEADER, HEADER_17, LEGACY_HEADER):
             fail(f"{path} 表头不匹配")
-        note = (
-            "over_cap -> over_thr, +judge"
-            if header == OLD_HEADER
-            else ("+judge" if header == HEADER_17 else "- -> over_thr, +judge")
-        )
+        if header == HEADER_18:
+            note = "+data"
+        elif header == OLD_HEADER:
+            note = "over_cap -> over_thr, +judge, +data"
+        elif header == HEADER_17:
+            note = "+judge, +data"
+        else:
+            note = "- -> over_thr, +judge, +data"
         lines = [HEADER] + [upgrade_row(line, header) for line in lines[1:]]
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"TREND MIGRATE | {path} | {note} | rows {len(lines) - 1}")
@@ -210,7 +239,7 @@ def status(path: Path) -> int:
     if not rows:
         print(
             f"TREND STATUS | file {path} | rows 0 | last - | "
-            "version - | judge - | source - | age_h -"
+            "version - | judge - | data - | source - | age_h -"
         )
         return 0
     payload = dict(zip(COLUMNS, rows[-1].split("\t")))
@@ -226,7 +255,7 @@ def status(path: Path) -> int:
     print(
         f"TREND STATUS | file {path} | rows {len(rows)} | last {ts} | "
         f"version {payload['version']} | judge {payload['judge']} | "
-        f"source {source} | age_h {age_h:.1f}"
+        f"data {data_family(payload)} | source {source} | age_h {age_h:.1f}"
     )
     return 0
 
@@ -249,7 +278,7 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
     print(
         f"TREND RECORDED | file {path} | version {fields[0]} | "
         f"p95 {fields[10]}ms | margin {fields[13]}% | runs {fields[14]} | "
-        f"over-thr {fields[16]} | judge {fields[17]}"
+        f"over-thr {fields[16]} | judge {fields[17]} | data {fields[18]}"
     )
     return 0
 
@@ -261,6 +290,7 @@ def drift(
     tol: float = 3.0,
     cpu: str | None = None,
     cores: str | None = None,
+    data: str | None = None,
 ) -> int:
     """同一判定口径内的趋势漂移：末行「利用率」相对前 window 行的变化。
 
@@ -289,25 +319,40 @@ def drift(
     # token 只用 ascii（empty/no-rows/no-judge/few/-），中文解释挪到行尾 note。
     if not rows:
         print(
-            f"TREND DRIFT | file {path} | env - | host - | judge - | n 0 | "
+            f"TREND DRIFT | file {path} | env - | host - | data - | judge - | n 0 | "
             "reason empty | state unknown | note 空表"
         )
         return 0
+    # v0.9.391：只想看某一套数据的漂移时显式过滤。默认取末行所属口径——
+    # chroot 行一旦成为末行，host 的漂移就不在快照里，手工查要能指定。
+    if data:
+        rows = [r for r in rows if data_family(r) == data]
+        if not rows:
+            print(
+                f"TREND DRIFT | file {path} | env - | host - | data {data} | judge - | n 0 | "
+                "reason no-rows | state unknown | note 该口径没有行"
+            )
+            return 0
     if cpu:
         rows = [r for r in rows if r["host_cpu"] == cpu]
         if cores:
             rows = [r for r in rows if r["cores"] == cores]
         if not rows:
             print(
-                f"TREND DRIFT | file {path} | host {cpu} | n 0 | "
+                f"TREND DRIFT | file {path} | host {cpu} | data - | n 0 | "
                 "reason no-rows | state unknown | note 该机型没有行"
             )
             return 0
     last = rows[-1]
+    fam = data_family(last)
     label = f"{last['host_cpu']}|{last['cores']}"
+    # v0.9.391：分组键加上数据口径。chroot 行的 thr 是「借宿主基线 ×1.15」（seed 起步），
+    # 与 host 行同列不同义；混在一组按利用率比，会把「换了一套更快的数据」读成
+    # 「变快了 10~15%」，与 0.9.384 修掉的那个假信号是同一类病。
     same_fleet = [
         r for r in rows
-        if (r["env"], r["host_cpu"], r["cores"]) == (last["env"], last["host_cpu"], last["cores"])
+        if (r["env"], r["host_cpu"], r["cores"], data_family(r))
+        == (last["env"], last["host_cpu"], last["cores"], fam)
     ]
     # 口径由「该机型行数最多的、有明确 judge 的行」决定，并列取末行；unknown 旧行一律不参与：
     # abs 行的 thr 是固定 4.0（不随宿主基线走），拿它的利用率跟 ratio 行比必然出假信号
@@ -318,7 +363,7 @@ def drift(
     counts.pop("unknown", None)
     if not counts:
         print(
-            f"TREND DRIFT | file {path} | env {last['env']} | host {label} | n 0 | "
+            f"TREND DRIFT | file {path} | env {last['env']} | host {label} | data {fam} | n 0 | "
             f"rows {len(same_fleet)} | reason no-judge | state unknown | "
             "note 只有 judge unknown 的旧行，口径未记录"
         )
@@ -335,7 +380,7 @@ def drift(
     series = [util(r) for r in group]
     head = (
         f"TREND DRIFT | file {path} | env {last['env']} | host {label} | "
-        f"judge {judge} | n {len(series)}"
+        f"data {fam} | judge {judge} | n {len(series)}"
     )
     if len(series) < 2:
         print(
@@ -364,7 +409,7 @@ def drift(
 def export_legacy(source: Path, out: Path | None) -> int:
     """导出旧表头（末列 over_cap）的副本，供尚未迁移的外部消费方继续读取。
 
-    只换表头名与输出位置，行内容与列序不变（judge 列丢弃）；16 列旧 artifact 自动补 `-`。
+    只换表头名与输出位置，行内容与列序不变（judge、data 两列丢弃）；16 列旧 artifact 自动补 `-`。
     """
     if not source.exists():
         fail(f"{source} 不存在")
@@ -372,7 +417,7 @@ def export_legacy(source: Path, out: Path | None) -> int:
     if not lines:
         fail(f"{source} 为空")
     header = lines[0].lstrip("\ufeff")
-    if header not in (HEADER, OLD_HEADER, HEADER_17, LEGACY_HEADER):
+    if header not in (HEADER, HEADER_18, OLD_HEADER, HEADER_17, LEGACY_HEADER):
         fail(f"{source} 表头不匹配")
     rows: list[str] = []
     for lineno, line in enumerate(lines[1:], start=2):
@@ -380,7 +425,7 @@ def export_legacy(source: Path, out: Path | None) -> int:
             continue
         upgraded = upgrade_row(line, header)
         validate_row(upgraded, f"{source} 第 {lineno} 行")
-        rows.append("\t".join(upgraded.split("\t")[:17]))  # 砍掉 judge
+        rows.append("\t".join(upgraded.split("\t")[:17]))  # 砍掉 judge 与 data
     payload = "\n".join([OLD_HEADER, *rows]) + "\n"
     if out is None:
         sys.stdout.write(payload)
@@ -400,7 +445,7 @@ def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
     if not artifact_lines:
         fail(f"{artifact} 为空")
     artifact_header = artifact_lines[0].lstrip("\ufeff")
-    if artifact_header not in (HEADER, HEADER_17, LEGACY_HEADER, OLD_HEADER):
+    if artifact_header not in (HEADER, HEADER_18, HEADER_17, LEGACY_HEADER, OLD_HEADER):
         fail(f"{artifact} 表头不匹配")
     added: list[str] = []
     existing = set(lines)
@@ -441,6 +486,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--window", type=int, default=5, help="配合 --drift：前多少行取中位做对照（默认 5）")
     p.add_argument("--drift-tol", type=float, default=3.0, help="配合 --drift：|delta| 超过多少百分比算 up/down（默认 3.0）")
     p.add_argument("--cpu", help="配合 --drift：只看该机型的行（缺省取末行机型）")
+    # 与写入侧的 --data 同名会让 dest 冲突，这里分开命名。
+    p.add_argument("--data-family", choices=("host", "chroot"),
+                   help="配合 --drift：只看该数据口径的行（缺省取末行口径）")
     p.add_argument("--export-legacy", action="store_true", help="导出旧表头（末列 over_cap）副本，供旧消费方读取")
     p.add_argument("--out", help="配合 --export-legacy 写文件；缺省输出到 stdout")
     p.add_argument("--min-runs", type=int, default=int(_CFG["trend_min_runs"]), help="最少采样次数（CI 用 3）")
@@ -462,6 +510,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--source")
     p.add_argument("--over-thr", "--over-cap", dest="over_thr", default="-", help="p95 超过当前门禁 thr 的采样次数（旧名 --over-cap 仍兼容）；旧数据可写 -")
     p.add_argument("--judge", default="unknown", choices=sorted(JUDGES), help="这行的判定规则（ratio/relative/abs/unknown）")
+    # v0.9.391：这行测的是哪套数据。gate-stable 走 --json 总会带；手敲 CLI 不写就是 unknown。
+    p.add_argument("--data", default="unknown", choices=sorted(DATAS), help="这行的数据口径（host/chroot/unknown）")
     return p
 
 
@@ -480,6 +530,7 @@ def main() -> int:
             tol=args.drift_tol,
             cpu=args.cpu,
             cores=args.cores,
+            data=args.data_family,
         )
     if args.export_legacy:
         if args.merge or args.json:
@@ -518,6 +569,7 @@ def main() -> int:
             "runs": args.runs,
             "source": args.source,
             "over_thr": args.over_thr,
+            "data": args.data,
             "judge": args.judge,
         }
     row = build_row(payload, min_runs=args.min_runs)
