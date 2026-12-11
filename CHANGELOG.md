@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.383（2026-12-11）
+
+- 本机趋势表接 ratio 口径。0.9.381 加的 stale 检测一上线就每轮报 `trend stale:local`——查下去不是「没人跑门禁」，而是准入条件写死 `path=full + env=local + gate_mode=relative + thr == 4.0`：0.9.361 起本机门禁也默认 ratio，`thr = baseline×1.15`（当次 3.574），两条条件同时不成立，`bench/perf-trend.tsv` 自 0.9.347 之后 77h 没长行，**且永远不会自愈**。这与 0.9.380 修的 CI 停更是同一个病：门槛写在 shell 里、跳过只留一行 `skipped`。
+- 本机资格判定收敛到 `scripts/trend_policy.py:local_trend_eligible()`（纯函数，和 CI 的 `ci_trend_eligible()` 并列），放行 `abs/relative/ratio`，保留 `runs >= trend_min_runs`、`path=full`、`thr <= trend_thr_ms` 三条真门槛；跳过时打印 `GATE TREND | skipped | local: <原因>`，不再只有一行无语境的 `skipped`。
+- 记录内容不变：`thr_ms` 记**当次真实阈值**、`judge` 记当次判定方式，与 CI 表同义。代价写在文档里——本机表从此并存多个 `thr_ms`（旧 8 行全 `4.000/unknown`），跨行汇总必须先按 `thr_ms` 分组，不能把 3.574 的新行和 4.000 的旧行算同一个均值。
+- 实测：本机 10 次稳定门禁 `p95 中位 3.439ms`（范围 `3.339–3.598`、CV `2.82%`）、`thr 3.574`、`ratio 1.107/1.15`、余量 `3.76%`、`gate ok`；`TREND RECORDED | p95 3.439ms | margin 3.76% | over-thr 2 | judge ratio` 写入本机表第 9 行，`gate-status` 从 `local rows 8 / age 77.4h / stale:local` 变为 `local rows 9 / age 0.0h / state ok`，`READY` 行不再带 stale 尾巴。
+- 自测：`TREND_POLICY_TEST` 10 → **21/21**（新增 11 条本机用例，锁死「ratio + 非 4.0 thr 必须写」「fast 路径不写」「thr 超 cap 不写」「`trend_thr` 可覆盖」），`ci_static` +5 断言（含「本机趋势不再写死 4.0」）。只改门禁记录与测试，不改产品代码、词频、alpha、NBest、阈值或 4.0ms cap。
+
 ## v0.9.382（2026-12-11）
 
 - `gate-backtest.py` 新增 `--modes`（配 `--env local|ci|all`）：跨机型按 env 重放整张 history，并排三种读法——`recorded`（直接用落盘第 9 列 `thr_ms`，当次真实阈值）、`abs`（该 env 的 abs 阈值全量判，即 B 方案反事实）、`counterf`（复算 host→group→abs 基线，只做口径对照，明确标注「非当时真相」）。

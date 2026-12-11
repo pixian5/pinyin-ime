@@ -310,6 +310,13 @@ check "趋势诊断用 over-thr" grep -Fq 'over-thr {fields[16]}' scripts/perf_t
 # v0.9.380：ratio 是 CI 现用默认判定模式，策略若只认 abs/relative，CI 趋势表会永久停更。
 check "趋势策略放行 ratio" grep -Fq 'if gate_mode not in {"abs", "relative", "ratio"}' scripts/trend_policy.py
 check "趋势记录带 judge" grep -Fq '"judge": gate_mode' scripts/gate-stable.sh
+# v0.9.383：本机趋势资格也曾写死 relative + thr==4.0，ratio 成默认后静默停写 77h。
+check "本机趋势资格收敛到 trend_policy" grep -Fq 'def local_trend_eligible' scripts/trend_policy.py
+check "稳定门禁调用本机趋势资格" grep -Fq 'trend_policy.local_trend_eligible(' scripts/gate-stable.sh
+check "本机趋势跳过原因可见" grep -Fq 'GATE TREND | skipped | local:' scripts/gate-stable.sh
+check "本机趋势不再写死 4.0" bash -c '! grep -q "abs(thr - trend_thr) < 1e-9" scripts/gate-stable.sh'
+check "趋势策略自测覆盖本机口径" grep -Fq 'decide_local' scripts/test_trend_policy.py
+
 check "趋势 16/17 列迁移函数" grep -Fq 'def upgrade_row' scripts/perf_trend.py
 # v0.9.381：趋势表新鲜度必须能进开工快照，否则「表停写、CI 全绿」还会再犯一次。
 check "perf-trend 有 --status" grep -Fq -- '"--status"' scripts/perf_trend.py

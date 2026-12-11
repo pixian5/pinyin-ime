@@ -5,7 +5,7 @@
 # 相对收益/候选差异仍在每次采样里硬失败。v0.9.370 起门禁失败行也写 history
 # （第 16 列 gate=fail）留痕，但基线选样一律剔除，防止坏样本被当 bootstrap；
 # 只想留旧行为（失败不落盘）用 PINYIN_IME_HISTORY_FAIL=0。
-# 本地 full/10 次/thr=4.0/relative 会把稳定中位自动追加到 bench/perf-trend.tsv；
+# 本地 full/10 次/任意判定（abs|relative|ratio，thr 记当次真值）会把稳定中位追加到 bench/perf-trend.tsv；
 # CI 任意 thr 的 relative/abs 行写 bench/perf-trend-ci.tsv，比较时按 thr_ms 分组；
 # PINYIN_IME_TREND_GROUP=0 时 CI 只记 thr=4.0（回到 0.9.341 及以前的口径）；
 # PINYIN_IME_TREND_RECORD=0 可关闭全部趋势记录（见 scripts/perf_trend.py）。
@@ -509,14 +509,19 @@ if trend_enabled:
 # 趋势只收通过行：失败行虽已落 history 留痕，但趋势表被外部消费方当“健康曲线”读，
 # 混入 fail 行会破坏 thr/p95 单调与 over_thr 的口径，故这里显式要求 gate_ok。
 history_ok_for_trend = history_ok and gate_ok
-local_trend_eligible = (
-    trend_enabled
-    and history_ok_for_trend
-    and path_label == "full"
-    and env_label == "local"
-    and gate_mode == "relative"
-    and abs(thr - trend_thr) < 1e-9
-    and runs >= trend_min_runs
+# v0.9.383：本机趋势资格也走 trend_policy（纯函数、可单测）。旧条件里既有
+# `gate_mode == "relative"` 又有 `thr == 4.0`，ratio 成为默认后两条同时不成立，
+# 本机趋势表静默停写，`gate-status` 只能一直报 stale:local。
+local_trend_ok, local_trend_reason = trend_policy.local_trend_eligible(
+    path_label=path_label,
+    env=env_label,
+    gate_mode=gate_mode,
+    runs=runs,
+    history_ok=history_ok_for_trend,
+    trend_enabled=trend_enabled,
+    thr=thr,
+    min_runs=trend_min_runs,
+    trend_thr=trend_thr,
 )
 ci_trend_eligible, ci_trend_reason = trend_policy.ci_trend_eligible(
     env=env_label,
@@ -532,7 +537,7 @@ min_runs = 0
 source = ""
 if not trend_enabled:
     print("GATE TREND | skipped | disabled by PINYIN_IME_TREND_RECORD=0")
-elif local_trend_eligible:
+elif local_trend_ok:
     target = trend_file
     min_runs = trend_min_runs
     source = f"run {runs_file.stem}"
@@ -540,6 +545,9 @@ elif ci_trend_eligible:
     target = ci_trend_file
     min_runs = 3
     source = f"ci-run {os.environ.get('GITHUB_RUN_ID', runs_file.stem)}"
+elif env_label == "local" and local_trend_reason:
+    # 跳过原因显式打印：0.9.380/0.9.383 两次都是「默默跳过」把表养死的。
+    print(f"GATE TREND | skipped | local: {local_trend_reason}")
 elif env_label == "ci" and ci_trend_reason:
     print(f"GATE TREND | skipped | {ci_trend_reason}")
 else:
