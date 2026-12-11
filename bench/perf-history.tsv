@@ -199,3 +199,7 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-11T00:42:05+00:00	0.9.380	decode-gate	2.060	2.865	0.000	0.000	ci	3.329	13.95	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-51	Intel(R) Xeon(R) 6975P-C|4|16078384 kB	1.13	ok	ratio
 2026-12-11T00:42:51+00:00	0.9.380	decode-gate	2.069	2.930	0.000	0.000	ci	3.312	11.53	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-51	Intel(R) Xeon(R) 6975P-C|4|16078384 kB	1.06	ok	ratio
 2026-12-11T00:43:37+00:00	0.9.380	decode-gate	2.063	2.877	0.000	0.000	ci	3.329	13.59	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-51	Intel(R) Xeon(R) 6975P-C|4|16078384 kB	1.02	ok	ratio
+2026-12-11T02:46:47+00:00	0.9.381	decode-gate	2.566	3.498	0.000	0.000	ci	4.000	12.55	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.57	ok	ratio
+2026-12-11T02:47:44+00:00	0.9.381	decode-gate	2.564	3.493	0.000	0.000	ci	4.000	12.67	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.23	ok	ratio
+2026-12-11T02:48:42+00:00	0.9.381	decode-gate	2.560	3.489	0.000	0.000	ci	4.000	12.78	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.17	ok	ratio
+2026-12-11T02:49:39+00:00	0.9.381	decode-gate	2.575	3.509	0.000	0.000	ci	4.000	12.28	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.07	ok	ratio
