@@ -155,7 +155,14 @@ GATE_DROP="${GATE_DROP:-0}"
 # abs 判定的行不能拿来验 ratio 口径，回放也只认这几行。
 RATIO_JUDGED="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="ratio"){print $(i+1); exit}}' <<< "$FILTER_OUT")"
 RATIO_JUDGED="${RATIO_JUDGED:--}"
-echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED"
+# v0.9.389：kept 里各数据口径的行数。0.9.388 实测两套数据 p95 差 3.6~9.6%、
+# 能把 ratio 1.153/1.174 的红翻成 1.077/1.061 的绿，所以「这批基线站哪套数据」
+# 必须开工第一眼就能看见；chroot 不为 0 就说明基线里混了 pin 过的样本。
+DATA_HOST="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(i+2); exit}}' <<< "$FILTER_OUT")"
+DATA_CHROOT="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(i+4); exit}}' <<< "$FILTER_OUT")"
+DATA_UNKNOWN="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(i+6); exit}}' <<< "$FILTER_OUT")"
+DATA_HOST="${DATA_HOST:--}"; DATA_CHROOT="${DATA_CHROOT:--}"; DATA_UNKNOWN="${DATA_UNKNOWN:--}"
+echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED | data host $DATA_HOST chroot $DATA_CHROOT unknown $DATA_UNKNOWN"
 echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | age ${TL_AGE}h | ci rows $T_CI | ver $TC_VER | judge $TC_JUDGE | age ${TC_AGE}h | warn-after ${TREND_STALE_H}h | state $TREND_STATE"
 
 # v0.9.385：漂移视图接进开工快照。0.9.384 的 `--drift` 和第 0.9.380 轮之前的

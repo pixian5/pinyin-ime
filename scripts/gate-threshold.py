@@ -531,6 +531,12 @@ def main():
     ap.add_argument("--ratio-global", action=argparse.BooleanOptionalAction, default=None,
                     help="ratio 无同宿主/同 CPU 分组样本时是否回退全局中位（默认读配置，false）")
     ap.add_argument("--mode", choices=("ratio", "relative", "abs"), default="ratio")
+    # v0.9.389：按数据口径选基线。host=CLI 自解析（含 0.9.388 及以前无从追溯的老行），
+    # chroot=pin 了 chroot 参考数据。两套数据实测 p95 差 3.6~9.6%——同一份代码的
+    # ratio 判定会被数据口径翻转（host 1.153/1.174 红、chroot 1.077/1.061 绿），
+    # 所以两种样本绝不能混进同一个中位数。
+    ap.add_argument("--data", choices=("host", "chroot"), default="host",
+                    help="baseline 只取该数据口径的样本（unknown 归 host；默认 host）")
     ap.add_argument("--spread", action="store_true",
                     help="追加 baseline 样本分散度 6 字段（n/min/p25/med/p75/max）与新鲜度 3 字段（since/until/age），不改变判定")
     ap.add_argument("--risk", action="store_true",
@@ -566,6 +572,12 @@ def main():
         raise SystemExit(2)
 
     rows = read_rows(Path(args.history))
+    # 第 18 列 data 存在时按口径过滤；缺列（<18 列的老表）与 unknown 都算 host。
+    def _data_family(row) -> str:
+        if len(row) > 17 and row[17].strip().lower() == "chroot":
+            return "chroot"
+        return "host"
+    rows = [row for row in rows if _data_family(row) == args.data]
     sweep = None
     if args.budget_sweep:
         # 候选写错要在跑判定前就失败，别让半条输出先落到 stdout。

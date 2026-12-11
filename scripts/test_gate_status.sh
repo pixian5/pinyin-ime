@@ -67,10 +67,10 @@ fi
 # HISTORY 行：v0.9.371 起带 fail（原始失败行数）与 gate-drop（因 gate 列被剔的可用样本数）。
 # 失败行落盘后 kept 会落后于 rows，这两个计数是唯一让人一眼看出「是失败还是机型不匹配」的字段。
 # v0.9.374：行尾再追加 ratio N（kept 里 ratio 判定过的行数，ratio 门禁的证据量）。
-if grep -qE "^GATE STATUS HISTORY \| file .+ \| lines [0-9]+ \| rows [0-9]+ \| kept [0-9-]+ \| fail [0-9]+ \| gate-drop [0-9]+ \| this-host [0-9]+ \| cpu-group [0-9]+ \| hosts [0-9]+ \| ratio ([0-9]+|-)$" <<< "$OUT"; then
-    ok "HISTORY 行含 fail/gate-drop/ratio"
+if grep -qE "^GATE STATUS HISTORY \| file .+ \| lines [0-9]+ \| rows [0-9]+ \| kept [0-9-]+ \| fail [0-9]+ \| gate-drop [0-9]+ \| this-host [0-9]+ \| cpu-group [0-9]+ \| hosts [0-9]+ \| ratio ([0-9]+|-) \| data host ([0-9]+|-) chroot ([0-9]+|-) unknown ([0-9]+|-)$" <<< "$OUT"; then
+    ok "HISTORY 行含 fail/gate-drop/ratio/data"
 else
-    bad "HISTORY 行含 fail/gate-drop/ratio"
+    bad "HISTORY 行含 fail/gate-drop/ratio/data"
 fi
 # fail 不能超过 rows，gate-drop 不能超过 fail（gate 列先判、一条 fail 行最多被计一次）。
 H_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$OUT")"
@@ -146,7 +146,7 @@ cp bench/perf-history.tsv "$TMPD/h.tsv"
 B_OUT="$(HISTORY="$TMPD/h.tsv" bash scripts/gate-status.sh 2>&1)"
 B_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$B_OUT")"
 B_DROP="$(awk -F'gate-drop ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$B_OUT")"
-printf '2026-12-10T13:40:00+08:00\t0.9.371\tdecode-gate\t3.100\t3.400\t3.500\t0.000\tlocal\t2.000\t-41.20\tAMD EPYC 9Y24 96-Core Processor\t2\tvefaas-testfail-xyz\tsomehost|-|-\t-\tfail\tunknown\n' >> "$TMPD/h.tsv"
+printf '2026-12-10T13:40:00+08:00\t0.9.371\tdecode-gate\t3.100\t3.400\t3.500\t0.000\tlocal\t2.000\t-41.20\tAMD EPYC 9Y24 96-Core Processor\t2\tvefaas-testfail-xyz\tsomehost|-|-\t-\tfail\tunknown\tunknown\n' >> "$TMPD/h.tsv"
 S_OUT="$(HISTORY="$TMPD/h.tsv" bash scripts/gate-status.sh 2>&1)"
 S_FAIL="$(awk -F'fail ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"
 S_DROP="$(awk -F'gate-drop ' '/^GATE STATUS HISTORY \|/{split($2,a," "); print a[1]}' <<< "$S_OUT")"
@@ -326,13 +326,13 @@ mem = re.search(r"\| mem (\d+ kB)", host_line).group(1)
 host = re.search(r"\| host (.*?) \| cpu", host_line).group(1)
 fp = f"{cpu}|{cores}|{mem}"
 header = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\t"
-          "margin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge")
+          "margin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata")
 rows = []
 for env in ("local", "ci"):  # 两个 env 都写：CI 里 gate-status 默认 env=ci
     for ts in ("2026-12-11T02:00:00+08:00", "2026-12-11T02:01:00+08:00"):
         rows.append("\t".join([ts, "0.9.999", "decode-gate", "1.000", "2.000", "0.000",
                                "0.000", env, "4.000", "50.00", cpu, cores, host, fp,
-                               "0.47", "ok", "ratio"]))
+                               "0.47", "ok", "ratio", "host"]))
 (tmp / "h.tsv").write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
 print("synthetic history ready")
 PYJSON

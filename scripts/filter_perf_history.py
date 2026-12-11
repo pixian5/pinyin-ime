@@ -8,6 +8,7 @@
 - 0 < thr_ms <= cap_ms（默认 4.0）；
 - margin_pct >= 0，且与 (thr-p95)/thr*100 的误差不超过 0.1（兼容一位小数）；
 - cpu_model、cpu_cores、host_name 完整，cpu_cores 为正整数；
+- data（第 18 列）只允许 host/chroot/unknown，写错会让基线选样静默串口径；
 - host 指纹非空时必须是 `CPU|核数|MemTotal` 三段，且 CPU/核数与列一致，
   防止机型字段和宿主指纹互相矛盾。
 
@@ -29,7 +30,7 @@ import perf_thresholds
 
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
 )
 COLUMNS = HEADER.split("\t")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
@@ -72,7 +73,7 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         fail(f"history 为空: {path}")
     header = lines[0].lstrip("\ufeff")
     if header != HEADER:
-        fail(f"表头不匹配，期望 17 列: {path}")
+        fail(f"表头不匹配，期望 18 列: {path}")
     rows: list[tuple[int, str, dict[str, str]]] = []
     seen_timestamps: dict[str, int] = {}
     for lineno, raw in enumerate(lines[1:], start=2):
@@ -98,6 +99,11 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         judge = row.get("judge", "").strip().lower()
         if judge not in ("ratio", "relative", "abs", "unknown", ""):
             fail(f"{path} 第 {lineno} 行: judge 非法 {row['judge']!r}")
+        # v0.9.389：第 18 列 data（这条样本是 CLI 自解析数据还是 pin 的 chroot 参考数据）。
+        # 两套数据实测差 3.6~9.6%，与 15% 的 ratio 容差同量级，混表会让基线不可解释。
+        data = row.get("data", "").strip().lower()
+        if data not in ("host", "chroot", "unknown", ""):
+            fail(f"{path} 第 {lineno} 行: data 非法 {row['data']!r}")
         for key in ("p50_ms", "p95_ms", "p99_ms", "mean_ms", "thr_ms", "margin_pct"):
             try:
                 value = float(row[key])
@@ -173,6 +179,8 @@ def main() -> int:
     parser.add_argument("--output", help="输出 TSV；省略则写 stdout")
     parser.add_argument("--version", help="只保留指定版本，例如 0.9.344")
     parser.add_argument("--host", help="只保留指定 host_name")
+    parser.add_argument("--data", choices=("any", "host", "chroot"), default="any",
+                        help="只保留指定数据口径（host 含 unknown 老行；默认 any）")
     args = parser.parse_args()
 
     history = Path(args.history)
@@ -186,6 +194,7 @@ def main() -> int:
     kept: list[str] = []
     dropped = Counter()
     kept_judge = Counter()
+    kept_data = Counter()
     kept_hosts = Counter()
     version_total = 0
     version_kept = 0
@@ -196,6 +205,12 @@ def main() -> int:
         if args.host is not None and row["host_name"] != args.host:
             dropped["host_filter"] += 1
             continue
+        # v0.9.389：unknown 归 host 家族——0.9.388 之前不存在 chroot 行（A/B 显式关写），
+        # 老行无法追溯，按「未 pin」处理才与历史基线口径一致。
+        family = "chroot" if row.get("data", "").strip().lower() == "chroot" else "host"
+        if args.data != "any" and family != args.data:
+            dropped["data_filter"] += 1
+            continue
         reason = classify(row, args.version)
         if reason:
             dropped[reason] += 1
@@ -203,6 +218,7 @@ def main() -> int:
         kept.append(line)
         # v0.9.374：kept 里按判定方式分桶（ratio 才是 ratio 门禁的证据量）。
         kept_judge[row.get("judge", "").strip().lower() or "unknown"] += 1
+        kept_data[row.get("data", "").strip().lower() or "unknown"] += 1
         kept_hosts[row["host_name"]] += 1
         if args.version is not None and row["version"] == args.version:
             version_kept += 1
@@ -219,10 +235,12 @@ def main() -> int:
     # 回放/拍板看它；abs 行只说明当时 thr 落到 env abs，不能拿来验 ratio 口径。
     judge_text = " ".join(f"{name} {kept_judge[name]}" for name in
                           ("ratio", "relative", "abs", "unknown"))
+    # v0.9.389：kept 里各数据口径的行数——回答「这批基线是同一种数据测的吗」。
+    data_text = " ".join(f"{name} {kept_data[name]}" for name in ("host", "chroot", "unknown"))
     print(
         f"PERF_FILTER OK | input {len(rows)} | kept {len(kept)} | "
         f"dropped {sum(dropped.values())} | {version_text} | output {target} | "
-        f"judge {judge_text}",
+        f"judge {judge_text} | data {data_text}",
         file=sys.stderr,
     )
     for reason, count in sorted(dropped.items()):

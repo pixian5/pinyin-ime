@@ -62,8 +62,10 @@ from pathlib import Path
 # 其中 0.9.29x 的老行 `env` 是 `-`、cpu_model/host_name 为空——这些行本地早就有了，
 # 却因为「先校验」被当成非法新行，整次合并直接失败（run 48618048311 就是这么挂的）。
 src_path, history_path = Path(sys.argv[1]), Path(sys.argv[2])
-HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
-# v0.9.374：16 列 artifact（0.9.370–0.9.373 的 CI run）仍可合并，judge 补 unknown。
+HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
+# v0.9.389：17 列 artifact（0.9.374–0.9.388 的 CI run）仍可合并，data 补 unknown。
+HEADER_17 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
+# v0.9.374：16 列 artifact（0.9.370–0.9.373 的 CI run）仍可合并，judge+data 补 unknown。
 HEADER_16 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate"
 HEADER_15 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
 HEADER_13 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name"
@@ -81,6 +83,8 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
         fail(f"{label} is empty")
     header = lines[0].lstrip("\ufeff")
     if header == HEADER:
+        expected = 18
+    elif header == HEADER_17:
         expected = 17
     elif header == HEADER_16:
         expected = 16
@@ -91,7 +95,7 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
     elif header == HEADER_10:
         expected = 10
     else:
-        fail(f"{label} header mismatch: expected 10/13/15/16/17 columns")
+        fail(f"{label} header mismatch: expected 10/13/15/16/17/18 columns")
     rows = []
     for lineno, raw in enumerate(lines[1:], start=2):
         line = raw.rstrip("\r")
@@ -102,14 +106,19 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
         cols = line.split("\t")
         if len(cols) != expected:
             fail(f"{label} line {lineno}: expected {expected} columns, got {len(cols)}")
+        # v0.9.389：所有老列数都补到 18 列，末尾两/三列是 gate/judge/data。
         if expected == 10:
-            cols += ["-", "-", "-", "-", "-", "unknown", "unknown"]
+            cols += ["-", "-", "-", "-", "-", "unknown", "unknown", "unknown"]
         elif expected == 13:
-            cols += ["-", "-", "unknown", "unknown"]
+            cols += ["-", "-", "unknown", "unknown", "unknown"]
         elif expected == 15:
             cols.append("unknown")
             cols.append("unknown")
+            cols.append("unknown")
         elif expected == 16:
+            cols.append("unknown")
+            cols.append("unknown")
+        elif expected == 17:
             cols.append("unknown")
         rows.append((lineno, "\t".join(cols)))
     return header, rows
@@ -117,10 +126,12 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
 
 def validate_new(lineno: int, line: str) -> None:
     fields = line.split("\t")
-    if len(fields) != 17:
-        fail(f"artifact line {lineno}: expected 17 columns, got {len(fields)}")
+    if len(fields) != 18:
+        fail(f"artifact line {lineno}: expected 18 columns, got {len(fields)}")
     if fields[16].strip().lower() not in ("ratio", "relative", "abs", "unknown"):
         fail(f"artifact line {lineno}: judge 非法 {fields[16]!r}")
+    if fields[17].strip().lower() not in ("host", "chroot", "unknown"):
+        fail(f"artifact line {lineno}: data 非法 {fields[17]!r}")
     if not fields[0] or not fields[1] or not fields[2] or not fields[7]:
         fail(f"artifact line {lineno}: empty timestamp/version/mode/env")
     try:
@@ -154,9 +165,9 @@ with os.fdopen(fd, "w", encoding="utf-8") as fh:
     fh.write("\n".join(out_lines) + "\n")
 os.replace(tmp_name, history_path)
 
-# 以最后一条新增行为准统计同宿主样本数；没有新增则看本地最后一条 17 列行。
+# 以最后一条新增行为准统计同宿主样本数；没有新增则看本地最后一条 18 列行。
 probe = added[-1] if added else next((line for line in reversed(local_lines)
-                                      if len(line.split("\t")) == 17), "")
+                                      if len(line.split("\t")) == 18), "")
 host_samples = 0
 host = ""
 if probe:
@@ -164,7 +175,7 @@ if probe:
     host = f"{f[10]} / {f[11]}c / {f[12]}"
     for line in out_lines[1:]:
         g = line.split("\t")
-        if len(g) == 17 and g[10] == f[10] and g[11] == f[11] and g[12] == f[12]:
+        if len(g) == 18 and g[10] == f[10] and g[11] == f[11] and g[12] == f[12]:
             host_samples += 1
 
 bootstrap = "y" if host_samples < 3 else "n"

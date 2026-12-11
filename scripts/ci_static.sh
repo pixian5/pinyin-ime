@@ -165,12 +165,18 @@ check "check_host_model.py 语法" python3 -c 'import ast,sys; ast.parse(open(sy
 check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
 check "filter_perf_history.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
 check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
-check "perf-history 17 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
+check "perf-history 18 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==18{exit 0} {exit 1}'"
 # v0.9.374：judge 列（判定方式）三处必须同时存在，否则回放会退回「把 abs 行当 ratio」。
 check "gate-stable 写 judge 列" grep -q 'gate_mode if gate_mode in' scripts/gate-stable.sh
 check "gate-decode.js 写 judge 列" grep -q "PINYIN_IME_GATE_JUDGE_MODE" bench/perf/gate-decode.js
 check "gate-decode.sh 透传判定方式" grep -q 'PINYIN_IME_GATE_JUDGE_MODE=' scripts/gate-decode.sh
 check "filter 校验 judge 取值" grep -q 'judge 非法' scripts/filter_perf_history.py
+# v0.9.389：数据口径随行落盘。四处必须同时存在，否则「哪批基线站哪套数据」再次不可知。
+check "filter 校验 data 取值" grep -q 'data 非法' scripts/filter_perf_history.py
+check "gate-stable 写 data 列" grep -q 'data_mode,$' scripts/gate-stable.sh
+check "gate-decode.js 写 data 列" grep -q "const dataMode" bench/perf/gate-decode.js
+check "gate-threshold 按口径选基线" grep -q -- '--data", choices=("host", "chroot")' scripts/gate-threshold.py
+check "门禁快照报告数据口径" grep -q 'data host \$DATA_HOST' scripts/gate-status.sh
 check "回放跳过 abs 行" grep -q 'def judged_by_ratio' scripts/gate-backtest.py
 check "回放表头打印判定分布" grep -q 'GATE BACKTEST JUDGE |' scripts/gate-backtest.py
 check "合并脚本接受 16 列 artifact" grep -q 'HEADER_16' scripts/merge-history.sh
@@ -185,7 +191,7 @@ check "CI 历史追赶自测" bash scripts/test_pull_ci_history.sh
 check "合并脚本自测" bash scripts/test_merge_history.sh
 # 表头是 17 列，但 bench/README 的列说明曾长期停在上一个口径（v0.9.320 的 15 列），
 # 改语义（fail 留痕、判定方式）却不改 schema 说明，等于让下一个人按旧文档读新数据。
-check "bench/README 声明 17 列" grep -q 'perf-history.tsv` 从 v0.9.374 起为 \*\*17 列\*\*' bench/README.md
+check "bench/README 声明 18 列" grep -q 'perf-history.tsv` 从 v0.9.389 起为 \*\*18 列\*\*' bench/README.md
 check "bench/README 说明 gate 三值" grep -q '`ok`（门禁通过）、`fail`（门禁失败' bench/README.md
 check "bench/README 说明 fail 不参与基线" grep -q '留痕是给回放和排查用的，不是给阈值用的' bench/README.md
 check "perf-trend 18 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==18{exit 0} {exit 1}'"
@@ -217,7 +223,9 @@ check "数据口径 A/B 自测" python3 scripts/test_gate_data_ab.py
 check "A/B 输出差值行" grep -q 'DATA AB DELTA' scripts/gate_data_ab.py
 check "A/B 守卫 pin 生效" grep -q '没生效' scripts/gate_data_ab.py
 check "包装脚本支持 pin 数据" grep -q 'PINYIN_IME_GATE_DATA' scripts/rebuild_gate_cli.sh
-check "门禁摘要带数据口径" grep -Fq "PINYIN_IME_GATE_DATA', 'default'" scripts/gate-stable.sh
+# v0.9.389：摘要打归一后的口径（host|chroot），不再原样回显环境变量（可能是 default）。
+check "门禁摘要带数据口径" grep -Fq "| data {data_mode}" scripts/gate-stable.sh
+check "gate-stable 归一数据口径" grep -Fq "DATA_MODE=chroot" scripts/gate-stable.sh
 # v0.9.387：preflight 的 chroot 快照分支原来默认 /src + /tmp/build/pinyin_ime_cli，
 # 实测那份停在 0.9.343（12-07），所谓「preflight 全绿」验的是四天前的代码。现在默认 /src347，
 # 并在跑前对齐用例/词典、断言 chroot CLI 版本 == VERSION。

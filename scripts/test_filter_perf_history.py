@@ -10,7 +10,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("filter_perf_history.py")
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
 )
 
 
@@ -28,11 +28,12 @@ def row(
     host_fp: str | None = None,
     gate: str = "ok",
     judge: str = "ratio",
+    data: str = "host",
 ) -> str:
     fingerprint = host_fp if host_fp is not None else f"{cpu}|{cores}|1 kB"
     return "\t".join(
         [ts, version, mode, p50, p95, "0.000", "0.000", "local",
-         thr, margin, cpu, cores, host, fingerprint, "0.10", gate, judge]
+         thr, margin, cpu, cores, host, fingerprint, "0.10", gate, judge, data]
     )
 
 
@@ -93,7 +94,7 @@ def main() -> int:
             rc=0,
             want="host_key_mismatch 1",
         ),
-        check("bad_columns", [valid_a, "\t".join(["x"] * 16)], rc=2, want="列数"),
+        check("bad_columns", [valid_a, "\t".join(["x"] * 17)], rc=2, want="列数"),
         check("duplicate_timestamp", [valid_a, valid_a], rc=2, want="timestamp 与第 2 行重复"),
         # v0.9.370：失败行留痕但不进基线；unknown（旧行/旧快测行）仍按可用来。
         check(
@@ -128,6 +129,39 @@ def main() -> int:
             [row("2026-12-08T01:14:00Z", judge="relative-ish")],
             rc=2,
             want="judge 非法",
+        ),
+        # v0.9.389：第 18 列 data。unknown 归 host 家族，chroot 样本不得混进 host 基线。
+        check(
+            "data_counts",
+            [row("2026-12-08T01:15:00Z", data="host"),
+             row("2026-12-08T01:16:00Z", data="chroot"),
+             row("2026-12-08T01:17:00Z", data="unknown")],
+            rc=0,
+            want="data host 1 chroot 1 unknown 1",
+        ),
+        check(
+            "data_illegal",
+            [row("2026-12-08T01:18:00Z", data="chroot-ish")],
+            rc=2,
+            want="data 非法",
+        ),
+        check(
+            "data_filter_chroot",
+            [row("2026-12-08T01:19:00Z", data="host"),
+             row("2026-12-08T01:20:00Z", data="chroot"),
+             row("2026-12-08T01:21:00Z", data="unknown")],
+            "--data", "chroot",
+            rc=0,
+            want="kept 1",
+        ),
+        check(
+            "data_filter_host_includes_unknown",
+            [row("2026-12-08T01:22:00Z", data="host"),
+             row("2026-12-08T01:23:00Z", data="chroot"),
+             row("2026-12-08T01:24:00Z", data="unknown")],
+            "--data", "host",
+            rc=0,
+            want="kept 2",
         ),
     ]
     passed = sum(cases)

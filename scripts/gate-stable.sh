@@ -105,6 +105,17 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+# v0.9.389：数据口径归一。PINYIN_IME_GATE_DATA=chroot 表示包装脚本把 chroot 的
+# 参考 lm/dict 作为位置参数 pin 给 CLI；host/default/空 = CLI 自解析（本机宿主数据）。
+# 这个值要同时做两件事：① 进 history 第 18 列，事后能分清基线是哪套数据测的；
+# ② 传给 gate-threshold.py 选基线，避免 host 与 chroot 的样本混进同一个中位数。
+GATE_DATA_RAW="${PINYIN_IME_GATE_DATA:-host}"
+case "$GATE_DATA_RAW" in
+  chroot) DATA_MODE=chroot ;;
+  host|default|"") DATA_MODE=host ;;
+  *) echo "GATE STABLE FAIL: PINYIN_IME_GATE_DATA 非法: $GATE_DATA_RAW（host|chroot）" >&2; exit 2 ;;
+esac
+
 # --spread（v0.9.373）：多要 9 个诊断字段（分散度 + 新鲜度），判定仍只看第 1 个字段 THR。
 # 为什么要进这条热路径：CI 只留日志，命中「该宿主只有一条很老的样本」时，日志里
 # `baseline-n 1` 看不出这条样本是今天的还是三天前的，排查要回去翻 history。多打的
@@ -115,7 +126,7 @@ THRESH_LINE="$(python3 scripts/gate-threshold.py \
   --abs "$ABS_THR" --abs-ci "$ABS_CI_THR" \
   --factor "$REL_FACTOR" --cap "$ABS_CAP" --guard "$GUARD_MS" \
   --ratio-factor "$RATIO_FACTOR" "${RATIO_GLOBAL_ARGS[@]}" --mode "$GATE_MODE_ENV" \
-  --spread)"
+  --data "$DATA_MODE" --spread)"
 IFS=$'\t' read -r THR GATE_MODE HOST_KEY LOCAL_THR CI_THR LOCAL_P95 CI_P95 LOCAL_N CI_N HOST_CPU HOST_CORES HOST_NAME HOST_MATCH LOCAL_P50 CI_P50 BASELINE BASELINE_LEVEL BASELINE_N S_N S_MIN S_P25 S_MED S_P75 S_MAX S_SINCE S_UNTIL S_AGE <<< "$THRESH_LINE"
 case "$GATE_MODE" in ratio|relative|abs) ;; *) echo "GATE STABLE FAIL: GATE_MODE=$GATE_MODE" >&2; exit 2;; esac
 export PINYIN_IME_DECODE_ABS_INC_MS="$THR"
@@ -182,7 +193,7 @@ fi
 saved=$((RUNS - runs_done))
 echo "GATE STABLE path=$path runs=$runs_done saved=$saved" >&2
 
-python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" "$ROOT/bench/perf-trend-ci.tsv" "$BASELINE" "$BASELINE_LEVEL" "$RATIO_FACTOR" "$ABS_CAP" "$HISTORY_WRITE" <<'PY'
+python3 - "$TMP" "$runs_done" "$WARMUP" "$ENV_LABEL" "$THR" "$CPU_LABEL" "$ROOT/bench/perf-history.tsv" "$ROOT/VERSION" "$path" "$saved" "$GATE_MODE" "$HOST_KEY" "$LOCAL_THR" "$CI_THR" "$LOCAL_P95" "$CI_P95" "$HOST_CPU" "$HOST_CORES" "$HOST_NAME" "$HOST_MATCH" "$LOCAL_P50" "$CI_P50" "$LOCAL_N" "$CI_N" "$RUNS_FILE" "$HOST_FP" "$LOAD1" "$ROOT/bench/perf-trend.tsv" "$ROOT/scripts/perf_trend.py" "$ROOT/bench/perf-trend-ci.tsv" "$BASELINE" "$BASELINE_LEVEL" "$RATIO_FACTOR" "$ABS_CAP" "$HISTORY_WRITE" "$DATA_MODE" <<'PY'
 import json
 import os
 import re
@@ -231,6 +242,7 @@ baseline_level = sys.argv[32]
 ratio_factor = float(sys.argv[33])
 cap_ms_arg = float(sys.argv[34])
 history_write = sys.argv[35] != "0"
+data_mode = sys.argv[36]
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -300,7 +312,7 @@ with runs_file.open("a", encoding="utf-8") as fh:
 
 history_header = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
 )
 try:
     if not history_file.exists():
@@ -323,28 +335,23 @@ try:
             # v0.9.374：第 17 列 judge（判定走 ratio 还是 abs），旧 16 列行补 unknown。
             if len(cols) == 16:
                 cols.append("unknown")
+            # v0.9.389：第 18 列 data。0.9.388 及以前的行无从追溯，补 unknown。
             if len(cols) == 17:
+                cols.append("unknown")
+            if len(cols) == 18:
                 migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
-    elif old_lines and "\tgate" not in old_lines[0]:
-        migrated = [history_header]
-        for line in old_lines[1:]:
-            if line:
-                cols = line.split("\t")
-                if len(cols) == 15:
-                    cols.append("unknown")
-                if len(cols) == 16:
-                    cols.append("unknown")
-                migrated.append("\t".join(cols))
-        history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
-    elif old_lines and "\tjudge" not in old_lines[0]:
-        # 16 列时代的文件：只做「补一列 unknown」，不动已有 16 列的内容。
+    elif old_lines and ("\tgate" not in old_lines[0] or "\tjudge" not in old_lines[0]
+                        or "\tdata" not in old_lines[0]):
+        # 15/16/17 列时代的文件：缺哪列补哪列，已存在的内容一律不动。
+        # v0.9.389：第 18 列 data（host/chroot/unknown）。0.9.388 及以前的行无法追溯，
+        # 一律补 unknown，由读侧按 host 家族处理。
         migrated = [history_header]
         for line in old_lines[1:]:
             if not line:
                 continue
             cols = line.split("\t")
-            if len(cols) == 16:
+            while len(cols) < 18:
                 cols.append("unknown")
             migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
@@ -389,6 +396,9 @@ else:
             # 只判 ratio/relative 行，否则会把 abs 判过的行拿去套 ratio 阈值，
             # 凭空造出「fail」（本轮实测 105 条里有 4 条是这种假 fail）。
             gate_mode if gate_mode in ("ratio", "relative", "abs") else "unknown",
+            # v0.9.389：这条样本用的是哪套数据（host=CLI 自解析 / chroot=pin 参考数据）。
+            # 两套数据实测 p95 差 3.6~9.6%，与 ratio 容差同量级，混表后无法解释判定。
+            data_mode,
         ])
         with history_file.open("a", encoding="utf-8") as fh:
             fh.write(row + "\n")
@@ -430,7 +440,7 @@ print(
     f"ratio {ratio:.3f} | baseline {baseline:.3f} ({baseline_level}) | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
-    f"history {history_label} | data {os.environ.get('PINYIN_IME_GATE_DATA', 'default')}"
+    f"history {history_label} | data {data_mode}"
 )
 print(
     f"GATE TAIL | over-thr {over_thr}/{runs} | max {max(fast_p95):.3f} | "

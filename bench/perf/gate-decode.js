@@ -23,7 +23,17 @@ const versionFile = path.join(root, 'VERSION');
 // 还是「abs 判的」——否则回放会把 abs 行套 ratio 阈值，凭空造出 fail。
 // 之前这里只有 15 列，快测先跑时会把 history 建成 15 列表头，stable 再迁移成
 // 16 列并把快测行标成 unknown，导致快测行永远没有 ok 标记。
-const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\n';
+const HISTORY_HEADER = 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\n';
+// v0.9.389：第 18 列 data（host=CLI 自解析，chroot=pin 了 chroot 参考数据）。
+// 两套数据实测 p95 差 3.6~9.6%，与 15% 的 ratio 容差同量级；行里没有这一列，
+// 混表之后就再也分不清某条基线到底站哪套数据上了。
+const dataMode = (() => {
+  const raw = (process.env.PINYIN_IME_GATE_DATA || 'host').trim().toLowerCase();
+  if (raw === 'chroot') return 'chroot';
+  if (raw === 'host' || raw === 'default' || raw === '') return 'host';
+  fail(`PINYIN_IME_GATE_DATA 非法: ${raw}（host|chroot）`);
+  return 'host';
+})();
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
 const candidates = [
   process.env.PINYIN_IME_LM,
@@ -152,7 +162,7 @@ function ensureHistoryHeader() {
   }
   const lines = fs.readFileSync(historyFile, 'utf8').split(/\r?\n/);
   if (lines.length && lines[0].includes('load1') && lines[0].includes('gate')
-      && lines[0].includes('judge')) return true;
+      && lines[0].includes('judge') && lines[0].includes('data')) return true;
 
   const migrated = [HISTORY_HEADER.trimEnd()];
   for (const line of lines.slice(1)) {
@@ -167,7 +177,10 @@ function ensureHistoryHeader() {
     if (cols.length === 15) cols.push('unknown');
     // 16 列 = v0.9.370–v0.9.373 的行，没有判定方式，按 unknown 处理。
     if (cols.length === 16) cols.push('unknown');
-    if (cols.length === 17) migrated.push(cols.join('\t'));
+    // 17 列 = v0.9.374–v0.9.388 的行，没有数据口径；0.9.388 之前不存在 chroot 行，
+    // 但读侧按 host 家族处理 unknown，所以补 unknown 不改任何历史基线。
+    if (cols.length === 17) cols.push('unknown');
+    if (cols.length === 18) migrated.push(cols.join('\t'));
   }
   fs.writeFileSync(historyFile, migrated.join('\n') + '\n', 'utf8');
   return true;
@@ -193,6 +206,7 @@ function appendHistory(values, marginPct, gateState) {
     startLoad1,
     gateState,
     judgeMode,
+    dataMode,
   ].join('\t');
   fs.appendFileSync(historyFile, row + '\n', 'utf8');
   return true;

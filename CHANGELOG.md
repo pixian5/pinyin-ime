@@ -1,3 +1,11 @@
+## v0.9.389（2026-12-11）
+
+- `bench/perf-history.tsv` 加第 18 列 `data`（`host`/`chroot`/`unknown`）：0.9.388 实测同一份代码只换 libime 数据，p95 差 3.6~9.6%、ratio 判定可被翻转，但行里没有口径标记，混表后不可追溯。写侧 `gate-stable.sh`/`gate-decode.js` 归一 `PINYIN_IME_GATE_DATA`（非法值直接失败）；17 列旧表与 15/16 列 artifact 迁移补 `unknown`。
+- `gate-threshold.py` 新增 `--data host|chroot`（默认 host，unknown 归 host）：baseline 只取同口径样本，两套数据不混进同一个中位数；`gate-stable.sh` 透传归一后的口径。
+- `filter_perf_history.py` 校验 data 三值、汇总行追加 `data host N chroot M unknown K`、新增 `--data host|chroot` 过滤；`gate-status.sh` 的 HISTORY 行同步打印口径计数。
+- `merge-history.sh` 接受 18 列并兼容 10/13/15/16/17 列 artifact；`bench/README.md` 的 schema 更新为 18 列。
+- 自测：`PERF_FILTER_TEST 15/15`（+4）、`GATE_STATUS_TEST 38/38`、`MERGE_HISTORY_TEST 5/5`、`GATE_THRESHOLD_TEST 39/39`、`ci_static` +5 断言。
+
 ## v0.9.388（2026-12-11）
 
 - 量出「数据口径」值多少：同一宿主机、同一份代码、同一个包装脚本，只把数据从宿主 2022 libime 换成 chroot 参考 2024 libime，三对 10 次门禁读数 p95 差 **-3.6% / -6.6% / -9.6%**、快测 p50 差 **-10.9% / -14.0% / -15.9%**（参考数据**更快**），并且**翻转判定**：host 两轮 `ratio 1.153 / 1.174` 判 `gate fail`，同轮 chroot `1.077 / 1.061` 判 `ok`。反序复测（先 chroot 后 host）同向且幅度更大，排除顺序/热漂移解释。
