@@ -188,8 +188,10 @@ check "合并脚本自测" bash scripts/test_merge_history.sh
 check "bench/README 声明 17 列" grep -q 'perf-history.tsv` 从 v0.9.374 起为 \*\*17 列\*\*' bench/README.md
 check "bench/README 说明 gate 三值" grep -q '`ok`（门禁通过）、`fail`（门禁失败' bench/README.md
 check "bench/README 说明 fail 不参与基线" grep -q '留痕是给回放和排查用的，不是给阈值用的' bench/README.md
-check "perf-trend 17 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
-check "perf-trend-ci 17 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==17{exit 0} {exit 1}'"
+check "perf-trend 18 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==18{exit 0} {exit 1}'"
+check "perf-trend-ci 18 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' 'NF==18{exit 0} {exit 1}'"
+check "perf-trend 末列 judge" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' '\$18==\"judge\"{exit 0} {exit 1}'"
+check "perf-trend-ci 末列 judge" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' '\$18==\"judge\"{exit 0} {exit 1}'"
 check "CLI 版本校验自测" bash scripts/test_cli_version.sh
 check "门禁 CLI 重建脚本存在" test -x scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本语法" bash -n scripts/rebuild_gate_cli.sh
@@ -295,6 +297,10 @@ check "阈值选择器过滤坏样本" grep -q 'sample_usable' scripts/gate-thre
 check "稳定门禁诊断用 over-thr" grep -Fq 'over-thr {over_thr}/{runs}' scripts/gate-stable.sh
 check "稳定门禁尾部用 thr 标签" grep -Fq '| thr {thr:.3f}' scripts/gate-stable.sh
 check "趋势诊断用 over-thr" grep -Fq 'over-thr {fields[16]}' scripts/perf_trend.py
+# v0.9.380：ratio 是 CI 现用默认判定模式，策略若只认 abs/relative，CI 趋势表会永久停更。
+check "趋势策略放行 ratio" grep -Fq 'if gate_mode not in {"abs", "relative", "ratio"}' scripts/trend_policy.py
+check "趋势记录带 judge" grep -Fq '"judge": gate_mode' scripts/gate-stable.sh
+check "趋势 16/17 列迁移函数" grep -Fq 'def upgrade_row' scripts/perf_trend.py
 check "稳定门禁诊断不再用 over-cap" bash -c '! grep -q "over-cap" scripts/gate-stable.sh'
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js

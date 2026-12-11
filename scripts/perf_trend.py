@@ -6,6 +6,8 @@ CI 表 bench/perf-trend-ci.tsv 收 env=ci、runs>=3 的行（--min-runs 3），
 不同 thr_ms 的行都保留；比较/汇总时按 thr_ms 分组，不能跨组算均值。
 gate-stable.sh 在对应分支自动调用。也可以用 --json 从 stdin 读字段，
 用 --merge 把 perf-trend-ci-<run>.tsv 合并进目标表，或做 dry-run/补记。
+v0.9.380 起表为 18 列，末列 judge 记录该行是被 ratio/relative/abs 哪条规则判的
+（ratio 成为默认后，thr_ms 相同已不足以区分判定语义）；16/17 列旧行读入补 unknown。
 """
 from __future__ import annotations
 
@@ -23,12 +25,16 @@ _CFG = perf_thresholds.load()
 HEADER = (
     "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
     "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
-    "margin_pct\truns\tsource\tover_thr"
+    "margin_pct\truns\tsource\tover_thr\tjudge"
 )
-LEGACY_HEADER = HEADER.rsplit("\t", 1)[0]
+# v0.9.380：第 18 列 judge（ratio/relative/abs/unknown），与 history 第 17 列同义，
+# 因为 ratio 模式成为默认后「thr_ms 相等」已不足以说明这行是被哪条规则判的。
+HEADER_17 = HEADER.rsplit("\t", 1)[0]
+LEGACY_HEADER = HEADER_17.rsplit("\t", 1)[0]
 # 旧 17 列表头：最后一列历史名为 over_cap，读入时自动迁移为 over_thr。
 OLD_HEADER = LEGACY_HEADER + "\tover_cap"
 COLUMNS = HEADER.split("\t")
+JUDGES = {"ratio", "relative", "abs", "unknown"}
 # 趋势表允许同一 env 下存在多个 thr_ms；任何汇总都必须先按 thr_ms 分组。
 
 
@@ -109,6 +115,11 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
             f"margin={margin}"
         )
 
+    # 缺省 unknown：兼容只发 16/17 列字段的旧生产者。
+    judge = str(payload.get("judge", "") or "").strip().lower() or "unknown"
+    if judge not in JUDGES:
+        fail(f"judge 必须是 {'/'.join(sorted(JUDGES))}: {judge}")
+
     fields = [
         version,
         timestamp,
@@ -127,6 +138,7 @@ def build_row(payload: dict, *, min_runs: int = 10) -> str:
         str(runs),
         source,
         over_thr,
+        judge,
     ]
     if len(fields) != len(COLUMNS):
         fail(f"列数错误: {len(fields)} != {len(COLUMNS)}")
@@ -147,14 +159,36 @@ def existing_lines(path: Path) -> list[str]:
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     if not lines:
         return []
+def upgrade_row(line: str, header: str) -> str:
+    """把 16/17 列旧行补齐到当前 18 列（judge=unknown），不改列含义。"""
+    if header == HEADER:
+        return line
+    if header == LEGACY_HEADER:
+        return line + "\t-\tunknown"   # 无 over_thr 列：补 `-`，再补 judge
+    if header in (OLD_HEADER, HEADER_17):
+        return line + "\tunknown"
+    fail(f"表头不匹配: {header!r}")
+    return line
+
+
+def existing_lines(path: Path) -> list[str]:
+    if not path.exists():
+        return []
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    if not lines:
+        return []
     header = lines[0].lstrip("\ufeff")
-    if header == OLD_HEADER:
-        # 旧表头迁移：只换表头行，数据列含义不变。
-        lines[0] = HEADER
+    if header != HEADER:
+        if header not in (OLD_HEADER, HEADER_17, LEGACY_HEADER):
+            fail(f"{path} 表头不匹配")
+        note = (
+            "over_cap -> over_thr, +judge"
+            if header == OLD_HEADER
+            else ("+judge" if header == HEADER_17 else "- -> over_thr, +judge")
+        )
+        lines = [HEADER] + [upgrade_row(line, header) for line in lines[1:]]
         path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        print(f"TREND MIGRATE | {path} | over_cap -> over_thr")
-    elif header != HEADER:
-        fail(f"{path} 表头不匹配")
+        print(f"TREND MIGRATE | {path} | {note} | rows {len(lines) - 1}")
     for lineno, line in enumerate(lines[1:], start=2):
         if not line:
             continue
@@ -180,7 +214,7 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
     print(
         f"TREND RECORDED | file {path} | version {fields[0]} | "
         f"p95 {fields[10]}ms | margin {fields[13]}% | runs {fields[14]} | "
-        f"over-thr {fields[16]}"
+        f"over-thr {fields[16]} | judge {fields[17]}"
     )
     return 0
 
@@ -188,7 +222,7 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
 def export_legacy(source: Path, out: Path | None) -> int:
     """导出旧表头（末列 over_cap）的副本，供尚未迁移的外部消费方继续读取。
 
-    只换表头名与输出位置，行内容与列序不变；16 列旧 artifact 自动补 `-`。
+    只换表头名与输出位置，行内容与列序不变（judge 列丢弃）；16 列旧 artifact 自动补 `-`。
     """
     if not source.exists():
         fail(f"{source} 不存在")
@@ -196,17 +230,15 @@ def export_legacy(source: Path, out: Path | None) -> int:
     if not lines:
         fail(f"{source} 为空")
     header = lines[0].lstrip("\ufeff")
-    if header not in (HEADER, OLD_HEADER, LEGACY_HEADER):
+    if header not in (HEADER, OLD_HEADER, HEADER_17, LEGACY_HEADER):
         fail(f"{source} 表头不匹配")
-    pad_legacy = header == LEGACY_HEADER
     rows: list[str] = []
     for lineno, line in enumerate(lines[1:], start=2):
         if not line:
             continue
-        if pad_legacy:
-            line += "\t-"
-        validate_row(line, f"{source} 第 {lineno} 行")
-        rows.append(line)
+        upgraded = upgrade_row(line, header)
+        validate_row(upgraded, f"{source} 第 {lineno} 行")
+        rows.append("\t".join(upgraded.split("\t")[:17]))  # 砍掉 judge
     payload = "\n".join([OLD_HEADER, *rows]) + "\n"
     if out is None:
         sys.stdout.write(payload)
@@ -226,16 +258,14 @@ def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
     if not artifact_lines:
         fail(f"{artifact} 为空")
     artifact_header = artifact_lines[0].lstrip("\ufeff")
-    if artifact_header not in (HEADER, LEGACY_HEADER, OLD_HEADER):
+    if artifact_header not in (HEADER, HEADER_17, LEGACY_HEADER, OLD_HEADER):
         fail(f"{artifact} 表头不匹配")
-    legacy_artifact = artifact_header == LEGACY_HEADER
     added: list[str] = []
     existing = set(lines)
     for lineno, line in enumerate(artifact_lines[1:], start=2):
         if not line:
             continue
-        if legacy_artifact:
-            line += "\t-"
+        line = upgrade_row(line, artifact_header)
         validate_row(line, f"{artifact} 第 {lineno} 行")
         if line in existing or line in added:
             continue
@@ -284,6 +314,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--runs")
     p.add_argument("--source")
     p.add_argument("--over-thr", "--over-cap", dest="over_thr", default="-", help="p95 超过当前门禁 thr 的采样次数（旧名 --over-cap 仍兼容）；旧数据可写 -")
+    p.add_argument("--judge", default="unknown", choices=sorted(JUDGES), help="这行的判定规则（ratio/relative/abs/unknown）")
     return p
 
 
@@ -326,6 +357,7 @@ def main() -> int:
             "runs": args.runs,
             "source": args.source,
             "over_thr": args.over_thr,
+            "judge": args.judge,
         }
     row = build_row(payload, min_runs=args.min_runs)
     return record(Path(args.trend), row, dry_run=args.dry_run)

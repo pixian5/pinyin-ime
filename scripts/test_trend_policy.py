@@ -26,6 +26,10 @@ CASES = [
     ("本机不走 CI 表", decide(env="local"), False, "env=local"),
     ("总开关关闭", decide(trend_enabled=False), False, "TREND_RECORD=0"),
     ("CI abs 3.4 默认记录", decide(gate_mode="abs"), True, ""),
+    # 0.9.380：ratio 是 CI 现用默认模式，必须记录，否则 CI 趋势表永久停更。
+    ("CI ratio 4.0 默认记录", decide(gate_mode="ratio", thr=4.0), True, ""),
+    ("CI ratio 分组关闭 + 非 4.0 跳过", decide(gate_mode="ratio", group_enabled=False, thr=3.4), False, "GROUP=0"),
+    ("未知 mode 拒绝", decide(gate_mode="strict"), False, "gate_mode="),
 ]
 
 passed = 0

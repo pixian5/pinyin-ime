@@ -566,6 +566,7 @@ if target is not None:
         "runs": runs,
         "source": source,
         "over_thr": over_thr,  # v0.9.356 起趋势列改名为 over_thr
+        "judge": gate_mode,    # v0.9.380 起趋势第 18 列，记录本行判定规则
     }
     try:
         proc = subprocess.run(

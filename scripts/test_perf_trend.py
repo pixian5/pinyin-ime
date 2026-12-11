@@ -62,7 +62,8 @@ def main() -> int:
         lines = trend.read_text(encoding="utf-8").splitlines()
         assert len(lines) == 2, lines
         assert lines[0].split("\t")[0] == "version", lines[0]
-        assert len(lines[1].split("\t")) == 17, lines[1]
+        assert len(lines[1].split("\t")) == 18, lines[1]
+        assert lines[1].split("\t")[-1] == "unknown", lines[1]  # 缺省 judge
         checks += 1
 
         duplicate = run(trend, payload())
@@ -125,11 +126,12 @@ def main() -> int:
 
         artifact = Path(tmp) / "artifact.tsv"
         row = (Path(tmp) / "perf-trend.tsv").read_text(encoding="utf-8").splitlines()[1]
+        # 17 列旧 artifact（无 judge）：合并时补 unknown
         artifact.write_text(
             "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
             "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
             "margin_pct\truns\tsource\tover_thr\n"
-            + row.replace("\trun test", "\trun merge")
+            + "\t".join(row.split("\t")[:17]).replace("\trun test", "\trun merge")
             + "\n",
             encoding="utf-8",
         )
@@ -137,6 +139,8 @@ def main() -> int:
         result = run_merge(merge_target, artifact)
         assert result.returncode == 0, result.stderr
         assert "added 1" in result.stdout, result.stdout
+        merged_row = merge_target.read_text(encoding="utf-8").splitlines()[1]
+        assert merged_row.endswith("\tunknown"), merged_row
         again = run_merge(merge_target, artifact)
         assert again.returncode == 0, again.stderr
         assert "added 0" in again.stdout, again.stdout
@@ -156,7 +160,37 @@ def main() -> int:
         result = run_merge(legacy_target, legacy)
         assert result.returncode == 0, result.stderr
         assert "added 1" in result.stdout, result.stdout
-        assert legacy_target.read_text(encoding="utf-8").splitlines()[1].endswith("\t-")
+        legacy_merged = legacy_target.read_text(encoding="utf-8").splitlines()[1]
+        assert legacy_merged.endswith("\t-\tunknown"), legacy_merged
+        checks += 1
+
+        # v0.9.380：17 列旧表（末列 over_thr）读入时就地迁移成 18 列，行补 judge。
+        old17 = Path(tmp) / "old17.tsv"
+        old17.write_text(
+            "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\t"
+            "thr_ms\tp50_ms\tp95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\t"
+            "margin_pct\truns\tsource\tover_thr\n"
+            + "\t".join(row.split("\t")[:17]).replace("\trun test", "\trun old17")
+            + "\n",
+            encoding="utf-8",
+        )
+        result = run(old17, payload(source="run new18"))
+        assert result.returncode == 0, result.stderr
+        assert "TREND MIGRATE" in result.stdout, result.stdout
+        migrated = old17.read_text(encoding="utf-8").splitlines()
+        assert migrated[0].endswith("\tjudge"), migrated[0]
+        assert all(len(line.split("\t")) == 18 for line in migrated[1:]), migrated
+        assert migrated[1].endswith("\tunknown"), migrated[1]
+        checks += 1
+
+        # judge 显式写入与非法值拒绝
+        judged = Path(tmp) / "judged.tsv"
+        result = run(judged, payload(source="run ratio", judge="ratio"), "--min-runs", "1")
+        assert result.returncode == 0, result.stderr
+        assert judged.read_text(encoding="utf-8").splitlines()[1].endswith("\tratio")
+        bad_judge = run(Path(tmp) / "bad-judge.tsv", payload(source="run bad judge", judge="strict"), "--min-runs", "1")
+        assert bad_judge.returncode != 0, bad_judge.stdout
+        assert "judge 必须是" in bad_judge.stderr, bad_judge.stderr
         checks += 1
 
         # v0.9.358：--export-legacy 给旧消费方输出末列仍叫 over_cap 的副本。
@@ -171,6 +205,7 @@ def main() -> int:
         export_lines = exported.read_text(encoding="utf-8").splitlines()
         assert export_lines[0].endswith("\tover_cap"), export_lines[0]
         assert len(export_lines) == 2, export_lines
+        assert len(export_lines[1].split("\t")) == 17, export_lines[1]  # judge 列被砍掉
         checks += 1
 
         legacy_export = Path(tmp) / "export-from-16col.tsv"
@@ -185,7 +220,7 @@ def main() -> int:
         assert legacy_lines[1].endswith("\t-"), legacy_lines[1]
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/11)")
+    print(f"PERF_TREND_TEST OK ({checks}/13)")
     return 0
 
 
