@@ -62,6 +62,13 @@ write_wrapper() {
 #!/bin/bash
 # 由 scripts/rebuild_gate_cli.sh 生成：chroot 内 CLI 需要本机 ld-linux 才能跑
 CH=$CHROOT
+# v0.9.388：数据口径可切换。默认 host = 沿用宿主机 libime（2022 版），与 CI/生产不同源；
+# PINYIN_IME_GATE_DATA=chroot 时把 chroot 里的 zh_CN.lm/sc.dict 当位置参数 [lm][dict] 传进去。
+# 位置参数是 CLI 的正式入参（见 cpp/pinyin_ime_cli.cpp：positional 为 [lm][dict][nbest]），
+# 因此不需要改产品代码，也不影响 --batch/--top1 等开关。
+if [ "\${PINYIN_IME_GATE_DATA:-host}" = "chroot" ]; then
+    set -- "\$CH/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm" "\$CH/usr/share/libime/sc.dict" "\$@"
+fi
 exec \$CH/lib64/ld-linux-x86-64.so.2 --library-path "\$CH/lib/x86_64-linux-gnu:\$CH/usr/lib/x86_64-linux-gnu:\$CH/usr/local/lib" \$CH$IN_SRC/cpp/build/pinyin_ime_cli "\$@"
 EOF
     chmod +x "$tmp"

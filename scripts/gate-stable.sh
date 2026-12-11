@@ -430,7 +430,7 @@ print(
     f"ratio {ratio:.3f} | baseline {baseline:.3f} ({baseline_level}) | "
     f"fails {fails} | fast-p50 {med_fast_p50:.3f} | batch-p50 {med_batch_p50:.3f} | "
     f"batch-p95 {med_batch_p95:.3f} | gate {'ok' if gate_ok else 'fail'} | "
-    f"history {history_label}"
+    f"history {history_label} | data {os.environ.get('PINYIN_IME_GATE_DATA', 'default')}"
 )
 print(
     f"GATE TAIL | over-thr {over_thr}/{runs} | max {max(fast_p95):.3f} | "

@@ -209,6 +209,15 @@ check "参考数据评测自测" python3 scripts/test_quality_check.py
 check "参考数据评测输出指纹行" grep -q 'QUALITY | n ' scripts/quality_check.py
 check "参考数据评测校验二进制版本" grep -q 'REPO / "VERSION"' scripts/quality_check.py
 check "重建脚本提示评测入口" grep -q 'quality_check.py' scripts/rebuild_gate_cli.sh
+# v0.9.388：同一宿主机、同一份代码，只换数据（宿主 2022 libime vs chroot 参考 2024），
+# 实测 p95 差 -3.6%/-6.6%/-9.6%、快测 p50 差 -10.9%/-14.0%/-15.9%，并且会翻转 gate 判定。
+# 所以「哪套数据」必须可切换、可 A/B 取证，且门禁摘要要自带这一列。
+check "数据口径 A/B 脚本存在" test -x scripts/gate_data_ab.py
+check "数据口径 A/B 自测" python3 scripts/test_gate_data_ab.py
+check "A/B 输出差值行" grep -q 'DATA AB DELTA' scripts/gate_data_ab.py
+check "A/B 守卫 pin 生效" grep -q '没生效' scripts/gate_data_ab.py
+check "包装脚本支持 pin 数据" grep -q 'PINYIN_IME_GATE_DATA' scripts/rebuild_gate_cli.sh
+check "门禁摘要带数据口径" grep -Fq "PINYIN_IME_GATE_DATA', 'default'" scripts/gate-stable.sh
 # v0.9.387：preflight 的 chroot 快照分支原来默认 /src + /tmp/build/pinyin_ime_cli，
 # 实测那份停在 0.9.343（12-07），所谓「preflight 全绿」验的是四天前的代码。现在默认 /src347，
 # 并在跑前对齐用例/词典、断言 chroot CLI 版本 == VERSION。

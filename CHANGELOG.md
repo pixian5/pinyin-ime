@@ -1,3 +1,11 @@
+## v0.9.388（2026-12-11）
+
+- 量出「数据口径」值多少：同一宿主机、同一份代码、同一个包装脚本，只把数据从宿主 2022 libime 换成 chroot 参考 2024 libime，三对 10 次门禁读数 p95 差 **-3.6% / -6.6% / -9.6%**、快测 p50 差 **-10.9% / -14.0% / -15.9%**（参考数据**更快**），并且**翻转判定**：host 两轮 `ratio 1.153 / 1.174` 判 `gate fail`，同轮 chroot `1.077 / 1.061` 判 `ok`。反序复测（先 chroot 后 host）同向且幅度更大，排除顺序/热漂移解释。
+- `rebuild_gate_cli.sh` 生成的包装脚本支持 `PINYIN_IME_GATE_DATA=chroot`：把 chroot 的 `zh_CN.lm`/`sc.dict` 当位置参数 `[lm][dict]` 传给 CLI（产品本来就支持该入参），默认 `host` 行为不变。实测 pin 后 `check_cli_data.py` 报 `state ok`，且 `--batch` 55 例与真 chroot 完全一致（`QUALITY | n 55 pass 55 fail 0`）——包装 + pin 等价于参考环境。
+- 新增 `scripts/gate_data_ab.py`：两种口径各跑一遍 `gate-stable`（默认 10 次），并排打印 p95/fast-p50/batch-p50/ratio/gate，最后给差值；**不写 history、不写趋势表**（两套数据的行在表里长得一样，混进去就是污染基线）。守卫：先用 `--stats` 确认两种口径加载的不是同一份数据，否则退出 2 并提示重建包装，避免「拿同一套数据跑两遍还报无差异」。
+- `GATE STABLE` 行尾新增 `| data host|chroot|default`，门禁摘要自带口径列（此前只有 stderr 的 `CLI DATA` 行，摘录时容易丢）。
+- 新增 `scripts/test_gate_data_ab.py`（9/9），`ci_static` +6 断言；未改产品代码、阈值与 history 采样数据。
+
 ## v0.9.387（2026-12-11）
 
 - 修「参考数据评测不可复现」：`rebuild_gate_cli.sh` 版本一致即早退，不同步 `$SRC`，chroot 副本实测落后于仓库（用例 57 vs 55、`data/lexicon.txt` 还留着已撤销的「会议室」词条）。上一轮记录的「真 chroot 57/57」正是跑在这份旧树上的，对仓库 HEAD 的正确基线是 **55/55**。
