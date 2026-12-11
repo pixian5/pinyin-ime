@@ -7,6 +7,7 @@
 - 实测：ci 按 abs 4.0 判 `0/89` 误杀，最紧一条 `3.879`（余量 3.0%）；local 按 abs 3.3 判 `19/96` 红（`EPYC 9Y24` / `6975P-C` / `6986P` 全线误杀），说明 B 只能用于 ci。`recorded` 最紧一条是 9V45 的 `2.233 / 2.267`（仅过 1.5%），暴露「基线被快实例钉死」才是 ci 的病根，不是 ratio 太严。
 - 同一批 9V74 行落盘 `thr 3.977/4.000/4.000`、复算 `3.614/3.619/3.624`，差约 10%——CI 用当次 checkout 的 history，事后复算不可信，所以 `counterf` 只做对照、拍板看 `recorded` 与 `abs`。
 - `--modes` 与 `--all-groups/--first-run/--cpu` 互斥（`parser.error`）。自测 `GATE_BACKTEST_TEST 48/48`（+12 断言）、`ci_static` +5 断言（含「复算基线须标明非真相」）。
+- CI：commit `ebdcfa1` 的 run `48714818652` **success**（6 success / 2 skipped），`ip-10-0-140-200` / Xeon 6975P-C、`ratio 0.968–1.006`、`p95 2.687–2.705`、`batch-p50 1.972–1.992`、`TREND RECORDED | p95 2.705ms | judge ratio`；回捡后 history 208 行 / CI 趋势 10 行。
 
 ## v0.9.381（2026-12-11）
 
