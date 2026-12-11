@@ -3,9 +3,9 @@
 ## v0.9.380（2026-12-11）
 
 - 修 CI 趋势表停更：`scripts/trend_policy.py` 的 `ci_trend_eligible()` 只放行 `abs`/`relative`，而 0.9.361 起 CI 默认判定是 `ratio`，于是每个 CI run 都打 `GATE TREND | skipped | gate_mode=ratio`，`perf-trend-ci-<run>.tsv` artifact 从未生成（20 多个 run 全 `no artifact`）。现在 `ratio` 也记录，根因在 job 日志中可直接复现。
-- 趋势表补第 18 列 `judge`（`ratio`/`relative`/`abs`/`unknown`）：ratio 成为默认后，`thr_ms` 相同已不能说明这行是被哪条规则判的。`gate-stable.sh` 的趋势 payload 带上 `gate_mode`；`perf_trend.py` 新增 `--judge`，16/17 列旧表与旧 artifact 读入就地迁移补 `unknown`，非法值直接拒绝；`--export-legacy` 仍输出 17 列（末列 `over_cap`）副本，judge 列被砍掉。
-- 仓库内两张趋势表已迁移到 18 列：`bench/perf-trend.tsv` 8 行、`bench/perf-trend-ci.tsv` 7 行，历史行统一 `judge=unknown`（无法追溯当时的判定模式，不猜）。
-- 自测：`TREND_POLICY_TEST 10/10`（新增 ratio 记录 / ratio+分组关闭 / 未知 mode 拒绝）、`PERF_TREND_TEST 13/13`（新增 17→18 迁移、judge 显式写入与非法值拒绝、legacy 导出列数）；`ci_static` +7 断言（18 列、末列 `judge`、策略放行 ratio、payload 带 judge、迁移函数存在）。
+- 趋势表补第 18 列 `judge`（`ratio`/`relative`/`abs`/`unknown`）：ratio 成为默认后 `thr_ms` 含义随模式变化（abs=本 env 阈值；ratio=`baseline×1.15`，可能顶到 4.0 cap），同一个数值已不能说明这行是什么口径。`gate-stable.sh` 的趋势 payload 带上 `gate_mode`；`perf_trend.py` 新增 `--judge`，16/17 列旧表与旧 artifact 读入就地迁移补 `unknown`，非法值直接拒绝；`--export-legacy` 仍输出 17 列（末列 `over_cap`）副本，judge 列被砍掉。
+- 仓库内两张趋势表已迁移到 18 列：`bench/perf-trend.tsv` 8 行、`bench/perf-trend-ci.tsv` 7 行，历史行统一 `judge=unknown`（无法追溯当时的判定模式，不猜）。CI run `48683312566` 端到端验证后回捡：`TREND RECORDED | p95 2.877ms | runs 10 | judge ratio`，`perf-trend-ci-<run>.tsv` 20 多个 run 来第一次生成，趋势表 7 → 8 行、history 196 → 200 行。
+- 自测：`TREND_POLICY_TEST 10/10`（新增 ratio 记录 / ratio+分组关闭 / 未知 mode 拒绝）、`PERF_TREND_TEST 13/13`（新增 17→18 迁移、judge 显式写入与非法值拒绝、legacy 导出列数）；`ci_static` +7 断言（18 列、末列 `judge`、策略放行 ratio、payload 带 judge、迁移函数存在）；`preflight` 5/5、CLI 重建 0.9.380。
 
 ## v0.9.379（2026-12-11）
 
