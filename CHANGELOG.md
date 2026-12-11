@@ -1,3 +1,11 @@
+## v0.9.392（2026-12-12）
+
+- 修 PEAK30 的「测旧代码」：`scripts/peak30.sh` 默认仍是 chroot `/tmp/build/pinyin_ime_cli`，实测停在 **0.9.338（12-07，53 个版本前）**——0.9.387 只修了 preflight 的同款默认，这处漏了。现在与 preflight 同口径走 `$CHROOT/src347/cpp/build/pinyin_ime_cli`，并在跑前断言 `--version` 等于 `VERSION`，不符 exit 3 直接提示 `rebuild_gate_cli.sh`，不再静默测旧二进制。
+- 补数据口径闸：peak30 现在显式把参考 `zh_CN.lm`/`sc.dict` 作为位置参数传给 CLI，并把 md5 与 `bench/snapshots/cli_expected.tsv` 头部的 `lm_md5`/`dict_md5` 比对，打印 `PEAK30 DATA | lm … | dict … | expect … | state ok|mismatch|unknown`。动机是 0.9.386 的实测：同一份 0.9.391 源码，宿主 2022 词典 **25/30**、参考 2024 数据 **30/30**，5 条「miss」全是数据不同源。`PEAK30_DATA=strict` 不一致 exit 2，默认 `reference` 只标注 `| data mismatch`，`any` 保留旧行为。
+- 接进 preflight 第 6 步 `peak30`（`--only peak30` / 别名 `phrases`）：每次本地提交与 CI 都会跑 30 条高频短语 top1；`--skip-bench` 同时跳过 bench_snapshot 与 peak30。chroot 分支用 `PEAK30_DATA=strict`（数据由自己钉进去，指纹不符即环境坏了），原生 CLI 分支用 `reference`（数据由 runner 提供，只标注）。
+- 新增 `scripts/test_peak30.sh`（5/5，桩 CLI）：正常 `hit 2/2`、版本不符 exit 3、strict 数据不符 exit 2、reference 数据不符只标注、unexpected miss exit 1；`ci_static` 新增 8 条断言（默认 `/src347`、无 `/tmp` 旧产物、版本闸、数据指纹、preflight 第 6 步、别名、strict 失败）。
+- 实测（0.9.391 二进制 + 参考数据）：`PEAK30 | hit 30/30 | known-issue 0 | unexpected 0`，12s；`--only peak30` 走 chroot 分支同结果，`PREFLIGHT OK (12s)`。旧默认二进制（0.9.338）同样是 30/30，说明这次不是分数回归，而是「验的不是当前代码」的信任问题。
+
 ## v0.9.391（2026-12-11）
 
 - 趋势表补第 19 列 `data`（`host`/`chroot`/`unknown`），与 history 第 18 列同义。0.9.390 只能把 chroot 行挡在表外（`trend_policy` 直接拒绝），等于 pin 之后永远没有放量曲线；现在行自带口径，`--drift` 分组键扩成 `env+机型+核数+judge+data`，`TREND DRIFT` 行尾与开工快照 `GATE STATUS DRIFT` 每段都打 `data`。**为什么必须分组**：chroot 行的 `thr_ms` 是「借宿主基线 ×1.15」，按利用率 `p95_median/thr` 混比会把「换了一套更快的数据」读成「快 10~15%」——与 0.9.384 修掉的 abs/ratio 混比是同一类假信号。

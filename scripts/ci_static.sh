@@ -232,6 +232,17 @@ check "gate-stable 归一数据口径" grep -Fq "DATA_MODE=chroot" scripts/gate-
 check "preflight 快照默认用 /src347" grep -q 'PINYIN_IME_BENCH_CHROOT_REPO:-/src347' scripts/preflight.sh
 check "preflight 快照断言 CLI 版本" grep -q 'SNAPSHOT CLI' scripts/preflight.sh
 check "preflight 快照同步用例" grep -q 'SNAPSHOT SYNC' scripts/preflight.sh
+# v0.9.392：PEAK30 与 preflight 同病——默认 chroot /tmp/build/pinyin_ime_cli（实测 0.9.338，
+# 53 个版本前），且从未接进入口。现在路径走 /src347、二进制必须等于 VERSION、数据 md5 对齐快照
+# 指纹，并作为 preflight 第 6 步在每次提交/CI 运行。
+check "peak30 自测" bash scripts/test_peak30.sh
+check "peak30 默认用 /src347" grep -q 'CHROOT_CLI:-/src347/cpp/build/pinyin_ime_cli' scripts/peak30.sh
+check "peak30 不再用 /tmp 旧产物" bash -c '! grep -q "/tmp/build/pinyin_ime_cli" scripts/peak30.sh'
+check "peak30 断言二进制版本" grep -q 'PEAK30 FAIL | cli version' scripts/peak30.sh
+check "peak30 打印数据指纹" grep -q 'PEAK30 DATA' scripts/peak30.sh
+check "peak30 已接入 preflight" grep -q 'classifier_unit_tests bench_snapshot peak30)' scripts/preflight.sh
+check "preflight 支持 phrases 别名" grep -q 'peak30|peak_30|phrases' scripts/preflight.sh
+check "peak30 数据不符严格失败" grep -q 'PEAK30 FAIL | data mismatch' scripts/peak30.sh
 check "门禁 CLI 重建脚本存在" test -x scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本语法" bash -n scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本用法" bash scripts/rebuild_gate_cli.sh --help

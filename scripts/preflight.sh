@@ -3,7 +3,7 @@
 # 任一失败立即退出，并打印失败步骤名与退出码；全过打印 PREFLIGHT OK 与总耗时。
 # 用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]
 #   --json        stdout 只输出 JSON；人类日志全部走 stderr
-#   --skip-bench  跳过 bench_snapshot（CLI 未构建或只需快速检查时）
+#   --skip-bench  跳过 bench_snapshot 与 peak30（CLI 未构建或只需快速检查时）
 #   --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行
 #   --from        从指定步骤跑到尾
 set -uo pipefail
@@ -11,16 +11,16 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests bench_snapshot)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests bench_snapshot peak30)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
     printf '  --json        stdout 只输出 JSON；人类日志全部走 stderr\n'
-    printf '  --skip-bench  跳过 bench_snapshot（CLI 未构建或只需快速检查时）\n'
+    printf '  --skip-bench  跳过 bench_snapshot 与 peak30（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot\n'
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30\n'
 }
 
 normalize_step() {
@@ -40,6 +40,9 @@ normalize_step() {
         bench_snapshot|bench)
             printf '%s\n' bench_snapshot
             ;;
+        peak30|peak_30|phrases)
+            printf '%s\n' peak30
+            ;;
         *)
             return 1
             ;;
@@ -48,7 +51,7 @@ normalize_step() {
 
 show_steps() {
     printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot\n' >&2
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30\n' >&2
 }
 
 unknown_step() {
@@ -380,6 +383,53 @@ if should_run bench_snapshot; then
         fi
         if [ "$BENCH_SKIP" -eq 0 ]; then
             run_step "bench snapshot" "bench_snapshot" "${BENCH_CMD[@]}"
+        fi
+    fi
+fi
+
+# v0.9.392：PEAK30 接进 preflight 第 6 步。此前它默认 chroot /tmp/build/pinyin_ime_cli（实测 0.9.338，
+# 53 个版本前），且没人跑——和 0.9.387 修掉的「preflight 测四天前代码」是同一个病。现在二进制必须
+# 等于 VERSION、数据 md5 必须等于快照指纹（chroot 分支用 strict），30 条高频短语每次提交都验。
+if should_run peak30; then
+    if [ "$SKIP_BENCH" -eq 1 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] peak30 ===\n' "$step" "$TOTAL"
+        logf 'SKIP: --skip-bench\n'
+        record_step "peak30" 1 0 1
+        logf '=== [%d/%d] peak30 SKIP (--skip-bench, 0s) ===\n' "$step" "$TOTAL"
+    else
+        PEAK_NATIVE="${PINYIN_IME_BENCH_CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
+        PEAK_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+        PEAK_CHROOT_CLI="${PINYIN_IME_BENCH_CHROOT_CLI:-/src347/cpp/build/pinyin_ime_cli}"
+        CI_NO_CHROOT=0
+        if [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then
+            CI_NO_CHROOT=1
+        fi
+        PEAK_CMD=()
+        PEAK_SKIP=0
+        if [ -x "$PEAK_NATIVE" ] && "$PEAK_NATIVE" --version >/dev/null 2>&1; then
+            # CI/本机原生 CLI：数据由 runner 的 libime 提供，只做指纹标注（不一致会打 data mismatch）。
+            PEAK_CMD=(env CLI="$PEAK_NATIVE" PEAK30_DATA=reference bash scripts/peak30.sh)
+        elif [ "$CI_NO_CHROOT" -eq 1 ]; then
+            step=$((step + 1))
+            logf '\n=== [%d/%d] peak30 ===\n' "$step" "$TOTAL"
+            logf 'SKIP: CI 无可用原生 CLI，跳过 peak30（不尝试 chroot）\n'
+            record_step "peak30" 1 0 1
+            PEAK_SKIP=1
+            logf '=== [%d/%d] peak30 SKIP (CI no native CLI, 0s) ===\n' "$step" "$TOTAL"
+        elif [ -x "$PEAK_CHROOT$PEAK_CHROOT_CLI" ]; then
+            logf 'INFO: 宿主 CLI 不可执行，peak30 走 chroot 真实产物 %s:%s\n' \
+                "$PEAK_CHROOT" "$PEAK_CHROOT_CLI"
+            # strict：数据由我们自己显式钉进 chroot 参考 libime，指纹不符就是环境坏了。
+            PEAK_CMD=(env PINYIN_IME_BENCH_CHROOT="$PEAK_CHROOT" \
+                PINYIN_IME_BENCH_CHROOT_CLI="$PEAK_CHROOT_CLI" PEAK30_DATA=strict \
+                bash scripts/peak30.sh)
+        else
+            logf '!! peak30 需要可执行的 CLI（%s），先构建或加 --skip-bench\n' "$PEAK_NATIVE"
+            PEAK_CMD=(env CLI="$PEAK_NATIVE" bash scripts/peak30.sh)
+        fi
+        if [ "$PEAK_SKIP" -eq 0 ]; then
+            run_step "peak30" "peak30" "${PEAK_CMD[@]}"
         fi
     fi
 fi
