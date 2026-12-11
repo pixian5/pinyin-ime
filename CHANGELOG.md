@@ -1,3 +1,10 @@
+## v0.9.395（2026-12-12）
+
+- 新增只读工具 `scripts/gate-baseline-audit.py`：按宿主（CPU|核数|host_name）审计 ratio 基线窗口，同时打印 `median×factor` 与 `p75×factor` 两档阈值各自会「自伤」多少条历史样本；选样直接复用 `gate-threshold.py` 的 `sample_usable`/`host_key_matches`，避免第二份口径漂移。
+- 实测把 0.9.393 的「ratio 分不清回归与机器慢」量化了：EPYC 9V45 那台 `runnervmdxvd2` 窗口 n=9、med 1.996、p75 2.233、max 2.497，`thr 2.295` 比自家 max 还低——**2/9（22.2%）历史样本会被自己的阈值判红**；全库 20 宿主 98 样本合计 2/98（2.0%），全部集中在这台。p75 档同一窗口 0/98。
+- 推演三次红 run：p75（thr 2.568）可放过 9V45 的 0.9.390（2.437/2.479/2.548）与 `94d7662`（2.311），但救不了 7763 的 4.194（顶 cap 4.0，且超出该宿主窗口 max 3.748）——阈值自洽性与跨实例绝对漂移是两个问题，p75 与 D 可叠加。
+- `test_gate_baseline_audit.py` 6/6（fail 行不进基线、min-n/env 过滤、两档 over 计数、JSON 口径），接入 `ci_static`。不改默认统计量、不改 `ratio_factor`、不改判定。
+
 ## v0.9.394（2026-12-12）
 
 - 修「趋势跳过原因说谎」：0.9.393 的两连红 run 收尾是 `GATE TREND | skipped | history not writable`，但同一份日志上一行刚写完 fail 行——`gate-stable.sh` 把 `history_ok and gate_ok` 合成一个布尔传给 `trend_policy`，门禁失败被报成文件不可写。现在 `ci_trend_eligible`/`local_trend_eligible` 收独立的 `gate_ok`（默认 True），顺序先 `gate failed` 后 `history not writable`；本机原 `history not writable or gate failed` 一并拆开。

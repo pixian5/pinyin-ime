@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""gate-baseline-audit.py 的自测：选样口径、median/p75 两档自伤率、min-n 与 env 过滤。"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
+EXPECTED_CHECKS = 6
+HEADER = (
+    "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
+)
+
+
+def row(p95: float, host: str, *, env: str = "ci", gate: str = "ok",
+        cpu: str = "Test CPU", cores: str = "4", thr: float = 3.0,
+        ts: str = "2026-12-12T03:00:00+08:00") -> str:
+    # margin 必须与 thr 自洽，否则 sample_usable 会当坏样本丢掉。
+    margin = (thr - p95) / thr * 100.0
+    return "\t".join([
+        ts, "0.9.999", "decode-ci", "2.000", f"{p95:.3f}", "0.000", "0.000",
+        env, f"{thr:.3f}", f"{margin:.2f}", cpu, cores, host, "", "0.5", gate, "unknown", "host",
+    ])
+
+
+def run(tmp: Path, rows: list[str], *extra: str) -> subprocess.CompletedProcess:
+    history = tmp / "perf-history.tsv"
+    history.write_text(HEADER + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    config = tmp / "thresholds.json"
+    config.write_text(json.dumps({"window": 10, "cap_ms": 4.0, "ratio_factor": 1.15}), encoding="utf-8")
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--history", str(history), "--config", str(config), *extra],
+        text=True, capture_output=True,
+    )
+
+
+def main() -> int:
+    checks = 0
+
+    def expect(cond: bool, message: str) -> None:
+        nonlocal checks
+        checks += 1
+        if not cond:
+            print(f"FAIL {message}")
+            raise SystemExit(1)
+        print(f"PASS {message}")
+
+    with tempfile.TemporaryDirectory() as name:
+        tmp = Path(name)
+        rows = [
+            row(2.0, "host-a", ts="2026-12-12T01:00:00+08:00"),
+            row(2.0, "host-a", ts="2026-12-12T02:00:00+08:00"),
+            row(2.4, "host-a", ts="2026-12-12T03:00:00+08:00"),
+            row(2.0, "host-a", gate="fail", ts="2026-12-12T04:00:00+08:00"),
+            row(2.0, "host-b", ts="2026-12-12T01:00:00+08:00"),
+            row(2.0, "host-b", ts="2026-12-12T02:00:00+08:00"),
+            row(2.0, "host-c", env="local", ts="2026-12-12T03:00:00+08:00"),
+        ]
+        proc = run(tmp, rows)
+        expect(proc.returncode == 0, "audit 正常退出")
+        # fail 行不进基线（host-a 仍是 3 条），host-b 2 条被 min-n 挡掉，local 行被 env 挡掉。
+        expect("hosts 1 | samples 3" in proc.stdout, "选样：fail/min-n/env 三重过滤生效")
+        expect("self-over median 1/3 (33.3%)" in proc.stdout, "median 档自伤 1/3")
+        expect("thr-med 2.300 over 1/3 (33.3%)" in proc.stdout, "median thr=2.000×1.15 命中 2.400")
+        expect("thr-p75 2.530 over 0/3 (0.0%)" in proc.stdout, "p75 thr=2.200×1.15 放过 2.400")
+
+        # --json 与文本口径一致
+        proc_json = run(tmp, rows, "--json")
+        payload = json.loads(proc_json.stdout)
+        expect(payload["over_median"] == 1 and payload["over_p75"] == 0, "json 汇总与文本一致")
+
+    if checks != EXPECTED_CHECKS:
+        print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")
+        return 1
+    print(f"BASELINE AUDIT TEST {checks}/{EXPECTED_CHECKS} OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
