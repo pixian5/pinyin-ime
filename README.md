@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.385`（2026-12-11）
+当前源码版本：`0.9.386`（2026-12-11）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **门禁 CLI 的数据口径可见化（0.9.386）**：本轮本想给「会议室」补词条，结果用 `/tmp/pinyin_ime_cli.sh` 探句子时发现快照 6 条红、PEAK30 只有 24/30——查下去不是代码回归：这个包装用 `ld-linux` 起 chroot 里的二进制，**动态库解决了、数据文件没解决**，CLI 实际加载的是 宿主机 `/usr/lib/.../libime/zh_CN.lm`（2022-02，md5 `bdbcf89b…`）与 `/usr/share/libime/sc.dict`（`d7d5074b…`），而快照头记录、CI/生产用的是 chroot 的 2024 版（`14a15a0c…` / `1535ac90…`）。在真 `chroot` 里跑同一二进制，**57/57 与期望值完全一致**、`会议室` 也对，所以产品侧没有 bug，词条没加（宿主数据下它能把两句修对，但会把「这段回忆是珍贵的财富」扳成「会议室」，代价 1~20 全试过都扳）。新增 `scripts/check_cli_data.py`：读 `--stats` 拿实际 lm/dict 路径 → md5 → 与快照头指纹比，输出 `CLI DATA | lm … | dict … | expect … | state ok|mismatch|unknown`；`check_cli_version.sh` 顺带调用（只报警不阻断），`gate-status.sh` 加 `GATE STATUS DATA` 行、READY 追加 `data mismatch` 提示但不翻判定。`CHECK_CLI_DATA_TEST 5/5`、`ci_static` +5。详见 **[CLI 加载的是宿主旧词典](docs/20261211-1830-CLI加载的是宿主旧词典-豆包.md)**。
 - **漂移接进开工快照（0.9.385）**：0.9.384 的 `perf_trend.py --drift` 和 0.9.381 之前的 `--status` 是同一个病——命令写好了、README 也写了，开工时没人会记得手动敲。现在 `gate-status.sh` 新增 `GATE STATUS DRIFT | local … | ci … | tol 3.0% | window 5` 行，两侧各报 `n/state`，已知口径带 `delta/last`、未知口径带 ascii 的 `reason empty|no-rows|no-judge|few`（原来原因塞在中文括号里，`awk` 一切就没法判定）；两张表路径可覆盖（`PINYIN_IME_TREND_LOCAL`/`PINYIN_IME_TREND_CI`），自测才能造「明确变慢」的输入。READY 只在本机 `state up` 时加 `drift local up` 提示，不翻判定。实测本机 `local n 1 state unknown reason few`（同口径只 1 行）、CI `n 6 state flat delta +0.0% last 0.868`；顺带回捡两个 run，CI 趋势 12→14 行、history 219→227 行。`PERF_TREND_TEST 21→22/22`、`GATE_STATUS_TEST 35→39/39`、`ci_static` +5。详见 **[漂移接进开工快照](docs/20261211-1733-漂移接进开工快照-豆包.md)**。
 - **趋势漂移视图（0.9.384）**：0.9.381 的 `--status` 只回答「表还活着吗」，趋势表仍然没有分析型消费方——一张专门用来抓「慢慢变慢」的表，没有代码去看「最近的样本比之前慢了没有」。新 `perf_trend.py --drift`（`--window` 默认 5、`--drift-tol` 3.0、`--cpu/--cores`）按 `env+host_cpu+cores+judge` 分组，只比**利用率** `p95_median/thr`（分母已含该宿主该口径的基线，跨宿主跨版本可比）；直接比 `p95_ms` 会把「口径换了」读成「性能变了」（本机 `0.9.347 abs 3.019 → 0.9.383 ratio 3.439` 是 +13.9% 的假回归，CI 把 5 条 unknown 旧行混进来会读出 +9.0% 的假 up）。`judge=unknown` 旧行一律不参与，只描述不判定（不足 2 行给 `unknown`，退出码仍 0）。实测 CI 6975P-C 四次 ratio 行利用率 `0.864/0.875/0.868/0.888` → `+2.3% / flat`。`PERF_TREND_TEST 16→21/21`、`ci_static` +5（含「`--drift` 跑完趋势表字节不变」）。详见 **[趋势漂移视图](docs/20261211-1635-趋势漂移视图-豆包.md)**。
 - **本机趋势表接 ratio 口径（0.9.383）**：0.9.381 刚上的 stale 检测第一轮就报 `trend stale:local`，查下去不是「没人跑门禁」——本机趋势资格写死 `gate_mode=relative` 且 `thr == 4.0`，而 0.9.361 起本机也默认 ratio（`thr = baseline×1.15`，当次 3.574），两条同时不成立，`bench/perf-trend.tsv` 自 0.9.347 起 77h 没长行且**永远不会自愈**。本机资格收敛到 `trend_policy.local_trend_eligible()`，放行 `abs/relative/ratio`，保留 `runs>=10`、`path=full`、`thr<=trend_thr_ms`，跳过时打印 `GATE TREND | skipped | local: <原因>`；记录内容不变（`thr_ms` 记当次真值、`judge` 记判定方式），代价是本机表从此并存多个 `thr_ms`，跨行汇总必须先按 `thr_ms` 分组。实测本机 10 次 `p95 3.439ms`（3.339–3.598、CV 2.82）、`thr 3.574`、`ratio 1.107`、余量 3.76%、`gate ok`，本机表 8→9 行、`state ok`。`TREND_POLICY_TEST 21/21`（+11）、`ci_static` +5。详见 **[本机趋势表接 ratio 口径](docs/20261211-1430-本机趋势表接ratio口径-豆包.md)**。

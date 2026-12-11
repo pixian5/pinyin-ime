@@ -8,6 +8,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLI_BIN="${PINYIN_IME_CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
 VERSION_FILE="$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || true)"
+# v0.9.386：顺带体检 CLI 实际加载的 libime 数据。门禁 CLI 走 ld-linux 启在宿主机上，
+# 解析到的是宿主机的 sc.dict/zh_CN.lm（2022 版），与快照/CI 的 2024 版不是同一份；
+# 只报警、不阻断（换发行版、自带 libime 都是合法场景），但不该看不见。
+if [ -x "$ROOT/scripts/check_cli_data.py" ]; then
+  python3 "$ROOT/scripts/check_cli_data.py" --cli "$CLI_BIN" >&2 || true
+fi
 CLI_VERSION=""
 if [ -e "$CLI_BIN" ] || command -v "$CLI_BIN" >/dev/null 2>&1; then
   CLI_VERSION="$("$CLI_BIN" --version 2>/dev/null \

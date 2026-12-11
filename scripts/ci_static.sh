@@ -193,6 +193,14 @@ check "perf-trend-ci 18 列" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\
 check "perf-trend 末列 judge" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' '\$18==\"judge\"{exit 0} {exit 1}'"
 check "perf-trend-ci 末列 judge" bash -c "head -1 bench/perf-trend-ci.tsv | awk -F'\t' '\$18==\"judge\"{exit 0} {exit 1}'"
 check "CLI 版本校验自测" bash scripts/test_cli_version.sh
+# v0.9.386：门禁 CLI 走 ld-linux 启在宿主机上，实际加载的是宿主机的 libime
+# （2022 版），与快照/CI 的 2024 版不是同一份；同源码在宿主数据下 57 条快照有 6 条对不上。
+# 所以「这次样本在哪份数据上测的」必须可解析、且出现在开工快照与门禁输出里。
+check "CLI 数据指纹校验脚本存在" test -x scripts/check_cli_data.py
+check "CLI 数据指纹校验自测" python3 scripts/test_check_cli_data.py
+check "版本校验顺带体检数据" grep -q 'check_cli_data.py' scripts/check_cli_version.sh
+check "开工快照报告数据指纹" grep -q 'GATE STATUS DATA' scripts/gate-status.sh
+check "READY 提示数据不同" grep -Fq 'data ${DATA_STATE' scripts/gate-status.sh
 check "门禁 CLI 重建脚本存在" test -x scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本语法" bash -n scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本用法" bash scripts/rebuild_gate_cli.sh --help

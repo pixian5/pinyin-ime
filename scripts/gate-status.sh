@@ -78,6 +78,11 @@ if [ -x "$CLI_PATH" ]; then
 fi
 echo "GATE STATUS CLI | path $CLI_PATH | version $CLI_VER | expect $VERSION | $CLI_STATE"
 
+# v0.9.386：CLI 实际加载的 libime 数据指纹（宿主机 2022 版 vs 参考环境 2024 版）。
+# 只报不判：数据不同不阻塞开工，但「这次数字跟快照/CI 能不能直接比」要一眼可见。
+DATA_LINE="$(python3 scripts/check_cli_data.py --cli "$CLI_PATH" 2>/dev/null || true)"
+echo "GATE STATUS DATA | ${DATA_LINE#CLI DATA | }"
+
 # 机型校验：/proc 是否为静态副本、CPU/内存是否与当前机器一致。
 MODEL_STATE="skip"
 if [ -n "${CPU_MODEL:-}" ]; then
@@ -263,7 +268,12 @@ elif [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
         *" state up "*) DRIFT_HINT=" | drift local up（同口径末行变慢，先看是不是换了实例）" ;;
         *) DRIFT_HINT="" ;;
     esac
-    echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样$TREND_HINT$DRIFT_HINT"
+    # v0.9.386：数据不同不拦开工（换发行版/自带 libime 都合法），但结论里说清楚，
+    # 免得「READY 可直接采样」被读成「这次数字能和 CI/快照直接比」。
+    DATA_HINT=""
+    DATA_STATE="$(printf '%s' "$DATA_LINE" | sed -n 's/.*| state \([a-z]*\) .*/\1/p')"
+    [ "${DATA_STATE:-unknown}" != "ok" ] && DATA_HINT=" | data ${DATA_STATE:-unknown}（CLI 加载的 libime 与参考环境不同，质量/性能不可直接对比）"
+    echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样$TREND_HINT$DRIFT_HINT$DATA_HINT"
 else
     echo "GATE STATUS NOT-READY | cli $CLI_STATE | model $MODEL_STATE | 先跑 bash scripts/rebuild_gate_cli.sh"
 fi

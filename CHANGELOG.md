@@ -1,3 +1,11 @@
+## v0.9.386（2026-12-11）
+
+- 发现门禁 CLI 的数据口径问题：`/tmp/pinyin_ime_cli.sh` 用 `ld-linux` 起 chroot 二进制，动态库来自 chroot、**libime 数据来自宿主机**（2022 版 `zh_CN.lm`/`sc.dict`），与快照头记录、CI/生产的 2024 版不是同一份；同一份源码在宿主数据下 57 条快照有 6 条对不上，在真 `chroot` 里 57/57 全对。
+- 新增 `scripts/check_cli_data.py`：读 `--stats` 取 CLI 实际加载的 `lm_path`/`dict_path`，算 md5 与 `bench/snapshots/cli_expected.tsv` 头部指纹比对，输出 `CLI DATA | … | state ok|mismatch|unknown`；取不到就给 `unknown` 并带 `note`，`--strict` 时 mismatch 退出 3。
+- `scripts/check_cli_version.sh` 在版本校验后顺带调用数据体检（`stderr`，只报警不阻断），两个门禁入口自动带上；`scripts/gate-status.sh` 新增 `GATE STATUS DATA` 行，`READY` 非 ok 时追加 `data mismatch` 提示但不翻判定。
+- 新增 `scripts/test_check_cli_data.py`（5/5）；`ci_static` 加 5 条断言。
+- 未改产品代码、词频、阈值与 `4.0ms` cap；「会议室」词条经真 chroot 验证为不必要且会引入 `回忆是` 回归，未加。
+
 ## v0.9.385（2026-12-11）
 
 - 漂移视图接进开工快照：`gate-status.sh` 新增 `GATE STATUS DRIFT` 行（local/ci 两侧），不再需要记得手动敲 `perf_trend.py --drift`。0.9.384 加了命令但快照里没有消费方，等于仍是「写好了没人读」。
