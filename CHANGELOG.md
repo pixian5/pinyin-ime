@@ -6,6 +6,7 @@
 - 本机资格判定收敛到 `scripts/trend_policy.py:local_trend_eligible()`（纯函数，和 CI 的 `ci_trend_eligible()` 并列），放行 `abs/relative/ratio`，保留 `runs >= trend_min_runs`、`path=full`、`thr <= trend_thr_ms` 三条真门槛；跳过时打印 `GATE TREND | skipped | local: <原因>`，不再只有一行无语境的 `skipped`。
 - 记录内容不变：`thr_ms` 记**当次真实阈值**、`judge` 记当次判定方式，与 CI 表同义。代价写在文档里——本机表从此并存多个 `thr_ms`（旧 8 行全 `4.000/unknown`），跨行汇总必须先按 `thr_ms` 分组，不能把 3.574 的新行和 4.000 的旧行算同一个均值。
 - 实测：本机 10 次稳定门禁 `p95 中位 3.439ms`（范围 `3.339–3.598`、CV `2.82%`）、`thr 3.574`、`ratio 1.107/1.15`、余量 `3.76%`、`gate ok`；`TREND RECORDED | p95 3.439ms | margin 3.76% | over-thr 2 | judge ratio` 写入本机表第 9 行，`gate-status` 从 `local rows 8 / age 77.4h / stale:local` 变为 `local rows 9 / age 0.0h / state ok`，`READY` 行不再带 stale 尾巴。
+- CI：commit `fb905bc` 的 run `48729649245` **success**（6 success / 2 skipped），`build-eval` 落 Xeon 6975P-C、`baseline 2.732 (host) / n 3`、`ratio 1.021/1.15`、`p95 2.789`、`ci-margin 11.2%`、`TREND RECORDED | p95 2.789ms | margin 11.23% | judge ratio`；回捡后 history **217 行**、CI 趋势 **12 行**，本机/CI 两张趋势表 `state ok`。
 - 自测：`TREND_POLICY_TEST` 10 → **21/21**（新增 11 条本机用例，锁死「ratio + 非 4.0 thr 必须写」「fast 路径不写」「thr 超 cap 不写」「`trend_thr` 可覆盖」），`ci_static` +5 断言（含「本机趋势不再写死 4.0」）。只改门禁记录与测试，不改产品代码、词频、alpha、NBest、阈值或 4.0ms cap。
 
 ## v0.9.382（2026-12-11）
