@@ -97,7 +97,14 @@ if [ "$fails" -gt 0 ]; then
   if [ "$ADDED" -lt 0 ]; then
     ADDED=0
   fi
-  echo "GATE REPEAT ROLLBACK | removed $((RAW_ADDED - KEPT_ROWS)) rows | kept fail $KEPT_ROWS | total $AFTER | fails $fails" >&2
+  # KEPT_ROWS 是「表头之外的全部行」（含 BEFORE 老行），不是本次保留的 fail 行数。
+  # 0.9.392 之前把两者混着算，CI 上 BEFORE=252 时报出 `removed -251 rows`（负数），
+  # 看起来像回滚反而加行。这里拆成 kept-new（本次保留）与 removed（本次撤掉）。
+  KEPT_NEW=$((KEPT_ROWS - BEFORE))
+  if [ "$KEPT_NEW" -lt 0 ]; then
+    KEPT_NEW=0
+  fi
+  echo "GATE REPEAT ROLLBACK | removed $((RAW_ADDED - KEPT_NEW)) rows | kept fail $KEPT_NEW | total $AFTER | fails $fails" >&2
 fi
 echo "GATE REPEAT SUMMARY | repeats $REPEATS | history +$ADDED | total $AFTER | fails $fails" >&2
 

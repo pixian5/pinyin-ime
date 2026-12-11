@@ -1,3 +1,10 @@
+## v0.9.393（2026-12-12）
+
+- 回捡 CI 三次 run，发现 **main 两连红**：`a8a54a3`（0.9.390）与 `fa052f1`（0.9.391）的 `build-eval` 都是 `Decode gate` 失败。0.9.390 是 EPYC 9V45 基线 2.030 的机器跑出 p95 2.548（+25.5%）；0.9.391 是 EPYC 7763 基线 3.586 跑出 4.024/4.081/4.194（ratio 1.170）。补 `history` 253→263 行（+3 fail、+3 fail、+4 ok）、`perf-trend-ci.tsv` 19→20 行，失败行只留痕不进基线。
+- 关键对照：0.9.391 红与 0.9.392 绿（同一 host、同一 CPU 7763、同一 baseline 3.586，相隔 2 小时）p95 从 4.194 回到 3.676（-12.4%），`over-thr` 从 10/10 变 0/10；产品代码这条路径没改。结论：CI ratio 目前分不清「代码回归」和「机器当天慢」，B 方案（abs 4.0）也救不了 0.9.391（4.194>4.0）。处置留待拍板，详见 `docs/20261212-0256-CI两连红取证-豆包.md`。
+- 修 `gate-repeat.sh` 回滚计数：CI 上原先打 `GATE REPEAT ROLLBACK | removed -251 rows | kept fail 255`（负数），因为把表里原有 252 行也算进了 kept fail；现在 `kept-new = kept_rows - before`，同样场景打 `removed 0 rows | kept fail 3`。`test_gate_repeat.sh` 新增第 5 例（预置 2 条老行 + 1 次失败），旧代码实测 `removed 1 / kept fail 3` 被判 FAIL，新代码 `5/5`。
+- 本轮不改阈值/判定：`ci_mode` 仍空、`host_min_samples` 仍 1、`data` 仍 host；新方向 D（同 run 固定微基准标定）待用户决定是否投入。
+
 ## v0.9.392（2026-12-12）
 
 - 修 PEAK30 的「测旧代码」：`scripts/peak30.sh` 默认仍是 chroot `/tmp/build/pinyin_ime_cli`，实测停在 **0.9.338（12-07，53 个版本前）**——0.9.387 只修了 preflight 的同款默认，这处漏了。现在与 preflight 同口径走 `$CHROOT/src347/cpp/build/pinyin_ime_cli`，并在跑前断言 `--version` 等于 `VERSION`，不符 exit 3 直接提示 `rebuild_gate_cli.sh`，不再静默测旧二进制。
