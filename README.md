@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.393`（2026-12-12）
+当前源码版本：`0.9.394`（2026-12-12）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **门禁跳过原因说真话（0.9.394）**：0.9.393 两连红日志收尾行写着 `GATE TREND | skipped | history not writable`，可上一行 `GATE HISTORY | fail row` 刚写完——`gate-stable` 先把 `history_ok and gate_ok` 与在一起再传策略，门禁失败被伪装成磁盘/权限问题。现在两参数分开传，`trend_policy` 先判 `gate_ok`（`gate failed`）再判 `history_ok`（`history not writable`）；本机原文案 `history not writable or gate failed` 一并拆开。顺手修 0.9.354 尾巴：显式 `PINYIN_IME_GATE_HISTORY=0`（只测不写）原先即使 gate 通过也 exit 1，现在只在「要求写但写失败」时连坐，趋势原因单独打 `history disabled by …`。实测 cap 1ms 强制失败 → `local: gate failed`；`HISTORY=0` 正常跑 `median 3.496 / ratio 1.030 / gate ok`、**rc 0**（修前 1）；`TREND_POLICY_TEST 24/24`（+3）、`ci_static` +1。同轮回捡 0.9.393 run：history 263→**267 行**、CI 趋势 20→**21 行**。详见 **[门禁跳过原因说真话](docs/20261212-0439-门禁跳过原因说真话-豆包.md)**；**下一步**：D 标定与 00/0b/0c 仍待拍板。
 - **CI 两连红取证 + 回滚计数纠错（0.9.393）**：回捡三次 run 才发现 **main 连红两次**——`a8a54a3`（0.9.390）在 EPYC 9V45 基线 2.030 上跑出 p95 2.548（+25.5%），`fa052f1`（0.9.391）在 7763 基线 3.586 上跑出 4.024/4.081/4.194（ratio 1.170）。最硬的对照是 0.9.391 红与 0.9.392 绿：同 host、同 CPU、同 baseline，相隔 2 小时 p95 从 4.194 回到 3.676（-12.4%），`over-thr 10/10 → 0/10`，产品代码这条路径没动——CI ratio 目前分不清「代码回归」和「机器当天慢」，B（abs 4.0）也救不了 4.194 那次。本轮只取证不改阈值：回捡 history 253→**263 行**（+3 fail / +3 fail / +4 ok）、CI 趋势 19→**20 行**；并修掉 CI 日志里 `GATE REPEAT ROLLBACK | removed -251 rows | kept fail 255` 的负数——把表里原有 252 行也算进了 kept fail，现在只算本次增量（`kept-new = kept_rows - before`），`test_gate_repeat.sh` 加第 5 例（预置老行 + 混跑），旧代码实测 `removed 1 / kept fail 3` 被判 FAIL、新代码 5/5。详见 **[CI 两连红取证](docs/20261212-0256-CI两连红取证-豆包.md)**；**下一步**：D（同 run 固定微基准标定）与 00/0b/0c、`host_min_samples` 仍待拍板。
 - **PEAK30 接进 preflight（0.9.392）**：`scripts/peak30.sh` 默认还停在 chroot `/tmp/build/pinyin_ime_cli`——实测 **0.9.338（12-07，53 个版本前）**，0.9.387 只修了 preflight 的同款默认。现在二进制走 `$CHROOT/src347` 且必须等于 `VERSION`（不符 exit 3），数据显式钉参考 `zh_CN.lm`/`sc.dict` 并把 md5 对 `bench/snapshots/cli_expected.tsv` 头部指纹（`PEAK30 DATA | … | state ok|mismatch`；strict 不一致 exit 2，默认 reference 只标注）。同一份 0.9.391 源码：宿主 2022 词典 **25/30**、参考 2024 数据 **30/30**，5 条「miss」全是数据不同源。并作为 preflight **第 6 步**（`--only peak30`、别名 `phrases`，`--skip-bench` 同跳）每次提交/CI 都跑 30 条高频短语。`PEAK30_TEST 5/5`、`ci_static` +8；实测 30/30、12s，`PREFLIGHT OK (21s)`。详见 **[PEAK30 接进 preflight](docs/20261212-0034-PEAK30接进preflight-豆包.md)**；**下一步**：pin 与口径三选（00/0b）、`host_min_samples` 1→3 仍待拍板。
 - **趋势表口径列（0.9.391）**：`bench/perf-trend.tsv`/`perf-trend-ci.tsv` 补第 19 列 `data`（`host`/`chroot`/`unknown`），0.9.390 只能把 chroot 行挡在表外，等于 pin 之后永远没有放量曲线。`--drift` 分组键扩成 `env+机型+核数+judge+data`，`TREND DRIFT`/`GATE STATUS DRIFT` 每段都打 `data`，并新增 `--data-family host|chroot` 手工指定口径；快照默认跟「你实际在跑的路径」，不被实验口径 hijack。18 列旧表/旧 artifact 就地迁移补 `unknown`（读侧 unknown 归 host 家族，漂移数字零变化：ci `n 2 data host state flat +0.8%`）。真跑 chroot 10 次：`median 3.063 / thr 3.671 / ratio 0.960 / gate ok`，趋势首条 `data chroot` 落盘。`PERF_TREND_TEST 26/26`、`GATE_STATUS_TEST 42/42`、`TREND_POLICY_TEST 21/21`、`ci_static` +4。详见 **[趋势表口径列](docs/20261211-2236-趋势表口径列-豆包.md)**；**下一步**：pin 与口径三选（00/0b）、`host_min_samples` 1→3 仍待拍板。

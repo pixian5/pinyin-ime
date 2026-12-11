@@ -404,6 +404,7 @@ check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_pe
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
 check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'
 check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh
+check "history off 不判失败（只测不写）" grep -Fq 'history_write and not history_ok' scripts/gate-stable.sh
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 check "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml
 check "CI 趋势分组开关变量" grep -q 'PINYIN_IME_TREND_GROUP:.*vars.PINYIN_IME_TREND_GROUP' .github/workflows/ci.yml

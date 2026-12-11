@@ -9,6 +9,7 @@ def decide_ci(**overrides):
         env="ci",
         gate_mode="relative",
         runs=3,
+        gate_ok=True,
         history_ok=True,
         thr=3.4,
         trend_enabled=True,
@@ -24,6 +25,7 @@ def decide_local(**overrides):
         env="local",
         gate_mode="ratio",
         runs=10,
+        gate_ok=True,
         history_ok=True,
         trend_enabled=True,
         thr=3.574,
@@ -46,6 +48,9 @@ CI_CASES = [
     ("CI ratio 4.0 默认记录", decide_ci(gate_mode="ratio", thr=4.0), True, ""),
     ("CI ratio 分组关闭 + 非 4.0 跳过", decide_ci(gate_mode="ratio", group_enabled=False, thr=3.4), False, "GROUP=0"),
     ("未知 mode 拒绝", decide_ci(gate_mode="strict"), False, "gate_mode="),
+    # 0.9.394：门禁失败与 history 写失败必须分开报，CI 红时不再甩锅给文件权限。
+    ("CI 门禁失败原因", decide_ci(gate_ok=False), False, "gate failed"),
+    ("CI history 不可写原因", decide_ci(history_ok=False), False, "history not writable"),
 ]
 
 LOCAL_CASES = [
@@ -58,7 +63,8 @@ LOCAL_CASES = [
     ("本机 fast 路径不写", decide_local(path_label="fast"), False, "path=fast"),
     ("本机 env=ci 不写本机表", decide_local(env="ci"), False, "env=ci"),
     ("本机总开关关闭", decide_local(trend_enabled=False), False, "TREND_RECORD=0"),
-    ("本机 gate fail 不写", decide_local(history_ok=False), False, "gate failed"),
+    ("本机 gate fail 不写", decide_local(gate_ok=False), False, "gate failed"),
+    ("本机 history 不可写原因", decide_local(history_ok=False), False, "history not writable"),
     ("本机 thr 超 cap 不写", decide_local(thr=4.2), False, "> cap"),
     ("本机未知 mode 拒绝", decide_local(gate_mode="strict"), False, "gate_mode="),
     # trend_thr 可覆盖：cap 降到 3.5 时 3.574 的行就不该进表。

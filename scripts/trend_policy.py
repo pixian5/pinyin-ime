@@ -32,6 +32,7 @@ def ci_trend_eligible(
     env: str,
     gate_mode: str,
     runs: int,
+    gate_ok: bool = True,
     history_ok: bool,
     thr: float,
     trend_enabled: bool,
@@ -48,6 +49,11 @@ def ci_trend_eligible(
         return False, f"env={env}"
     if gate_mode not in {"abs", "relative", "ratio"}:
         return False, f"gate_mode={gate_mode}"
+    # v0.9.394：gate 失败与 history 写失败是两件事。0.9.393 之前调用方把
+    # history_ok 传成 history_ok and gate_ok，CI 红时趋势行报「history not writable」，
+    # 明明文件可写，真正原因是门禁没过——排查会跑偏。
+    if not gate_ok:
+        return False, "gate failed"
     if not history_ok:
         return False, "history not writable"
     if runs < 3:
@@ -63,6 +69,7 @@ def local_trend_eligible(
     env: str,
     gate_mode: str,
     runs: int,
+    gate_ok: bool = True,
     history_ok: bool,
     trend_enabled: bool,
     thr: float,
@@ -81,8 +88,10 @@ def local_trend_eligible(
     cap = TREND_THR_MS if trend_thr is None else trend_thr
     if not trend_enabled:
         return False, "disabled by PINYIN_IME_TREND_RECORD=0"
+    if not gate_ok:
+        return False, "gate failed"
     if not history_ok:
-        return False, "history not writable or gate failed"
+        return False, "history not writable"
     if env != "local":
         return False, f"env={env}"
     if path_label != "full":

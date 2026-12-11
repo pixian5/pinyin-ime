@@ -517,8 +517,8 @@ if trend_enabled:
         f"env {env_label}"
     )
 # 趋势只收通过行：失败行虽已落 history 留痕，但趋势表被外部消费方当“健康曲线”读，
-# 混入 fail 行会破坏 thr/p95 单调与 over_thr 的口径，故这里显式要求 gate_ok。
-history_ok_for_trend = history_ok and gate_ok
+# 混入 fail 行会破坏 thr/p95 单调与 over_thr 的口径。v0.9.394 起 gate_ok 与
+# history_ok 分开传，跳过原因才能区分「gate failed」和「history not writable」。
 # v0.9.383：本机趋势资格也走 trend_policy（纯函数、可单测）。旧条件里既有
 # `gate_mode == "relative"` 又有 `thr == 4.0`，ratio 成为默认后两条同时不成立，
 # 本机趋势表静默停写，`gate-status` 只能一直报 stale:local。
@@ -527,7 +527,8 @@ local_trend_ok, local_trend_reason = trend_policy.local_trend_eligible(
     env=env_label,
     gate_mode=gate_mode,
     runs=runs,
-    history_ok=history_ok_for_trend,
+    gate_ok=gate_ok,
+    history_ok=history_ok,
     trend_enabled=trend_enabled,
     thr=thr,
     min_runs=trend_min_runs,
@@ -537,7 +538,8 @@ ci_trend_eligible, ci_trend_reason = trend_policy.ci_trend_eligible(
     env=env_label,
     gate_mode=gate_mode,
     runs=runs,
-    history_ok=history_ok_for_trend,
+    gate_ok=gate_ok,
+    history_ok=history_ok,
     thr=thr,
     trend_enabled=trend_enabled,
     group_enabled=trend_group_enabled,
@@ -547,6 +549,9 @@ min_runs = 0
 source = ""
 if not trend_enabled:
     print("GATE TREND | skipped | disabled by PINYIN_IME_TREND_RECORD=0")
+elif not history_write:
+    # 显式关掉 history 时，别把原因说成「不可写」——文件没问题，是开关关的。
+    print("GATE TREND | skipped | history disabled by PINYIN_IME_GATE_HISTORY=0")
 elif local_trend_ok:
     target = trend_file
     min_runs = trend_min_runs
@@ -613,7 +618,9 @@ if target is not None:
     except OSError as exc:
         print(f"GATE TREND WARN: {exc}", file=sys.stderr)
 
-if not gate_ok or not history_ok:
+# v0.9.394：显式 PINYIN_IME_GATE_HISTORY=0 是「只测不写」的正常模式（0.9.354 引入），
+# 不应因 history_ok=False 判失败；只有「要求写但写失败」（OSError）才连坐退出码。
+if not gate_ok or (history_write and not history_ok):
     raise SystemExit(1)
 PY
 

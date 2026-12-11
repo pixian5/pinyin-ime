@@ -1,3 +1,9 @@
+## v0.9.394（2026-12-12）
+
+- 修「趋势跳过原因说谎」：0.9.393 的两连红 run 收尾是 `GATE TREND | skipped | history not writable`，但同一份日志上一行刚写完 fail 行——`gate-stable.sh` 把 `history_ok and gate_ok` 合成一个布尔传给 `trend_policy`，门禁失败被报成文件不可写。现在 `ci_trend_eligible`/`local_trend_eligible` 收独立的 `gate_ok`（默认 True），顺序先 `gate failed` 后 `history not writable`；本机原 `history not writable or gate failed` 一并拆开。
+- 修 `PINYIN_IME_GATE_HISTORY=0` 的退出码：这是 0.9.354 引入的「只测不写」开关，原先 `not gate_ok or not history_ok` 让它即使 gate 通过也 exit 1；现在只对「要求写但写失败」退出 1，趋势行单独打 `history disabled by PINYIN_IME_GATE_HISTORY=0`。实测 3 采样 `median 3.496 / thr 3.902 / ratio 1.030 / gate ok`，修前 rc 1、修后 rc 0。
+- `test_trend_policy.py` 21→24 例（CI/local 的 gate/history 原因分开）、`ci_static` +1 断言。同轮回捡 run 48853793146：history 263→267 行、CI 趋势 20→21 行（0.9.393 `3.229ms / margin 10.91%`）。
+
 ## v0.9.393（2026-12-12）
 
 - 回捡 CI 三次 run，发现 **main 两连红**：`a8a54a3`（0.9.390）与 `fa052f1`（0.9.391）的 `build-eval` 都是 `Decode gate` 失败。0.9.390 是 EPYC 9V45 基线 2.030 的机器跑出 p95 2.548（+25.5%）；0.9.391 是 EPYC 7763 基线 3.586 跑出 4.024/4.081/4.194（ratio 1.170）。补 `history` 253→263 行（+3 fail、+3 fail、+4 ok）、`perf-trend-ci.tsv` 19→20 行，失败行只留痕不进基线。
