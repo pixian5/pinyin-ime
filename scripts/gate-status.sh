@@ -100,15 +100,41 @@ read -r H_ROWS H_DATA H_THIS H_GROUP H_HOSTS H_FAIL < <(awk -F'\t' -v cpu="${CPU
     END { print NR, data+0, mine+0, group+0, length(seen), fail+0 }
 ' "$HISTORY")
 
-if [ -s bench/perf-trend.tsv ]; then
-    T_LOCAL=$(( $(wc -l < bench/perf-trend.tsv) - 1 ))
+# v0.9.381：趋势表新鲜度。0.9.380 的教训——表停写 20 多个 run、CI 却全绿，
+# 只数「表里有几行」根本看不出来；这里把末行年龄一起打出来并判 stale。
+# 阈值只认 PINYIN_IME_TREND_STALE_H（默认 72h），不改 thresholds.json：
+# 趋势表是遥测不是门禁，静默停写要能被看见，但不该因为它把 READY 变 NOT-READY。
+TREND_STALE_H="${PINYIN_IME_TREND_STALE_H:-72}"
+# 从 `TREND STATUS | ... | key value | ...` 里取一个字段；取不到给 -。
+trend_field() { # $1=status 行 $2=键
+    awk -F'|' -v k="$2" '{for(i=2;i<=NF;i++){split($i,p," "); if(p[1]==k){print p[2]; exit}}}' <<< "$1"
+}
+# 年龄（小时）→ stale yes/no/-；空表和缺文件都按 - 处理，绝不阻塞开工。
+trend_stale() { # $1=age_h
+    awk -v a="$1" -v lim="$TREND_STALE_H" 'BEGIN{ if(a==""||a=="-"){print "-"; exit} print (a+0>lim)?"yes":"no" }'
+}
+TREND_LOCAL_STATUS="$(python3 scripts/perf_trend.py --status --trend bench/perf-trend.tsv 2>/dev/null)"
+TREND_CI_STATUS="$(python3 scripts/perf_trend.py --status --trend bench/perf-trend-ci.tsv 2>/dev/null)"
+T_LOCAL="$(trend_field "$TREND_LOCAL_STATUS" rows)"; T_LOCAL="${T_LOCAL:--}"
+T_CI="$(trend_field "$TREND_CI_STATUS" rows)"; T_CI="${T_CI:--}"
+TL_VER="$(trend_field "$TREND_LOCAL_STATUS" version)"; TL_VER="${TL_VER:--}"
+TL_JUDGE="$(trend_field "$TREND_LOCAL_STATUS" judge)"; TL_JUDGE="${TL_JUDGE:--}"
+TL_AGE="$(trend_field "$TREND_LOCAL_STATUS" age_h)"; TL_AGE="${TL_AGE:--}"
+TC_VER="$(trend_field "$TREND_CI_STATUS" version)"; TC_VER="${TC_VER:--}"
+TC_JUDGE="$(trend_field "$TREND_CI_STATUS" judge)"; TC_JUDGE="${TC_JUDGE:--}"
+TC_AGE="$(trend_field "$TREND_CI_STATUS" age_h)"; TC_AGE="${TC_AGE:--}"
+TL_STALE="$(trend_stale "$TL_AGE")"
+TC_STALE="$(trend_stale "$TC_AGE")"
+if [ "$TL_STALE" = "yes" ] && [ "$TC_STALE" = "yes" ]; then
+    TREND_STATE="stale:local,ci"
+elif [ "$TL_STALE" = "yes" ]; then
+    TREND_STATE="stale:local"
+elif [ "$TC_STALE" = "yes" ]; then
+    TREND_STATE="stale:ci"
+elif [ "$TL_STALE" = "-" ] || [ "$TC_STALE" = "-" ]; then
+    TREND_STATE="unknown"
 else
-    T_LOCAL="-"
-fi
-if [ -s bench/perf-trend-ci.tsv ]; then
-    T_CI=$(( $(wc -l < bench/perf-trend-ci.tsv) - 1 ))
-else
-    T_CI="-"
+    TREND_STATE="ok"
 fi
 # filter 脚本把明细打 stdout、汇总行打 stderr，这里合并后取 kept 与 gate_fail 剔除数。
 # 只跑一次：明细有上百行，跑两次会拖慢开工快照，也不保证两次看到同一份文件。
@@ -122,7 +148,7 @@ GATE_DROP="${GATE_DROP:-0}"
 RATIO_JUDGED="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="ratio"){print $(i+1); exit}}' <<< "$FILTER_OUT")"
 RATIO_JUDGED="${RATIO_JUDGED:--}"
 echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED"
-echo "GATE STATUS TREND | local $T_LOCAL | ci $T_CI"
+echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | age ${TL_AGE}h | ci rows $T_CI | ver $TC_VER | judge $TC_JUDGE | age ${TC_AGE}h | warn-after ${TREND_STALE_H}h | state $TREND_STATE"
 
 # 阈值：统一从 perf_thresholds.py 导出，禁止在脚本里再写一份默认值。
 if ! THRESHOLD_SHELL="$(python3 scripts/perf_thresholds.py --config "$CFG" --shell 2>&1)"; then
@@ -194,7 +220,11 @@ fi
 if [ "${BD_STATE:-ok}" = "over" ]; then
     echo "GATE STATUS NOT-READY | batch 预算已超（state over）| 先查 p50/p95 是否被慢实例或配置顶住 | CLI $CLI_VER | baseline $LEVEL"
 elif [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
-    echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样"
+    # v0.9.381：趋势停写不拦开工（它是遥测不是门禁），但必须在结论行末尾说出来，
+    # 否则「READY 可直接采样」会把「趋势已经几天没长」盖掉——0.9.380 就是这么漏的。
+    TREND_HINT=""
+    [ "$TREND_STATE" != "ok" ] && TREND_HINT=" | trend $TREND_STATE（趋势表 stale，先查 run 是否没写盘）"
+    echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样$TREND_HINT"
 else
     echo "GATE STATUS NOT-READY | cli $CLI_STATE | model $MODEL_STATE | 先跑 bash scripts/rebuild_gate_cli.sh"
 fi

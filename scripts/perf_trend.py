@@ -153,12 +153,6 @@ def validate_row(line: str, where: str) -> None:
     build_row(payload, min_runs=1)
 
 
-def existing_lines(path: Path) -> list[str]:
-    if not path.exists():
-        return []
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    if not lines:
-        return []
 def upgrade_row(line: str, header: str) -> str:
     """把 16/17 列旧行补齐到当前 18 列（judge=unknown），不改列含义。"""
     if header == HEADER:
@@ -194,6 +188,44 @@ def existing_lines(path: Path) -> list[str]:
             continue
         validate_row(line, f"{path} 第 {lineno} 行")
     return lines
+
+
+def status(path: Path) -> int:
+    """打印趋势表新鲜度：行数、末行版本/判定/来源/时间戳、距今小时数。
+
+    v0.9.381：0.9.380 修好的那次停更，CI 每个 run 都 success，只是趋势行在写入前
+    被准入门槛拒掉，表连续 20 多个 run 没长一行而没人发现。开工快照只数行数看不出
+    「表不动了」，所以把末行年龄做成可解析字段，交给 gate-status 判 stale。
+
+    输出单行、空格分隔、`|` 分段；source 里的空格替换成 `_`，方便按空格取字段。
+    空表/文件不存在也返回 0，三项给 `-`，绝不阻塞开工。
+    """
+    rows: list[str] = []
+    if path.exists():
+        lines = existing_lines(path)       # 顺带把 16/17 列旧表头迁到 18 列
+        rows = [line for line in lines[1:] if line]
+    if not rows:
+        print(
+            f"TREND STATUS | file {path} | rows 0 | last - | "
+            "version - | judge - | source - | age_h -"
+        )
+        return 0
+    payload = dict(zip(COLUMNS, rows[-1].split("\t")))
+    ts = payload["timestamp"]
+    try:
+        stamp = datetime.fromisoformat(ts)
+    except ValueError:
+        fail(f"{path} 末行时间戳无法解析: {ts!r}")
+    if stamp.tzinfo is None:
+        fail(f"{path} 末行时间戳缺少时区: {ts!r}")
+    age_h = (datetime.now(stamp.tzinfo) - stamp).total_seconds() / 3600.0
+    source = payload["source"].replace(" ", "_")
+    print(
+        f"TREND STATUS | file {path} | rows {len(rows)} | last {ts} | "
+        f"version {payload['version']} | judge {payload['judge']} | "
+        f"source {source} | age_h {age_h:.1f}"
+    )
+    return 0
 
 
 def record(path: Path, row: str, *, dry_run: bool) -> int:
@@ -294,6 +326,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="从 stdin 读 JSON 字段")
     p.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
     p.add_argument("--merge", metavar="TSV", help="合并另一个趋势 TSV（CI artifact）")
+    p.add_argument("--status", action="store_true", help="只打印趋势表新鲜度（行数/末行年龄），不写盘")
     p.add_argument("--export-legacy", action="store_true", help="导出旧表头（末列 over_cap）副本，供旧消费方读取")
     p.add_argument("--out", help="配合 --export-legacy 写文件；缺省输出到 stdout")
     p.add_argument("--min-runs", type=int, default=int(_CFG["trend_min_runs"]), help="最少采样次数（CI 用 3）")
@@ -320,6 +353,10 @@ def parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = parser().parse_args()
+    if args.status:
+        if args.merge or args.json or args.export_legacy:
+            fail("--status 不能与 --merge/--json/--export-legacy 同时使用")
+        return status(Path(args.trend))
     if args.export_legacy:
         if args.merge or args.json:
             fail("--export-legacy 不能与 --merge/--json 同时使用")

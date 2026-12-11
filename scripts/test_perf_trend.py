@@ -220,7 +220,49 @@ def main() -> int:
         assert legacy_lines[1].endswith("\t-"), legacy_lines[1]
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/13)")
+        # v0.9.381：--status 把「末行多大年纪」变成可解析字段（0.9.380 停更靠它才看得见）。
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--trend", str(trend), "--status"],
+            text=True, capture_output=True,
+        )
+        assert result.returncode == 0, result.stderr
+        line = result.stdout.strip()
+        assert line.startswith("TREND STATUS | file "), line
+        assert "| rows 1 |" in line, line
+        assert "| version 0.9.999 |" in line, line
+        assert "| judge unknown |" in line, line
+        assert "| source run_test |" in line, line      # 空格替成 _，方便按空格取字段
+        age_field = [part for part in line.split(" | ") if part.startswith("age_h ")][0]
+        assert float(age_field.split()[1]) >= 0, line
+        checks += 1
+
+        empty = Path(tmp) / "empty.tsv"
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--trend", str(empty), "--status"],
+            text=True, capture_output=True,
+        )
+        assert result.returncode == 0, result.stderr
+        assert "| rows 0 | last - | version - | judge - | source - | age_h -" in result.stdout, result.stdout
+        checks += 1
+
+        # 无时区的时间戳没法算年龄，必须报错而不是猜成本地时区。
+        naive = Path(tmp) / "naive.tsv"
+        naive.write_text(
+            "version\ttimestamp\tenv\thost_cpu\tcores\thost_name\tload1\tthr_ms\tp50_ms\t"
+            "p95_min_ms\tp95_median_ms\tp95_max_ms\tcv_pct\tmargin_pct\truns\tsource\tover_thr\tjudge\n"
+            "0.9.999\t2026-12-07T18:50:00\tlocal\tTest CPU\t2\ttest-host\t0.10\t4.0\t2.7\t"
+            "3.6\t3.8\t3.9\t2.0\t5.0\t10\trun test\t0\tunknown\n",
+            encoding="utf-8",
+        )
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--trend", str(naive), "--status"],
+            text=True, capture_output=True,
+        )
+        assert result.returncode != 0, result.stdout
+        assert "缺少时区" in result.stderr, result.stderr
+        checks += 1
+
+    print(f"PERF_TREND_TEST OK ({checks}/16)")
     return 0
 
 

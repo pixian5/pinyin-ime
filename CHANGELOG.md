@@ -1,5 +1,12 @@
 # pinyin-ime 发布说明
 
+## v0.9.381（2026-12-11）
+
+- 新增 `perf_trend.py --status`：只读打印趋势表新鲜度 `TREND STATUS | file … | rows 8 | last <ts> | version … | judge … | source … | age_h 73.6`。年龄按时间戳自带时区算（本机表 `+08:00`、CI 表 `+00:00`，字符串比较会算错）；无时区时间戳直接报错；空表/缺文件返回 0 且六字段给 `-`，不阻塞开工。
+- `gate-status.sh` 的 `GATE STATUS TREND` 行补末行版本/judge/年龄与 `state`（`ok`/`stale:local`/`stale:ci`/`stale:local,ci`/`unknown`），阈值 `PINYIN_IME_TREND_STALE_H`（默认 72h，不进 `thresholds.json`——门禁阈值是判定真相，遥测告警是观察口径）；`READY` 行末尾在 stale 时追加提示，但**不翻转 READY**：趋势停写不该拦住采样，却必须在同一屏里说出来。
+- 起因：0.9.380 那次 CI 趋势停更 20 多个 run 而 CI 全绿，旧快照只报 `local 8 | ci 7` 行数，看不出表停了；同一份快照里本机表其实已停写 70+ 小时（末行 0.9.347，12-08 08:54），同样无人发现。现在 `state stale:local` 会在每次开工第一眼出现。
+- 自测：`PERF_TREND_TEST 16/16`（+3：`--status` 正常表/空表/无时区报错）、`GATE_STATUS_TEST 35/35`（+2：TREND 行格式、行数与 state 自洽）、`ci_static` +4 断言（`--status` 存在、状态行真调用、阈值可覆盖、stale 不翻转 READY）；顺带删掉 `perf_trend.py` 里被覆盖的截断版 `existing_lines()` 死代码。
+
 ## v0.9.380（2026-12-11）
 
 - 修 CI 趋势表停更：`scripts/trend_policy.py` 的 `ci_trend_eligible()` 只放行 `abs`/`relative`，而 0.9.361 起 CI 默认判定是 `ratio`，于是每个 CI run 都打 `GATE TREND | skipped | gate_mode=ratio`，`perf-trend-ci-<run>.tsv` artifact 从未生成（20 多个 run 全 `no artifact`）。现在 `ratio` 也记录，根因在 job 日志中可直接复现。

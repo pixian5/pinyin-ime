@@ -301,6 +301,11 @@ check "趋势诊断用 over-thr" grep -Fq 'over-thr {fields[16]}' scripts/perf_t
 check "趋势策略放行 ratio" grep -Fq 'if gate_mode not in {"abs", "relative", "ratio"}' scripts/trend_policy.py
 check "趋势记录带 judge" grep -Fq '"judge": gate_mode' scripts/gate-stable.sh
 check "趋势 16/17 列迁移函数" grep -Fq 'def upgrade_row' scripts/perf_trend.py
+# v0.9.381：趋势表新鲜度必须能进开工快照，否则「表停写、CI 全绿」还会再犯一次。
+check "perf-trend 有 --status" grep -Fq -- '"--status"' scripts/perf_trend.py
+check "状态行调用趋势新鲜度" grep -Fq 'perf_trend.py --status --trend' scripts/gate-status.sh
+check "趋势 stale 阈值可覆盖" grep -Fq 'PINYIN_IME_TREND_STALE_H' scripts/gate-status.sh
+check "趋势 stale 不翻转 READY" bash -c '! grep -q "TREND_STATE.*NOT-READY" scripts/gate-status.sh'
 check "稳定门禁诊断不再用 over-cap" bash -c '! grep -q "over-cap" scripts/gate-stable.sh'
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js

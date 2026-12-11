@@ -84,6 +84,22 @@ else
 fi
 
 
+# 趋势行：v0.9.381 起带末行年龄与 stale 判定（0.9.380 表停写 20 多个 run 却全绿）。
+# 只锁格式与自洽，不锁具体年龄：表每轮都在长，锁数字等于造第二个易碎门禁。
+if grep -qE "^GATE STATUS TREND \| local rows ([0-9]+|-) \| ver [0-9.-]+ \| judge (ratio|relative|abs|unknown|-) \| age ([0-9]+\.[0-9]+h|-) \| ci rows ([0-9]+|-) \| ver [0-9.-]+ \| judge (ratio|relative|abs|unknown|-) \| age ([0-9]+\.[0-9]+h|-) \| warn-after [0-9]+h \| state (ok|stale:local|stale:ci|stale:local,ci|unknown)$" <<< "$OUT"; then
+    ok "TREND 行格式（含年龄与 stale）"
+else
+    bad "TREND 行格式（含年龄与 stale）"
+fi
+# state=unknown 只允许出现在空表时（有行却算不出年龄说明解析坏了）。
+TR_STATE="$(sed -n 's/^GATE STATUS TREND .*| state \(.*\)$/\1/p' <<< "$OUT")"
+TR_LOCAL_ROWS="$(sed -n 's/^GATE STATUS TREND | local rows \([^ ]*\) .*/\1/p' <<< "$OUT")"
+if [ "$TR_STATE" != "unknown" ] || [ "$TR_LOCAL_ROWS" = "0" ] || [ "$TR_LOCAL_ROWS" = "-" ]; then
+    ok "TREND state 与行数自洽 ($TR_STATE / local rows $TR_LOCAL_ROWS)"
+else
+    bad "TREND state 与行数自洽" "state=$TR_STATE local=$TR_LOCAL_ROWS"
+fi
+
 # 自伤行：over 必落在 [0, n] 内，worst-margin 带正负号，state 只允许四值。
 # 不锁具体数字：history 每轮都在长，锁数字等于造第二个易碎门禁。
 if grep -qE "^GATE STATUS RISK \| level (host|cpu-group|global-skip|none) \| n [0-9]+ \| thr [0-9.]+ \| over-thr [0-9]+/[0-9]+ [0-9.]+% \| max [0-9.]+ \| worst-margin [-+][0-9.]+% \| state (ok|warn|high|none)$" <<< "$OUT"; then
