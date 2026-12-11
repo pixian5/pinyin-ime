@@ -150,6 +150,160 @@ def replay(rows, policy, factor, cap, host_min, group_min=1, abs_ms=None):
     return scored, fails
 
 
+def env_of(row) -> str:
+    """行所属执行环境；空值按 local（老行没有 env 列的历史口径）。"""
+    return (row[7] or "local").strip() or "local"
+
+
+def resolve_prior_base(prior, row, gt, host_min, group_min):
+    """按生产口径从前序样本解析基线：同 env 同宿主键 → 同 env 同 CPU|核数 → 都没有。
+
+    v0.9.382：`replay()` 只在「单分组切片」里跑，prior 天然同分组；一旦跨机型
+    重放整张 history，分组层就退化成「全表中位」——ci 的 9V45 会拿 6975P-C 的
+    中位当基线，结论必然失真。本函数把三层解析原样复刻：
+
+    * 宿主键是 **CPU|核数|host_name**（与 `gate-threshold.row_key` 一致），不是
+      host_name。`runnervmdxvd2` 一个 hostname 见过 5 种 CPU，只按名字聚簇会把
+      9V45 的快样本算进 7763 的基线，首版就是这么把 3 条记录算成红的。
+    * 基线只取**同 env** 样本：local 的 3.3ms 机器没有资格给 ci 定基线。
+    返回 (baseline 或 None, level)，None 表示该条只能落 env abs。
+    """
+    env = env_of(row)
+    same_env = [item for item in prior if env_of(item) == env]
+    host_key = (gt.normalize_cpu(row[10].strip()), row[11].strip(), row[12].strip())
+    host_values = [
+        float(item[4]) for item in same_env
+        if (gt.normalize_cpu(item[10].strip()), item[11].strip(), item[12].strip()) == host_key
+    ]
+    if host_values and len(host_values) >= host_min:
+        return statistics.median(host_values), "host"
+    group_key = host_key[:2]
+    if group_key[0]:
+        group_values = [
+            float(item[4]) for item in same_env
+            if (gt.normalize_cpu(item[10].strip()), item[11].strip()) == group_key
+        ]
+        if len(group_values) >= group_min:
+            return statistics.median(group_values), "group"
+    return None, "abs"
+
+
+def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env):
+    """整张 history 里只挑某个 env、按时间重放，返回逐条记录。
+
+    记录：(ts, host, cpu, p95, thr, level, fail)。
+    mode="ratio"：只判真按 ratio 家族判过的行（abs 行跳过，理由同 judged_by_ratio）。
+    mode="abs"  ：一律用该 env 的 abs 阈值，判全部行 —— 这就是「换成 B 方案后
+                  历史会怎么判」的反事实。
+    """
+    ordered = sorted((row for row in rows if env_of(row) == env), key=lambda row: row[0])
+    prior, out = [], []
+    abs_thr = min(cap, float(abs_by_env.get(env, cap)))
+    for row in ordered:
+        p95 = float(row[4])
+        if mode == "abs":
+            thr, level = abs_thr, "abs"
+        elif not judged_by_ratio(row):
+            prior.append(row)
+            continue
+        else:
+            base, level = resolve_prior_base(prior, row, gt, host_min, group_min)
+            thr = min(cap, base * factor) if base is not None else abs_thr
+        out.append((row[0], row[12], row[10].strip(), p95, thr, level,
+                    p95 > thr + 1e-9))
+        prior.append(row)
+    return out
+
+
+def report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env,
+                     fail_limit=20):
+    """一个 env 三种读法并排：recorded（落盘 thr）/ abs（B 方案）/ counterf（回放）。
+
+    为什么单开这张表：B（`ci_mode: "abs"`）与 C（人工删异常快行）吵了四轮，两边的
+    数字都来自「单分组回放 + 手抄 job 日志」。而 history 第 9 列 `thr_ms` 就是**当次
+    真实阈值**——直接拿它判，比任何回放都准。
+
+    三种读法各能回答一个问题，缺一条就会得出相反的结论：
+      recorded：当时到底红没红（只覆盖 judge=ratio 且 thr_ms>0 的行）；
+      abs     ：换 B 方案后这些样本会不会红（覆盖全部可用行）；
+      counterf：若历史基线能复现，ratio 会怎么判 —— 只用来量「口径差」，不可当事实，
+                因为 CI 用的是当次 checkout，事后用同一份 history 复算不出当时的基线
+                （实测同一批 9V74 行：落盘 thr 3.977，复算 3.614，差 10%）。
+    """
+    usable = [row for row in rows if env_of(row) == env]
+    abs_thr = min(cap, float(abs_by_env.get(env, cap)))
+    if not usable:
+        print(f"GATE BACKTEST MODES | env {env} | 无可用样本")
+        return 0
+    judge_counts = Counter(
+        (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
+        for row in usable
+    )
+    recorded = []
+    for row in usable:
+        judge = (row[16] or "").strip().lower() if len(row) > 16 else ""
+        try:
+            thr = float(row[8])
+        except (ValueError, IndexError):
+            continue
+        if judge in ("ratio", "relative") and thr > 0:
+            recorded.append((row[0], row[12], row[10].strip(), float(row[4]), thr))
+    abs_rows = [(row[0], row[12], row[10].strip(), float(row[4]), abs_thr) for row in usable]
+    print(
+        f"GATE BACKTEST MODES | env {env} | usable {len(usable)} "
+        f"| judge ratio {judge_counts['ratio']} relative {judge_counts['relative']} "
+        f"abs {judge_counts['abs']} unknown {judge_counts['unknown']} "
+        f"| abs {abs_thr:.3f} | cap {cap:.3f} | factor {factor:.2f} "
+        f"| host-min {host_min} | group-min {group_min}"
+    )
+
+    def worst(items, with_thr=True):
+        if not items:
+            return "worst -"
+        hit = max(items, key=lambda item: item[3] / item[4])
+        return (f"worst {hit[3]:.3f} @ {hit[2][:22]} thr {hit[4]:.3f} "
+                f"({hit[3] / hit[4]:.3f}x)")
+
+    r_fail = [item for item in recorded if item[3] > item[4] + 1e-9]
+    print(f"MODE recorded | rows {len(recorded)} | fail {len(r_fail)} "
+          f"| thr 来自落盘 thr_ms | {worst(recorded)}")
+    a_fail = [item for item in abs_rows if item[3] > item[4] + 1e-9]
+    print(f"MODE    abs    | rows {len(abs_rows)} | fail {len(a_fail)} | {worst(abs_rows)}")
+    cf = replay_env(usable, env, "ratio", gt, factor, cap, host_min, group_min, abs_by_env)
+    cf_scored = [item for item in cf]
+    cf_fail = [item for item in cf_scored if item[6]]
+    cf_hit = max(cf_fail, key=lambda item: item[3] / item[4]) if cf_fail else None
+    cf_detail = (f"worst {cf_hit[3]:.3f} thr {cf_hit[4]:.3f} "
+                 f"({cf_hit[3] / cf_hit[4]:.3f}x)") if cf_hit else "worst -"
+    cf_levels = Counter(item[5] for item in cf_scored)
+    print(f"MODE counterf | rows {len(cf_scored)} | fail {len(cf_fail)} | {cf_detail} "
+          f"| level host {cf_levels['host']} group {cf_levels['group']} "
+          f"abs {cf_levels['abs']} | 复算基线，非当时真相")
+    # 差值只在「真按 ratio 判过」的行上算：abs/unknown 行当年就是 abs 4.0 判的，
+    # 把它们算成「ratio 误杀」是假账。
+    rec_ts = {item[0]: item[3] > item[4] + 1e-9 for item in recorded}
+    abs_by_ts = {item[0]: item[3] > item[4] + 1e-9 for item in abs_rows}
+    saved = [ts for ts, bad in rec_ts.items() if bad and not abs_by_ts.get(ts, False)]
+    added = [ts for ts, bad in abs_by_ts.items() if bad and ts in rec_ts and not rec_ts[ts]]
+    print(f"DIFF           | 同 {len(rec_ts)} 条（recorded）| ratio-fail "
+          f"{sum(1 for bad in rec_ts.values() if bad)} / abs-fail "
+          f"{sum(1 for ts in rec_ts if abs_by_ts.get(ts))} | saved-by-abs {len(saved)} "
+          f"| added-by-abs {len(added)}")
+    if r_fail:
+        print("FAILS recorded")
+        for ts, host, cpu, p95, thr in r_fail[:fail_limit]:
+            short = host.split("-")[1] if host.startswith("vefaas-") else host
+            print(f"  {short:<16}{cpu[:22]:<24}p95 {p95:.3f}  thr {thr:.3f}  "
+                  f"{p95 / thr:.3f}x")
+    if a_fail:
+        print("FAILS abs")
+        for ts, host, cpu, p95, thr in a_fail[:fail_limit]:
+            short = host.split("-")[1] if host.startswith("vefaas-") else host
+            print(f"  {short:<16}{cpu[:22]:<24}p95 {p95:.3f}  abs {thr:.3f}  "
+                  f"{p95 / thr:.3f}x")
+    return 0
+
+
 def group_buckets(rows, gt):
     """按 CPU|核数 聚簇，返回 {(normalized_cpu, cores): [row, ...]}。
 
@@ -346,9 +500,21 @@ def main(argv=None):
         "--first-run", action="store_true",
         help="只看新实例首跑：med / p75 口径各会误判几条（只读，可与 --all-groups 组合）",
     )
+    parser.add_argument(
+        "--env", choices=("local", "ci", "all"), default="all",
+        help="--modes 对比哪些执行环境（默认 all：local 与 ci 各一张表）",
+    )
+    parser.add_argument(
+        "--modes", action="store_true",
+        help="跨机型按生产口径重放整张 history，并排 ratio 与 env abs 两种判定（只读）",
+    )
     args = parser.parse_args(argv)
     if args.all_groups and (args.cpu or args.cores):
         parser.error("--all-groups 与 --cpu/--cores 不能同时使用")
+    if args.modes and (args.all_groups or args.first_run or args.cpu or args.cores):
+        # --modes 是「整张表按 env 重放」，跟单分组/首跑不是同一个坐标系，混用只会
+        # 得到一张自相矛盾的表；直接拒掉比默默取其一安全。
+        parser.error("--modes 不能与 --all-groups/--first-run/--cpu/--cores 同时使用")
 
     gt = load_gate_threshold()
     factor = args.factor if args.factor is not None else float(gt.DEFAULT_RATIO_FACTOR)
@@ -386,6 +552,15 @@ def main(argv=None):
         )
     if judge_counts["abs"]:
         print("NOTE         abs 行判定用 env abs（如 4.0ms），不参与 ratio 判定统计，只当基线样本")
+    if args.modes:
+        abs_by_env = {
+            "local": float(gt._CFG["local_abs_ms"]),
+            "ci": float(gt._CFG["ci_abs_ms"]),
+        }
+        envs = ("local", "ci") if args.env == "all" else (args.env,)
+        for env in envs:
+            report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env)
+        return 0
     if args.all_groups:
         if args.first_run:
             return summarize_first_runs(

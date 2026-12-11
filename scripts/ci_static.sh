@@ -260,6 +260,16 @@ check "快照传递 group-min-samples" grep -q -- '--group-min-samples "$GROUP_M
 check "快照打印 group-min-samples" grep -q 'group-min-samples \$GROUP_MIN_SAMPLES' scripts/gate-status.sh
 check "回放支持 group-min" grep -q -- '--group-min' scripts/gate-backtest.py
 check "回放自测覆盖 group-min" grep -q 'group-min 3：先验不足按 abs 判' scripts/test_gate_backtest.py
+# v0.9.382：ci 口径两选（B=abs / C=删行）一直靠推演。--modes 必须在同一份数据上
+# 同时算「换 abs 救回几条」和「换 abs 又新杀几条」，少任何一半都只是劝人放宽。
+check "回放支持 env 口径对比" grep -q -- '--modes' scripts/gate-backtest.py
+check "回放复刻三层基线解析" grep -q 'def resolve_prior_base' scripts/gate-backtest.py
+check "回放基线不跨 env" grep -q 'item for item in prior if env_of(item) == env' scripts/gate-backtest.py
+check "回放口径对比给救回/新杀两数" grep -q 'saved-by-abs' scripts/gate-backtest.py
+check "回放口径对比以落盘 thr 为准" grep -q 'thr 来自落盘 thr_ms' scripts/gate-backtest.py
+check "回放复算基线须标明非真相" grep -q '复算基线，非当时真相' scripts/gate-backtest.py
+check "回放自测覆盖 recorded/abs/counterf" grep -q 'MODE counterf | rows 2 | fail 1' scripts/test_gate_backtest.py
+check "回放自测覆盖 ci recorded 用落盘 thr" grep -q 'MODE recorded | rows 2 | fail 0' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

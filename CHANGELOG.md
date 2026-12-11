@@ -1,5 +1,13 @@
 # pinyin-ime 发布说明
 
+## v0.9.382（2026-12-11）
+
+- `gate-backtest.py` 新增 `--modes`（配 `--env local|ci|all`）：跨机型按 env 重放整张 history，并排三种读法——`recorded`（直接用落盘第 9 列 `thr_ms`，当次真实阈值）、`abs`（该 env 的 abs 阈值全量判，即 B 方案反事实）、`counterf`（复算 host→group→abs 基线，只做口径对照，明确标注「非当时真相」）。
+- 基线解析复刻生产口径，且修掉一个会造假的细节：**宿主键是 `CPU|核数|host_name`**，不是 `host_name`。`runnervmdxvd2` 一个 hostname 见过 4 种 CPU，只按名字聚簇会把 9V45 的快样本算进 7763 的基线（首版因此把 3 条记录算红：复算 `thr 3.619` vs 落盘 `3.977`）。基线也只取**同 env** 样本，local 的 3.3ms 机器没资格给 ci 定基线。
+- 实测：ci 按 abs 4.0 判 `0/89` 误杀，最紧一条 `3.879`（余量 3.0%）；local 按 abs 3.3 判 `19/96` 红（`EPYC 9Y24` / `6975P-C` / `6986P` 全线误杀），说明 B 只能用于 ci。`recorded` 最紧一条是 9V45 的 `2.233 / 2.267`（仅过 1.5%），暴露「基线被快实例钉死」才是 ci 的病根，不是 ratio 太严。
+- 同一批 9V74 行落盘 `thr 3.977/4.000/4.000`、复算 `3.614/3.619/3.624`，差约 10%——CI 用当次 checkout 的 history，事后复算不可信，所以 `counterf` 只做对照、拍板看 `recorded` 与 `abs`。
+- `--modes` 与 `--all-groups/--first-run/--cpu` 互斥（`parser.error`）。自测 `GATE_BACKTEST_TEST 48/48`（+12 断言）、`ci_static` +5 断言（含「复算基线须标明非真相」）。
+
 ## v0.9.381（2026-12-11）
 
 - 新增 `perf_trend.py --status`：只读打印趋势表新鲜度 `TREND STATUS | file … | rows 8 | last <ts> | version … | judge … | source … | age_h 73.6`。年龄按时间戳自带时区算（本机表 `+08:00`、CI 表 `+00:00`，字符串比较会算错）；无时区时间戳直接报错；空表/缺文件返回 0 且六字段给 `-`，不阻塞开工。

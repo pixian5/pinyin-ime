@@ -17,11 +17,14 @@ CPU = "Test CPU"
 
 def history_row(ts: str, p95: float, host: str, *, mode: str = "decode-gate",
                 margin: float | None = None, cpu: str = CPU,
-                judge: str | None = None) -> str:
-    real_margin = (4.0 - p95) / 4.0 * 100.0 if margin is None else margin
+                judge: str | None = None, env: str = "local",
+                thr: float = 4.0) -> str:
+    # thr 是落盘的第 9 列（当次真实阈值）；--modes 的 recorded 行直接拿它判，
+    # 不用复算基线——这正是它比回放可信的原因。
+    real_margin = (thr - p95) / thr * 100.0 if margin is None else margin
     fields = [
-        ts, "0.9.999", mode, "2.500", f"{p95:.3f}", "0.000", "0.000", "local",
-        "4.000", f"{real_margin:.2f}", cpu, "2", host,
+        ts, "0.9.999", mode, "2.500", f"{p95:.3f}", "0.000", "0.000", env,
+        f"{thr:.3f}", f"{real_margin:.2f}", cpu, "2", host,
         f"{cpu}|2|4129432 kB", "0.47",
     ]
     # v0.9.374：judge 非空时写 17 列（gate=ok + 判定方式），用于验证 abs 行不被回放。
@@ -229,6 +232,48 @@ def main() -> int:
           counts.get("host-first", {}).get("fail") == 3, str(counts.get("host-first")))
     check("group-min 生效时打出 NOTE 提示",
           "模拟 A 方案" in text_new, text_new.strip()[:80])
+
+    # v0.9.382：--modes 三种读法并排。recorded 直接用落盘 thr_ms（当次真实阈值），
+    # abs 是「换 B 方案」的反事实，counterf 是复算基线的回放（只做对照，不当事实）。
+    ci_rows = [
+        history_row("2026-12-11T02:00:00+00:00", 2.233, "runnervmdxvd2",
+                    judge="ratio", env="ci", thr=2.267),
+        history_row("2026-12-11T02:01:00+00:00", 3.900, "runnervmdxvd2",
+                    judge="ratio", env="ci", thr=4.0),
+    ]
+    code_m, text_m = run_history(ci_rows, ["--modes", "--env", "ci"])
+    check("--modes 退出码 0", code_m == 0, text_m.strip()[:80])
+    check("--modes 打出三种读法",
+          "MODE recorded" in text_m and "MODE    abs" in text_m and "MODE counterf" in text_m,
+          text_m)
+    check("--modes recorded 用落盘 thr（2.233 < 2.267 通过）",
+          "MODE recorded | rows 2 | fail 0" in text_m, text_m)
+    check("--modes abs 全过（3.9 < 4.0）", "MODE    abs    | rows 2 | fail 0" in text_m, text_m)
+    check("--modes counterf 复算基线判红 1 条（2.6×1.15=2.99 < 3.9）",
+          "MODE counterf | rows 2 | fail 1" in text_m, text_m)
+    check("--modes 明示 counterf 非真相", "复算基线，非当时真相" in text_m, text_m)
+    # local 侧：本机 abs 3.3 会误杀 ratio 放行的行 —— 这是「B 只能用于 ci」的证据。
+    local_rows = [
+        history_row("2026-12-11T03:00:00+08:00", 3.200, "host-a", judge="ratio"),
+        history_row("2026-12-11T03:01:00+08:00", 3.500, "host-a", judge="ratio"),
+        history_row("2026-12-11T03:02:00+08:00", 3.500, "host-a", judge="ratio"),
+        history_row("2026-12-11T03:03:00+08:00", 3.900, "host-a", judge="ratio"),
+    ]
+    _, text_lm = run_history(local_rows, ["--modes", "--env", "local"])
+    check("--modes local 上 abs 3.3 误杀 3 条",
+          "MODE    abs    | rows 4 | fail 3" in text_lm, text_lm)
+    check("--modes local 的 recorded 全过（落盘 thr 4.0）",
+          "MODE recorded | rows 4 | fail 0" in text_lm, text_lm)
+    # 基线不跨 env 借样本：只放一条 ci，不允许拿前面三条 local 3.5 当宿主基线。
+    cross_rows = local_rows + [
+        history_row("2026-12-11T02:02:00+00:00", 3.900, "host-a", judge="ratio", env="ci"),
+    ]
+    _, text_cs = run_history(cross_rows, ["--modes", "--env", "ci"])
+    check("--modes 基线不跨 env 借样本",
+          "level host 0 group 0 abs 1" in text_cs, text_cs)
+    code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
+    check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
+          f"exit {code_mx}")
 
     passed = sum(1 for _, ok, _ in checks if ok)
     for name, ok, detail in checks:

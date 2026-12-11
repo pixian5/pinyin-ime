@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.381`（2026-12-11）
+当前源码版本：`0.9.382`（2026-12-11）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CI 口径实测对比（0.9.382）**：`ci_mode: abs`（B）与「删异常快行」（C）吵了四轮，论据一直是「单分组回放 + 手抄 job 日志」。`gate-backtest.py --modes`（配 `--env`）改为在整张 history 上并排三读法：`recorded` 直接用落盘第 9 列 `thr_ms`（当次真值）、`abs` 用该 env abs 全量判（B 的反事实）、`counterf` 复算基线只做对照并标明「非当时真相」。实测 ci：abs `0/89` 误杀、最紧 `3.879`（余量 3.0%）；local：abs 3.3 误杀 `19/96`，所以 B 只能用于 ci。`recorded` 最紧一条 9V45 `2.233/2.267` 只过 1.5%——ci 的病根是「基线被快实例钉死」，不是 ratio 太严。同批 9V74 行落盘 `thr 3.977`、复算 `3.614`，差 10%，证明事后复算不可信。`GATE_BACKTEST_TEST 48/48`、`ci_static` +5。详见 **[CI 口径实测对比](docs/20261211-1240-CI口径实测对比-豆包.md)**。
 - **趋势表新鲜度（0.9.381）**：0.9.380 修的是结果不是原因——趋势表停写 20 多个 run、CI 却全绿，而旧快照 `GATE STATUS TREND | local 8 | ci 7` 只报行数，看不出「表不动了」。现在 `perf_trend.py --status` 打印末行版本/judge/来源/`age_h`（按时间戳自带时区算，别拿字符串比），`gate-status.sh` 的 TREND 行给 `state ok|stale:*`（阈值 `PINYIN_IME_TREND_STALE_H`，默认 72h），`READY` 行末尾带 stale 提示但不翻转判定。本轮实测：本机表 73.6h 未增长（末行 0.9.347）→ `stale:local`，CI 表 1.7h → `ok`。`PERF_TREND_TEST 16/16`、`GATE_STATUS_TEST 35/35`、`ci_static` +4。详见 **[趋势表新鲜度](docs/20261211-1029-趋势表新鲜度-豆包.md)**。
 - **CI 历史追赶（0.9.379）**：`history-sync.sh` 一次只同步最近一次 run，没人逐个补，`env=ci` 长期 17 行，`--budget-sweep --env ci` 等于空转。新增 `scripts/pull-ci-history.sh`（`--limit N` / `--runs` / `--dry-run`），只挑 run id 并循环调 `history-sync.sh`，不复制合并逻辑；同时修 `merge-history.sh`「先校验后去重」的坑——cancelled run 的 artifact 带整份 history（128 行），老行 `env=-` 被当成非法新行，整次合并 rc=2。追平 20 次 run：history 128 → 193 行，`ci` 17 → 81 行；ci 最坏 `batch p50 2.849`，对 `3.0` 只剩 **+5.3%**，`3.3` 则 +15.8%。`PULL_CI_HISTORY_TEST 8/8`、`MERGE_HISTORY_TEST 5/5`、`ci_static` +6。详见 **[CI 历史追赶](docs/20261211-0634-CI历史追赶-豆包.md)**。
 - **BATCH 候选预算扫描（0.9.378）**：0.9.377 只能说「本机余量多少」，说不出「换一档会怎样」，于是 `batch_p50_ms` 这道配置题只能凭感觉拍。现在 `gate-threshold.py --budget-sweep`（候选 `--budget-candidates`，默认 `3.0,3.2,3.3,3.5,thr*0.85`）把候选灌回 history，逐档打印红线条数、最坏 p50 与其宿主：`GATE BUDGET SWEEP | 3.2 | over 0/104 (0.0%) | worst 3.156 @ … (+1.4%) | hosts -`。`thr*系数` 按每行自己的 `thr_ms` 联动且以现值为地板，等价于 `max(batch_p50_ms, thr*0.85)` 方案。口径含 `gate=fail` 行（只数 usable 会漏掉已经红过的那条）。`GATE_STATUS_SWEEP=1 bash scripts/gate-status.sh` 可直接看到。`GATE_THRESHOLD_TEST 39/39`、`ci_static` +5 断言。详见 **[batch 预算候选扫描](docs/20261211-0430-batch预算候选扫描-豆包.md)**。
