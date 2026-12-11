@@ -41,6 +41,9 @@ done
 case "$ENV_LABEL" in local|ci) ;; *) echo "GATE STATUS FAIL: --env 只能是 local 或 ci" >&2; exit 2 ;; esac
 
 HISTORY="${HISTORY:-$ROOT/bench/perf-history.tsv}"
+# v0.9.385：两张趋势表的路径做成可覆盖，自测才能造一张「明确在变慢」的表来验 DRIFT 行。
+TREND_LOCAL_PATH="${PINYIN_IME_TREND_LOCAL:-$ROOT/bench/perf-trend.tsv}"
+TREND_CI_PATH="${PINYIN_IME_TREND_CI:-$ROOT/bench/perf-trend-ci.tsv}"
 CLI_PATH="${PINYIN_IME_CLI:-/tmp/pinyin_ime_cli.sh}"
 CFG="${PINYIN_IME_THRESHOLD_CONFIG:-$ROOT/bench/perf/thresholds.json}"
 
@@ -113,8 +116,8 @@ trend_field() { # $1=status 行 $2=键
 trend_stale() { # $1=age_h
     awk -v a="$1" -v lim="$TREND_STALE_H" 'BEGIN{ if(a==""||a=="-"){print "-"; exit} print (a+0>lim)?"yes":"no" }'
 }
-TREND_LOCAL_STATUS="$(python3 scripts/perf_trend.py --status --trend bench/perf-trend.tsv 2>/dev/null)"
-TREND_CI_STATUS="$(python3 scripts/perf_trend.py --status --trend bench/perf-trend-ci.tsv 2>/dev/null)"
+TREND_LOCAL_STATUS="$(python3 scripts/perf_trend.py --status --trend "$TREND_LOCAL_PATH" 2>/dev/null)"
+TREND_CI_STATUS="$(python3 scripts/perf_trend.py --status --trend "$TREND_CI_PATH" 2>/dev/null)"
 T_LOCAL="$(trend_field "$TREND_LOCAL_STATUS" rows)"; T_LOCAL="${T_LOCAL:--}"
 T_CI="$(trend_field "$TREND_CI_STATUS" rows)"; T_CI="${T_CI:--}"
 TL_VER="$(trend_field "$TREND_LOCAL_STATUS" version)"; TL_VER="${TL_VER:--}"
@@ -149,6 +152,36 @@ RATIO_JUDGED="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="ratio"){print $
 RATIO_JUDGED="${RATIO_JUDGED:--}"
 echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED"
 echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | age ${TL_AGE}h | ci rows $T_CI | ver $TC_VER | judge $TC_JUDGE | age ${TC_AGE}h | warn-after ${TREND_STALE_H}h | state $TREND_STATE"
+
+# v0.9.385：漂移视图接进开工快照。0.9.384 的 `--drift` 和第 0.9.380 轮之前的
+# `--status` 是同一个病：命令写好了、README 也写了，但没人会在开工时记得手动敲。
+# 快照里没有这一行，「最近的样本是不是比之前慢」就仍然要翻文档才知道。
+# 只报 local/ci 两侧的 state（flat/up/down/unknown）与末行利用率，不做判定、不拦开工：
+# 漂移是遥测，READY 只在 local 变慢时加一句提示，避免把实例漂移当回归。
+DRIFT_WINDOW="${PINYIN_IME_DRIFT_WINDOW:-5}"
+DRIFT_TOL="${PINYIN_IME_DRIFT_TOL:-3.0}"
+DRIFT_LOCAL_OUT="$(python3 scripts/perf_trend.py --drift --trend "$TREND_LOCAL_PATH" \
+    --window "$DRIFT_WINDOW" --drift-tol "$DRIFT_TOL" 2>/dev/null || true)"
+DRIFT_CI_OUT="$(python3 scripts/perf_trend.py --drift --trend "$TREND_CI_PATH" \
+    --window "$DRIFT_WINDOW" --drift-tol "$DRIFT_TOL" 2>/dev/null || true)"
+drift_field() { # $1=drift 行 $2=键；与 trend_field 同构，取不到给 -
+    awk -F'|' -v k="$2" '{for(i=2;i<=NF;i++){split($i,p," "); if(p[1]==k){print p[2]; exit}}}' <<< "$1"
+}
+drift_seg() { # $1=标签 $2=drift 输出 → 一段紧凑描述
+    local st rs nn dl ls
+    st="$(drift_field "$2" state)"; st="${st:--}"
+    rs="$(drift_field "$2" reason)"; rs="${rs:--}"
+    nn="$(drift_field "$2" n)"; nn="${nn:--}"
+    if [ "$st" = "flat" ] || [ "$st" = "up" ] || [ "$st" = "down" ]; then
+        dl="$(drift_field "$2" delta)"; ls="$(drift_field "$2" last)"
+        printf '%s n %s state %s delta %s last %s' "$1" "$nn" "$st" "${dl:--}" "${ls:--}"
+    else
+        printf '%s n %s state %s reason %s' "$1" "$nn" "$st" "$rs"
+    fi
+}
+DRIFT_SEG_LOCAL="$(drift_seg local "$DRIFT_LOCAL_OUT")"
+DRIFT_SEG_CI="$(drift_seg ci "$DRIFT_CI_OUT")"
+echo "GATE STATUS DRIFT | $DRIFT_SEG_LOCAL | $DRIFT_SEG_CI | tol ${DRIFT_TOL}% | window $DRIFT_WINDOW"
 
 # 阈值：统一从 perf_thresholds.py 导出，禁止在脚本里再写一份默认值。
 if ! THRESHOLD_SHELL="$(python3 scripts/perf_thresholds.py --config "$CFG" --shell 2>&1)"; then
@@ -224,7 +257,13 @@ elif [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
     # 否则「READY 可直接采样」会把「趋势已经几天没长」盖掉——0.9.380 就是这么漏的。
     TREND_HINT=""
     [ "$TREND_STATE" != "ok" ] && TREND_HINT=" | trend $TREND_STATE（趋势表 stale，先查 run 是否没写盘）"
-    echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样$TREND_HINT"
+    # v0.9.385：本机漂移 up 只加提示，不翻 READY——变慢可能是实例漂移，不是回归，
+    # 该由人决定要不要重跑，而不是让一句遥测把门禁关掉。
+    case "$DRIFT_SEG_LOCAL" in
+        *" state up "*) DRIFT_HINT=" | drift local up（同口径末行变慢，先看是不是换了实例）" ;;
+        *) DRIFT_HINT="" ;;
+    esac
+    echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样$TREND_HINT$DRIFT_HINT"
 else
     echo "GATE STATUS NOT-READY | cli $CLI_STATE | model $MODEL_STATE | 先跑 bash scripts/rebuild_gate_cli.sh"
 fi

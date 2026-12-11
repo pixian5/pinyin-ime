@@ -100,6 +100,22 @@ else
     bad "TREND state 与行数自洽" "state=$TR_STATE local=$TR_LOCAL_ROWS"
 fi
 
+# 漂移行（v0.9.385）：`--drift` 有了，但没人会在开工时手动敲——快照必须自己打印。
+# 只锁格式与 state↔证据的自洽：up 必须带 delta/last，unknown 必须带 reason，
+# 否则「不知道」和「没变慢」又会被同一行糊过去。
+if grep -qE "^GATE STATUS DRIFT \| local n ([0-9]+|-) state (flat|up|down|unknown)( delta [-+][0-9.]+% last [0-9.]+| reason (empty|no-rows|no-judge|few|-)) \| ci n ([0-9]+|-) state (flat|up|down|unknown)( delta [-+][0-9.]+% last [0-9.]+| reason (empty|no-rows|no-judge|few|-)) \| tol [0-9.]+% \| window [0-9]+$" <<< "$OUT"; then
+    ok "DRIFT 行格式"
+else
+    bad "DRIFT 行格式" "$(grep '^GATE STATUS DRIFT' <<< "$OUT")"
+fi
+DR_LOCAL_SEG="$(awk -F'|' '/^GATE STATUS DRIFT \|/{gsub(/^ +| +$/, "", $2); print $2}' <<< "$OUT")"
+if [ -n "$DR_LOCAL_SEG" ] && { { grep -qE " state (flat|up|down) " <<< " $DR_LOCAL_SEG " && grep -q " delta " <<< " $DR_LOCAL_SEG "; } \
+     || { grep -q " state unknown " <<< " $DR_LOCAL_SEG " && grep -q " reason " <<< " $DR_LOCAL_SEG "; }; }; then
+    ok "DRIFT state 与证据自洽 ($DR_LOCAL_SEG)"
+else
+    bad "DRIFT state 与证据自洽" "$DR_LOCAL_SEG"
+fi
+
 # 自伤行：over 必落在 [0, n] 内，worst-margin 带正负号，state 只允许四值。
 # 不锁具体数字：history 每轮都在长，锁数字等于造第二个易碎门禁。
 if grep -qE "^GATE STATUS RISK \| level (host|cpu-group|global-skip|none) \| n [0-9]+ \| thr [0-9.]+ \| over-thr [0-9]+/[0-9]+ [0-9.]+% \| max [0-9.]+ \| worst-margin [-+][0-9.]+% \| state (ok|warn|high|none)$" <<< "$OUT"; then
@@ -156,6 +172,43 @@ if [ "$BUDGET_P50" = "3.000" ]; then
 else
     bad "BUDGET p50 预算与配置不一致" "got=$BUDGET_P50"
 fi
+
+# v0.9.385：造一张「明确在变慢」的本机趋势表，DRIFT 行必须报 up 且给出 delta；
+# 同时验证 PINYIN_IME_TREND_LOCAL 覆盖生效（否则自测只能读真表，没法造可控输入）。
+TMPT="$(mktemp -d)"
+python3 - "$TMPT/local.tsv" <<'PYTSV'
+import sys
+from pathlib import Path
+
+cols = ["version", "timestamp", "env", "host_cpu", "cores", "host_name", "load1",
+        "thr_ms", "p50_ms", "p95_min_ms", "p95_median_ms", "p95_max_ms", "cv_pct",
+        "margin_pct", "runs", "source", "over_thr", "judge"]
+rows = [("2026-12-11T10:00:00+08:00", 3.150, "10.0"),
+        ("2026-12-11T11:00:00+08:00", 3.185, "9.0"),
+        ("2026-12-11T12:00:00+08:00", 3.700, "-5.7")]
+lines = ["\t".join(cols)]
+for ts, p95, margin in rows:
+    lines.append("\t".join(["0.9.999", ts, "local", "Test CPU", "2", "test-host", "0.10",
+                            "3.500", "2.500", f"{p95 - 0.1:.3f}", f"{p95:.3f}",
+                            f"{p95 + 0.1:.3f}", "2.0", margin, "10", "run drift-up",
+                            "0", "ratio"]))
+Path(sys.argv[1]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+PYTSV
+D_OUT="$(PINYIN_IME_TREND_LOCAL="$TMPT/local.tsv" bash scripts/gate-status.sh 2>&1)"
+if grep -qE "^GATE STATUS DRIFT \| local n 3 state up delta \+[0-9.]+% last [0-9.]+ \|" <<< "$D_OUT"; then
+    ok "合成趋势表 → local state up"
+else
+    bad "合成趋势表应报 up" "$(grep '^GATE STATUS DRIFT' <<< "$D_OUT")"
+fi
+# 只有本机真能 READY 时才查提示（CI 里没有 CLI 包装，本来就不该 READY）。
+if grep -qE "^GATE STATUS READY \|" <<< "$D_OUT"; then
+    if grep -q "drift local up" <<< "$D_OUT"; then
+        ok "READY 行带 drift local up 提示"
+    else
+        bad "READY 应提示 drift local up" "$(grep '^GATE STATUS READY' <<< "$D_OUT")"
+    fi
+fi
+rm -rf "$TMPT"
 
 echo "=== 4. 缺 history 必须 exit 2 ==="
 OUT="$(HISTORY=/tmp/definitely-missing-history.tsv bash scripts/gate-status.sh 2>&1)"

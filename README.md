@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.384`（2026-12-11）
+当前源码版本：`0.9.385`（2026-12-11）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **漂移接进开工快照（0.9.385）**：0.9.384 的 `perf_trend.py --drift` 和 0.9.381 之前的 `--status` 是同一个病——命令写好了、README 也写了，开工时没人会记得手动敲。现在 `gate-status.sh` 新增 `GATE STATUS DRIFT | local … | ci … | tol 3.0% | window 5` 行，两侧各报 `n/state`，已知口径带 `delta/last`、未知口径带 ascii 的 `reason empty|no-rows|no-judge|few`（原来原因塞在中文括号里，`awk` 一切就没法判定）；两张表路径可覆盖（`PINYIN_IME_TREND_LOCAL`/`PINYIN_IME_TREND_CI`），自测才能造「明确变慢」的输入。READY 只在本机 `state up` 时加 `drift local up` 提示，不翻判定。实测本机 `local n 1 state unknown reason few`（同口径只 1 行）、CI `n 6 state flat delta +0.0% last 0.868`；顺带回捡两个 run，CI 趋势 12→14 行、history 219→227 行。`PERF_TREND_TEST 21→22/22`、`GATE_STATUS_TEST 35→39/39`、`ci_static` +5。详见 **[漂移接进开工快照](docs/20261211-1733-漂移接进开工快照-豆包.md)**。
 - **趋势漂移视图（0.9.384）**：0.9.381 的 `--status` 只回答「表还活着吗」，趋势表仍然没有分析型消费方——一张专门用来抓「慢慢变慢」的表，没有代码去看「最近的样本比之前慢了没有」。新 `perf_trend.py --drift`（`--window` 默认 5、`--drift-tol` 3.0、`--cpu/--cores`）按 `env+host_cpu+cores+judge` 分组，只比**利用率** `p95_median/thr`（分母已含该宿主该口径的基线，跨宿主跨版本可比）；直接比 `p95_ms` 会把「口径换了」读成「性能变了」（本机 `0.9.347 abs 3.019 → 0.9.383 ratio 3.439` 是 +13.9% 的假回归，CI 把 5 条 unknown 旧行混进来会读出 +9.0% 的假 up）。`judge=unknown` 旧行一律不参与，只描述不判定（不足 2 行给 `unknown`，退出码仍 0）。实测 CI 6975P-C 四次 ratio 行利用率 `0.864/0.875/0.868/0.888` → `+2.3% / flat`。`PERF_TREND_TEST 16→21/21`、`ci_static` +5（含「`--drift` 跑完趋势表字节不变」）。详见 **[趋势漂移视图](docs/20261211-1635-趋势漂移视图-豆包.md)**。
 - **本机趋势表接 ratio 口径（0.9.383）**：0.9.381 刚上的 stale 检测第一轮就报 `trend stale:local`，查下去不是「没人跑门禁」——本机趋势资格写死 `gate_mode=relative` 且 `thr == 4.0`，而 0.9.361 起本机也默认 ratio（`thr = baseline×1.15`，当次 3.574），两条同时不成立，`bench/perf-trend.tsv` 自 0.9.347 起 77h 没长行且**永远不会自愈**。本机资格收敛到 `trend_policy.local_trend_eligible()`，放行 `abs/relative/ratio`，保留 `runs>=10`、`path=full`、`thr<=trend_thr_ms`，跳过时打印 `GATE TREND | skipped | local: <原因>`；记录内容不变（`thr_ms` 记当次真值、`judge` 记判定方式），代价是本机表从此并存多个 `thr_ms`，跨行汇总必须先按 `thr_ms` 分组。实测本机 10 次 `p95 3.439ms`（3.339–3.598、CV 2.82）、`thr 3.574`、`ratio 1.107`、余量 3.76%、`gate ok`，本机表 8→9 行、`state ok`。`TREND_POLICY_TEST 21/21`（+11）、`ci_static` +5。详见 **[本机趋势表接 ratio 口径](docs/20261211-1430-本机趋势表接ratio口径-豆包.md)**。
 - **CI 口径实测对比（0.9.382）**：`ci_mode: abs`（B）与「删异常快行」（C）吵了四轮，论据一直是「单分组回放 + 手抄 job 日志」。`gate-backtest.py --modes`（配 `--env`）改为在整张 history 上并排三读法：`recorded` 直接用落盘第 9 列 `thr_ms`（当次真值）、`abs` 用该 env abs 全量判（B 的反事实）、`counterf` 复算基线只做对照并标明「非当时真相」。实测 ci：abs `0/89` 误杀、最紧 `3.879`（余量 3.0%）；local：abs 3.3 误杀 `19/96`，所以 B 只能用于 ci。`recorded` 最紧一条 9V45 `2.233/2.267` 只过 1.5%——ci 的病根是「基线被快实例钉死」，不是 ratio 太严。同批 9V74 行落盘 `thr 3.977`、复算 `3.614`，差 10%，证明事后复算不可信。`GATE_BACKTEST_TEST 48/48`、`ci_static` +5。详见 **[CI 口径实测对比](docs/20261211-1240-CI口径实测对比-豆包.md)**。

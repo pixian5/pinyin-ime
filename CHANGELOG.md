@@ -1,3 +1,13 @@
+## v0.9.385（2026-12-11）
+
+- 漂移视图接进开工快照：`gate-status.sh` 新增 `GATE STATUS DRIFT` 行（local/ci 两侧），不再需要记得手动敲 `perf_trend.py --drift`。0.9.384 加了命令但快照里没有消费方，等于仍是「写好了没人读」。
+- `--drift` 的 unknown 原因从中文括号拆成 ascii 字段：`reason empty|no-rows|no-judge|few|-`，中文解释挪到行尾 `note`；`n` 统一成参与比较的行数（未知分支也打印 0）。
+- 输出形状：`GATE STATUS DRIFT | local n 1 state unknown reason few | ci n 6 state flat delta +0.0% last 0.868 | tol 3.0% | window 5`；已知口径只打 `delta/last`，未知只打 `reason`，两者不许同时出现。
+- 两张趋势表路径可覆盖（`PINYIN_IME_TREND_LOCAL` / `PINYIN_IME_TREND_CI`），`PINYIN_IME_DRIFT_WINDOW`（默认 5）/ `PINYIN_IME_DRIFT_TOL`（默认 3.0）随行；自测因此能造「明确变慢」的输入。
+- READY 行只在本机 `state up` 时追加 `drift local up` 提示，不翻判定——实例漂移不是回归，该由人决定重跑。
+- 回捡两个 CI run（`48731790800` / `48746534127`）：CI 趋势表 12→14 行、history 219→227 行；新增两行利用率 0.832 与 0.868，同口径 6 行仍 `flat`。
+- `PERF_TREND_TEST 21→22/22`、`GATE_STATUS_TEST 35→39/39`、`ci_static` +5 断言。
+
 ## v0.9.384（2026-12-11）
 
 - 趋势表终于有分析型消费方：`perf_trend.py --drift`（`--window` 默认 5、`--drift-tol` 默认 3.0、`--cpu/--cores` 可指定机型）。0.9.381 只让 `--status` 回答「表还活着吗」，没有任何东西回答「最近的样本是不是比之前慢了」。

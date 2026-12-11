@@ -9,6 +9,8 @@ gate-stable.sh 在对应分支自动调用。也可以用 --json 从 stdin 读�
 v0.9.380 起表为 18 列，末列 judge 记录该行是被 ratio/relative/abs 哪条规则判的
 （ratio 成为默认后，thr_ms 相同已不足以区分判定语义）；16/17 列旧行读入补 unknown。
 v0.9.384 起 --drift 提供该表第一个分析型消费方：按 env+机型+核数+judge 分组，比「利用率」p95_median/thr（thr 已含该宿主基线），末行 vs 前 window 行中位。
+v0.9.385 起 --drift 每行都带 ascii 的 `reason <token>`（empty/no-rows/no-judge/few/-）与行尾 `note <中文>`，
+供 gate-status.sh 直接按字段消费；unknown 不再只能从中文括号里猜。
 """
 from __future__ import annotations
 
@@ -281,15 +283,25 @@ def drift(
     if path.exists():
         lines = existing_lines(path)
         rows = [dict(zip(COLUMNS, line.split("\t"))) for line in lines[1:] if line]
+    # v0.9.385：unknown 的原因从中文括号里拆成独立的 `reason <token>` 字段。
+    # 原因：gate-status.sh 要按字段读这条输出组 DRIFT 行，中文括号里的半句话
+    # 一旦被 awk 按空格切开就只剩 `unknown（同口径不足`，谁也不知道该怎么比。
+    # token 只用 ascii（empty/no-rows/no-judge/few/-），中文解释挪到行尾 note。
     if not rows:
-        print(f"TREND DRIFT | file {path} | rows 0 | state unknown（空表）")
+        print(
+            f"TREND DRIFT | file {path} | env - | host - | judge - | n 0 | "
+            "reason empty | state unknown | note 空表"
+        )
         return 0
     if cpu:
         rows = [r for r in rows if r["host_cpu"] == cpu]
         if cores:
             rows = [r for r in rows if r["cores"] == cores]
         if not rows:
-            print(f"TREND DRIFT | file {path} | host {cpu} | state unknown（该机型没有行）")
+            print(
+                f"TREND DRIFT | file {path} | host {cpu} | n 0 | "
+                "reason no-rows | state unknown | note 该机型没有行"
+            )
             return 0
     last = rows[-1]
     label = f"{last['host_cpu']}|{last['cores']}"
@@ -306,8 +318,9 @@ def drift(
     counts.pop("unknown", None)
     if not counts:
         print(
-            f"TREND DRIFT | file {path} | env {last['env']} | host {label} | "
-            f"rows {len(same_fleet)} | state unknown（只有 judge unknown 的旧行，口径未记录）"
+            f"TREND DRIFT | file {path} | env {last['env']} | host {label} | n 0 | "
+            f"rows {len(same_fleet)} | reason no-judge | state unknown | "
+            "note 只有 judge unknown 的旧行，口径未记录"
         )
         return 0
     top = max(counts.values())
@@ -326,8 +339,8 @@ def drift(
     )
     if len(series) < 2:
         print(
-            f"{head} | skip-judge {skip_judge} | state unknown"
-            "（同口径不足 2 行，攒够再看）"
+            f"{head} | skip-judge {skip_judge} | reason few | state unknown | "
+            "note 同口径不足 2 行，攒够再看"
         )
         return 0
     prev = series[-(window + 1) : -1] or series[:-1]
@@ -343,7 +356,7 @@ def drift(
     print(
         f"{head} | skip-judge {skip_judge} | window {window} | prev-n {len(prev)} | "
         f"last {series[-1]:.3f} | prev-med {prev_med:.3f} | delta {delta:+.1f}% | "
-        f"tol {tol:.1f}% | state {state}"
+        f"tol {tol:.1f}% | reason - | state {state}"
     )
     return 0
 

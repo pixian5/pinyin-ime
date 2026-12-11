@@ -272,7 +272,7 @@ def main() -> int:
         out = run_drift(drift_tbl)
         assert out.returncode == 0, out.stderr
         assert "| judge ratio | n 3 | skip-judge 1 |" in out.stdout, out.stdout
-        assert "last 0.950 | prev-med 0.905 | delta +5.0% | tol 3.0% | state up" in out.stdout, out.stdout
+        assert "last 0.950 | prev-med 0.905 | delta +5.0% | tol 3.0% | reason - | state up" in out.stdout, out.stdout
         checks += 1
 
         # window 大于可用行数时退化成「前 n-1 行」，不能算进末行自己。
@@ -287,7 +287,7 @@ def main() -> int:
         assert result.returncode == 0, result.stderr
         out = run_drift(solo)
         assert out.returncode == 0, out.stderr
-        assert "| n 1 |" in out.stdout and "state unknown（同口径不足 2 行" in out.stdout, out.stdout
+        assert "| n 1 | skip-judge 0 | reason few | state unknown | note 同口径不足 2 行" in out.stdout, out.stdout
         checks += 1
 
         # 只有 judge unknown 的旧行时，宁可说「口径未记录」也不给数字。
@@ -296,7 +296,15 @@ def main() -> int:
         assert result.returncode == 0, result.stderr
         out = run_drift(legacy_only)
         assert out.returncode == 0, out.stderr
-        assert "state unknown（只有 judge unknown 的旧行，口径未记录）" in out.stdout, out.stdout
+        assert "| n 0 | rows 1 | reason no-judge | state unknown | note 只有 judge unknown 的旧行，口径未记录" in out.stdout, out.stdout
+        checks += 1
+
+        # v0.9.385：unknown 的原因必须是 ascii 字段（reason），gate-status.sh 才能整行消费；
+        # 空表和缺文件都按 unknown 处理、退出码 0，绝不阻塞开工。
+        missing = Path(tmp) / "no-such-trend.tsv"
+        out = run_drift(missing)
+        assert out.returncode == 0, out.stderr
+        assert "| n 0 | reason empty | state unknown | note 空表" in out.stdout, out.stdout
         checks += 1
 
         # 只读子命令不许和写盘模式混用。
@@ -326,7 +334,7 @@ def main() -> int:
         assert "缺少时区" in result.stderr, result.stderr
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/21)")
+    print(f"PERF_TREND_TEST OK ({checks}/22)")
     return 0
 
 

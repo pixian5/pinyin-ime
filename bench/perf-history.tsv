@@ -218,3 +218,12 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-11T06:41:55+00:00	0.9.383	decode-gate	2.026	2.789	0.000	0.000	ci	3.142	11.23	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-140-2	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.10	ok	ratio
 2026-12-11T16:34:42+08:00	0.9.384	decode-gate	3.198	4.101	0.000	0.000	local	4.000	-2.54	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-to2v1ufrks-dcdr7k85loq1048bvvq0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.75	fail	ratio
 2026-12-11T16:35:01.078+08:00	0.9.384	decode-gate	3.178	3.951	0.000	0.000	local	4.000	1.22	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-to2v1ufrks-dcdr7k85loq1048bvvq0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.86	fail	ratio
+2026-12-11T06:56:09+00:00	0.9.383	decode-gate	2.069	2.913	0.000	0.000	ci	3.177	8.29	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-134-235	Intel(R) Xeon(R) 6975P-C|4|16078388 kB	1.28	ok	ratio
+2026-12-11T06:56:55+00:00	0.9.383	decode-gate	2.042	2.869	0.000	0.000	ci	3.350	14.34	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-134-235	Intel(R) Xeon(R) 6975P-C|4|16078388 kB	1.13	ok	ratio
+2026-12-11T06:57:40+00:00	0.9.383	decode-gate	2.037	2.842	0.000	0.000	ci	3.325	14.53	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-134-235	Intel(R) Xeon(R) 6975P-C|4|16078388 kB	1.11	ok	ratio
+2026-12-11T06:58:25+00:00	0.9.383	decode-gate	2.005	2.744	0.000	0.000	ci	3.299	16.82	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-134-235	Intel(R) Xeon(R) 6975P-C|4|16078388 kB	1.09	ok	ratio
+2026-12-11T08:40:42+00:00	0.9.384	decode-gate	1.944	2.623	0.000	0.000	ci	3.177	17.44	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-131-102	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.32	ok	ratio
+2026-12-11T08:41:25+00:00	0.9.384	decode-gate	1.938	2.625	0.000	0.000	ci	3.016	12.95	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-131-102	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.15	ok	ratio
+2026-12-11T08:42:07+00:00	0.9.384	decode-gate	1.943	2.622	0.000	0.000	ci	3.018	13.12	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-131-102	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.08	ok	ratio
+2026-12-11T08:42:49+00:00	0.9.384	decode-gate	1.936	2.618	0.000	0.000	ci	3.016	13.20	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-131-102	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.03	ok	ratio
+2026-12-11T17:33:52.044+08:00	0.9.385	decode-gate	2.742	4.595	0.000	0.000	local	3.585	-28.17	AMD EPYC 9Y24 96-Core Processor	2	vefaas-llu7ntyk-jz1p5cpy99-dcds4n05loq1048df1rg-sandbox	AMD EPYC 9Y24 96-Core Processor|2|4129432 kB	0.66	fail	ratio

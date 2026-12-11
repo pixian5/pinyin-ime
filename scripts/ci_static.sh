@@ -329,6 +329,11 @@ check "漂移按利用率归一分组" grep -Fq 'def drift(' scripts/perf_trend.
 check "漂移跳过 unknown 旧行" grep -Fq 'counts.pop("unknown", None)' scripts/perf_trend.py
 check "漂移子命令只读" bash -c 'tmp=$(mktemp); cp bench/perf-trend.tsv "$tmp"; python3 scripts/perf_trend.py --drift --trend "$tmp" >/dev/null; cmp -s "$tmp" bench/perf-trend.tsv; rc=$?; rm -f "$tmp"; exit $rc'
 check "漂移自测覆盖 unknown 组" grep -Fq '只有 judge unknown 的旧行' scripts/test_perf_trend.py
+check "快照打印 DRIFT 行" grep -q 'GATE STATUS DRIFT |' scripts/gate-status.sh
+check "漂移 unknown 带 ascii reason" grep -Fq 'reason no-judge' scripts/perf_trend.py
+check "漂移空表带 ascii reason" grep -Fq 'reason empty' scripts/perf_trend.py
+check "漂移不翻转 READY" bash -c '! grep -q "DRIFT_HINT.*NOT-READY" scripts/gate-status.sh'
+check "趋势表路径可覆盖" grep -Fq 'PINYIN_IME_TREND_LOCAL' scripts/gate-status.sh
 check "稳定门禁诊断不再用 over-cap" bash -c '! grep -q "over-cap" scripts/gate-stable.sh'
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
