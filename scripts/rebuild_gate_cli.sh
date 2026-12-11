@@ -78,6 +78,9 @@ cli_version() {
 CUR=$(cli_version)
 if [ "$FORCE" -eq 0 ] && [ "$CUR" = "$VERSION" ]; then
     echo "REBUILD CLI | up-to-date | $CUR | src $IN_SRC | wrapper $WRAPPER"
+    # v0.9.387：这条早退不 rsync，$SRC 里的用例/期望/补充词典会停在最后一次编译时的样子
+    # （实测落后于仓库：用例 57 vs 55、lexicon 还留着已撤的词条），做质量评测别直接读它。
+    echo "REBUILD CLI | note 本条早退不同步快照/词典；参考数据评测用 bash scripts/quality_check.py（会自己对齐 HEAD）"
     echo "PINYIN_IME_CLI=$WRAPPER"
     exit 0
 fi

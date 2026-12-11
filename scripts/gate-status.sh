@@ -272,7 +272,7 @@ elif [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
     # 免得「READY 可直接采样」被读成「这次数字能和 CI/快照直接比」。
     DATA_HINT=""
     DATA_STATE="$(printf '%s' "$DATA_LINE" | sed -n 's/.*| state \([a-z]*\) .*/\1/p')"
-    [ "${DATA_STATE:-unknown}" != "ok" ] && DATA_HINT=" | data ${DATA_STATE:-unknown}（CLI 加载的 libime 与参考环境不同，质量/性能不可直接对比）"
+    [ "${DATA_STATE:-unknown}" != "ok" ] && DATA_HINT=" | data ${DATA_STATE:-unknown}（CLI 加载的 libime 与参考环境不同，性能不可直接对比；质量评测用 bash scripts/quality_check.py）"
     echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样$TREND_HINT$DRIFT_HINT$DATA_HINT"
 else
     echo "GATE STATUS NOT-READY | cli $CLI_STATE | model $MODEL_STATE | 先跑 bash scripts/rebuild_gate_cli.sh"

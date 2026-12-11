@@ -201,6 +201,20 @@ check "CLI 数据指纹校验自测" python3 scripts/test_check_cli_data.py
 check "版本校验顺带体检数据" grep -q 'check_cli_data.py' scripts/check_cli_version.sh
 check "开工快照报告数据指纹" grep -q 'GATE STATUS DATA' scripts/gate-status.sh
 check "READY 提示数据不同" grep -Fq 'data ${DATA_STATE' scripts/gate-status.sh
+# v0.9.387：参考数据评测此前只有一句手敲的 chroot 命令，而 chroot 里的 $SRC 副本只在真正编译时
+# 才同步（版本一致就早退），实测已落后于仓库（用例 57 vs 55、lexicon 里还留着已撤的「会议室」）。
+# 现在由一条命令完成「对齐 HEAD → 校验版本/数据指纹 → chroot 内评测 → 逐条比对」。
+check "参考数据评测脚本存在" test -x scripts/quality_check.py
+check "参考数据评测自测" python3 scripts/test_quality_check.py
+check "参考数据评测输出指纹行" grep -q 'QUALITY | n ' scripts/quality_check.py
+check "参考数据评测校验二进制版本" grep -q 'REPO / "VERSION"' scripts/quality_check.py
+check "重建脚本提示评测入口" grep -q 'quality_check.py' scripts/rebuild_gate_cli.sh
+# v0.9.387：preflight 的 chroot 快照分支原来默认 /src + /tmp/build/pinyin_ime_cli，
+# 实测那份停在 0.9.343（12-07），所谓「preflight 全绿」验的是四天前的代码。现在默认 /src347，
+# 并在跑前对齐用例/词典、断言 chroot CLI 版本 == VERSION。
+check "preflight 快照默认用 /src347" grep -q 'PINYIN_IME_BENCH_CHROOT_REPO:-/src347' scripts/preflight.sh
+check "preflight 快照断言 CLI 版本" grep -q 'SNAPSHOT CLI' scripts/preflight.sh
+check "preflight 快照同步用例" grep -q 'SNAPSHOT SYNC' scripts/preflight.sh
 check "门禁 CLI 重建脚本存在" test -x scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本语法" bash -n scripts/rebuild_gate_cli.sh
 check "门禁 CLI 重建脚本用法" bash scripts/rebuild_gate_cli.sh --help

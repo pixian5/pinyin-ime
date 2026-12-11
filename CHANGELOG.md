@@ -1,3 +1,12 @@
+## v0.9.387（2026-12-11）
+
+- 修「参考数据评测不可复现」：`rebuild_gate_cli.sh` 版本一致即早退，不同步 `$SRC`，chroot 副本实测落后于仓库（用例 57 vs 55、`data/lexicon.txt` 还留着已撤销的「会议室」词条）。上一轮记录的「真 chroot 57/57」正是跑在这份旧树上的，对仓库 HEAD 的正确基线是 **55/55**。
+- 新增 `scripts/quality_check.py`：一条命令完成「按 md5 对齐 HEAD 用例/期望/词典 → 校验 chroot 二进制版本等于 `VERSION` → 校验 chroot 内 `zh_CN.lm`/`sc.dict` md5 等于快照头指纹 → chroot 内 `--batch` 逐条比对」，输出 `QUALITY | n … pass … fail … | lm … | dict … | data reference|mismatch|unknown | state ok|fail`；退出码 0=全对 / 1=有差异 / 2=环境、版本或数据不满足。
+- `--results FILE` 支持只比对已有输出（自测/回放不碰 chroot、不需要 sudo）；`CHROOT`/`SRC`/`PINYIN_IME_CHROOT`/`PINYIN_IME_SRC` 可覆盖。
+- `rebuild_gate_cli.sh` 的 `up-to-date` 分支打印「本条早退不同步快照/词典」提示；`gate-status.sh` 的 READY 数据提示补「质量评测用 `bash scripts/quality_check.py`」。
+- 新增 `scripts/test_quality_check.py`（6/6），`ci_static` +5 断言；未改产品代码、阈值与采样数据。
+- 顺带修 `preflight` 的「假全绿」：其 chroot 快照分支默认 `/src` + `/tmp/build/pinyin_ime_cli`，实测停在 **0.9.343（12-07）**，近几轮报告的 `preflight 5/5` 验的是四天前的代码。`preflight.sh` 默认改用 `rebuild_gate_cli.sh` 维护的 `/src347`，新增 `bench_snapshot_chroot()`：跑前按 md5 对齐 `cli_cases.txt`/`cli_expected.tsv`/`data/lexicon.txt`（`SNAPSHOT SYNC | …`），断言 chroot 内 CLI 版本等于 `VERSION`（不等直接 `PREFLIGHT FAIL` 并提示重建），并打印 `SNAPSHOT CLI | … = VERSION`。实测指回 `/src`（0.9.343）会红，默认路径 `bench snapshot OK (3s)`；`ci_static` +3 断言。
+
 ## v0.9.386（2026-12-11）
 
 - 发现门禁 CLI 的数据口径问题：`/tmp/pinyin_ime_cli.sh` 用 `ld-linux` 起 chroot 二进制，动态库来自 chroot、**libime 数据来自宿主机**（2022 版 `zh_CN.lm`/`sc.dict`），与快照头记录、CI/生产的 2024 版不是同一份；同一份源码在宿主数据下 57 条快照有 6 条对不上，在真 `chroot` 里 57/57 全对。

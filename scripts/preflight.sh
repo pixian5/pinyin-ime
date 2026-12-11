@@ -303,6 +303,43 @@ if should_run classifier_unit_tests; then
         python3 -m unittest discover -s tests -p 'test_*.py' -v
 fi
 
+# v0.9.387：chroot 快照分支此前默认用 /src + /tmp/build/pinyin_ime_cli，那份实测停在 0.9.343（12-07），
+# 「preflight 全绿」验的是四天前的代码与旧用例。现在默认用 rebuild_gate_cli.sh 维护的 /src347，
+# 跑前先把用例/期望/补充词典按 md5 对齐仓库，并断言 chroot 内 CLI 版本等于 VERSION（不等就报错，不静默测旧代码）。
+bench_snapshot_chroot() {
+    local chroot="$1" chroot_repo="$2" chroot_cli="$3"
+    local -a states=()
+    local f host_md5 ch_md5 ver want
+    for f in bench/snapshots/cli_cases.txt bench/snapshots/cli_expected.tsv data/lexicon.txt; do
+        [ -f "$ROOT/$f" ] || { logf '!! 缺仓库文件 %s\n' "$f"; return 2; }
+        host_md5=$(md5sum "$ROOT/$f" | cut -d' ' -f1)
+        ch_md5=$(sudo -n chroot "$chroot" md5sum "$chroot_repo/$f" 2>/dev/null | cut -d' ' -f1)
+        if [ "$host_md5" = "$ch_md5" ]; then
+            states+=("$(basename "$f") same")
+        else
+            if ! sudo -n install -m 644 "$ROOT/$f" "$chroot/$chroot_repo/$f"; then
+                logf '!! 无法把 %s 同步进 chroot\n' "$f"
+                return 2
+            fi
+            states+=("$(basename "$f") updated")
+        fi
+    done
+    logf 'SNAPSHOT SYNC | %s\n' "${states[*]}"
+
+    want=$(tr -d '[:space:]' < "$ROOT/VERSION")
+    ver=$(sudo -n chroot "$chroot" "$chroot_cli" --version 2>/dev/null \
+        | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' | head -1)
+    if [ "$ver" != "$want" ]; then
+        logf '!! chroot 快照会测旧代码：CLI %s != VERSION %s\n' "${ver:-未知}" "$want"
+        logf '!! 先跑 bash scripts/rebuild_gate_cli.sh，再重跑 preflight\n'
+        return 2
+    fi
+    logf 'SNAPSHOT CLI | %s = VERSION | %s:%s\n' "$ver" "$chroot" "$chroot_cli"
+
+    sudo -n chroot "$chroot" /bin/bash -lc \
+        "cd $chroot_repo && exec env CLI=$chroot_cli bash scripts/cli_snapshot_test.sh"
+}
+
 if should_run bench_snapshot; then
     if [ "$SKIP_BENCH" -eq 1 ]; then
         step=$((step + 1))
@@ -315,8 +352,8 @@ if should_run bench_snapshot; then
         # 否则在 chroot 内跑快照，直接使用真实构建产物和 /src 下的 cases。
         BENCH_CLI="${PINYIN_IME_BENCH_CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
         BENCH_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
-        BENCH_CHROOT_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src}"
-        BENCH_CHROOT_CLI="${PINYIN_IME_BENCH_CHROOT_CLI:-/tmp/build/pinyin_ime_cli}"
+        BENCH_CHROOT_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+        BENCH_CHROOT_CLI="${PINYIN_IME_BENCH_CHROOT_CLI:-/src347/cpp/build/pinyin_ime_cli}"
         BENCH_CMD=()
         BENCH_SKIP=0
         CI_NO_CHROOT=0
@@ -335,8 +372,7 @@ if should_run bench_snapshot; then
         elif [ -x "$BENCH_CHROOT$BENCH_CHROOT_CLI" ]; then
             logf 'INFO: 宿主 CLI 不可执行，改用 chroot 真实产物 %s:%s\n' \
                 "$BENCH_CHROOT" "$BENCH_CHROOT_CLI"
-            BENCH_CMD=(sudo -n chroot "$BENCH_CHROOT" /bin/bash -lc \
-                "cd $BENCH_CHROOT_REPO && exec env CLI=$BENCH_CHROOT_CLI bash scripts/cli_snapshot_test.sh")
+            BENCH_CMD=(bench_snapshot_chroot "$BENCH_CHROOT" "$BENCH_CHROOT_REPO" "$BENCH_CHROOT_CLI")
         else
             logf '!! bench snapshot 需要可执行的 CLI（%s），先构建或加 --skip-bench\n' \
                 "$BENCH_CLI"
