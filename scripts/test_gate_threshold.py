@@ -9,14 +9,14 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 39
+EXPECTED_CHECKS = 46
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
 )
 
 
-def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None, ts: str = "2026-12-07T20:00:00+08:00", p50: float = 2.5, thr: float = 4.0) -> str:
+def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: str | None = None, env: str = "local", gate: str | None = None, judge: str | None = None, data: str | None = None, ts: str = "2026-12-07T20:00:00+08:00", p50: float = 2.5, thr: float = 4.0) -> str:
     fingerprint_key = fp_key if fp_key is not None else key
     # margin 必须与 thr 自洽，否则 sample_usable 会把这条当坏样本（usable 计数会少）。
     margin = (thr - p95) / thr * 100.0
@@ -28,6 +28,13 @@ def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: st
     # gate=None 写出 15 列旧行（无 gate 列），否则追加第 16 列。
     if gate is not None:
         cols.append(gate)
+    # 17 列 judge / 18 列 data（v0.9.390 的 seed 用例要能造「哪套数据的样本」）。
+    if data is not None and judge is None:
+        judge = "unknown"
+    if judge is not None:
+        cols.append(judge)
+    if data is not None:
+        cols.append(data)
     return "\t".join(cols)
 
 
@@ -428,6 +435,68 @@ def main() -> int:
         fields = run_case(tmp, two, host="host-a", extra=["--group-min-samples", "2"], mode="ratio")
         assert fields[1] == "ratio", fields
         assert fields[16] == "cpu-group", fields
+        checks += 1
+
+        # v0.9.390：pin 参考数据后的首跑不许自锁。chroot 桶一条都没有时，旧逻辑落
+        # abs 3.3；而 chroot 实测 p95 3.31~3.44 本就高于它 → 首跑红 → fail 行不进
+        # 基线 → 桶永远是空的。这里要求借 host 基线、仍走 ratio，并把 level 标 seed-*。
+        host_only = [history_row(3.10, "host-a", gate="ok", data="host"),
+                     history_row(3.12, "host-a", gate="ok", data="host")]
+        fields = run_case(tmp, host_only, host="host-a", mode="ratio",
+                          extra=["--data", "chroot"])
+        assert fields[1] == "ratio", fields
+        assert fields[16] == "seed-host", fields
+        assert fields[15] == "3.110", fields
+        assert fields[0] == "3.577", fields     # 3.110 × 1.15
+        assert fields[7] == "0", fields         # 本口径仍然 0 条
+        checks += 1
+
+        # data_seed=off 回到 0.9.389 行为：abs 3.3 / level none，留一条可回滚的对照。
+        fields = run_case(tmp, host_only, host="host-a", mode="ratio",
+                          extra=["--data", "chroot", "--data-seed", "off"])
+        assert fields[0] == "3.300" and fields[1] == "abs", fields
+        assert fields[16] == "none", fields
+        checks += 1
+
+        # 方向只允许 chroot←host。host 桶为空、只剩 chroot 行时必须落 abs：
+        # 拿更快的参考数据当宿主基线等于偷偷收紧阈值。
+        chroot_only = [history_row(3.20, "host-a", gate="ok", data="chroot")]
+        fields = run_case(tmp, chroot_only, host="host-a", mode="ratio",
+                          extra=["--data", "host"])
+        assert fields[0] == "3.300" and fields[1] == "abs", fields
+        checks += 1
+
+        # 自己的桶一旦有行就用自己，不许再借 host（否则 seed 变成永久放宽）。
+        mixed = [history_row(3.20, "host-a", gate="ok", data="host"),
+                 history_row(3.30, "host-a", gate="ok", data="chroot")]
+        fields = run_case(tmp, mixed, host="host-a", mode="ratio",
+                          extra=["--data", "chroot"])
+        assert fields[16] == "host", fields
+        assert fields[15] == "3.300", fields
+        checks += 1
+
+        # seed 的分散度/自伤率必须来自被借的那批 host 样本。报 n 0 等于把
+        # 「这批借来的基线有多散」藏掉，而首跑恰恰最需要这个数。
+        fields = run_case(tmp, host_only, host="host-a", mode="ratio",
+                          extra=["--data", "chroot", "--spread"])
+        assert fields[18] == "2", fields
+        assert fields[19] == "3.100", fields
+        checks += 1
+
+        # seed 状态下 batch 预算也得有数：decode 那边照样卡 batch p50/p95，快照若
+        # 报 src none，首跑最紧的约束就没有任何预警。
+        fields = run_case(tmp, host_only, host="host-a", mode="ratio",
+                          extra=["--data", "chroot", "--budget"])
+        assert fields[18] == "seed-host", fields
+        assert fields[19] == "2", fields
+        checks += 1
+
+        # 默认口径（--data host）不许被 seed 影响：混合表里 host 基线只取 host 行，
+        # 不能被更快的 chroot 行把中位拉低（3.25 就是混了的下场）。
+        fields = run_case(tmp, mixed, host="host-a", mode="ratio", extra=["--spread"])
+        assert fields[16] == "host", fields
+        assert fields[15] == "3.200", fields
+        assert fields[18] == "1", fields
         checks += 1
 
         # 门槛不足但显式开了 --ratio-global：按旧链回退全局，而不是 abs。

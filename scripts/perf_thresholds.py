@@ -23,6 +23,12 @@ ratio 回退链是 host → cpu-group → global，此前只有 host 层有 host
 把它做成配置后，待拍板的 A 方案（分组层套最小样本数）与 B 方案（ci_mode=abs）
 都只需改一行 JSON 就能切换/对比，不必等改代码。
 
+另有 data_seed（v0.9.390）：某个数据口径的桶为空时阈值从哪来。默认 host，表示
+`--data chroot` 桶还没有任何样本时，借同一 env 的 host 基线起步（只允许这一个方向：
+参考数据实测 p95 快 3.6~9.6%，借宿主口径只会偏宽松）。设 off 回到旧行为——直接落
+env abs，而 chroot 实测 p95 3.31~3.44 已高于 local_abs 3.3，会判红；fail 行不进基线，
+于是 chroot 桶永远长不出第一条，pin 参考数据就等于永久自锁。
+
 环境变量 PINYIN_IME_THRESHOLD_CONFIG 可指向另一份 JSON，供测试/临时任务使用。
 """
 from __future__ import annotations
@@ -68,6 +74,7 @@ SHELL_NAMES = {
     "ci_margin_warn_pct": "CI_MARGIN_WARN_PCT",
     "ratio_global_fallback": "RATIO_GLOBAL_FALLBACK",
     "group_min_samples": "GROUP_MIN_SAMPLES",
+    "data_seed": "DATA_SEED",
     "ci_mode": "CI_MODE",
 }
 
@@ -156,6 +163,12 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         ci_mode = data["ci_mode"]
         if not isinstance(ci_mode, str) or ci_mode not in ("", "ratio", "relative", "abs"):
             _fail(f"ci_mode 只能是 \"\"/ratio/relative/abs: {ci_mode!r}")
+    # data_seed 可选（v0.9.390）：某个数据口径的桶为空时阈值从哪来。
+    # host = chroot 借同一 env 的 host 基线；off = 旧行为（直接落 env abs）。
+    if "data_seed" in data:
+        data_seed = data["data_seed"]
+        if not isinstance(data_seed, str) or data_seed not in ("off", "host"):
+            _fail(f"data_seed 只能是 off/host: {data_seed!r}")
     if batch_p50 <= 0 or batch_p95 <= 0:
         _fail("batch_p50_ms / batch_p95_ms 必须 > 0")
     if local_warn < 0 or ci_warn < 0:

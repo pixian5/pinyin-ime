@@ -209,11 +209,19 @@ HOST_MIN_SAMPLES="$(python3 scripts/perf_thresholds.py --config "$CFG" --get hos
 HOST_MIN_SAMPLES="${HOST_MIN_SAMPLES:-1}"
 # v0.9.376：group_min_samples 走 --shell（GROUP_MIN_SAMPLES），空配置时兜底 1。
 GROUP_MIN_SAMPLES="${GROUP_MIN_SAMPLES:-1}"
-echo "GATE STATUS THR | mode $(gate_effective_mode "$ENV_LABEL") | local-abs $LOCAL_ABS_MS | ci-abs $CI_ABS_MS | cap $CAP_MS | factor $RELATIVE_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL_FALLBACK | host-min-samples $HOST_MIN_SAMPLES | group-min-samples $GROUP_MIN_SAMPLES | window $WINDOW | min-samples $MIN_SAMPLES | ci-mode ${CI_MODE:--}"
+echo "GATE STATUS THR | mode $(gate_effective_mode "$ENV_LABEL") | local-abs $LOCAL_ABS_MS | ci-abs $CI_ABS_MS | cap $CAP_MS | factor $RELATIVE_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL_FALLBACK | host-min-samples $HOST_MIN_SAMPLES | group-min-samples $GROUP_MIN_SAMPLES | data ${PINYIN_IME_GATE_DATA:-host} | data-seed ${DATA_SEED:-host} | window $WINDOW | min-samples $MIN_SAMPLES | ci-mode ${CI_MODE:--}"
 
 # baseline 判定直接复用 gate-threshold.py，禁止这里再实现一遍回退链。
 RATIO_GLOBAL_ARGS=()
 case "$RATIO_GLOBAL_FALLBACK" in 1|true|yes) RATIO_GLOBAL_ARGS=(--ratio-global) ;; esac
+# v0.9.390：快照必须跟门禁用同一套数据口径。PINYIN_IME_GATE_DATA=chroot 时若这里
+# 仍按 host 选基线，就会报出一个「数字很好看但不是实际会用的阈值」——快照失真比
+# 没有快照更糟。同一口径下 seed 状态（seed-host/cpu-group）也会原样打出来。
+DATA_ARGS=()
+case "${PINYIN_IME_GATE_DATA:-host}" in
+    chroot) DATA_ARGS=(--data chroot) ;;
+esac
+THRESH_ERR="$(mktemp)"
 if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
         --env "$ENV_LABEL" --history "$HISTORY" \
         --cpu "${CPU_MODEL:-}" --cores "${CORES:-0}" --host "$HOST_FULL" \
@@ -223,10 +231,16 @@ if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
         --host-min-samples "$HOST_MIN_SAMPLES" --group-min-samples "$GROUP_MIN_SAMPLES" \
         --mode "$(gate_effective_mode "$ENV_LABEL")" \
         --batch-p50 "$BATCH_P50_MS" --batch-p95 "$BATCH_P95_MS" \
-        --risk --budget "${RATIO_GLOBAL_ARGS[@]}" 2>&1)"; then
-    echo "GATE STATUS FAIL: baseline 判定失败 | $THRESH_LINE" >&2
+        --risk --budget "${RATIO_GLOBAL_ARGS[@]}" "${DATA_ARGS[@]}" 2>"$THRESH_ERR")"; then
+    echo "GATE STATUS FAIL: baseline 判定失败 | $(cat "$THRESH_ERR")" >&2
+    rm -f "$THRESH_ERR"
     exit 2
 fi
+# stdout 是固定 47 个 tab 字段，stderr 是给人看的提示（GUARD / DATA SEED）。
+# 以前这里用 `2>&1` 一起收，只要有任意一条提示，整行就被塞进字段里错位——
+# v0.9.390 的 seed 行第一次真跑就撞上了。提示照常转给终端，绝不混进 THRESH_LINE。
+if [ -s "$THRESH_ERR" ]; then cat "$THRESH_ERR" >&2; fi
+rm -f "$THRESH_ERR"
 IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX SP_SINCE SP_UNTIL SP_AGE RK_OVER RK_PCT RK_WORST RK_STATE BD_SRC BD_N BD_B50 BD_P50 BD_HR50 BD_B95 BD_P95 BD_HR95 BD_STATE <<< "$THRESH_LINE"
 echo "GATE STATUS BASE | env $ENV_LABEL | mode $MODE | level $LEVEL | match $MATCH | baseline $BASELINE | baseline-n $BASELINE_N | local-n $L_N | ci-n $C_N | thr $THR | local-p50 $L_P50 | ci-p50 $C_P50 | host-key $KEY_OK"
 

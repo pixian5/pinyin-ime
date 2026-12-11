@@ -299,6 +299,18 @@ check "快照传递 group-min-samples" grep -q -- '--group-min-samples "$GROUP_M
 check "快照打印 group-min-samples" grep -q 'group-min-samples \$GROUP_MIN_SAMPLES' scripts/gate-status.sh
 check "回放支持 group-min" grep -q -- '--group-min' scripts/gate-backtest.py
 check "回放自测覆盖 group-min" grep -q 'group-min 3：先验不足按 abs 判' scripts/test_gate_backtest.py
+# v0.9.390：pin 参考数据的首跑自锁。chroot 桶 0 条时落 abs 3.3，而 chroot 实测
+# p95 3.31~3.44 本就高于它 → 首跑红 → fail 不进基线 → 桶永远空。seed 通道存在
+# 的前提是「配置项 + 方向限制 + 快照同口径」三件都在，少一件就会复发。
+check "阈值配置含 data_seed" python3 scripts/perf_thresholds.py --get data_seed
+check "阈值校验 data_seed 取值" grep -q 'data_seed 只能是' scripts/perf_thresholds.py
+check "阈值选择器接受 --data-seed" grep -q -- '--data-seed' scripts/gate-threshold.py
+check "阈值选择器标 seed 级别" grep -q 'seed-{seed_level}' scripts/gate-threshold.py
+check "快照按数据口径选基线" grep -q 'DATA_ARGS=(--data chroot)' scripts/gate-status.sh
+check "快照打印数据口径与 seed" grep -q 'data-seed \${DATA_SEED:-host}' scripts/gate-status.sh
+check "阈值自测覆盖 chroot 起步口径" grep -q 'seed-host' scripts/test_gate_threshold.py
+check "趋势策略挡住无口径列的数据" grep -q 'f"data={data}"' scripts/trend_policy.py
+check "门禁把口径传给趋势策略" grep -q 'data=data_mode' scripts/gate-stable.sh
 # v0.9.382：ci 口径两选（B=abs / C=删行）一直靠推演。--modes 必须在同一份数据上
 # 同时算「换 abs 救回几条」和「换 abs 又新杀几条」，少任何一半都只是劝人放宽。
 check "回放支持 env 口径对比" grep -q -- '--modes' scripts/gate-backtest.py

@@ -33,6 +33,9 @@ DEFAULT_RATIO_GLOBAL = bool(_CFG.get("ratio_global_fallback", False))
 DEFAULT_HOST_MIN_SAMPLES = int(_CFG.get("host_min_samples", 1))
 # group_min_samples（v0.9.376）：cpu-group 层最小样本数；默认 1 = 旧行为。
 DEFAULT_GROUP_MIN_SAMPLES = int(_CFG.get("group_min_samples", 1))
+# data_seed（v0.9.390）：chroot 桶为空时是否借同 env 的 host 基线起步。
+# 默认 host；off 保留 0.9.389 的行为（直接落 env abs → pin 后自锁）。
+DEFAULT_DATA_SEED = str(_CFG.get("data_seed", "host"))
 # --budget-sweep 候选（v0.9.378）：现值 3.0、几档更松的常量、以及跟 thr 联动的
 # `thr*0.85`（慢实例按自己当时的阈值抬预算，快机器不受影响）。
 DEFAULT_BUDGET_CANDIDATES = "3.0,3.2,3.3,3.5,thr*0.85"
@@ -222,6 +225,11 @@ def baseline_pairs(rows, level, key, cpu, cores):
     再次出现（0.9.371 刚为 HISTORY 行修过一次同类问题）。
     时间戳解析失败时给 None，由 provenance_fields 跳过。
     """
+    # v0.9.390：`seed-<level>` 表示这批基线是从另一个数据口径借来的（目前只有
+    # chroot←host）。剥掉前缀后按内层 level 选样，`--spread/--risk` 才报得出
+    # 「借来的这批有多散」；否则首跑 SPREAD 恒为 n 0，等于把最需要看的诊断关掉。
+    if level.startswith("seed-"):
+        level = level[len("seed-"):]
     usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
     if level == "host":
         picked = [row for row in usable if row_key(row) == key]
@@ -318,7 +326,7 @@ def risk_fields(values, thr):
     return [str(over), f"{pct:.1f}", f"{margin:+.1f}", state]
 
 
-def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95):
+def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95, src_prefix=""):
     """把 batch 绝对预算套到本机实际 p50/p95 上，算余量（--budget 诊断用，只读）。
 
     为什么单列这条：`gate-decode.js` 的 `absPass()` 除了本 env 的 abs 阈值，还隐含
@@ -339,13 +347,15 @@ def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95):
     host_rows = [row for row in rows
                  if row[7] == env and row_key(row) == key
                  and host_key_matches(row) and sample_usable(row)]
-    src = "host"
+    # src_prefix（v0.9.390）：这批 p50/p95 来自被借的数据口径时标 `seed-host`，
+    # 否则快照里一串 host 数字分不清是「本口径测的」还是「借来的那套」。
+    src = f"{src_prefix}host"
     pool = host_rows
     if not pool:
         pool = [row for row in rows
                 if row[7] == env and normalize_cpu(row[10].strip()) == normalize_cpu(cpu)
                 and row[11].strip() == str(cores) and sample_usable(row)]
-        src = "group" if pool else "none"
+        src = f"{src_prefix}group" if pool else "none"
     if not pool:
         return ["none", "0", f"{budget_p50:.3f}", "0.000", "+0.0",
                 f"{budget_p95:.3f}", "0.000", "+0.0", "none"]
@@ -422,12 +432,19 @@ def budget_sweep(rows, env, candidates, base_p50):
 
 
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
-               host_min_samples=1, allow_global=False, group_min_samples=1):
+               host_min_samples=1, allow_global=False, group_min_samples=1,
+               seed_rows=None, report=True):
     """返回 ratio 阈值。
 
     baseline 只认同宿主或同 CPU+核数 分组：跨机型借全局中位会把慢机器误判成
     回归（CI 7763 4c 实测 3.97ms 对全局 3.074ms 即 ratio 1.29）。默认不再回退
     全局，直接走 abs；`--ratio-global` / `ratio_global_fallback: true` 可恢复。
+
+    v0.9.390（seed_rows）：本口径桶完全为空（level none）时，允许拿另一套数据
+    口径的样本起步，level 记 `seed-<host|cpu-group>`。这是为 pin 参考数据准备
+    的「第一跑」通道：chroot 桶 0 条时旧逻辑落 abs 3.3，而 chroot 实测 p95
+    3.31~3.44 本就高于它 → 首跑必红 → fail 行不进基线 → 桶永远是空的。
+    只借 host 口径、不借 global，因为跨机型不可比这条规则对两套数据同样成立。
     """
     baseline, level, baseline_n = ratio_baseline(
         rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global)
@@ -439,6 +456,25 @@ def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
         tag = "global-skip" if level == "global" else "group-skip"
         return (round(min(abs_ms, cap_ms), 1), "abs", 0, 0.0, "none", 0.0, 0.0,
                 tag, baseline_n, 0.0)
+    if baseline <= 0 and seed_rows:
+        # 桶内一条可用样本都没有：借另一口径的同宿主/同分组基线，仍走 ratio。
+        # 不借 seed 侧的 global（跨机型不可比），也不放松 ratio_factor——借来的
+        # 基线本身已经偏宽松（参考数据 p95 快 3.6~9.6%），再乘系数等于双重放宽。
+        seed_baseline, seed_level, seed_n = ratio_baseline(
+            seed_rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global)
+        if seed_baseline > 0 and seed_level in ("host", "cpu-group"):
+            seeded_thr = round(min(cap_ms, seed_baseline * ratio_factor), 3)
+            # 一次调用会同时算 local/ci 两个阈值，只给真正请求的那个 env 打日志，
+            # 否则 `--env local` 会打两行、其中一行是没人看的旁支。
+            if report:
+                print(
+                    f"GATE DATA SEED | env {env} | bucket none "
+                    f"| borrow {seed_level} {seed_baseline:.3f} (n {seed_n}) "
+                    f"| thr {seeded_thr:.3f} | note 参考数据实测快 3.6~9.6%，借宿主口径偏宽松",
+                    file=sys.stderr,
+                )
+            return (seeded_thr, "ratio", 0, 0.0, "seed", 0.0, seed_baseline,
+                    f"seed-{seed_level}", seed_n, seeded_thr)
     if baseline <= 0:
         return round(min(abs_ms, cap_ms), 1), "abs", 0, 0.0, "none", 0.0, 0.0, "none", 0, 0.0
     thr = min(cap_ms, baseline * ratio_factor)
@@ -537,6 +573,9 @@ def main():
     # 所以两种样本绝不能混进同一个中位数。
     ap.add_argument("--data", choices=("host", "chroot"), default="host",
                     help="baseline 只取该数据口径的样本（unknown 归 host；默认 host）")
+    # v0.9.390：chroot 桶为空时不许直接落 abs（那会自锁），默认借同 env 的 host 基线。
+    ap.add_argument("--data-seed", choices=("off", "host"), default=None,
+                    help="某口径桶为空时是否借 host 基线起步（默认读配置 data_seed，host）")
     ap.add_argument("--spread", action="store_true",
                     help="追加 baseline 样本分散度 6 字段（n/min/p25/med/p75/max）与新鲜度 3 字段（since/until/age），不改变判定")
     ap.add_argument("--risk", action="store_true",
@@ -571,13 +610,22 @@ def main():
         print("GATE THRESHOLD FAIL: abs-ci 必须在 (0, cap] 内", file=sys.stderr)
         raise SystemExit(2)
 
-    rows = read_rows(Path(args.history))
+    all_rows = read_rows(Path(args.history))
     # 第 18 列 data 存在时按口径过滤；缺列（<18 列的老表）与 unknown 都算 host。
     def _data_family(row) -> str:
         if len(row) > 17 and row[17].strip().lower() == "chroot":
             return "chroot"
         return "host"
-    rows = [row for row in rows if _data_family(row) == args.data]
+    rows = [row for row in all_rows if _data_family(row) == args.data]
+    # v0.9.390：起步口径。只有「当前口径 = chroot、配置允许 seed」才准备借样本，
+    # 且方向固定为 chroot←host：参考数据更快，拿它当宿主基线会把阈值偷偷收紧。
+    # seed 侧同样按 env 过滤——不同 env 的宿主名/负载档位不可比。
+    data_seed = args.data_seed if args.data_seed is not None else DEFAULT_DATA_SEED
+    seed_rows = {"local": None, "ci": None}
+    if args.data == "chroot" and data_seed == "host":
+        for _env in ("local", "ci"):
+            seed_rows[_env] = [row for row in all_rows
+                               if _data_family(row) == "host" and row[7] == _env]
     sweep = None
     if args.budget_sweep:
         # 候选写错要在跑判定前就失败，别让半条输出先落到 stdout。
@@ -615,11 +663,13 @@ def main():
         (local_thr, local_mode, local_n, local_p95, local_match, local_p50,
          local_baseline, local_level, local_baseline_n, _) = ratio_pick(
             rows, "local", local_key, args.abs, args.cap, args.ratio_factor, cpu, cores,
-            host_min_samples, allow_global, group_min_samples)
+            host_min_samples, allow_global, group_min_samples, seed_rows["local"],
+            report=(args.env == "local"))
         (ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50,
          ci_baseline, ci_level, ci_baseline_n, _) = ratio_pick(
             rows, "ci", ci_key, args.abs_ci, args.cap, args.ratio_factor, cpu, cores,
-            host_min_samples, allow_global, group_min_samples)
+            host_min_samples, allow_global, group_min_samples, seed_rows["ci"],
+            report=(args.env == "ci"))
     else:
         local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
             rows, "local", local_key, args.abs, args.factor, args.cap, args.guard,
@@ -649,7 +699,12 @@ def main():
     ]
     if args.spread or args.risk:
         spread_key = local_key if args.env == "local" else ci_key
-        spread_pairs = baseline_pairs(rows, current_level, spread_key, cpu, cores)
+        # v0.9.390：level 带 `seed-` 前缀时，基线样本在另一口径的表里；用错表会
+        # 让 SPREAD/RISK 恒报 n 0，恰好把「借来的这批散不散」藏起来。
+        spread_rows = rows
+        if current_level.startswith("seed-"):
+            spread_rows = (seed_rows["local"] if args.env == "local" else seed_rows["ci"]) or []
+        spread_pairs = baseline_pairs(spread_rows, current_level, spread_key, cpu, cores)
         spread_values = [p95 for _, p95 in spread_pairs]
         fields += spread_fields(spread_values)
         # 新鲜度（0.9.373）：since/until/age，跟分散度同一批样本，只读不改判定。
@@ -659,8 +714,15 @@ def main():
             fields += risk_fields(spread_values, thr)
     if args.budget:
         # batch 预算：与 baseline 无关的绝对下限，慢机器上比 thr 更早判红。
-        fields += budget_fields(rows, args.env, local_key if args.env == "local" else ci_key,
-                                cpu, cores, args.batch_p50, args.batch_p95)
+        # v0.9.390：seed 状态下用被借的样本估预算，否则首跑恒 `src none`——
+        # 而 decode 那边照样卡 batch p50/p95，快照不预警等于把最紧的约束藏起来。
+        budget_rows, budget_prefix = rows, ""
+        if current_level.startswith("seed-"):
+            budget_rows = (seed_rows["local"] if args.env == "local" else seed_rows["ci"]) or []
+            budget_prefix = "seed-"
+        fields += budget_fields(budget_rows, args.env,
+                                local_key if args.env == "local" else ci_key,
+                                cpu, cores, args.batch_p50, args.batch_p95, budget_prefix)
     print("\t".join(fields))
     if sweep is not None:
         usable_n, pool_n, sweep_rows = sweep

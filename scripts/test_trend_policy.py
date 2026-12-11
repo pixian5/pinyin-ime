@@ -46,6 +46,8 @@ CI_CASES = [
     ("CI ratio 4.0 默认记录", decide_ci(gate_mode="ratio", thr=4.0), True, ""),
     ("CI ratio 分组关闭 + 非 4.0 跳过", decide_ci(gate_mode="ratio", group_enabled=False, thr=3.4), False, "GROUP=0"),
     ("未知 mode 拒绝", decide_ci(gate_mode="strict"), False, "gate_mode="),
+    # 0.9.390：趋势表没有口径列，chroot 行不许混进来（thr 语义与 host 行不同）。
+    ("CI chroot 行跳过", decide_ci(data="chroot"), False, "data=chroot"),
 ]
 
 LOCAL_CASES = [
@@ -63,6 +65,8 @@ LOCAL_CASES = [
     ("本机未知 mode 拒绝", decide_local(gate_mode="strict"), False, "gate_mode="),
     # trend_thr 可覆盖：cap 降到 3.5 时 3.574 的行就不该进表。
     ("cap 收紧后 3.574 拒绝", decide_local(trend_thr=3.5), False, "> cap 3.5"),
+    # 0.9.390：本机 chroot 行先不进表，理由同上。
+    ("本机 chroot 行跳过", decide_local(data="chroot"), False, "data=chroot"),
 ]
 
 

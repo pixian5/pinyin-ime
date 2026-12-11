@@ -1,3 +1,12 @@
+## v0.9.390（2026-12-11）
+
+- 拆掉 pin 参考数据的首跑自锁：`--data chroot` 桶 0 条时不再落 `abs 3.3`（chroot 实测 p95 3.31~3.44 本就高于它 → 首跑必红 → fail 行不进基线 → 桶永远长不出第一条）。新增 `bench/perf/thresholds.json` 的 `data_seed`（默认 `host`）：chroot 桶为空时借同 env 的 host 基线起步、仍走 ratio，level 记 `seed-host`/`seed-cpu-group`。方向固定 chroot←host（参考数据实测快 3.6~9.6%，借宿主口径只会偏宽松），旧行为保留给 `data_seed: off`。
+- `gate-threshold.py` 新增 `--data-seed off|host`；seed 生效时 stderr 打 `GATE DATA SEED | env … | bucket none | borrow … | thr …`；`--spread/--risk` 的样本改从被借的 host 表取——否则首跑 SPREAD 恒 `n 0`，恰好把「这批借来的基线有多散」藏掉。
+- 修 `gate-status.sh` 的字段错位：以前用 `2>&1` 收 stdout，任何 stderr 提示（`GATE THRESHOLD GUARD`/`GATE DATA SEED`）都会被塞进 47 个 tab 字段里，BASE/SPREAD/RISK 全部解析成空。现在 stderr 单独收集、失败时随报错显示、成功时转给终端。快照同时跟随 `PINYIN_IME_GATE_DATA` 选口径（`data chroot`），THR 行打 `data … | data-seed …`。
+- `trend_policy` 加口径门槛：趋势表还没有 `data` 列，chroot 行的 `thr` 是「借宿主基线 ×1.15」，与 host 行不可比，混进 `--drift` 的利用率会被读成「快 15%」。`data != host` 一律跳过并打 `data=chroot`，本机/CI 两条准入都加。
+- 自测：`GATE_THRESHOLD_TEST 46/46`（+7）、`GATE_STATUS_TEST 41/41`（+3）、`TREND_POLICY_TEST 23/23`（+2）、`PERF_TREND_TEST 22/22`、`PERF_THRESHOLDS_TEST 14/14`、`PERF_FILTER_TEST 15/15`、`ci_static` +9 断言。
+- 实测（本机 EPYC 9Y24/2c，history 249 条、chroot 0 条）：`--data chroot` 由 `abs 3.300 / level none` 变为 `ratio 3.585 / seed-cpu-group / baseline 3.117 (n 51)`；0.9.388 记录的两条 chroot 读数 3.307/3.438 对该阈值 margin **+7.75% / +4.10%**（按 abs 3.3 是 **-0.21%** 必红）。真跑通了：`PINYIN_IME_GATE_DATA=chroot` 快测 p95 **3.412** 对 seed 阈值 3.585 判 `ok`、历史写出首条 `data chroot`；随后 10 次稳定门禁 median **3.192**、`over-thr 0/10`、`gate ok`。chroot 桶现在 2 条（`3.412`/`3.192`）→ 基线 3.302、thr 3.797，已不再借 host。`--data host` 逐字段零变化。
+
 ## v0.9.389（2026-12-11）
 
 - `bench/perf-history.tsv` 加第 18 列 `data`（`host`/`chroot`/`unknown`）：0.9.388 实测同一份代码只换 libime 数据，p95 差 3.6~9.6%、ratio 判定可被翻转，但行里没有口径标记，混表后不可追溯。写侧 `gate-stable.sh`/`gate-decode.js` 归一 `PINYIN_IME_GATE_DATA`（非法值直接失败）；17 列旧表与 15/16 列 artifact 迁移补 `unknown`。
@@ -108,7 +117,7 @@
 - `gate-threshold.py` 新增 `--budget`（+9 字段）与 `--batch-p50/--batch-p95`：按本机 usable 样本中位算余量，本机无样本时退同 CPU/核数分组中位（`src=host|group|none`）；分级 `ok`(≥10%) / `warn`(≥3%) / `near`(≥0) / `over`(<0)。
 - `gate-status.sh` 新增 `GATE STATUS BUDGET` 行；预算 `state over` 时输出 `GATE STATUS NOT-READY`，不再说「可直接采样」。
 - 起因：history 出现 `p95 3.961 < thr 4.000` 却 `gate=fail` 的行——真因是 batch p50 3.156 > `batch_p50_ms` 3.0。这两条预算与 baseline 无关、不进 ratio，此前完全不可见。
-- 自测：`GATE_THRESHOLD_TEST 35/35`、`GATE_STATUS_TEST 33/33`、`ci_static` +8 断言。
+- 自测：`GATE_THRESHOLD_TEST 35/35`、`GATE_STATUS_TEST 33/33`、`ci_static` +9 断言。
 - 修 `test_gate_status.sh` 第 9 节的环境依赖：首版直接压 `batch_p50_ms` 后断言 `state over`，但 CI runner 的 CPU/宿主在 history 里一条样本都没有（`src none → state none`），首个 CI run `48618048311` 因此 `build-eval` 红。改为用**当前机器自己的身份**（从 `GATE STATUS HOST` 行取 cpu/cores/mem/host）造两条合成样本，`src host` 与机器无关。
 
 ## v0.9.376（2026-12-11）

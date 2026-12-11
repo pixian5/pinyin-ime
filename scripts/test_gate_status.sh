@@ -349,6 +349,57 @@ else
 fi
 rm -rf "$TMPB"
 
+echo "=== 10. chroot 口径快照（v0.9.390）==="
+# pin 参考数据后，快照必须按 chroot 口径选基线并把 seed 状态打出来；同时锁住
+# 「stderr 提示不许混进 tab 行」——这一条以前用 `2>&1` 收 stdout，seed 行一出现
+# 整个 BASE/SPREAD/RISK 就没法解析了。
+TMPC="$(mktemp -d)"
+python3 - "$TMPC" <<'PYJSON'
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+tmp = Path(sys.argv[1])
+out = subprocess.run(["bash", "scripts/gate-status.sh"], text=True, capture_output=True).stdout
+host_line = next(line for line in out.splitlines() if line.startswith("GATE STATUS HOST | "))
+cpu = re.search(r"\| cpu (.*?) \| cores", host_line).group(1)
+cores = re.search(r"\| cores (\d+) \|", host_line).group(1)
+mem = re.search(r"\| mem (\d+ kB)", host_line).group(1)
+host = re.search(r"\| host (.*?) \| cpu", host_line).group(1)
+fp = f"{cpu}|{cores}|{mem}"
+header = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\t"
+          "margin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata")
+rows = []
+for p95 in ("3.100", "3.120"):
+    margin = (4.0 - float(p95)) / 4.0 * 100.0
+    rows.append("\t".join(["2026-12-11T22:00:00+08:00", "0.9.999", "decode-gate", "2.500",
+                           p95, "0.000", "0.000", "local", "4.000", f"{margin:.2f}",
+                           cpu, cores, host, fp, "0.47", "ok", "ratio", "host"]))
+(tmp / "h.tsv").write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+PYJSON
+C_OUT="$(HISTORY="$TMPC/h.tsv" PINYIN_IME_GATE_DATA=chroot bash scripts/gate-status.sh --env local 2>/dev/null)"
+C_BASE="$(grep '^GATE STATUS BASE |' <<< "$C_OUT")"
+if grep -q '| data chroot | data-seed host |' <<< "$C_OUT" && grep -q 'level seed-host' <<< "$C_OUT"; then
+    ok "chroot 快照按 seed-host 起步"
+else
+    bad "chroot 快照应按 seed-host 起步" "$C_BASE"
+fi
+C_THR="$(awk -F'thr ' '/^GATE STATUS BASE \|/{split($2,a," "); print a[1]}' <<< "$C_BASE")"
+if [ -n "$C_THR" ] && grep -qE '^[0-9]+\.[0-9]{3}$' <<< "$C_THR"; then
+    ok "stderr 提示未混进 tab 行（thr=$C_THR）"
+else
+    bad "stderr 混进了 tab 行" "$C_BASE"
+fi
+C_N="$(awk -F'baseline-n ' '/^GATE STATUS BASE \|/{split($2,a," "); print a[1]}' <<< "$C_BASE")"
+C_SP="$(awk -F'n ' '/^GATE STATUS SPREAD \|/{split($2,a," "); print a[1]}' <<< "$C_OUT")"
+if [ -n "$C_N" ] && [ "$C_N" = "$C_SP" ] && [ "$C_N" != "0" ]; then
+    ok "seed 的 SPREAD 用被借样本（n=$C_N）"
+else
+    bad "seed 的 SPREAD 应报被借样本" "base=$C_N spread=$C_SP"
+fi
+rm -rf "$TMPC"
+
 echo ""
 if [ "$FAIL" = "0" ]; then
     echo "GATE_STATUS_TEST OK ($PASS/$PASS)"
