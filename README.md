@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.383`（2026-12-11）
+当前源码版本：`0.9.384`（2026-12-11）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **趋势漂移视图（0.9.384）**：0.9.381 的 `--status` 只回答「表还活着吗」，趋势表仍然没有分析型消费方——一张专门用来抓「慢慢变慢」的表，没有代码去看「最近的样本比之前慢了没有」。新 `perf_trend.py --drift`（`--window` 默认 5、`--drift-tol` 3.0、`--cpu/--cores`）按 `env+host_cpu+cores+judge` 分组，只比**利用率** `p95_median/thr`（分母已含该宿主该口径的基线，跨宿主跨版本可比）；直接比 `p95_ms` 会把「口径换了」读成「性能变了」（本机 `0.9.347 abs 3.019 → 0.9.383 ratio 3.439` 是 +13.9% 的假回归，CI 把 5 条 unknown 旧行混进来会读出 +9.0% 的假 up）。`judge=unknown` 旧行一律不参与，只描述不判定（不足 2 行给 `unknown`，退出码仍 0）。实测 CI 6975P-C 四次 ratio 行利用率 `0.864/0.875/0.868/0.888` → `+2.3% / flat`。`PERF_TREND_TEST 16→21/21`、`ci_static` +5（含「`--drift` 跑完趋势表字节不变」）。详见 **[趋势漂移视图](docs/20261211-1635-趋势漂移视图-豆包.md)**。
 - **本机趋势表接 ratio 口径（0.9.383）**：0.9.381 刚上的 stale 检测第一轮就报 `trend stale:local`，查下去不是「没人跑门禁」——本机趋势资格写死 `gate_mode=relative` 且 `thr == 4.0`，而 0.9.361 起本机也默认 ratio（`thr = baseline×1.15`，当次 3.574），两条同时不成立，`bench/perf-trend.tsv` 自 0.9.347 起 77h 没长行且**永远不会自愈**。本机资格收敛到 `trend_policy.local_trend_eligible()`，放行 `abs/relative/ratio`，保留 `runs>=10`、`path=full`、`thr<=trend_thr_ms`，跳过时打印 `GATE TREND | skipped | local: <原因>`；记录内容不变（`thr_ms` 记当次真值、`judge` 记判定方式），代价是本机表从此并存多个 `thr_ms`，跨行汇总必须先按 `thr_ms` 分组。实测本机 10 次 `p95 3.439ms`（3.339–3.598、CV 2.82）、`thr 3.574`、`ratio 1.107`、余量 3.76%、`gate ok`，本机表 8→9 行、`state ok`。`TREND_POLICY_TEST 21/21`（+11）、`ci_static` +5。详见 **[本机趋势表接 ratio 口径](docs/20261211-1430-本机趋势表接ratio口径-豆包.md)**。
 - **CI 口径实测对比（0.9.382）**：`ci_mode: abs`（B）与「删异常快行」（C）吵了四轮，论据一直是「单分组回放 + 手抄 job 日志」。`gate-backtest.py --modes`（配 `--env`）改为在整张 history 上并排三读法：`recorded` 直接用落盘第 9 列 `thr_ms`（当次真值）、`abs` 用该 env abs 全量判（B 的反事实）、`counterf` 复算基线只做对照并标明「非当时真相」。实测 ci：abs `0/89` 误杀、最紧 `3.879`（余量 3.0%）；local：abs 3.3 误杀 `19/96`，所以 B 只能用于 ci。`recorded` 最紧一条 9V45 `2.233/2.267` 只过 1.5%——ci 的病根是「基线被快实例钉死」，不是 ratio 太严。同批 9V74 行落盘 `thr 3.977`、复算 `3.614`，差 10%，证明事后复算不可信。`GATE_BACKTEST_TEST 48/48`、`ci_static` +5。详见 **[CI 口径实测对比](docs/20261211-1240-CI口径实测对比-豆包.md)**。
 - **趋势表新鲜度（0.9.381）**：0.9.380 修的是结果不是原因——趋势表停写 20 多个 run、CI 却全绿，而旧快照 `GATE STATUS TREND | local 8 | ci 7` 只报行数，看不出「表不动了」。现在 `perf_trend.py --status` 打印末行版本/judge/来源/`age_h`（按时间戳自带时区算，别拿字符串比），`gate-status.sh` 的 TREND 行给 `state ok|stale:*`（阈值 `PINYIN_IME_TREND_STALE_H`，默认 72h），`READY` 行末尾带 stale 提示但不翻转判定。本轮实测：本机表 73.6h 未增长（末行 0.9.347）→ `stale:local`，CI 表 1.7h → `ok`。`PERF_TREND_TEST 16/16`、`GATE_STATUS_TEST 35/35`、`ci_static` +4。详见 **[趋势表新鲜度](docs/20261211-1029-趋势表新鲜度-豆包.md)**。

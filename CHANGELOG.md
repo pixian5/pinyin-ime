@@ -1,3 +1,12 @@
+## v0.9.384（2026-12-11）
+
+- 趋势表终于有分析型消费方：`perf_trend.py --drift`（`--window` 默认 5、`--drift-tol` 默认 3.0、`--cpu/--cores` 可指定机型）。0.9.381 只让 `--status` 回答「表还活着吗」，没有任何东西回答「最近的样本是不是比之前慢了」。
+- 指标取「利用率」`p95_median_ms / thr_ms`：thr 分母里已经含着该宿主该口径的基线，跨宿主、跨版本可比。直接比 p95_ms 会串味——abs 行 thr 固定 4.0（天生 20%+ 余量），ratio 行 thr = 基线×1.15（天生 15% 余量），跨口径比必然读出「越来越快」的假信号。
+- 分组键 `env + host_cpu + cores + judge`；`judge=unknown` 的旧行一律不参与（CI 表 5 条 6975P-C 旧行 thr 是 4.000/3.400/3.329 混着写的，放进来会读出 +9.0% 的假 up）。口径取该机型「有明确 judge 的行」里行数最多的那个，并列取末行。
+- 只描述不判定：不足 2 行、或该机型只有 unknown 旧行时打 `state unknown（原因）`，退出码仍为 0，不阻塞开工。
+- 实跑：CI 6975P-C `n 4 / skip-judge 5 / last 0.888 / prev-med 0.868 / +2.3% / state flat`（0.9.382 起三次 ratio 行的利用率在 0.86–0.89 之间缓慢上移）；本机表只有 1 条 ratio 行 → `state unknown`，本轮补第 2 条。
+- `PERF_TREND_TEST 16 → 21/21`（利用率口径、window 越界退化、单行 unknown、全 unknown 旧行、只读子命令互斥）；`ci_static` 断言 `--drift` 存在且不写盘。
+
 # pinyin-ime 发布说明
 
 ## v0.9.383（2026-12-11）

@@ -8,6 +8,7 @@ gate-stable.sh 在对应分支自动调用。也可以用 --json 从 stdin 读�
 用 --merge 把 perf-trend-ci-<run>.tsv 合并进目标表，或做 dry-run/补记。
 v0.9.380 起表为 18 列，末列 judge 记录该行是被 ratio/relative/abs 哪条规则判的
 （ratio 成为默认后，thr_ms 相同已不足以区分判定语义）；16/17 列旧行读入补 unknown。
+v0.9.384 起 --drift 提供该表第一个分析型消费方：按 env+机型+核数+judge 分组，比「利用率」p95_median/thr（thr 已含该宿主基线），末行 vs 前 window 行中位。
 """
 from __future__ import annotations
 
@@ -251,6 +252,102 @@ def record(path: Path, row: str, *, dry_run: bool) -> int:
     return 0
 
 
+def drift(
+    path: Path,
+    *,
+    window: int = 5,
+    tol: float = 3.0,
+    cpu: str | None = None,
+    cores: str | None = None,
+) -> int:
+    """同一判定口径内的趋势漂移：末行「利用率」相对前 window 行的变化。
+
+    v0.9.384：趋势表此前只有一个消费方 —— `--status` 回答「表还活着吗」，
+    没有任何东西回答「最近的样本比之前慢了没有」。直接比 p95_ms 会串味：
+    同一张表里并存 abs 行（thr 固定 4.0，天然留 20%+ 余量）与 ratio 行
+    （thr = 该宿主基线 × 1.15，余量天生只有 15%），跨口径比 p95 必然是
+    「越跑越快」的假信号（本机表 0.9.347 abs 3.019 → 0.9.383 ratio 3.439，
+    按 ms 比是 +13.9%，按利用率比只差 0.755 → 0.962 也是假信号，原因同样是
+    口径与宿主实例都变了）。
+
+    所以分组键取 `env + host_cpu + cores + judge`，指标取「利用率」
+    `p95_median_ms / thr_ms` —— 分母已经把该宿主该口径的基线归一化掉，
+    0.95 就是「吃掉了阈值的 95%」，跨宿主可比、跨版本可比。
+    只做描述，不做判定，不改阈值；未知就打印 unknown，绝不阻塞开工。
+    """
+    if window < 1:
+        fail(f"--window 必须 >=1: {window}")
+    rows: list[dict[str, str]] = []
+    if path.exists():
+        lines = existing_lines(path)
+        rows = [dict(zip(COLUMNS, line.split("\t"))) for line in lines[1:] if line]
+    if not rows:
+        print(f"TREND DRIFT | file {path} | rows 0 | state unknown（空表）")
+        return 0
+    if cpu:
+        rows = [r for r in rows if r["host_cpu"] == cpu]
+        if cores:
+            rows = [r for r in rows if r["cores"] == cores]
+        if not rows:
+            print(f"TREND DRIFT | file {path} | host {cpu} | state unknown（该机型没有行）")
+            return 0
+    last = rows[-1]
+    label = f"{last['host_cpu']}|{last['cores']}"
+    same_fleet = [
+        r for r in rows
+        if (r["env"], r["host_cpu"], r["cores"]) == (last["env"], last["host_cpu"], last["cores"])
+    ]
+    # 口径由「该机型行数最多的、有明确 judge 的行」决定，并列取末行；unknown 旧行一律不参与：
+    # abs 行的 thr 是固定 4.0（不随宿主基线走），拿它的利用率跟 ratio 行比必然出假信号
+    # （CI 表 5 条 6975P-C 旧行是 4.000/3.400/3.329 混着写的，跨口径比出 +9.0% 的假 up）。
+    counts: dict[str, int] = {}
+    for r in same_fleet:
+        counts[r["judge"]] = counts.get(r["judge"], 0) + 1
+    counts.pop("unknown", None)
+    if not counts:
+        print(
+            f"TREND DRIFT | file {path} | env {last['env']} | host {label} | "
+            f"rows {len(same_fleet)} | state unknown（只有 judge unknown 的旧行，口径未记录）"
+        )
+        return 0
+    top = max(counts.values())
+    judge = next(r["judge"] for r in reversed(same_fleet) if counts.get(r["judge"]) == top)
+    group = [r for r in same_fleet if r["judge"] == judge]
+    skip_judge = len(same_fleet) - len(group)
+    last = group[-1]
+
+    def util(row: dict[str, str]) -> float:
+        return float(row["p95_median_ms"]) / float(row["thr_ms"])
+
+    series = [util(r) for r in group]
+    head = (
+        f"TREND DRIFT | file {path} | env {last['env']} | host {label} | "
+        f"judge {judge} | n {len(series)}"
+    )
+    if len(series) < 2:
+        print(
+            f"{head} | skip-judge {skip_judge} | state unknown"
+            "（同口径不足 2 行，攒够再看）"
+        )
+        return 0
+    prev = series[-(window + 1) : -1] or series[:-1]
+    prev_sorted = sorted(prev)
+    mid = len(prev_sorted) // 2
+    prev_med = (
+        prev_sorted[mid]
+        if len(prev_sorted) % 2
+        else (prev_sorted[mid - 1] + prev_sorted[mid]) / 2
+    )
+    delta = (series[-1] - prev_med) / prev_med * 100
+    state = "flat" if abs(delta) <= tol else ("up" if delta > 0 else "down")
+    print(
+        f"{head} | skip-judge {skip_judge} | window {window} | prev-n {len(prev)} | "
+        f"last {series[-1]:.3f} | prev-med {prev_med:.3f} | delta {delta:+.1f}% | "
+        f"tol {tol:.1f}% | state {state}"
+    )
+    return 0
+
+
 def export_legacy(source: Path, out: Path | None) -> int:
     """导出旧表头（末列 over_cap）的副本，供尚未迁移的外部消费方继续读取。
 
@@ -327,6 +424,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
     p.add_argument("--merge", metavar="TSV", help="合并另一个趋势 TSV（CI artifact）")
     p.add_argument("--status", action="store_true", help="只打印趋势表新鲜度（行数/末行年龄），不写盘")
+    p.add_argument("--drift", action="store_true", help="只打印同口径利用率漂移（末行 vs 前 window 行），不写盘")
+    p.add_argument("--window", type=int, default=5, help="配合 --drift：前多少行取中位做对照（默认 5）")
+    p.add_argument("--drift-tol", type=float, default=3.0, help="配合 --drift：|delta| 超过多少百分比算 up/down（默认 3.0）")
+    p.add_argument("--cpu", help="配合 --drift：只看该机型的行（缺省取末行机型）")
     p.add_argument("--export-legacy", action="store_true", help="导出旧表头（末列 over_cap）副本，供旧消费方读取")
     p.add_argument("--out", help="配合 --export-legacy 写文件；缺省输出到 stdout")
     p.add_argument("--min-runs", type=int, default=int(_CFG["trend_min_runs"]), help="最少采样次数（CI 用 3）")
@@ -354,9 +455,19 @@ def parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = parser().parse_args()
     if args.status:
-        if args.merge or args.json or args.export_legacy:
-            fail("--status 不能与 --merge/--json/--export-legacy 同时使用")
+        if args.merge or args.json or args.export_legacy or args.drift:
+            fail("--status 不能与 --merge/--json/--export-legacy/--drift 同时使用")
         return status(Path(args.trend))
+    if args.drift:
+        if args.merge or args.json or args.export_legacy:
+            fail("--drift 不能与 --merge/--json/--export-legacy 同时使用")
+        return drift(
+            Path(args.trend),
+            window=args.window,
+            tol=args.drift_tol,
+            cpu=args.cpu,
+            cores=args.cores,
+        )
     if args.export_legacy:
         if args.merge or args.json:
             fail("--export-legacy 不能与 --merge/--json 同时使用")

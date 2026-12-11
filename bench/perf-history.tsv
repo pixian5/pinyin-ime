@@ -216,3 +216,5 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-11T06:40:26+00:00	0.9.383	decode-gate	1.989	2.716	0.000	0.000	ci	3.142	13.56	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-140-2	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.11	ok	ratio
 2026-12-11T06:41:10+00:00	0.9.383	decode-gate	2.016	2.778	0.000	0.000	ci	3.133	11.33	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-140-2	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.05	ok	ratio
 2026-12-11T06:41:55+00:00	0.9.383	decode-gate	2.026	2.789	0.000	0.000	ci	3.142	11.23	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-140-2	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.10	ok	ratio
+2026-12-11T16:34:42+08:00	0.9.384	decode-gate	3.198	4.101	0.000	0.000	local	4.000	-2.54	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-to2v1ufrks-dcdr7k85loq1048bvvq0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.75	fail	ratio
+2026-12-11T16:35:01.078+08:00	0.9.384	decode-gate	3.178	3.951	0.000	0.000	local	4.000	1.22	Intel(R) Xeon(R) Platinum 8457C	2	vefaas-a3sw6xz5-to2v1ufrks-dcdr7k85loq1048bvvq0-sandbox	Intel(R) Xeon(R) Platinum 8457C|2|4129432 kB	0.86	fail	ratio

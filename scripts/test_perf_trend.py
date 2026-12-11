@@ -52,6 +52,14 @@ def run_merge(trend: Path, artifact: Path, *extra: str):
     )
 
 
+def run_drift(trend: Path, *extra: str):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), "--trend", str(trend), "--drift", *extra],
+        text=True,
+        capture_output=True,
+    )
+
+
 def main() -> int:
     checks = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -245,6 +253,62 @@ def main() -> int:
         assert "| rows 0 | last - | version - | judge - | source - | age_h -" in result.stdout, result.stdout
         checks += 1
 
+        # v0.9.384：--drift 只比同口径（env+机型+核数+judge）的利用率 p95/thr，
+        # 同机型的 abs/unknown 旧行必须被显式跳过，否则「abs 余量 20%」会把 ratio 的 15% 比成假信号。
+        drift_tbl = Path(tmp) / "drift.tsv"
+        for p95, margin, source in ((3.150, 10.0, "run d1"), (3.185, 9.0, "run d2"), (3.325, 5.0, "run d3")):
+            result = run(
+                drift_tbl,
+                payload(thr_ms=3.5, p95_min_ms=p95 - 0.1, p95_median_ms=p95,
+                        p95_max_ms=p95 + 0.1, margin_pct=margin, source=source, judge="ratio"),
+            )
+            assert result.returncode == 0, result.stderr
+        result = run(
+            drift_tbl,
+            payload(thr_ms=4.0, p95_min_ms=3.6, p95_median_ms=3.8, p95_max_ms=3.9,
+                    margin_pct=5.0, source="run abs", judge="unknown"),
+        )
+        assert result.returncode == 0, result.stderr
+        out = run_drift(drift_tbl)
+        assert out.returncode == 0, out.stderr
+        assert "| judge ratio | n 3 | skip-judge 1 |" in out.stdout, out.stdout
+        assert "last 0.950 | prev-med 0.905 | delta +5.0% | tol 3.0% | state up" in out.stdout, out.stdout
+        checks += 1
+
+        # window 大于可用行数时退化成「前 n-1 行」，不能算进末行自己。
+        out = run_drift(drift_tbl, "--window", "10")
+        assert out.returncode == 0, out.stderr
+        assert "| window 10 | prev-n 2 |" in out.stdout, out.stdout
+        checks += 1
+
+        # 同口径只有 1 行时给 unknown，不猜。
+        solo = Path(tmp) / "solo.tsv"
+        result = run(solo, payload(source="run solo", judge="ratio"))
+        assert result.returncode == 0, result.stderr
+        out = run_drift(solo)
+        assert out.returncode == 0, out.stderr
+        assert "| n 1 |" in out.stdout and "state unknown（同口径不足 2 行" in out.stdout, out.stdout
+        checks += 1
+
+        # 只有 judge unknown 的旧行时，宁可说「口径未记录」也不给数字。
+        legacy_only = Path(tmp) / "legacy-only.tsv"
+        result = run(legacy_only, payload(source="run legacy"))
+        assert result.returncode == 0, result.stderr
+        out = run_drift(legacy_only)
+        assert out.returncode == 0, out.stderr
+        assert "state unknown（只有 judge unknown 的旧行，口径未记录）" in out.stdout, out.stdout
+        checks += 1
+
+        # 只读子命令不许和写盘模式混用。
+        out = subprocess.run(
+            [sys.executable, str(SCRIPT), "--trend", str(solo), "--drift",
+             "--merge", str(solo)],
+            text=True, capture_output=True,
+        )
+        assert out.returncode != 0, out.stdout
+        assert "--drift 不能与" in out.stderr, out.stderr
+        checks += 1
+
         # 无时区的时间戳没法算年龄，必须报错而不是猜成本地时区。
         naive = Path(tmp) / "naive.tsv"
         naive.write_text(
@@ -262,7 +326,7 @@ def main() -> int:
         assert "缺少时区" in result.stderr, result.stderr
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/16)")
+    print(f"PERF_TREND_TEST OK ({checks}/21)")
     return 0
 
 

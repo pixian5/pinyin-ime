@@ -323,6 +323,12 @@ check "perf-trend 有 --status" grep -Fq -- '"--status"' scripts/perf_trend.py
 check "状态行调用趋势新鲜度" grep -Fq 'perf_trend.py --status --trend' scripts/gate-status.sh
 check "趋势 stale 阈值可覆盖" grep -Fq 'PINYIN_IME_TREND_STALE_H' scripts/gate-status.sh
 check "趋势 stale 不翻转 READY" bash -c '! grep -q "TREND_STATE.*NOT-READY" scripts/gate-status.sh'
+# v0.9.384：趋势表必须有分析型消费方（只记录不读，等于把「停写」换成「写了没人看」）。
+check "perf-trend 有 --drift" grep -Fq -- '"--drift"' scripts/perf_trend.py
+check "漂移按利用率归一分组" grep -Fq 'def drift(' scripts/perf_trend.py
+check "漂移跳过 unknown 旧行" grep -Fq 'counts.pop("unknown", None)' scripts/perf_trend.py
+check "漂移子命令只读" bash -c 'tmp=$(mktemp); cp bench/perf-trend.tsv "$tmp"; python3 scripts/perf_trend.py --drift --trend "$tmp" >/dev/null; cmp -s "$tmp" bench/perf-trend.tsv; rc=$?; rm -f "$tmp"; exit $rc'
+check "漂移自测覆盖 unknown 组" grep -Fq '只有 judge unknown 的旧行' scripts/test_perf_trend.py
 check "稳定门禁诊断不再用 over-cap" bash -c '! grep -q "over-cap" scripts/gate-stable.sh'
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
