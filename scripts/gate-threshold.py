@@ -33,6 +33,8 @@ DEFAULT_RATIO_GLOBAL = bool(_CFG.get("ratio_global_fallback", False))
 DEFAULT_HOST_MIN_SAMPLES = int(_CFG.get("host_min_samples", 1))
 # group_min_samples（v0.9.376）：cpu-group 层最小样本数；默认 1 = 旧行为。
 DEFAULT_GROUP_MIN_SAMPLES = int(_CFG.get("group_min_samples", 1))
+# baseline_stat（v0.9.396）：ratio 基线取中位（默认）还是 p75；只影响 ratio。
+DEFAULT_BASELINE_STAT = str(_CFG.get("baseline_stat", "median"))
 # data_seed（v0.9.390）：chroot 桶为空时是否借同 env 的 host 基线起步。
 # 默认 host；off 保留 0.9.389 的行为（直接落 env abs → pin 后自锁）。
 DEFAULT_DATA_SEED = str(_CFG.get("data_seed", "host"))
@@ -158,8 +160,25 @@ def recent_host_key(rows, env, current_key):
     return current_key
 
 
+def baseline_value(values, stat="median"):
+    """ratio 基线统计量：median（默认）或 p75（v0.9.396，opt-in）。
+
+    p75 只在样本桶偏小、且当前阈值比桶自身 max 还窄时有意义：9V45 那台 n=9、
+    med 1.996 / p75 2.233 / max 2.497，median×1.15=2.295 会把 2/9 条历史样本判红；
+    p75×1.15=2.568 与桶自身的宽度的自洽。大样本桶两者接近，默认仍取 median。
+    """
+    if not values:
+        return 0.0
+    if stat == "p75":
+        if len(values) == 1:
+            return values[0]
+        # 与 gate-baseline-audit.py 同口径：inclusive 插值，小样本不退化到 max。
+        return statistics.quantiles(values, n=4, method="inclusive")[2]
+    return statistics.median(values)
+
+
 def ratio_baseline(rows, key, cpu, cores, host_min_samples=1, group_min_samples=1,
-                   allow_global=False):
+                   allow_global=False, stat="median"):
     """ratio 基线：当前宿主（样本数需 >= host_min_samples）> 同 CPU/核数分组 > 全局，均只取可用样本。
 
     v0.9.376：分组层也加样本数门槛 group_min_samples。分组有样本但不足门槛时：
@@ -169,12 +188,9 @@ def ratio_baseline(rows, key, cpu, cores, host_min_samples=1, group_min_samples=
     """
     usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
 
-    def median(values):
-        return statistics.median(values) if values else 0.0
-
     host_values = [float(row[4]) for row in usable if row_key(row) == key]
     if host_values and len(host_values) >= host_min_samples:
-        return median(host_values), "host", len(host_values)
+        return baseline_value(host_values, stat), "host", len(host_values)
 
     normalized_cpu = normalize_cpu(cpu)
     group_values = [
@@ -184,16 +200,16 @@ def ratio_baseline(rows, key, cpu, cores, host_min_samples=1, group_min_samples=
     ]
     group_ok = len(group_values) >= group_min_samples
     if group_values and group_ok:
-        return median(group_values), "cpu-group", len(group_values)
+        return baseline_value(group_values, stat), "cpu-group", len(group_values)
 
     global_values = [float(row[4]) for row in usable]
     if group_values and not allow_global:
         # 分组样本可数但不够门槛：不当基线，也不偷偷借全局中位（跨机型不可比）。
-        return median(group_values), "group-skip", len(group_values)
+        return baseline_value(group_values, stat), "group-skip", len(group_values)
     if global_values:
-        return median(global_values), "global", len(global_values)
+        return baseline_value(global_values, stat), "global", len(global_values)
     if group_values:
-        return median(group_values), "group-skip", len(group_values)
+        return baseline_value(group_values, stat), "group-skip", len(group_values)
     return 0.0, "none", 0
 
 
@@ -433,7 +449,7 @@ def budget_sweep(rows, env, candidates, base_p50):
 
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
                host_min_samples=1, allow_global=False, group_min_samples=1,
-               seed_rows=None, report=True):
+               seed_rows=None, report=True, stat="median"):
     """返回 ratio 阈值。
 
     baseline 只认同宿主或同 CPU+核数 分组：跨机型借全局中位会把慢机器误判成
@@ -447,7 +463,7 @@ def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
     只借 host 口径、不借 global，因为跨机型不可比这条规则对两套数据同样成立。
     """
     baseline, level, baseline_n = ratio_baseline(
-        rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global)
+        rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global, stat)
     if level in ("global", "group-skip") and not allow_global:
         # 保留 baseline 数值供诊断，但阈值按本 env 的 abs。
         # `global-skip` = 只有全局可用，被「不回退全局」跳过；`group-skip` = 分组样本
@@ -461,7 +477,7 @@ def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
         # 不借 seed 侧的 global（跨机型不可比），也不放松 ratio_factor——借来的
         # 基线本身已经偏宽松（参考数据 p95 快 3.6~9.6%），再乘系数等于双重放宽。
         seed_baseline, seed_level, seed_n = ratio_baseline(
-            seed_rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global)
+            seed_rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global, stat)
         if seed_baseline > 0 and seed_level in ("host", "cpu-group"):
             seeded_thr = round(min(cap_ms, seed_baseline * ratio_factor), 3)
             # 一次调用会同时算 local/ci 两个阈值，只给真正请求的那个 env 打日志，
@@ -555,6 +571,8 @@ def main():
                     help="relative 软护栏 ms；只约束 relative，不约束 ratio/abs")
     ap.add_argument("--ratio-factor", type=float, default=DEFAULT_RATIO_FACTOR,
                     help="ratio 上限；当前 p95 中位 / baseline 超过它判 fail")
+    ap.add_argument("--baseline-stat", choices=("median", "p75"), default=DEFAULT_BASELINE_STAT,
+                    help="ratio 基线统计量：median（默认）或 p75（opt-in，只读配置/本参数）")
     ap.add_argument("--window", type=int, default=DEFAULT_WINDOW)
     ap.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES)
     ap.add_argument("--cpu", default="")
@@ -664,12 +682,12 @@ def main():
          local_baseline, local_level, local_baseline_n, _) = ratio_pick(
             rows, "local", local_key, args.abs, args.cap, args.ratio_factor, cpu, cores,
             host_min_samples, allow_global, group_min_samples, seed_rows["local"],
-            report=(args.env == "local"))
+            report=(args.env == "local"), stat=args.baseline_stat)
         (ci_thr, ci_mode, ci_n, ci_p95, ci_match, ci_p50,
          ci_baseline, ci_level, ci_baseline_n, _) = ratio_pick(
             rows, "ci", ci_key, args.abs_ci, args.cap, args.ratio_factor, cpu, cores,
             host_min_samples, allow_global, group_min_samples, seed_rows["ci"],
-            report=(args.env == "ci"))
+            report=(args.env == "ci"), stat=args.baseline_stat)
     else:
         local_thr, local_mode, local_n, local_p95, local_match, local_p50 = pick(
             rows, "local", local_key, args.abs, args.factor, args.cap, args.guard,

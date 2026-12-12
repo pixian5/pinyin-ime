@@ -268,6 +268,10 @@ check "基线新鲜度自测覆盖单条陈旧样本" grep -q '2026-01-02T09:00'
 check "门禁快照自测校验 since<=until" grep -q 'SPREAD since <= until' scripts/test_gate_status.sh
 check "阈值选择器支持分散度" grep -q -- '"--spread"' scripts/gate-threshold.py
 check "阈值选择器支持自伤率" grep -q -- '"--risk"' scripts/gate-threshold.py
+check "阈值配置支持 p75 基线" grep -q '"baseline_stat": "median"' bench/perf/thresholds.json
+check "阈值选择器支持 p75 基线" grep -q -- '--baseline-stat' scripts/gate-threshold.py
+check "回放器跟随 p75 基线" grep -q -- '--baseline-stat' scripts/gate-backtest.py
+check "门禁快照打印基线统计量" grep -q 'baseline-stat' scripts/gate-status.sh
 check "门禁判定回放自测" python3 scripts/test_gate_backtest.py
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py

@@ -155,7 +155,7 @@ def env_of(row) -> str:
     return (row[7] or "local").strip() or "local"
 
 
-def resolve_prior_base(prior, row, gt, host_min, group_min):
+def resolve_prior_base(prior, row, gt, host_min, group_min, stat="median"):
     """按生产口径从前序样本解析基线：同 env 同宿主键 → 同 env 同 CPU|核数 → 都没有。
 
     v0.9.382：`replay()` 只在「单分组切片」里跑，prior 天然同分组；一旦跨机型
@@ -170,13 +170,14 @@ def resolve_prior_base(prior, row, gt, host_min, group_min):
     """
     env = env_of(row)
     same_env = [item for item in prior if env_of(item) == env]
+    how = "p75" if stat == "p75" else "med"
     host_key = (gt.normalize_cpu(row[10].strip()), row[11].strip(), row[12].strip())
     host_values = [
         float(item[4]) for item in same_env
         if (gt.normalize_cpu(item[10].strip()), item[11].strip(), item[12].strip()) == host_key
     ]
     if host_values and len(host_values) >= host_min:
-        return statistics.median(host_values), "host"
+        return stat_of(host_values, how), "host"
     group_key = host_key[:2]
     if group_key[0]:
         group_values = [
@@ -184,11 +185,12 @@ def resolve_prior_base(prior, row, gt, host_min, group_min):
             if (gt.normalize_cpu(item[10].strip()), item[11].strip()) == group_key
         ]
         if len(group_values) >= group_min:
-            return statistics.median(group_values), "group"
+            return stat_of(group_values, how), "group"
     return None, "abs"
 
 
-def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env):
+def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env,
+               stat="median"):
     """整张 history 里只挑某个 env、按时间重放，返回逐条记录。
 
     记录：(ts, host, cpu, p95, thr, level, fail)。
@@ -207,7 +209,7 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
             prior.append(row)
             continue
         else:
-            base, level = resolve_prior_base(prior, row, gt, host_min, group_min)
+            base, level = resolve_prior_base(prior, row, gt, host_min, group_min, stat)
             thr = min(cap, base * factor) if base is not None else abs_thr
         out.append((row[0], row[12], row[10].strip(), p95, thr, level,
                     p95 > thr + 1e-9))
@@ -216,7 +218,7 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
 
 
 def report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env,
-                     fail_limit=20):
+                     fail_limit=20, stat="median"):
     """一个 env 三种读法并排：recorded（落盘 thr）/ abs（B 方案）/ counterf（回放）。
 
     为什么单开这张表：B（`ci_mode: "abs"`）与 C（人工删异常快行）吵了四轮，两边的
@@ -269,7 +271,8 @@ def report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env
           f"| thr 来自落盘 thr_ms | {worst(recorded)}")
     a_fail = [item for item in abs_rows if item[3] > item[4] + 1e-9]
     print(f"MODE    abs    | rows {len(abs_rows)} | fail {len(a_fail)} | {worst(abs_rows)}")
-    cf = replay_env(usable, env, "ratio", gt, factor, cap, host_min, group_min, abs_by_env)
+    cf = replay_env(usable, env, "ratio", gt, factor, cap, host_min, group_min,
+                    abs_by_env, stat)
     cf_scored = [item for item in cf]
     cf_fail = [item for item in cf_scored if item[6]]
     cf_hit = max(cf_fail, key=lambda item: item[3] / item[4]) if cf_fail else None
@@ -482,6 +485,10 @@ def main(argv=None):
     parser.add_argument("--cores", default="", help="分组核数；与 --cpu 同时给出")
     parser.add_argument("--factor", type=float, default=None, help="ratio 容差，默认读统一配置")
     parser.add_argument("--cap", type=float, default=None, help="硬 cap，默认读统一配置")
+    parser.add_argument(
+        "--baseline-stat", choices=("median", "p75"), default=None,
+        help="回放用的 ratio 基线统计量；默认读统一配置（median）",
+    )
     parser.add_argument("--host-min", type=int, default=None, help="宿主基线最少样本数")
     parser.add_argument(
         "--group-min", type=int, default=None,
@@ -523,6 +530,7 @@ def main(argv=None):
     group_min = (args.group_min if args.group_min is not None
                  else int(getattr(gt, "DEFAULT_GROUP_MIN_SAMPLES", 1)))
     group_min = max(1, group_min)
+    stat = args.baseline_stat or str(getattr(gt, "DEFAULT_BASELINE_STAT", "median"))
     # 分组不足时的兜底阈值：按行自己的 env 取 abs（CI 4.0 / 本地 3.3）。
     abs_ms = {"local": float(gt._CFG["local_abs_ms"]), "ci": float(gt._CFG["ci_abs_ms"])} \
         if group_min > 1 else None
@@ -559,7 +567,8 @@ def main(argv=None):
         }
         envs = ("local", "ci") if args.env == "all" else (args.env,)
         for env in envs:
-            report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env)
+            report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env,
+                             stat=stat)
         return 0
     if args.all_groups:
         if args.first_run:

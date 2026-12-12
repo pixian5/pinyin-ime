@@ -88,7 +88,7 @@ RATIO_FACTOR="${PINYIN_IME_GATE_RATIO_FACTOR:-$RATIO_FACTOR}"
 RATIO_GLOBAL="${PINYIN_IME_GATE_RATIO_GLOBAL:-$RATIO_GLOBAL_FALLBACK}"
 RATIO_GLOBAL_ARGS=()
 if [ "$RATIO_GLOBAL" = "1" ]; then RATIO_GLOBAL_ARGS=(--ratio-global); fi
-echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL | trend $TREND_THR_MS | ci-mode ${CI_MODE:--} | mode $GATE_MODE_ENV" >&2
+echo "GATE THRESHOLD PROFILE | local-abs $ABS_THR | ci-abs $ABS_CI_THR | guard $GUARD_MS | cap $ABS_CAP | factor $REL_FACTOR | ratio-factor $RATIO_FACTOR | baseline-stat ${BASELINE_STAT:-median} | ratio-global $RATIO_GLOBAL | trend $TREND_THR_MS | ci-mode ${CI_MODE:--} | mode $GATE_MODE_ENV" >&2
 
 case "$RUNS" in ''|*[!0-9]*) echo "GATE STABLE FAIL: RUNS=$RUNS 非整数" >&2; exit 2;; esac
 case "$WARMUP" in ''|*[!0-9]*) echo "GATE STABLE FAIL: WARMUP=$WARMUP 非整数" >&2; exit 2;; esac

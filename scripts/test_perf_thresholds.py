@@ -34,6 +34,7 @@ def main() -> int:
     assert data["relative_guard_ms"] <= data["cap_ms"], data
     assert data["relative_factor"] == 1.25, data
     assert data["ratio_factor"] == 1.15, data
+    assert data["baseline_stat"] == "median", data
     assert data["ratio_global_fallback"] is False, data
     assert data["trend_thr_ms"] == 4.0, data
     assert data["ci_abs_ms"] <= data["cap_ms"], data
@@ -48,6 +49,7 @@ def main() -> int:
     assert "LOCAL_ABS_MS=3.3" in proc.stdout, proc.stdout
     assert "RELATIVE_GUARD_MS=3.9" in proc.stdout, proc.stdout
     assert "RATIO_FACTOR=1.15" in proc.stdout, proc.stdout
+    assert "BASELINE_STAT=median" in proc.stdout, proc.stdout
     assert "RATIO_GLOBAL_FALLBACK=0" in proc.stdout, proc.stdout
     assert "TREND_THR_MS=4.0" in proc.stdout, proc.stdout
     checks += 1
@@ -83,6 +85,15 @@ def main() -> int:
         proc = run("--config", str(bad))
         assert proc.returncode == 2, proc
         assert "ratio_factor" in proc.stderr, proc.stderr
+        checks += 1
+
+        # v0.9.396：baseline_stat 只允许 median/p75，拼错必须拒绝，不能静默落回中位。
+        payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
+        payload["baseline_stat"] = "max"
+        bad.write_text(json.dumps(payload), encoding="utf-8")
+        proc = run("--config", str(bad))
+        assert proc.returncode == 2, proc
+        assert "baseline_stat" in proc.stderr, proc.stderr
         checks += 1
 
         payload = json.loads(DEFAULT.read_text(encoding="utf-8"))
@@ -143,7 +154,7 @@ def main() -> int:
         assert "relative_guard_ms" in proc.stderr, proc.stderr
         checks += 1
 
-    print(f"PERF_THRESHOLDS_TEST OK ({checks}/14)")
+    print(f"PERF_THRESHOLDS_TEST OK ({checks}/15)")
     return 0
 
 

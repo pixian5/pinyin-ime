@@ -218,7 +218,7 @@ HOST_MIN_SAMPLES="$(python3 scripts/perf_thresholds.py --config "$CFG" --get hos
 HOST_MIN_SAMPLES="${HOST_MIN_SAMPLES:-1}"
 # v0.9.376：group_min_samples 走 --shell（GROUP_MIN_SAMPLES），空配置时兜底 1。
 GROUP_MIN_SAMPLES="${GROUP_MIN_SAMPLES:-1}"
-echo "GATE STATUS THR | mode $(gate_effective_mode "$ENV_LABEL") | local-abs $LOCAL_ABS_MS | ci-abs $CI_ABS_MS | cap $CAP_MS | factor $RELATIVE_FACTOR | ratio-factor $RATIO_FACTOR | ratio-global $RATIO_GLOBAL_FALLBACK | host-min-samples $HOST_MIN_SAMPLES | group-min-samples $GROUP_MIN_SAMPLES | data ${PINYIN_IME_GATE_DATA:-host} | data-seed ${DATA_SEED:-host} | window $WINDOW | min-samples $MIN_SAMPLES | ci-mode ${CI_MODE:--}"
+echo "GATE STATUS THR | mode $(gate_effective_mode "$ENV_LABEL") | local-abs $LOCAL_ABS_MS | ci-abs $CI_ABS_MS | cap $CAP_MS | factor $RELATIVE_FACTOR | ratio-factor $RATIO_FACTOR | baseline-stat ${BASELINE_STAT:-median} | ratio-global $RATIO_GLOBAL_FALLBACK | host-min-samples $HOST_MIN_SAMPLES | group-min-samples $GROUP_MIN_SAMPLES | data ${PINYIN_IME_GATE_DATA:-host} | data-seed ${DATA_SEED:-host} | window $WINDOW | min-samples $MIN_SAMPLES | ci-mode ${CI_MODE:--}"
 
 # baseline 判定直接复用 gate-threshold.py，禁止这里再实现一遍回退链。
 RATIO_GLOBAL_ARGS=()

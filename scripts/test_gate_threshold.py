@@ -9,7 +9,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 46
+EXPECTED_CHECKS = 47
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -187,6 +187,25 @@ def main() -> int:
         assert int(fields[7]) == 3, fields
         assert fields[16] == "host", fields
         assert abs(float(fields[0]) - 3.565) < 0.0005, fields
+        checks += 1
+
+        # ratio + p75（v0.9.396）：3.0/3.1/3.4 的 p75=3.25（inclusive），thr=3.25×1.15=3.738。
+        run_case(tmp, [history_row(v, "host-a") for v in (3.0, 3.1, 3.4)])
+        proc = subprocess.run(
+            [
+                sys.executable, str(SCRIPT),
+                "--env", "local", "--history", str(tmp / "perf-history.tsv"),
+                "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+                "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+                "--ratio-factor", "1.15", "--mode", "ratio", "--baseline-stat", "p75",
+            ],
+            text=True, capture_output=True,
+        )
+        assert proc.returncode == 0, proc.stderr
+        fields = proc.stdout.rstrip("\n").split("\t")
+        assert fields[1] == "ratio", fields
+        assert abs(float(fields[15]) - 3.250) < 0.0005, fields
+        assert abs(float(fields[0]) - 3.737) < 0.0005, fields
         checks += 1
 
         # ratio：无同宿主，同 CPU+核数分组 2.0/2.1/2.2，baseline=2.1，level=cpu-group。

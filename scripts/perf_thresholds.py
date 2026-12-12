@@ -29,6 +29,11 @@ ratio 回退链是 host → cpu-group → global，此前只有 host 层有 host
 env abs，而 chroot 实测 p95 3.31~3.44 已高于 local_abs 3.3，会判红；fail 行不进基线，
 于是 chroot 桶永远长不出第一条，pin 参考数据就等于永久自锁。
 
+另有 baseline_stat（v0.9.396）：ratio 基线取哪个统计量。默认 median（旧行为）；
+p75 给 n≈9 的小样本桶留出自身分布宽度（0.9.395 审计：9V45 桶 med 1.996 / p75 2.233 /
+max 2.497，median×1.15=2.295 比自家 max 还低，2/9 历史样本会被自己的阈值判红；p75 档 0/9）。
+只影响 ratio，不改 abs/relative，也不改 ratio_factor。
+
 环境变量 PINYIN_IME_THRESHOLD_CONFIG 可指向另一份 JSON，供测试/临时任务使用。
 """
 from __future__ import annotations
@@ -75,6 +80,7 @@ SHELL_NAMES = {
     "ratio_global_fallback": "RATIO_GLOBAL_FALLBACK",
     "group_min_samples": "GROUP_MIN_SAMPLES",
     "data_seed": "DATA_SEED",
+    "baseline_stat": "BASELINE_STAT",
     "ci_mode": "CI_MODE",
 }
 
@@ -169,6 +175,11 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         data_seed = data["data_seed"]
         if not isinstance(data_seed, str) or data_seed not in ("off", "host"):
             _fail(f"data_seed 只能是 off/host: {data_seed!r}")
+    # baseline_stat 可选（v0.9.396）：ratio 基线取中位还是 p75；默认 median。
+    if "baseline_stat" in data:
+        baseline_stat = data["baseline_stat"]
+        if not isinstance(baseline_stat, str) or baseline_stat not in ("median", "p75"):
+            _fail(f"baseline_stat 只能是 median/p75: {baseline_stat!r}")
     if batch_p50 <= 0 or batch_p95 <= 0:
         _fail("batch_p50_ms / batch_p95_ms 必须 > 0")
     if local_warn < 0 or ci_warn < 0:

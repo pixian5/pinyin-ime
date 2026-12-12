@@ -1,3 +1,10 @@
+## v0.9.396（2026-12-12）
+
+- 给 ratio 基线加 `baseline_stat` 开关（`median` 默认 / `p75` opt-in），把 0.9.395 审计出的 9V45 自伤问题做成「一行配置可切」：默认判定逐字节不变，只有显式改成 `p75` 才生效。
+- `perf_thresholds.py` 校验只允许 `median|p75` 并导出 `BASELINE_STAT`；`gate-threshold.py` 新增 `--baseline-stat` 与 `baseline_value`（p75 用 inclusive quantiles，n=1 取原值），host / cpu-group / global / seed 四级统一换用；`gate-backtest.py --modes` 也跟随配置，避免切换后回放与真实判定静默分叉。
+- 实测同宿主键 9V45：`median thr 2.295 base 1.996` → `p75 thr 2.568 base 2.233`；配置切 p75 后不带 CLI 参数同样输出 2.568。回放 `--modes --env ci` 的反事实 fail 由 3 条降到 2 条（9V74 的 3.879 仍红，p75 不修跨实例绝对漂移）。
+- `GATE THRESHOLD PROFILE` / `GATE STATUS THR` 增加 `baseline-stat`。测试 `GATE_THRESHOLD_TEST 47/47`、`PERF_THRESHOLDS_TEST 15/15`、`GATE_BACKTEST_TEST 48/48`、`GATE_STATUS_TEST 41/41`；默认 `ratio_factor=1.15`、abs/relative 与 cap 均未动。
+
 ## v0.9.395（2026-12-12）
 
 - 新增只读工具 `scripts/gate-baseline-audit.py`：按宿主（CPU|核数|host_name）审计 ratio 基线窗口，同时打印 `median×factor` 与 `p75×factor` 两档阈值各自会「自伤」多少条历史样本；选样直接复用 `gate-threshold.py` 的 `sample_usable`/`host_key_matches`，避免第二份口径漂移。
