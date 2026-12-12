@@ -21,7 +21,7 @@
 - `HISTORY_SYNC_ATTEMPTS_TEST OK (12/12)`。
 - 旧 run `49025441361` dry-run：history 两份 `dup 4+4`，趋势旧单份 `added 1 / dup 0`，说明旧命名路径未被破坏。
 - `VERSION_MIRRORS_TEST 4/4`、`CHANGELOG_SEQUENCE_TEST 4/4`。
-- 待真实 rerun 产生 `perf-trend-ci-<run>-a1/a2.tsv` 后回捡验收；本轮不伪造数据。
+- 真实 head run `49036360939`（`343a206`）build-eval success，artifact 列表出现 `perf-trend-ci-49036360939-a1.tsv`；末行 `source=ci-run 49036360939 a1`，`judge=ratio`、`data=host`。说明导出名、source 后缀与 artifact 上传均生效。
 
 ## 未改
 
