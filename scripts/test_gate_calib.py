@@ -56,13 +56,13 @@ def write_cases(directory: Path, count: int) -> Path:
     return path
 
 
-def run(args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+def run(args: list[str], env: dict[str, str] | None = None, cwd: Path | None = None) -> subprocess.CompletedProcess:
     full_env = os.environ.copy()
     if env:
         full_env.update(env)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
-        text=True, capture_output=True, env=full_env,
+        text=True, capture_output=True, env=full_env, cwd=cwd,
     )
 
 
@@ -93,6 +93,13 @@ def main() -> int:
         expect(11.2 <= payload["total"]["median"] <= 11.3, "total 中位")
         expect(payload["total"]["max"] > payload["total"]["min"], "极差")
         expect(0 < payload["total"]["cv"] < 5, "CV 合理")
+        # 相对 CLI：调用方 cwd 是 root，脚本内部会切到临时 cwd；必须先把相对路径解析成绝对路径。
+        proc = run([
+            "--cli", "fake-cli", "--reps", "2", "--loop", "40",
+            "--cases", "bench/perf/cases.txt", "--data", "data",
+        ], cwd=root)
+        expect(proc.returncode == 0, f"相对 CLI 路径 rc {proc.returncode}: {proc.stderr}")
+
 
         # 单次失败：输出缺 PERF(SPLIT) 时退出 1，不静默给 0。
         proc = run([

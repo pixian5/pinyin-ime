@@ -152,12 +152,20 @@ def main(argv: list[str] | None = None) -> int:
         print("gate-calib: --loop 必须在 1..200", file=sys.stderr)
         return 2
 
+    # 相对路径必须先按调用方 cwd 解析成绝对路径：后面 subprocess 会切到临时 cwd，
+    # 否则 `--cli cpp/build/pinyin_ime_cli` 在临时目录里会变成 FileNotFoundError。
     cli = Path(args.cli).expanduser()
+    if not cli.is_absolute():
+        cli = (Path.cwd() / cli).resolve()
     if not cli.is_file() or not os.access(cli, os.X_OK):
         print(f"gate-calib: CLI 不可执行: {cli}", file=sys.stderr)
         return 2
     cases = Path(args.cases).expanduser()
+    if not cases.is_absolute():
+        cases = (Path.cwd() / cases).resolve()
     data = Path(args.data).expanduser()
+    if not data.is_absolute():
+        data = (Path.cwd() / data).resolve()
     if not cases.is_file() or not data.is_dir():
         print("gate-calib: cases/data 不存在", file=sys.stderr)
         return 2

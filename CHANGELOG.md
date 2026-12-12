@@ -1,3 +1,10 @@
+## v0.9.401（2026-12-12）
+
+- 修 0.9.400 CI 探针的实际失效：`gate-calib.py` 对相对 `--cli cpp/build/pinyin_ime_cli` 只在仓库 cwd 做了存在性检查，随后 `subprocess` 切到临时 cwd，执行时 `FileNotFoundError`，`CALIB PRE/POST` 只有标题没有结果；`continue-on-error` 让 job 保持 success，掩盖了失败。
+- `--cli`/`--cases`/`--data` 入口统一按调用方 cwd 解析成绝对路径，再校验；`test_gate_calib.py` 增加相对 CLI 路径用例，`GATE_CALIB_TEST 13/13`。
+- 不改探针 workload/reps/输出，不改 `thresholds.json`/ratio/cap/判定；0.9.400 的 workflow 结构保持。
+- 验证标准改为「0.9.401 自身 run 必须出现完整 `CALIB | ...` 行」，不以 job success 代替探针成功。
+
 ## v0.9.400（2026-12-12）
 
 - CI `build-eval` 在 `Decode gate` 前后各加一次 `gate-calib.py` 固定微基准探针：`--cli cpp/build/pinyin_ime_cli --reps 3 --loop 100`，日志打 `CALIB PRE/POST | run <id>`，与同 run 的 4 条 `GATE STABLE` p95 对齐，用于评估 D 的标定频率与相关性。
