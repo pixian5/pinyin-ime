@@ -4,6 +4,7 @@
 - `--cli`/`--cases`/`--data` 入口统一按调用方 cwd 解析成绝对路径，再校验；`test_gate_calib.py` 增加相对 CLI 路径用例，`GATE_CALIB_TEST 13/13`。
 - 不改探针 workload/reps/输出，不改 `thresholds.json`/ratio/cap/判定；0.9.400 的 workflow 结构保持。
 - 验证标准改为「0.9.401 自身 run 必须出现完整 `CALIB | ...` 行」，不以 job success 代替探针成功。
+- 0.9.401 自身 run `48935444972` 全绿：`CALIB PRE` 18.577ms（CV 0.67%）、`CALIB POST` 18.660ms（+0.68%），gate 4 样本 p95 `3.062/3.027/3.046/2.999`、thr `3.654–3.621`、ratio `0.964/0.961/0.967/0.952`，`PREFLIGHT OK (28s)`、PEAK30 30/30。首个真实样本：PRE/POST 差 +0.68%，同 run gate p95 2.999–3.062（-2.0%），方向一致但幅度小；需继续收集 3~5 run 再做相关性结论。回捡后 history 287→295、趋势 25→27、run 审计 51/175/3 红。
 
 ## v0.9.400（2026-12-12）
 
