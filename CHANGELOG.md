@@ -1,3 +1,11 @@
+## v0.9.404（2026-12-12）
+
+- 新增只读 `scripts/gate-calib-join.py`：把 history 的 gate 行与 `bench/calib/perf-calib-<run>.tsv` 按 run 配对（有 `run_id` 直接配，否则按 host+cpu 且落在 PRE/POST 时间窗），算 `coef = p95中位/探针`、折算 `adjusted = p95×参考探针/探针`，按 `--d-thr` 给 D 口径判定与 flip；同机相邻 run 额外打印 `CALIB JOIN PAIR` 残差。
+- 新增 `scripts/pull-ci-calib.sh`：按 `--runs` 或 `--limit` 把 0.9.402 起上传的标定 artifact 拉进 `bench/calib/`（幂等、`--dry-run`、坏 schema 判失败）。
+- 入库 5 个 run 的标定 TSV（`48952913335`/`48954004196`/`48956354482`/`48957819270`/`48963535483`），首次让探针值与同 run 的 gate p95 可用于回放；`gate-calib-join` 回放：5 个 run、3 种机型，raw p95 2.075–4.098（极差 57.3%），探针折算后 3.492–3.575（极差 2.4%）。
+- 同机 7763 相邻两次 run（`48957819270`→`48963535483`）p95 **+16.1%**、探针 **+16.3%**，残差 **-0.2pp**；红 run 在 D 口径下折算 3.492ms（margin +12.7%）会翻绿。D 仍不接入、阈值未改，等用户拍板。
+- `GATE_CALIB_JOIN_TEST 23/23`、`PULL_CI_CALIB_TEST 13/13`；`ci_static` +7 条断言；history 303→**315 行**，CI 趋势 28→**31 行**。
+
 ## v0.9.403（2026-12-12）
 
 - `bench/perf-history.tsv` 加第 19 列 `run_id`：CI 写 `GITHUB_RUN_ID` 纯数字，本机写 `-`；0.9.402 及以前 18 列表头/行读入自动补 `-`，历史 295 行已就地升级为 19 列。
@@ -6,6 +14,7 @@
 - `PERF_FILTER_TEST` **18/18**（新增 run_id 校验、18 列旧表升级）、`GATE_RUN_AUDIT_TEST` **13/13**（新增 run_id 聚 run 两例）、`MERGE_HISTORY_TEST` **6/6**（新增 19 列 artifact run_id 落库）；`ci_static` 增加 6 条 schema 断言。
 - 0.9.403 自身 run `48956354482` 整 run success：`perf-history-48956354482.tsv` 表头 19 列、4 行，`run_id` 全为 `48956354482`；`gate-run-audit --env ci --all --json` 聚成 1 run / 4 samples，p95 中位 3.532ms、4/4 ok。第五对标定 EPYC 9V74 / 4c：PRE 21.672ms（CV 2.63%）/ POST 21.774ms（+0.47%），系数 6.136，与 A（6.118）同型号差 0.29%；五对范围仍 5.729–6.276。
 - 回捡 run `48956354482`：`pull-ci-history.sh` 合并 `history +4 / dup 0`、`trend +1 / dup 0`，history 295→**299 行**（fail 15）、CI 趋势 27→**28 行**；这是 `merge-history.sh` 首次合并真实 19 列 artifact。
+- 首个红 run `48963535483`（`f2db0f5`）标定完整：build-eval 失败，gate 4/4 红，p95 `4.170/4.123/4.072/4.048`、中位 4.0975ms、thr 4.000（cap）、ratio 1.138；PRE 26.179ms / POST 24.807ms（-5.24%），第六对系数 **6.389**，六对范围 **5.729–6.389（11.5%）**。中位系数 6.127 回放六对判定不翻（F 预测 4.273 仍红），但 C 低估 6.47%。回捡后 history 303 行（fail 19）、CI 趋势仍 28 行（红 run 按策略不写趋势）。
 - 不改 `bench/perf/thresholds.json`、ratio/cap、gate 判定与 D 接入策略。
 
 ## v0.9.402（2026-12-12）

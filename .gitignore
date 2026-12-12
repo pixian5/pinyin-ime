@@ -184,6 +184,8 @@ preflight-failure.log
 bench/perf-runs/
 
 # CI 标定/历史导出产物（workflow 生成，不入库）
+# 例外：bench/calib/ 是 0.9.404 起的标定回放数据集（gate-calib-join.py 的输入），要入库。
 perf-calib-*.tsv
+!bench/calib/perf-calib-*.tsv
 perf-history-*.tsv
 perf-trend-ci-*.tsv

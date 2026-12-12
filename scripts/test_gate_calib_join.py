@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""v0.9.404：gate-calib-join.py 的离线自测。
+
+用合成 history + calib TSV 覆盖：
+  - 按 run_id 精确配对（即使时间在窗口外）；
+  - 无 run_id 时按 host+cpu+时间窗配对；
+  - 同机相邻 run 的探针残差（same-speed）；
+  - D 判定翻转（红→绿、绿→红）；
+  - 无标定块、probe=pre 与 mean 的差异、--json 键。
+"""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "gate-calib-join.py"
+HEADER = "\t".join([
+    "timestamp", "version", "mode", "p50_ms", "p95_ms", "p99_ms", "mean_ms", "env",
+    "thr_ms", "margin_pct", "cpu_model", "cpu_cores", "host_name", "host", "load1",
+    "gate", "judge", "data", "run_id",
+])
+CALIB_HEADER = "\t".join([
+    "timestamp", "cli_version", "phase", "run_id", "host_name", "cpu_model", "cores",
+    "reps", "loop", "total_med_ms", "total_min_ms", "total_max_ms", "cv_pct",
+    "type_med_ms", "cand_med_ms",
+])
+
+passed = 0
+failed = 0
+
+
+def check(name, cond, detail=""):
+    global passed, failed
+    if cond:
+        passed += 1
+    else:
+        failed += 1
+        print(f"FAIL: {name} {detail}")
+
+
+def hrow(ts, p95, gate="ok", run="-", cpu="EPYC 7763", cores="4",
+         host="runnervmdxvd2", env="ci", data="host", thr="4.000"):
+    return "\t".join([
+        ts, "0.9.403", "decode-gate", "2.900", f"{p95:.3f}", "0", "0", env, thr, "0.0",
+        cpu, cores, host, "x", "1.2", gate, "ratio", data, run,
+    ])
+
+
+def calib(rows):
+    return "\n".join([CALIB_HEADER] + rows) + "\n"
+
+
+def crow(ts, phase, run, ms, host="runnervmdxvd2", cpu="EPYC 7763"):
+    return "\t".join([
+        ts, "0.9.403", phase, run, host, cpu, "4", "3", "100",
+        f"{ms:.3f}", f"{ms:.3f}", f"{ms:.3f}", "1.0", f"{ms:.3f}", "0.100",
+    ])
+
+
+def run_tool(history_rows, calib_rows, extra=None):
+    tmp = Path(tempfile.mkdtemp())
+    (tmp / "history.tsv").write_text(HEADER + "\n" + "\n".join(history_rows) + "\n", encoding="utf-8")
+    (tmp / "calib").mkdir()
+    groups = {}
+    for row in calib_rows:
+        run = row.split("\t")[3]
+        groups.setdefault(run, []).append(row)
+    for run, rows in groups.items():
+        (tmp / "calib" / f"perf-calib-{run}.tsv").write_text(calib(rows), encoding="utf-8")
+    cmd = [sys.executable, str(SCRIPT), "--history", str(tmp / "history.tsv"),
+           "--calib-dir", str(tmp / "calib")] + (extra or [])
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    return proc, tmp
+
+
+def case_basic():
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 3.0, run="111"),
+        hrow("2026-12-12T10:00:40+00:00", 3.2, run="111"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+    ]
+    proc, tmp = run_tool(rows, calib_rows)
+    check("basic rc", proc.returncode == 0, proc.stderr)
+    check("basic matched 2", "matched 2" in proc.stdout, proc.stdout)
+    check("basic coef", "coef 0.1550" in proc.stdout, proc.stdout)
+    check("basic D pass", "D pass" in proc.stdout, proc.stdout)
+    check("basic flip -", "| flip -" in proc.stdout, proc.stdout)
+    check("basic no-probe 0", "no-probe 0" in proc.stdout, proc.stdout)
+
+
+def case_runid_outside_window():
+    rows = [hrow("2026-12-12T12:00:00+00:00", 3.0, run="111")]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("runid outside window matched", "matched 1" in proc.stdout, proc.stdout)
+
+
+def case_time_window():
+    rows = [hrow("2026-12-12T10:00:15+00:00", 3.0, run="-")]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "999", 20.0),
+        crow("2026-12-12T10:00:30+00:00", "post", "999", 20.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("time window matched", "matched 1" in proc.stdout, proc.stdout)
+
+
+def case_time_window_miss():
+    rows = [hrow("2026-12-12T10:10:00+00:00", 3.0, run="-")]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "999", 20.0),
+        crow("2026-12-12T10:00:30+00:00", "post", "999", 20.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows, ["--slack-sec", "60"])
+    check("time window miss no-probe", "matched 0" in proc.stdout and "no-probe 1" in proc.stdout, proc.stdout)
+
+
+def case_flip_green():
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 4.1, gate="fail", run="111", thr="4.000"),
+        hrow("2026-12-12T10:02:20+00:00", 3.5, gate="ok", run="222", thr="4.000"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 26.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 26.0),
+        crow("2026-12-12T10:02:00+00:00", "pre", "222", 21.0),
+        crow("2026-12-12T10:03:00+00:00", "post", "222", 21.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("flip green", "flip green" in proc.stdout, proc.stdout)
+    check("flip green summary", "flips green 1 red 0" in proc.stdout, proc.stdout)
+
+
+def case_flip_red():
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 3.5, gate="ok", run="111", thr="4.000"),
+        hrow("2026-12-12T10:02:20+00:00", 4.1, gate="ok", run="222", thr="4.000"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+        crow("2026-12-12T10:02:00+00:00", "pre", "222", 13.0),
+        crow("2026-12-12T10:03:00+00:00", "post", "222", 13.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("flip red", "flip red" in proc.stdout, proc.stdout)
+    check("flip red summary", "flips green 0 red 1" in proc.stdout, proc.stdout)
+
+
+def case_no_calib():
+    rows = [hrow("2026-12-12T10:00:20+00:00", 3.0, run="111")]
+    proc, _ = run_tool(rows, [])
+    check("no calib rc", proc.returncode == 0, proc.stderr)
+    check("no calib blocks 0", "blocks 0" in proc.stdout, proc.stdout)
+
+
+def case_probe_pre_vs_mean():
+    rows = [hrow("2026-12-12T10:00:20+00:00", 3.0, run="111")]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 24.0),
+    ]
+    proc_mean, _ = run_tool(rows, calib_rows)
+    proc_pre, _ = run_tool(rows, calib_rows, ["--probe", "pre"])
+    check("probe mean 22", "probe 22.000" in proc_mean.stdout, proc_mean.stdout)
+    check("probe pre 20", "probe 20.000" in proc_pre.stdout, proc_pre.stdout)
+
+
+def case_pair_same_speed():
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 3.0, run="111"),
+        hrow("2026-12-12T10:10:20+00:00", 3.48, run="222"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+        crow("2026-12-12T10:10:00+00:00", "pre", "222", 23.2),
+        crow("2026-12-12T10:11:00+00:00", "post", "222", 23.2),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("pair line", "CALIB JOIN PAIR | host runnervmdxvd2" in proc.stdout, proc.stdout)
+    check("pair same-speed", "same-speed yes" in proc.stdout, proc.stdout)
+
+
+def case_json():
+    rows = [hrow("2026-12-12T10:00:20+00:00", 3.0, run="111")]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows, ["--json"])
+    check("json rc", proc.returncode == 0, proc.stderr)
+    try:
+        data = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        check("json parse", False, str(exc))
+        return
+    check("json keys", set(data) == {"runs", "pairs", "summary"}, str(data.keys()))
+    check("json summary coef", abs(data["summary"]["coef_med"] - 0.15) < 1e-9, data["summary"])
+    check("json run n", data["runs"][0]["n"] == 1, data["runs"])
+
+
+def main():
+    for case in (case_basic, case_runid_outside_window, case_time_window,
+                 case_time_window_miss, case_flip_green, case_flip_red,
+                 case_no_calib, case_probe_pre_vs_mean, case_pair_same_speed, case_json):
+        case()
+    total = passed + failed
+    print(f"GATE_CALIB_JOIN_TEST {passed}/{total}")
+    if failed:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

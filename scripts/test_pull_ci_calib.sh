@@ -1,0 +1,137 @@
+#!/bin/bash
+# v0.9.404：pull-ci-calib.sh 的离线自测（假 curl，不联网）。
+# 覆盖：帮助、--limit 校验、无令牌、已存在跳过、无 artifact、成功下载、坏 schema、非法 run id。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+fail=0
+pass=0
+
+ok() { pass=$((pass + 1)); }
+bad() { echo "FAIL: $1"; fail=1; }
+
+# 假 curl：按 URL 返回 artifacts JSON 或拷贝预置 zip，支持 -o 与 shell 重定向两种调用
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/curl" <<'STUB'
+#!/bin/bash
+url=""
+out=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) out="$2"; shift 2 ;;
+    -H|--header) shift 2 ;;
+    -s|-S|-sS|-L) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+case "$url" in
+  *"/artifacts"*)
+    if [ -n "$out" ]; then printf '%s' "${CALIB_STUB_JSON:-{\}}" > "$out"
+    else printf '%s' "${CALIB_STUB_JSON:-{\}}"; fi ;;
+  *.zip)
+    cp "${CALIB_STUB_ZIP:?}" "$out" ;;
+  *) : ;;
+esac
+STUB
+chmod +x "$TMP/bin/curl"
+export PATH="$TMP/bin:$PATH"
+
+# 预置两个 zip：一个好 TSV，一个坏 schema
+python3 - "$TMP" <<'PY'
+import sys
+import zipfile
+from pathlib import Path
+tmp = Path(sys.argv[1])
+good = tmp / "good.tsv"
+good.write_text(
+    "timestamp\tcli_version\tphase\trun_id\thost_name\tcpu_model\tcores\treps\tloop\t"
+    "total_med_ms\ttotal_min_ms\ttotal_max_ms\tcv_pct\ttype_med_ms\tcand_med_ms\n"
+    "2026-12-12T10:00:00+00:00\t0.9.403\tpre\t123\th\tc\t4\t3\t100\t20.0\t20.0\t20.0\t1.0\t20.0\t0.1\n",
+    encoding="utf-8",
+)
+for name, src in (("good.zip", good), ("bad.zip", good)):
+    with zipfile.ZipFile(tmp / name, "w") as zf:
+        if name == "bad.zip":
+            zf.writestr("perf-calib-123.tsv", "timestamp\trun_id\n2026-12-12\t123\n")
+        else:
+            zf.write(src, "perf-calib-123.tsv")
+PY
+
+run_case() {
+  # $1=期望 rc  $2=期望子串  $3...=参数；环境用 CALIB_STUB_* 设
+  local want_rc="$1" want="$2"
+  shift 2
+  local out rc
+  set +e
+  out="$(bash "$ROOT/scripts/pull-ci-calib.sh" "$@" 2>&1)"
+  rc=$?
+  set -e
+  if [ "$rc" -ne "$want_rc" ]; then bad "rc=$rc want=$want_rc out=$out"; return; fi
+  if ! printf '%s' "$out" | grep -q -- "$want"; then bad "缺 '$want' out=$out"; return; fi
+  ok
+}
+
+# 1 帮助
+out="$(bash "$ROOT/scripts/pull-ci-calib.sh" -h 2>&1)"
+printf '%s' "$out" | grep -q -- '--runs' && ok || bad "-h 缺 --runs"
+
+# 2 --limit 0
+set +e
+out="$(bash "$ROOT/scripts/pull-ci-calib.sh" --limit 0 2>&1)"; rc=$?
+set -e
+[ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q '在 1–100 之间' && ok || bad "--limit 0 rc=$rc out=$out"
+
+# 3 无令牌（HOME 指向空目录，GITHUB_TOKEN 置空）
+mkdir -p "$TMP/emptyhome"
+set +e
+out="$(HOME="$TMP/emptyhome" GITHUB_TOKEN= bash "$ROOT/scripts/pull-ci-calib.sh" --runs 123 2>&1)"; rc=$?
+set -e
+[ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q '无 GitHub token' && ok || bad "无令牌 rc=$rc out=$out"
+
+# 4 已存在跳过
+DEST="$TMP/dest"
+mkdir -p "$DEST"
+printf 'exists\n' > "$DEST/perf-calib-123.tsv"
+run_case 0 "skip exists" --runs 123 --dest "$DEST"
+run_case 0 "done 0 | skip 1 | fail 0" --runs 123 --dest "$DEST"
+
+# 5 无 artifact
+mkdir -p "$TMP/dest2"
+CALIB_STUB_JSON='{"total_count":0,"artifacts":[]}' \
+  run_case 0 "skip no artifact" --runs 123 --dest "$TMP/dest2"
+CALIB_STUB_JSON='{"total_count":0,"artifacts":[]}' \
+  run_case 0 "done 0 | skip 1 | fail 0" --runs 123 --dest "$TMP/dest2"
+
+# 6 成功下载
+mkdir -p "$TMP/dest3"
+CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+CALIB_STUB_ZIP="$TMP/good.zip" \
+  run_case 0 "ok | perf-calib-123.tsv | 2 行" --runs 123 --dest "$TMP/dest3"
+if [ -s "$TMP/dest3/perf-calib-123.tsv" ] && head -n 1 "$TMP/dest3/perf-calib-123.tsv" | grep -q total_med_ms; then
+  ok
+else
+  bad "下载后文件缺失或头不对"
+fi
+
+# 7 坏 schema
+mkdir -p "$TMP/dest4"
+CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+CALIB_STUB_ZIP="$TMP/bad.zip" \
+  run_case 3 "fail schema" --runs 123 --dest "$TMP/dest4"
+
+# 8 非法 run id
+set +e
+out="$(bash "$ROOT/scripts/pull-ci-calib.sh" --runs abc 2>&1)"; rc=$?
+set -e
+[ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "run id 非法" && ok || bad "非法 id rc=$rc out=$out"
+
+# 9 dry-run 不落盘
+mkdir -p "$TMP/dest5"
+CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+  run_case 0 "dry" --runs 123 --dest "$TMP/dest5" --dry-run
+[ ! -s "$TMP/dest5/perf-calib-123.tsv" ] && ok || bad "dry-run 竟然落盘了"
+
+echo "PULL_CI_CALIB_TEST $pass/$((pass + fail))"
+[ "$fail" = 0 ]

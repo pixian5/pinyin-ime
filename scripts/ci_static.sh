@@ -290,6 +290,14 @@ check "基线自伤审计自测" python3 scripts/test_gate_baseline_audit.py
 check "基线审计复用门禁选样口径" grep -q 'gate.sample_usable' scripts/gate-baseline-audit.py
 check "门禁按 run 审计自测" python3 scripts/test_gate_run_audit.py
 check "run 审计复用 history 解析" grep -q 'gate.read_rows' scripts/gate-run-audit.py
+check "门禁标定配对自测" python3 scripts/test_gate_calib_join.py
+check "标定配对复用 history 解析" grep -q 'gate.read_rows' scripts/gate-calib-join.py
+check "标定配对打印同机残差" grep -q -- 'CALIB JOIN PAIR |' scripts/gate-calib-join.py
+check "CI 标定拉取自测" bash scripts/test_pull_ci_calib.sh
+check "标定数据目录存在" test -d bench/calib
+check "标定数据含 0.9.403 首对" test -s bench/calib/perf-calib-48956354482.tsv
+check "标定数据口径为 15 列" bash -c 'head -n1 bench/calib/perf-calib-48956354482.tsv | awk -F"\t" "{exit NF==15?0:1}"'
+
 check "门禁采样前接入机型校验" grep -q 'check_host_model.py' scripts/gate-stable.sh
 check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gate-decode.sh
 check "门禁稳定入口读统一阈值" grep -q 'perf_thresholds.py' scripts/gate-stable.sh
