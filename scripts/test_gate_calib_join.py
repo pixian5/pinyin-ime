@@ -225,11 +225,32 @@ def case_d_thr_run():
     check("d-thr run per-run threshold", "D fail @ 2.500" in proc.stdout, proc.stdout)
 
 
+def case_ref_scope_host():
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 4.0, gate="fail", run="111", host="hostA"),
+        hrow("2026-12-12T10:10:20+00:00", 3.5, gate="ok", run="222", host="hostA"),
+        hrow("2026-12-12T10:20:20+00:00", 2.0, gate="ok", run="333", host="hostB", cpu="EPYC 9V45"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 25.0, host="hostA"),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 25.0, host="hostA"),
+        crow("2026-12-12T10:10:00+00:00", "pre", "222", 22.0, host="hostA"),
+        crow("2026-12-12T10:11:00+00:00", "post", "222", 22.0, host="hostA"),
+        crow("2026-12-12T10:20:00+00:00", "pre", "333", 13.0, host="hostB", cpu="EPYC 9V45"),
+        crow("2026-12-12T10:21:00+00:00", "post", "333", 13.0, host="hostB", cpu="EPYC 9V45"),
+    ]
+    proc, _ = run_tool(rows, calib_rows, ["--ref-scope", "host", "--d-thr", "run"])
+    check("ref host label", "ref-scope host" in proc.stdout, proc.stdout)
+    check("ref host group median", "ref 23.500 host" in proc.stdout, proc.stdout)
+    check("ref host slow-machine flip", "flips green 1 red 0" in proc.stdout, proc.stdout)
+    check("ref host lone-run self median", "ref 13.000 host" in proc.stdout, proc.stdout)
+
+
 def main():
     for case in (case_basic, case_runid_outside_window, case_time_window,
                  case_time_window_miss, case_flip_green, case_flip_red,
                  case_no_calib, case_probe_pre_vs_mean, case_pair_same_speed,
-                 case_d_thr_run, case_json):
+                 case_d_thr_run, case_ref_scope_host, case_json):
         case()
     total = passed + failed
     print(f"GATE_CALIB_JOIN_TEST {passed}/{total}")

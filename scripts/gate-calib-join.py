@@ -18,11 +18,14 @@ gate-calib-join.py — 把 history 的 gate 行和 bench/calib 的标定探针�
   - 行没有 run_id（本机/旧 CI 行）→ 同 host_name + 同 cpu_model，且时间落在
     该 run 的 PRE/POST 区间（前后各放宽 --slack-sec 秒）；
   - 探针取 --probe mean|pre|post，默认 mean（PRE 与 POST 的算术均值）。
-  - 参考探针默认取所有配对 run 探针的中位，可用 --ref-probe 覆盖。
+  - 参考探针默认取所有配对 run 探针的中位，可用 --ref-probe 覆盖；
+  - --ref-scope host|cpu 时，每条 run 用同 host（含 CPU/核数）或同 CPU 组所有 run
+    的探针中位作参考，避免拿全局基准去折算天生快/慢的机器。
 
 用法：
   python3 scripts/gate-calib-join.py
   python3 scripts/gate-calib-join.py --calib-dir bench/calib --d-thr 4.0
+  python3 scripts/gate-calib-join.py --ref-scope host --d-thr run
   python3 scripts/gate-calib-join.py --env all --data host --json
 退出码：0 正常（没有可配对的块也正常）；2 参数或输入错误。
 """
@@ -159,7 +162,9 @@ def main(argv=None):
     ap.add_argument("--env", default="ci", choices=["ci", "local", "all"], help="只看某个 env")
     ap.add_argument("--data", default="host", choices=["host", "chroot", "all"], help="数据口径")
     ap.add_argument("--probe", default="mean", choices=["mean", "pre", "post"], help="探针取值")
-    ap.add_argument("--ref-probe", type=float, default=None, help="参考探针（默认取配对块中位）")
+    ap.add_argument("--ref-probe", type=float, default=None, help="参考探针（覆盖所有 run）")
+    ap.add_argument("--ref-scope", default="global", choices=["global", "host", "cpu"],
+                    help="参考探针口径：global 全局中位；host/cpu 用同组所有 run 的中位")
     ap.add_argument("--d-thr", default="4.0",
                     help="D 口径的折算 p95 阈值（ms）；run = 每条 run 用自身 gate thr")
     ap.add_argument("--slack-sec", type=int, default=180, help="时间窗前后放宽秒数")
@@ -185,6 +190,9 @@ def main(argv=None):
         if fixed_d_thr <= 0:
             print("CALIB JOIN FAIL: --d-thr 必须为正", file=sys.stderr)
             return 2
+    if args.ref_probe is not None and args.ref_probe <= 0:
+        print("CALIB JOIN FAIL: --ref-probe 必须为正", file=sys.stderr)
+        return 2
 
     gate = load_module("_gate_threshold", "gate-threshold.py")
     rows = [pad(r) for r in gate.read_rows(history)]
@@ -246,12 +254,34 @@ def main(argv=None):
             "first_ts": group[0][0].isoformat(),
         })
 
-    ref = args.ref_probe
-    if ref is None:
-        ref = statistics.median(e["probe"] for e in entries)
+    global_ref = args.ref_probe
+    if global_ref is None:
+        global_ref = statistics.median(e["probe"] for e in entries)
+    # D 的参考基准可以按「全局」或「同机/同 CPU」取。逐 run 阈值场景下，机器速度
+    # 要与同组自己的历史比；全局中位会把 9V45 这类天生快的机器折算成慢机器。
+    scope_groups = {}
+    for entry in entries:
+        if args.ref_scope == "host":
+            key = (entry["host"], entry["cpu"], entry["cores"])
+        else:
+            key = (entry["cpu"], entry["cores"])
+        scope_groups.setdefault(key, []).append(entry)
     for entry in entries:
         entry["coef"] = entry["p95_med"] / entry["probe"] if entry["probe"] else 0.0
-        entry["adjusted"] = entry["p95_med"] * ref / entry["probe"] if entry["probe"] else 0.0
+        if args.ref_probe is not None:
+            entry["ref_probe"], entry["ref_source"] = global_ref, "fixed"
+        elif args.ref_scope == "global":
+            entry["ref_probe"], entry["ref_source"] = global_ref, "global"
+        else:
+            key = ((entry["host"], entry["cpu"], entry["cores"])
+                   if args.ref_scope == "host" else (entry["cpu"], entry["cores"]))
+            probes = [e["probe"] for e in scope_groups[key] if e["probe"] > 0]
+            if probes:
+                entry["ref_probe"], entry["ref_source"] = statistics.median(probes), args.ref_scope
+            else:
+                entry["ref_probe"], entry["ref_source"] = global_ref, "global"
+        entry["adjusted"] = (entry["p95_med"] * entry["ref_probe"] / entry["probe"]
+                             if entry["probe"] else 0.0)
         # --d-thr run：用当前 run 自己的 gate thr 判折算 p95，回答「只做校准、不换阈值会不会翻」。
         if d_thr_run and entry["thr"] > 0:
             entry["d_thr"] = entry["thr"]
@@ -303,7 +333,8 @@ def main(argv=None):
         "rows": len(rows),
         "matched": sum(e["n"] for e in entries),
         "no_probe": no_probe,
-        "ref_probe": ref,
+        "ref_probe": global_ref,
+        "ref_scope": "fixed" if args.ref_probe is not None else args.ref_scope,
         "d_thr": "run" if d_thr_run else fixed_d_thr,
         "coef_min": min(coefs),
         "coef_med": statistics.median(coefs),
@@ -328,7 +359,7 @@ def main(argv=None):
         f"CALIB JOIN | history {history} | calib {Path(args.calib_dir)} | env {args.env}"
         f" | data {args.data} | probe {args.probe} | blocks {summary['blocks']}"
         f" | rows {summary['rows']} | matched {summary['matched']} | no-probe {summary['no_probe']}"
-        f" | ref-probe {fmt(ref)} | d-thr {'run' if d_thr_run else fmt(fixed_d_thr)}"
+        f" | ref-probe {fmt(global_ref)} | ref-scope {summary['ref_scope']} | d-thr {'run' if d_thr_run else fmt(fixed_d_thr)}"
     )
     for entry in entries:
         print(
@@ -337,7 +368,8 @@ def main(argv=None):
             f" | p95-range {fmt(entry['p95_min'])}-{fmt(entry['p95_max'])}"
             f" | thr {fmt(entry['thr'])} | gate {entry['gate']}"
             f" | probe {fmt(entry['probe'])} | coef {fmt(entry['coef'], 4)}"
-            f" | adjusted {fmt(entry['adjusted'])} | D {entry['d_state']} @ {fmt(entry['d_thr'])}"
+            f" | adjusted {fmt(entry['adjusted'])} | ref {fmt(entry['ref_probe'])} {entry['ref_source']}"
+            f" | D {entry['d_state']} @ {fmt(entry['d_thr'])}"
             f" | d-margin {entry['d_margin']:+.1f}% | flip {entry['flip']}"
         )
     print(

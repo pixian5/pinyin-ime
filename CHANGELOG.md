@@ -1,3 +1,10 @@
+## v0.9.408（2026-12-12）
+
+- `gate-calib-join.py` 新增 `--ref-scope global|host|cpu`：`host`/`cpu` 用同组所有 run 的探针中位作参考，不再用全局中位折算天生快/慢的机器；默认仍 `global`。
+- 7 run 实测：`--ref-scope host --d-thr run` 下 9V45 `48952913335` 折算回自身 `2.075ms`（thr 2.359，`D pass`），不再被全局基准折算成 3.440 而假红；7763 红 run `48963535483` 折算 3.810ms（thr 4.000，`D pass`）翻绿，同机对残差仍 -0.2pp，归因机器变慢。汇总 `flips green 1 red 0`、`d-margin-min +4.6%`。
+- 组内系数极差仍 **3.0%**；跨组 adjusted 不可直接比较，9V45 组内只有 1 个 run、参考即自身。
+- `GATE_CALIB_JOIN_TEST` 26→**30/30**；不改阈值/判定。
+
 ## v0.9.407（2026-12-12）
 
 - 修 0.9.406 的 CI 假红：run `48986096525` 的 `build-eval` 步骤 5「Build and unit tests」失败，根因是 `test_gate_status.sh` 的默认 group-min 用例只接受 `level cpu-group|host`；新 runner 的 CPU 组无样本时 `gate-threshold.py` 正常返回 `global-skip`，测试把它当失败。
