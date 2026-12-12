@@ -5,6 +5,7 @@
 - `gate-run-audit.py` 有数字 `run_id` 时按 id 精确聚 run（同 run 跨 gap 不拆、不同 id 相邻也不并），`run_id=-` 的旧行仍走「版本不变 + ≤600s」启发式；文本/JSON 输出带 `run_id`。
 - `PERF_FILTER_TEST` **18/18**（新增 run_id 校验、18 列旧表升级）、`GATE_RUN_AUDIT_TEST` **13/13**（新增 run_id 聚 run 两例）、`MERGE_HISTORY_TEST` **6/6**（新增 19 列 artifact run_id 落库）；`ci_static` 增加 6 条 schema 断言。
 - 0.9.403 自身 run `48956354482` 整 run success：`perf-history-48956354482.tsv` 表头 19 列、4 行，`run_id` 全为 `48956354482`；`gate-run-audit --env ci --all --json` 聚成 1 run / 4 samples，p95 中位 3.532ms、4/4 ok。第五对标定 EPYC 9V74 / 4c：PRE 21.672ms（CV 2.63%）/ POST 21.774ms（+0.47%），系数 6.136，与 A（6.118）同型号差 0.29%；五对范围仍 5.729–6.276。
+- 回捡 run `48956354482`：`pull-ci-history.sh` 合并 `history +4 / dup 0`、`trend +1 / dup 0`，history 295→**299 行**（fail 15）、CI 趋势 27→**28 行**；这是 `merge-history.sh` 首次合并真实 19 列 artifact。
 - 不改 `bench/perf/thresholds.json`、ratio/cap、gate 判定与 D 接入策略。
 
 ## v0.9.402（2026-12-12）

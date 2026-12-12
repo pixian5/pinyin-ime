@@ -294,3 +294,7 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-12T05:22:20+00:00	0.9.401	decode-gate	2.155	3.027	0.000	0.000	ci	3.624	16.47	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.28	ok	ratio	host	-
 2026-12-12T05:23:10+00:00	0.9.401	decode-gate	2.153	3.046	0.000	0.000	ci	3.622	15.92	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.12	ok	ratio	host	-
 2026-12-12T05:24:00+00:00	0.9.401	decode-gate	2.148	2.999	0.000	0.000	ci	3.621	17.18	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.11	ok	ratio	host	-
+2026-12-12T09:15:35+00:00	0.9.403	decode-gate	2.550	3.583	0.000	0.000	ci	3.602	0.53	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.52	ok	ratio	host	48956354482
+2026-12-12T09:16:28+00:00	0.9.403	decode-gate	2.312	3.363	0.000	0.000	ci	3.609	6.82	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.27	ok	ratio	host	48956354482
+2026-12-12T09:17:22+00:00	0.9.403	decode-gate	2.460	3.481	0.000	0.000	ci	3.612	3.63	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.20	ok	ratio	host	48956354482
+2026-12-12T09:18:19+00:00	0.9.403	decode-gate	2.611	3.607	0.000	0.000	ci	3.614	0.18	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.08	ok	ratio	host	48956354482
