@@ -1,3 +1,10 @@
+## v0.9.397（2026-12-12）
+
+- 新增只读 `scripts/gate-run-audit.py`，把 history 样本按「env+data、版本不变、间隔 ≤600s」聚成 run，输出 `n/over/fail`、p95 `min/med/p75/max`、run 内 `spread`、`hidden-median` 与 run 级 verdict；默认只列红 run，`--all/--json/--since` 可选。
+- 真实 history（env ci / data host）：`runs 46 / samples 155 / red 3 / max-spread 24.1%`。三条红 run：0.9.390 n3 全红 spread 4.5%、0.9.391 n3 全红 4.2%、`94d7662` n4 全红 **23.1%**（p95 2.311/2.776/2.852/2.952，thr 2.295，p75 2.852 仍高于 p75 基线 2.568）。
+- 绿 run 里也见到 24.1% 的 run 内 spread（0.9.313，n2，p95 2.713–3.458，thr 4.000）；D 若只在 run 开头标定一次，无法跟踪这类漂移，至少需前后各标一次或只用于跨 run 漂移。
+- 自测 `GATE_RUN_AUDIT_TEST 11/11`（聚合、gap 切分/合并、mixed、hidden-median、env/data/since、JSON、空 history），接入 `ci_static` 两条断言；不改 `thresholds.json`、不改判定。
+
 ## v0.9.396（2026-12-12）
 
 - 给 ratio 基线加 `baseline_stat` 开关（`median` 默认 / `p75` opt-in），把 0.9.395 审计出的 9V45 自伤问题做成「一行配置可切」：默认判定逐字节不变，只有显式改成 `p75` 才生效。

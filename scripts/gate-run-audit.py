@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""
+gate-run-audit.py — 把 history 里连续的样本还原成「一次 run」，按 run 给结论（只读）。
+
+背景（0.9.396 收尾）：
+  回捡 94d7662 时，把日志里一条 `median 2.311` 当成了整次 run 的结论，得出
+  「p75 可放过 94d7662」；实际同 run 还有 2.734/2.819/2.952 三条，p75 只过 1/4。
+  根因是 history 一行一个样本，没有 run_id：单看一行，永远不知道同一 run 还有没有别的
+  样本、有没有 fail。本工具按时间间隔 + 版本把行聚成 run，并明确回答：
+    - 这次 run 一共几条样本、几条超阈值、几条 gate=fail；
+    - p95 的 min/median/p75/max 与 run 内 spread（跨样本漂移）；
+    - 「只看 run 中位」会不会漏掉这次红（hidden-median）。
+
+  这是审计视图，不参与门禁判定，也不改 history。默认只打印红 run；
+  `--all` 才列出全部；`--json` 给机器读。
+
+分组口径：
+  - 同 env、同 data（unknown 归 host）、版本不变，且相邻样本时间差 <= --gap（默认 600s）；
+  - 版本变化必切分（同一版本可能隔十几分钟又跑一次，靠 gap 切）；
+  - gap 调小会把一次长 run 切碎，调大会把两次近邻 run 合并，按需覆盖。
+
+用法：
+  python3 scripts/gate-run-audit.py                 # env ci、data host，只列红 run
+  python3 scripts/gate-run-audit.py --all
+  python3 scripts/gate-run-audit.py --env all --data all --since 2026-12-10
+  python3 scripts/gate-run-audit.py --json
+退出码：0 正常（有红 run 也算正常）；2 参数/输入错误。
+"""
+import argparse
+import importlib.util
+import json
+import statistics
+import sys
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+DEFAULT_HISTORY = REPO / "bench" / "perf-history.tsv"
+
+
+def load_gate_module():
+    """复用 gate-threshold.py 的 read_rows，避免第二份解析口径。"""
+    path = REPO / "scripts" / "gate-threshold.py"
+    spec = importlib.util.spec_from_file_location("_gate_threshold", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def p75(values):
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return ordered[0]
+    _, _, q75 = statistics.quantiles(ordered, n=4, method="inclusive")
+    return q75
+
+
+def data_family(row):
+    """history 第 18 列：host/chroot/unknown；空与 unknown 都归 host。"""
+    value = row[17].strip().lower() if len(row) > 17 else ""
+    return "chroot" if value == "chroot" else "host"
+
+
+def gate_value(row):
+    return row[15].strip().lower() if len(row) > 15 else "unknown"
+
+
+def parse_time(row):
+    try:
+        return datetime.fromisoformat(row[0].strip())
+    except ValueError:
+        return None
+
+
+def collect(rows, env, data, since):
+    """按 env/data/since 过滤，并按时间排序。"""
+    out = []
+    for row in rows:
+        if env != "all" and row[7] != env:
+            continue
+        if data != "all" and data_family(row) != data:
+            continue
+        ts = parse_time(row)
+        if ts is None:
+            continue
+        if since is not None and ts.date() < since:
+            continue
+        out.append((ts, row))
+    out.sort(key=lambda item: item[0])
+    return out
+
+
+def group_runs(items, gap_sec):
+    """连续样本聚成 run：版本不变且间隔不超过 gap。"""
+    groups = []
+    current = []
+    last_ts = None
+    for ts, row in items:
+        if current:
+            same_version = row[1] == current[-1][1][1]
+            close = last_ts is not None and (ts - last_ts).total_seconds() <= gap_sec
+            if not same_version or not close:
+                groups.append(current)
+                current = []
+        current.append((ts, row))
+        last_ts = ts
+    if current:
+        groups.append(current)
+    return groups
+
+
+def summarize(group):
+    """把一组行汇总成 run 视图。"""
+    rows = [row for _, row in group]
+    p95s = [float(row[4]) for row in rows]
+    thrs = [float(row[8]) for row in rows]
+    over = sum(1 for row in rows if float(row[4]) > float(row[8]) + 1e-9)
+    fails = sum(1 for row in rows if gate_value(row) == "fail")
+    unknown = sum(1 for row in rows if gate_value(row) == "unknown")
+    med_p95 = statistics.median(p95s)
+    med_thr = statistics.median(thrs)
+    spread = ((max(p95s) - min(p95s)) / med_p95 * 100.0) if med_p95 > 0 else 0.0
+    start, end = group[0][0], group[-1][0]
+    verdict = "red" if over > 0 or fails > 0 else "ok"
+    if over == 0:
+        state = "ok"
+    elif over == len(rows):
+        state = "fail"
+    else:
+        state = "mixed"
+    # 「只看 run 中位」会不会漏红：中位 p95 <= 中位 thr，但 run 内仍有样本超阈值。
+    hidden_median = verdict == "red" and med_p95 <= med_thr + 1e-9
+    return {
+        "start": start.isoformat(timespec="seconds"),
+        "end": end.isoformat(timespec="seconds"),
+        "duration_s": int((end - start).total_seconds()),
+        "version": rows[0][1].strip() or "-",
+        "env": rows[0][7].strip() or "-",
+        "data": data_family(rows[0]),
+        "host": rows[0][12].strip() or "-",
+        "cpu": rows[0][10].strip() or "-",
+        "n": len(rows),
+        "over": over,
+        "fail": fails,
+        "unknown": unknown,
+        "p95_min": min(p95s),
+        "p95_median": med_p95,
+        "p95_p75": p75(p95s),
+        "p95_max": max(p95s),
+        "spread_pct": spread,
+        "thr_min": min(thrs),
+        "thr_max": max(thrs),
+        "verdict": verdict,
+        "state": state,
+        "hidden_median": hidden_median,
+    }
+
+
+def fmt_thr(run):
+    if abs(run["thr_min"] - run["thr_max"]) < 1e-9:
+        return f"{run['thr_min']:.3f}"
+    return f"{run['thr_min']:.3f}..{run['thr_max']:.3f}"
+
+
+def render(run):
+    hidden = " | hidden-median yes" if run["hidden_median"] else ""
+    return (
+        f"  [{run['state'].upper()}] {run['start']}..{run['end'][11:]} | "
+        f"ver {run['version']} | {run['env']}/{run['data']} | {run['host']} | "
+        f"n {run['n']} over {run['over']} fail {run['fail']} | "
+        f"p95 {run['p95_min']:.3f}/{run['p95_median']:.3f}/{run['p95_p75']:.3f}/{run['p95_max']:.3f} "
+        f"(min/med/p75/max) | spread {run['spread_pct']:.1f}% | thr {fmt_thr(run)} | "
+        f"verdict {run['verdict']}{hidden}"
+    )
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="把 history 样本按 run 聚合审计（只读）")
+    ap.add_argument("--history", default=str(DEFAULT_HISTORY))
+    ap.add_argument("--env", default="ci", choices=["ci", "local", "all"])
+    ap.add_argument("--data", default="host", choices=["host", "chroot", "all"])
+    ap.add_argument("--gap", type=int, default=600, help="同一 run 的最大样本间隔秒数（默认 600）")
+    ap.add_argument("--since", default=None, help="只审计该日期及之后的行（YYYY-MM-DD，按行内时区）")
+    ap.add_argument("--all", action="store_true", help="列出全部 run（默认只列红 run）")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args(argv)
+
+    if args.gap < 1:
+        print(f"RUN AUDIT FAIL: 非法 gap={args.gap}", file=sys.stderr)
+        return 2
+    since = None
+    if args.since:
+        try:
+            since = datetime.fromisoformat(args.since).date()
+        except ValueError:
+            print(f"RUN AUDIT FAIL: 非法日期 {args.since}", file=sys.stderr)
+            return 2
+
+    gate = load_gate_module()
+    rows = gate.read_rows(Path(args.history))
+    if not rows:
+        print(f"RUN AUDIT FAIL: history 为空或不可读 {args.history}", file=sys.stderr)
+        return 2
+
+    items = collect(rows, args.env, args.data, since)
+    groups = group_runs(items, args.gap)
+    runs = [summarize(group) for group in groups]
+    red = [run for run in runs if run["verdict"] == "red"]
+    mixed = [run for run in red if run["state"] == "mixed"]
+    hidden = [run for run in red if run["hidden_median"]]
+    max_spread = max((run["spread_pct"] for run in runs), default=0.0)
+    shown = runs if args.all else red
+
+    if args.json:
+        print(json.dumps({
+            "env": args.env, "data": args.data, "gap": args.gap, "since": args.since,
+            "runs": len(runs), "samples": sum(run["n"] for run in runs),
+            "red": len(red), "mixed": len(mixed), "hidden_median": len(hidden),
+            "max_spread_pct": max_spread, "groups": shown,
+        }, ensure_ascii=False))
+        return 0
+
+    print(
+        f"RUN AUDIT | env {args.env} | data {args.data} | gap {args.gap}s | "
+        f"runs {len(runs)} | samples {sum(run['n'] for run in runs)} | "
+        f"red {len(red)} | mixed {len(mixed)} | hidden-median {len(hidden)} | "
+        f"max-spread {max_spread:.1f}% | shown {len(shown)}/{len(runs)}"
+    )
+    if not shown:
+        print("  (no red runs)")
+    for run in shown:
+        print(render(run))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
