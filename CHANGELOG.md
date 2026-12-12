@@ -5,6 +5,7 @@
 - `gate-run-audit.py` 按 `(run_id, version, run_attempt)` 聚 run，输出 `run <id> a1|a2`，避免同 run 的 fail/ok 两套样本被中位成一个块。
 - `gate-calib-join.py` 检测到同一 run 有多个 attempt 时打 `CALIB JOIN SKIP` 并跳过：calib TSV 仍是每个 run_id 一份、没有 attempt 字段，混算 D 会失真。
 - 测试：`MERGE_HISTORY_TEST 7→9/9`、`PERF_FILTER_TEST 18→21/21`、`GATE_RUN_AUDIT_TEST 13→14/14`、`GATE_CALIB_JOIN_TEST 32→35/35`。history 331 行已迁移 20 列。未合并 0.9.410 attempt 2 的旧 19 列 artifact；不改阈值/判定。
+- CI `49011506120`（`574789c`）`build-eval` success；artifact 4 行 20 列、`run_attempt` 全为 `1`，回捡后 history 331→335 行、趋势 34→35 行，`gate-run-audit` 输出 `run 49011506120 a1`。
 
 ## v0.9.410（2026-12-13）
 
