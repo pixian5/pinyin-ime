@@ -85,13 +85,14 @@ def main() -> int:
         proc = run([
             "--cli", str(cli), "--reps", "5", "--loop", "40",
             "--cases", str(cases), "--data", str(data), "--json",
-            "--phase", "pre", "--run-id", "12345",
+            "--phase", "pre", "--run-id", "12345", "--run-attempt", "2",
         ])
         expect(proc.returncode == 0, f"正常路径 rc {proc.returncode}: {proc.stderr}")
         payload = json.loads(proc.stdout)
         expect(payload["cli_version"] == "0.9.399", "版本号解析")
         expect(payload["reps"] == 5 and payload["loop"] == 40, "reps/loop 透传")
         expect(payload["phase"] == "pre" and payload["run_id"] == "12345", "phase/run_id 透传")
+        expect(payload["run_attempt"] == "2", "run_attempt 透传")
         expect(payload["host"] and payload["cpu_model"] and payload["cores"] >= 1, "host 元数据")
         expect(11.2 <= payload["total"]["median"] <= 11.3, "total 中位")
         expect(payload["total"]["max"] > payload["total"]["min"], "极差")
@@ -126,15 +127,24 @@ def main() -> int:
         proc = run([
             "--cli", str(cli), "--reps", "2", "--loop", "40",
             "--cases", str(cases), "--data", str(data), "--out", str(out),
-            "--phase", "post", "--run-id", "999",
+            "--phase", "post", "--run-id", "999", "--run-attempt", "2",
         ])
         expect(proc.returncode == 0, f"--out rc {proc.returncode}: {proc.stderr}")
         lines = out.read_text(encoding="utf-8").splitlines()
-        expect(lines[0].startswith("timestamp\tcli_version\tphase\trun_id"), "TSV 表头")
-        expect(len(lines) == 2 and lines[1].count("\t") == 14, "TSV 一行十五列")
+        expect(lines[0].startswith("timestamp\tcli_version\tphase\trun_id\trun_attempt"), "TSV 表头")
+        expect(len(lines) == 2 and lines[1].count("\t") == 15, "TSV 一行十六列")
         fields = lines[1].split("\t")
         expect(fields[2] == "post" and fields[3] == "999", "TSV phase/run_id")
-        expect(fields[4] and fields[5] and fields[6].isdigit(), "TSV host 元数据")
+        expect(fields[4] == "2", "TSV run_attempt")
+        expect(fields[5] and fields[6] and fields[7].isdigit(), "TSV host 元数据")
+
+        # 非法 attempt：只接受正整数或 -，退出 2（0 也不是正整数）。
+        for bad_attempt in ("a2", "0"):
+            proc = run([
+                "--cli", str(cli), "--reps", "2", "--loop", "40",
+                "--cases", str(cases), "--data", str(data), "--run-attempt", bad_attempt,
+            ])
+            expect(proc.returncode == 2, f"非法 run_attempt {bad_attempt} 退出 2")
 
         # CLI 缺失/不可执行：退出 2，不抛 traceback。
         proc = run([

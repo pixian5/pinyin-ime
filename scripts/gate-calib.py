@@ -16,6 +16,8 @@ gate-calib.py — 门禁固定微基准标定探针（只读，不写仓库 hist
   python3 scripts/gate-calib.py --reps 7 --loop 100
   python3 scripts/gate-calib.py --json
   python3 scripts/gate-calib.py --cli /tmp/pinyin_ime_cli.sh --out bench/perf-calib.tsv
+  python3 scripts/gate-calib.py --run-id 12345 --run-attempt 2 --out perf-calib-12345-a2.tsv
+  （0.9.412 起 TSV 16 列，第 5 列 run_attempt；本机/旧行为 -）
 退出码：0 正常；1 CLI 运行/解析失败；2 参数或用例不足。
 """
 from __future__ import annotations
@@ -136,8 +138,9 @@ def tsv_field(value: object) -> str:
 def append_out(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     # v0.9.402：加 phase/run_id/host 元数据，CI 每个 run 落一份 artifact 即可直接配对。
+    # v0.9.412：第 5 列补 run_attempt，重跑的两份探针才能与 history 的 a1/a2 精确对齐。
     header = (
-        "timestamp\tcli_version\tphase\trun_id\thost_name\tcpu_model\tcores\t"
+        "timestamp\tcli_version\tphase\trun_id\trun_attempt\thost_name\tcpu_model\tcores\t"
         "reps\tloop\ttotal_med_ms\ttotal_min_ms\ttotal_max_ms\tcv_pct\t"
         "type_med_ms\tcand_med_ms\n"
     )
@@ -148,6 +151,7 @@ def append_out(path: Path, payload: dict) -> None:
         payload["cli_version"],
         payload["phase"],
         payload["run_id"],
+        payload["run_attempt"],
         payload["host"],
         payload["cpu_model"],
         str(payload["cores"]),
@@ -178,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="这次探针在 gate 前/后；CI 用 pre/post，默认 single")
     parser.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID", "-"),
                         help="CI run id；默认取 GITHUB_RUN_ID，没有则 -")
+    parser.add_argument("--run-attempt", default=os.environ.get("GITHUB_RUN_ATTEMPT", "-"),
+                        help="CI run attempt；默认取 GITHUB_RUN_ATTEMPT，没有则 -")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--out", default="", help="追加一行 TSV（默认不写文件）")
     args = parser.parse_args(argv)
@@ -187,6 +193,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.loop < 1 or args.loop > 200:
         print("gate-calib: --loop 必须在 1..200", file=sys.stderr)
+        return 2
+    run_attempt = tsv_field(args.run_attempt) or "-"
+    if run_attempt != "-" and not re.fullmatch(r"[1-9][0-9]*", run_attempt):
+        print(f"gate-calib: --run-attempt 必须是正整数或 -（得到 {args.run_attempt}）", file=sys.stderr)
         return 2
 
     # 相对路径必须先按调用方 cwd 解析成绝对路径：后面 subprocess 会切到临时 cwd，
@@ -247,6 +257,7 @@ def main(argv: list[str] | None = None) -> int:
         "cli_version": version,
         "phase": args.phase,
         "run_id": tsv_field(args.run_id),
+        "run_attempt": run_attempt,
         "host": host,
         "cpu_model": cpu_model,
         "cores": cores,
@@ -265,6 +276,7 @@ def main(argv: list[str] | None = None) -> int:
         total = payload["total"]
         print(
             f"CALIB | cli {version} | phase {args.phase} | run {payload['run_id']} | "
+            f"attempt {payload['run_attempt']} | "
             f"reps {args.reps} | loop {args.loop} | "
             f"total-p50 med {total['median']:.3f}ms range {total['min']:.3f}-"
             f"{total['max']:.3f} (cv {total['cv']:.2f}%) | "

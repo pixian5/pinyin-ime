@@ -7,6 +7,8 @@
 # 但探针值此前只停在 Actions 页面——想用就得手工点网页下载，等于没人消费。
 # 本脚本是这条链的取数入口：按 run id 或最近 N 个已完成 run 下载并解出 TSV，
 # 幂等（目标文件已存在即跳过），不写 history、不动趋势表。
+# v0.9.412 起 artifact 名为 perf-calib-<run>-a<attempt>.tsv；同一 run 重跑的两份
+# 会逐一落盘，不再「只取第一份」导致 a2 覆盖/丢失。
 #
 # 用法：
 #   scripts/pull-ci-calib.sh --runs 48956354482,48963535483
@@ -162,15 +164,11 @@ for raw in "${RUN_IDS[@]}"; do
   case "$id" in
     *[!0-9]*) echo "CALIB PULL FAIL: run id 非法：'$id'" >&2; exit 2 ;;
   esac
-  target="$DEST/perf-calib-$id.tsv"
-  if [ -f "$target" ]; then
-    echo "CALIB PULL | run $id | skip exists"
-    skip=$((skip + 1))
-    continue
-  fi
   curl -sS -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
     "https://api.github.com/repos/$REPO/actions/runs/$id/artifacts?per_page=100" > "$TMP/$id.artifacts.json"
-  url="$(python3 - "$TMP/$id.artifacts.json" <<'PY'
+  # v0.9.412：artifact 名带 -a<attempt>。一个 run 重跑后可能有 a1/a2 两份，
+  # 必须逐份落盘，不能只取第一份覆盖。
+  mapfile -t ARTS < <(python3 - "$TMP/$id.artifacts.json" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -179,26 +177,37 @@ try:
 except Exception:  # noqa: BLE001
     raise SystemExit(0)
 for art in js.get("artifacts", []):
-    if art.get("name", "").startswith("perf-calib-"):
-        print(art.get("archive_download_url", ""))
-        break
+    name = art.get("name", "")
+    url = art.get("archive_download_url", "")
+    if name.startswith("perf-calib-") and name.endswith(".tsv") and url:
+        print(name + "\t" + url)
 PY
-)"
-  if [ -z "$url" ]; then
+)
+  if [ "${#ARTS[@]}" -eq 0 ]; then
     echo "CALIB PULL | run $id | skip no artifact"
     skip=$((skip + 1))
     continue
   fi
-  if [ "$DRY" = 1 ]; then
-    echo "CALIB PULL | run $id | dry | 将下载到 $target"
-    ok=$((ok + 1))
-    continue
-  fi
-  if download_artifact "$id" "$url" "$target"; then
-    ok=$((ok + 1))
-  else
-    failn=$((failn + 1))
-  fi
+  for art in "${ARTS[@]}"; do
+    name="${art%%$'\t'*}"
+    url="${art#*$'\t'}"
+    target="$DEST/$name"
+    if [ -f "$target" ]; then
+      echo "CALIB PULL | run $id | skip exists | $name"
+      skip=$((skip + 1))
+      continue
+    fi
+    if [ "$DRY" = 1 ]; then
+      echo "CALIB PULL | run $id | dry | 将下载 $name 到 $target"
+      ok=$((ok + 1))
+      continue
+    fi
+    if download_artifact "$id" "$url" "$target"; then
+      ok=$((ok + 1))
+    else
+      failn=$((failn + 1))
+    fi
+  done
 done
 
 echo "CALIB PULL | done $ok | skip $skip | fail $failn | dest $DEST"

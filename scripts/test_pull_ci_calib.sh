@@ -97,8 +97,10 @@ set -e
 DEST="$TMP/dest"
 mkdir -p "$DEST"
 printf 'exists\n' > "$DEST/perf-calib-123.tsv"
-run_case 0 "skip exists" --runs 123 --dest "$DEST"
-run_case 0 "done 0 | skip 1 | fail 0" --runs 123 --dest "$DEST"
+CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+  run_case 0 "skip exists" --runs 123 --dest "$DEST"
+CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+  run_case 0 "done 0 | skip 1 | fail 0" --runs 123 --dest "$DEST"
 
 # 5 无 artifact
 mkdir -p "$TMP/dest2"
@@ -130,7 +132,14 @@ out="$(GITHUB_TOKEN=stub-token bash "$ROOT/scripts/pull-ci-calib.sh" --runs abc 
 set -e
 [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "run id 非法" && ok || bad "非法 id rc=$rc out=$out"
 
-# 9 dry-run 不落盘
+# 9 重跑两份 artifact：a1 老名 + a2 新名都要落盘，不能只取第一份
+mkdir -p "$TMP/dest6"
+CALIB_STUB_JSON='{"total_count":2,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/a1.zip"},{"name":"perf-calib-123-a2.tsv","archive_download_url":"https://example.com/a2.zip"}]}' \
+CALIB_STUB_ZIP="$TMP/good.zip" \
+  run_case 0 "done 2 | skip 0 | fail 0" --runs 123 --dest "$TMP/dest6"
+[ -s "$TMP/dest6/perf-calib-123.tsv" ] && [ -s "$TMP/dest6/perf-calib-123-a2.tsv" ] && ok || bad "两份 attempt artifact 未全部落盘"
+
+# 10 dry-run 不落盘
 mkdir -p "$TMP/dest5"
 CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
   run_case 0 "dry" --runs 123 --dest "$TMP/dest5" --dry-run

@@ -305,6 +305,10 @@ check "CI 标定拉取自测" bash scripts/test_pull_ci_calib.sh
 check "标定数据目录存在" test -d bench/calib
 check "标定数据含 0.9.403 首对" test -s bench/calib/perf-calib-48956354482.tsv
 check "标定数据口径为 15 列" bash -c 'head -n1 bench/calib/perf-calib-48956354482.tsv | awk -F"\t" "{exit NF==15?0:1}"'
+check "新标定 TSV 16 列含 run_attempt" grep -q 'run_id\\trun_attempt\\thost_name' scripts/gate-calib.py
+check "gate-calib 写 run_attempt" grep -Fq 'payload["run_attempt"]' scripts/gate-calib.py
+check "标定配对校验 attempt" grep -Fq 'block["attempt"] == att' scripts/gate-calib-join.py
+check "标定拉取逐 artifact 落盘" grep -Fq 'for art in "${ARTS[@]}"' scripts/pull-ci-calib.sh
 
 check "门禁采样前接入机型校验" grep -q 'check_host_model.py' scripts/gate-stable.sh
 check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gate-decode.sh
@@ -449,8 +453,9 @@ check "CI 历史导出基线" grep -q 'perf-history-before.txt' .github/workflow
 check "CI 标定探针前置" grep -q 'Calibration probe before gate' .github/workflows/ci.yml
 check "CI 标定探针后置" grep -q 'Calibration probe after gate' .github/workflows/ci.yml
 check "CI 标定探针不拖红 job" grep -q 'continue-on-error: true' .github/workflows/ci.yml
-check "CI 标定 PRE 落盘" grep -q -- '--phase pre --out "perf-calib-${GITHUB_RUN_ID}.tsv"' .github/workflows/ci.yml
-check "CI 标定 POST 落盘" grep -q -- '--phase post --out "perf-calib-${GITHUB_RUN_ID}.tsv"' .github/workflows/ci.yml
+check "CI 标定 PRE 落盘" grep -q -- '--phase pre --run-attempt "${GITHUB_RUN_ATTEMPT}"' .github/workflows/ci.yml
+check "CI 标定 POST 落盘" grep -q -- '--phase post --run-attempt "${GITHUB_RUN_ATTEMPT}"' .github/workflows/ci.yml
+check "CI 标定 artifact 带 attempt" grep -q 'name: perf-calib-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "CI 标定 artifact 上传" grep -q 'Upload calibration snapshot' .github/workflows/ci.yml
 
 echo "=== 版本一致性 ==="

@@ -22,9 +22,9 @@ HEADER = "\t".join([
     "gate", "judge", "data", "run_id", "run_attempt",
 ])
 CALIB_HEADER = "\t".join([
-    "timestamp", "cli_version", "phase", "run_id", "host_name", "cpu_model", "cores",
-    "reps", "loop", "total_med_ms", "total_min_ms", "total_max_ms", "cv_pct",
-    "type_med_ms", "cand_med_ms",
+    "timestamp", "cli_version", "phase", "run_id", "run_attempt", "host_name",
+    "cpu_model", "cores", "reps", "loop", "total_med_ms", "total_min_ms", "total_max_ms",
+    "cv_pct", "type_med_ms", "cand_med_ms",
 ])
 
 passed = 0
@@ -52,9 +52,9 @@ def calib(rows):
     return "\n".join([CALIB_HEADER] + rows) + "\n"
 
 
-def crow(ts, phase, run, ms, host="runnervmdxvd2", cpu="EPYC 7763"):
+def crow(ts, phase, run, ms, host="runnervmdxvd2", cpu="EPYC 7763", attempt="-"):
     return "\t".join([
-        ts, "0.9.403", phase, run, host, cpu, "4", "3", "100",
+        ts, "0.9.403", phase, run, attempt, host, cpu, "4", "3", "100",
         f"{ms:.3f}", f"{ms:.3f}", f"{ms:.3f}", "1.0", f"{ms:.3f}", "0.100",
     ])
 
@@ -65,10 +65,11 @@ def run_tool(history_rows, calib_rows, extra=None):
     (tmp / "calib").mkdir()
     groups = {}
     for row in calib_rows:
-        run = row.split("\t")[3]
-        groups.setdefault(run, []).append(row)
-    for run, rows in groups.items():
-        (tmp / "calib" / f"perf-calib-{run}.tsv").write_text(calib(rows), encoding="utf-8")
+        run, attempt = row.split("\t")[3], row.split("\t")[4]
+        groups.setdefault((run, attempt), []).append(row)
+    for (run, attempt), rows in groups.items():
+        suffix = "" if attempt == "-" else f"-a{attempt}"
+        (tmp / "calib" / f"perf-calib-{run}{suffix}.tsv").write_text(calib(rows), encoding="utf-8")
     cmd = [sys.executable, str(SCRIPT), "--history", str(tmp / "history.tsv"),
            "--calib-dir", str(tmp / "calib")] + (extra or [])
     proc = subprocess.run(cmd, capture_output=True, text=True)
@@ -248,9 +249,9 @@ def case_ref_scope_host():
     check("ref host spread stays in group", "(within-host)" in proc.stdout, proc.stdout)
 
 
-def case_multi_attempt_skip():
-    # v0.9.411：同一 run 有 attempt 1/2，但 calib 只有一份且没有 attempt，
-    # 无法判断探针属于哪次；必须跳过而不是把两套 p95 混成一个块。
+def case_multi_attempt_legacy_no_mix():
+    # v0.9.412：旧 15 列 calib 没有 attempt，即使 history 只有 a1 行也不能猜成 a1；
+    # 同一 run 有 a1/a2 时继续跳过，不把一份探针折进两套 p95。
     rows = [
         hrow("2026-12-12T10:00:20+00:00", 3.60, gate="fail", run="111", attempt="1"),
         hrow("2026-12-12T10:40:20+00:00", 3.50, gate="ok", run="111", attempt="2"),
@@ -260,18 +261,38 @@ def case_multi_attempt_skip():
         crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
     ]
     proc, _ = run_tool(rows, calib_rows)
-    check("multi-attempt rc", proc.returncode == 0, proc.stderr)
-    check("multi-attempt skip message", "CALIB JOIN SKIP | run 111 has attempts 1,2" in proc.stderr,
-          proc.stderr)
-    check("multi-attempt no mixing", "matched 0" in proc.stdout and "no-probe 2" in proc.stdout,
+    check("legacy multi-attempt rc", proc.returncode == 0, proc.stderr)
+    check("legacy multi-attempt no mixing",
+          "matched 0" in proc.stdout and "no-probe 2" in proc.stdout, proc.stdout)
+
+
+def case_multi_attempt_paired():
+    # v0.9.412：calib 文件名/内容带 attempt 后，同一 run 的 a1/a2 各自独立配对。
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 3.60, gate="fail", run="111", attempt="1"),
+        hrow("2026-12-12T10:40:20+00:00", 3.50, gate="ok", run="111", attempt="2"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 21.0, attempt="1"),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0, attempt="1"),
+        crow("2026-12-12T10:40:00+00:00", "pre", "111", 20.0, attempt="2"),
+        crow("2026-12-12T10:41:00+00:00", "post", "111", 20.0, attempt="2"),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("attempt paired rc", proc.returncode == 0, proc.stderr)
+    check("attempt paired both", "matched 2" in proc.stdout and "blocks 2" in proc.stdout,
           proc.stdout)
+    check("attempt labels", "run 111 a1" in proc.stdout and "run 111 a2" in proc.stdout,
+          proc.stdout)
+    check("attempt no-probe 0", "no-probe 0" in proc.stdout, proc.stdout)
 
 
 def main():
     for case in (case_basic, case_runid_outside_window, case_time_window,
                  case_time_window_miss, case_flip_green, case_flip_red,
                  case_no_calib, case_probe_pre_vs_mean, case_pair_same_speed,
-                 case_d_thr_run, case_ref_scope_host, case_json, case_multi_attempt_skip):
+                 case_d_thr_run, case_ref_scope_host, case_json,
+                 case_multi_attempt_legacy_no_mix, case_multi_attempt_paired):
         case()
     total = passed + failed
     print(f"GATE_CALIB_JOIN_TEST {passed}/{total}")

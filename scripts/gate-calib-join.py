@@ -14,9 +14,10 @@ gate-calib-join.py — 把 history 的 gate 行和 bench/calib 的标定探针�
   典型用法是「先 pull-ci-calib.sh 取数，再这里回放」；不写 history、不改阈值。
 
 配对口径：
-  - 行有 run_id（第 19 列，CI 行）→ 直接按 run_id 配对；
+  - 行有 run_id（第 19 列，CI 行）→ 按 (run_id, run_attempt) 精确配对
+    （第 20 列；calib 第 5 列/文件名 -a<N> 同 attempt 才算）；
   - 行没有 run_id（本机/旧 CI 行）→ 同 host_name + 同 cpu_model，且时间落在
-    该 run 的 PRE/POST 区间（前后各放宽 --slack-sec 秒）；
+    该 run 的 PRE/POST 区间（前后各放宽 --slack-sec 秒）；此时只接受 attempt=- 的旧块；
   - 探针取 --probe mean|pre|post，默认 mean（PRE 与 POST 的算术均值）。
   - 参考探针默认取所有配对 run 探针的中位，可用 --ref-probe 覆盖；
   - --ref-scope host|cpu 时，每条 run 用同 host（含 CPU/核数）或同 CPU 组所有 run
@@ -33,6 +34,7 @@ import argparse
 import csv
 import importlib.util
 import json
+import re
 import statistics
 import sys
 from datetime import datetime, timedelta
@@ -41,6 +43,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY = REPO / "bench" / "perf-history.tsv"
 DEFAULT_CALIB = REPO / "bench" / "calib"
+ATTEMPT_FILE_RE = re.compile(r"-a([0-9]+)\.tsv$")
 
 
 def load_module(name, filename):
@@ -76,18 +79,27 @@ def parse_ts(text):
         return None
 
 
+def attempt_from_file(path):
+    """新 artifact 名自带 -a<N>，供 15 列旧表或表头缺 attempt 时兜底。"""
+    match = ATTEMPT_FILE_RE.search(path.name)
+    return match.group(1) if match else "-"
+
+
 def load_blocks(calib_dir):
     blocks = []
     if not calib_dir.is_dir():
         return blocks
+    by_key = {}
     for path in sorted(calib_dir.glob("perf-calib-*.tsv")):
         with path.open(encoding="utf-8", errors="replace") as handle:
             rows = list(csv.DictReader(handle, delimiter="\t"))
         if not rows:
             continue
+        attempt = (rows[0].get("run_attempt") or "").strip() or attempt_from_file(path)
         block = {
             "file": path.name,
             "run": (rows[0].get("run_id") or "-").strip() or "-",
+            "attempt": attempt or "-",
             "host": (rows[0].get("host_name") or "").strip(),
             "cpu": (rows[0].get("cpu_model") or "").strip(),
             "cores": (rows[0].get("cores") or "").strip(),
@@ -103,7 +115,15 @@ def load_blocks(calib_dir):
             if ts is None or ms <= 0 or phase not in ("pre", "post", "single"):
                 continue
             block["phases"][phase] = (ts, ms)
-        if block["phases"]:
+        if not block["phases"]:
+            continue
+        # 同一个 (run_id, attempt) 若有多份文件（旧名+新名或重复下载），后读到的覆盖同名 phase，
+        # 避免同一套 gate 行被两个块重复配对。
+        key = (block["run"], block["attempt"])
+        if key in by_key:
+            by_key[key]["phases"].update(block["phases"])
+        else:
+            by_key[key] = block
             blocks.append(block)
     blocks.sort(key=lambda b: min(v[0] for v in b["phases"].values()))
     return blocks
@@ -126,14 +146,20 @@ def block_window(block, slack):
 
 
 def match_block(row, ts, blocks, slack):
-    """run_id 优先；没有则按 host+cpu 且落在 PRE/POST 区间内配对。"""
+    """run_id 优先且 attempt 必须相同；没有 run_id 时按 host+cpu+时间窗，
+    但只接受没有 attempt 的旧块，避免把重跑探针配到不可追溯的旧行。"""
     rid = row_run_id(row)
+    att = row_run_attempt(row)
     for block in blocks:
-        if rid != "-" and block["run"] == rid:
+        if rid != "-" and block["run"] == rid and block["attempt"] == att:
             return block
+    if rid != "-" or att != "-":
+        return None
     best = None
     best_gap = None
     for block in blocks:
+        if block["attempt"] != "-":
+            continue
         if block["host"] != row[12].strip() or block["cpu"] != row[10].strip():
             continue
         start, end = block_window(block, slack)
@@ -207,25 +233,11 @@ def main(argv=None):
     ]
     blocks = load_blocks(Path(args.calib_dir))
 
-    # v0.9.411：history 能区分 attempt，但 calib 文件名/内容仍是每个 run_id 一份。
-    # 同一 run 出现多 attempt 时无法判断探针属于哪次，宁可跳过也不混算 D。
-    attempts_by_run: dict[str, set[str]] = {}
-    for row in rows:
-        rid, att = row_run_id(row), row_run_attempt(row)
-        if rid != "-" and att != "-":
-            attempts_by_run.setdefault(rid, set()).add(att)
-    multi_attempt_runs = {rid for rid, atts in attempts_by_run.items() if len(atts) > 1}
-    for rid in sorted(multi_attempt_runs):
-        print(f"CALIB JOIN SKIP | run {rid} has attempts "
-              f"{','.join(sorted(attempts_by_run[rid]))} | calib has no attempt | "
-              f"refuse to mix", file=sys.stderr)
-
+    # v0.9.412：calib 也带 attempt 后，按 (run_id, attempt) 配对；同一 run 的 a1/a2
+    # 各自独立成块，不再整 run 跳过。旧 15 列块 attempt=-，只与旧 history 行配对。
     matched = {}
     no_probe = 0
     for row in rows:
-        if row_run_id(row) in multi_attempt_runs:
-            no_probe += 1
-            continue
         ts = parse_ts(row[0])
         if ts is None:
             no_probe += 1
@@ -260,6 +272,7 @@ def main(argv=None):
         verdict = "fail" if any(value == "fail" for value in gates) else "ok"
         entries.append({
             "run": block["run"],
+            "run_attempt": block["attempt"],
             "file": block["file"],
             "host": block["host"],
             "cpu": block["cpu"],
@@ -333,7 +346,9 @@ def main(argv=None):
                 "host": cur["host"],
                 "cpu": cur["cpu"],
                 "prev": prev["run"],
+                "prev_attempt": prev["run_attempt"],
                 "cur": cur["run"],
+                "cur_attempt": cur["run_attempt"],
                 "p95_prev": prev["p95_med"],
                 "p95_cur": cur["p95_med"],
                 "p95_ratio_pct": p95_ratio,
@@ -393,7 +408,8 @@ def main(argv=None):
     )
     for entry in entries:
         print(
-            f"CALIB JOIN RUN | run {entry['run']} | cpu {entry['cpu']} | cores {entry['cores']}"
+            f"CALIB JOIN RUN | run {entry['run']} a{entry['run_attempt']}"
+            f" | cpu {entry['cpu']} | cores {entry['cores']}"
             f" | n {entry['n']} | p95-med {fmt(entry['p95_med'])}"
             f" | p95-range {fmt(entry['p95_min'])}-{fmt(entry['p95_max'])}"
             f" | thr {fmt(entry['thr'])} | gate {entry['gate']}"
@@ -414,7 +430,7 @@ def main(argv=None):
     for pair in pairs:
         print(
             f"CALIB JOIN PAIR | host {pair['host']} | cpu {pair['cpu']}"
-            f" | prev {pair['prev']} -> cur {pair['cur']}"
+            f" | prev {pair['prev']} a{pair['prev_attempt']} -> cur {pair['cur']} a{pair['cur_attempt']}"
             f" | p95 {fmt(pair['p95_prev'])}->{fmt(pair['p95_cur'])} ({pair['p95_ratio_pct']:+.1f}%)"
             f" | probe {fmt(pair['probe_prev'])}->{fmt(pair['probe_cur'])} ({pair['probe_ratio_pct']:+.1f}%)"
             f" | residual {pair['residual_pp']:+.1f}pp"

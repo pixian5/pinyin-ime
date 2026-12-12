@@ -1,3 +1,9 @@
+## v0.9.412（2026-12-13）
+
+- 标定探针补 attempt：`gate-calib.py` TSV 15→16 列，第 5 列 `run_attempt`；CI 文件名/artifact 改为 `perf-calib-<run>-a<attempt>.tsv`，同一 run 重跑的 a1/a2 不再覆盖。
+- `pull-ci-calib.sh` 逐 artifact 下载，旧单份仍兼容；`gate-calib-join.py` 按 `(run_id, run_attempt)` 精确配对，旧 15 列块 attempt=- 只配旧行，多 attempt 不再整 run 跳过。
+- 测试 `GATE_CALIB_TEST 21/21`、`GATE_CALIB_JOIN_TEST 38/38`、`PULL_CI_CALIB_TEST 15/15`；阈值/判定未改。
+
 ## v0.9.411（2026-12-13）
 
 - `bench/perf-history.tsv` 从 19 列扩为 20 列，新增 `run_attempt`：CI 写 `GITHUB_RUN_ATTEMPT`，本机/旧行写 `-`。`gate-stable.sh`、快测 `gate-decode.js` 写侧同步，旧表自动补 `-`；`filter_perf_history.py`、`merge-history.sh` 兼容 18/19/20 列并统一输出 20 列。
