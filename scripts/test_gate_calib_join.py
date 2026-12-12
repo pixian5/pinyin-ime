@@ -208,10 +208,28 @@ def case_json():
     check("json run n", data["runs"][0]["n"] == 1, data["runs"])
 
 
+def case_d_thr_run():
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 3.0, gate="ok", run="111", thr="2.500"),
+        hrow("2026-12-12T10:10:20+00:00", 3.0, gate="ok", run="222", thr="4.000"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+        crow("2026-12-12T10:10:00+00:00", "pre", "222", 20.0),
+        crow("2026-12-12T10:11:00+00:00", "post", "222", 20.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows, ["--d-thr", "run"])
+    check("d-thr run label", "d-thr run" in proc.stdout, proc.stdout)
+    check("d-thr run red flip", "flips green 0 red 1" in proc.stdout, proc.stdout)
+    check("d-thr run per-run threshold", "D fail @ 2.500" in proc.stdout, proc.stdout)
+
+
 def main():
     for case in (case_basic, case_runid_outside_window, case_time_window,
                  case_time_window_miss, case_flip_green, case_flip_red,
-                 case_no_calib, case_probe_pre_vs_mean, case_pair_same_speed, case_json):
+                 case_no_calib, case_probe_pre_vs_mean, case_pair_same_speed,
+                 case_d_thr_run, case_json):
         case()
     total = passed + failed
     print(f"GATE_CALIB_JOIN_TEST {passed}/{total}")

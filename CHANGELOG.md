@@ -1,3 +1,9 @@
+## v0.9.406（2026-12-12）
+
+- `gate-calib-join.py` 新增 `--d-thr run`：不固定 4.0，而是用每条 run 自己的 `thr` 判折算后的 p95，回答「只做同机校准、不换阈值会不会翻」；默认仍 `4.0`，只读、不改阈值。
+- 真实 6 个 run 回放：默认 4.0 下折算 p95 `3.400–3.481`、`flips green 1 red 0`；`--d-thr run` 下 9V45 `48952913335` 的 `3.440` 对自身 thr `2.359` 为 `D fail`，翻红，汇总变为 `flips green 1 red 1`、`d-margin-min -45.8%`。同一套 D 折算在固定 4.0 与按 run 阈值两种口径下结论不一致，不能直接替代当前 ratio 阈值。
+- `GATE_CALIB_JOIN_TEST` 23→**26/26**（新增 `--d-thr run` 标签、翻红计数、逐 run 阈值）；不改 gate 判定。
+
 ## v0.9.405（2026-12-12）
 
 - 修 0.9.404 的 CI 假红：`test_pull_ci_calib.sh` 的假 `curl` 用例没有注入 `GITHUB_TOKEN`，而 GitHub runner 没有 `~/.git-credentials`，`pull-ci-calib.sh` 在 token 检查处直接 exit 2，导致 `ci_static` 的 `PULL_CI_CALIB_TEST` 12/13；run `48975527408` 的 `build-eval` 因此在 preflight 失败。

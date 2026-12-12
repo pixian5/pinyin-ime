@@ -160,7 +160,8 @@ def main(argv=None):
     ap.add_argument("--data", default="host", choices=["host", "chroot", "all"], help="数据口径")
     ap.add_argument("--probe", default="mean", choices=["mean", "pre", "post"], help="探针取值")
     ap.add_argument("--ref-probe", type=float, default=None, help="参考探针（默认取配对块中位）")
-    ap.add_argument("--d-thr", type=float, default=4.0, help="D 口径的折算 p95 阈值（ms）")
+    ap.add_argument("--d-thr", default="4.0",
+                    help="D 口径的折算 p95 阈值（ms）；run = 每条 run 用自身 gate thr")
     ap.add_argument("--slack-sec", type=int, default=180, help="时间窗前后放宽秒数")
     ap.add_argument("--pair-tol", type=float, default=3.0, help="同机相邻 run 的残差容忍（百分点）")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
@@ -173,9 +174,17 @@ def main(argv=None):
     if args.slack_sec < 0:
         print("CALIB JOIN FAIL: --slack-sec 不能为负", file=sys.stderr)
         return 2
-    if args.d_thr <= 0:
-        print("CALIB JOIN FAIL: --d-thr 必须为正", file=sys.stderr)
-        return 2
+    d_thr_run = args.d_thr.strip().lower() == "run"
+    fixed_d_thr = 4.0
+    if not d_thr_run:
+        try:
+            fixed_d_thr = float(args.d_thr)
+        except ValueError:
+            print(f"CALIB JOIN FAIL: --d-thr 必须是正数或 run（得到 {args.d_thr}）", file=sys.stderr)
+            return 2
+        if fixed_d_thr <= 0:
+            print("CALIB JOIN FAIL: --d-thr 必须为正", file=sys.stderr)
+            return 2
 
     gate = load_module("_gate_threshold", "gate-threshold.py")
     rows = [pad(r) for r in gate.read_rows(history)]
@@ -243,8 +252,15 @@ def main(argv=None):
     for entry in entries:
         entry["coef"] = entry["p95_med"] / entry["probe"] if entry["probe"] else 0.0
         entry["adjusted"] = entry["p95_med"] * ref / entry["probe"] if entry["probe"] else 0.0
-        entry["d_state"] = "pass" if entry["adjusted"] <= args.d_thr else "fail"
-        entry["d_margin"] = (args.d_thr - entry["adjusted"]) / args.d_thr * 100.0
+        # --d-thr run：用当前 run 自己的 gate thr 判折算 p95，回答「只做校准、不换阈值会不会翻」。
+        if d_thr_run and entry["thr"] > 0:
+            entry["d_thr"] = entry["thr"]
+            entry["d_thr_source"] = "run"
+        else:
+            entry["d_thr"] = fixed_d_thr
+            entry["d_thr_source"] = "fixed"
+        entry["d_state"] = "pass" if entry["adjusted"] <= entry["d_thr"] else "fail"
+        entry["d_margin"] = (entry["d_thr"] - entry["adjusted"]) / entry["d_thr"] * 100.0
         if entry["gate"] == "fail" and entry["d_state"] == "pass":
             entry["flip"] = "green"
         elif entry["gate"] == "ok" and entry["d_state"] == "fail":
@@ -288,7 +304,7 @@ def main(argv=None):
         "matched": sum(e["n"] for e in entries),
         "no_probe": no_probe,
         "ref_probe": ref,
-        "d_thr": args.d_thr,
+        "d_thr": "run" if d_thr_run else fixed_d_thr,
         "coef_min": min(coefs),
         "coef_med": statistics.median(coefs),
         "coef_max": max(coefs),
@@ -312,7 +328,7 @@ def main(argv=None):
         f"CALIB JOIN | history {history} | calib {Path(args.calib_dir)} | env {args.env}"
         f" | data {args.data} | probe {args.probe} | blocks {summary['blocks']}"
         f" | rows {summary['rows']} | matched {summary['matched']} | no-probe {summary['no_probe']}"
-        f" | ref-probe {fmt(ref)} | d-thr {fmt(args.d_thr)}"
+        f" | ref-probe {fmt(ref)} | d-thr {'run' if d_thr_run else fmt(fixed_d_thr)}"
     )
     for entry in entries:
         print(
@@ -321,7 +337,7 @@ def main(argv=None):
             f" | p95-range {fmt(entry['p95_min'])}-{fmt(entry['p95_max'])}"
             f" | thr {fmt(entry['thr'])} | gate {entry['gate']}"
             f" | probe {fmt(entry['probe'])} | coef {fmt(entry['coef'], 4)}"
-            f" | adjusted {fmt(entry['adjusted'])} | D {entry['d_state']}"
+            f" | adjusted {fmt(entry['adjusted'])} | D {entry['d_state']} @ {fmt(entry['d_thr'])}"
             f" | d-margin {entry['d_margin']:+.1f}% | flip {entry['flip']}"
         )
     print(
