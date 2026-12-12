@@ -582,7 +582,9 @@ elif local_trend_ok:
 elif ci_trend_eligible:
     target = ci_trend_file
     min_runs = 3
-    source = f"ci-run {os.environ.get('GITHUB_RUN_ID', runs_file.stem)}"
+    run_attempt = (os.environ.get("GITHUB_RUN_ATTEMPT", "-").strip() or "-")
+    attempt_suffix = "" if run_attempt == "-" else f" a{run_attempt}"
+    source = f"ci-run {os.environ.get('GITHUB_RUN_ID', runs_file.stem)}{attempt_suffix}"
 elif env_label == "local" and local_trend_reason:
     # 跳过原因显式打印：0.9.380/0.9.383 两次都是「默默跳过」把表养死的。
     print(f"GATE TREND | skipped | local: {local_trend_reason}")

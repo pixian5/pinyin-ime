@@ -144,12 +144,12 @@ jobs:
       - name: Export CI trend snapshot
         if: always()
         run: |
-          file="perf-trend-ci-${GITHUB_RUN_ID}.tsv"
+          file="perf-trend-ci-${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}.tsv"
           rows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' bench/perf-trend-ci.tsv)"
           last="$(tail -n 1 bench/perf-trend-ci.tsv)"
           # 17 列表最后一列是 over_cap，source 固定在第 16 列
           last_source="$(printf '%s\n' "$last" | awk -F'\t' '{print $16}')"
-          if [ "$rows" -gt 0 ] && [ "$last_source" = "ci-run ${GITHUB_RUN_ID}" ]; then
+          if [ "$rows" -gt 0 ] && [ "$last_source" = "ci-run ${GITHUB_RUN_ID} a${GITHUB_RUN_ATTEMPT}" ]; then
             { head -n 1 bench/perf-trend-ci.tsv; printf '%s\n' "$last"; } > "$file"
             echo "PERF TREND ARTIFACT | $file"
             echo "PERF TREND ROW | $(tail -n 1 bench/perf-trend-ci.tsv)"
@@ -169,8 +169,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: perf-trend-ci-${{ github.run_id }}.tsv
-          path: perf-trend-ci-${{ github.run_id }}.tsv
+          name: perf-trend-ci-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
+          path: perf-trend-ci-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
           if-no-files-found: warn
           retention-days: 30
 

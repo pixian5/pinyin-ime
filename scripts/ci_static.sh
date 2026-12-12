@@ -206,6 +206,9 @@ check "CI 历史追赶自测" bash scripts/test_pull_ci_history.sh
 check "CI history artifact 带 attempt" grep -Fq 'name: perf-history-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "history-sync 列出多 attempt" grep -q 'list_history_artifacts' scripts/history-sync.sh
 check "history-sync 多 attempt 自测" bash scripts/test_history_sync_attempts.sh
+check "CI trend artifact 带 attempt" grep -Fq 'name: perf-trend-ci-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check "gate-stable 趋势 source 带 attempt" grep -Fq 'attempt_suffix' scripts/gate-stable.sh
+check "history-sync 列出 trend attempt" grep -Fq 'list_trend_artifacts' scripts/history-sync.sh
 check "合并脚本自测" bash scripts/test_merge_history.sh
 # 表头是 17 列，但 bench/README 的列说明曾长期停在上一个口径（v0.9.320 的 15 列），
 # 改语义（fail 留痕、判定方式）却不改 schema 说明，等于让下一个人按旧文档读新数据。

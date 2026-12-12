@@ -12,12 +12,14 @@ fail=0
 
 REPO="$TMP/repo"
 STUB="$TMP/stub"
-mkdir -p "$REPO/scripts" "$STUB/bin" "$STUB/extract" "$REPO/bench"
-cp "$ROOT/scripts/history-sync.sh" "$ROOT/scripts/merge-history.sh" "$REPO/scripts/"
+mkdir -p "$REPO/scripts" "$STUB/bin" "$STUB/extract" "$REPO/bench/perf"
+cp "$ROOT/scripts/history-sync.sh" "$ROOT/scripts/merge-history.sh" \
+   "$ROOT/scripts/perf_trend.py" "$ROOT/scripts/perf_thresholds.py" "$REPO/scripts/"
+cp "$ROOT/bench/perf/thresholds.json" "$REPO/bench/perf/thresholds.json"
 
 HEADER="$(head -n 1 "$ROOT/bench/perf-history.tsv")"
 printf '%s\n' "$HEADER" > "$REPO/bench/perf-history.tsv"
-printf '%s\n' "0.9.413	2026-12-13T00:00:00+00:00	ci	AMD	4	host	1.0	4.0	2.9	2.95	2.8	2.92	1.0	10.0	ci-run 777	0	ratio	host" > "$REPO/bench/perf-trend-ci.tsv"
+head -n 1 "$ROOT/bench/perf-trend-ci.tsv" > "$REPO/bench/perf-trend-ci.tsv"
 
 row() {
   local ts="$1" attempt="$2" p95="$3"
@@ -39,10 +41,27 @@ row() {
   row "2026-12-13T00:01:40+00:00" 2 3.140
 } > "$STUB/a2.tsv"
 
+# 趋势行：19 列，source 带 a1/a2，供 history-sync 的两份趋势 artifact 合并。
+trend_row() {
+  local attempt="$1"
+  printf '0.9.416\t2026-12-13T00:%s:00+00:00\tci\tAMD EPYC\t4\thost-a\t1.0\t4.000\t2.100\t2.900\t2.900\t2.950\t1.00\t27.50\t3\tci-run 777 a%s\t0\tratio\thost\n' \
+    "$attempt" "$attempt"
+}
+{
+  head -n 1 "$ROOT/bench/perf-trend-ci.tsv"
+  trend_row 1
+} > "$STUB/t1.tsv"
+{
+  head -n 1 "$ROOT/bench/perf-trend-ci.tsv"
+  trend_row 2
+} > "$STUB/t2.tsv"
+
 cat > "$STUB/artifacts.json" <<'JSON'
-{"total_count":2,"artifacts":[
+{"total_count":4,"artifacts":[
  {"id":11,"name":"perf-history-777-a1.tsv","archive_download_url":"https://example.com/a1.zip","expired":false},
- {"id":12,"name":"perf-history-777-a2.tsv","archive_download_url":"https://example.com/a2.zip","expired":false}
+ {"id":12,"name":"perf-history-777-a2.tsv","archive_download_url":"https://example.com/a2.zip","expired":false},
+ {"id":21,"name":"perf-trend-ci-777-a1.tsv","archive_download_url":"https://example.com/t1.zip","expired":false},
+ {"id":22,"name":"perf-trend-ci-777-a2.tsv","archive_download_url":"https://example.com/t2.zip","expired":false}
 ]}
 JSON
 
@@ -98,6 +117,13 @@ cut -f20 "$REPO/bench/perf-history.tsv" | tail -n +2 | sort -u | grep -qx 2 || {
 
 out2="$(run_once)"
 printf '%s' "$out2" | grep -q 'attempts 2 | rows +0' || { echo "FAIL: 重跑非幂等：$out2"; fail=1; }
+printf '%s' "$out" | grep -q 'artifact perf-trend-ci-777-a1.tsv | added 1' || { echo "FAIL: 缺趋势 a1：$out"; fail=1; }
+printf '%s' "$out" | grep -q 'artifact perf-trend-ci-777-a2.tsv | added 1' || { echo "FAIL: 缺趋势 a2：$out"; fail=1; }
+printf '%s' "$out" | grep -q 'attempts 2 | added 2' || { echo "FAIL: 趋势两份未合计 +2：$out"; fail=1; }
+trows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-trend-ci.tsv")"
+[ "$trows" -eq 2 ] || { echo "FAIL: 趋势合并后行数 $trows != 2"; fail=1; }
+cut -f16 "$REPO/bench/perf-trend-ci.tsv" | tail -n +2 | grep -q 'a1' || { echo "FAIL: 趋势缺 a1 source"; fail=1; }
+cut -f16 "$REPO/bench/perf-trend-ci.tsv" | tail -n +2 | grep -q 'a2' || { echo "FAIL: 趋势缺 a2 source"; fail=1; }
 rows2="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-history.tsv")"
 [ "$rows2" -eq 8 ] || { echo "FAIL: 重跑后行数 $rows2 != 8"; fail=1; }
 
@@ -105,4 +131,4 @@ if [ "$fail" -ne 0 ]; then
   echo "HISTORY_SYNC_ATTEMPTS_TEST FAIL"
   exit 1
 fi
-echo "HISTORY_SYNC_ATTEMPTS_TEST OK (7/7)"
+echo "HISTORY_SYNC_ATTEMPTS_TEST OK (12/12)"

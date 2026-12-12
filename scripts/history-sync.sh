@@ -94,11 +94,9 @@ for a in d.get("artifacts", []):
 PY
 }
 
-# 列出同一 run 的 history artifact：兼容旧单份 perf-history-<run>.tsv 与新
-# perf-history-<run>-a<attempt>.tsv（0.9.413 起重跑 a1/a2 各一份）。
-list_history_artifacts() {
-  local run="$1"
-  local base="perf-history-${run}"
+# 列出同一 run 的某个 artifact 基名：兼容旧单份 <base>.tsv 与新 <base>-a<attempt>.tsv。
+list_attempt_artifacts() {
+  local base="$1"
   python3 - "$artifacts_json" "$base" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -117,6 +115,14 @@ for a in d.get("artifacts", []):
 for name, aid, url in sorted(rows):
     print(aid, name, url)
 PY
+}
+
+list_history_artifacts() {
+  list_attempt_artifacts "perf-history-$1"
+}
+
+list_trend_artifacts() {
+  list_attempt_artifacts "perf-trend-ci-$1"
 }
 
 download_artifact() {
@@ -172,18 +178,27 @@ else
 fi
 
 # ---- CI trend ----
-read -r TREND_ID TREND_NAME TREND_URL <<<"$(find_artifact "perf-trend-ci-${RUN_ID}")"
-if [ -z "${TREND_ID:-}" ]; then
+WORK_TREND="$TREND"
+if [ "$DRY_RUN" = "1" ]; then
+  : > "$TMP/trend.tsv"
+  WORK_TREND="$TMP/trend.tsv"
+fi
+mapfile -t TREND_ARTS < <(list_trend_artifacts "$RUN_ID")
+if [ "${#TREND_ARTS[@]}" -eq 0 ]; then
   echo "TREND SYNC | run ${RUN_ID} | no artifact | added 0"
 else
-  TREND_TSV="$(download_artifact "$TREND_URL" "$TMP/trend.zip" "$TMP/trend")"
-  if [ -z "$TREND_TSV" ]; then
-    echo "TREND SYNC | run ${RUN_ID} | bad artifact | added 0"
-  else
-    WORK_TREND="$TREND"
-    if [ "$DRY_RUN" = "1" ]; then
-      : > "$TMP/trend.tsv"
-      WORK_TREND="$TMP/trend.tsv"
+  TOTAL_ADDED=0
+  TOTAL_DUP=0
+  TOTAL_ROWS=0
+  LAST_TOTAL=""
+  prefix="TREND SYNC"
+  [ "$DRY_RUN" = "1" ] && prefix="TREND SYNC DRY-RUN"
+  for art in "${TREND_ARTS[@]}"; do
+    read -r TREND_ID TREND_NAME TREND_URL <<<"$art"
+    TREND_TSV="$(download_artifact "$TREND_URL" "$TMP/trend-${TREND_ID}.zip" "$TMP/trend-${TREND_ID}")"
+    if [ -z "$TREND_TSV" ]; then
+      echo "${prefix} | run ${RUN_ID} | artifact ${TREND_NAME} | bad artifact | added 0"
+      continue
     fi
     TREND_OUT="$(python3 scripts/perf_trend.py --trend "$WORK_TREND" --merge "$TREND_TSV")"
     TREND_ADDED="$(printf '%s\n' "$TREND_OUT" | sed -n 's/.*| added \([0-9][0-9]*\) | total .*/\1/p' | tail -n 1)"
@@ -195,8 +210,13 @@ else
     TREND_ROWS="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$TREND_TSV")"
     TREND_DUP=$((TREND_ROWS - TREND_ADDED))
     [ "$TREND_DUP" -lt 0 ] && TREND_DUP=0
-    prefix="TREND SYNC"
-    [ "$DRY_RUN" = "1" ] && prefix="TREND SYNC DRY-RUN"
+    TOTAL_ADDED=$((TOTAL_ADDED + TREND_ADDED))
+    TOTAL_DUP=$((TOTAL_DUP + TREND_DUP))
+    TOTAL_ROWS=$((TOTAL_ROWS + TREND_ROWS))
+    LAST_TOTAL="$TREND_TOTAL"
     echo "${prefix} | run ${RUN_ID} | artifact ${TREND_NAME} | added ${TREND_ADDED} / dup ${TREND_DUP} | total ${TREND_TOTAL}"
+  done
+  if [ "${#TREND_ARTS[@]}" -gt 1 ]; then
+    echo "${prefix} | run ${RUN_ID} | attempts ${#TREND_ARTS[@]} | added ${TOTAL_ADDED} / dup ${TOTAL_DUP} | artifact-rows ${TOTAL_ROWS} | total ${LAST_TOTAL:-0}"
   fi
 fi

@@ -1,3 +1,10 @@
+## v0.9.416（2026-12-13）
+
+- CI 趋势 artifact 补 attempt：导出/上传 `perf-trend-ci-<run>-a<attempt>.tsv`；`gate-stable.sh` 的 CI 趋势 `source` 写 `ci-run <run> a<attempt>`，趋势表仍 19 列，不新增 schema。
+- `history-sync.sh` 新增 `list_trend_artifacts`，逐份下载并合并同 run 的旧单份/a1/a2；多份输出 `attempts N | added X`；`pull-ci-history.sh` 不变参数即可回捡全部趋势 attempt。
+- `HISTORY_SYNC_ATTEMPTS_TEST 7→12/12`：history a1/a2 与趋势 a1/a2 同时合并，趋势 source 分别带 a1/a2；旧单份 dry-run 仍 `added 1`。
+- 不改阈值/判定；D 仍待拍板。
+
 ## v0.9.415（2026-12-13）
 
 - 修正 `bench/README` 的 history 列口径：0.9.403 的 19 列 → 0.9.411 的 **20 列**，补第 20 列 `run_attempt`、18/19/20 列兼容与输出统一 20 列；calib 说明改 16 列 `run_attempt`、新 artifact 名与 `(run_id, attempt)` 配对。
