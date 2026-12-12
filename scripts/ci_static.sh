@@ -414,6 +414,7 @@ check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gat
 check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'
 check "CI apt 源防护自测" python3 scripts/test_check_ci_apt_sources.py
 check "CI apt 源防护覆盖所有 job" python3 scripts/check_ci_apt_sources.py
+check "门禁标定探针自测" python3 scripts/test_gate_calib.py
 check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh
 check "history off 不判失败（只测不写）" grep -Fq 'history_write and not history_ok' scripts/gate-stable.sh
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml

@@ -1,3 +1,10 @@
+## v0.9.399（2026-12-12）
+
+- 新增只读 `scripts/gate-calib.py`：把 CLI `--bench-loop` 当固定微基准探针，在临时 cwd 跑 100/200 条固定用例，重复 N 次，输出 type/candidates p50 中位、极差与 CV；临时 `bench/perf-history.tsv` 随目录删除，仓库两表字节不变。
+- 实测本机 EPYC 9Y24 / 2c：`--reps 7 --loop 100` total-p50 中位 `20.368ms`、极差 `20.291–21.040`、CV `1.27%`；`--loop 200` `20.382ms`、CV `1.40%`。单次探针约 0.4s，每个 gate 样本前后各标一次约 1s。
+- 新增 `scripts/test_gate_calib.py`：`GATE_CALIB_TEST 12/12`（中位/CV、版本、JSON、无输出退出 1、用例不足退出 2、TSV 十列、CLI 缺失退出 2），接入 `ci_static` 1 条断言。
+- 边界：不接进门禁、不改 `thresholds.json`/ratio/cap/判定；D 是否接入、标定频率仍待用户拍板。探针 workload 与门禁 p95 的相关性需回放三条红 run 验证。
+
 ## v0.9.398（2026-12-12）
 
 - 修 CI 假红：`addon-acceptance` 等 4 个 apt job 未移除 runner 预置的 `packages.microsoft.com` 源，403 时整 run 红且伪装成装依赖失败。`install-matrix` / `addon-acceptance` / `usability-bench` / `addon-full-eval` 的 Checkout 后统一加 `Remove broken Microsoft apt source`。
