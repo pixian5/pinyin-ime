@@ -1,3 +1,10 @@
+## v0.9.405（2026-12-12）
+
+- 修 0.9.404 的 CI 假红：`test_pull_ci_calib.sh` 的假 `curl` 用例没有注入 `GITHUB_TOKEN`，而 GitHub runner 没有 `~/.git-credentials`，`pull-ci-calib.sh` 在 token 检查处直接 exit 2，导致 `ci_static` 的 `PULL_CI_CALIB_TEST` 12/13；run `48975527408` 的 `build-eval` 因此在 preflight 失败。
+- 测试默认导出 `GITHUB_TOKEN=stub-token`，「无令牌」用例显式置空覆盖；下载类用例仍走假 `curl`、不联网。
+- `pull-ci-calib.sh` 解包改用 `python3 zipfile`，不再依赖 GitHub runner 上不一定安装的 `unzip`；解包前先确认 zip 内有 `.tsv`。
+- 模拟 CI（`HOME` 指向空目录、`GITHUB_TOKEN` 未设）`PULL_CI_CALIB_TEST 13/13`；功能、阈值与判定零变化，D 未接入。
+
 ## v0.9.404（2026-12-12）
 
 - 新增只读 `scripts/gate-calib-join.py`：把 history 的 gate 行与 `bench/calib/perf-calib-<run>.tsv` 按 run 配对（有 `run_id` 直接配，否则按 host+cpu 且落在 PRE/POST 时间窗），算 `coef = p95中位/探针`、折算 `adjusted = p95×参考探针/探针`，按 `--d-thr` 给 D 口径判定与 flip；同机相邻 run 额外打印 `CALIB JOIN PAIR` 残差。

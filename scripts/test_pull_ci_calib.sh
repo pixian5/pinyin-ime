@@ -37,6 +37,8 @@ esac
 STUB
 chmod +x "$TMP/bin/curl"
 export PATH="$TMP/bin:$PATH"
+# CI 上没有 ~/.git-credentials；除「无令牌」用例外，统一给假令牌。
+export GITHUB_TOKEN=stub-token
 
 # 预置两个 zip：一个好 TSV，一个坏 schema
 python3 - "$TMP" <<'PY'
@@ -65,7 +67,8 @@ run_case() {
   shift 2
   local out rc
   set +e
-  out="$(bash "$ROOT/scripts/pull-ci-calib.sh" "$@" 2>&1)"
+  # CI 无 ~/.git-credentials，固定注入假令牌；本用例里的 curl 也是假的，不会联网。
+  out="$(GITHUB_TOKEN=stub-token bash "$ROOT/scripts/pull-ci-calib.sh" "$@" 2>&1)"
   rc=$?
   set -e
   if [ "$rc" -ne "$want_rc" ]; then bad "rc=$rc want=$want_rc out=$out"; return; fi
@@ -123,7 +126,7 @@ CALIB_STUB_ZIP="$TMP/bad.zip" \
 
 # 8 非法 run id
 set +e
-out="$(bash "$ROOT/scripts/pull-ci-calib.sh" --runs abc 2>&1)"; rc=$?
+out="$(GITHUB_TOKEN=stub-token bash "$ROOT/scripts/pull-ci-calib.sh" --runs abc 2>&1)"; rc=$?
 set -e
 [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "run id 非法" && ok || bad "非法 id rc=$rc out=$out"
 
