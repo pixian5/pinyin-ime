@@ -209,7 +209,9 @@ check "history-sync 多 attempt 自测" bash scripts/test_history_sync_attempts.
 check "合并脚本自测" bash scripts/test_merge_history.sh
 # 表头是 17 列，但 bench/README 的列说明曾长期停在上一个口径（v0.9.320 的 15 列），
 # 改语义（fail 留痕、判定方式）却不改 schema 说明，等于让下一个人按旧文档读新数据。
-check "bench/README 声明 19 列" grep -q 'perf-history.tsv` 从 v0.9.403 起为 \*\*19 列\*\*' bench/README.md
+check "bench/README 声明 20 列" grep -Fq '**v0.9.411 起为 20 列**' bench/README.md
+check "bench/README 说明 run_attempt" grep -q '第 20 列 `run_attempt`' bench/README.md
+check "bench/README 说明 calib 16 列" grep -q 'v0.9.412 起 16 列' bench/README.md
 check "bench/README 说明 gate 三值" grep -q '`ok`（门禁通过）、`fail`（门禁失败' bench/README.md
 check "bench/README 说明 fail 不参与基线" grep -q '留痕是给回放和排查用的，不是给阈值用的' bench/README.md
 check "perf-trend 19 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==19{exit 0} {exit 1}'"

@@ -1,3 +1,9 @@
+## v0.9.415（2026-12-13）
+
+- 修正 `bench/README` 的 history 列口径：0.9.403 的 19 列 → 0.9.411 的 **20 列**，补第 20 列 `run_attempt`、18/19/20 列兼容与输出统一 20 列；calib 说明改 16 列 `run_attempt`、新 artifact 名与 `(run_id, attempt)` 配对。
+- `ci_static` 的列口径断言从「19 列」改为「20 列」，并新增 `run_attempt` 与 calib 16 列检查，避免文档再次落后于表头。
+- 不改运行逻辑、阈值/判定；数据未动。
+
 ## v0.9.414（2026-12-13）
 
 - 修 `pull-ci-calib.sh` 多 attempt 共用临时目录：旧实现 zip/out 都按 run id 命名，a2 下载后 a1 目录里残留两份文件，`find | head -1` 可能把 a2 内容写进 a1 目标。现按目标文件名独立 `zip/out`，下载前清空 out。

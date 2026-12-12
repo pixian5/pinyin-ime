@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-13 05:20（0.9.414）
+- 交接时间：2026-12-13 06:29（0.9.415）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.414`
+- 当前版本：`0.9.415`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **最新（0.9.415，06:29 源码轮）**：bench 列口径修正。`bench/README` history 从「0.9.403 的 19 列」改为「0.9.411 的 20 列」并补第 20 列 `run_attempt`、18/19/20 兼容输出 20；calib 改 0.9.412 的 16 列、artifact 名 `-a<attempt>`、`(run_id, attempt)` 配对。`ci_static` 的「声明 19 列」断言改 20，并新增 `run_attempt`、calib 16 列检查。不改运行逻辑/阈值/判定/数据。详见 `docs/20261213-0629-bench列口径修正-豆包.md`、`docs/20261213-0629-当前开发进度-豆包.md`、`docs/20261213-0629-下一步待实现-豆包.md`。
 - **最新（0.9.414，05:20 源码轮）**：真实 run `49025441361` attempt1 gate 红、attempt2 全 run success；history/calib 均产出 a1/a2，history 回捡 +8（339→347）、趋势 36→37；audit 分 `a1 red`/`a2 ok`，join 分 `a1 D fail`（2.484/2.385）与 `a2 D pass`（2.761/3.175）。发现并修 `pull-ci-calib.sh` 多 attempt 共用 `$TMP/<run>.zip/out` 导致 a2 内容覆盖 a1：改按目标名独立 zip/out、下载前清空；`PULL_CI_CALIB_TEST 15/15` 增加 a1/a2 内容不同断言；calib 10→12。趋势 artifact 仍单份未拆 attempt；阈值/判定未改。详见 `docs/20261213-0520-真实a2回捡与calib覆盖修复-豆包.md`、`docs/20261213-0520-当前开发进度-豆包.md`、`docs/20261213-0520-下一步待实现-豆包.md`。
 - **最新（0.9.413，04:54 源码轮）**：CI history artifact 补 attempt。导出/上传名改 `perf-history-<run>-a<attempt>.tsv`；`history-sync.sh` 新增 `list_history_artifacts`，逐份下载并合并同 run 的旧单份/a1/a2，多份输出 `attempts N | rows +X`；`pull-ci-history.sh` 不变参数即可回捡全部 attempt。新增 `HISTORY_SYNC_ATTEMPTS_TEST 7/7`（a1/a2 `rows +8`、attempt 1/2 都在、重复 `rows +0`）；旧 0.9.412 artifact dry-run `rows +0/dup 4` 兼容。真实 a2 待本 run 完成后整 run rerun 验证；trend artifact 仍单份、未拆 attempt；阈值/判定未改。详见 `docs/20261213-0454-CI历史artifact补attempt-豆包.md`、`docs/20261213-0454-当前开发进度-豆包.md`、`docs/20261213-0454-下一步待实现-豆包.md`。
 - **最新（0.9.412，04:28 源码轮）**：CI 标定探针补 `run_attempt`。`gate-calib.py` TSV 15→16 列，第 5 列 `run_attempt`；CI 输出/artifact 名 `perf-calib-<run>-a<attempt>.tsv`，PRE/POST 显式传 `GITHUB_RUN_ATTEMPT`；`pull-ci-calib.sh` 逐 artifact 下载，a1/a2 不再覆盖；`gate-calib-join.py` 按 `(run_id, run_attempt)` 精确配对，旧 15 列块 attempt=`-` 只配旧行，同 run 多 attempt 不再整 run 跳过。`GATE_CALIB_TEST 21/21`、`GATE_CALIB_JOIN_TEST 38/38`、`PULL_CI_CALIB_TEST 15/15`；10 份标定回放 `blocks 10`、`matched 40`、`spread 7.4% (within-host)`、`flips green 2 red 0`。真实 run `49023889982` build-eval success，artifact `perf-calib-49023889982-a1.tsv` 3 行 16 列、attempt=1，join 输出 `run 49023889982 a1`、`coef 0.1630`、`D pass`；回捡后 history 339 行、趋势 36 行、calib 10 份。阈值/判定未改。详见 `docs/20261213-0428-标定探针补attempt-豆包.md`、`docs/20261213-0428-当前开发进度-豆包.md`、`docs/20261213-0428-下一步待实现-豆包.md`。
