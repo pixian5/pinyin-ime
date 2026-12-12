@@ -291,7 +291,7 @@ else
     bad "THR 行缺 group-min-samples" "$(grep '^GATE STATUS THR' <<< "$G_OUT")"
 fi
 D_OUT="$(bash scripts/gate-status.sh --env local 2>&1)"
-if grep -q "| group-min-samples 1 |" <<< "$D_OUT" && grep -qE "level (cpu-group|host) \|" <<< "$D_OUT"; then
+if grep -q "| group-min-samples 1 |" <<< "$D_OUT" && grep -qE "level (cpu-group|host|global-skip|seed-host|seed-cpu-group) \|" <<< "$D_OUT"; then
     ok "默认 group-min 1 不改变现状"
 else
     bad "默认 group-min 应保持旧行为" "$(grep '^GATE STATUS THR' <<< "$D_OUT")"

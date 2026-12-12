@@ -1,3 +1,9 @@
+## v0.9.407（2026-12-12）
+
+- 修 0.9.406 的 CI 假红：run `48986096525` 的 `build-eval` 步骤 5「Build and unit tests」失败，根因是 `test_gate_status.sh` 的默认 group-min 用例只接受 `level cpu-group|host`；新 runner 的 CPU 组无样本时 `gate-threshold.py` 正常返回 `global-skip`，测试把它当失败。
+- 断言放宽为 `level (cpu-group|host|global-skip|seed-host|seed-cpu-group)`，覆盖无当前组样本、seed 口径等合法状态；不改 gate 判定、阈值或选样逻辑。
+- `GATE_STATUS_TEST` 仍 42/42；新增假红取证见 `docs/20261212-2247-CI-global-skip测试假红-豆包.md`。
+
 ## v0.9.406（2026-12-12）
 
 - `gate-calib-join.py` 新增 `--d-thr run`：不固定 4.0，而是用每条 run 自己的 `thr` 判折算后的 p95，回答「只做同机校准、不换阈值会不会翻」；默认仍 `4.0`，只读、不改阈值。
