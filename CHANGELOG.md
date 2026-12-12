@@ -4,7 +4,7 @@
 - `build-eval` 的 PRE/POST 两步改为写同一个 `perf-calib-${GITHUB_RUN_ID}.tsv`，并新增 `Upload calibration snapshot` artifact（`if: always()`，缺失只 warn）；探针仍 `continue-on-error`、不参与判定。
 - `ci_static` 新增 3 条断言（PRE 落盘、POST 落盘、artifact 上传）；`test_gate_calib.py` 13→**17/17**，覆盖 phase/run_id/host 元数据与 15 列 TSV。
 - 不改 `thresholds.json`、ratio/cap、gate 判定；D 仍暂不接入，等 5~10 对标定数据（含红 run）再拍板。
-- 0.9.402 自身 CI run 结果见 README/进度文档；本地 `PREFLIGHT OK` 以收尾实测为准。
+- 0.9.402 自身 run `48952913335` 验证 artifact：`perf-calib-48952913335.tsv` 两行 15 列，PRE 13.019ms / POST 12.495ms，gate p95 `2.070/2.075/2.074/2.083`（中位 2.0745）。这是第四对：系数 6.276，与 A 的 6.118 相差 2.6%，但相对 B/C 的 5.729–6.077 仍散；说明等比例系数至少不是全局常数。本地 `PREFLIGHT OK (69s)`。
 
 ## v0.9.401（2026-12-12）
 
