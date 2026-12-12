@@ -123,7 +123,12 @@ failn=0
 
 download_artifact() {
   # $1=run id  $2=archive url  $3=目标文件
-  local id="$1" url="$2" target="$3" zip="$TMP/$1.zip" out="$TMP/$1.out"
+  local id="$1" url="$2" target="$3"
+  local key
+  key="$(basename "$target" .tsv)"
+  local zip="$TMP/$key.zip" out="$TMP/$key.out"
+  rm -rf "$out"
+  mkdir -p "$out"
   curl -sS -L -H "Authorization: Bearer $TOKEN" "$url" -o "$zip"
   # 不依赖 unzip 命令（GitHub runner 上不一定装）；python3 是本脚本的既有依赖。
   if ! python3 - "$zip" "$out" <<'ZIP'

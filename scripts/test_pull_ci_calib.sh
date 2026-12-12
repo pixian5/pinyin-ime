@@ -31,7 +31,12 @@ case "$url" in
     if [ -n "$out" ]; then printf '%s' "${CALIB_STUB_JSON:-{\}}" > "$out"
     else printf '%s' "${CALIB_STUB_JSON:-{\}}"; fi ;;
   *.zip)
-    cp "${CALIB_STUB_ZIP:?}" "$out" ;;
+    src="${CALIB_STUB_ZIP:?}"
+    case "$url" in
+      *a1.zip) [ -n "${CALIB_STUB_ZIP_A1:-}" ] && src="$CALIB_STUB_ZIP_A1" ;;
+      *a2.zip) [ -n "${CALIB_STUB_ZIP_A2:-}" ] && src="$CALIB_STUB_ZIP_A2" ;;
+    esac
+    cp "$src" "$out" ;;
   *) : ;;
 esac
 STUB
@@ -53,6 +58,18 @@ good.write_text(
     "2026-12-12T10:00:00+00:00\t0.9.403\tpre\t123\th\tc\t4\t3\t100\t20.0\t20.0\t20.0\t1.0\t20.0\t0.1\n",
     encoding="utf-8",
 )
+for attempt in ("1", "2"):
+    tsv = tmp / f"calib-a{attempt}.tsv"
+    tsv.write_text(
+        "timestamp\tcli_version\tphase\trun_id\trun_attempt\thost_name\tcpu_model\tcores\t"
+        "reps\tloop\ttotal_med_ms\ttotal_min_ms\ttotal_max_ms\tcv_pct\ttype_med_ms\tcand_med_ms\n"
+        f"2026-12-12T10:0{attempt}:00+00:00\t0.9.403\tpre\t123\t{attempt}\th\tc\t4\t3\t100\t"
+        "20.0\t20.0\t20.0\t1.0\t20.0\t0.1\n",
+        encoding="utf-8",
+    )
+    with zipfile.ZipFile(tmp / f"a{attempt}.zip", "w") as zf:
+        zf.write(tsv, f"perf-calib-123-a{attempt}.tsv")
+
 for name, src in (("good.zip", good), ("bad.zip", good)):
     with zipfile.ZipFile(tmp / name, "w") as zf:
         if name == "bad.zip":
@@ -132,12 +149,14 @@ out="$(GITHUB_TOKEN=stub-token bash "$ROOT/scripts/pull-ci-calib.sh" --runs abc 
 set -e
 [ "$rc" -eq 2 ] && printf '%s' "$out" | grep -q "run id 非法" && ok || bad "非法 id rc=$rc out=$out"
 
-# 9 重跑两份 artifact：a1 老名 + a2 新名都要落盘，不能只取第一份
+# 9 重跑两份 artifact：a1/a2 都要落盘，且内容不能被后一份覆盖
 mkdir -p "$TMP/dest6"
-CALIB_STUB_JSON='{"total_count":2,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/a1.zip"},{"name":"perf-calib-123-a2.tsv","archive_download_url":"https://example.com/a2.zip"}]}' \
-CALIB_STUB_ZIP="$TMP/good.zip" \
+CALIB_STUB_JSON='{"total_count":2,"artifacts":[{"name":"perf-calib-123-a1.tsv","archive_download_url":"https://example.com/a1.zip"},{"name":"perf-calib-123-a2.tsv","archive_download_url":"https://example.com/a2.zip"}]}' \
+CALIB_STUB_ZIP="$TMP/good.zip" CALIB_STUB_ZIP_A1="$TMP/a1.zip" CALIB_STUB_ZIP_A2="$TMP/a2.zip" \
   run_case 0 "done 2 | skip 0 | fail 0" --runs 123 --dest "$TMP/dest6"
-[ -s "$TMP/dest6/perf-calib-123.tsv" ] && [ -s "$TMP/dest6/perf-calib-123-a2.tsv" ] && ok || bad "两份 attempt artifact 未全部落盘"
+[ -s "$TMP/dest6/perf-calib-123-a1.tsv" ] && [ -s "$TMP/dest6/perf-calib-123-a2.tsv" ] && ok || bad "两份 attempt artifact 未全部落盘"
+[ "$(sed -n '2p' "$TMP/dest6/perf-calib-123-a1.tsv" | cut -f5)" = "1" ] || bad "a1 被 a2 内容覆盖"
+[ "$(sed -n '2p' "$TMP/dest6/perf-calib-123-a2.tsv" | cut -f5)" = "2" ] || bad "a2 内容不对"
 
 # 10 dry-run 不落盘
 mkdir -p "$TMP/dest5"

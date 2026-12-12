@@ -1,3 +1,10 @@
+## v0.9.414（2026-12-13）
+
+- 修 `pull-ci-calib.sh` 多 attempt 共用临时目录：旧实现 zip/out 都按 run id 命名，a2 下载后 a1 目录里残留两份文件，`find | head -1` 可能把 a2 内容写进 a1 目标。现按目标文件名独立 `zip/out`，下载前清空 out。
+- `PULL_CI_CALIB_TEST 15/15` 增加「a1/a2 内容不同」断言，防止只验「文件存在」漏掉覆盖。
+- 真实 run `49025441361`：attempt1 gate 红、attempt2 全 run success；history/calib 均有 a1/a2 artifact。history 回捡 +8（339→347），趋势 36→37，calib 10→12；audit `a1 red` / `a2 ok`；join `a1 D fail`（adjusted 2.484 / thr 2.385）、`a2 D pass`（2.761 / 3.175）。
+- 不改阈值/判定；D 仍待拍板。
+
 ## v0.9.413（2026-12-13）
 
 - CI history artifact 名补 attempt：`perf-history-<run>-a<attempt>.tsv`，与 calib 对齐；`history-sync.sh` 列出并逐份合并同一 run 的 a1/a2（旧单份 `perf-history-<run>.tsv` 仍兼容），不再「只取第一份」丢失 attempt 2。
