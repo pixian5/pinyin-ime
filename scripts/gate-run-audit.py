@@ -71,6 +71,12 @@ def run_id(row):
     return row[18].strip() if len(row) > 18 and row[18].strip() else "-"
 
 
+def run_attempt(row):
+    """history 第 20 列：gh run rerun 的 attempt；本机/旧行 `-`。"""
+    value = row[19].strip() if len(row) > 19 and row[19].strip() else "-"
+    return value
+
+
 def parse_time(row):
     try:
         return datetime.fromisoformat(row[0].strip())
@@ -97,14 +103,15 @@ def collect(rows, env, data, since):
 
 
 def group_runs(items, gap_sec):
-    """优先按 run_id 精确聚 run；没有 run_id 时退回版本 + 时间间隔启发式。"""
-    id_groups: dict[tuple[str, str], list] = {}
+    """优先按 (run_id, run_attempt) 精确聚 run；没有 run_id 时退回版本 + 时间间隔启发式。"""
+    id_groups: dict[tuple[str, str, str], list] = {}
     dash_items = []
     for ts, row in items:
         rid = run_id(row)
         if rid != "-":
-            # run_id 是 CI 的唯一真相：即使同 run 样本被别的 run 隔开，也归同一组。
-            id_groups.setdefault((rid, row[1]), []).append((ts, row))
+            # run_id + attempt 是 CI 的唯一真相：同一次 run 的 4 条样本必须聚在一起，
+            # 但 gh run rerun 会复用 run_id，attempt 1/2 是两套独立判定，不能混。
+            id_groups.setdefault((rid, row[1], run_attempt(row)), []).append((ts, row))
         else:
             dash_items.append((ts, row))
 
@@ -153,6 +160,7 @@ def summarize(group):
         "duration_s": int((end - start).total_seconds()),
         "version": rows[0][1].strip() or "-",
         "run_id": run_id(rows[0]),
+        "run_attempt": run_attempt(rows[0]),
         "env": rows[0][7].strip() or "-",
         "data": data_family(rows[0]),
         "host": rows[0][12].strip() or "-",
@@ -182,7 +190,9 @@ def fmt_thr(run):
 
 def render(run):
     hidden = " | hidden-median yes" if run["hidden_median"] else ""
-    run_label = f"run {run['run_id']} | " if run["run_id"] != "-" else ""
+    attempt = run.get("run_attempt", "-")
+    attempt_label = f" a{attempt}" if attempt not in ("", "-") else ""
+    run_label = f"run {run['run_id']}{attempt_label} | " if run["run_id"] != "-" else ""
     return (
         f"  [{run['state'].upper()}] {run['start']}..{run['end'][11:]} | "
         f"{run_label}ver {run['version']} | {run['env']}/{run['data']} | {run['host']} | "

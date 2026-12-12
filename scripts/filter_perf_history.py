@@ -30,10 +30,13 @@ import perf_thresholds
 
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\t"
+    "run_id\trun_attempt"
 )
-# v0.9.403：19 列前的表仍可读入，run_id 补 `-`（本地/旧 CI 行没有 run 标识）。
-HEADER_18 = HEADER.rsplit("\t", 1)[0]
+# v0.9.411：19 列前的表仍可读入，run_id/run_attempt 补 `-`
+# （本地/旧 CI 行没有 run 标识，也没有重跑 attempt）。
+HEADER_19 = HEADER.rsplit("\t", 1)[0]
+HEADER_18 = HEADER_19.rsplit("\t", 1)[0]
 COLUMNS = HEADER.split("\t")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 MARGIN_TOLERANCE = 0.1
@@ -75,11 +78,13 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         fail(f"history 为空: {path}")
     header = lines[0].lstrip("\ufeff")
     if header == HEADER:
+        expected = 20
+    elif header == HEADER_19:
         expected = 19
     elif header == HEADER_18:
         expected = 18
     else:
-        fail(f"表头不匹配，期望 18/19 列: {path}")
+        fail(f"表头不匹配，期望 18/19/20 列: {path}")
     rows: list[tuple[int, str, dict[str, str]]] = []
     seen_timestamps: dict[str, int] = {}
     for lineno, raw in enumerate(lines[1:], start=2):
@@ -89,8 +94,10 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         fields = line.split("\t")
         if len(fields) != expected:
             fail(f"{path} 第 {lineno} 行: 列数 {len(fields)} != {expected}")
-        # 18 列旧行统一补 run_id=`-`，输出始终是 19 列。
+        # 18/19 列旧行统一补 run_id/run_attempt=`-`，输出始终是 20 列。
         if expected == 18:
+            fields.extend(["-", "-"])
+        elif expected == 19:
             fields.append("-")
         row = dict(zip(COLUMNS, fields))
         for key in ("timestamp", "version", "mode"):
@@ -117,6 +124,11 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         run_id = row.get("run_id", "").strip() or "-"
         if run_id != "-" and not run_id.isdigit():
             fail(f"{path} 第 {lineno} 行: run_id 非法 {row.get('run_id')!r}")
+        # v0.9.411：第 20 列 run_attempt。gh run rerun 复用 run_id，只有 attempt
+        # 能区分同一 run 的两套样本；本地/旧行写 `-`。
+        run_attempt = row.get("run_attempt", "").strip() or "-"
+        if run_attempt != "-" and (not run_attempt.isdigit() or int(run_attempt) < 1):
+            fail(f"{path} 第 {lineno} 行: run_attempt 非法 {row.get('run_attempt')!r}")
         for key in ("p50_ms", "p95_ms", "p99_ms", "mean_ms", "thr_ms", "margin_pct"):
             try:
                 value = float(row[key])

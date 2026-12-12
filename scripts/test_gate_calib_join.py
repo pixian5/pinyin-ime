@@ -19,7 +19,7 @@ SCRIPT = ROOT / "scripts" / "gate-calib-join.py"
 HEADER = "\t".join([
     "timestamp", "version", "mode", "p50_ms", "p95_ms", "p99_ms", "mean_ms", "env",
     "thr_ms", "margin_pct", "cpu_model", "cpu_cores", "host_name", "host", "load1",
-    "gate", "judge", "data", "run_id",
+    "gate", "judge", "data", "run_id", "run_attempt",
 ])
 CALIB_HEADER = "\t".join([
     "timestamp", "cli_version", "phase", "run_id", "host_name", "cpu_model", "cores",
@@ -41,10 +41,10 @@ def check(name, cond, detail=""):
 
 
 def hrow(ts, p95, gate="ok", run="-", cpu="EPYC 7763", cores="4",
-         host="runnervmdxvd2", env="ci", data="host", thr="4.000"):
+         host="runnervmdxvd2", env="ci", data="host", thr="4.000", attempt="-"):
     return "\t".join([
         ts, "0.9.403", "decode-gate", "2.900", f"{p95:.3f}", "0", "0", env, thr, "0.0",
-        cpu, cores, host, "x", "1.2", gate, "ratio", data, run,
+        cpu, cores, host, "x", "1.2", gate, "ratio", data, run, attempt,
     ])
 
 
@@ -248,11 +248,30 @@ def case_ref_scope_host():
     check("ref host spread stays in group", "(within-host)" in proc.stdout, proc.stdout)
 
 
+def case_multi_attempt_skip():
+    # v0.9.411：同一 run 有 attempt 1/2，但 calib 只有一份且没有 attempt，
+    # 无法判断探针属于哪次；必须跳过而不是把两套 p95 混成一个块。
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 3.60, gate="fail", run="111", attempt="1"),
+        hrow("2026-12-12T10:40:20+00:00", 3.50, gate="ok", run="111", attempt="2"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 21.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("multi-attempt rc", proc.returncode == 0, proc.stderr)
+    check("multi-attempt skip message", "CALIB JOIN SKIP | run 111 has attempts 1,2" in proc.stderr,
+          proc.stderr)
+    check("multi-attempt no mixing", "matched 0" in proc.stdout and "no-probe 2" in proc.stdout,
+          proc.stdout)
+
+
 def main():
     for case in (case_basic, case_runid_outside_window, case_time_window,
                  case_time_window_miss, case_flip_green, case_flip_red,
                  case_no_calib, case_probe_pre_vs_mean, case_pair_same_speed,
-                 case_d_thr_run, case_ref_scope_host, case_json):
+                 case_d_thr_run, case_ref_scope_host, case_json, case_multi_attempt_skip):
         case()
     total = passed + failed
     print(f"GATE_CALIB_JOIN_TEST {passed}/{total}")

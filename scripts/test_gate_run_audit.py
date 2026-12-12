@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 13
+EXPECTED_CHECKS = 14
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -18,7 +18,7 @@ HEADER = (
 
 def row(p95: float, *, version: str, ts: str, thr: float = 3.0, gate: str = "ok",
         env: str = "ci", data: str = "host", host: str = "host-a",
-        run_id: str | None = None) -> str:
+        run_id: str | None = None, run_attempt: str | None = None) -> str:
     margin = (thr - p95) / thr * 100.0
     cols = [
         ts, version, "decode-gate", "2.000", f"{p95:.3f}", "0.000", "0.000",
@@ -26,6 +26,8 @@ def row(p95: float, *, version: str, ts: str, thr: float = 3.0, gate: str = "ok"
     ]
     if run_id is not None:
         cols.append(run_id)
+        if run_attempt is not None:
+            cols.append(run_attempt)
     return "\t".join(cols)
 
 
@@ -111,19 +113,36 @@ def main() -> int:
 
         # v0.9.403：有 run_id 时按 id 精确聚 run，gap 不再切分；不同 id 即使相邻也分开。
         run_id_rows = [
-            row(2.0, version="0.9.403", ts="2026-12-12T20:00:00+00:00", run_id="100"),
-            row(2.1, version="0.9.403", ts="2026-12-12T20:20:00+00:00", run_id="100"),
-            row(2.2, version="0.9.403", ts="2026-12-12T20:21:00+00:00", run_id="101"),
-            row(2.3, version="0.9.403", ts="2026-12-12T20:22:00+00:00", run_id="101"),
+            row(2.0, version="0.9.403", ts="2026-12-12T20:00:00+00:00", run_id="100", run_attempt="1"),
+            row(2.1, version="0.9.403", ts="2026-12-12T20:20:00+00:00", run_id="100", run_attempt="1"),
+            row(2.2, version="0.9.403", ts="2026-12-12T20:21:00+00:00", run_id="101", run_attempt="1"),
+            row(2.3, version="0.9.403", ts="2026-12-12T20:22:00+00:00", run_id="101", run_attempt="1"),
         ]
-        proc_rid = run(tmp, run_id_rows, "--all", header=HEADER + "\trun_id")
+        proc_rid = run(tmp, run_id_rows, "--all", header=HEADER + "\trun_id\trun_attempt")
         expect(proc_rid.returncode == 0 and "runs 2 | samples 4" in proc_rid.stdout
-               and "run 100" in proc_rid.stdout and "n 2 " in proc_rid.stdout,
+               and "run 100 a1" in proc_rid.stdout and "n 2 " in proc_rid.stdout,
                "run_id 精确聚 run：跨 20 分钟同 id 不拆，相邻不同 id 必拆")
         proc_rid_gap = run(tmp, run_id_rows, "--all", "--gap", "9999",
-                            header=HEADER + "\trun_id")
+                            header=HEADER + "\trun_id\trun_attempt")
         expect("runs 2 | samples 4" in proc_rid_gap.stdout,
                "run_id 不受 --gap 影响：大 gap 也不会把不同 run 并成一坨")
+
+        # v0.9.411：gh run rerun 复用 run_id，attempt 1/2 必须拆成两个 run。
+        attempt_rows = [
+            row(3.60, version="0.9.410", ts="2026-12-13T00:10:00+00:00", thr=3.202,
+                gate="fail", run_id="200", run_attempt="1"),
+            row(3.61, version="0.9.410", ts="2026-12-13T00:11:00+00:00", thr=3.202,
+                gate="fail", run_id="200", run_attempt="1"),
+            row(3.10, version="0.9.410", ts="2026-12-13T00:40:00+00:00", thr=3.202,
+                gate="ok", run_id="200", run_attempt="2"),
+            row(3.11, version="0.9.410", ts="2026-12-13T00:41:00+00:00", thr=3.202,
+                gate="ok", run_id="200", run_attempt="2"),
+        ]
+        proc_attempt = run(tmp, attempt_rows, "--all", header=HEADER + "\trun_id\trun_attempt")
+        expect(proc_attempt.returncode == 0 and "runs 2 | samples 4" in proc_attempt.stdout
+               and "run 200 a1" in proc_attempt.stdout and "run 200 a2" in proc_attempt.stdout
+               and "red 1" in proc_attempt.stdout,
+               "同 run_id 的 attempt 1/2 分开聚 run：红/绿不互相污染")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

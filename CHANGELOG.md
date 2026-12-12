@@ -1,3 +1,11 @@
+## v0.9.411（2026-12-13）
+
+- `bench/perf-history.tsv` 从 19 列扩为 20 列，新增 `run_attempt`：CI 写 `GITHUB_RUN_ATTEMPT`，本机/旧行写 `-`。`gate-stable.sh`、快测 `gate-decode.js` 写侧同步，旧表自动补 `-`；`filter_perf_history.py`、`merge-history.sh` 兼容 18/19/20 列并统一输出 20 列。
+- `merge-history.sh` 防重键改为 `(run_id, run_attempt)`：gh run rerun 的 attempt 2 可以追加，同一 attempt 重复仍拒绝；旧 19 列 artifact 没有 attempt，无法区分归属，继续按 run_id 拒绝。
+- `gate-run-audit.py` 按 `(run_id, version, run_attempt)` 聚 run，输出 `run <id> a1|a2`，避免同 run 的 fail/ok 两套样本被中位成一个块。
+- `gate-calib-join.py` 检测到同一 run 有多个 attempt 时打 `CALIB JOIN SKIP` 并跳过：calib TSV 仍是每个 run_id 一份、没有 attempt 字段，混算 D 会失真。
+- 测试：`MERGE_HISTORY_TEST 7→9/9`、`PERF_FILTER_TEST 18→21/21`、`GATE_RUN_AUDIT_TEST 13→14/14`、`GATE_CALIB_JOIN_TEST 32→35/35`。history 331 行已迁移 20 列。未合并 0.9.410 attempt 2 的旧 19 列 artifact；不改阈值/判定。
+
 ## v0.9.410（2026-12-13）
 
 - 修「重跑 attempt 复用 run_id」会污染 history：0.9.409 自身 run `48998064566` attempt 1 的 gate 判红（机器慢），attempt 2 全绿；两次 attempt 共用同一个 `GITHUB_RUN_ID`，attempt 2 的 4 条 ok 行若被合并，会与 attempt 1 的 4 条 fail 行混成同一 run_id 的 8 条样本，`gate-calib-join` 会把两套 p95 中位成一个块。

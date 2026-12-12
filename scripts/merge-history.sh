@@ -62,7 +62,9 @@ from pathlib import Path
 # 其中 0.9.29x 的老行 `env` 是 `-`、cpu_model/host_name 为空——这些行本地早就有了，
 # 却因为「先校验」被当成非法新行，整次合并直接失败（run 48618048311 就是这么挂的）。
 src_path, history_path = Path(sys.argv[1]), Path(sys.argv[2])
-HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
+HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id\trun_attempt"
+# v0.9.411：19 列 artifact（0.9.403–0.9.410 的 CI run）仍可合并，run_attempt 补 `-`。
+HEADER_19 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
 # v0.9.403：18 列 artifact（0.9.389–0.9.402 的 CI run）仍可合并，run_id 补 `-`。
 HEADER_18 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
 # v0.9.389：17 列 artifact（0.9.374–0.9.388 的 CI run）仍可合并，data 补 unknown。
@@ -85,6 +87,8 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
         fail(f"{label} is empty")
     header = lines[0].lstrip("\ufeff")
     if header == HEADER:
+        expected = 20
+    elif header == HEADER_19:
         expected = 19
     elif header == HEADER_18:
         expected = 18
@@ -99,7 +103,7 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
     elif header == HEADER_10:
         expected = 10
     else:
-        fail(f"{label} header mismatch: expected 10/13/15/16/17/18/19 columns")
+        fail(f"{label} header mismatch: expected 10/13/15/16/17/18/19/20 columns")
     rows = []
     for lineno, raw in enumerate(lines[1:], start=2):
         line = raw.rstrip("\r")
@@ -110,24 +114,20 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
         cols = line.split("\t")
         if len(cols) != expected:
             fail(f"{label} line {lineno}: expected {expected} columns, got {len(cols)}")
-        # v0.9.389：所有老列数都补到 19 列，末尾是 gate/judge/data/run_id。
+        # v0.9.411：所有老列数都补到 20 列，末尾是 gate/judge/data/run_id/run_attempt。
         if expected == 10:
-            cols += ["-", "-", "-", "-", "-", "unknown", "unknown", "unknown", "-"]
+            cols += ["-", "-", "-", "-", "-", "unknown", "unknown", "unknown", "-", "-"]
         elif expected == 13:
-            cols += ["-", "-", "unknown", "unknown", "unknown", "-"]
+            cols += ["-", "-", "unknown", "unknown", "unknown", "-", "-"]
         elif expected == 15:
-            cols.append("unknown")
-            cols.append("unknown")
-            cols.append("unknown")
-            cols.append("-")
+            cols += ["unknown", "unknown", "unknown", "-", "-"]
         elif expected == 16:
-            cols.append("unknown")
-            cols.append("unknown")
-            cols.append("-")
+            cols += ["unknown", "unknown", "-", "-"]
         elif expected == 17:
-            cols.append("unknown")
-            cols.append("-")
+            cols += ["unknown", "-", "-"]
         elif expected == 18:
+            cols += ["-", "-"]
+        elif expected == 19:
             cols.append("-")
         rows.append((lineno, "\t".join(cols)))
     return header, rows
@@ -135,8 +135,8 @@ def read_tsv(path: Path, label: str) -> tuple[str, list[str]]:
 
 def validate_new(lineno: int, line: str) -> None:
     fields = line.split("\t")
-    if len(fields) != 19:
-        fail(f"artifact line {lineno}: expected 19 columns, got {len(fields)}")
+    if len(fields) != 20:
+        fail(f"artifact line {lineno}: expected 20 columns, got {len(fields)}")
     if fields[16].strip().lower() not in ("ratio", "relative", "abs", "unknown"):
         fail(f"artifact line {lineno}: judge 非法 {fields[16]!r}")
     if fields[17].strip().lower() not in ("host", "chroot", "unknown"):
@@ -144,6 +144,9 @@ def validate_new(lineno: int, line: str) -> None:
     run_id = fields[18].strip() or "-"
     if run_id != "-" and not run_id.isdigit():
         fail(f"artifact line {lineno}: run_id 非法 {fields[18]!r}")
+    run_attempt = fields[19].strip() or "-"
+    if run_attempt != "-" and (not run_attempt.isdigit() or int(run_attempt) < 1):
+        fail(f"artifact line {lineno}: run_attempt 非法 {fields[19]!r}")
     if not fields[0] or not fields[1] or not fields[2] or not fields[7]:
         fail(f"artifact line {lineno}: empty timestamp/version/mode/env")
     try:
@@ -159,8 +162,18 @@ def validate_new(lineno: int, line: str) -> None:
 _, local_rows = read_tsv(history_path, "history")
 local_lines = [line for _, line in local_rows]
 existing = set(local_lines)
-local_run_ids = {line.split("\t")[18].strip() for line in local_lines
-                 if len(line.split("\t")) == 19 and line.split("\t")[18].strip() not in ("", "-")}
+local_run_ids = {
+    line.split("\t")[18].strip()
+    for line in local_lines
+    if len(line.split("\t")) == 20 and line.split("\t")[18].strip() not in ("", "-")
+}
+local_run_keys = {
+    (line.split("\t")[18].strip(), line.split("\t")[19].strip())
+    for line in local_lines
+    if len(line.split("\t")) == 20
+    and line.split("\t")[18].strip() not in ("", "-")
+    and line.split("\t")[19].strip() not in ("", "-")
+}
 _, artifact_rows = read_tsv(src_path, "artifact")
 
 added: list[str] = []
@@ -168,13 +181,20 @@ for lineno, line in artifact_rows:
     if line in existing or line in added:
         continue
     validate_new(lineno, line)
-    # GitHub Actions 重跑 attempt 会复用同一个 run_id。此时 artifact 的 4 条 gate
-    # 样本时间戳不同、不会被整行去重，混进来会让同 run_id 同时有 fail/ok 两套行。
-    # 先去重、再校验，最后按 run_id 拒绝；要合并必须显式补 attempt 列或人工清理。
+    # GitHub Actions 重跑 attempt 会复用同一个 run_id，但 run_attempt 不同。
+    # 只有 (run_id, run_attempt) 完全相同才是真重复；允许 attempt 2 的 ok 行
+    # 与 attempt 1 的 fail 行并存，gate-run-audit 会按 attempt 分开聚 run。
     run_id = line.split("\t")[18].strip()
-    if run_id not in ("", "-") and run_id in local_run_ids:
-        fail(f"artifact line {lineno}: run_id {run_id} 已在 history 中，"
-             f"疑似重跑 attempt 复用；拒绝混入同一 run_id 的多套样本")
+    run_attempt = line.split("\t")[19].strip()
+    if run_id not in ("", "-"):
+        if run_attempt in ("", "-"):
+            # 旧 19 列 artifact 没有 attempt，无法证明它是另一套样本，仍按 run_id 拒绝。
+            if run_id in local_run_ids:
+                fail(f"artifact line {lineno}: run {run_id} 已在 history 中且 attempt 未知；"
+                     f"拒绝无法区分的重跑样本")
+        elif (run_id, run_attempt) in local_run_keys:
+            fail(f"artifact line {lineno}: run {run_id} attempt {run_attempt} 已在 history 中，"
+                 f"拒绝重复混入同一 (run_id, run_attempt) 的多套样本")
     added.append(line)
     existing.add(line)
 
@@ -186,9 +206,9 @@ with os.fdopen(fd, "w", encoding="utf-8") as fh:
     fh.write("\n".join(out_lines) + "\n")
 os.replace(tmp_name, history_path)
 
-# 以最后一条新增行为准统计同宿主样本数；没有新增则看本地最后一条 19 列行。
+# 以最后一条新增行为准统计同宿主样本数；没有新增则看本地最后一条 20 列行。
 probe = added[-1] if added else next((line for line in reversed(local_lines)
-                                      if len(line.split("\t")) == 19), "")
+                                      if len(line.split("\t")) == 20), "")
 host_samples = 0
 host = ""
 if probe:
@@ -196,7 +216,7 @@ if probe:
     host = f"{f[10]} / {f[11]}c / {f[12]}"
     for line in out_lines[1:]:
         g = line.split("\t")
-        if len(g) == 19 and g[10] == f[10] and g[11] == f[11] and g[12] == f[12]:
+        if len(g) == 20 and g[10] == f[10] and g[11] == f[11] and g[12] == f[12]:
             host_samples += 1
 
 bootstrap = "y" if host_samples < 3 else "n"

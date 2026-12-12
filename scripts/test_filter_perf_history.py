@@ -10,7 +10,8 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("filter_perf_history.py")
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\t"
+    "run_id\trun_attempt"
 )
 
 
@@ -30,11 +31,13 @@ def row(
     judge: str = "ratio",
     data: str = "host",
     run_id: str = "-",
+    run_attempt: str = "-",
 ) -> str:
     fingerprint = host_fp if host_fp is not None else f"{cpu}|{cores}|1 kB"
     return "\t".join(
         [ts, version, mode, p50, p95, "0.000", "0.000", "local",
-         thr, margin, cpu, cores, host, fingerprint, "0.10", gate, judge, data, run_id]
+         thr, margin, cpu, cores, host, fingerprint, "0.10", gate, judge, data, run_id,
+         run_attempt]
     )
 
 
@@ -177,22 +180,39 @@ def main() -> int:
             rc=0,
             want="kept 1",
         ),
+        # v0.9.411：第 20 列 run_attempt。同 run_id 的 attempt 1/2 都是合法样本。
+        check(
+            "run_attempt_illegal",
+            [row("2026-12-08T01:27:00Z", run_id="48998064566", run_attempt="zero")],
+            rc=2,
+            want="run_attempt 非法",
+        ),
+        check(
+            "run_attempt_kept",
+            [row("2026-12-08T01:28:00Z", run_id="48998064566", run_attempt="2")],
+            rc=0,
+            want="kept 1",
+        ),
     ]
-    # 旧 18 列表头仍可读，输出必须升级为 19 列并给旧行补 `-`。
-    with tempfile.TemporaryDirectory(prefix="perf-filter-legacy-") as td:
-        history = Path(td) / "history.tsv"
-        out = Path(td) / "out.tsv"
-        history.write_text(HEADER.rsplit("\t", 1)[0] + "\n"
-                           + valid_a.rsplit("\t", 1)[0] + "\n", encoding="utf-8")
-        proc = run(history, "--output", str(out))
-        text = proc.stdout + proc.stderr
-        ok = (proc.returncode == 0 and out.is_file()
-              and HEADER + "\n" in out.read_text(encoding="utf-8")
-              and out.read_text(encoding="utf-8").rstrip().split("\t")[-1] == "-")
-        print(f"{'PASS' if ok else 'FAIL'} legacy_18_upgrade rc={proc.returncode}")
-        if not ok:
-            print(text)
-        cases.append(ok)
+    # 旧 18/19 列表头仍可读，输出必须升级为 20 列并给旧行补 `-`。
+    for legacy_cols in (18, 19):
+        with tempfile.TemporaryDirectory(prefix="perf-filter-legacy-") as td:
+            history = Path(td) / "history.tsv"
+            out = Path(td) / "out.tsv"
+            trim = HEADER.count("\t") + 1 - legacy_cols
+            legacy_header = "\t".join(HEADER.split("\t")[:-trim])
+            legacy_row = "\t".join(valid_a.split("\t")[:-trim])
+            history.write_text(legacy_header + "\n" + legacy_row + "\n", encoding="utf-8")
+            proc = run(history, "--output", str(out))
+            text = proc.stdout + proc.stderr
+            out_text = out.read_text(encoding="utf-8") if out.is_file() else ""
+            ok = (proc.returncode == 0 and out.is_file()
+                  and HEADER + "\n" in out_text
+                  and out_text.rstrip().endswith("\t-\t-"))
+            print(f"{'PASS' if ok else 'FAIL'} legacy_{legacy_cols}_upgrade rc={proc.returncode}")
+            if not ok:
+                print(text)
+            cases.append(ok)
     passed = sum(cases)
     print(f"PERF_FILTER_TEST {'OK' if passed == len(cases) else 'FAIL'} ({passed}/{len(cases)})")
     return 0 if passed == len(cases) else 1

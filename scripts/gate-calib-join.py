@@ -52,7 +52,7 @@ def load_module(name, filename):
     return mod
 
 
-def pad(row, width=19):
+def pad(row, width=20):
     return row + [""] * (width - len(row)) if len(row) < width else row
 
 
@@ -63,6 +63,10 @@ def row_data(row):
 
 def row_run_id(row):
     return row[18].strip() if len(row) > 18 and row[18].strip() else "-"
+
+
+def row_run_attempt(row):
+    return row[19].strip() if len(row) > 19 and row[19].strip() else "-"
 
 
 def parse_ts(text):
@@ -203,9 +207,25 @@ def main(argv=None):
     ]
     blocks = load_blocks(Path(args.calib_dir))
 
+    # v0.9.411：history 能区分 attempt，但 calib 文件名/内容仍是每个 run_id 一份。
+    # 同一 run 出现多 attempt 时无法判断探针属于哪次，宁可跳过也不混算 D。
+    attempts_by_run: dict[str, set[str]] = {}
+    for row in rows:
+        rid, att = row_run_id(row), row_run_attempt(row)
+        if rid != "-" and att != "-":
+            attempts_by_run.setdefault(rid, set()).add(att)
+    multi_attempt_runs = {rid for rid, atts in attempts_by_run.items() if len(atts) > 1}
+    for rid in sorted(multi_attempt_runs):
+        print(f"CALIB JOIN SKIP | run {rid} has attempts "
+              f"{','.join(sorted(attempts_by_run[rid]))} | calib has no attempt | "
+              f"refuse to mix", file=sys.stderr)
+
     matched = {}
     no_probe = 0
     for row in rows:
+        if row_run_id(row) in multi_attempt_runs:
+            no_probe += 1
+            continue
         ts = parse_ts(row[0])
         if ts is None:
             no_probe += 1

@@ -246,6 +246,11 @@ history_write = sys.argv[35] != "0"
 run_id = os.environ.get("GITHUB_RUN_ID", "-").strip() or "-"
 if not run_id.isdigit():
     run_id = "-"
+# v0.9.411：第 20 列 run_attempt。gh run rerun 复用 run_id，只有 attempt 能区分
+# 同一 run 的 fail/ok 两套样本；本机/旧 CI 没有 attempt，写 `-`。
+run_attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "-").strip() or "-"
+if not run_attempt.isdigit() or int(run_attempt) < 1:
+    run_attempt = "-"
 data_mode = sys.argv[36]
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -316,7 +321,8 @@ with runs_file.open("a", encoding="utf-8") as fh:
 
 history_header = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\t"
+    "run_id\trun_attempt"
 )
 try:
     if not history_file.exists():
@@ -345,11 +351,15 @@ try:
             # v0.9.403：第 19 列 run_id。0.9.402 及以前的行没有 run 标识，补 `-`。
             if len(cols) == 18:
                 cols.append("-")
+            # v0.9.411：第 20 列 run_attempt。0.9.410 及以前的行没有 attempt，补 `-`。
             if len(cols) == 19:
+                cols.append("-")
+            if len(cols) == 20:
                 migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
     elif old_lines and ("\tgate" not in old_lines[0] or "\tjudge" not in old_lines[0]
-                        or "\tdata" not in old_lines[0] or "\trun_id" not in old_lines[0]):
+                        or "\tdata" not in old_lines[0] or "\trun_id" not in old_lines[0]
+                        or "\trun_attempt" not in old_lines[0]):
         # 15/16/17 列时代的文件：缺哪列补哪列，已存在的内容一律不动。
         # v0.9.389：第 18 列 data（host/chroot/unknown）。0.9.388 及以前的行无法追溯，
         # 一律补 unknown，由读侧按 host 家族处理。
@@ -358,10 +368,9 @@ try:
             if not line:
                 continue
             cols = line.split("\t")
-            while len(cols) < 18:
-                cols.append("unknown")
-            if len(cols) == 18:
-                cols.append("-")
+            while len(cols) < 20:
+                # 0-based 索引 15/16/17 分别是 gate/judge/data；18/19 是 run_id/attempt。
+                cols.append("unknown" if len(cols) in (15, 16, 17) else "-")
             migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
 except OSError:
@@ -410,6 +419,9 @@ else:
             data_mode,
             # v0.9.403：CI run id，用于把同 run 的 4 条样本与 calib artifact 精确对齐。
             run_id,
+            # v0.9.411：重跑 attempt。同一 run_id 的 attempt 1/2 是不同样本，
+            # gate-run-audit 按 (run_id, run_attempt) 分开聚 run。
+            run_attempt,
         ])
         with history_file.open("a", encoding="utf-8") as fh:
             fh.write(row + "\n")

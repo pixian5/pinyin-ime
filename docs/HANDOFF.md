@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-13 00:52（0.9.410）
+- 交接时间：2026-12-13 02:28（0.9.411）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.410`
+- 当前版本：`0.9.411`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **最新（0.9.411，02:28 源码轮）**：history 从 19 列扩到 20 列，末列 `run_attempt`；CI 写 `GITHUB_RUN_ATTEMPT`，本机/旧行 `-`。`merge-history.sh` 防重键改为 `(run_id, run_attempt)`：attempt 2 可追加，同一 attempt 重复仍拒绝；旧 19 列 artifact 无 attempt 仍按 run_id 拒绝。`gate-run-audit.py` 按 `(run_id, version, attempt)` 分 `a1`/`a2`；`gate-calib-join.py` 对多 attempt run 打 `CALIB JOIN SKIP` 跳过，因 calib 无 attempt。`MERGE_HISTORY_TEST 7→9/9`、`PERF_FILTER_TEST 18→21/21`、`GATE_RUN_AUDIT_TEST 13→14/14`、`GATE_CALIB_JOIN_TEST 32→35/35`。history 331 行已迁移 20 列。详见 `docs/20261213-0228-run_attempt列防重跑混淆-豆包.md`、`docs/20261213-0228-当前开发进度-豆包.md`、`docs/20261213-0228-下一步待实现-豆包.md`。
 - **最新（0.9.410，00:52 源码轮）**：`merge-history.sh` 增加 run_id 重跑防护——新行带已存在 `run_id` 时 exit 2，拒绝 attempt 2 的 ok 行与 attempt 1 的 fail 行混成同 run_id。0.9.409 run `48998064566` attempt 1 gate 红（p95 3.609–3.698、baseline 3.132、ratio 1.152–1.181，机器慢），attempt 2 全 run success；attempt 2 history 未合并。`MERGE_HISTORY_TEST 6→7/7`。详见 `docs/20261213-0052-重跑runid混入防护-豆包.md`、`docs/20261213-0028-当前开发进度-豆包.md`、`docs/20261213-0028-下一步待实现-豆包.md`。
 - **0.9.409（00:28 源码轮）**：修 0.9.408 汇总口径——`host|cpu` 参考下每条 run 的参考不同，原 `adjusted spread` 把 9V45 自身基准与 9V74 组中位混成 54.8%；现在只报组内最大极差，输出 `spread 3.0% (within-host)`，JSON 加 `adj_spread_scope`。9 run 四象限：`global+4.0`/`host+4.0`/`host+run` 均 `flips green 2 red 0`；`global+run` 是 `green 2 red 2`、`d-margin-min -41.9%`（9V45 与 Xeon 6975P-C 假红）；新红 run `48998064566`（`d4053b2`）也无 `cpp/` 源码，host 折算 3.532 / thr 3.602 仅 +1.9%，9 run 系数极差 7.4%。红 run `48963535483` 的 `f2db0f5` 与同机绿 run `48957819270` 的 `e744d3b` 都无 `cpp/` 源码，翻绿是机器慢识别。`GATE_CALIB_JOIN_TEST 30→32/32`。详见 `docs/20261213-0028-D折算spread口径修正-豆包.md`、`docs/20261213-0028-当前开发进度-豆包.md`、`docs/20261213-0028-下一步待实现-豆包.md`。
 - **0.9.408（23:07 源码轮）**：`gate-calib-join.py` 新增 `--ref-scope global|host|cpu`；host/cpu 用同组所有 run 探针中位作参考（同组中位，非留一法）。7 run：`--ref-scope host --d-thr run` 下 9V45 折算回自身 2.075ms（thr 2.359，pass，不再假红），7763 红 run 折算 3.810ms（thr 4.000，pass）翻绿；汇总 `flips green 1 red 0`、`d-margin-min +4.6%`；组内系数极差 3.0%；第 8 对 Xeon 6975P-C `48989777642` p95 2.822ms / 探针 17.291ms / 系数 0.1632，`D pass`；数据 327/34/8。不改阈值/判定。`GATE_CALIB_JOIN_TEST 26→30/30`。详见 `docs/20261212-2307-D按同组基准折算-豆包.md`、`docs/20261212-2307-当前开发进度-豆包.md`、`docs/20261212-2307-下一步待实现-豆包.md`。
