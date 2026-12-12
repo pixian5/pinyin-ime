@@ -10,7 +10,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).with_name("filter_perf_history.py")
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
 )
 
 
@@ -29,11 +29,12 @@ def row(
     gate: str = "ok",
     judge: str = "ratio",
     data: str = "host",
+    run_id: str = "-",
 ) -> str:
     fingerprint = host_fp if host_fp is not None else f"{cpu}|{cores}|1 kB"
     return "\t".join(
         [ts, version, mode, p50, p95, "0.000", "0.000", "local",
-         thr, margin, cpu, cores, host, fingerprint, "0.10", gate, judge, data]
+         thr, margin, cpu, cores, host, fingerprint, "0.10", gate, judge, data, run_id]
     )
 
 
@@ -163,7 +164,35 @@ def main() -> int:
             rc=0,
             want="kept 2",
         ),
+        # v0.9.403：第 19 列 run_id。CI 行纯数字，本机/旧行 `-`；18 列旧表读入补 `-`。
+        check(
+            "run_id_illegal",
+            [row("2026-12-08T01:25:00Z", run_id="run-1")],
+            rc=2,
+            want="run_id 非法",
+        ),
+        check(
+            "run_id_kept",
+            [row("2026-12-08T01:26:00Z", run_id="48952913335")],
+            rc=0,
+            want="kept 1",
+        ),
     ]
+    # 旧 18 列表头仍可读，输出必须升级为 19 列并给旧行补 `-`。
+    with tempfile.TemporaryDirectory(prefix="perf-filter-legacy-") as td:
+        history = Path(td) / "history.tsv"
+        out = Path(td) / "out.tsv"
+        history.write_text(HEADER.rsplit("\t", 1)[0] + "\n"
+                           + valid_a.rsplit("\t", 1)[0] + "\n", encoding="utf-8")
+        proc = run(history, "--output", str(out))
+        text = proc.stdout + proc.stderr
+        ok = (proc.returncode == 0 and out.is_file()
+              and HEADER + "\n" in out.read_text(encoding="utf-8")
+              and out.read_text(encoding="utf-8").rstrip().split("\t")[-1] == "-")
+        print(f"{'PASS' if ok else 'FAIL'} legacy_18_upgrade rc={proc.returncode}")
+        if not ok:
+            print(text)
+        cases.append(ok)
     passed = sum(cases)
     print(f"PERF_FILTER_TEST {'OK' if passed == len(cases) else 'FAIL'} ({passed}/{len(cases)})")
     return 0 if passed == len(cases) else 1

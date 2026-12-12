@@ -30,8 +30,10 @@ import perf_thresholds
 
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
 )
+# v0.9.403：19 列前的表仍可读入，run_id 补 `-`（本地/旧 CI 行没有 run 标识）。
+HEADER_18 = HEADER.rsplit("\t", 1)[0]
 COLUMNS = HEADER.split("\t")
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
 MARGIN_TOLERANCE = 0.1
@@ -72,8 +74,12 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
     if not lines:
         fail(f"history 为空: {path}")
     header = lines[0].lstrip("\ufeff")
-    if header != HEADER:
-        fail(f"表头不匹配，期望 18 列: {path}")
+    if header == HEADER:
+        expected = 19
+    elif header == HEADER_18:
+        expected = 18
+    else:
+        fail(f"表头不匹配，期望 18/19 列: {path}")
     rows: list[tuple[int, str, dict[str, str]]] = []
     seen_timestamps: dict[str, int] = {}
     for lineno, raw in enumerate(lines[1:], start=2):
@@ -81,8 +87,11 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         if not line.strip():
             continue
         fields = line.split("\t")
-        if len(fields) != len(COLUMNS):
-            fail(f"{path} 第 {lineno} 行: 列数 {len(fields)} != {len(COLUMNS)}")
+        if len(fields) != expected:
+            fail(f"{path} 第 {lineno} 行: 列数 {len(fields)} != {expected}")
+        # 18 列旧行统一补 run_id=`-`，输出始终是 19 列。
+        if expected == 18:
+            fields.append("-")
         row = dict(zip(COLUMNS, fields))
         for key in ("timestamp", "version", "mode"):
             if not row[key].strip():
@@ -104,6 +113,10 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
         data = row.get("data", "").strip().lower()
         if data not in ("host", "chroot", "unknown", ""):
             fail(f"{path} 第 {lineno} 行: data 非法 {row['data']!r}")
+        # v0.9.403：第 19 列 run_id。CI 行是纯数字，本地/旧行是 `-`。
+        run_id = row.get("run_id", "").strip() or "-"
+        if run_id != "-" and not run_id.isdigit():
+            fail(f"{path} 第 {lineno} 行: run_id 非法 {row.get('run_id')!r}")
         for key in ("p50_ms", "p95_ms", "p99_ms", "mean_ms", "thr_ms", "margin_pct"):
             try:
                 value = float(row[key])
@@ -111,7 +124,7 @@ def read_rows(path: Path) -> list[tuple[int, str, dict[str, str]]]:
                 fail(f"{path} 第 {lineno} 行: {key} 不是数字: {row[key]!r}")
             if not math.isfinite(value):
                 fail(f"{path} 第 {lineno} 行: {key} 不是有限数字: {row[key]!r}")
-        rows.append((lineno, line, row))
+        rows.append((lineno, "\t".join(fields), row))
     return rows
 
 

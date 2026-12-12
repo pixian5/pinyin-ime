@@ -165,7 +165,7 @@ check "check_host_model.py 语法" python3 -c 'import ast,sys; ast.parse(open(sy
 check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
 check "filter_perf_history.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
 check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
-check "perf-history 18 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==18{exit 0} {exit 1}'"
+check "perf-history 19 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==19{exit 0} {exit 1}'"
 # v0.9.374：judge 列（判定方式）三处必须同时存在，否则回放会退回「把 abs 行当 ratio」。
 check "gate-stable 写 judge 列" grep -q 'gate_mode if gate_mode in' scripts/gate-stable.sh
 check "gate-decode.js 写 judge 列" grep -q "PINYIN_IME_GATE_JUDGE_MODE" bench/perf/gate-decode.js
@@ -180,6 +180,13 @@ check "门禁快照报告数据口径" grep -q 'data host \$DATA_HOST' scripts/g
 check "回放跳过 abs 行" grep -q 'def judged_by_ratio' scripts/gate-backtest.py
 check "回放表头打印判定分布" grep -q 'GATE BACKTEST JUDGE |' scripts/gate-backtest.py
 check "合并脚本接受 16 列 artifact" grep -q 'HEADER_16' scripts/merge-history.sh
+# v0.9.403：第 19 列 run_id。写侧（stable/快测）+ 读侧（filter/audit）+ 旧表兼容四处齐。
+check "History header 末列 run_id" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' '\$19==\"run_id\"{exit 0} {exit 1}'"
+check "filter 校验 run_id 取值" grep -q 'run_id 非法' scripts/filter_perf_history.py
+check "gate-stable 写 run_id 列" grep -q 'run_id,$' scripts/gate-stable.sh
+check "gate-decode.js 写 run_id 列" grep -q 'GITHUB_RUN_ID' bench/perf/gate-decode.js
+check "run 审计优先 run_id" grep -q 'id_groups.setdefault' scripts/gate-run-audit.py
+check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh
 # v0.9.379：CI 行回写仓库。build-eval 一直上传 perf-history-<run>.tsv，但从没人下载合并，
 # env=ci 长期只有 17 行——样本不够，任何「CI 还剩几 % 余量」的说法都只能从 job 日志手抄。
 check "CI 历史追赶脚本存在" test -x scripts/pull-ci-history.sh
@@ -191,7 +198,7 @@ check "CI 历史追赶自测" bash scripts/test_pull_ci_history.sh
 check "合并脚本自测" bash scripts/test_merge_history.sh
 # 表头是 17 列，但 bench/README 的列说明曾长期停在上一个口径（v0.9.320 的 15 列），
 # 改语义（fail 留痕、判定方式）却不改 schema 说明，等于让下一个人按旧文档读新数据。
-check "bench/README 声明 18 列" grep -q 'perf-history.tsv` 从 v0.9.389 起为 \*\*18 列\*\*' bench/README.md
+check "bench/README 声明 19 列" grep -q 'perf-history.tsv` 从 v0.9.403 起为 \*\*19 列\*\*' bench/README.md
 check "bench/README 说明 gate 三值" grep -q '`ok`（门禁通过）、`fail`（门禁失败' bench/README.md
 check "bench/README 说明 fail 不参与基线" grep -q '留痕是给回放和排查用的，不是给阈值用的' bench/README.md
 check "perf-trend 19 列" bash -c "head -1 bench/perf-trend.tsv | awk -F'\t' 'NF==19{exit 0} {exit 1}'"

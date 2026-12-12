@@ -242,6 +242,10 @@ baseline_level = sys.argv[32]
 ratio_factor = float(sys.argv[33])
 cap_ms_arg = float(sys.argv[34])
 history_write = sys.argv[35] != "0"
+# v0.9.403：第 19 列 run_id。CI 由 GITHUB_RUN_ID 提供；本机没有 run 概念，写 `-`。
+run_id = os.environ.get("GITHUB_RUN_ID", "-").strip() or "-"
+if not run_id.isdigit():
+    run_id = "-"
 data_mode = sys.argv[36]
 runs_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -312,7 +316,7 @@ with runs_file.open("a", encoding="utf-8") as fh:
 
 history_header = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
-    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
+    "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
 )
 try:
     if not history_file.exists():
@@ -338,11 +342,14 @@ try:
             # v0.9.389：第 18 列 data。0.9.388 及以前的行无从追溯，补 unknown。
             if len(cols) == 17:
                 cols.append("unknown")
+            # v0.9.403：第 19 列 run_id。0.9.402 及以前的行没有 run 标识，补 `-`。
             if len(cols) == 18:
+                cols.append("-")
+            if len(cols) == 19:
                 migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
     elif old_lines and ("\tgate" not in old_lines[0] or "\tjudge" not in old_lines[0]
-                        or "\tdata" not in old_lines[0]):
+                        or "\tdata" not in old_lines[0] or "\trun_id" not in old_lines[0]):
         # 15/16/17 列时代的文件：缺哪列补哪列，已存在的内容一律不动。
         # v0.9.389：第 18 列 data（host/chroot/unknown）。0.9.388 及以前的行无法追溯，
         # 一律补 unknown，由读侧按 host 家族处理。
@@ -353,6 +360,8 @@ try:
             cols = line.split("\t")
             while len(cols) < 18:
                 cols.append("unknown")
+            if len(cols) == 18:
+                cols.append("-")
             migrated.append("\t".join(cols))
         history_file.write_text("\n".join(migrated) + "\n", encoding="utf-8")
 except OSError:
@@ -399,6 +408,8 @@ else:
             # v0.9.389：这条样本用的是哪套数据（host=CLI 自解析 / chroot=pin 参考数据）。
             # 两套数据实测 p95 差 3.6~9.6%，与 ratio 容差同量级，混表后无法解释判定。
             data_mode,
+            # v0.9.403：CI run id，用于把同 run 的 4 条样本与 calib artifact 精确对齐。
+            run_id,
         ])
         with history_file.open("a", encoding="utf-8") as fh:
             fh.write(row + "\n")

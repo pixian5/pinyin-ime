@@ -1,3 +1,11 @@
+## v0.9.403（2026-12-12）
+
+- `bench/perf-history.tsv` 加第 19 列 `run_id`：CI 写 `GITHUB_RUN_ID` 纯数字，本机写 `-`；0.9.402 及以前 18 列表头/行读入自动补 `-`，历史 295 行已就地升级为 19 列。
+- `gate-stable.sh` / `bench/perf/gate-decode.js` 写侧补 `run_id` 列并迁移旧表；`filter_perf_history.py` / `merge-history.sh` 同时接受 18/19 列表头，输出统一 19 列，`merge-history.sh` 兼容 10/13/15/16/17/18/19 列 artifact。
+- `gate-run-audit.py` 有数字 `run_id` 时按 id 精确聚 run（同 run 跨 gap 不拆、不同 id 相邻也不并），`run_id=-` 的旧行仍走「版本不变 + ≤600s」启发式；文本/JSON 输出带 `run_id`。
+- `PERF_FILTER_TEST` **18/18**（新增 run_id 校验、18 列旧表升级）、`GATE_RUN_AUDIT_TEST` **13/13**（新增 run_id 聚 run 两例）、`MERGE_HISTORY_TEST` **6/6**（新增 19 列 artifact run_id 落库）；`ci_static` 增加 6 条 schema 断言。
+- 不改 `bench/perf/thresholds.json`、ratio/cap、gate 判定与 D 接入策略。
+
 ## v0.9.402（2026-12-12）
 
 - CI 标定取证落盘：`gate-calib.py` 新增 `--phase pre|post|single` 与 `--run-id`，`--out` TSV 扩为 15 列（`phase`/`run_id`/`host_name`/`cpu_model`/`cores` + 原 10 列），`--json` 同步带元数据；默认 `run_id` 取 `GITHUB_RUN_ID`。

@@ -15,7 +15,8 @@ gate-run-audit.py — 把 history 里连续的样本还原成「一次 run」，
   `--all` 才列出全部；`--json` 给机器读。
 
 分组口径：
-  - 同 env、同 data（unknown 归 host）、版本不变，且相邻样本时间差 <= --gap（默认 600s）；
+  - 有 run_id（CI 行）时优先按 run_id 精确聚 run，忽略时间间隔；
+  - 没有 run_id（本机/旧 CI 行）时，退回「同 env、同 data、版本不变、相邻样本间隔 ≤ --gap」；
   - 版本变化必切分（同一版本可能隔十几分钟又跑一次，靠 gap 切）；
   - gap 调小会把一次长 run 切碎，调大会把两次近邻 run 合并，按需覆盖。
 
@@ -65,6 +66,11 @@ def gate_value(row):
     return row[15].strip().lower() if len(row) > 15 else "unknown"
 
 
+def run_id(row):
+    """history 第 19 列：CI 纯数字 run id；本机/旧行 `-`。"""
+    return row[18].strip() if len(row) > 18 and row[18].strip() else "-"
+
+
 def parse_time(row):
     try:
         return datetime.fromisoformat(row[0].strip())
@@ -91,11 +97,21 @@ def collect(rows, env, data, since):
 
 
 def group_runs(items, gap_sec):
-    """连续样本聚成 run：版本不变且间隔不超过 gap。"""
-    groups = []
+    """优先按 run_id 精确聚 run；没有 run_id 时退回版本 + 时间间隔启发式。"""
+    id_groups: dict[tuple[str, str], list] = {}
+    dash_items = []
+    for ts, row in items:
+        rid = run_id(row)
+        if rid != "-":
+            # run_id 是 CI 的唯一真相：即使同 run 样本被别的 run 隔开，也归同一组。
+            id_groups.setdefault((rid, row[1]), []).append((ts, row))
+        else:
+            dash_items.append((ts, row))
+
+    groups = list(id_groups.values())
     current = []
     last_ts = None
-    for ts, row in items:
+    for ts, row in dash_items:
         if current:
             same_version = row[1] == current[-1][1][1]
             close = last_ts is not None and (ts - last_ts).total_seconds() <= gap_sec
@@ -106,6 +122,7 @@ def group_runs(items, gap_sec):
         last_ts = ts
     if current:
         groups.append(current)
+    groups.sort(key=lambda group: group[0][0])
     return groups
 
 
@@ -135,6 +152,7 @@ def summarize(group):
         "end": end.isoformat(timespec="seconds"),
         "duration_s": int((end - start).total_seconds()),
         "version": rows[0][1].strip() or "-",
+        "run_id": run_id(rows[0]),
         "env": rows[0][7].strip() or "-",
         "data": data_family(rows[0]),
         "host": rows[0][12].strip() or "-",
@@ -164,9 +182,10 @@ def fmt_thr(run):
 
 def render(run):
     hidden = " | hidden-median yes" if run["hidden_median"] else ""
+    run_label = f"run {run['run_id']} | " if run["run_id"] != "-" else ""
     return (
         f"  [{run['state'].upper()}] {run['start']}..{run['end'][11:]} | "
-        f"ver {run['version']} | {run['env']}/{run['data']} | {run['host']} | "
+        f"{run_label}ver {run['version']} | {run['env']}/{run['data']} | {run['host']} | "
         f"n {run['n']} over {run['over']} fail {run['fail']} | "
         f"p95 {run['p95_min']:.3f}/{run['p95_median']:.3f}/{run['p95_p75']:.3f}/{run['p95_max']:.3f} "
         f"(min/med/p75/max) | spread {run['spread_pct']:.1f}% | thr {fmt_thr(run)} | "
