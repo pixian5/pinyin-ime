@@ -95,7 +95,7 @@ jobs:
       - name: Export perf history snapshot
         if: always()
         run: |
-          file="perf-history-${GITHUB_RUN_ID}.tsv"
+          file="perf-history-${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}.tsv"
           total="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' bench/perf-history.tsv)"
           before=""
           if [ -n "${RUNNER_TEMP:-}" ] && [ -f "$RUNNER_TEMP/perf-history-before.txt" ]; then
@@ -134,8 +134,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: perf-history-${{ github.run_id }}.tsv
-          path: perf-history-${{ github.run_id }}.tsv
+          name: perf-history-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
+          path: perf-history-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
           if-no-files-found: warn
           retention-days: 30
 

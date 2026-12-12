@@ -94,6 +94,31 @@ for a in d.get("artifacts", []):
 PY
 }
 
+# 列出同一 run 的 history artifact：兼容旧单份 perf-history-<run>.tsv 与新
+# perf-history-<run>-a<attempt>.tsv（0.9.413 起重跑 a1/a2 各一份）。
+list_history_artifacts() {
+  local run="$1"
+  local base="perf-history-${run}"
+  python3 - "$artifacts_json" "$base" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+base = sys.argv[2]
+rows = []
+for a in d.get("artifacts", []):
+    name = a.get("name", "")
+    if a.get("expired"):
+        continue
+    ok = name in (base, base + ".tsv")
+    if name.startswith(base + "-a") and name.endswith(".tsv"):
+        tail = name[len(base + "-a"):-4]
+        ok = tail.isdigit()
+    if ok:
+        rows.append((name, a["id"], a["archive_download_url"]))
+for name, aid, url in sorted(rows):
+    print(aid, name, url)
+PY
+}
+
 download_artifact() {
   local url="$1" zip="$2" dir="$3"
   curl -fsSL -H "Authorization: token $TOKEN" "$url" -o "$zip"
@@ -103,18 +128,27 @@ download_artifact() {
 }
 
 # ---- perf history ----
-read -r ART_ID ART_NAME ART_URL <<<"$(find_artifact "perf-history-${RUN_ID}")"
-if [ -z "${ART_ID:-}" ]; then
+WORK_HISTORY="$HISTORY"
+if [ "$DRY_RUN" = "1" ]; then
+  cp "$HISTORY" "$TMP/history.tsv"
+  WORK_HISTORY="$TMP/history.tsv"
+fi
+mapfile -t HIST_ARTS < <(list_history_artifacts "$RUN_ID")
+if [ "${#HIST_ARTS[@]}" -eq 0 ]; then
   echo "HISTORY SYNC | run ${RUN_ID} | no artifact | rows +0 / dup 0"
 else
-  ART_TSV="$(download_artifact "$ART_URL" "$TMP/history.zip" "$TMP/history")"
-  if [ -z "$ART_TSV" ]; then
-    echo "HISTORY SYNC | run ${RUN_ID} | bad artifact | rows +0 / dup 0"
-  else
-    WORK_HISTORY="$HISTORY"
-    if [ "$DRY_RUN" = "1" ]; then
-      cp "$HISTORY" "$TMP/history.tsv"
-      WORK_HISTORY="$TMP/history.tsv"
+  TOTAL_ADDED=0
+  TOTAL_DUP=0
+  TOTAL_ROWS=0
+  LAST_TOTAL=""
+  prefix="HISTORY SYNC"
+  [ "$DRY_RUN" = "1" ] && prefix="HISTORY SYNC DRY-RUN"
+  for art in "${HIST_ARTS[@]}"; do
+    read -r ART_ID ART_NAME ART_URL <<<"$art"
+    ART_TSV="$(download_artifact "$ART_URL" "$TMP/history-${ART_ID}.zip" "$TMP/history-${ART_ID}")"
+    if [ -z "$ART_TSV" ]; then
+      echo "${prefix} | run ${RUN_ID} | artifact ${ART_NAME} | bad artifact | rows +0 / dup 0"
+      continue
     fi
     MERGE_OUT="$(bash scripts/merge-history.sh "$ART_TSV" --history "$WORK_HISTORY")"
     ADDED="$(printf '%s\n' "$MERGE_OUT" | sed -n 's/.*| added \([0-9][0-9]*\) |.*/\1/p' | tail -n 1)"
@@ -126,9 +160,14 @@ else
     ART_ROWS="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$ART_TSV")"
     DUP=$((ART_ROWS - ADDED))
     [ "$DUP" -lt 0 ] && DUP=0
-    prefix="HISTORY SYNC"
-    [ "$DRY_RUN" = "1" ] && prefix="HISTORY SYNC DRY-RUN"
+    TOTAL_ADDED=$((TOTAL_ADDED + ADDED))
+    TOTAL_DUP=$((TOTAL_DUP + DUP))
+    TOTAL_ROWS=$((TOTAL_ROWS + ART_ROWS))
+    LAST_TOTAL="$TOTAL"
     echo "${prefix} | run ${RUN_ID} | artifact ${ART_NAME} | rows +${ADDED} / dup ${DUP} | total ${TOTAL}"
+  done
+  if [ "${#HIST_ARTS[@]}" -gt 1 ]; then
+    echo "${prefix} | run ${RUN_ID} | attempts ${#HIST_ARTS[@]} | rows +${TOTAL_ADDED} / dup ${TOTAL_DUP} | artifact-rows ${TOTAL_ROWS} | total ${LAST_TOTAL:-0}"
   fi
 fi
 

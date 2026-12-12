@@ -1,3 +1,10 @@
+## v0.9.413（2026-12-13）
+
+- CI history artifact 名补 attempt：`perf-history-<run>-a<attempt>.tsv`，与 calib 对齐；`history-sync.sh` 列出并逐份合并同一 run 的 a1/a2（旧单份 `perf-history-<run>.tsv` 仍兼容），不再「只取第一份」丢失 attempt 2。
+- `pull-ci-history.sh` 无需新增参数即可回捡全部 attempt；同一 `(run_id, run_attempt)` 重复合并幂等。
+- 新增 `HISTORY_SYNC_ATTEMPTS_TEST 7/7`（a1/a2 `rows +8`、attempt 1/2 都在、重复执行 `rows +0`）；旧 0.9.412 artifact dry-run `rows +0/dup 4` 兼容。
+- 不改阈值/判定；D 仍待拍板。
+
 ## v0.9.412（2026-12-13）
 
 - 标定探针补 attempt：`gate-calib.py` TSV 15→16 列，第 5 列 `run_attempt`；CI 文件名/artifact 改为 `perf-calib-<run>-a<attempt>.tsv`，同一 run 重跑的 a1/a2 不再覆盖。
