@@ -51,6 +51,13 @@ jobs:
       - name: Build and unit tests
         run: bash scripts/ci_build.sh pre-benchmark
 
+      # 0.9.400：D 的取证探针。只记录不改判定；失败不拖红 job。
+      - name: Calibration probe before gate
+        continue-on-error: true
+        run: |
+          echo "CALIB PRE | run ${GITHUB_RUN_ID}"
+          python3 scripts/gate-calib.py --cli cpp/build/pinyin_ime_cli --reps 3 --loop 100
+
       - name: Decode gate
         env:
           # 不写死 abs；CI 走 thresholds.json 的 ci_abs_ms=4.0。
@@ -61,6 +68,14 @@ jobs:
           # 仓库变量 PINYIN_IME_GATE_REPEATS=1 可回退单次，=3 可只补 3 条。
           GATE_REPEATS: ${{ vars.PINYIN_IME_GATE_REPEATS }}
         run: npm run --silent gate:repeat
+
+      # 0.9.400：gate 之后同一位置再标一次，用前后两值看 run 内机器漂移。
+      - name: Calibration probe after gate
+        if: always()
+        continue-on-error: true
+        run: |
+          echo "CALIB POST | run ${GITHUB_RUN_ID}"
+          python3 scripts/gate-calib.py --cli cpp/build/pinyin_ime_cli --reps 3 --loop 100
 
       # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 全部同宿行”供本地 merge-history.sh 合并。
       - name: Export perf history snapshot

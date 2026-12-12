@@ -423,6 +423,9 @@ check "CI 趋势分组开关变量" grep -q 'PINYIN_IME_TREND_GROUP:.*vars.PINYI
 check "CI 同宿重复入口" grep -q 'gate:repeat' .github/workflows/ci.yml
 check "CI 同宿重复次数变量" grep -q 'GATE_REPEATS:.*vars.PINYIN_IME_GATE_REPEATS' .github/workflows/ci.yml
 check "CI 历史导出基线" grep -q 'perf-history-before.txt' .github/workflows/ci.yml
+check "CI 标定探针前置" grep -q 'Calibration probe before gate' .github/workflows/ci.yml
+check "CI 标定探针后置" grep -q 'Calibration probe after gate' .github/workflows/ci.yml
+check "CI 标定探针不拖红 job" grep -q 'continue-on-error: true' .github/workflows/ci.yml
 
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"

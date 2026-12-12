@@ -1,3 +1,10 @@
+## v0.9.400（2026-12-12）
+
+- CI `build-eval` 在 `Decode gate` 前后各加一次 `gate-calib.py` 固定微基准探针：`--cli cpp/build/pinyin_ime_cli --reps 3 --loop 100`，日志打 `CALIB PRE/POST | run <id>`，与同 run 的 4 条 `GATE STABLE` p95 对齐，用于评估 D 的标定频率与相关性。
+- 两步均 `continue-on-error: true`，探针失败只记日志、不拖红 job；探针在临时 cwd 跑，不写仓库 history/趋势，不参与判定。
+- `ci_static` 新增 3 条断言（前置步骤、后置步骤、`continue-on-error`）。不改 `thresholds.json`/ratio/cap。
+- 首个真实样本以 0.9.400 自身 CI run 的 `CALIB PRE/POST` 为准；样本不足，本轮不做相关性结论。
+
 ## v0.9.399（2026-12-12）
 
 - 新增只读 `scripts/gate-calib.py`：把 CLI `--bench-loop` 当固定微基准探针，在临时 cwd 跑 100/200 条固定用例，重复 N 次，输出 type/candidates p50 中位、极差与 CV；临时 `bench/perf-history.tsv` 随目录删除，仓库两表字节不变。

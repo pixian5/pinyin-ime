@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.399`（2026-12-12）
+当前源码版本：`0.9.400`（2026-12-12）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **CI 标定探针取证（0.9.400）**：`build-eval` 在 `Decode gate` 前后各跑一次 `gate-calib.py`（`--cli cpp/build/pinyin_ime_cli --reps 3 --loop 100`），日志打 `CALIB PRE/POST | run <id>`，用于对齐同 run 的 4 条 gate p95。两步都 `continue-on-error: true`，探针失败不拖红 job；不写 history/趋势、不参与判定。`ci_static` 新增 3 条断言。目的是先收集 3~5 个 run 的相关性证据，再决定 D 是否接入。详见 **[CI 标定探针取证](docs/20261212-1302-CI标定探针取证-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261212-1302-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261212-1302-下一步待实现-豆包.md)**。
 - **门禁标定探针（0.9.399）**：D 卡在「run 开头标一次还是每样本前后各标一次」，根因是没有「样本跑时机器多快」的量。新增只读 `scripts/gate-calib.py`：临时目录跑 CLI `--bench-loop` 固定 100/200 条用例、重复 N 次，输出 type/candidates p50 中位/极差/CV，临时 history 随目录删除，仓库 history 字节不变。实测本机 7 次 `--loop 100` total-p50 中位 **20.368ms**、极差 20.291–21.040、CV **1.27%**；`--loop 200` 20.382ms、CV 1.40%；单次约 0.4s，每样本前后各标一次约 1s。`GATE_CALIB_TEST 12/12`，接入 `ci_static` 1 条断言；自身 run `48931725384` 全绿：4 样本 p95 `2.746/2.792/2.764/2.743`、thr `3.166–3.184`、ratio `0.992–1.017`，`PREFLIGHT OK (26s)`、PEAK30 30/30；回捡后 history 283→287、趋势 24→25，run 审计 49 run/167 样本/3 红。不改阈值/判定，D 是否接入仍待拍板。详见 **[门禁标定探针](docs/20261212-1232-门禁标定探针-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261212-1232-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261212-1232-下一步待实现-豆包.md)**。
 - **CI 微软源防护（0.9.398）**：`addon-acceptance` 等 4 个 apt job 没移除 runner 预置的 `packages.microsoft.com` 源，403 时整 run 变红且伪装成装依赖失败（run `48910632355` 已复现）。`install-matrix` / `addon-acceptance` / `usability-bench` / `addon-full-eval` 的 Checkout 后统一加移除步骤；新增 `check_ci_apt_sources.py`（只扫 `jobs:` 段，要求移除步骤在 `apt-get update` 之前）与 `test_check_ci_apt_sources.py 6/6`，接入 `ci_static` +2。真实 workflow `jobs 8 / apt 6 / guarded 6`；PAT 无 workflow scope，`.github/workflows/*` 改走 SSH 推送。自身 run `48923722775` attempt 1 全绿（build-eval 4 次 ratio 1.017/0.987/0.993/1.013、PREFLIGHT 26s、PEAK30 30/30；addon/usability/install-matrix 全 success），回捡后 history 279→283、趋势 23→24。详见 **[CI 微软源防护补齐](docs/20261212-1106-CI微软源防护补齐-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261212-1106-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261212-1106-下一步待实现-豆包.md)**。
 - **门禁按 run 审计（0.9.397）**：history 一行一个样本、没有 run 边界，0.9.396 才会把一条 `median 2.311` 当成整次 run 的结论。新增只读 `scripts/gate-run-audit.py`：按 `env+data` 过滤、版本不变且样本间隔 ≤600s 聚成 run，汇总 `n/over/fail`、p95 `min/med/p75/max`、run 内 `spread`，并给 `hidden-median`（中位绿但 run 内仍红）；默认只列红 run，`--all/--json/--since` 可选。真实 history：**47 run / 159 样本 / 3 红**——0.9.390 n3 全红 spread 4.5%、0.9.391 n3 全红 4.2%、94d7662 n4 全红 **23.1%**（p95 2.311/2.776/2.852/2.952，thr 2.295）；另有绿 run（0.9.313 n2）spread **24.1%**，说明 run 内漂移可到 20%+，D 的一次前置标定跟踪不了。`GATE_RUN_AUDIT_TEST 11/11`、`ci_static` +2；自身 CI run `48920113656` 全绿（4 样本 `p95 2.763/2.784/2.724/2.753`、`thr 3.177`、`ratio 0.996`、`PREFLIGHT 25s`、PEAK30 30/30），回捡后 history 275→279、趋势 22→23。不改阈值/判定。详见 **[门禁按 run 审计](docs/20261212-1028-门禁按run审计-豆包.md)**；**下一步**：D 的标定频率（前置一次还是每样本前后）与 history 第 19 列 `run_id` 仍待拍板；进度/下一步：**[当前开发进度](docs/20261212-1028-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261212-1028-下一步待实现-豆包.md)**。
