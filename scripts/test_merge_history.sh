@@ -32,6 +32,22 @@ make_case() {
 
 rows() { awk 'NF && $0 !~ /^#/' "$1" | wc -l | awk '{print $1 - 1}'; }
 
+case_run_id_reuse() {
+  # GitHub Actions 重跑 attempt 会复用 run_id；同 run_id 的新时间戳不能被静默追加。
+  local dir="$TMP/ridreuse" rc=0
+  mkdir -p "$dir"
+  { printf "$H19_FORMAT"; printf "$NEW19_FORMAT"; } > "$dir/history.tsv"
+  {
+    printf "$H19_FORMAT"
+    printf '2026-12-12T09:00:00+00:00\t0.9.402\tdecode-gate\t1.900\t3.000\t0.000\t0.000\tci\t2.150\t4.7\tAMD EPYC 9V45\t4\trunnervmdxvd2\trunner|4\t0.20\tok\tratio\thost\t48952913335\n'
+  } > "$dir/art.tsv"
+  bash "$ROOT/scripts/merge-history.sh" "$dir/art.tsv" --history "$dir/history.tsv" > "$dir/out" 2>&1 || rc=$?
+  local n; n="$(rows "$dir/history.tsv")"
+  if [ "$rc" -ne 2 ] || [ "$n" -ne 1 ] || ! grep -q 'run_id 48952913335' "$dir/out"; then
+    echo "FAIL: 同 run_id 重跑混入 rc=$rc rows=$n"; sed -n '1,4p' "$dir/out"; fail=1
+  fi
+}
+
 case_append() {
   local dir="$TMP/append" rc=0
   make_case "$dir"
@@ -109,9 +125,10 @@ case_new_bad_numeric
 case_legacy16_backfill
 case_bad_judge
 case_run_id_19
+case_run_id_reuse
 
 if [ "$fail" -ne 0 ]; then
   echo "MERGE_HISTORY_TEST FAIL"
   exit 1
 fi
-echo "MERGE_HISTORY_TEST OK (6/6)"
+echo "MERGE_HISTORY_TEST OK (7/7)"

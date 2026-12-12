@@ -159,6 +159,8 @@ def validate_new(lineno: int, line: str) -> None:
 _, local_rows = read_tsv(history_path, "history")
 local_lines = [line for _, line in local_rows]
 existing = set(local_lines)
+local_run_ids = {line.split("\t")[18].strip() for line in local_lines
+                 if len(line.split("\t")) == 19 and line.split("\t")[18].strip() not in ("", "-")}
 _, artifact_rows = read_tsv(src_path, "artifact")
 
 added: list[str] = []
@@ -166,6 +168,13 @@ for lineno, line in artifact_rows:
     if line in existing or line in added:
         continue
     validate_new(lineno, line)
+    # GitHub Actions 重跑 attempt 会复用同一个 run_id。此时 artifact 的 4 条 gate
+    # 样本时间戳不同、不会被整行去重，混进来会让同 run_id 同时有 fail/ok 两套行。
+    # 先去重、再校验，最后按 run_id 拒绝；要合并必须显式补 attempt 列或人工清理。
+    run_id = line.split("\t")[18].strip()
+    if run_id not in ("", "-") and run_id in local_run_ids:
+        fail(f"artifact line {lineno}: run_id {run_id} 已在 history 中，"
+             f"疑似重跑 attempt 复用；拒绝混入同一 run_id 的多套样本")
     added.append(line)
     existing.add(line)
 

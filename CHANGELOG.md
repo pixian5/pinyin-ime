@@ -1,3 +1,10 @@
+## v0.9.410（2026-12-13）
+
+- 修「重跑 attempt 复用 run_id」会污染 history：0.9.409 自身 run `48998064566` attempt 1 的 gate 判红（机器慢），attempt 2 全绿；两次 attempt 共用同一个 `GITHUB_RUN_ID`，attempt 2 的 4 条 ok 行若被合并，会与 attempt 1 的 4 条 fail 行混成同一 run_id 的 8 条样本，`gate-calib-join` 会把两套 p95 中位成一个块。
+- `merge-history.sh` 新增防护：整行去重后，新行若带一个已存在于 history 的 `run_id`，直接 exit 2（`run_id ... 已在 history 中，疑似重跑 attempt 复用`），不再静默追加；同一次 artifact 内的 4 条同 run_id 新行仍可正常合并。
+- `MERGE_HISTORY_TEST 6→7/7`，新增同 run_id 不同时间戳用例；未改 history 列数、阈值或判定。
+- 0.9.409 run attempt 1 的 fail 行已回捡（history 327→331），attempt 2 的 history artifact **未合并**，等 run_attempt 列方案落地。
+
 ## v0.9.409（2026-12-13）
 
 - 修 0.9.408 的汇总口径：`--ref-scope host|cpu` 下每条 run 的参考不同，原 `adjusted spread` 把 9V45 的自身基准和 9V74 的组中位混算成 **54.8%**，看着像折算失效。现在只报**组内最大极差**，输出 `spread 3.0% (within-host)`；JSON 加 `adj_spread_scope`，默认 global 仍 `(global)`。
