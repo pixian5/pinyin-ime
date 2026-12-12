@@ -56,7 +56,8 @@ jobs:
         continue-on-error: true
         run: |
           echo "CALIB PRE | run ${GITHUB_RUN_ID}"
-          python3 scripts/gate-calib.py --cli cpp/build/pinyin_ime_cli --reps 3 --loop 100
+          python3 scripts/gate-calib.py --cli cpp/build/pinyin_ime_cli --reps 3 --loop 100 \
+            --phase pre --out "perf-calib-${GITHUB_RUN_ID}.tsv"
 
       - name: Decode gate
         env:
@@ -75,7 +76,18 @@ jobs:
         continue-on-error: true
         run: |
           echo "CALIB POST | run ${GITHUB_RUN_ID}"
-          python3 scripts/gate-calib.py --cli cpp/build/pinyin_ime_cli --reps 3 --loop 100
+          python3 scripts/gate-calib.py --cli cpp/build/pinyin_ime_cli --reps 3 --loop 100 \
+            --phase post --out "perf-calib-${GITHUB_RUN_ID}.tsv"
+
+      # 0.9.402：标定行不再只留在日志里。每个 run 一份 TSV artifact，带 phase/run_id/host，
+      # 后续分析可直接与同 run 的 gate p95 对齐，不用再手工拉日志。
+      - name: Upload calibration snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-calib-${{ github.run_id }}.tsv
+          path: perf-calib-${{ github.run_id }}.tsv
+          if-no-files-found: warn
 
       # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 全部同宿行”供本地 merge-history.sh 合并。
       - name: Export perf history snapshot

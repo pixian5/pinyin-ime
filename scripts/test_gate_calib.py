@@ -85,11 +85,14 @@ def main() -> int:
         proc = run([
             "--cli", str(cli), "--reps", "5", "--loop", "40",
             "--cases", str(cases), "--data", str(data), "--json",
+            "--phase", "pre", "--run-id", "12345",
         ])
         expect(proc.returncode == 0, f"正常路径 rc {proc.returncode}: {proc.stderr}")
         payload = json.loads(proc.stdout)
         expect(payload["cli_version"] == "0.9.399", "版本号解析")
         expect(payload["reps"] == 5 and payload["loop"] == 40, "reps/loop 透传")
+        expect(payload["phase"] == "pre" and payload["run_id"] == "12345", "phase/run_id 透传")
+        expect(payload["host"] and payload["cpu_model"] and payload["cores"] >= 1, "host 元数据")
         expect(11.2 <= payload["total"]["median"] <= 11.3, "total 中位")
         expect(payload["total"]["max"] > payload["total"]["min"], "极差")
         expect(0 < payload["total"]["cv"] < 5, "CV 合理")
@@ -118,16 +121,20 @@ def main() -> int:
         ])
         expect(proc.returncode == 2, "用例不足必须退出 2")
 
-        # --out 追加表头与一行，字段可被 awk 读。
+        # --out 追加表头与一行，字段可被 awk 读；v0.9.402 起带 phase/run_id/host 元数据。
         out = root / "calib.tsv"
         proc = run([
             "--cli", str(cli), "--reps", "2", "--loop", "40",
             "--cases", str(cases), "--data", str(data), "--out", str(out),
+            "--phase", "post", "--run-id", "999",
         ])
         expect(proc.returncode == 0, f"--out rc {proc.returncode}: {proc.stderr}")
         lines = out.read_text(encoding="utf-8").splitlines()
-        expect(lines[0].startswith("timestamp\tcli_version"), "TSV 表头")
-        expect(len(lines) == 2 and lines[1].count("\t") == 9, "TSV 一行十列")
+        expect(lines[0].startswith("timestamp\tcli_version\tphase\trun_id"), "TSV 表头")
+        expect(len(lines) == 2 and lines[1].count("\t") == 14, "TSV 一行十五列")
+        fields = lines[1].split("\t")
+        expect(fields[2] == "post" and fields[3] == "999", "TSV phase/run_id")
+        expect(fields[4] and fields[5] and fields[6].isdigit(), "TSV host 元数据")
 
         # CLI 缺失/不可执行：退出 2，不抛 traceback。
         proc = run([

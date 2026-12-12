@@ -426,6 +426,9 @@ check "CI 历史导出基线" grep -q 'perf-history-before.txt' .github/workflow
 check "CI 标定探针前置" grep -q 'Calibration probe before gate' .github/workflows/ci.yml
 check "CI 标定探针后置" grep -q 'Calibration probe after gate' .github/workflows/ci.yml
 check "CI 标定探针不拖红 job" grep -q 'continue-on-error: true' .github/workflows/ci.yml
+check "CI 标定 PRE 落盘" grep -q -- '--phase pre --out "perf-calib-${GITHUB_RUN_ID}.tsv"' .github/workflows/ci.yml
+check "CI 标定 POST 落盘" grep -q -- '--phase post --out "perf-calib-${GITHUB_RUN_ID}.tsv"' .github/workflows/ci.yml
+check "CI 标定 artifact 上传" grep -q 'Upload calibration snapshot' .github/workflows/ci.yml
 
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"

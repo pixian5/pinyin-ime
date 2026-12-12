@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import platform
 import re
 import shutil
 import statistics
@@ -107,17 +108,49 @@ def stats(values: list[float]) -> dict[str, float]:
     }
 
 
+def host_info() -> tuple[str, str, int]:
+    """记录探针跑在哪台机器上；TSV 只要求可读，不参与门禁判定。"""
+    host = (platform.node() or "-").strip() or "-"
+    model = ""
+    try:
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.lower().startswith("model name"):
+                model = line.split(":", 1)[1].strip()
+                break
+    except OSError:
+        pass
+    if not model:
+        model = (platform.processor() or platform.machine() or "-").strip() or "-"
+    try:
+        cores = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        cores = os.cpu_count() or 1
+    return host, model, max(1, cores)
+
+
+def tsv_field(value: object) -> str:
+    """TSV 单元格不能带 tab/换行；主机名/CPU 型号来自系统，仍需归一。"""
+    return " ".join(str(value).replace("\t", " ").replace("\n", " ").split())
+
+
 def append_out(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    # v0.9.402：加 phase/run_id/host 元数据，CI 每个 run 落一份 artifact 即可直接配对。
     header = (
-        "timestamp\tcli_version\treps\tloop\ttotal_med_ms\ttotal_min_ms\t"
-        "total_max_ms\tcv_pct\ttype_med_ms\tcand_med_ms\n"
+        "timestamp\tcli_version\tphase\trun_id\thost_name\tcpu_model\tcores\t"
+        "reps\tloop\ttotal_med_ms\ttotal_min_ms\ttotal_max_ms\tcv_pct\t"
+        "type_med_ms\tcand_med_ms\n"
     )
     if not path.exists():
         path.write_text(header, encoding="utf-8")
     row = [
         payload["timestamp"],
         payload["cli_version"],
+        payload["phase"],
+        payload["run_id"],
+        payload["host"],
+        payload["cpu_model"],
+        str(payload["cores"]),
         str(payload["reps"]),
         str(payload["loop"]),
         f"{payload['total']['median']:.3f}",
@@ -128,7 +161,7 @@ def append_out(path: Path, payload: dict) -> None:
         f"{payload['candidates']['median']:.3f}",
     ]
     with path.open("a", encoding="utf-8") as handle:
-        handle.write("\t".join(row) + "\n")
+        handle.write("\t".join(tsv_field(value) for value in row) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -141,6 +174,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cases", default=str(DEFAULT_CASES))
     parser.add_argument("--data", default=str(DEFAULT_DATA))
     parser.add_argument("--timeout", type=int, default=120, help="单次超时秒数，默认 120")
+    parser.add_argument("--phase", choices=("pre", "post", "single"), default="single",
+                        help="这次探针在 gate 前/后；CI 用 pre/post，默认 single")
+    parser.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID", "-"),
+                        help="CI run id；默认取 GITHUB_RUN_ID，没有则 -")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     parser.add_argument("--out", default="", help="追加一行 TSV（默认不写文件）")
     args = parser.parse_args(argv)
@@ -204,9 +241,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"gate-calib: {exc}", file=sys.stderr)
         return 1
 
+    host, cpu_model, cores = host_info()
     payload = {
         "timestamp": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
         "cli_version": version,
+        "phase": args.phase,
+        "run_id": tsv_field(args.run_id),
+        "host": host,
+        "cpu_model": cpu_model,
+        "cores": cores,
         "reps": args.reps,
         "loop": args.loop,
         "total": stats(totals),
@@ -221,7 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         total = payload["total"]
         print(
-            f"CALIB | cli {version} | reps {args.reps} | loop {args.loop} | "
+            f"CALIB | cli {version} | phase {args.phase} | run {payload['run_id']} | "
+            f"reps {args.reps} | loop {args.loop} | "
             f"total-p50 med {total['median']:.3f}ms range {total['min']:.3f}-"
             f"{total['max']:.3f} (cv {total['cv']:.2f}%) | "
             f"type-p50 med {payload['type']['median']:.3f}ms | "

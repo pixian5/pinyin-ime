@@ -182,3 +182,8 @@ preflight-failure.log
 
 # 门禁逐次 p95 运行记录（本地生成，不入库）
 bench/perf-runs/
+
+# CI 标定/历史导出产物（workflow 生成，不入库）
+perf-calib-*.tsv
+perf-history-*.tsv
+perf-trend-ci-*.tsv

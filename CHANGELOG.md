@@ -1,3 +1,11 @@
+## v0.9.402（2026-12-12）
+
+- CI 标定取证落盘：`gate-calib.py` 新增 `--phase pre|post|single` 与 `--run-id`，`--out` TSV 扩为 15 列（`phase`/`run_id`/`host_name`/`cpu_model`/`cores` + 原 10 列），`--json` 同步带元数据；默认 `run_id` 取 `GITHUB_RUN_ID`。
+- `build-eval` 的 PRE/POST 两步改为写同一个 `perf-calib-${GITHUB_RUN_ID}.tsv`，并新增 `Upload calibration snapshot` artifact（`if: always()`，缺失只 warn）；探针仍 `continue-on-error`、不参与判定。
+- `ci_static` 新增 3 条断言（PRE 落盘、POST 落盘、artifact 上传）；`test_gate_calib.py` 13→**17/17**，覆盖 phase/run_id/host 元数据与 15 列 TSV。
+- 不改 `thresholds.json`、ratio/cap、gate 判定；D 仍暂不接入，等 5~10 对标定数据（含红 run）再拍板。
+- 0.9.402 自身 CI run 结果见 README/进度文档；本地 `PREFLIGHT OK` 以收尾实测为准。
+
 ## v0.9.401（2026-12-12）
 
 - 修 0.9.400 CI 探针的实际失效：`gate-calib.py` 对相对 `--cli cpp/build/pinyin_ime_cli` 只在仓库 cwd 做了存在性检查，随后 `subprocess` 切到临时 cwd，执行时 `FileNotFoundError`，`CALIB PRE/POST` 只有标题没有结果；`continue-on-error` 让 job 保持 success，掩盖了失败。
