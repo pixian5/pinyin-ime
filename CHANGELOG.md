@@ -4,6 +4,7 @@
 - 新增 `scripts/check_ci_apt_sources.py`：只解析 `.github/workflows/ci.yml` 的 `jobs:` 段，所有含 `apt-get update` 的 job 必须出现 `microsoft-prod` 且位于 apt 之前；漏防护/顺序错退出 1。真实 workflow `jobs 8 | apt 6 | guarded 6`。
 - `test_check_ci_apt_sources.py 6/6`（防护、裸跑、顺序、无 apt、缺文件、真实仓库），接入 `ci_static` 两条断言。
 - `.github/workflows/*` 改走 SSH 推送（PAT 仍只有 `repo` scope）；HTTPS origin 不变，Gitcode 仍走原远端。
+- 0.9.398 自身 run `48923722775` attempt 1 全绿：`build-eval` 4 次 ratio `1.017/0.987/0.993/1.013`、CI `PREFLIGHT OK (26s)`、PEAK30 30/30；`addon-acceptance` 日志确认 rm 在 apt 之前；回捡后 history 279→283、趋势 23→24。
 
 ## v0.9.397（2026-12-12）
 
