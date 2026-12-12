@@ -307,6 +307,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Remove broken Microsoft apt source
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+            /etc/apt/sources.list.d/microsoft-prod.sources
+
       - name: Install package tools and libime data
         run: |
           sudo apt-get update
@@ -332,6 +337,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Remove broken Microsoft apt source
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+            /etc/apt/sources.list.d/microsoft-prod.sources
 
       - name: Install fcitx5 runtime and test tools
         run: |
@@ -376,6 +386,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Remove broken Microsoft apt source
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+            /etc/apt/sources.list.d/microsoft-prod.sources
 
       - name: Install fcitx5 runtime and bench tools
         run: |
@@ -437,6 +452,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Remove broken Microsoft apt source
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+            /etc/apt/sources.list.d/microsoft-prod.sources
 
       - name: Install fcitx5 runtime and evaluation tools
         run: |

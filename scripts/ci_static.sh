@@ -297,7 +297,8 @@ check "快速门禁校验 CLI 版本" grep -q 'check_cli_version.sh' scripts/gat
 check "快速门禁模式走统一解析" grep -q 'gate_effective_mode' scripts/gate-decode.sh
 check "阈值默认不回退全局" test "$(python3 scripts/perf_thresholds.py --get ratio_global_fallback)" = False
 # v0.9.375：CI 口径切换从「改 workflow 注入 PINYIN_IME_GATE_MODE」改成配置驱动（ci_mode）。
-# 动因是 PAT 没有 workflow scope、推不动 .github/workflows/*，B 方案（CI 一律 abs 4.0）
+# 动因是 PAT 没有 workflow scope、推不动 .github/workflows/*；v0.9.398 起 workflow 改动
+# 走 SSH 推送（已验证），但配置驱动仍是默认，B 方案（CI 一律 abs 4.0）
 # 在纸面被推荐却无法落地；这条断言锁住「配置里真有这个键，且三个入口共用一套解析」。
 check "模式解析库存在" test -x scripts/lib_gate_mode.sh
 check "模式解析库语法" bash -n scripts/lib_gate_mode.sh
@@ -411,6 +412,8 @@ check "稳定门禁诊断不再用 over-cap" bash -c '! grep -q "over-cap" scrip
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
 check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'
+check "CI apt 源防护自测" python3 scripts/test_check_ci_apt_sources.py
+check "CI apt 源防护覆盖所有 job" python3 scripts/check_ci_apt_sources.py
 check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh
 check "history off 不判失败（只测不写）" grep -Fq 'history_write and not history_ok' scripts/gate-stable.sh
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml

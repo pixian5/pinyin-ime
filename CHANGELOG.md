@@ -1,3 +1,10 @@
+## v0.9.398（2026-12-12）
+
+- 修 CI 假红：`addon-acceptance` 等 4 个 apt job 未移除 runner 预置的 `packages.microsoft.com` 源，403 时整 run 红且伪装成装依赖失败。`install-matrix` / `addon-acceptance` / `usability-bench` / `addon-full-eval` 的 Checkout 后统一加 `Remove broken Microsoft apt source`。
+- 新增 `scripts/check_ci_apt_sources.py`：只解析 `.github/workflows/ci.yml` 的 `jobs:` 段，所有含 `apt-get update` 的 job 必须出现 `microsoft-prod` 且位于 apt 之前；漏防护/顺序错退出 1。真实 workflow `jobs 8 | apt 6 | guarded 6`。
+- `test_check_ci_apt_sources.py 6/6`（防护、裸跑、顺序、无 apt、缺文件、真实仓库），接入 `ci_static` 两条断言。
+- `.github/workflows/*` 改走 SSH 推送（PAT 仍只有 `repo` scope）；HTTPS origin 不变，Gitcode 仍走原远端。
+
 ## v0.9.397（2026-12-12）
 
 - 新增只读 `scripts/gate-run-audit.py`，把 history 样本按「env+data、版本不变、间隔 ≤600s」聚成 run，输出 `n/over/fail`、p95 `min/med/p75/max`、run 内 `spread`、`hidden-median` 与 run 级 verdict；默认只列红 run，`--all/--json/--since` 可选。
