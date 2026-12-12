@@ -91,6 +91,7 @@ def case_basic():
     check("basic D pass", "D pass" in proc.stdout, proc.stdout)
     check("basic flip -", "| flip -" in proc.stdout, proc.stdout)
     check("basic no-probe 0", "no-probe 0" in proc.stdout, proc.stdout)
+    check("basic spread scope global", "(global)" in proc.stdout, proc.stdout)
 
 
 def case_runid_outside_window():
@@ -244,6 +245,7 @@ def case_ref_scope_host():
     check("ref host group median", "ref 23.500 host" in proc.stdout, proc.stdout)
     check("ref host slow-machine flip", "flips green 1 red 0" in proc.stdout, proc.stdout)
     check("ref host lone-run self median", "ref 13.000 host" in proc.stdout, proc.stdout)
+    check("ref host spread stays in group", "(within-host)" in proc.stdout, proc.stdout)
 
 
 def main():

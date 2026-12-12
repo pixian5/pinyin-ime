@@ -326,6 +326,15 @@ def main(argv=None):
     coefs = [e["coef"] for e in entries]
     adjusted = [e["adjusted"] for e in entries]
     raw = [e["p95_med"] for e in entries]
+    # host/cpu 口径下每条 run 的参考不同，跨组 adjusted 不可直接比。
+    # 汇总只报「组内最大极差」，否则会把 9V45 的自身基准和 9V74 的组中位混成 54%。
+    if args.ref_scope in ("host", "cpu") and args.ref_probe is None:
+        adj_spread = max((pct([e["adjusted"] for e in group]) for group in scope_groups.values()),
+                         default=0.0)
+        adj_spread_scope = f"within-{args.ref_scope}"
+    else:
+        adj_spread = pct(adjusted)
+        adj_spread_scope = "global"
     flips_green = sum(1 for e in entries if e["flip"] == "green")
     flips_red = sum(1 for e in entries if e["flip"] == "red")
     summary = {
@@ -344,7 +353,8 @@ def main(argv=None):
         "adj_min": min(adjusted),
         "adj_med": statistics.median(adjusted),
         "adj_max": max(adjusted),
-        "adj_spread_pct": pct(adjusted),
+        "adj_spread_pct": adj_spread,
+        "adj_spread_scope": adj_spread_scope,
         "d_margin_min_pct": min(e["d_margin"] for e in entries),
         "flips_green": flips_green,
         "flips_red": flips_red,
@@ -376,7 +386,7 @@ def main(argv=None):
         f"CALIB JOIN SUMMARY | coef min {fmt(summary['coef_min'], 4)} med {fmt(summary['coef_med'], 4)}"
         f" max {fmt(summary['coef_max'], 4)} spread {summary['coef_spread_pct']:.1f}%"
         f" | adjusted min {fmt(summary['adj_min'])} med {fmt(summary['adj_med'])}"
-        f" max {fmt(summary['adj_max'])} spread {summary['adj_spread_pct']:.1f}%"
+        f" max {fmt(summary['adj_max'])} spread {summary['adj_spread_pct']:.1f}% ({summary['adj_spread_scope']})"
         f" | raw-p95 spread {summary['raw_spread_pct']:.1f}%"
         f" | d-margin-min {summary['d_margin_min_pct']:+.1f}%"
         f" | flips green {summary['flips_green']} red {summary['flips_red']}"

@@ -1,3 +1,10 @@
+## v0.9.409（2026-12-13）
+
+- 修 0.9.408 的汇总口径：`--ref-scope host|cpu` 下每条 run 的参考不同，原 `adjusted spread` 把 9V45 的自身基准和 9V74 的组中位混算成 **54.8%**，看着像折算失效。现在只报**组内最大极差**，输出 `spread 3.0% (within-host)`；JSON 加 `adj_spread_scope`，默认 global 仍 `(global)`。
+- 8 run 四象限：`global+4.0` 与 `host+4.0`/`host+run` 均 `flips green 1 red 0`；`global+run` 是 `green 1 red 1`、`d-margin-min -35.0%`（9V45 假红）。`host` 两种阈值 d-margin 都 +4.6%，说明换算系数 8 run 稳定 3.0%。
+- 红 run `48963535483` 的提交 `f2db0f5` 只改 CHANGELOG/README/history/趋势/docs，**没有 `cpp/` 源码**；同机绿 run `48957819270` 的 `e744d3b` 也只有 docs。D 把这条红翻绿是识别机器慢，不是放过代码回归。
+- `GATE_CALIB_JOIN_TEST` 30→**32/32**；不改阈值/判定。
+
 ## v0.9.408（2026-12-12）
 
 - `gate-calib-join.py` 新增 `--ref-scope global|host|cpu`：`host`/`cpu` 用同组所有 run 的探针中位作参考，不再用全局中位折算天生快/慢的机器；默认仍 `global`。
