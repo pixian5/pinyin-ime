@@ -57,6 +57,7 @@ REPEAT SYNC | run <id> | artifact perf-repeat-<run>-a<n>.tsv |
 - 真实 run `49095460571` dry-run：
   - `REPEAT SYNC DRY-RUN ... | dry | 将下载`
   - `/tmp/repeat-dry-check` 未创建，证明 dry-run 不写盘。
+- 0.9.425 自身 run `49099248734`（提交 `35650fa`）：build-eval 日志 `GATE REPEAT SIDECAR | rows 4 | ok 4 | fail 0`；日常回捡自动落盘 `REPEAT SYNC | rows 4 | ok 4 | fail 0 | history 4 | shadow 0 | saved`，history 395 / 趋势 45 / calib 24。
 - 未改阈值、判定、D、趋势 schema；本次不改产品源码。
 
 ## 边界
