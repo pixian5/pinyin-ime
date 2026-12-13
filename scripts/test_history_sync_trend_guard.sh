@@ -116,8 +116,37 @@ printf '%s' "$out" | grep -q 'skip | 无 gate=ok 历史样本' || { echo "FAIL: 
 trows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-trend-ci.tsv")"
 [ "$trows" -eq 0 ] || { echo "FAIL: 无 history 时趋势写入了 $trows 行"; fail=1; }
 
+# 3) 全红 run：history 只有 2 条 fail，repeat sidecar 有完整 4 行（2 绿 2 红）。
+#    repeat 必须在趋势守卫提前退之前落盘，否则最需要它的时候反而拿不到。
+make_tables
+{
+  printf '%s\n' "$HEADER"
+  hist_row "2026-12-13T00:00:10+00:00" fail 1
+  hist_row "2026-12-13T00:00:20+00:00" fail 1
+} > "$STUB/h1red.tsv"
+{
+  printf '%s\n' "$HEADER"
+  hist_row "2026-12-13T00:00:15+00:00" ok 1
+  hist_row "2026-12-13T00:00:25+00:00" fail 1
+  hist_row "2026-12-13T00:00:35+00:00" ok 1
+  hist_row "2026-12-13T00:00:45+00:00" fail 1
+} > "$STUB/r1.tsv"
+{ head -n 1 "$ROOT/bench/perf-trend-ci.tsv"; trend_row "2026-12-13T00:00:30+00:00" 1; } > "$STUB/t1.tsv"
+cat > "$STUB/artifacts.json" <<'ART_JSON3'
+{"total_count":3,"artifacts":[
+ {"id":11,"name":"perf-history-888-a1.tsv","archive_download_url":"https://example.com/h1red.zip","expired":false},
+ {"id":21,"name":"perf-trend-ci-888-a1.tsv","archive_download_url":"https://example.com/t1.zip","expired":false},
+ {"id":31,"name":"perf-repeat-888-a1.tsv","archive_download_url":"https://example.com/r1.zip","expired":false}
+]}
+ART_JSON3
+out="$(run_sync)"
+printf '%s' "$out" | grep -q 'artifact perf-history-888-a1.tsv | rows +2' || { echo "FAIL: 全红 history 未合并：$out"; fail=1; }
+printf '%s' "$out" | grep -q 'artifact perf-repeat-888-a1.tsv | rows 4 | ok 2 | fail 2 | history 2 | shadow 2 | saved' || { echo "FAIL: 全红 repeat sidecar 未保留完整分布：$out"; fail=1; }
+printf '%s' "$out" | grep -q 'skip | 无 gate=ok 历史样本' || { echo "FAIL: 全红趋势未跳过：$out"; fail=1; }
+[ -s "$REPO/bench/repeat/perf-repeat-888-a1.tsv" ] || { echo "FAIL: 全红 repeat sidecar 未落盘"; fail=1; }
+
 if [ "$fail" -ne 0 ]; then
   echo "HISTORY_SYNC_TREND_GUARD_TEST FAIL"
   exit 1
 fi
-echo "HISTORY_SYNC_TREND_GUARD_TEST OK (6/6)"
+echo "HISTORY_SYNC_TREND_GUARD_TEST OK (10/10)"

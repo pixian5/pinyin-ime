@@ -1,17 +1,19 @@
 #!/bin/bash
-# 自动同步 CI 的 perf artifact 到本地两张表：
+# 自动同步 CI 的 perf artifact 到本地表/取证目录：
 # - perf-history-<run>.tsv → bench/perf-history.tsv（宿主历史；可含同 run 多条同宿行）
 # - perf-trend-ci-<run>.tsv → bench/perf-trend-ci.tsv（CI 3 次 fast-pass 趋势）
+# - perf-repeat-<run>-a<attempt>.tsv → bench/repeat/（0.9.425：逐次重复完整分布）
 # 本机 10 次稳定趋势 bench/perf-trend.tsv 不接受 CI 行，避免混采样次数。
 # - 默认取当前分支最近一次 GitHub Actions run；
 # - 没有 artifact、artifact 已合并过都 exit 0；
-# - --dry-run 只合并到临时副本，不改两张表。
+# - --dry-run 只合并到临时副本，不改表/不落 sidecar。
 #
 # 用法：
 #   npm run history:sync
 #   npm run history:sync -- --dry-run
 #   scripts/history-sync.sh --run 47605751559
 #   scripts/history-sync.sh --history /tmp/perf-history.tsv --trend /tmp/perf-trend-ci.tsv
+#   scripts/history-sync.sh --repeat-dir /tmp/repeat
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,6 +23,7 @@ REPO=""
 RUN_ID=""
 HISTORY="bench/perf-history.tsv"
 TREND="bench/perf-trend-ci.tsv"
+REPEAT_DIR="bench/repeat"
 DRY_RUN=0
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -28,14 +31,20 @@ while [ $# -gt 0 ]; do
     --run) RUN_ID="${2:-}"; shift 2 ;;
     --history) HISTORY="${2:-}"; shift 2 ;;
     --trend) TREND="${2:-}"; shift 2 ;;
+    --repeat-dir) REPEAT_DIR="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     -h|--help)
-      sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) echo "history-sync: unknown arg: $1" >&2; exit 2 ;;
   esac
 done
+
+if [ -z "$REPEAT_DIR" ]; then
+  echo "history-sync: --repeat-dir 不能为空" >&2
+  exit 2
+fi
 
 if [ -z "$REPO" ]; then
   remote="${HISTORY_SYNC_REMOTE:-origin}"
@@ -125,6 +134,10 @@ list_trend_artifacts() {
   list_attempt_artifacts "perf-trend-ci-$1"
 }
 
+list_repeat_artifacts() {
+  list_attempt_artifacts "perf-repeat-$1"
+}
+
 download_artifact() {
   local url="$1" zip="$2" dir="$3"
   curl -fsSL -H "Authorization: token $TOKEN" "$url" -o "$zip"
@@ -136,6 +149,7 @@ download_artifact() {
 # ---- perf history ----
 HISTORY_OK_ROWS=0
 declare -A HISTORY_OK_BY_ATTEMPT=()
+declare -A HISTORY_ROWS_BY_ATTEMPT=()
 WORK_HISTORY="$HISTORY"
 if [ "$DRY_RUN" = "1" ]; then
   cp "$HISTORY" "$TMP/history.tsv"
@@ -172,6 +186,9 @@ else
       exit 2
     fi
     ART_ROWS="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$ART_TSV")"
+    if [ -n "$ART_ATTEMPT" ]; then
+      HISTORY_ROWS_BY_ATTEMPT["$ART_ATTEMPT"]=$(( ${HISTORY_ROWS_BY_ATTEMPT["$ART_ATTEMPT"]:-0} + ART_ROWS ))
+    fi
     DUP=$((ART_ROWS - ADDED))
     [ "$DUP" -lt 0 ] && DUP=0
     TOTAL_ADDED=$((TOTAL_ADDED + ADDED))
@@ -182,6 +199,87 @@ else
   done
   if [ "${#HIST_ARTS[@]}" -gt 1 ]; then
     echo "${prefix} | run ${RUN_ID} | attempts ${#HIST_ARTS[@]} | rows +${TOTAL_ADDED} / dup ${TOTAL_DUP} | artifact-rows ${TOTAL_ROWS} | total ${LAST_TOTAL:-0}"
+  fi
+fi
+
+# ---- repeat sidecar ----
+# 0.9.425：sidecar 必须在趋势守卫提前退之前落盘。全红 run 没有任何 gate=ok，
+# 恰好是 sidecar 最有用的时候；若放在趋势段之后，history-sync 会提前 exit 0。
+mapfile -t REPEAT_ARTS < <(list_repeat_artifacts "$RUN_ID")
+if [ "${#REPEAT_ARTS[@]}" -eq 0 ]; then
+  echo "REPEAT SYNC | run ${RUN_ID} | no artifact | files +0"
+else
+  REP_SAVED=0
+  REP_SKIP=0
+  REP_FAILED=0
+  REP_ROWS_TOTAL=0
+  REP_OK_TOTAL=0
+  REP_FAIL_TOTAL=0
+  prefix="REPEAT SYNC"
+  [ "$DRY_RUN" = "1" ] && prefix="REPEAT SYNC DRY-RUN"
+  for art in "${REPEAT_ARTS[@]}"; do
+    read -r REP_ID REP_NAME REP_URL <<<"$art"
+    REP_ATTEMPT="$(printf '%s' "$REP_NAME" | sed -nE 's/.*-a([0-9]+)[.]tsv$/\1/p')"
+    [ -n "$REP_ATTEMPT" ] || REP_ATTEMPT="-"
+    TARGET="$REPEAT_DIR/$REP_NAME"
+    if [ -f "$TARGET" ]; then
+      echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | skip exists"
+      REP_SKIP=$((REP_SKIP + 1))
+      continue
+    fi
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | dry | 将下载"
+      continue
+    fi
+    REP_TSV="$(download_artifact "$REP_URL" "$TMP/repeat-${REP_ID}.zip" "$TMP/repeat-${REP_ID}")"
+    if [ -z "$REP_TSV" ]; then
+      echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | bad artifact"
+      REP_FAILED=$((REP_FAILED + 1))
+      continue
+    fi
+    if ! python3 - "$REP_TSV" <<'PY'
+import sys
+from pathlib import Path
+lines = [ln.rstrip("\n") for ln in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if ln.strip()]
+if len(lines) < 2:
+    print("repeat sidecar 没有数据行", file=sys.stderr)
+    raise SystemExit(1)
+header = lines[0].split("\t")
+need = {"p95_ms", "run_id", "run_attempt", "gate"}
+if not need.issubset(set(header)):
+    print(f"repeat sidecar 缺列 {sorted(need - set(header))}", file=sys.stderr)
+    raise SystemExit(1)
+for i, line in enumerate(lines[1:], 2):
+    if len(line.split("\t")) != len(header):
+        print(f"repeat sidecar 第 {i} 行宽度不一致", file=sys.stderr)
+        raise SystemExit(1)
+PY
+    then
+      echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | bad schema"
+      REP_FAILED=$((REP_FAILED + 1))
+      continue
+    fi
+    REP_ROWS="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REP_TSV")"
+    REP_OK="$(awk -F'\t' 'NR>1 && NF>=16 && tolower($16)=="ok" {n++} END{print n+0}' "$REP_TSV")"
+    REP_FAIL="$(awk -F'\t' 'NR>1 && NF>=16 && tolower($16)=="fail" {n++} END{print n+0}' "$REP_TSV")"
+    HIST_N="${HISTORY_ROWS_BY_ATTEMPT[$REP_ATTEMPT]:-0}"
+    SHADOW=$((REP_ROWS - HIST_N))
+    [ "$SHADOW" -lt 0 ] && SHADOW=0
+    mkdir -p "$REPEAT_DIR"
+    cp "$REP_TSV" "$TARGET.part"
+    mv "$TARGET.part" "$TARGET"
+    REP_SAVED=$((REP_SAVED + 1))
+    REP_ROWS_TOTAL=$((REP_ROWS_TOTAL + REP_ROWS))
+    REP_OK_TOTAL=$((REP_OK_TOTAL + REP_OK))
+    REP_FAIL_TOTAL=$((REP_FAIL_TOTAL + REP_FAIL))
+    echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | rows ${REP_ROWS} | ok ${REP_OK} | fail ${REP_FAIL} | history ${HIST_N} | shadow ${SHADOW} | saved"
+  done
+  if [ "${#REPEAT_ARTS[@]}" -gt 1 ]; then
+    if [ "$DRY_RUN" = "1" ]; then
+      echo "${prefix} | run ${RUN_ID} | attempts ${#REPEAT_ARTS[@]} | dry ${#REPEAT_ARTS[@]}"
+    else
+      echo "${prefix} | run ${RUN_ID} | attempts ${#REPEAT_ARTS[@]} | rows ${REP_ROWS_TOTAL} | ok ${REP_OK_TOTAL} | fail ${REP_FAIL_TOTAL} | saved ${REP_SAVED} | skip ${REP_SKIP} | failed ${REP_FAILED}"
+    fi
   fi
 fi
 

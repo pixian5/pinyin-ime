@@ -1,3 +1,11 @@
+## v0.9.425（2026-12-13）
+
+- `history-sync.sh` 增加 repeat sidecar 自动回捡：`perf-repeat-<run>-a<attempt>.tsv` 落到 `bench/repeat/`，并逐份校验 20 列、`run_id`/`run_attempt`/`gate`。
+- repeat 段放在趋势守卫提前退之前；全红 run 没有 `gate=ok` 时，sidecar 仍会先落盘，而不是被 `exit 0` 跳过。
+- 每份 sidecar 输出 `rows / ok / fail / history / shadow`；`shadow` 是 sidecar 比同 attempt history artifact 多出的行，用于暴露被回滚隐藏的绿行。
+- `pull-ci-history.sh` 无需新参数即可自动获得 sidecar；`pull-ci-repeat.sh` 保留为手工回填入口。
+- 新增 `HISTORY_SYNC_ATTEMPTS_TEST 16/16`、`HISTORY_SYNC_TREND_GUARD_TEST 10/10`；不改阈值、判定、D、趋势 schema。
+
 ## v0.9.424（2026-12-13）
 
 - `gate-repeat.sh` 新增 `PINYIN_IME_REPEAT_OUT` sidecar：每次重复前后按 history 行数差抄下本轮新增行，失败回滚只改 history，sidecar 仍保留完整 `repeats / ok / fail` 分布。

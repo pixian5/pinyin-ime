@@ -40,6 +40,20 @@ row() {
   row "2026-12-13T00:01:30+00:00" 2 3.130
   row "2026-12-13T00:01:40+00:00" 2 3.140
 } > "$STUB/a2.tsv"
+{
+  printf '%s\n' "$HEADER"
+  row "2026-12-13T00:00:15+00:00" 1 2.915
+  row "2026-12-13T00:00:25+00:00" 1 2.925
+  row "2026-12-13T00:00:35+00:00" 1 2.935
+  row "2026-12-13T00:00:45+00:00" 1 2.945
+} > "$STUB/r1.tsv"
+{
+  printf '%s\n' "$HEADER"
+  row "2026-12-13T00:01:15+00:00" 2 3.115
+  row "2026-12-13T00:01:25+00:00" 2 3.125
+  row "2026-12-13T00:01:35+00:00" 2 3.135
+  row "2026-12-13T00:01:45+00:00" 2 3.145
+} > "$STUB/r2.tsv"
 
 # 趋势行：19 列，source 带 a1/a2，供 history-sync 的两份趋势 artifact 合并。
 trend_row() {
@@ -57,11 +71,13 @@ trend_row() {
 } > "$STUB/t2.tsv"
 
 cat > "$STUB/artifacts.json" <<'JSON'
-{"total_count":4,"artifacts":[
+{"total_count":6,"artifacts":[
  {"id":11,"name":"perf-history-777-a1.tsv","archive_download_url":"https://example.com/a1.zip","expired":false},
  {"id":12,"name":"perf-history-777-a2.tsv","archive_download_url":"https://example.com/a2.zip","expired":false},
  {"id":21,"name":"perf-trend-ci-777-a1.tsv","archive_download_url":"https://example.com/t1.zip","expired":false},
- {"id":22,"name":"perf-trend-ci-777-a2.tsv","archive_download_url":"https://example.com/t2.zip","expired":false}
+ {"id":22,"name":"perf-trend-ci-777-a2.tsv","archive_download_url":"https://example.com/t2.zip","expired":false},
+ {"id":31,"name":"perf-repeat-777-a1.tsv","archive_download_url":"https://example.com/r1.zip","expired":false},
+ {"id":32,"name":"perf-repeat-777-a2.tsv","archive_download_url":"https://example.com/r2.zip","expired":false}
 ]}
 JSON
 
@@ -124,6 +140,14 @@ trows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-trend-ci.tsv"
 [ "$trows" -eq 2 ] || { echo "FAIL: 趋势合并后行数 $trows != 2"; fail=1; }
 cut -f16 "$REPO/bench/perf-trend-ci.tsv" | tail -n +2 | grep -q 'a1' || { echo "FAIL: 趋势缺 a1 source"; fail=1; }
 cut -f16 "$REPO/bench/perf-trend-ci.tsv" | tail -n +2 | grep -q 'a2' || { echo "FAIL: 趋势缺 a2 source"; fail=1; }
+printf '%s' "$out" | grep -q 'artifact perf-repeat-777-a1.tsv | rows 4 | ok 4 | fail 0 | history 4 | shadow 0 | saved' || { echo "FAIL: 缺 repeat a1 完整分布：$out"; fail=1; }
+printf '%s' "$out" | grep -q 'artifact perf-repeat-777-a2.tsv | rows 4 | ok 4 | fail 0 | history 4 | shadow 0 | saved' || { echo "FAIL: 缺 repeat a2 完整分布：$out"; fail=1; }
+for attempt in 1 2; do
+  side="$REPO/bench/repeat/perf-repeat-777-a${attempt}.tsv"
+  [ -s "$side" ] || { echo "FAIL: 缺 repeat a${attempt} sidecar"; fail=1; }
+done
+[ "$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/repeat/perf-repeat-777-a1.tsv")" -eq 4 ] || { echo "FAIL: repeat a1 行数不是 4"; fail=1; }
+printf '%s' "$out2" | grep -q 'artifact perf-repeat-777-a1.tsv | skip exists' || { echo "FAIL: repeat a1 重跑非幂等：$out2"; fail=1; }
 rows2="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-history.tsv")"
 [ "$rows2" -eq 8 ] || { echo "FAIL: 重跑后行数 $rows2 != 8"; fail=1; }
 
@@ -131,4 +155,4 @@ if [ "$fail" -ne 0 ]; then
   echo "HISTORY_SYNC_ATTEMPTS_TEST FAIL"
   exit 1
 fi
-echo "HISTORY_SYNC_ATTEMPTS_TEST OK (12/12)"
+echo "HISTORY_SYNC_ATTEMPTS_TEST OK (16/16)"
