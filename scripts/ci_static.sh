@@ -418,6 +418,9 @@ check "样本过滤器剔除 fail 行" grep -q 'gate_fail' scripts/filter_perf_h
 check "重复门禁失败回滚 history" grep -q 'GATE REPEAT ROLLBACK' scripts/gate-repeat.sh
 check "重复门禁按 tab 分列读 history" grep -Fq "awk -F'\t' -v keep" scripts/gate-repeat.sh
 check "重复门禁回滚保留失败行" grep -q 'kept fail' scripts/gate-repeat.sh
+# v0.9.421：前序失败后最后一次即使绿也不写趋势，避免失败 job 留绿色曲线。
+check "重复门禁失败后不写趋势" grep -Fq 'GATE REPEAT TREND | skipped' scripts/gate-repeat.sh
+check "重复门禁按前序 fails 关趋势" grep -Fq '[ "$fails" -gt 0 ]' scripts/gate-repeat.sh
 check "重复门禁测试覆盖带空格机型" grep -q '96-Core Processor' scripts/test_gate_repeat.sh
 check "bench/README 写清按 tab 分列" grep -q '读第 16 列必须按 tab 切分' bench/README.md
 check "阈值选择器过滤坏样本" grep -q 'sample_usable' scripts/gate-threshold.py

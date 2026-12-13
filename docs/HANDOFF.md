@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-13 12:52（0.9.420）
+- 交接时间：2026-12-13 13:08（0.9.421）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.420`
+- 当前版本：`0.9.421`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **最新（0.9.421，13:08 源码轮）**：修 `gate-repeat.sh` 失败 job 仍写绿色趋势的取证矛盾——前序重复已有 fail 时，最后一次即使门禁绿也强制 `PINYIN_IME_TREND_RECORD=0`，收尾打 `GATE REPEAT TREND | skipped`。真实反例 run `49069131113`（0.9.420）：4 次重复 2 红 1 绿，job failure，history artifact 只剩 2 条 `gate=fail`，trend artifact 仍有 `p95 3.947 / gate ok` 绿色行。`GATE_REPEAT_TEST 5/5` 新增 trend 调用序列 `0,0,0,0` 与 skipped 断言。不改阈值/判定/D/趋势 schema。详见 `docs/20261213-1308-失败job不再写绿色趋势-豆包.md`、`docs/20261213-1308-当前开发进度-豆包.md`、`docs/20261213-1308-下一步待实现-豆包.md`。
 - **最新（0.9.420，12:52 源码轮）**：`gate-run-audit.py --status` 的 `last`/`last-red` 追加 `ver` 与 `age`；`GATE STATUS RUNS` 同步，明确 last 是「最后回检到的 run」而非远端最新 run。真实快照 `last 49057975276 a2 ok ver 0.9.418 age 1.7h`，HEAD 已 0.9.420，落后一眼可见。`GATE RUN AUDIT TEST 19/19`、`GATE_STATUS_TEST 43→44/44`。不改阈值/判定/D。详见 `docs/20261213-1252-RUNS快照标明版本与年龄-豆包.md`、`docs/20261213-1252-当前开发进度-豆包.md`、`docs/20261213-1252-下一步待实现-豆包.md`。
 - **最新（0.9.419，12:31 源码轮）**：`gate-run-audit.py` 新增 `--status` 单行视图；`gate-status.sh` 固定打 `GATE STATUS RUNS`，给 CI attempt/最终 run 双计数并附 `last`/`last-red`。真实快照 `attempts 67 | attempt-red 7 | runs 65 | run-red 5 | superseded 2 | last 49057975276 a2 ok | last-red 48998064566 red`；只读遥测，不改 READY/阈值/判定/D。`GATE RUN AUDIT TEST 17→19/19`、`GATE_STATUS_TEST 42→43/43`。commit `3a71b41` 双远端已推；head run `49067418516` 整 run success。详见 `docs/20261213-1231-run审计接进开工快照-豆包.md`、`docs/20261213-1231-当前开发进度-豆包.md`、`docs/20261213-1231-下一步待实现-豆包.md`。
 - **最新（0.9.417，09:06 源码轮）**：`perf_trend.py --drift` 新增跨 attempt 去重。同一 CI run 的 `ci-run <run> a1/a2` 只保留最高 attempt，避免同一次提交在漂移窗口被计两次；旧无 attempt 视为 0，本机 `run <stem>` 与不可解析 source 不动；仅发生去重时在行尾输出 `dedupe N`。`PERF_TREND_TEST 26→27/27`（同 run a1/a2 + 两个独立 run → `n 3`、`dedupe 1`、`state flat`）；现网 CI 表无重复，输出 `n 16` 不变。趋势表仍 19 列；阈值/判定/D 未改。真实 run `49049762689` 整 run success，回捡 history 347→351、趋势 37→38、calib 12→13；新增 Xeon 8573C D 样本 adjusted 3.363、D pass +15.9%，`d-margin-min` 仍 -4.2%。详见 `docs/20261213-0906-drift跨attempt去重-豆包.md`、`docs/20261213-0906-当前开发进度-豆包.md`、`docs/20261213-0906-下一步待实现-豆包.md`。

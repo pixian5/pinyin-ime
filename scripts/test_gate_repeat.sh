@@ -108,6 +108,7 @@ case_fail_keep() {
 set -euo pipefail
 count=$(( $(cat calls.count 2>/dev/null || echo 0) + 1 ))
 echo "$count" > calls.count
+printf '%s\n' "${PINYIN_IME_TREND_RECORD-__unset__}" >> calls.log
 if [ "$count" -eq 2 ]; then
   printf '2026-12-10T00:00:00+08:00\t0.9.372\tdecode-gate\t2.000\t3.000\t0.000\t0.000\tci\t2.267\t-32.3\tAMD EPYC 9V45 96-Core Processor\t4\trunnervmdxvd2\trunnervmdxvd2|4\t0.10\tfail\n' >> bench/perf-history.tsv
   exit 1
@@ -147,6 +148,16 @@ FAKE
   fi
   if ! grep -q 'history +1' "$dir/out"; then
     echo "FAIL: fail-keep summary 不是 +1"
+    fail=1
+  fi
+  local trend_calls
+  trend_calls="$(paste -sd, "$dir/calls.log" 2>/dev/null || true)"
+  if [ "$trend_calls" != "0,0,0,0" ]; then
+    echo "FAIL: fail-keep trend calls=$trend_calls expected=0,0,0,0（前序失败后最后一次也不许写趋势）"
+    fail=1
+  fi
+  if ! grep -q 'GATE REPEAT TREND | skipped | fails 1' "$dir/out"; then
+    echo "FAIL: fail-keep 缺少 TREND skipped 说明"
     fail=1
   fi
 }

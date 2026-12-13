@@ -3,7 +3,9 @@
 #
 # 默认 4 次：前 3 次追加 3 条同宿 history，第 4 次用这 3 条验证 host-match same；
 # 0.9.349 起 host_name 进入阈值 key，前 3 次宿主样本不足，走 abs。
-# 前 N-1 次关闭趋势记录，最后一次按原设置记录，保证每个 CI run 只多一条 CI 趋势行。
+# 前 N-1 次关闭趋势记录；最后一次仅在本轮此前全绿时按原设置记录。
+# v0.9.421：只要前序有 fail，最后一次即使门禁绿也不写趋势——该 job 仍退出 1，
+# 否则失败 job 会留下一条 gate=ok 的绿色趋势行，污染健康曲线。
 # 任何一次 fail 都会在结束时回滚本次新增 history，避免失败门禁的（部分）样本
 # 进入下一次重复的阈值窗口；逐次指标仍保留在 bench/perf-runs 和 job 日志里。
 # v0.9.372：回滚只撤「非 fail 行」。0.9.370 起失败本身会写一条 gate=fail 留痕，
@@ -50,7 +52,10 @@ fi
 
 fails=0
 for i in $(seq 1 "$REPEATS"); do
-  if [ "$i" -lt "$REPEATS" ]; then
+  # v0.9.421：只要前序重复已失败，最后一次即使门禁绿也不记趋势。
+  # 该 job 最终仍因 fails 退出 1，history 只留 fail 行；若最后一次照常写趋势，
+  # 会出现「失败 job 的 artifact 里有一条 gate ok 的绿色趋势行」，污染健康曲线。
+  if [ "$i" -lt "$REPEATS" ] || [ "$fails" -gt 0 ]; then
     export PINYIN_IME_TREND_RECORD=0
   else
     if [ "$ORIG_TREND_RECORD" = "__unset__" ]; then
@@ -109,5 +114,6 @@ fi
 echo "GATE REPEAT SUMMARY | repeats $REPEATS | history +$ADDED | total $AFTER | fails $fails" >&2
 
 if [ "$fails" -gt 0 ]; then
+  echo "GATE REPEAT TREND | skipped | fails $fails（失败 job 不写绿色趋势行）" >&2
   exit 1
 fi

@@ -1,3 +1,10 @@
+## v0.9.421（2026-12-13）
+
+- 修 `gate-repeat.sh` 失败 job 写绿色趋势的取证矛盾：前序重复已有 fail 时，最后一次即使门禁绿也强制 `PINYIN_IME_TREND_RECORD=0`，结尾打 `GATE REPEAT TREND | skipped`。
+- 真实反例 run `49069131113`（0.9.420）：4 次重复 2 红 1 绿，job 最终 failure，history artifact 只剩 2 条 `gate=fail`，但 trend artifact 仍有一条 `p95 3.947 / over-thr 2 / gate ok` 的绿色行，会污染健康曲线。
+- `GATE_REPEAT_TEST 5/5` 新增 trend 调用序列 `0,0,0,0` 与 skipped 断言；不改阈值、判定、D。
+- `gate-run-audit --status` 的 `last`/`last-red` 补 `ver`/`age`（0.9.420）继续保留：`last 49057975276 a2 ok ver 0.9.418 age 1.8h`。
+
 ## v0.9.420（2026-12-13）
 
 - `gate-run-audit.py --status` 的 `last` / `last-red` 追加 `ver` 与 `age`，明确 last 是「最后回捡到的 run」，不是「远端最新 run」。
