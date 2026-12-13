@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 17
+EXPECTED_CHECKS = 19
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -173,6 +173,17 @@ def main() -> int:
                and payload_attempt["attempt_red"] == 3 and payload_attempt["red"] == 1
                and payload_attempt["superseded"] == 1 and len(payload_attempt["groups"]) == 3,
                "json 区分红 attempt 与最终红 run，并给出 superseded 计数")
+
+        proc_status = run(tmp, attempt_rows, "--status",
+                          header=HEADER + "\trun_id\trun_attempt")
+        expect("attempts 4 | attempt-red 3 | runs 2 | run-red 1 | superseded 1 | "
+               "last 201 a2 red | last-red 201 a2 red" in proc_status.stdout,
+               "--status 单行汇总：最终 run 红、attempt 红分开，last/last-red 可读")
+        proc_status_ok = run(tmp, run_id_rows, "--status",
+                             header=HEADER + "\trun_id\trun_attempt")
+        expect("attempts 2 | attempt-red 0 | runs 2 | run-red 0 | superseded 0 | "
+               "last 101 a1 ok | last-red -" in proc_status_ok.stdout,
+               "--status 全绿时 last 取最新 run，last-red 给 -")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

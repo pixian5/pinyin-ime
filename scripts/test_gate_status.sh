@@ -32,7 +32,8 @@ OUT="$(bash scripts/gate-status.sh 2>&1)"
 RC=$?
 if [ "$RC" = "0" ]; then ok "exit 0"; else bad "exit 0" "rc=$RC"; fi
 for key in "GATE STATUS |" "GATE STATUS HOST |" "GATE STATUS CLI |" "GATE STATUS HISTORY |" \
-           "GATE STATUS THR |" "GATE STATUS BASE |" "GATE STATUS SPREAD |" "GATE STATUS BUDGET |" ; do
+           "GATE STATUS THR |" "GATE STATUS BASE |" "GATE STATUS SPREAD |" "GATE STATUS BUDGET |" \
+           "GATE STATUS RUNS |" ; do
     if grep -qF "$key" <<< "$OUT"; then ok "含 $key"; else bad "含 $key"; fi
 done
 # 结论行二选一：有 CLI 才 READY，无 CLI 必须 NOT-READY（CI 里没有 CLI，不能要求 READY）。
@@ -98,6 +99,14 @@ if [ "$TR_STATE" != "unknown" ] || [ "$TR_LOCAL_ROWS" = "0" ] || [ "$TR_LOCAL_RO
     ok "TREND state 与行数自洽 ($TR_STATE / local rows $TR_LOCAL_ROWS)"
 else
     bad "TREND state 与行数自洽" "state=$TR_STATE local=$TR_LOCAL_ROWS"
+fi
+
+# run 审计行（v0.9.419）：开工快照固定打 CI run 的 attempt/run 双口径。
+# 不锁具体数字，只要求字段齐全、last/last-red 非空；audit 失败时允许明确写 unavailable。
+if grep -qE "^GATE STATUS RUNS \| env ci \| data host \| attempts [0-9]+ \| attempt-red [0-9]+ \| runs [0-9]+ \| run-red [0-9]+ \| superseded [0-9]+ \| last .+ \| last-red .+" <<< "$OUT"; then
+    ok "RUNS 行格式（attempt/run 双口径）"
+else
+    bad "RUNS 行格式" "$(grep '^GATE STATUS RUNS' <<< "$OUT")"
 fi
 
 # 漂移行（v0.9.385）：`--drift` 有了，但没人会在开工时手动敲——快照必须自己打印。

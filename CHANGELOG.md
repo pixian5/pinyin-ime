@@ -1,3 +1,10 @@
+## v0.9.419（2026-12-13）
+
+- `gate-run-audit.py` 新增 `--status`：单行输出 `env/data/attempts/attempt-red/runs/run-red/superseded/last/last-red`，供开工快照消费。
+- `gate-status.sh` 新增 `GATE STATUS RUNS`：固定跑 ci 口径审计，打印 attempt 与最终 run 双计数；只读遥测，不参与 READY 判定。
+- 真实快照：`attempts 67 / attempt-red 7 / runs 65 / run-red 5 / superseded 2 / last 49057975276 a2 ok / last-red 48998064566 red`。
+- `GATE RUN AUDIT TEST 17→19/19`、`GATE_STATUS_TEST 42→43/43`；不改阈值/判定/D。
+
 ## v0.9.418（2026-12-13）
 
 - `gate-run-audit.py` 区分 attempt 级证据与 run 级最终结论：`attempt-red` 保留逐次失败，`run-red` 只数最终 attempt 仍红的 run，`superseded` 数「早期红、重跑后最终绿」的 run。

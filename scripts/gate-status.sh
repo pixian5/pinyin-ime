@@ -164,6 +164,15 @@ DATA_UNKNOWN="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(
 DATA_HOST="${DATA_HOST:--}"; DATA_CHROOT="${DATA_CHROOT:--}"; DATA_UNKNOWN="${DATA_UNKNOWN:--}"
 echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED | data host $DATA_HOST chroot $DATA_CHROOT unknown $DATA_UNKNOWN"
 echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | age ${TL_AGE}h | ci rows $T_CI | ver $TC_VER | judge $TC_JUDGE | age ${TC_AGE}h | warn-after ${TREND_STALE_H}h | state $TREND_STATE"
+# v0.9.419：CI run 的最终结论也进开工快照。0.9.418 已把 attempt-red 与 run-red 拆开，
+# 但没人会每天手敲 gate-run-audit；这里固定打一行 ci 口径，a1 红/a2 绿只在 attempt 侧留证据，
+# run-red 不会多算。它是遥测，不参与 READY 判定。
+RUN_STATUS_LINE="$(python3 scripts/gate-run-audit.py --env ci --status 2>/dev/null || true)"
+if [ -n "$RUN_STATUS_LINE" ]; then
+    echo "GATE STATUS RUNS | ${RUN_STATUS_LINE#RUN AUDIT STATUS | }"
+else
+    echo "GATE STATUS RUNS | ci audit unavailable"
+fi
 
 # v0.9.385：漂移视图接进开工快照。0.9.384 的 `--drift` 和第 0.9.380 轮之前的
 # `--status` 是同一个病：命令写好了、README 也写了，但没人会在开工时记得手动敲。

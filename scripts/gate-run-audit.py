@@ -31,6 +31,7 @@ v0.9.418：run 级最终结论与 attempt 级证据分开计数。
   python3 scripts/gate-run-audit.py --all
   python3 scripts/gate-run-audit.py --env all --data all --since 2026-12-10
   python3 scripts/gate-run-audit.py --json
+  python3 scripts/gate-run-audit.py --status      # 单行，供 gate-status.sh 开工快照消费
 退出码：0 正常（有红 run 也算正常）；2 参数/输入错误。
 """
 import argparse
@@ -233,6 +234,17 @@ def finalize_runs(attempts: list[dict]) -> tuple[list[dict], int]:
     return finals, superseded
 
 
+def status_tag(run: dict | None) -> str:
+    """单行快照里的 run 标签：CI 用 run_id+aN，旧行用 legacy+起始时间。"""
+    if run is None:
+        return "-"
+    if run["run_id"] != "-":
+        attempt = run.get("run_attempt", "-")
+        label = f" a{attempt}" if attempt not in ("", "-") else ""
+        return f"{run['run_id']}{label} {run['verdict']}"
+    return f"legacy {run['start'][:19]} {run['verdict']}"
+
+
 def fmt_thr(run):
     if abs(run["thr_min"] - run["thr_max"]) < 1e-9:
         return f"{run['thr_min']:.3f}"
@@ -267,7 +279,12 @@ def main(argv=None):
     ap.add_argument("--since", default=None, help="只审计该日期及之后的行（YYYY-MM-DD，按行内时区）")
     ap.add_argument("--all", action="store_true", help="列出全部 run（默认只列红 run）")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--status", action="store_true", help="输出单行汇总，供 gate-status.sh 消费")
     args = ap.parse_args(argv)
+
+    if args.json and args.status:
+        print("RUN AUDIT FAIL: --json 与 --status 不能同时使用", file=sys.stderr)
+        return 2
 
     if args.gap < 1:
         print(f"RUN AUDIT FAIL: 非法 gap={args.gap}", file=sys.stderr)
@@ -298,6 +315,17 @@ def main(argv=None):
     # 默认仍列「红 attempt」：重跑前的失败证据不能消失；若该 run 最终已绿，
     # render 会在行尾标 `superseded by aN`，避免把 a1 红读成这个 run 仍红。
     shown = attempts if args.all else attempt_red
+
+    if args.status:
+        last = max(final_runs, key=lambda run: run["end"], default=None)
+        last_red = max((run for run in red), key=lambda run: run["end"], default=None)
+        print(
+            f"RUN AUDIT STATUS | env {args.env} | data {args.data} | "
+            f"attempts {len(attempts)} | attempt-red {len(attempt_red)} | "
+            f"runs {len(final_runs)} | run-red {len(red)} | superseded {superseded} | "
+            f"last {status_tag(last)} | last-red {status_tag(last_red)}"
+        )
+        return 0
 
     if args.json:
         print(json.dumps({
