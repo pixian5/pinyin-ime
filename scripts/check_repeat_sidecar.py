@@ -51,9 +51,12 @@ EXPECTED_HEADER = [
 NAME_RE = re.compile(r"perf-repeat-([0-9]+)-a([0-9]+)\.tsv$")
 
 
+class ContractError(Exception):
+    """sidecar 契约不符；调用方既可走 CLI 退出 1，也可在 --dir 聚合时逐份捕获。"""
+
+
 def fail(message: str) -> "NoReturn":
-    print(f"REPEAT SIDECAR FAIL: {message}", file=sys.stderr)
-    raise SystemExit(1)
+    raise ContractError(message)
 
 
 def parse_args() -> argparse.Namespace:
@@ -175,8 +178,7 @@ def current_version() -> str:
     return version
 
 
-def main() -> int:
-    args = parse_args()
+def run(args: argparse.Namespace) -> int:
     if args.file:
         path = Path(args.file)
         version = args.version if args.version is not None else current_version()
@@ -215,6 +217,15 @@ def main() -> int:
         f"fail {total_fail} | versions {','.join(sorted(versions))}"
     )
     return 0
+
+
+def main() -> int:
+    try:
+        args = parse_args()
+        return run(args)
+    except ContractError as error:
+        print(f"REPEAT SIDECAR FAIL: {error}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

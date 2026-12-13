@@ -173,6 +173,12 @@ import glob
 import os
 import re
 import sys
+from pathlib import Path
+
+# v0.9.432：sidecar 是否合法只认生产端同一份契约校验器，禁止在快照里再维护一套
+# 弱化版（旧逻辑只看 4 列，bad version / bad timestamp / 坏 p95 会被误报成 ok）。
+sys.path.insert(0, os.path.join(os.getcwd(), "scripts"))
+from check_repeat_sidecar import ContractError, validate_file
 
 repeat_dir, history_path = sys.argv[1], sys.argv[2]
 
@@ -201,34 +207,27 @@ if hist_rows:
 files = bad = rows = ok = fail = shadow = 0
 latest = None
 shadow_unknown = False
-for path in sorted(glob.glob(os.path.join(repeat_dir, "perf-repeat-*.tsv"))):
+for path in sorted(glob.glob(os.path.join(repeat_dir, "*.tsv"))):
+    # 与 check_repeat_sidecar.py --dir 同一套校验：文件名、20 列、每行宽度、
+    # gate 取值、run/attempt、文件内 version、p95、timestamp 任一不符即 bad。
+    try:
+        body_rows, body_ok, body_fail, _version = validate_file(Path(path))
+    except ContractError:
+        bad += 1
+        continue
     m = re.match(r"perf-repeat-(\d+)-a(\d+)\.tsv$", os.path.basename(path))
     if not m:
         bad += 1
         continue
-    data = read_rows(path)
-    if not data or len(data) < 2:
-        bad += 1
-        continue
-    hmap = {name: i for i, name in enumerate(data[0])}
-    need = {"p95_ms", "run_id", "run_attempt", "gate"}
-    if not need.issubset(hmap) or any(len(row) != len(data[0]) for row in data[1:]):
-        bad += 1
-        continue
-    # 文件名与行内 run_id/run_attempt 必须一致；错标的 sidecar 会把 shadow 算到别的 run。
-    if any(row[hmap["run_id"]] != m.group(1) or row[hmap["run_attempt"]] != m.group(2) for row in data[1:]):
-        bad += 1
-        continue
     files += 1
-    body = data[1:]
-    rows += len(body)
-    ok += sum(1 for row in body if row[hmap["gate"]].strip().lower() == "ok")
-    fail += sum(1 for row in body if row[hmap["gate"]].strip().lower() == "fail")
+    rows += body_rows
+    ok += body_ok
+    fail += body_fail
     key = (m.group(1), m.group(2))
     if hist_counts.get(key, 0) == 0:
         shadow_unknown = True
     else:
-        shadow += max(0, len(body) - hist_counts[key])
+        shadow += max(0, body_rows - hist_counts[key])
     cand = (int(m.group(1)), int(m.group(2)))
     if latest is None or cand > latest:
         latest = cand

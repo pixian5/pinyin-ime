@@ -1,3 +1,8 @@
+## v0.9.432（2026-12-14）
+- `gate-status.sh` 的 repeat 快照改为复用 `check_repeat_sidecar.py` 同一份契约校验，不再维护只看 4 列的弱化版。
+- 坏 timestamp / p95 / version 一致性现在会让 `GATE STATUS REPEAT` 判 `bad`，与 `ci_static --dir` 同源。
+- `GATE_STATUS_TEST 50/50`（新增坏 timestamp 用例）；不改阈值/判定/D。
+
 ## v0.9.431（2026-12-14）
 - `check_repeat_sidecar.py` 新增 `--dir` 全目录审计：跨版本按文件内首条数据行 version 校验，`ci_static` 直接审计 `bench/repeat`。
 - `CHECK_REPEAT_SIDECAR_TEST 20/20`（新增跨版本、坏 gate、非约定文件名、文件内版本不一致等 6 例）。

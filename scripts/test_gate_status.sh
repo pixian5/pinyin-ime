@@ -179,6 +179,31 @@ if [ "$RB_BAD" = "1" ] && [ "$RB_STATE" = "bad" ]; then
 else
     bad "错标 sidecar" "$(grep '^GATE STATUS REPEAT' <<< "$RB_OUT")"
 fi
+# v0.9.432：旧快照只查 4 列，坏 timestamp 仍会被算成合法文件；同源校验后必须判 bad。
+python3 - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYVER'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+lines = [ln.rstrip("\n") for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+header = lines[0].split("\t")
+idx = {name: i for i, name in enumerate(header)}
+out = [lines[0]]
+for n, line in enumerate(lines[1:]):
+    parts = line.split("\t")
+    parts[idx["run_attempt"]] = "1"
+    if n == 0:
+        parts[idx["timestamp"]] = "not-a-time"
+    out.append("\t".join(parts))
+p.write_text("\n".join(out) + "\n", encoding="utf-8")
+PYVER
+RV_OUT="$(HISTORY="$TMPR/h.tsv" PINYIN_IME_REPEAT_DIR="$TMPR/repeat" bash scripts/gate-status.sh 2>&1)"
+RV_BAD="$(sed -n 's/^GATE STATUS REPEAT .*| bad \([0-9]*\) |.*/\1/p' <<< "$RV_OUT")"
+RV_STATE="$(sed -n 's/^GATE STATUS REPEAT .*| state \(.*\)$/\1/p' <<< "$RV_OUT")"
+if [ "$RV_BAD" = "1" ] && [ "$RV_STATE" = "bad" ]; then
+    ok "坏 timestamp sidecar bad=1 state=bad"
+else
+    bad "坏 timestamp sidecar" "$(grep '^GATE STATUS REPEAT' <<< "$RV_OUT")"
+fi
 rm -rf "$TMPR"
 
 # run 审计行（v0.9.419）：开工快照固定打 CI run 的 attempt/run 双口径。
