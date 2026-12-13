@@ -2,7 +2,7 @@
 
 - `gate-run-audit.py` 区分 attempt 级证据与 run 级最终结论：`attempt-red` 保留逐次失败，`run-red` 只数最终 attempt 仍红的 run，`superseded` 数「早期红、重跑后最终绿」的 run。
 - 默认仍列出红 attempt；被后续绿 attempt 覆盖的 a1 在行尾标 `superseded by aN (run final ok)`，不丢证据，也不冒充最终红 run。
-- 真实 history 实测：`attempts 65 / attempt-red 6 / runs 64 / run-red 5 / superseded 1`（run `49025441361` a1 红、a2 绿）。
+- 真实 history 回放由 `red 6` 修正为 `attempts 65 / attempt-red 6 / runs 64 / run-red 5 / superseded 1`；0.9.418 自身 run `49057975276` 的 a1 在 EPYC 9V45 红、a2 换 EPYC 7763 后绿，回捡后 `attempts 67 / attempt-red 7 / runs 65 / run-red 5 / superseded 2`。
 - `GATE RUN AUDIT TEST 14→17/17`；不改阈值、判定、D 与趋势 schema。
 
 ## v0.9.417（2026-12-13）

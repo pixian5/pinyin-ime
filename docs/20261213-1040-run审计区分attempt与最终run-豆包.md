@@ -21,6 +21,8 @@ JSON 同步新增 `attempts`、`runs`、`attempt_red`、`red`（最终红 run）
 
 ## 真实数据
 
+首次回放（0.9.418 提交自身 run 之前）：
+
 ```
 RUN AUDIT | env ci | data host | gap 600s | attempts 65 | samples 231 |
 attempt-red 6 | runs 64 | run-red 5 | superseded 1 | mixed 0 |
@@ -34,6 +36,21 @@ run 49025441361 a1 | ... | verdict red | superseded by a2 (run final ok)
 ```
 
 其余 5 条 attempt-red（3 条旧无 run_id 红 run、`48963535483`、`48998064566`）最终仍红，不标 superseded。
+
+## 真实 rerun 验收
+
+0.9.418 自身提交 `383bce9` 的 run `49057975276`：
+
+- attempt 1 在 `runnervmdxvd2` / **AMD EPYC 9V45** 上 gate 红：p95 中位 2.761、range 2.674–2.857、thr 2.385、ratio 1.331，10/10 超阈值。
+- 整 run 结束后用 `rerun-failed-jobs` 触发 attempt 2；a2 换到同 hostname 的 **AMD EPYC 7763**，gate 绿：p95 中位 3.625、range 3.619–3.647、thr 4.000、ratio 0.906。
+- a1 的 history artifact 保留，a1 fail 4 行 + a2 ok 4 行同时回捡；趋势只有 a2（a1 gate 失败按设计跳过）。
+- 回捡后 history 359 行、趋势 39 行、calib 15 份；audit 从 `attempts 65 / superseded 1` 变为：
+
+```
+attempts 67 | samples 239 | attempt-red 7 | runs 65 | run-red 5 | superseded 2
+```
+
+`49057975276 a1` 行尾标 `superseded by a2 (run final ok)`，最终 run 不再计入红。这也实测了「同 runname 换 CPU」：attempt 级证据保留 a1 的 9V45 慢机红，run 级结论按 a2 绿。
 
 ## 影响范围
 
