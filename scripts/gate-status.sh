@@ -193,9 +193,9 @@ def read_rows(path):
 
 
 # history 按 (run_id, run_attempt) 计数，用来解释 sidecar 里被回滚隐藏的绿行；
-# 同时收集每条时间戳，用于要求 sidecar 覆盖全部 history 行（v0.9.434）。
+# 同时收集完整行，用于要求 sidecar 原样覆盖全部 history 行（v0.9.435）。
 hist_counts = {}
-hist_ts = {}
+hist_lines = {}
 hist_rows = read_rows(history_path)
 if hist_rows:
     hmap = {name: i for i, name in enumerate(hist_rows[0])}
@@ -206,8 +206,7 @@ if hist_rows:
             rid = row[hmap["run_id"]]
             attempt = row[hmap["run_attempt"]] if "run_attempt" in hmap else "-"
             hist_counts[(rid, attempt)] = hist_counts.get((rid, attempt), 0) + 1
-            if "timestamp" in hmap:
-                hist_ts.setdefault((rid, attempt), Counter())[row[hmap["timestamp"]]] += 1
+            hist_lines.setdefault((rid, attempt), Counter())["\t".join(row)] += 1
 
 files = bad = rows = ok = fail = shadow = 0
 latest = None
@@ -217,7 +216,7 @@ for path in sorted(glob.glob(os.path.join(repeat_dir, "*.tsv"))):
     # gate 取值、run/attempt、文件内 version、p95、timestamp 任一不符即 bad。
     try:
         body_rows, body_ok, body_fail, _version = validate_file(
-            Path(path), history_by_key=hist_ts
+            Path(path), history_by_key=hist_lines
         )
     except ContractError:
         bad += 1

@@ -330,6 +330,7 @@ check "重复 sidecar 拉取自测" bash scripts/test_pull_ci_repeat.sh
 check "repeat sidecar 生产端校验自测" python3 scripts/test_check_repeat_sidecar.py
 check "仓库 repeat sidecar 全目录审计" python3 scripts/check_repeat_sidecar.py --dir bench/repeat --history bench/perf-history.tsv
 check "sidecar 漏 history 行判 bad" grep -q '漏 history 时间戳' scripts/test_gate_status.sh
+check "sidecar 覆盖校验锁定完整行" grep -q '改成 ok' scripts/test_check_repeat_sidecar.py
 check "gate-status 复用 sidecar 契约校验" grep -q 'from check_repeat_sidecar import' scripts/gate-status.sh
 check "gate-status 坏 timestamp 判 bad" grep -q 'not-a-time' scripts/test_gate_status.sh
 check "重复 sidecar 数据目录存在" test -d bench/repeat

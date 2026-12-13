@@ -1,3 +1,8 @@
+## v0.9.435（2026-12-14）
+- history 覆盖校验从“时间戳”收紧为“完整 20 列行原样包含”：漏行、改 gate、改 p95/host 都会判坏。
+- `check_repeat_sidecar.py --history`、`gate-status.sh`、`ci_static --dir` 同源。
+- `CHECK_REPEAT_SIDECAR_TEST 24/24`（新增 fail 行被改成 ok 用例）、`GATE_STATUS_TEST 51/51`；不改阈值/判定/D。
+
 ## v0.9.434（2026-12-14）
 - repeat sidecar 增加 history 覆盖校验：`check_repeat_sidecar.py --history` 要求每份 sidecar 覆盖同 run/attempt 的全部 history 时间戳。
 - `gate-status.sh` 的 `GATE STATUS REPEAT` 同步使用该覆盖校验；sidecar 内部合法但漏 history 行时判 `bad`，不再静默 `state ok`。

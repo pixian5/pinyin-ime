@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""校验 repeat sidecar 的完整契约（v0.9.434）。
+"""校验 repeat sidecar 的完整契约（v0.9.435）。
 
 生产端（CI 的 Export repeat snapshot）与取数端（pull-ci-repeat / history-sync）
 各自校验过一部分，但生产端此前只统计 ok/fail，坏文件仍会被上传，等回捡时才
@@ -74,7 +74,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--history",
-        help="perf-history.tsv；给定时要求每份 sidecar 覆盖同 run/attempt 的全部 history 时间戳",
+        help="perf-history.tsv；给定时要求每份 sidecar 原样包含同 run/attempt 的全部 history 行",
     )
     args = parser.parse_args()
     if args.dir and args.version is not None:
@@ -84,8 +84,8 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-def load_history_timestamps(path: Path) -> dict[tuple[str, str], Counter[str]]:
-    """按 (run_id, run_attempt) 汇总 history 时间戳，用于检查 sidecar 是否漏行。"""
+def load_history_rows(path: Path) -> dict[tuple[str, str], Counter[str]]:
+    """按 (run_id, run_attempt) 汇总 history 的完整行，用于检查 sidecar 是否漏行/改值。"""
     if not path.is_file():
         fail(f"history 文件不存在：{path}")
     lines = [ln.rstrip("\r\n") for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
@@ -102,7 +102,7 @@ def load_history_timestamps(path: Path) -> dict[tuple[str, str], Counter[str]]:
         if len(row) != len(header):
             fail(f"history 第 {lineno} 行宽度 {len(row)}，期望 {len(header)}")
         key = (row[hmap["run_id"]], row[hmap["run_attempt"]])
-        out.setdefault(key, Counter())[row[hmap["timestamp"]]] += 1
+        out.setdefault(key, Counter())[line] += 1
     return out
 
 
@@ -158,7 +158,7 @@ def validate_file(
         fail(f"{path.name}: 期望版本为空")
 
     rows = ok = fail_n = 0
-    seen_timestamps: Counter[str] = Counter()
+    seen_lines: Counter[str] = Counter()
     for lineno, line in enumerate(lines[1:], 2):
         row = line.split("\t")
         if len(row) != len(header):
@@ -190,7 +190,7 @@ def validate_file(
             dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
         except ValueError:
             fail(f"{path.name}: 第 {lineno} 行 timestamp 不是 ISO 8601：{stamp!r}")
-        seen_timestamps[stamp] += 1
+        seen_lines[line] += 1
         rows += 1
         if gate == "ok":
             ok += 1
@@ -198,15 +198,16 @@ def validate_file(
             fail_n += 1
 
     if history_by_key is not None:
-        # 完整取证：sidecar 必须覆盖 history 中同 run/attempt 的每一条时间戳。
-        # history 在失败回滚后只剩 fail 行，sidecar 则是完整重复分布；漏一条 fail
-        # 行不会破坏内部 schema，但会让证据链静默缺块，因此这里按计数严格比对。
+        # 完整取证：sidecar 必须原样包含 history 中同 run/attempt 的每一条完整行。
+        # history 在失败回滚后只剩 fail 行，sidecar 则是完整重复分布；漏行、改 gate、
+        # 改 p95 或改 host 都不会破坏 sidecar 内部 schema，但会让证据链静默失真。
         expected = history_by_key.get((expect_run, expect_attempt), Counter())
-        for stamp, count in expected.items():
-            if seen_timestamps[stamp] < count:
+        for hist_line, count in expected.items():
+            if seen_lines[hist_line] < count:
+                stamp = hist_line.split("\t")[EXPECTED_HEADER.index("timestamp")]
                 fail(
-                    f"{path.name}: history 时间戳 {stamp!r} 在 sidecar 中出现 "
-                    f"{seen_timestamps[stamp]} 次，少于 history 的 {count} 次"
+                    f"{path.name}: history 行 timestamp={stamp!r} 未在 sidecar 原样出现"
+                    f"（{seen_lines[hist_line]} 次，少于 history 的 {count} 次）"
                 )
     return rows, ok, fail_n, version
 
@@ -223,7 +224,7 @@ def current_version() -> str:
 
 def run(args: argparse.Namespace) -> int:
     history_by_key = (
-        load_history_timestamps(Path(args.history)) if args.history else None
+        load_history_rows(Path(args.history)) if args.history else None
     )
     if args.file:
         path = Path(args.file)

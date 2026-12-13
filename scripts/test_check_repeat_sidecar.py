@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_repeat_sidecar.py 的离线自测（v0.9.434）。"""
+"""check_repeat_sidecar.py 的离线自测（v0.9.435）。"""
 from __future__ import annotations
 
 import subprocess
@@ -199,8 +199,9 @@ def main() -> int:
             passed += 1
 
     side_ts = [f"2026-12-13T13:02:{14 + i}+00:00" for i in range(4)]
+    side_gates = ["fail", "ok", "fail", "ok"]
     side_text = HEADER + "\n" + "\n".join(
-        row(gate="ok" if i < 2 else "fail", ts=ts) for i, ts in enumerate(side_ts)
+        row(gate=g, ts=ts) for g, ts in zip(side_gates, side_ts)
     ) + "\n"
     history_cases: list[tuple[str, str, list[str], int]] = [
         (
@@ -219,6 +220,15 @@ def main() -> int:
             "history 同时间戳重复但 sidecar 只有一次",
             side_text,
             [row(gate="fail", ts=side_ts[0]), row(gate="fail", ts=side_ts[0])],
+            1,
+        ),
+        (
+            "history fail 行被 sidecar 改成 ok",
+            HEADER + "\n" + "\n".join(
+                row(gate=("ok" if i == 0 else g), ts=ts)
+                for i, (g, ts) in enumerate(zip(side_gates, side_ts))
+            ) + "\n",
+            [row(gate="fail", ts=side_ts[0])],
             1,
         ),
     ]
