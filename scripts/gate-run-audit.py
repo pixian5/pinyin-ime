@@ -20,6 +20,12 @@ gate-run-audit.py — 把 history 里连续的样本还原成「一次 run」，
   - 版本变化必切分（同一版本可能隔十几分钟又跑一次，靠 gap 切）；
   - gap 调小会把一次长 run 切碎，调大会把两次近邻 run 合并，按需覆盖。
 
+v0.9.418：run 级最终结论与 attempt 级证据分开计数。
+  gh run rerun 后 a1 红、a2 绿时，旧汇总把 a1 算进 `red`，读起来像「这个 run 还是红的」。
+  现在 `attempt-red` 保留逐次失败证据，`run-red` 只数最终 attempt 仍红的 run，
+  `superseded` 数「早期红、重跑后最终绿」的 run；默认仍列出红 attempt，并在行尾
+  标 `superseded by aN (run final ok)`，既不丢证据，也不冒充最终红 run。
+
 用法：
   python3 scripts/gate-run-audit.py                 # env ci、data host，只列红 run
   python3 scripts/gate-run-audit.py --all
@@ -75,6 +81,14 @@ def run_attempt(row):
     """history 第 20 列：gh run rerun 的 attempt；本机/旧行 `-`。"""
     value = row[19].strip() if len(row) > 19 and row[19].strip() else "-"
     return value
+
+
+def attempt_number(value: str) -> int:
+    """attempt 文本转数字；`-` 或非法值按 0，供最终 attempt 排序。"""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
 
 
 def parse_time(row):
@@ -182,6 +196,43 @@ def summarize(group):
     }
 
 
+def finalize_runs(attempts: list[dict]) -> tuple[list[dict], int]:
+    """把同一 run_id 的 attempt 汇总成最终 run，回答「重跑后这次 run 到底红没红」。
+
+    v0.9.418：attempt 1 红、attempt 2 绿时，旧视图把 a1 也计入 `red`，
+    对外读成「红 run 数」；但该 run 的最终状态已经是绿。attempt 仍是独立证据，
+    不能丢，所以保留每 attempt 一条，同时给每个 attempt 标注所属 run 的
+    attempt 总数、最终 attempt 和最终结论；只有最终 attempt 仍红的 run 才算 run-red。
+    旧行没有 run_id 时，每个时间聚合组各自视为一个 run。
+    """
+    by_run: dict[tuple[str, object], list[dict]] = {}
+    for index, run in enumerate(attempts):
+        key = ("ci", run["run_id"]) if run["run_id"] != "-" else ("legacy", index)
+        by_run.setdefault(key, []).append(run)
+
+    finals = []
+    superseded = 0
+    for group in by_run.values():
+        group.sort(key=lambda r: (
+            attempt_number(r["run_attempt"]), r["start"], r["end"]
+        ))
+        final = group[-1]
+        for run in group:
+            run["attempts_in_run"] = len(group)
+            run["final_attempt"] = final["run_attempt"]
+            run["final_verdict"] = final["verdict"]
+            run["run_final"] = run is final
+            run["superseded_by"] = ""
+        # 最终 attempt 绿、之前有红 attempt：这是「重跑后恢复」，不是最终红 run。
+        if final["verdict"] == "ok" and any(run["verdict"] == "red" for run in group[:-1]):
+            superseded += 1
+            for run in group[:-1]:
+                if run["verdict"] == "red":
+                    run["superseded_by"] = final["run_attempt"]
+        finals.append(final)
+    return finals, superseded
+
+
 def fmt_thr(run):
     if abs(run["thr_min"] - run["thr_max"]) < 1e-9:
         return f"{run['thr_min']:.3f}"
@@ -193,13 +244,17 @@ def render(run):
     attempt = run.get("run_attempt", "-")
     attempt_label = f" a{attempt}" if attempt not in ("", "-") else ""
     run_label = f"run {run['run_id']}{attempt_label} | " if run["run_id"] != "-" else ""
+    superseded = run.get("superseded_by") or ""
+    superseded_label = (
+        f" | superseded by a{superseded} (run final ok)" if superseded else ""
+    )
     return (
         f"  [{run['state'].upper()}] {run['start']}..{run['end'][11:]} | "
         f"{run_label}ver {run['version']} | {run['env']}/{run['data']} | {run['host']} | "
         f"n {run['n']} over {run['over']} fail {run['fail']} | "
         f"p95 {run['p95_min']:.3f}/{run['p95_median']:.3f}/{run['p95_p75']:.3f}/{run['p95_max']:.3f} "
         f"(min/med/p75/max) | spread {run['spread_pct']:.1f}% | thr {fmt_thr(run)} | "
-        f"verdict {run['verdict']}{hidden}"
+        f"verdict {run['verdict']}{hidden}{superseded_label}"
     )
 
 
@@ -233,27 +288,35 @@ def main(argv=None):
 
     items = collect(rows, args.env, args.data, since)
     groups = group_runs(items, args.gap)
-    runs = [summarize(group) for group in groups]
-    red = [run for run in runs if run["verdict"] == "red"]
+    attempts = [summarize(group) for group in groups]
+    final_runs, superseded = finalize_runs(attempts)
+    attempt_red = [run for run in attempts if run["verdict"] == "red"]
+    red = [run for run in final_runs if run["verdict"] == "red"]
     mixed = [run for run in red if run["state"] == "mixed"]
     hidden = [run for run in red if run["hidden_median"]]
-    max_spread = max((run["spread_pct"] for run in runs), default=0.0)
-    shown = runs if args.all else red
+    max_spread = max((run["spread_pct"] for run in attempts), default=0.0)
+    # 默认仍列「红 attempt」：重跑前的失败证据不能消失；若该 run 最终已绿，
+    # render 会在行尾标 `superseded by aN`，避免把 a1 红读成这个 run 仍红。
+    shown = attempts if args.all else attempt_red
 
     if args.json:
         print(json.dumps({
             "env": args.env, "data": args.data, "gap": args.gap, "since": args.since,
-            "runs": len(runs), "samples": sum(run["n"] for run in runs),
-            "red": len(red), "mixed": len(mixed), "hidden_median": len(hidden),
-            "max_spread_pct": max_spread, "groups": shown,
+            "attempts": len(attempts), "runs": len(final_runs),
+            "samples": sum(run["n"] for run in attempts),
+            "attempt_red": len(attempt_red), "red": len(red),
+            "superseded": superseded, "mixed": len(mixed),
+            "hidden_median": len(hidden), "max_spread_pct": max_spread,
+            "groups": shown,
         }, ensure_ascii=False))
         return 0
 
     print(
         f"RUN AUDIT | env {args.env} | data {args.data} | gap {args.gap}s | "
-        f"runs {len(runs)} | samples {sum(run['n'] for run in runs)} | "
-        f"red {len(red)} | mixed {len(mixed)} | hidden-median {len(hidden)} | "
-        f"max-spread {max_spread:.1f}% | shown {len(shown)}/{len(runs)}"
+        f"attempts {len(attempts)} | samples {sum(run['n'] for run in attempts)} | "
+        f"attempt-red {len(attempt_red)} | runs {len(final_runs)} | run-red {len(red)} | "
+        f"superseded {superseded} | mixed {len(mixed)} | hidden-median {len(hidden)} | "
+        f"max-spread {max_spread:.1f}% | shown {len(shown)}/{len(attempts)}"
     )
     if not shown:
         print("  (no red runs)")

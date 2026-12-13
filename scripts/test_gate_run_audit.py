@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 14
+EXPECTED_CHECKS = 17
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -77,8 +77,9 @@ def main() -> int:
 
         proc = run(tmp, rows)
         expect(proc.returncode == 0, "audit 正常退出")
-        expect("runs 4 | samples 12 | red 2 | mixed 1 | hidden-median 1" in proc.stdout,
-               "run 聚合：4 run / 12 样本 / 2 红 / 1 mixed / 1 hidden")
+        expect("attempts 4 | samples 12 | attempt-red 2 | runs 4 | run-red 2 | "
+               "superseded 0 | mixed 1 | hidden-median 1" in proc.stdout,
+               "run 聚合：4 attempt / 12 样本 / 2 红 attempt / 2 红 run / 1 mixed / 1 hidden")
         expect("[OK]" not in proc.stdout, "默认只列红 run，不打印绿 run")
         expect("n 4 over 4 fail 4" in proc.stdout and "spread 23.1%" in proc.stdout,
                "94d7662 形态聚成单 run：4/4 红、spread 23.1%")
@@ -90,17 +91,22 @@ def main() -> int:
                "--all 列出绿 run")
 
         proc_gap = run(tmp, rows, "--gap", "700")
-        expect("runs 3" in proc_gap.stdout and "n 8 over 4 fail 4" in proc_gap.stdout,
+        expect("attempts 3 | samples 12 | attempt-red 2 | runs 3" in proc_gap.stdout
+               and "n 8 over 4 fail 4" in proc_gap.stdout,
                "--gap 700 把相隔 630s 的两次 run 合并为 n 8 / over 4")
 
         proc_chroot = run(tmp, rows, "--data", "chroot", "--all")
-        expect("runs 1 | samples 1" in proc_chroot.stdout, "--data chroot 只选 chroot 行")
+        expect("attempts 1 | samples 1 | attempt-red 0 | runs 1 | run-red 0" in proc_chroot.stdout,
+               "--data chroot 只选 chroot 行")
         proc_since = run(tmp, rows, "--since", "2026-12-11")
-        expect("runs 2 | samples 8" in proc_since.stdout, "--since 按行内日期过滤")
+        expect("attempts 2 | samples 8 | attempt-red 1 | runs 2 | run-red 1" in proc_since.stdout,
+               "--since 按行内日期过滤")
 
         payload = json.loads(run(tmp, rows, "--json").stdout)
-        expect(payload["runs"] == 4 and payload["red"] == 2 and payload["hidden_median"] == 1
-               and len(payload["groups"]) == 2, "json 汇总与文本口径一致")
+        expect(payload["attempts"] == 4 and payload["runs"] == 4
+               and payload["attempt_red"] == 2 and payload["red"] == 2
+               and payload["hidden_median"] == 1 and len(payload["groups"]) == 2,
+               "json 汇总区分 attempts/runs 并与文本口径一致")
 
         empty = tmp / "empty.tsv"
         empty.write_text(HEADER + "\n", encoding="utf-8")
@@ -119,15 +125,17 @@ def main() -> int:
             row(2.3, version="0.9.403", ts="2026-12-12T20:22:00+00:00", run_id="101", run_attempt="1"),
         ]
         proc_rid = run(tmp, run_id_rows, "--all", header=HEADER + "\trun_id\trun_attempt")
-        expect(proc_rid.returncode == 0 and "runs 2 | samples 4" in proc_rid.stdout
+        expect(proc_rid.returncode == 0
+               and "attempts 2 | samples 4 | attempt-red 0 | runs 2 | run-red 0" in proc_rid.stdout
                and "run 100 a1" in proc_rid.stdout and "n 2 " in proc_rid.stdout,
                "run_id 精确聚 run：跨 20 分钟同 id 不拆，相邻不同 id 必拆")
         proc_rid_gap = run(tmp, run_id_rows, "--all", "--gap", "9999",
                             header=HEADER + "\trun_id\trun_attempt")
-        expect("runs 2 | samples 4" in proc_rid_gap.stdout,
+        expect("attempts 2 | samples 4 | attempt-red 0 | runs 2" in proc_rid_gap.stdout,
                "run_id 不受 --gap 影响：大 gap 也不会把不同 run 并成一坨")
 
-        # v0.9.411：gh run rerun 复用 run_id，attempt 1/2 必须拆成两个 run。
+        # v0.9.411：gh run rerun 复用 run_id，attempt 1/2 必须拆开保留证据；
+        # v0.9.418：最终结论按最高 attempt 算，a1 红 + a2 绿 = run 最终绿（superseded）。
         attempt_rows = [
             row(3.60, version="0.9.410", ts="2026-12-13T00:10:00+00:00", thr=3.202,
                 gate="fail", run_id="200", run_attempt="1"),
@@ -137,12 +145,34 @@ def main() -> int:
                 gate="ok", run_id="200", run_attempt="2"),
             row(3.11, version="0.9.410", ts="2026-12-13T00:41:00+00:00", thr=3.202,
                 gate="ok", run_id="200", run_attempt="2"),
+            row(3.50, version="0.9.410", ts="2026-12-13T01:05:00+00:00", thr=3.202,
+                gate="fail", run_id="201", run_attempt="1"),
+            row(3.51, version="0.9.410", ts="2026-12-13T01:06:00+00:00", thr=3.202,
+                gate="fail", run_id="201", run_attempt="1"),
+            row(3.55, version="0.9.410", ts="2026-12-13T01:35:00+00:00", thr=3.202,
+                gate="fail", run_id="201", run_attempt="2"),
+            row(3.56, version="0.9.410", ts="2026-12-13T01:36:00+00:00", thr=3.202,
+                gate="fail", run_id="201", run_attempt="2"),
         ]
         proc_attempt = run(tmp, attempt_rows, "--all", header=HEADER + "\trun_id\trun_attempt")
-        expect(proc_attempt.returncode == 0 and "runs 2 | samples 4" in proc_attempt.stdout
-               and "run 200 a1" in proc_attempt.stdout and "run 200 a2" in proc_attempt.stdout
-               and "red 1" in proc_attempt.stdout,
-               "同 run_id 的 attempt 1/2 分开聚 run：红/绿不互相污染")
+        expect(proc_attempt.returncode == 0
+               and "attempts 4 | samples 8 | attempt-red 3 | runs 2 | run-red 1 | superseded 1"
+               in proc_attempt.stdout
+               and "run 200 a1" in proc_attempt.stdout and "run 200 a2" in proc_attempt.stdout,
+               "attempt 保留逐次证据：a1 红+a2 绿算 run 绿，a2 仍红才算 run 红")
+        line200 = next((line for line in proc_attempt.stdout.splitlines() if "run 200 a1" in line), "")
+        line201 = next((line for line in proc_attempt.stdout.splitlines() if "run 201 a1" in line), "")
+        expect("superseded by a2 (run final ok)" in line200,
+               "被 a2 覆盖的 a1 红 attempt 标注 superseded，不冒充最终红 run")
+        expect("superseded" not in line201,
+               "最终仍红的 run，其早期红 attempt 不标 superseded")
+
+        payload_attempt = json.loads(run(tmp, attempt_rows, "--json",
+                                         header=HEADER + "\trun_id\trun_attempt").stdout)
+        expect(payload_attempt["attempts"] == 4 and payload_attempt["runs"] == 2
+               and payload_attempt["attempt_red"] == 3 and payload_attempt["red"] == 1
+               and payload_attempt["superseded"] == 1 and len(payload_attempt["groups"]) == 3,
+               "json 区分红 attempt 与最终红 run，并给出 superseded 计数")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

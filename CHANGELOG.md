@@ -1,3 +1,10 @@
+## v0.9.418（2026-12-13）
+
+- `gate-run-audit.py` 区分 attempt 级证据与 run 级最终结论：`attempt-red` 保留逐次失败，`run-red` 只数最终 attempt 仍红的 run，`superseded` 数「早期红、重跑后最终绿」的 run。
+- 默认仍列出红 attempt；被后续绿 attempt 覆盖的 a1 在行尾标 `superseded by aN (run final ok)`，不丢证据，也不冒充最终红 run。
+- 真实 history 实测：`attempts 65 / attempt-red 6 / runs 64 / run-red 5 / superseded 1`（run `49025441361` a1 红、a2 绿）。
+- `GATE RUN AUDIT TEST 14→17/17`；不改阈值、判定、D 与趋势 schema。
+
 ## v0.9.417（2026-12-13）
 
 - `perf_trend.py --drift` 新增跨 attempt 去重：同一 CI run 的 `ci-run <run> a1/a2` 只保留最高 attempt，避免同一次提交在漂移窗口里被计两次；旧无 attempt 行视为 attempt 0。

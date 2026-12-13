@@ -192,6 +192,10 @@ check "filter 校验 run_attempt 取值" grep -q 'run_attempt 非法' scripts/fi
 check "gate-stable 写 run_attempt" grep -q 'GITHUB_RUN_ATTEMPT' scripts/gate-stable.sh
 check "gate-decode.js 写 run_attempt" grep -q 'GITHUB_RUN_ATTEMPT' bench/perf/gate-decode.js
 check "run 审计按 run_id+attempt 分组" grep -q 'rid, row\[1\], run_attempt(row)' scripts/gate-run-audit.py
+# v0.9.418：attempt 级证据与 run 级最终结论分开，避免 a1 红/a2 绿被读成最终红 run。
+check "run 审计按最终 attempt 汇总" grep -Fq 'def finalize_runs' scripts/gate-run-audit.py
+check "run 审计标 superseded attempt" grep -Fq 'superseded by a' scripts/gate-run-audit.py
+check "run 审计汇总区分 attempt/run 红" grep -Fq 'attempt-red {len(attempt_red)} | runs {len(final_runs)} | run-red {len(red)}' scripts/gate-run-audit.py
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh
