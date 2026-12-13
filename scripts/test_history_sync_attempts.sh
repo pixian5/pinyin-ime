@@ -121,12 +121,17 @@ while [ $# -gt 0 ]; do
 done
 base="$(cat "$zip.source")"
 mkdir -p "$dest"
+if [ "${STUB_FAIL_REPEAT:-}" = "1" ] && [ "$base" = "r1" ]; then
+  # 模拟重复 sidecar 远端下载失败：不产出 tsv，让调用方走 bad artifact。
+  exit 0
+fi
 cp "$STUB_DIR/$base.tsv" "$dest/$base.tsv"
 SH
 chmod +x "$STUB/bin/curl" "$STUB/bin/unzip"
 
 run_once() {
   PATH="$STUB/bin:$PATH" STUB_DIR="$STUB" HISTORY_SYNC_TOKEN=stub \
+    STUB_FAIL_REPEAT="${STUB_FAIL_REPEAT:-}" \
     bash "$REPO/scripts/history-sync.sh" --repo example/repo --run 777 \
       --history "$REPO/bench/perf-history.tsv" \
       --trend "$REPO/bench/perf-trend-ci.tsv" 2>&1
@@ -166,6 +171,11 @@ out3="$(run_once)"
 printf '%s' "$out3" | grep -q 'artifact perf-repeat-777-a1.tsv | replace bad exists' || { echo "FAIL: 坏 sidecar 未触发替换：$out3"; fail=1; }
 [ "$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/repeat/perf-repeat-777-a1.tsv")" -eq 4 ] || { echo "FAIL: 坏 sidecar 未重拉为 4 行"; fail=1; }
 printf '%s' "$out3" | grep -q 'artifact perf-repeat-777-a1.tsv | rows 4 | ok 4 | fail 0 | history 4 | shadow 0 | saved' || { echo "FAIL: 坏 sidecar 重拉日志不完整：$out3"; fail=1; }
+# v0.9.433：坏 sidecar 替换失败时，原坏文件必须保留，不能先删证据。
+printf 'KEEP-HISTORY-EVIDENCE\n' > "$REPO/bench/repeat/perf-repeat-777-a1.tsv"
+STUB_FAIL_REPEAT=1 out4="$(run_once)"
+printf '%s' "$out4" | grep -q 'artifact perf-repeat-777-a1.tsv | bad artifact' || { echo "FAIL: 远端失败未报 bad artifact：$out4"; fail=1; }
+[ "$(cat "$REPO/bench/repeat/perf-repeat-777-a1.tsv")" = "KEEP-HISTORY-EVIDENCE" ] || { echo "FAIL: 远端失败时原坏 sidecar 被删"; fail=1; }
 rows2="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-history.tsv")"
 [ "$rows2" -eq 8 ] || { echo "FAIL: 重跑后行数 $rows2 != 8"; fail=1; }
 

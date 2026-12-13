@@ -252,8 +252,9 @@ PY
         ok=$((ok + 1))
         continue
       fi
+      # v0.9.433：下载校验成功后才由 download_artifact 的 .part+mv 覆盖。
+      # 远端失败/坏包时保留原坏文件，避免取证证据先被删掉。
       echo "REPEAT PULL | run $id | replace bad exists | $name"
-      rm -f "$target"
     fi
     if [ "$DRY" = 1 ]; then
       echo "REPEAT PULL | run $id | dry | 将下载 $name 到 $target"

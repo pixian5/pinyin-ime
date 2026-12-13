@@ -138,6 +138,19 @@ else
   bad "坏文件未被替换"
 fi
 
+# 4c 已存在坏文件 + 远端坏包：替换失败必须保留原坏文件，不能先删证据
+mkdir -p "$TMP/dest_bad_keep"
+printf 'KEEP-EVIDENCE\n' > "$TMP/dest_bad_keep/perf-repeat-123-a1.tsv"
+printf 'not a zip\n' > "$TMP/broken.zip"
+REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+REPEAT_STUB_ZIP="$TMP/broken.zip" \
+  run_case 3 "fail unzip" --runs 123 --dest "$TMP/dest_bad_keep"
+if [ "$(cat "$TMP/dest_bad_keep/perf-repeat-123-a1.tsv")" = "KEEP-EVIDENCE" ]; then
+  ok
+else
+  bad "远端失败时原坏文件被删"
+fi
+
 # 5 无 artifact
 mkdir -p "$TMP/dest2"
 REPEAT_STUB_JSON='{"total_count":0,"artifacts":[]}' \

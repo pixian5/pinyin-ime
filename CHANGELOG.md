@@ -1,3 +1,8 @@
+## v0.9.433（2026-12-14）
+- 坏 sidecar 自愈不再“先删后下”：`history-sync.sh` / `pull-ci-repeat.sh` 保留原坏文件，下载并校验成功后才由 `.part + mv` 覆盖。
+- 远端失败/坏包时原坏文件原样保留，避免唯一取证证据被销毁；下一轮会继续尝试替换。
+- `HISTORY_SYNC_ATTEMPTS_TEST 20/20`、`PULL_CI_REPEAT_TEST 22/22`（各新增保留证据用例）；不改阈值/判定/D。
+
 ## v0.9.432（2026-12-14）
 - `gate-status.sh` 的 repeat 快照改为复用 `check_repeat_sidecar.py` 同一份契约校验，不再维护只看 4 列的弱化版。
 - 坏 timestamp / p95 / version 一致性现在会让 `GATE STATUS REPEAT` 判 `bad`，与 `ci_static --dir` 同源。

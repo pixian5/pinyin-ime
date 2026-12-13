@@ -243,8 +243,9 @@ else
         echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | dry | replace bad exists"
         continue
       fi
+      # v0.9.433：先不删除坏文件。下载/校验失败时它仍是唯一证据，成功落盘后
+      # 才由下面的 cp+mv 原子覆盖；失败则原样保留，下一轮继续尝试替换。
       echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | replace bad exists"
-      rm -f "$TARGET"
     fi
     if [ "$DRY_RUN" = "1" ]; then
       echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | dry | 将下载"
