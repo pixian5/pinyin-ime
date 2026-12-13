@@ -4,7 +4,8 @@
 - `pull-ci-history.sh` 修正计数：history 有 `rows +N`、趋势被守卫跳过时记 `ok`，只有两边都 `+0` 才记 `skip`。
 - 新增 `HISTORY_SYNC_TREND_GUARD_TEST 6/6`；`PULL_CI_HISTORY_TEST 8→9/9`。
 - 真实回捡：0.9.419/421/422 使 history 359→371、趋势 39→42、calib 15→18；`49069131113` 只入库 2 条 fail 行，趋势保持 42 行且无该 run。
-- 审计更新为 `attempts 71 / attempt-red 8 / runs 69 / run-red 6 / superseded 2`，`last-red 49069131113 a1`。
+- 0.9.423 自身 run `49079406262` 整 run success，addon `22/22`；回捡后 history 377、趋势 43、calib 19。
+- 审计更新为 `attempts 72 / attempt-red 8 / runs 70 / run-red 6 / superseded 2`，`last-red 49069131113 a1`。
 - 不改产品代码、阈值、判定、D、趋势 schema。
 
 ## v0.9.422（2026-12-13）
