@@ -22,6 +22,7 @@
 - 旧 run `49025441361` dry-run：history 两份 `dup 4+4`，趋势旧单份 `added 1 / dup 0`，说明旧命名路径未被破坏。
 - `VERSION_MIRRORS_TEST 4/4`、`CHANGELOG_SEQUENCE_TEST 4/4`。
 - 真实 head run `49036360939`（`343a206`）build-eval success，artifact 列表出现 `perf-trend-ci-49036360939-a1.tsv`；末行 `source=ci-run 49036360939 a1`，`judge=ratio`、`data=host`。说明导出名、source 后缀与 artifact 上传均生效。
+- 复查发现：对成功 run `49037149898` 做全量 `POST /rerun` 后，attempt2 成功但 a1 三份 artifact 全部消失；`rerun-failed-jobs` 的旧 run `49025441361` 则保留 a1/a2。详见 `docs/20261213-0852-全量rerun删除旧attempt产物-豆包.md`。
 
 ## 未改
 
