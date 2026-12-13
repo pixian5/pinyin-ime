@@ -1,3 +1,9 @@
+## v0.9.420（2026-12-13）
+
+- `gate-run-audit.py --status` 的 `last` / `last-red` 追加 `ver` 与 `age`，明确 last 是「最后回捡到的 run」，不是「远端最新 run」。
+- `gate-status.sh` 的 `GATE STATUS RUNS` 同步带版本与年龄；当前真实快照 `last 49057975276 a2 ok ver 0.9.418 age 1.7h`，HEAD 已是 0.9.420，可直接看出快照落后。
+- `GATE RUN AUDIT TEST 19/19`、`GATE_STATUS_TEST 43→44/44`；不改阈值/判定/D。
+
 ## v0.9.419（2026-12-13）
 
 - `gate-run-audit.py` 新增 `--status`：单行输出 `env/data/attempts/attempt-red/runs/run-red/superseded/last/last-red`，供开工快照消费。

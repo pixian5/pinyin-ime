@@ -103,8 +103,8 @@ fi
 
 # run 审计行（v0.9.419）：开工快照固定打 CI run 的 attempt/run 双口径。
 # 不锁具体数字，只要求字段齐全、last/last-red 非空；audit 失败时允许明确写 unavailable。
-if grep -qE "^GATE STATUS RUNS \| env ci \| data host \| attempts [0-9]+ \| attempt-red [0-9]+ \| runs [0-9]+ \| run-red [0-9]+ \| superseded [0-9]+ \| last .+ \| last-red .+" <<< "$OUT"; then
-    ok "RUNS 行格式（attempt/run 双口径）"
+if grep -qE "^GATE STATUS RUNS \| env ci \| data host \| attempts [0-9]+ \| attempt-red [0-9]+ \| runs [0-9]+ \| run-red [0-9]+ \| superseded [0-9]+ \| last .* ver [0-9.]+ age ([0-9.]+h|-) \| last-red .* ver [0-9.]+ age ([0-9.]+h|-)$" <<< "$OUT"; then
+    ok "RUNS 行格式（attempt/run 双口径 + last 版本/年龄）"
 else
     bad "RUNS 行格式" "$(grep '^GATE STATUS RUNS' <<< "$OUT")"
 fi

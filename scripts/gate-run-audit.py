@@ -26,6 +26,10 @@ v0.9.418：run 级最终结论与 attempt 级证据分开计数。
   `superseded` 数「早期红、重跑后最终绿」的 run；默认仍列出红 attempt，并在行尾
   标 `superseded by aN (run final ok)`，既不丢证据，也不冒充最终红 run。
 
+v0.9.420：`--status` 的 `last` / `last-red` 追加 `ver` 与 `age`。
+  history 只在手动回捡后更新，`last` 是「最后回捡到的 run」，不是「远端最新 run」；
+  版本和年龄摆在同一行，0.9.420 开工时能直接看出 last 还停在 0.9.418、已经多少小时。
+
 用法：
   python3 scripts/gate-run-audit.py                 # env ci、data host，只列红 run
   python3 scripts/gate-run-audit.py --all
@@ -39,7 +43,7 @@ import importlib.util
 import json
 import statistics
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -245,6 +249,20 @@ def status_tag(run: dict | None) -> str:
     return f"legacy {run['start'][:19]} {run['verdict']}"
 
 
+def status_age(run: dict | None) -> str:
+    """距该 run 结束多少小时；让 `last` 不再被读成「远端最新 run」。"""
+    if run is None:
+        return "-"
+    try:
+        end = datetime.fromisoformat(run["end"].replace("Z", "+00:00"))
+    except ValueError:
+        return "-"
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=timezone.utc)
+    seconds = (datetime.now(timezone.utc) - end.astimezone(timezone.utc)).total_seconds()
+    return f"{max(seconds, 0.0) / 3600:.1f}h"
+
+
 def fmt_thr(run):
     if abs(run["thr_min"] - run["thr_max"]) < 1e-9:
         return f"{run['thr_min']:.3f}"
@@ -323,7 +341,8 @@ def main(argv=None):
             f"RUN AUDIT STATUS | env {args.env} | data {args.data} | "
             f"attempts {len(attempts)} | attempt-red {len(attempt_red)} | "
             f"runs {len(final_runs)} | run-red {len(red)} | superseded {superseded} | "
-            f"last {status_tag(last)} | last-red {status_tag(last_red)}"
+            f"last {status_tag(last)} ver {last['version'] if last else '-'} age {status_age(last)} | "
+            f"last-red {status_tag(last_red)} ver {last_red['version'] if last_red else '-'} age {status_age(last_red)}"
         )
         return 0
 

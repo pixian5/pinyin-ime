@@ -176,14 +176,16 @@ def main() -> int:
 
         proc_status = run(tmp, attempt_rows, "--status",
                           header=HEADER + "\trun_id\trun_attempt")
-        expect("attempts 4 | attempt-red 3 | runs 2 | run-red 1 | superseded 1 | "
-               "last 201 a2 red | last-red 201 a2 red" in proc_status.stdout,
-               "--status 单行汇总：最终 run 红、attempt 红分开，last/last-red 可读")
+        expect("attempts 4 | attempt-red 3 | runs 2 | run-red 1 | superseded 1" in proc_status.stdout
+               and "last 201 a2 red ver 0.9.410 age " in proc_status.stdout
+               and "| last-red 201 a2 red ver 0.9.410 age " in proc_status.stdout,
+               "--status 单行汇总：最终 run 红、attempt 红分开，last/last-red 带版本与年龄")
         proc_status_ok = run(tmp, run_id_rows, "--status",
                              header=HEADER + "\trun_id\trun_attempt")
-        expect("attempts 2 | attempt-red 0 | runs 2 | run-red 0 | superseded 0 | "
-               "last 101 a1 ok | last-red -" in proc_status_ok.stdout,
-               "--status 全绿时 last 取最新 run，last-red 给 -")
+        expect("attempts 2 | attempt-red 0 | runs 2 | run-red 0 | superseded 0" in proc_status_ok.stdout
+               and "last 101 a1 ok ver 0.9.403 age " in proc_status_ok.stdout
+               and "| last-red - ver - age -" in proc_status_ok.stdout,
+               "--status 全绿时 last 取最新 run 带 ver/age，last-red 全为 -")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")
