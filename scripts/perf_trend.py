@@ -12,6 +12,7 @@ v0.9.384 起 --drift 提供该表第一个分析型消费方：按 env+机型+�
 v0.9.391 起表为 19 列，末列 data（host/chroot/unknown）与 history 第 18 列同义：chroot 行的 thr 是
 「借宿主基线 ×1.15」（seed 起步），利用率与 host 行不可比，混进同一个分组必然读出假漂移；
 18 列旧行读入补 unknown（读侧 unknown 归 host 家族，与 history 口径一致）。
+v0.9.417 起 --drift 对同一 CI run 的多个 attempt 去重，只留最高 attempt，避免重跑重复计权。
 v0.9.385 起 --drift 每行都带 ascii 的 `reason <token>`（empty/no-rows/no-judge/few/-）与行尾 `note <中文>`，
 供 gate-status.sh 直接按字段消费；unknown 不再只能从中文括号里猜。
 """
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -51,6 +53,34 @@ DATAS = {"host", "chroot", "unknown"}
 def data_family(fields: dict[str, str]) -> str:
     """这一行站哪套数据；unknown（18 列旧行）按 host 家族处理，与 history 同口径。"""
     return "chroot" if str(fields.get("data", "")).strip().lower() == "chroot" else "host"
+
+_CI_SOURCE_RE = re.compile(r"ci-run (\d+)(?: a(\d+))?$")
+
+
+def dedupe_attempts(rows: list[dict[str, str]]) -> tuple[list[dict[str, str]], int]:
+    """同一 CI run 的多个 attempt 只留最后/最高 attempt，避免漂移窗口重复计权。
+
+    v0.9.417：趋势表把 attempt 放在 source 文本里（`ci-run <run> a<N>`），
+    同 run 的 a1/a2 若都进同一 judge 分组，`--drift` 会把同一提交测两次，
+    窗口里重复计权；a2 覆盖 a1 的机器状态时还会把「重跑变快/变慢」读成趋势。
+    只对可识别的 CI source 去重；本机 `run <stem>` 与旧无 attempt 行保持不变。
+    旧 `ci-run <run>` 视为 attempt 0，遇到同 run 的 aN 时由 aN 取代。
+    """
+    non_ci: list[tuple[int, dict[str, str]]] = []
+    latest: dict[str, tuple[int, int, dict[str, str]]] = {}
+    for idx, row in enumerate(rows):
+        match = _CI_SOURCE_RE.fullmatch(str(row.get("source", "")).strip())
+        if not match:
+            non_ci.append((idx, row))
+            continue
+        run = match.group(1)
+        attempt = int(match.group(2) or 0)
+        prev = latest.get(run)
+        if prev is None or attempt >= prev[0]:
+            latest[run] = (attempt, idx, row)
+    kept = non_ci + [(idx, row) for _attempt, idx, row in latest.values()]
+    kept.sort(key=lambda item: item[0])
+    return [row for _idx, row in kept], len(rows) - len(kept)
 # 趋势表允许同一 env 下存在多个 thr_ms；任何汇总都必须先按 thr_ms 分组。
 
 
@@ -372,6 +402,7 @@ def drift(
     judge = next(r["judge"] for r in reversed(same_fleet) if counts.get(r["judge"]) == top)
     group = [r for r in same_fleet if r["judge"] == judge]
     skip_judge = len(same_fleet) - len(group)
+    group, dropped = dedupe_attempts(group)
     last = group[-1]
 
     def util(row: dict[str, str]) -> float:
@@ -386,6 +417,7 @@ def drift(
         print(
             f"{head} | skip-judge {skip_judge} | reason few | state unknown | "
             "note 同口径不足 2 行，攒够再看"
+            + (f" | dedupe {dropped}" if dropped else "")
         )
         return 0
     prev = series[-(window + 1) : -1] or series[:-1]
@@ -402,6 +434,7 @@ def drift(
         f"{head} | skip-judge {skip_judge} | window {window} | prev-n {len(prev)} | "
         f"last {series[-1]:.3f} | prev-med {prev_med:.3f} | delta {delta:+.1f}% | "
         f"tol {tol:.1f}% | reason - | state {state}"
+        + (f" | dedupe {dropped}" if dropped else "")
     )
     return 0
 

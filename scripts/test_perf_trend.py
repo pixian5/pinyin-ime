@@ -283,6 +283,29 @@ def main() -> int:
         assert "| window 10 | prev-n 2 |" in out.stdout, out.stdout
         checks += 1
 
+        # v0.9.417：同一 CI run 的 a1/a2 只留最高 attempt，避免漂移窗口重复计权。
+        dup = Path(tmp) / "dup-attempts.tsv"
+        for source, p95 in (
+            ("ci-run 700 a1", 3.10),
+            ("ci-run 700 a2", 3.12),
+            ("ci-run 701 a1", 3.15),
+            ("ci-run 702 a1", 3.18),
+        ):
+            result = run(
+                dup,
+                payload(env="ci", source=source, p95_min_ms=p95 - 0.05,
+                        p95_median_ms=p95, p95_max_ms=p95 + 0.05,
+                        margin_pct=(3.5 - p95) / 3.5 * 100,
+                        thr_ms=3.5, judge="ratio", data="host"),
+            )
+            assert result.returncode == 0, result.stderr
+        out = run_drift(dup)
+        assert out.returncode == 0, out.stderr
+        assert "| n 3 | skip-judge 0 |" in out.stdout, out.stdout
+        assert "| dedupe 1" in out.stdout, out.stdout
+        assert "| state flat" in out.stdout, out.stdout
+        checks += 1
+
         # 同口径只有 1 行时给 unknown，不猜。
         solo = Path(tmp) / "solo.tsv"
         result = run(solo, payload(source="run solo", judge="ratio"))
@@ -386,7 +409,7 @@ def main() -> int:
         assert "data 必须是" in bad_data.stderr, bad_data.stderr
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/26)")
+    print(f"PERF_TREND_TEST OK ({checks}/27)")
     return 0
 
 

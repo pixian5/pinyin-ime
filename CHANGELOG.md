@@ -1,3 +1,10 @@
+## v0.9.417（2026-12-13）
+
+- `perf_trend.py --drift` 新增跨 attempt 去重：同一 CI run 的 `ci-run <run> a1/a2` 只保留最高 attempt，避免同一次提交在漂移窗口里被计两次；旧无 attempt 行视为 attempt 0。
+- 去重只作用于可识别的 CI source（`ci-run <run>` / `a<N>`），本机 `run <stem>` 与不可解析 source 不动；只在发生去重时输出 `dedupe N`，原有无重复输出不变。
+- `PERF_TREND_TEST 26→27/27`：同一 run a1/a2 + 两个独立 run，断言 `n 3`、`dedupe 1`、`state flat`。
+- 不改阈值/判定/D；趋势表 schema 仍 19 列。
+
 ## v0.9.416（2026-12-13）
 
 - CI 趋势 artifact 补 attempt：导出/上传 `perf-trend-ci-<run>-a<attempt>.tsv`；`gate-stable.sh` 的 CI 趋势 `source` 写 `ci-run <run> a<attempt>`，趋势表仍 19 列，不新增 schema。
