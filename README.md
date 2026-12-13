@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.430`（2026-12-13）
+当前源码版本：`0.9.431`（2026-12-14）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **repeat sidecar 全目录审计（0.9.431）**：`check_repeat_sidecar.py` 新增 `--dir`，按每个文件首条数据行的 version 审计跨版本历史 sidecar；`ci_static` 直接审计 `bench/repeat`，仓库中已存在的坏文件不再只能靠 `gate-status` 事后显示。`CHECK_REPEAT_SIDECAR_TEST 20/20`；真实审计 8 份 / 32 行 / ok 30 / fail 2 / versions 0.9.424–0.9.430。单文件模式不变，不改阈值/判定/D。详见 **[sidecar 全目录审计](docs/20261214-0101-sidecar全目录审计-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0101-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0101-下一步待实现-豆包.md)**。
 - **坏 sidecar 自愈（0.9.430）**：`history-sync.sh` 与 `pull-ci-repeat.sh` 遇到已存在 sidecar 不再盲跳，先用 `check_repeat_sidecar.py`（按文件首行 version）复验；不合格删除并重新下载，合格才 `skip exists`。`HISTORY_SYNC_ATTEMPTS_TEST 20/20`、`PULL_CI_REPEAT_TEST 20/20`，新增坏文件替换用例。自身 run `49134801334` 的 `build-eval` success，生产端校验 success，回捡 history 417 / 趋势 50 / calib 30 / sidecar 8；最新 D pair 虽 `gate ok` 但 D `adjusted 2.410 / fail -1.2% / flip red`，D 仍未接入。不改阈值/判定/D。详见 **[坏sidecar自愈](docs/20261214-0027-坏sidecar自愈-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0027-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0027-下一步待实现-豆包.md)**。
 - **sidecar 生产端校验（0.9.429）**：新增 `check_repeat_sidecar.py`，CI 在 `Export repeat snapshot` 之后、上传之前校验真实 sidecar：文件名、20 列固定顺序、行宽、`gate` 取值、`run_id`/`run_attempt`、`version`、`p95_ms`、ISO 时间戳；任一不符即 job 失败，不再把坏证据静默上传。新增 `CHECK_REPEAT_SIDECAR_TEST 14/14`，并把“CI 上传前校验 sidecar”纳入 `ci_static`。源码 run `49122562739` 整 run success，`Validate repeat snapshot` success，真实 artifact `rows 4 | ok 4 | fail 0 | version 0.9.429`。仅文档提交的 run `49124639230` 红：sidecar `ok 2 / fail 2`，history 仅 2 fail，`shadow 2`，生产端校验仍成功；D 该 run `adjusted 2.470 / D fail -3.5%`。回捡后 history 413 / 趋势 49 / calib 29 / sidecar 7，`GATE STATUS REPEAT files 7 | rows 28 | ok 26 | fail 2 | shadow 2 | state ok`。不改阈值/判定/D。详见 **[sidecar 生产端校验](docs/20261213-2232-sidecar生产端校验-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261213-2232-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261213-2232-下一步待实现-豆包.md)**。
 - **手工补拉 sidecar 取值校验（0.9.428）**：`pull-ci-repeat.sh` 下载后除 schema/列宽外，逐行校验 `run_id` 与 artifact、`run_attempt` 与文件名 `aN`；不符判 `fail schema`、不落盘。此前该手工入口仍只做 schema，错标文件会进 `bench/repeat/` 再靠 `gate-status` 事后标 `bad`，现在入口即拒。`PULL_CI_REPEAT_TEST 18/18`（新增 a2 错标夹具，另修正 a2 夹具此前复用 a1 attempt=1 的漏洞）。自身 run `49112481479` 整 run success（6 success / 2 skipped）；回捡后 history 407 / 趋势 48 / calib 27 / sidecar 5，`GATE STATUS REPEAT files 5 | rows 20 | shadow 0 | state ok`，最新 D pair `coef 0.1611 / adjusted 3.127 / pass +10.7%`。只做取证校验，不改阈值/判定/D。详见 **[手工补拉取值校验](docs/20261213-2053-手工补拉取值校验-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261213-2053-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261213-2053-下一步待实现-豆包.md)**。

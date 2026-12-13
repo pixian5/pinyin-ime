@@ -1,3 +1,8 @@
+## v0.9.431（2026-12-14）
+- `check_repeat_sidecar.py` 新增 `--dir` 全目录审计：跨版本按文件内首条数据行 version 校验，`ci_static` 直接审计 `bench/repeat`。
+- `CHECK_REPEAT_SIDECAR_TEST 20/20`（新增跨版本、坏 gate、非约定文件名、文件内版本不一致等 6 例）。
+- 不改阈值/判定/D。
+
 ## v0.9.430（2026-12-13）
 - `history-sync.sh` / `pull-ci-repeat.sh` 已存在 sidecar 先按生产端契约复验，坏文件删除重拉，不再 `skip exists` 掩盖坏证据。
 - 历史 sidecar 版本按文件数据行 version 校验，不强制当前 VERSION。

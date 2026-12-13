@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""校验 repeat sidecar 的完整契约（v0.9.429）。
+"""校验 repeat sidecar 的完整契约（v0.9.431）。
 
 生产端（CI 的 Export repeat snapshot）与取数端（pull-ci-repeat / history-sync）
 各自校验过一部分，但生产端此前只统计 ok/fail，坏文件仍会被上传，等回捡时才
 暴露。本脚本是生产端的第一道闸：文件名、20 列顺序、行宽、gate 取值、
 run_id/run_attempt、version、p95 与时间戳全部对齐后才允许作为证据上传。
 
+v0.9.431：新增 `--dir` 全目录审计。`--file` 仍按当前 VERSION（或用 `--version`
+指定）校验；`--dir` 逐个 sidecar 读取文件内首条数据行的 version，因此能一次
+审计跨版本的历史 sidecar。CI 的 `ci_static` 用 `--dir bench/repeat` 防止仓库
+中已存在的坏文件长期静默。
+
 用法：
   python3 scripts/check_repeat_sidecar.py --file perf-repeat-123-a1.tsv
   python3 scripts/check_repeat_sidecar.py --file x.tsv --run 123 --attempt 1
+  python3 scripts/check_repeat_sidecar.py --dir bench/repeat
 退出码：0 通过；1 契约不符；2 参数/文件错误。
 """
 from __future__ import annotations
@@ -52,19 +58,33 @@ def fail(message: str) -> "NoReturn":
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="校验 repeat sidecar 契约")
-    parser.add_argument("--file", required=True, help="sidecar TSV 路径")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--file", help="单个 sidecar TSV 路径")
+    source.add_argument("--dir", help="sidecar 目录，审计其中全部 .tsv")
     parser.add_argument("--run", help="期望的 GitHub run id；省略时从文件名解析")
     parser.add_argument("--attempt", help="期望的 run attempt；省略时从文件名解析")
     parser.add_argument(
         "--version",
-        help="期望的源码版本；省略时读仓库根目录 VERSION",
+        help="期望的源码版本；省略时读仓库根目录 VERSION（--dir 时按文件内 version）",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.dir and args.version is not None:
+        parser.error("--version 不能与 --dir 同用：目录审计按每个文件内部的 version")
+    if args.dir and (args.run is not None or args.attempt is not None):
+        parser.error("--run/--attempt 不能与 --dir 同用：目录审计按每个文件名解析")
+    return args
 
 
-def main() -> int:
-    args = parse_args()
-    path = Path(args.file)
+def validate_file(
+    path: Path,
+    expect_run: str | None = None,
+    expect_attempt: str | None = None,
+    version: str | None = None,
+) -> tuple[int, int, int, str]:
+    """校验单个文件，返回 (rows, ok, fail, version)。
+
+    version=None 表示从首条数据行读取，供跨版本目录审计使用；否则必须精确匹配。
+    """
     if not path.is_file():
         fail(f"文件不存在：{path}")
     if path.stat().st_size == 0:
@@ -74,75 +94,125 @@ def main() -> int:
     if not match:
         fail(f"文件名不是 perf-repeat-<run>-a<attempt>.tsv：{path.name}")
     name_run, name_attempt = match.group(1), match.group(2)
-    expect_run = str(args.run) if args.run is not None else name_run
-    expect_attempt = str(args.attempt) if args.attempt is not None else name_attempt
+    expect_run = str(expect_run) if expect_run is not None else name_run
+    expect_attempt = str(expect_attempt) if expect_attempt is not None else name_attempt
     if not expect_run.isdigit():
-        fail(f"--run 必须是纯数字：{expect_run}")
+        fail(f"{path.name}: --run 必须是纯数字：{expect_run}")
     if not expect_attempt.isdigit() or int(expect_attempt) < 1:
-        fail(f"--attempt 必须是正整数：{expect_attempt}")
+        fail(f"{path.name}: --attempt 必须是正整数：{expect_attempt}")
     if expect_run != name_run or expect_attempt != name_attempt:
         fail(
-            "文件名与参数不符："
+            f"{path.name}: 文件名与参数不符："
             f"文件名 run={name_run} attempt={name_attempt}，"
             f"参数 run={expect_run} attempt={expect_attempt}"
         )
 
-    version = args.version
-    if version is None:
-        version_file = Path(__file__).resolve().parent.parent / "VERSION"
-        if not version_file.is_file():
-            fail(f"缺少 VERSION，无法校验版本：{version_file}")
-        version = version_file.read_text(encoding="utf-8").strip()
-    if not version:
-        fail("期望版本为空")
-
     text = path.read_text(encoding="utf-8")
     lines = [ln.rstrip("\r\n") for ln in text.splitlines() if ln.strip()]
     if len(lines) < 2:
-        fail("没有数据行")
+        fail(f"{path.name}: 没有数据行")
     header = lines[0].split("\t")
     if header != EXPECTED_HEADER:
-        fail(f"表头不是 20 列固定顺序：实际 {len(header)} 列")
+        fail(f"{path.name}: 表头不是 20 列固定顺序：实际 {len(header)} 列")
     hmap = {name: i for i, name in enumerate(header)}
+
+    if version is None:
+        # 目录审计：按该文件自己的首条数据行取 version，历史 sidecar 不强制等于当前 VERSION。
+        first = lines[1].split("\t")
+        if len(first) != len(header):
+            fail(f"{path.name}: 第 2 行宽度 {len(first)}，期望 {len(header)}")
+        version = first[hmap["version"]]
+    if not version:
+        fail(f"{path.name}: 期望版本为空")
 
     rows = ok = fail_n = 0
     for lineno, line in enumerate(lines[1:], 2):
         row = line.split("\t")
         if len(row) != len(header):
-            fail(f"第 {lineno} 行宽度 {len(row)}，期望 {len(header)}")
+            fail(f"{path.name}: 第 {lineno} 行宽度 {len(row)}，期望 {len(header)}")
         gate = row[hmap["gate"]]
         if gate not in {"ok", "fail"}:
-            fail(f"第 {lineno} 行 gate={gate!r}，只允许 ok/fail")
+            fail(f"{path.name}: 第 {lineno} 行 gate={gate!r}，只允许 ok/fail")
         run_id = row[hmap["run_id"]]
         if run_id != expect_run:
-            fail(f"第 {lineno} 行 run_id={run_id!r}，期望 {expect_run}")
+            fail(f"{path.name}: 第 {lineno} 行 run_id={run_id!r}，期望 {expect_run}")
         run_attempt = row[hmap["run_attempt"]]
         if run_attempt != expect_attempt:
-            fail(f"第 {lineno} 行 run_attempt={run_attempt!r}，期望 {expect_attempt}")
+            fail(
+                f"{path.name}: 第 {lineno} 行 run_attempt={run_attempt!r}，"
+                f"期望 {expect_attempt}"
+            )
         row_version = row[hmap["version"]]
         if row_version != version:
-            fail(f"第 {lineno} 行 version={row_version!r}，期望 {version}")
+            fail(f"{path.name}: 第 {lineno} 行 version={row_version!r}，期望 {version}")
         p95 = row[hmap["p95_ms"]]
         try:
             p95_value = float(p95)
         except ValueError:
-            fail(f"第 {lineno} 行 p95_ms 不是数字：{p95!r}")
+            fail(f"{path.name}: 第 {lineno} 行 p95_ms 不是数字：{p95!r}")
         if not math.isfinite(p95_value) or p95_value <= 0:
-            fail(f"第 {lineno} 行 p95_ms 非正或非有限：{p95!r}")
+            fail(f"{path.name}: 第 {lineno} 行 p95_ms 非正或非有限：{p95!r}")
         stamp = row[hmap["timestamp"]]
         try:
             dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
         except ValueError:
-            fail(f"第 {lineno} 行 timestamp 不是 ISO 8601：{stamp!r}")
+            fail(f"{path.name}: 第 {lineno} 行 timestamp 不是 ISO 8601：{stamp!r}")
         rows += 1
         if gate == "ok":
             ok += 1
         else:
             fail_n += 1
+    return rows, ok, fail_n, version
 
+
+def current_version() -> str:
+    version_file = Path(__file__).resolve().parent.parent / "VERSION"
+    if not version_file.is_file():
+        fail(f"缺少 VERSION，无法校验版本：{version_file}")
+    version = version_file.read_text(encoding="utf-8").strip()
+    if not version:
+        fail("期望版本为空")
+    return version
+
+
+def main() -> int:
+    args = parse_args()
+    if args.file:
+        path = Path(args.file)
+        version = args.version if args.version is not None else current_version()
+        rows, ok, fail_n, version = validate_file(
+            path, args.run, args.attempt, version
+        )
+        print(
+            "REPEAT SIDECAR OK | "
+            f"{path.name} | rows {rows} | ok {ok} | fail {fail_n} | version {version}"
+        )
+        return 0
+
+    directory = Path(args.dir)
+    if not directory.is_dir():
+        fail(f"目录不存在：{directory}")
+    files = sorted(p for p in directory.iterdir() if p.is_file() and p.suffix == ".tsv")
+    if not files:
+        fail(f"目录内没有 .tsv sidecar：{directory}")
+
+    total_rows = total_ok = total_fail = 0
+    versions: set[str] = set()
+    for path in files:
+        # 跨版本审计：version=None 时由每个文件的首条数据行决定，单文件内部仍严格一致。
+        rows, ok, fail_n, version = validate_file(path, None, None, None)
+        total_rows += rows
+        total_ok += ok
+        total_fail += fail_n
+        versions.add(version)
+        print(
+            "REPEAT SIDECAR OK | "
+            f"{path.name} | rows {rows} | ok {ok} | fail {fail_n} | version {version}"
+        )
     print(
-        "REPEAT SIDECAR OK | "
-        f"{path.name} | rows {rows} | ok {ok} | fail {fail_n} | version {version}"
+        "REPEAT SIDECAR DIR OK | "
+        f"files {len(files)} | rows {total_rows} | ok {total_ok} | "
+        f"fail {total_fail} | versions {','.join(sorted(versions))}"
     )
     return 0
 

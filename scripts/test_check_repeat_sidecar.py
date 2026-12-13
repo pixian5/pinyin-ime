@@ -80,6 +80,21 @@ def run_case(name: str, text: str, expect: int, extra: list[str] | None = None) 
     return good
 
 
+def run_dir_case(name: str, files: list[tuple[str, str]], expect: int) -> bool:
+    """目录审计用例：文件名与内容一起给定，验证跨版本与坏文件拦截。"""
+    with tempfile.TemporaryDirectory() as td:
+        for filename, text in files:
+            (Path(td) / filename).write_text(text, encoding="utf-8")
+        cmd = [sys.executable, str(SCRIPT), "--dir", td]
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    good = proc.returncode == expect
+    print(f"{'PASS' if good else 'FAIL'} {name} rc={proc.returncode} expect={expect}")
+    if not good:
+        print(proc.stdout.strip())
+        print(proc.stderr.strip())
+    return good
+
+
 def main() -> int:
     cases: list[tuple[str, str, int, list[str] | None]] = [
         ("good", HEADER + "\n" + row() + "\n", 0, None),
@@ -101,7 +116,58 @@ def main() -> int:
     for name, text, expect, extra in cases:
         if run_case(name, text, expect, extra):
             passed += 1
-    total = len(cases)
+
+    dir_cases: list[tuple[str, list[tuple[str, str]], int]] = [
+        (
+            "dir 跨版本两份",
+            [
+                ("perf-repeat-101-a1.tsv", HEADER + "\n" + row(run="101", version="0.9.429") + "\n"),
+                ("perf-repeat-102-a2.tsv", HEADER + "\n" + row(run="102", attempt="2") + "\n"),
+            ],
+            0,
+        ),
+        (
+            "dir 忽略非 tsv",
+            [
+                ("perf-repeat-101-a1.tsv", HEADER + "\n" + row(run="101") + "\n"),
+                ("notes.txt", "not a sidecar\n"),
+            ],
+            0,
+        ),
+        (
+            "dir 第二份坏 gate",
+            [
+                ("perf-repeat-201-a1.tsv", HEADER + "\n" + row(run="201") + "\n"),
+                ("perf-repeat-202-a1.tsv", HEADER + "\n" + row(run="202", gate="bad") + "\n"),
+            ],
+            1,
+        ),
+        ("dir 空目录", [], 1),
+        (
+            "dir 非约定文件名",
+            [("foo.tsv", HEADER + "\n" + row(run="303") + "\n")],
+            1,
+        ),
+        (
+            "dir 文件内版本不一致",
+            [
+                (
+                    "perf-repeat-301-a1.tsv",
+                    HEADER
+                    + "\n"
+                    + row(run="301", version="0.9.429")
+                    + "\n"
+                    + row(run="301", version=CURRENT_VERSION)
+                    + "\n",
+                )
+            ],
+            1,
+        ),
+    ]
+    for name, files, expect in dir_cases:
+        if run_dir_case(name, files, expect):
+            passed += 1
+    total = len(cases) + len(dir_cases)
     print(f"CHECK_REPEAT_SIDECAR_TEST {passed}/{total}")
     return 0 if passed == total else 1
 
