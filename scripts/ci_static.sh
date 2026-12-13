@@ -214,6 +214,8 @@ check "CI 历史追赶自测" bash scripts/test_pull_ci_history.sh
 check "CI history artifact 带 attempt" grep -Fq 'name: perf-history-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "history-sync 列出多 attempt" grep -q 'list_history_artifacts' scripts/history-sync.sh
 check "history-sync 多 attempt 自测" bash scripts/test_history_sync_attempts.sh
+# v0.9.423：失败 job 的绿色趋势不得回捡。
+check "history-sync 失败趋势守卫自测" bash scripts/test_history_sync_trend_guard.sh
 check "CI trend artifact 带 attempt" grep -Fq 'name: perf-trend-ci-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "gate-stable 趋势 source 带 attempt" grep -Fq 'attempt_suffix' scripts/gate-stable.sh
 check "history-sync 列出 trend attempt" grep -Fq 'list_trend_artifacts' scripts/history-sync.sh

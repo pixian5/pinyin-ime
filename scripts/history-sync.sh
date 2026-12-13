@@ -134,6 +134,8 @@ download_artifact() {
 }
 
 # ---- perf history ----
+HISTORY_OK_ROWS=0
+declare -A HISTORY_OK_BY_ATTEMPT=()
 WORK_HISTORY="$HISTORY"
 if [ "$DRY_RUN" = "1" ]; then
   cp "$HISTORY" "$TMP/history.tsv"
@@ -155,6 +157,12 @@ else
     if [ -z "$ART_TSV" ]; then
       echo "${prefix} | run ${RUN_ID} | artifact ${ART_NAME} | bad artifact | rows +0 / dup 0"
       continue
+    fi
+    ART_OK="$(awk -F'\t' 'NR==1 {for (i=1;i<=NF;i++) if ($i=="gate") g=i; next} g && $g=="ok" {n++} END {print n+0}' "$ART_TSV")"
+    HISTORY_OK_ROWS=$((HISTORY_OK_ROWS + ART_OK))
+    ART_ATTEMPT="$(printf '%s' "$ART_NAME" | sed -nE 's/.*-a([0-9]+)[.]tsv$/\1/p')"
+    if [ -n "$ART_ATTEMPT" ]; then
+      HISTORY_OK_BY_ATTEMPT["$ART_ATTEMPT"]=$(( ${HISTORY_OK_BY_ATTEMPT["$ART_ATTEMPT"]:-0} + ART_OK ))
     fi
     MERGE_OUT="$(bash scripts/merge-history.sh "$ART_TSV" --history "$WORK_HISTORY")"
     ADDED="$(printf '%s\n' "$MERGE_OUT" | sed -n 's/.*| added \([0-9][0-9]*\) |.*/\1/p' | tail -n 1)"
@@ -178,6 +186,13 @@ else
 fi
 
 # ---- CI trend ----
+# v0.9.423：失败 job 的绿色趋势不得回捡。0.9.421 已阻止 gate-repeat 再写趋势，
+# 但历史失败 run 的 artifact 里仍可能留着一条 gate=ok 的绿色行；只按 artifact
+# 名字合并会把旧污染重新灌进健康曲线。历史样本里没有任何 gate=ok 就不合并趋势。
+if [ "$HISTORY_OK_ROWS" -eq 0 ]; then
+  echo "TREND SYNC | run ${RUN_ID} | skip | 无 gate=ok 历史样本（失败 job 不写绿色趋势）"
+  exit 0
+fi
 WORK_TREND="$TREND"
 if [ "$DRY_RUN" = "1" ]; then
   : > "$TMP/trend.tsv"
@@ -195,6 +210,11 @@ else
   [ "$DRY_RUN" = "1" ] && prefix="TREND SYNC DRY-RUN"
   for art in "${TREND_ARTS[@]}"; do
     read -r TREND_ID TREND_NAME TREND_URL <<<"$art"
+    TREND_ATTEMPT="$(printf '%s' "$TREND_NAME" | sed -nE 's/.*-a([0-9]+)[.]tsv$/\1/p')"
+    if [ -n "$TREND_ATTEMPT" ] && [ "${HISTORY_OK_BY_ATTEMPT[$TREND_ATTEMPT]:-0}" -eq 0 ]; then
+      echo "${prefix} | run ${RUN_ID} | artifact ${TREND_NAME} | skip | a${TREND_ATTEMPT} 无 gate=ok 历史样本（失败 job 不写绿色趋势）"
+      continue
+    fi
     TREND_TSV="$(download_artifact "$TREND_URL" "$TMP/trend-${TREND_ID}.zip" "$TMP/trend-${TREND_ID}")"
     if [ -z "$TREND_TSV" ]; then
       echo "${prefix} | run ${RUN_ID} | artifact ${TREND_NAME} | bad artifact | added 0"

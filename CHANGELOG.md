@@ -1,3 +1,12 @@
+## v0.9.423（2026-12-13）
+
+- `history-sync.sh` 增加失败趋势守卫：某个 attempt 的 history artifact 没有 `gate=ok` 样本时，对应 `perf-trend-ci-...-aN.tsv` 直接跳过，不把历史失败 run 的旧绿色趋势重新灌回曲线；history 的 fail 行照常合并。
+- `pull-ci-history.sh` 修正计数：history 有 `rows +N`、趋势被守卫跳过时记 `ok`，只有两边都 `+0` 才记 `skip`。
+- 新增 `HISTORY_SYNC_TREND_GUARD_TEST 6/6`；`PULL_CI_HISTORY_TEST 8→9/9`。
+- 真实回捡：0.9.419/421/422 使 history 359→371、趋势 39→42、calib 15→18；`49069131113` 只入库 2 条 fail 行，趋势保持 42 行且无该 run。
+- 审计更新为 `attempts 71 / attempt-red 8 / runs 69 / run-red 6 / superseded 2`，`last-red 49069131113 a1`。
+- 不改产品代码、阈值、判定、D、趋势 schema。
+
 ## v0.9.422（2026-12-13）
 
 - 修 addon 长句真实上屏的误红：`test_runtime_fcitx5.sh` 的 GTK dump 原先固定 25s，85 字母长句在慢机上会先 dump 再继续敲键，得到半截 preedit。

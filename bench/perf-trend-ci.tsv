@@ -38,3 +38,6 @@ version	timestamp	env	host_cpu	cores	host_name	load1	thr_ms	p50_ms	p95_min_ms	p9
 0.9.413	2026-12-12T21:16:56+00:00	ci	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-128-144	1.01	3.176	1.996	2.697	2.723	2.753	0.72	14.26	10	ci-run 49025441361	0	ratio	host
 0.9.417	2026-12-13T01:18:40+00:00	ci	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	1.18	4.000	2.651	3.576	3.668	3.879	2.48	8.29	10	ci-run 49049762689 a1	0	ratio	host
 0.9.418	2026-12-13T03:08:01+00:00	ci	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	1.09	4.000	2.612	3.611	3.647	3.756	1.42	8.84	10	ci-run 49057975276 a2	0	ratio	host
+0.9.419	2026-12-13T04:42:01+00:00	ci	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	1.04	3.595	2.139	2.934	2.997	3.039	1.06	16.63	10	ci-run 49067418516 a1	0	ratio	host
+0.9.421	2026-12-13T05:17:51+00:00	ci	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	1.19	4.000	2.225	3.011	3.013	3.093	1.54	24.68	3	ci-run 49070509745 a1	0	ratio	host
+0.9.422	2026-12-13T06:38:02+00:00	ci	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	1.14	3.583	2.136	2.944	2.963	3.142	2.06	17.30	10	ci-run 49077152788 a1	0	ratio	host

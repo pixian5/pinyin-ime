@@ -20,6 +20,7 @@ printf '%s\n' "\$*" >> "$dir/calls.log"
 mode="$mode"
 case "\$mode" in
   skip) echo "HISTORY SYNC | run x | skip no artifact"; exit 0 ;;
+  partial) echo "HISTORY SYNC | run x | artifact h | rows +2 / dup 0 | total 1"; echo "TREND SYNC | run x | skip | a1 无 gate=ok 历史样本"; exit 0 ;;
   fail) echo "history-sync: no GitHub token" >&2; exit 2 ;;
   *)    echo "HISTORY SYNC | run x | added 4 / dup 0 | total 1"; exit 0 ;;
 esac
@@ -86,6 +87,15 @@ case_two_runs() {
   printf '%s' "$calls" | grep -q -- '--run 22' || { echo "FAIL: 未按 run 22 调用（含空格的 id 未裁剪）"; fail=1; }
 }
 
+case_partial_skip_is_ok() {
+  local repo="$TMP/partial" out
+  setup_repo "$repo" partial
+  out="$(cd "$repo" && bash scripts/pull-ci-history.sh --runs "66" 2>/dev/null)"
+  if ! printf '%s' "$out" | grep -q 'ok 1 | skip 0 | fail 0'; then
+    echo "FAIL: 历史入库但趋势跳过被误算整 run skip：$out"; fail=1
+  fi
+}
+
 case_skip_counted() {
   local repo="$TMP/skip" out
   setup_repo "$repo" skip
@@ -125,6 +135,7 @@ case_bad_limit
 case_no_token
 case_bad_run_id
 case_two_runs
+case_partial_skip_is_ok
 case_skip_counted
 case_all_failed
 case_passthrough
@@ -133,4 +144,4 @@ if [ "$fail" -ne 0 ]; then
   echo "PULL_CI_HISTORY_TEST FAIL"
   exit 1
 fi
-echo "PULL_CI_HISTORY_TEST OK (8/8)"
+echo "PULL_CI_HISTORY_TEST OK (9/9)"

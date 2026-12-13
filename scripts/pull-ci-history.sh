@@ -142,7 +142,12 @@ for id in "${RUN_IDS[@]}"; do
   out="$(bash scripts/history-sync.sh --repo "$REPO" --run "$id" ${extra[@]+"${extra[@]}"} 2>&1)" || rc=$?
   printf '%s\n' "$out" >&2
   if [ "$rc" -eq 0 ]; then
-    if printf '%s' "$out" | grep -q 'skip'; then
+    # v0.9.423：趋势被守卫跳过不代表历史没入库。先看实际 added 数，
+    # 只有 history 与 trend 都是 +0 才记 skip，避免「rows +2」被算成整 run 跳过。
+    if printf '%s' "$out" | grep -qE 'rows \+[1-9]|added [1-9]'; then
+      OK=$((OK + 1))
+      echo "CI PULL | run $id | ok" >&2
+    elif printf '%s' "$out" | grep -q 'skip'; then
       SKIP=$((SKIP + 1))
       echo "CI PULL | run $id | skip" >&2
     else
