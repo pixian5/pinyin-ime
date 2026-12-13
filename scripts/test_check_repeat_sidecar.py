@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_repeat_sidecar.py 的离线自测（v0.9.429）。"""
+"""check_repeat_sidecar.py 的离线自测（v0.9.434）。"""
 from __future__ import annotations
 
 import subprocess
@@ -36,11 +36,17 @@ HEADER = "\t".join(
 )
 
 
-def row(gate: str = "ok", run: str = "123", attempt: str = "1", version: str = "") -> str:
+def row(
+    gate: str = "ok",
+    run: str = "123",
+    attempt: str = "1",
+    version: str = "",
+    ts: str = "2026-12-13T13:02:14+00:00",
+) -> str:
     version = version or CURRENT_VERSION
     return "\t".join(
         [
-            "2026-12-13T13:02:14+00:00",
+            ts,
             version,
             "decode-gate",
             "2.152",
@@ -86,6 +92,30 @@ def run_dir_case(name: str, files: list[tuple[str, str]], expect: int) -> bool:
         for filename, text in files:
             (Path(td) / filename).write_text(text, encoding="utf-8")
         cmd = [sys.executable, str(SCRIPT), "--dir", td]
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    good = proc.returncode == expect
+    print(f"{'PASS' if good else 'FAIL'} {name} rc={proc.returncode} expect={expect}")
+    if not good:
+        print(proc.stdout.strip())
+        print(proc.stderr.strip())
+    return good
+
+
+def run_history_case(name: str, side_text: str, hist_rows: list[str], expect: int) -> bool:
+    """--history 覆盖校验：sidecar 必须包含 history 中同 run/attempt 的每条时间戳。"""
+    with tempfile.TemporaryDirectory() as td:
+        side = Path(td) / "perf-repeat-123-a1.tsv"
+        side.write_text(side_text, encoding="utf-8")
+        hist = Path(td) / "history.tsv"
+        hist.write_text(HEADER + "\n" + "\n".join(hist_rows) + "\n", encoding="utf-8")
+        cmd = [
+            sys.executable,
+            str(SCRIPT),
+            "--file",
+            str(side),
+            "--history",
+            str(hist),
+        ]
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     good = proc.returncode == expect
     print(f"{'PASS' if good else 'FAIL'} {name} rc={proc.returncode} expect={expect}")
@@ -167,7 +197,35 @@ def main() -> int:
     for name, files, expect in dir_cases:
         if run_dir_case(name, files, expect):
             passed += 1
-    total = len(cases) + len(dir_cases)
+
+    side_ts = [f"2026-12-13T13:02:{14 + i}+00:00" for i in range(4)]
+    side_text = HEADER + "\n" + "\n".join(
+        row(gate="ok" if i < 2 else "fail", ts=ts) for i, ts in enumerate(side_ts)
+    ) + "\n"
+    history_cases: list[tuple[str, str, list[str], int]] = [
+        (
+            "history 子集全覆盖",
+            side_text,
+            [row(gate="fail", ts=side_ts[0]), row(gate="fail", ts=side_ts[2])],
+            0,
+        ),
+        (
+            "history 有一条漏在 sidecar",
+            side_text,
+            [row(gate="fail", ts=side_ts[0]), row(gate="fail", ts="2026-12-13T13:02:18+00:00")],
+            1,
+        ),
+        (
+            "history 同时间戳重复但 sidecar 只有一次",
+            side_text,
+            [row(gate="fail", ts=side_ts[0]), row(gate="fail", ts=side_ts[0])],
+            1,
+        ),
+    ]
+    for name, text, hist_rows, expect in history_cases:
+        if run_history_case(name, text, hist_rows, expect):
+            passed += 1
+    total = len(cases) + len(dir_cases) + len(history_cases)
     print(f"CHECK_REPEAT_SIDECAR_TEST {passed}/{total}")
     return 0 if passed == total else 1
 

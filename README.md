@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.433`（2026-12-14）
+当前源码版本：`0.9.434`（2026-12-14）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **sidecar 必须覆盖全部 history 行（0.9.434）**：`check_repeat_sidecar.py --history` 要求每份 sidecar 覆盖同 run/attempt 的全部 history 时间戳（按计数校验）；`gate-status` 与 `ci_static --dir` 同源，sidecar 内部合法但漏 fail 行时判 `bad`，不再静默 `state ok`。`CHECK_REPEAT_SIDECAR_TEST 23/23`、`GATE_STATUS_TEST 51/51`；真实 11 份 sidecar 全部覆盖 history。不改阈值/判定/D。详见 **[sidecar 覆盖 history 行](docs/20261214-0257-sidecar覆盖history行-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0257-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0257-下一步待实现-豆包.md)**。
 - **坏 sidecar 替换失败保留证据（0.9.433）**：`history-sync.sh` / `pull-ci-repeat.sh` 不再先删后下；删除替换分支的 `rm -f`，下载校验成功后才 `.part + mv` 覆盖。远端失败/坏包时原坏文件原样保留，`history-sync` 记 `bad artifact`、`pull-ci-repeat` 记 `fail unzip/layout/schema` 并退 3。`PULL_CI_REPEAT_TEST 22/22`、`HISTORY_SYNC_ATTEMPTS_TEST 20/20`；自身 run `49147958492` 整 run success（6 success / 2 skipped），回捡 429/53/33、审计 86/12/82/8/2。不改阈值/判定/D。详见 **[坏 sidecar 替换失败保留证据](docs/20261214-0228-坏sidecar替换失败保留证据-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0228-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0228-下一步待实现-豆包.md)**。
 - **repeat 快照与 CI 审计同源（0.9.432）**：`gate-status.sh` 不再维护只看 4 列的 sidecar 简化校验，改为导入 `check_repeat_sidecar.py` 的 `validate_file`；坏 timestamp/p95/文件内 version 不一致现在会计入 `bad`，与 `ci_static --dir` 同一套契约。`GATE_STATUS_TEST 50/50`（新增坏 timestamp 用例）；真实 `files 10 | bad 0 | rows 40 | ok 38 | fail 2 | state ok`；自身 run `49141660926` 整 run success（6 success / 2 skipped），回捡 425/52/32、审计 85/12/81/8/2。不改阈值/判定/D。详见 **[repeat 快照与 CI 审计同源](docs/20261214-0132-repeat快照与CI审计同源-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0132-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0132-下一步待实现-豆包.md)**。
 - **repeat sidecar 全目录审计（0.9.431）**：`check_repeat_sidecar.py` 新增 `--dir`，按每个文件首条数据行的 version 审计跨版本历史 sidecar；`ci_static` 直接审计 `bench/repeat`，仓库中已存在的坏文件不再只能靠 `gate-status` 事后显示。`CHECK_REPEAT_SIDECAR_TEST 20/20`；真实审计 9 份 / 36 行 / ok 34 / fail 2 / versions 0.9.424–0.9.431；自身 run `49138555213` 整 run success（6 success / 2 skipped），回捡 421/51/31、审计 84/12/80/8/2。单文件模式不变，不改阈值/判定/D。详见 **[sidecar 全目录审计](docs/20261214-0101-sidecar全目录审计-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0101-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0101-下一步待实现-豆包.md)**。

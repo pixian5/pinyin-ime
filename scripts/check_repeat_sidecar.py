@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""校验 repeat sidecar 的完整契约（v0.9.431）。
+"""校验 repeat sidecar 的完整契约（v0.9.434）。
 
 生产端（CI 的 Export repeat snapshot）与取数端（pull-ci-repeat / history-sync）
 各自校验过一部分，但生产端此前只统计 ok/fail，坏文件仍会被上传，等回捡时才
@@ -15,6 +15,7 @@ v0.9.431：新增 `--dir` 全目录审计。`--file` 仍按当前 VERSION（或�
   python3 scripts/check_repeat_sidecar.py --file perf-repeat-123-a1.tsv
   python3 scripts/check_repeat_sidecar.py --file x.tsv --run 123 --attempt 1
   python3 scripts/check_repeat_sidecar.py --dir bench/repeat
+  python3 scripts/check_repeat_sidecar.py --dir bench/repeat --history bench/perf-history.tsv
 退出码：0 通过；1 契约不符；2 参数/文件错误。
 """
 from __future__ import annotations
@@ -24,6 +25,7 @@ import datetime as dt
 import math
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 EXPECTED_HEADER = [
@@ -70,6 +72,10 @@ def parse_args() -> argparse.Namespace:
         "--version",
         help="期望的源码版本；省略时读仓库根目录 VERSION（--dir 时按文件内 version）",
     )
+    parser.add_argument(
+        "--history",
+        help="perf-history.tsv；给定时要求每份 sidecar 覆盖同 run/attempt 的全部 history 时间戳",
+    )
     args = parser.parse_args()
     if args.dir and args.version is not None:
         parser.error("--version 不能与 --dir 同用：目录审计按每个文件内部的 version")
@@ -78,11 +84,34 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
+def load_history_timestamps(path: Path) -> dict[tuple[str, str], Counter[str]]:
+    """按 (run_id, run_attempt) 汇总 history 时间戳，用于检查 sidecar 是否漏行。"""
+    if not path.is_file():
+        fail(f"history 文件不存在：{path}")
+    lines = [ln.rstrip("\r\n") for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    if len(lines) < 2:
+        fail(f"history 没有数据行：{path}")
+    header = lines[0].split("\t")
+    hmap = {name: i for i, name in enumerate(header)}
+    need = {"run_id", "run_attempt", "timestamp"}
+    if not need.issubset(hmap):
+        fail(f"history 缺少列：{sorted(need - set(hmap))}")
+    out: dict[tuple[str, str], Counter[str]] = {}
+    for lineno, line in enumerate(lines[1:], 2):
+        row = line.split("\t")
+        if len(row) != len(header):
+            fail(f"history 第 {lineno} 行宽度 {len(row)}，期望 {len(header)}")
+        key = (row[hmap["run_id"]], row[hmap["run_attempt"]])
+        out.setdefault(key, Counter())[row[hmap["timestamp"]]] += 1
+    return out
+
+
 def validate_file(
     path: Path,
     expect_run: str | None = None,
     expect_attempt: str | None = None,
     version: str | None = None,
+    history_by_key: dict[tuple[str, str], Counter[str]] | None = None,
 ) -> tuple[int, int, int, str]:
     """校验单个文件，返回 (rows, ok, fail, version)。
 
@@ -129,6 +158,7 @@ def validate_file(
         fail(f"{path.name}: 期望版本为空")
 
     rows = ok = fail_n = 0
+    seen_timestamps: Counter[str] = Counter()
     for lineno, line in enumerate(lines[1:], 2):
         row = line.split("\t")
         if len(row) != len(header):
@@ -160,11 +190,24 @@ def validate_file(
             dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
         except ValueError:
             fail(f"{path.name}: 第 {lineno} 行 timestamp 不是 ISO 8601：{stamp!r}")
+        seen_timestamps[stamp] += 1
         rows += 1
         if gate == "ok":
             ok += 1
         else:
             fail_n += 1
+
+    if history_by_key is not None:
+        # 完整取证：sidecar 必须覆盖 history 中同 run/attempt 的每一条时间戳。
+        # history 在失败回滚后只剩 fail 行，sidecar 则是完整重复分布；漏一条 fail
+        # 行不会破坏内部 schema，但会让证据链静默缺块，因此这里按计数严格比对。
+        expected = history_by_key.get((expect_run, expect_attempt), Counter())
+        for stamp, count in expected.items():
+            if seen_timestamps[stamp] < count:
+                fail(
+                    f"{path.name}: history 时间戳 {stamp!r} 在 sidecar 中出现 "
+                    f"{seen_timestamps[stamp]} 次，少于 history 的 {count} 次"
+                )
     return rows, ok, fail_n, version
 
 
@@ -179,11 +222,14 @@ def current_version() -> str:
 
 
 def run(args: argparse.Namespace) -> int:
+    history_by_key = (
+        load_history_timestamps(Path(args.history)) if args.history else None
+    )
     if args.file:
         path = Path(args.file)
         version = args.version if args.version is not None else current_version()
         rows, ok, fail_n, version = validate_file(
-            path, args.run, args.attempt, version
+            path, args.run, args.attempt, version, history_by_key
         )
         print(
             "REPEAT SIDECAR OK | "
@@ -202,7 +248,9 @@ def run(args: argparse.Namespace) -> int:
     versions: set[str] = set()
     for path in files:
         # 跨版本审计：version=None 时由每个文件的首条数据行决定，单文件内部仍严格一致。
-        rows, ok, fail_n, version = validate_file(path, None, None, None)
+        rows, ok, fail_n, version = validate_file(
+            path, None, None, None, history_by_key
+        )
         total_rows += rows
         total_ok += ok
         total_fail += fail_n

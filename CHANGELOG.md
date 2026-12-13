@@ -1,3 +1,8 @@
+## v0.9.434（2026-12-14）
+- repeat sidecar 增加 history 覆盖校验：`check_repeat_sidecar.py --history` 要求每份 sidecar 覆盖同 run/attempt 的全部 history 时间戳。
+- `gate-status.sh` 的 `GATE STATUS REPEAT` 同步使用该覆盖校验；sidecar 内部合法但漏 history 行时判 `bad`，不再静默 `state ok`。
+- `CHECK_REPEAT_SIDECAR_TEST 23/23`、`GATE_STATUS_TEST 51/51`；不改阈值/判定/D。
+
 ## v0.9.433（2026-12-14）
 - 坏 sidecar 自愈不再“先删后下”：`history-sync.sh` / `pull-ci-repeat.sh` 保留原坏文件，下载并校验成功后才由 `.part + mv` 覆盖。
 - 远端失败/坏包时原坏文件原样保留，避免唯一取证证据被销毁；下一轮会继续尝试替换。

@@ -173,6 +173,7 @@ import glob
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 # v0.9.432：sidecar 是否合法只认生产端同一份契约校验器，禁止在快照里再维护一套
@@ -191,8 +192,10 @@ def read_rows(path):
     return [ln.split("\t") for ln in lines]
 
 
-# history 按 (run_id, run_attempt) 计数，用来解释 sidecar 里被回滚隐藏的绿行。
+# history 按 (run_id, run_attempt) 计数，用来解释 sidecar 里被回滚隐藏的绿行；
+# 同时收集每条时间戳，用于要求 sidecar 覆盖全部 history 行（v0.9.434）。
 hist_counts = {}
+hist_ts = {}
 hist_rows = read_rows(history_path)
 if hist_rows:
     hmap = {name: i for i, name in enumerate(hist_rows[0])}
@@ -203,6 +206,8 @@ if hist_rows:
             rid = row[hmap["run_id"]]
             attempt = row[hmap["run_attempt"]] if "run_attempt" in hmap else "-"
             hist_counts[(rid, attempt)] = hist_counts.get((rid, attempt), 0) + 1
+            if "timestamp" in hmap:
+                hist_ts.setdefault((rid, attempt), Counter())[row[hmap["timestamp"]]] += 1
 
 files = bad = rows = ok = fail = shadow = 0
 latest = None
@@ -211,7 +216,9 @@ for path in sorted(glob.glob(os.path.join(repeat_dir, "*.tsv"))):
     # 与 check_repeat_sidecar.py --dir 同一套校验：文件名、20 列、每行宽度、
     # gate 取值、run/attempt、文件内 version、p95、timestamp 任一不符即 bad。
     try:
-        body_rows, body_ok, body_fail, _version = validate_file(Path(path))
+        body_rows, body_ok, body_fail, _version = validate_file(
+            Path(path), history_by_key=hist_ts
+        )
     except ContractError:
         bad += 1
         continue
