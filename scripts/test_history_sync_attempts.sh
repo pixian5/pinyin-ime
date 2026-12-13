@@ -54,6 +54,14 @@ row() {
   row "2026-12-13T00:01:35+00:00" 2 3.135
   row "2026-12-13T00:01:45+00:00" 2 3.145
 } > "$STUB/r2.tsv"
+{
+  printf '%s\n' "$HEADER"
+  # 文件名 a3，但行内 run_attempt=2：必须判 bad schema，不能把错标 sidecar 落盘。
+  row "2026-12-13T00:02:15+00:00" 2 3.215
+  row "2026-12-13T00:02:25+00:00" 2 3.225
+  row "2026-12-13T00:02:35+00:00" 2 3.235
+  row "2026-12-13T00:02:45+00:00" 2 3.245
+} > "$STUB/r3.tsv"
 
 # 趋势行：19 列，source 带 a1/a2，供 history-sync 的两份趋势 artifact 合并。
 trend_row() {
@@ -71,13 +79,14 @@ trend_row() {
 } > "$STUB/t2.tsv"
 
 cat > "$STUB/artifacts.json" <<'JSON'
-{"total_count":6,"artifacts":[
+{"total_count":7,"artifacts":[
  {"id":11,"name":"perf-history-777-a1.tsv","archive_download_url":"https://example.com/a1.zip","expired":false},
  {"id":12,"name":"perf-history-777-a2.tsv","archive_download_url":"https://example.com/a2.zip","expired":false},
  {"id":21,"name":"perf-trend-ci-777-a1.tsv","archive_download_url":"https://example.com/t1.zip","expired":false},
  {"id":22,"name":"perf-trend-ci-777-a2.tsv","archive_download_url":"https://example.com/t2.zip","expired":false},
  {"id":31,"name":"perf-repeat-777-a1.tsv","archive_download_url":"https://example.com/r1.zip","expired":false},
- {"id":32,"name":"perf-repeat-777-a2.tsv","archive_download_url":"https://example.com/r2.zip","expired":false}
+ {"id":32,"name":"perf-repeat-777-a2.tsv","archive_download_url":"https://example.com/r2.zip","expired":false},
+ {"id":33,"name":"perf-repeat-777-a3.tsv","archive_download_url":"https://example.com/r3.zip","expired":false}
 ]}
 JSON
 
@@ -148,6 +157,8 @@ for attempt in 1 2; do
 done
 [ "$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/repeat/perf-repeat-777-a1.tsv")" -eq 4 ] || { echo "FAIL: repeat a1 行数不是 4"; fail=1; }
 printf '%s' "$out2" | grep -q 'artifact perf-repeat-777-a1.tsv | skip exists' || { echo "FAIL: repeat a1 重跑非幂等：$out2"; fail=1; }
+printf '%s' "$out" | grep -q 'artifact perf-repeat-777-a3.tsv | bad schema' || { echo "FAIL: 错标 sidecar 未判 bad schema：$out"; fail=1; }
+[ ! -e "$REPO/bench/repeat/perf-repeat-777-a3.tsv" ] || { echo "FAIL: 错标 sidecar 被落盘"; fail=1; }
 rows2="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-history.tsv")"
 [ "$rows2" -eq 8 ] || { echo "FAIL: 重跑后行数 $rows2 != 8"; fail=1; }
 
@@ -155,4 +166,4 @@ if [ "$fail" -ne 0 ]; then
   echo "HISTORY_SYNC_ATTEMPTS_TEST FAIL"
   exit 1
 fi
-echo "HISTORY_SYNC_ATTEMPTS_TEST OK (16/16)"
+echo "HISTORY_SYNC_ATTEMPTS_TEST OK (18/18)"

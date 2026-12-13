@@ -215,6 +215,10 @@ for path in sorted(glob.glob(os.path.join(repeat_dir, "perf-repeat-*.tsv"))):
     if not need.issubset(hmap) or any(len(row) != len(data[0]) for row in data[1:]):
         bad += 1
         continue
+    # 文件名与行内 run_id/run_attempt 必须一致；错标的 sidecar 会把 shadow 算到别的 run。
+    if any(row[hmap["run_id"]] != m.group(1) or row[hmap["run_attempt"]] != m.group(2) for row in data[1:]):
+        bad += 1
+        continue
     files += 1
     body = data[1:]
     rows += len(body)

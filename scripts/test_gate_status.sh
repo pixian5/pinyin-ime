@@ -156,6 +156,29 @@ if [ "$RP_SHADOW" = "2" ] && [ "$RP_STATE" = "ok" ]; then
 else
     bad "合成 sidecar" "$(grep '^GATE STATUS REPEAT' <<< "$RP_OUT")"
 fi
+# 文件名 a1、行内 attempt=2：错标 sidecar 必须判 bad，不能把 shadow 算到别的 attempt。
+python3 - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYBAD'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+lines = [ln.rstrip("\n") for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+header = lines[0].split("\t")
+idx = {name: i for i, name in enumerate(header)}
+out = [lines[0]]
+for line in lines[1:]:
+    parts = line.split("\t")
+    parts[idx["run_attempt"]] = "2"
+    out.append("\t".join(parts))
+p.write_text("\n".join(out) + "\n", encoding="utf-8")
+PYBAD
+RB_OUT="$(HISTORY="$TMPR/h.tsv" PINYIN_IME_REPEAT_DIR="$TMPR/repeat" bash scripts/gate-status.sh 2>&1)"
+RB_BAD="$(sed -n 's/^GATE STATUS REPEAT .*| bad \([0-9]*\) |.*/\1/p' <<< "$RB_OUT")"
+RB_STATE="$(sed -n 's/^GATE STATUS REPEAT .*| state \(.*\)$/\1/p' <<< "$RB_OUT")"
+if [ "$RB_BAD" = "1" ] && [ "$RB_STATE" = "bad" ]; then
+    ok "错标 sidecar bad=1 state=bad"
+else
+    bad "错标 sidecar" "$(grep '^GATE STATUS REPEAT' <<< "$RB_OUT")"
+fi
 rm -rf "$TMPR"
 
 # run 审计行（v0.9.419）：开工快照固定打 CI run 的 attempt/run 双口径。

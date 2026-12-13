@@ -1,3 +1,8 @@
+## v0.9.427（2026-12-13）
+- `history-sync.sh` 回捡 repeat sidecar 时逐行校验 `run_id` 与 artifact、`run_attempt` 与文件名一致；不符判 `bad schema`，不落盘。
+- `gate-status.sh` 的 `GATE STATUS REPEAT` 把错标 sidecar 计入 `bad`、`state bad`，不误算 shadow。
+- `HISTORY_SYNC_ATTEMPTS_TEST 18/18`、`GATE_STATUS_TEST 48/48`；不改阈值/判定/D。
+
 ## v0.9.426（2026-12-13）
 - `gate-status.sh` 新增 `GATE STATUS REPEAT`：文件/坏文件/rows/ok/fail/shadow/最新 run/state。
 - `shadow` 按 `(run_id, run_attempt)` 对 history 计数；history 未回捡时 `state partial`。
