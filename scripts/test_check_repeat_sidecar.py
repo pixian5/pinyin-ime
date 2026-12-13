@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check_repeat_sidecar.py 的离线自测（v0.9.435）。"""
+"""check_repeat_sidecar.py 的离线自测（v0.9.437）。"""
 from __future__ import annotations
 
 import subprocess
@@ -101,7 +101,13 @@ def run_dir_case(name: str, files: list[tuple[str, str]], expect: int) -> bool:
     return good
 
 
-def run_history_case(name: str, side_text: str, hist_rows: list[str], expect: int) -> bool:
+def run_history_case(
+    name: str,
+    side_text: str,
+    hist_rows: list[str],
+    expect: int,
+    extra: list[str] | None = None,
+) -> bool:
     """--history 覆盖校验：sidecar 必须包含 history 中同 run/attempt 的每条时间戳。"""
     with tempfile.TemporaryDirectory() as td:
         side = Path(td) / "perf-repeat-123-a1.tsv"
@@ -116,6 +122,8 @@ def run_history_case(name: str, side_text: str, hist_rows: list[str], expect: in
             "--history",
             str(hist),
         ]
+        if extra:
+            cmd.extend(extra)
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     good = proc.returncode == expect
     print(f"{'PASS' if good else 'FAIL'} {name} rc={proc.returncode} expect={expect}")
@@ -247,7 +255,19 @@ def main() -> int:
     for name, text, hist_rows, expect in history_cases:
         if run_history_case(name, text, hist_rows, expect):
             passed += 1
-    total = len(cases) + len(dir_cases) + len(history_cases)
+
+    orphan_hist = [row(run="999", gate="fail", ts=side_ts[0])]
+    if run_history_case("孤立 sidecar 默认不判坏", side_text, orphan_hist, 0):
+        passed += 1
+    if run_history_case(
+        "孤立 sidecar require-history 拒绝",
+        side_text,
+        orphan_hist,
+        1,
+        ["--require-history"],
+    ):
+        passed += 1
+    total = len(cases) + len(dir_cases) + len(history_cases) + 2
     print(f"CHECK_REPEAT_SIDECAR_TEST {passed}/{total}")
     return 0 if passed == total else 1
 

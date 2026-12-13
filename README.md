@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.436`（2026-12-14）
+当前源码版本：`0.9.437`（2026-12-14）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **孤立 sidecar 审计（0.9.437）**：`check_repeat_sidecar.py --dir --history` 新增 `--require-history`，sidecar 的 run/attempt 必须存在于 history，否则 CI 目录审计判失败；`GATE STATUS REPEAT` 对缺 history 仍显示 `partial`。`CHECK_REPEAT_SIDECAR_TEST 28/28`；真实 14 份 / 56 行 / ok 54 / fail 2 全部通过。不改阈值/判定/D。详见 **[孤立 sidecar 审计](docs/20261214-0628-孤立sidecar审计-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0628-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0628-下一步待实现-豆包.md)**。
 - **下载物入口统一契约校验（0.9.436）**：`history-sync.sh` / `pull-ci-repeat.sh` 不再用只看 4 列的内联弱 schema，下载后统一调用 `check_repeat_sidecar.py --file --infer-version`。坏 timestamp/p95/version 在下载阶段就判 `bad schema`/`fail schema`，不落盘。`CHECK_REPEAT_SIDECAR_TEST 26/26`、`HISTORY_SYNC_ATTEMPTS_TEST 20/20`、`PULL_CI_REPEAT_TEST 24/24`；自身 run `49163601300` 整 run success（6 success / 2 skipped），回捡 441/56/36、审计 89/12/85/8/2。不改阈值/判定/D。详见 **[下载物入口统一契约校验](docs/20261214-0455-下载物入口统一契约校验-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0455-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0455-下一步待实现-豆包.md)**。
 - **history 覆盖收紧为完整行（0.9.435）**：`--history` 不再只比时间戳，要求每份 sidecar 原样包含同 run/attempt 的完整 20 列 history 行；漏行、改 `gate`、改 `p95`/`host`/`thr` 任一列都会判坏。`CHECK_REPEAT_SIDECAR_TEST 24/24`（新增 fail 行被改成 ok 用例）、`GATE_STATUS_TEST 51/51`；真实 13 份 sidecar 全部通过；自身 run `49160601979` 整 run success（6 success / 2 skipped），回捡 437/55/35、审计 88/12/84/8/2。不改阈值/判定/D。详见 **[history 覆盖收紧为完整行](docs/20261214-0429-history覆盖收紧为完整行-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0429-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0429-下一步待实现-豆包.md)**。
 - **sidecar 必须覆盖全部 history 行（0.9.434）**：`check_repeat_sidecar.py --history` 要求每份 sidecar 覆盖同 run/attempt 的全部 history 时间戳（按计数校验）；`gate-status` 与 `ci_static --dir` 同源，sidecar 内部合法但漏 fail 行时判 `bad`，不再静默 `state ok`。`CHECK_REPEAT_SIDECAR_TEST 23/23`、`GATE_STATUS_TEST 51/51`；真实 12 份 sidecar 全部覆盖 history；自身 run `49150685741` 整 run success（6 success / 2 skipped），回捡 433/54/34、审计 87/12/83/8/2。不改阈值/判定/D。详见 **[sidecar 覆盖 history 行](docs/20261214-0257-sidecar覆盖history行-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0257-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0257-下一步待实现-豆包.md)**。

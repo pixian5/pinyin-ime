@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""校验 repeat sidecar 的完整契约（v0.9.436）。
+"""校验 repeat sidecar 的完整契约（v0.9.437）。
 
 生产端（CI 的 Export repeat snapshot）与取数端（pull-ci-repeat / history-sync）
 各自校验过一部分，但生产端此前只统计 ok/fail，坏文件仍会被上传，等回捡时才
@@ -81,6 +81,11 @@ def parse_args() -> argparse.Namespace:
         "--history",
         help="perf-history.tsv；给定时要求每份 sidecar 原样包含同 run/attempt 的全部 history 行",
     )
+    parser.add_argument(
+        "--require-history",
+        action="store_true",
+        help="要求 sidecar 的 run/attempt 必须存在于 history（防止孤立证据通过目录审计）",
+    )
     args = parser.parse_args()
     if args.dir and args.version is not None:
         parser.error("--version 不能与 --dir 同用：目录审计按每个文件内部的 version")
@@ -90,6 +95,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("--infer-version 只能用于 --file：目录模式本来就按文件内 version")
     if args.infer_version and args.version is not None:
         parser.error("--infer-version 与 --version 不能同用")
+    if args.require_history and args.history is None:
+        parser.error("--require-history 必须配合 --history 使用")
     return args
 
 
@@ -121,6 +128,7 @@ def validate_file(
     expect_attempt: str | None = None,
     version: str | None = None,
     history_by_key: dict[tuple[str, str], Counter[str]] | None = None,
+    require_history: bool = False,
 ) -> tuple[int, int, int, str]:
     """校验单个文件，返回 (rows, ok, fail, version)。
 
@@ -206,6 +214,14 @@ def validate_file(
         else:
             fail_n += 1
 
+    if history_by_key is not None and require_history:
+        # 孤立证据：sidecar 有 run/attempt，history 里却找不到对应行。开工快照会显示
+        # partial，但目录审计不能把它当通过；否则一份手工 sidecar 可以绕过取证链。
+        if (expect_run, expect_attempt) not in history_by_key:
+            fail(
+                f"{path.name}: history 中没有 run={expect_run} attempt={expect_attempt} "
+                f"的记录，sidecar 是孤立证据"
+            )
     if history_by_key is not None:
         # 完整取证：sidecar 必须原样包含 history 中同 run/attempt 的每一条完整行。
         # history 在失败回滚后只剩 fail 行，sidecar 则是完整重复分布；漏行、改 gate、
@@ -244,7 +260,7 @@ def run(args: argparse.Namespace) -> int:
         else:
             version = current_version()
         rows, ok, fail_n, version = validate_file(
-            path, args.run, args.attempt, version, history_by_key
+            path, args.run, args.attempt, version, history_by_key, args.require_history
         )
         print(
             "REPEAT SIDECAR OK | "
@@ -264,7 +280,7 @@ def run(args: argparse.Namespace) -> int:
     for path in files:
         # 跨版本审计：version=None 时由每个文件的首条数据行决定，单文件内部仍严格一致。
         rows, ok, fail_n, version = validate_file(
-            path, None, None, None, history_by_key
+            path, None, None, None, history_by_key, args.require_history
         )
         total_rows += rows
         total_ok += ok

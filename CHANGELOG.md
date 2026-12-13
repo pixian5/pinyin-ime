@@ -1,3 +1,8 @@
+## v0.9.437（2026-12-14）
+- `check_repeat_sidecar.py` 新增 `--require-history`：目录审计可要求每份 sidecar 的 run/attempt 必须存在于 history，孤立证据不能通过。
+- `ci_static` 目录审计使用 `--require-history`；`GATE STATUS REPEAT` 仍对缺 history 显示 `partial`，不改变状态语义。
+- `CHECK_REPEAT_SIDECAR_TEST 28/28`（新增孤立 sidecar 默认通过/require 拒绝）；不改阈值/判定/D。
+
 ## v0.9.436（2026-12-14）
 - 两个回捡入口下载后不再用内联弱 schema，统一调用 `check_repeat_sidecar.py --file --infer-version`。
 - 坏 timestamp/p95/version 在下载阶段就判 `bad schema`/`fail schema`，不会落盘再等目录审计。
