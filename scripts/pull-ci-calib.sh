@@ -9,6 +9,8 @@
 # 幂等（目标文件已存在即跳过），不写 history、不动趋势表。
 # v0.9.412 起 artifact 名为 perf-calib-<run>-a<attempt>.tsv；同一 run 重跑的两份
 # 会逐一落盘，不再「只取第一份」导致 a2 覆盖/丢失。
+# v0.9.438：下载后统一走 check_calib_snapshot.py 契约校验；已存在文件先复验，
+# 坏文件走 replace bad exists（下载失败时原文件保留）。
 #
 # 用法：
 #   scripts/pull-ci-calib.sh --runs 48956354482,48963535483
@@ -20,6 +22,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="pixian5/pinyin-ime"
 DEST="$ROOT/bench/calib"
+CHECKER="$ROOT/scripts/check_calib_snapshot.py"
 LIMIT=5
 RUNS=""
 DRY=0
@@ -149,8 +152,16 @@ ZIP
     echo "CALIB PULL | run $id | fail layout（解包里没有 perf-calib-*.tsv）" >&2
     return 1
   fi
-  if ! head -n 1 "$tsv" | grep -q 'total_med_ms'; then
-    echo "CALIB PULL | run $id | fail schema（首行缺 total_med_ms）" >&2
+  local validate="$TMP/validate-$name"
+  cp "$tsv" "$validate"
+  local attempt
+  attempt="$(printf '%s' "$name" | sed -n 's/.*-a\([0-9][0-9]*\)\.tsv$/\1/p')"
+  local -a check_args=(--file "$validate" --run "$id" --infer-version)
+  if [ -n "$attempt" ]; then
+    check_args+=(--attempt "$attempt" --require-attempt)
+  fi
+  if ! python3 "$CHECKER" "${check_args[@]}" >/dev/null; then
+    echo "CALIB PULL | run $id | fail schema（统一契约校验失败）" >&2
     return 1
   fi
   cp "$tsv" "$target.part"
@@ -198,9 +209,12 @@ PY
     url="${art#*$'\t'}"
     target="$DEST/$name"
     if [ -f "$target" ]; then
-      echo "CALIB PULL | run $id | skip exists | $name"
-      skip=$((skip + 1))
-      continue
+      if python3 "$CHECKER" --file "$target" --infer-version >/dev/null 2>&1; then
+        echo "CALIB PULL | run $id | skip exists | $name"
+        skip=$((skip + 1))
+        continue
+      fi
+      echo "CALIB PULL | run $id | replace bad exists | $name"
     fi
     if [ "$DRY" = 1 ]; then
       echo "CALIB PULL | run $id | dry | 将下载 $name 到 $target"

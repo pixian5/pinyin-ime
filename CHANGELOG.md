@@ -1,3 +1,8 @@
+## v0.9.438（2026-12-14）
+- 新增 `scripts/check_calib_snapshot.py`：标定 artifact 文件名、15/16 列表头、行宽、run/attempt、phase、version、时间戳与数值范围统一校验。
+- `pull-ci-calib.sh` 下载后统一走该契约；已存在文件先复验，坏文件 `replace bad exists`，下载失败保留原文件。
+- `ci_static` 新增 `--dir bench/calib` 审计与下载入口断言；`CHECK_CALIB_SNAPSHOT_TEST 15/15`、`PULL_CI_CALIB_TEST 16/16`。不改阈值/判定/D。
+
 ## v0.9.437（2026-12-14）
 - `check_repeat_sidecar.py` 新增 `--require-history`：目录审计可要求每份 sidecar 的 run/attempt 必须存在于 history，孤立证据不能通过。
 - `ci_static` 目录审计使用 `--require-history`；`GATE STATUS REPEAT` 仍对缺 history 显示 `partial`，不改变状态语义。

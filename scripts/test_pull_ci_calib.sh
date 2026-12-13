@@ -113,11 +113,18 @@ set -e
 # 4 已存在跳过
 DEST="$TMP/dest"
 mkdir -p "$DEST"
-printf 'exists\n' > "$DEST/perf-calib-123.tsv"
+cp "$TMP/good.tsv" "$DEST/perf-calib-123.tsv"
 CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
   run_case 0 "skip exists" --runs 123 --dest "$DEST"
 CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
   run_case 0 "done 0 | skip 1 | fail 0" --runs 123 --dest "$DEST"
+
+# 4b 坏文件自愈（保留旧文件直到下载校验成功）
+mkdir -p "$TMP/dest_bad"
+printf 'exists\n' > "$TMP/dest_bad/perf-calib-123.tsv"
+CALIB_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-calib-123.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+CALIB_STUB_ZIP="$TMP/good.zip" \
+  run_case 0 "replace bad exists" --runs 123 --dest "$TMP/dest_bad"
 
 # 5 无 artifact
 mkdir -p "$TMP/dest2"
