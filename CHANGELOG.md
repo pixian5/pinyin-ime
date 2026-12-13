@@ -3,6 +3,7 @@
 - 修 addon 长句真实上屏的误红：`test_runtime_fcitx5.sh` 的 GTK dump 原先固定 25s，85 字母长句在慢机上会先 dump 再继续敲键，得到半截 preedit。
 - dump 超时改为 `30000 + 输入长度*100ms`（下限 30s），并由 `PINYINIME_TEST_TYPE_TIMEOUT` 传入 Python；`xdotool type/key` 加 `--clearmodifiers`，避免粘滞修饰键。
 - 真实反例 run `49070509745` addon-acceptance：21 通过 1 失败，长句只捕获 `TEXT=[hcijouzu ]`，但同轮其余短语与 correct 矩阵全绿。
+- 真实 run `49077152788`（`afd2777`）整 run success，addon-acceptance `22 通过，0 失败`。
 - `ci_static` 新增 2 条静态断言；不改产品代码、阈值、判定、D。
 
 ## v0.9.421（2026-12-13）
