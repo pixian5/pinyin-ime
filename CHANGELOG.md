@@ -4,6 +4,7 @@
 - CI `Decode gate` 设置 `perf-repeat-<run>-a<attempt>.tsv` 路径，新增 `Export repeat snapshot` 与 `Upload repeat snapshot`，失败 job 也上传。
 - 新增 `scripts/pull-ci-repeat.sh`：按 run 拉取 `perf-repeat-*` 到 `bench/repeat/`，校验 20 列、`run_id`/`run_attempt`/`gate`，a1/a2 分文件不覆盖。
 - 新增 `GATE_REPEAT` sidecar 断言与 `PULL_CI_REPEAT_TEST 16/16`；只做取证，不改阈值、判定、D、趋势 schema。
+- 真实 run `49095460571` 整 run success，sidecar 4 行 all ok；回捡后 history 391 / 趋势 44 / calib 23，审计 `76/11/72/7/2`。
 
 ## v0.9.423（2026-12-13）
 

@@ -386,3 +386,7 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-13T08:33:28+00:00	0.9.423	decode-gate	1.672	2.587	0.000	0.000	ci	2.385	-8.45	AMD EPYC 9V45 96-Core Processor	4	runnervmdxvd2	AMD EPYC 9V45 96-Core Processor|4|16367500 kB	1.21	fail	ratio	host	49080947219	2
 2026-12-13T08:40:20+00:00	0.9.423	decode-gate	2.580	3.587	0.000	0.000	ci	3.535	-1.47	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.11	fail	ratio	host	49080947219	3
 2026-12-13T08:41:16+00:00	0.9.423	decode-gate	2.519	3.567	0.000	0.000	ci	3.535	-0.89	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.23	fail	ratio	host	49080947219	3
+2026-12-13T10:00:30+00:00	0.9.424	decode-gate	2.022	2.769	0.000	0.000	ci	3.158	12.32	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-254	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.18	ok	ratio	host	49095460571	1
+2026-12-13T10:01:15+00:00	0.9.424	decode-gate	2.026	2.788	0.000	0.000	ci	3.184	12.45	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-254	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.08	ok	ratio	host	49095460571	1
+2026-12-13T10:02:01+00:00	0.9.424	decode-gate	2.022	2.800	0.000	0.000	ci	3.195	12.36	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-254	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.04	ok	ratio	host	49095460571	1
+2026-12-13T10:02:46+00:00	0.9.424	decode-gate	2.055	2.862	0.000	0.000	ci	3.206	10.73	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-254	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.02	ok	ratio	host	49095460571	1
