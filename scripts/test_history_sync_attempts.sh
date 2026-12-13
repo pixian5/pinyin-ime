@@ -14,7 +14,8 @@ REPO="$TMP/repo"
 STUB="$TMP/stub"
 mkdir -p "$REPO/scripts" "$STUB/bin" "$STUB/extract" "$REPO/bench/perf"
 cp "$ROOT/scripts/history-sync.sh" "$ROOT/scripts/merge-history.sh" \
-   "$ROOT/scripts/perf_trend.py" "$ROOT/scripts/perf_thresholds.py" "$REPO/scripts/"
+   "$ROOT/scripts/perf_trend.py" "$ROOT/scripts/perf_thresholds.py" \
+   "$ROOT/scripts/check_repeat_sidecar.py" "$REPO/scripts/"
 cp "$ROOT/bench/perf/thresholds.json" "$REPO/bench/perf/thresholds.json"
 
 HEADER="$(head -n 1 "$ROOT/bench/perf-history.tsv")"
@@ -159,6 +160,12 @@ done
 printf '%s' "$out2" | grep -q 'artifact perf-repeat-777-a1.tsv | skip exists' || { echo "FAIL: repeat a1 重跑非幂等：$out2"; fail=1; }
 printf '%s' "$out" | grep -q 'artifact perf-repeat-777-a3.tsv | bad schema' || { echo "FAIL: 错标 sidecar 未判 bad schema：$out"; fail=1; }
 [ ! -e "$REPO/bench/repeat/perf-repeat-777-a3.tsv" ] || { echo "FAIL: 错标 sidecar 被落盘"; fail=1; }
+# 已落盘的坏 sidecar 不能盲跳，必须删除并重拉为完整 4 行。
+printf 'broken\n' > "$REPO/bench/repeat/perf-repeat-777-a1.tsv"
+out3="$(run_once)"
+printf '%s' "$out3" | grep -q 'artifact perf-repeat-777-a1.tsv | replace bad exists' || { echo "FAIL: 坏 sidecar 未触发替换：$out3"; fail=1; }
+[ "$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/repeat/perf-repeat-777-a1.tsv")" -eq 4 ] || { echo "FAIL: 坏 sidecar 未重拉为 4 行"; fail=1; }
+printf '%s' "$out3" | grep -q 'artifact perf-repeat-777-a1.tsv | rows 4 | ok 4 | fail 0 | history 4 | shadow 0 | saved' || { echo "FAIL: 坏 sidecar 重拉日志不完整：$out3"; fail=1; }
 rows2="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$REPO/bench/perf-history.tsv")"
 [ "$rows2" -eq 8 ] || { echo "FAIL: 重跑后行数 $rows2 != 8"; fail=1; }
 
@@ -166,4 +173,4 @@ if [ "$fail" -ne 0 ]; then
   echo "HISTORY_SYNC_ATTEMPTS_TEST FAIL"
   exit 1
 fi
-echo "HISTORY_SYNC_ATTEMPTS_TEST OK (18/18)"
+echo "HISTORY_SYNC_ATTEMPTS_TEST OK (20/20)"

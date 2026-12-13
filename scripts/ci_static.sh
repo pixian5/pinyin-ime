@@ -337,6 +337,9 @@ check "repeat 回捡先于趋势守卫" bash -c 'a=$(grep -n "# ---- repeat side
 check "CI 重复门禁写 sidecar" grep -Fq 'PINYIN_IME_REPEAT_OUT: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "CI 上传重复 sidecar" grep -Fq 'name: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "CI 上传前校验 sidecar" grep -Fq 'check_repeat_sidecar.py' .github/workflows/ci.yml
+check "history-sync 已存在 sidecar 先复验" grep -q 'repeat_sidecar_ok' scripts/history-sync.sh
+check "pull-ci-repeat 已存在 sidecar 先复验" grep -q 'existing_sidecar_ok' scripts/pull-ci-repeat.sh
+check "两入口坏 sidecar 自愈" bash -c 'grep -q "replace bad exists" scripts/history-sync.sh && grep -q "replace bad exists" scripts/pull-ci-repeat.sh'
 check "标定数据目录存在" test -d bench/calib
 check "标定数据含 0.9.403 首对" test -s bench/calib/perf-calib-48956354482.tsv
 check "标定数据口径为 15 列" bash -c 'head -n1 bench/calib/perf-calib-48956354482.tsv | awk -F"\t" "{exit NF==15?0:1}"'

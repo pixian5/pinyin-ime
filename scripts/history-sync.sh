@@ -203,6 +203,17 @@ else
 fi
 
 # ---- repeat sidecar ----
+
+# v0.9.430：已存在 sidecar 不盲跳，按生产端契约复验；坏文件删除后重拉。
+repeat_sidecar_ok() {
+  local file="$1" run="$2" attempt="$3" ver
+  [ "$attempt" != "-" ] || return 1
+  ver="$(awk -F'\t' 'NR==2 {print $2}' "$file" 2>/dev/null || true)"
+  [ -n "$ver" ] || return 1
+  python3 "$ROOT/scripts/check_repeat_sidecar.py" --file "$file" \
+    --run "$run" --attempt "$attempt" --version "$ver" >/dev/null 2>&1
+}
+
 # 0.9.425：sidecar 必须在趋势守卫提前退之前落盘。全红 run 没有任何 gate=ok，
 # 恰好是 sidecar 最有用的时候；若放在趋势段之后，history-sync 会提前 exit 0。
 mapfile -t REPEAT_ARTS < <(list_repeat_artifacts "$RUN_ID")
@@ -223,9 +234,17 @@ else
     [ -n "$REP_ATTEMPT" ] || REP_ATTEMPT="-"
     TARGET="$REPEAT_DIR/$REP_NAME"
     if [ -f "$TARGET" ]; then
-      echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | skip exists"
-      REP_SKIP=$((REP_SKIP + 1))
-      continue
+      if repeat_sidecar_ok "$TARGET" "$RUN_ID" "$REP_ATTEMPT"; then
+        echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | skip exists"
+        REP_SKIP=$((REP_SKIP + 1))
+        continue
+      fi
+      if [ "$DRY_RUN" = "1" ]; then
+        echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | dry | replace bad exists"
+        continue
+      fi
+      echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | replace bad exists"
+      rm -f "$TARGET"
     fi
     if [ "$DRY_RUN" = "1" ]; then
       echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | dry | 将下载"

@@ -189,6 +189,18 @@ VALID
   echo "REPEAT PULL | run $id | ok | $(basename "$target") | $rows 行"
 }
 
+
+# v0.9.430：已存在文件不盲跳。先用生产端同一契约复验，坏文件删掉重拉；
+# 历史 sidecar 版本可能不是当前 VERSION，按文件首条数据行的 version 校验。
+existing_sidecar_ok() {
+  local file="$1" run="$2" attempt="$3" ver
+  [ -n "$attempt" ] || return 1
+  ver="$(awk -F'\t' 'NR==2 {print $2}' "$file" 2>/dev/null || true)"
+  [ -n "$ver" ] || return 1
+  python3 "$ROOT/scripts/check_repeat_sidecar.py" --file "$file" \
+    --run "$run" --attempt "$attempt" --version "$ver" >/dev/null 2>&1
+}
+
 IFS=',' read -r -a RUN_IDS <<< "$RUNS"
 for raw in "${RUN_IDS[@]}"; do
   id="$(printf '%s' "$raw" | tr -d '[:space:]')"
@@ -228,10 +240,20 @@ PY
     name="${art%%$'\t'*}"
     url="${art#*$'\t'}"
     target="$DEST/$name"
+    attempt="$(printf '%s' "$name" | sed -nE 's/.*-a([0-9]+)[.]tsv$/\1/p')"
     if [ -f "$target" ]; then
-      echo "REPEAT PULL | run $id | skip exists | $name"
-      skip=$((skip + 1))
-      continue
+      if existing_sidecar_ok "$target" "$id" "$attempt"; then
+        echo "REPEAT PULL | run $id | skip exists | $name"
+        skip=$((skip + 1))
+        continue
+      fi
+      if [ "$DRY" = 1 ]; then
+        echo "REPEAT PULL | run $id | dry | replace bad exists | $name"
+        ok=$((ok + 1))
+        continue
+      fi
+      echo "REPEAT PULL | run $id | replace bad exists | $name"
+      rm -f "$target"
     fi
     if [ "$DRY" = 1 ]; then
       echo "REPEAT PULL | run $id | dry | 将下载 $name 到 $target"

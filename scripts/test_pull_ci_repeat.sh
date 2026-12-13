@@ -120,11 +120,23 @@ set -e
 # 4 已存在跳过
 DEST="$TMP/dest"
 mkdir -p "$DEST"
-printf 'exists\n' > "$DEST/perf-repeat-123-a1.tsv"
+cp "$TMP/good.tsv" "$DEST/perf-repeat-123-a1.tsv"
 REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
   run_case 0 "skip exists" --runs 123 --dest "$DEST"
 REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
   run_case 0 "done 0 | skip 1 | fail 0" --runs 123 --dest "$DEST"
+
+# 4b 已存在坏文件：不能盲跳，必须替换成远端好文件
+mkdir -p "$TMP/dest_bad"
+printf 'broken\n' > "$TMP/dest_bad/perf-repeat-123-a1.tsv"
+REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+REPEAT_STUB_ZIP="$TMP/good.zip" \
+  run_case 0 "replace bad exists" --runs 123 --dest "$TMP/dest_bad"
+if [ "$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$TMP/dest_bad/perf-repeat-123-a1.tsv")" -eq 4 ]; then
+  ok
+else
+  bad "坏文件未被替换"
+fi
 
 # 5 无 artifact
 mkdir -p "$TMP/dest2"

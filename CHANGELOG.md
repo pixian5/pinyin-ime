@@ -1,3 +1,8 @@
+## v0.9.430（2026-12-13）
+- `history-sync.sh` / `pull-ci-repeat.sh` 已存在 sidecar 先按生产端契约复验，坏文件删除重拉，不再 `skip exists` 掩盖坏证据。
+- 历史 sidecar 版本按文件数据行 version 校验，不强制当前 VERSION。
+- `HISTORY_SYNC_ATTEMPTS_TEST 20/20`、`PULL_CI_REPEAT_TEST 20/20`；不改阈值/判定/D。
+
 ## v0.9.429（2026-12-13）
 - 新增 `check_repeat_sidecar.py`：CI 上传前校验真实 sidecar 文件名、20 列固定顺序、行宽、gate、run_id/run_attempt、version、p95、时间戳。
 - 新增 `CHECK_REPEAT_SIDECAR_TEST 14/14`；`ci_static` 增加“CI 上传前校验 sidecar”断言。
