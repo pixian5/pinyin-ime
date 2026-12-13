@@ -189,3 +189,6 @@ perf-calib-*.tsv
 !bench/calib/perf-calib-*.tsv
 perf-history-*.tsv
 perf-trend-ci-*.tsv
+perf-repeat-*.tsv
+!bench/repeat/perf-repeat-*.tsv
+bench/repeat/*.part

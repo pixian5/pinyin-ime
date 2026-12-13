@@ -69,7 +69,40 @@ jobs:
           # 同一 job 内重复门禁补同宿样本；默认 4（3 条种子 + 第 4 次验证 same）。
           # 仓库变量 PINYIN_IME_GATE_REPEATS=1 可回退单次，=3 可只补 3 条。
           GATE_REPEATS: ${{ vars.PINYIN_IME_GATE_REPEATS }}
+          # v0.9.424：4 次重复的完整结果写 sidecar；失败回滚后仍能看 n/ok/fail 分布。
+          PINYIN_IME_REPEAT_OUT: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
         run: npm run --silent gate:repeat
+
+      # v0.9.424：sidecar 与 history 回滚解耦，失败 job 也上传完整 repeats。
+      - name: Export repeat snapshot
+        if: always()
+        run: |
+          file="perf-repeat-${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}.tsv"
+          if [ -s "$file" ]; then
+            rows="$(awk 'NR>1 && NF>0 {n++} END{print n+0}' "$file")"
+            ok="$(awk -F'\t' 'NR>1 && NF>=16 && tolower($16)=="ok" {n++} END{print n+0}' "$file")"
+            failn="$(awk -F'\t' 'NR>1 && NF>=16 && tolower($16)=="fail" {n++} END{print n+0}' "$file")"
+            echo "PERF REPEAT ARTIFACT | $file | rows $rows | ok $ok | fail $failn"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              {
+                echo "### Perf repeat sidecar"
+                echo '```tsv'
+                cat "$file"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "PERF REPEAT ARTIFACT | skip | no sidecar for run ${GITHUB_RUN_ID}"
+          fi
+
+      - name: Upload repeat snapshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
+          path: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
+          if-no-files-found: warn
+          retention-days: 30
 
       # 0.9.400：gate 之后同一位置再标一次，用前后两值看 run 内机器漂移。
       - name: Calibration probe after gate

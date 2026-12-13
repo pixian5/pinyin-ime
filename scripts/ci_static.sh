@@ -154,7 +154,8 @@ echo "=== shell 语法 ==="
 for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
          scripts/build_release.sh scripts/build_packages.sh scripts/ci_static.sh \
          scripts/gate-decode.sh scripts/gate-stable.sh scripts/gate-repeat.sh \
-         scripts/test_gate_repeat.sh scripts/preflight.sh \
+         scripts/test_gate_repeat.sh scripts/pull-ci-repeat.sh scripts/test_pull_ci_repeat.sh \
+         scripts/preflight.sh \
          scripts/history-sync.sh packaging/runtime-start.sh packaging/runtime-stop.sh; do
     check "bash -n $f" bash -n "$f"
 done
@@ -320,6 +321,12 @@ check "门禁标定配对自测" python3 scripts/test_gate_calib_join.py
 check "标定配对复用 history 解析" grep -q 'gate.read_rows' scripts/gate-calib-join.py
 check "标定配对打印同机残差" grep -q -- 'CALIB JOIN PAIR |' scripts/gate-calib-join.py
 check "CI 标定拉取自测" bash scripts/test_pull_ci_calib.sh
+check "重复门禁 sidecar 自测" bash scripts/test_gate_repeat.sh
+check "重复 sidecar 拉取自测" bash scripts/test_pull_ci_repeat.sh
+check "重复 sidecar 数据目录存在" test -d bench/repeat
+check "重复 sidecar 拉取逐 artifact 落盘" grep -Fq 'for art in "${ARTS[@]}"' scripts/pull-ci-repeat.sh
+check "CI 重复门禁写 sidecar" grep -Fq 'PINYIN_IME_REPEAT_OUT: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check "CI 上传重复 sidecar" grep -Fq 'name: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "标定数据目录存在" test -d bench/calib
 check "标定数据含 0.9.403 首对" test -s bench/calib/perf-calib-48956354482.tsv
 check "标定数据口径为 15 列" bash -c 'head -n1 bench/calib/perf-calib-48956354482.tsv | awk -F"\t" "{exit NF==15?0:1}"'
@@ -463,7 +470,6 @@ check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS
 check "CI apt 源防护自测" python3 scripts/test_check_ci_apt_sources.py
 check "CI apt 源防护覆盖所有 job" python3 scripts/check_ci_apt_sources.py
 check "门禁标定探针自测" python3 scripts/test_gate_calib.py
-check "同宿重复门禁自测" bash scripts/test_gate_repeat.sh
 check "history off 不判失败（只测不写）" grep -Fq 'history_write and not history_ok' scripts/gate-stable.sh
 check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 check "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml

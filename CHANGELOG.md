@@ -1,3 +1,10 @@
+## v0.9.424（2026-12-13）
+
+- `gate-repeat.sh` 新增 `PINYIN_IME_REPEAT_OUT` sidecar：每次重复前后按 history 行数差抄下本轮新增行，失败回滚只改 history，sidecar 仍保留完整 `repeats / ok / fail` 分布。
+- CI `Decode gate` 设置 `perf-repeat-<run>-a<attempt>.tsv` 路径，新增 `Export repeat snapshot` 与 `Upload repeat snapshot`，失败 job 也上传。
+- 新增 `scripts/pull-ci-repeat.sh`：按 run 拉取 `perf-repeat-*` 到 `bench/repeat/`，校验 20 列、`run_id`/`run_attempt`/`gate`，a1/a2 分文件不覆盖。
+- 新增 `GATE_REPEAT` sidecar 断言与 `PULL_CI_REPEAT_TEST 16/16`；只做取证，不改阈值、判定、D、趋势 schema。
+
 ## v0.9.423（2026-12-13）
 
 - `history-sync.sh` 增加失败趋势守卫：某个 attempt 的 history artifact 没有 `gate=ok` 样本时，对应 `perf-trend-ci-...-aN.tsv` 直接跳过，不把历史失败 run 的旧绿色趋势重新灌回曲线；history 的 fail 行照常合并。

@@ -13,20 +13,21 @@ case_4() {
   local dir="$TMP/four"
   mkdir -p "$dir/scripts" "$dir/bench" "$dir/run"
   cp "$ROOT/scripts/gate-repeat.sh" "$dir/scripts/gate-repeat.sh"
-  printf 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\n' > "$dir/bench/perf-history.tsv"
+  printf 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\n' > "$dir/bench/perf-history.tsv"
 
   # 假门禁：每调用一次追加 1 条 history，并记录当时的趋势开关值。
   cat > "$dir/scripts/gate-stable.sh" <<'FAKE'
 #!/bin/bash
 set -euo pipefail
-printf '2026-12-08T00:00:00+08:00\t0.9.344\tdecode-gate\t2.000\t3.000\t0.000\t0.000\tci\t3.400\t11.76\tfake\t2\tfake-host\tfake|2\t0.10\n' >> bench/perf-history.tsv
+printf '2026-12-08T00:00:00+08:00\t0.9.344\tdecode-gate\t2.000\t3.000\t0.000\t0.000\tci\t3.400\t11.76\tfake\t2\tfake-host\tfake|2\t0.10\tok\n' >> bench/perf-history.tsv
 printf '%s\n' "${PINYIN_IME_TREND_RECORD-__unset__}" >> calls.log
 exit "${FAKE_GATE_RC:-0}"
 FAKE
   chmod +x "$dir/scripts/gate-stable.sh"
 
   set +e
-  RUNNER_TEMP="$dir/run" GATE_REPEATS=4 bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
+  RUNNER_TEMP="$dir/run" GATE_REPEATS=4 PINYIN_IME_REPEAT_OUT="$dir/repeat.tsv" \
+    bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
   local rc=$?
   set -e
   if [ "$rc" -ne 0 ]; then
@@ -48,6 +49,16 @@ FAKE
   calls="$(paste -sd, "$dir/calls.log" 2>/dev/null || true)"
   if [ "$calls" != "0,0,0,__unset__" ]; then
     echo "FAIL: trend calls=$calls expected=0,0,0,__unset__"
+    fail=1
+  fi
+  local side_rows
+  side_rows="$(awk 'NR > 1 && NF > 0 {n++} END{print n+0}' "$dir/repeat.tsv")"
+  if [ "$side_rows" -ne 4 ]; then
+    echo "FAIL: full-green sidecar rows=$side_rows expected=4"
+    fail=1
+  fi
+  if ! grep -q 'GATE REPEAT SIDECAR | rows 4 | ok 4 | fail 0' "$dir/out"; then
+    echo "FAIL: full-green sidecar 计数不对"
     fail=1
   fi
 }
@@ -190,7 +201,8 @@ FAKE
   chmod +x "$dir/scripts/gate-stable.sh"
 
   set +e
-  GATE_REPEATS=4 bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
+  GATE_REPEATS=4 PINYIN_IME_REPEAT_OUT="$dir/repeat.tsv" \
+    bash "$dir/scripts/gate-repeat.sh" >"$dir/out" 2>&1
   local rc=$?
   set -e
   if [ "$rc" -ne 1 ]; then
@@ -210,6 +222,21 @@ FAKE
   fi
   if ! grep -q 'history +1' "$dir/out"; then
     echo "FAIL: fail-keep-hist summary 不是 +1"
+    fail=1
+  fi
+  local side_rows side_gate
+  side_rows="$(awk 'NR > 1 && NF > 0 {n++} END{print n+0}' "$dir/repeat.tsv")"
+  side_gate="$(awk -F'\t' 'NR > 1 && NF >= 16 {print $16}' "$dir/repeat.tsv" | paste -sd, -)"
+  if [ "$side_rows" -ne 4 ]; then
+    echo "FAIL: fail-keep-hist sidecar rows=$side_rows expected=4（history 回滚不撤 sidecar）"
+    fail=1
+  fi
+  if [ "$side_gate" != "ok,fail,ok,ok" ]; then
+    echo "FAIL: fail-keep-hist sidecar gate=$side_gate expected=ok,fail,ok,ok"
+    fail=1
+  fi
+  if ! grep -q 'GATE REPEAT SIDECAR | rows 4 | ok 3 | fail 1' "$dir/out"; then
+    echo "FAIL: fail-keep-hist sidecar 计数不对"
     fail=1
   fi
 }

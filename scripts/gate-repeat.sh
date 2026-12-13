@@ -6,6 +6,9 @@
 # 前 N-1 次关闭趋势记录；最后一次仅在本轮此前全绿时按原设置记录。
 # v0.9.421：只要前序有 fail，最后一次即使门禁绿也不写趋势——该 job 仍退出 1，
 # 否则失败 job 会留下一条 gate=ok 的绿色趋势行，污染健康曲线。
+# v0.9.422：修 addon 长句提前 dump 误红（见 test_runtime_fcitx5.sh）。
+# v0.9.424：把逐次重复的完整 history 行抄到 PINYIN_IME_REPEAT_OUT 指定的 sidecar，
+# 失败回滚后仍能看到 repeats N / ok K / fail F，避免 artifact 只剩 fail 行。
 # 任何一次 fail 都会在结束时回滚本次新增 history，避免失败门禁的（部分）样本
 # 进入下一次重复的阈值窗口；逐次指标仍保留在 bench/perf-runs 和 job 日志里。
 # v0.9.372：回滚只撤「非 fail 行」。0.9.370 起失败本身会写一条 gate=fail 留痕，
@@ -29,6 +32,13 @@ fi
 HISTORY="$ROOT/bench/perf-history.tsv"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# v0.9.424：失败 job 会回滚本次新增的绿行，只留下 gate=fail 留痕，
+# 于是 4 次重复的门禁结果在 artifact 里只剩「失败的那几条」。这里把逐次
+# 新增的 history 行先抄一份 sidecar，和 history 是否回滚解耦：artifact 里
+# 能看到 repeats 4 / ok 2 / fail 2 的完整分布，而不是只剩 2 条 fail。
+REPEAT_OUT="${PINYIN_IME_REPEAT_OUT:-}"
+REPEAT_ROWS="$TMP/perf-repeat-rows.tsv"
+: > "$REPEAT_ROWS"
 HISTORY_EXISTED=0
 if [ -f "$HISTORY" ]; then
   HISTORY_EXISTED=1
@@ -65,8 +75,17 @@ for i in $(seq 1 "$REPEATS"); do
     fi
   fi
   echo "GATE REPEAT | $i/$REPEATS | trend-record ${PINYIN_IME_TREND_RECORD:-default}" >&2
+  before_i="$(history_rows)"
   bash scripts/gate-stable.sh
   rc=$?
+  after_i="$(history_rows)"
+  if [ "$after_i" -gt "$before_i" ]; then
+    tail -n "$((after_i - before_i))" "$HISTORY" >> "$REPEAT_ROWS"
+  elif [ "$REPEAT_OUT" != "" ]; then
+    # gate-stable 在写 history 前就失败时不会有行；sidecar 里留一条显式提示，
+    # 避免「repeats 4 但 sidecar rows 3」被误读成丢失。
+    echo "GATE REPEAT SIDECAR | $i/$REPEATS | no new history row | rc=$rc" >&2
+  fi
   if [ "$rc" -ne 0 ]; then
     fails=$((fails + 1))
     echo "GATE REPEAT WARN | $i/$REPEATS failed rc=$rc（继续采样）" >&2
@@ -110,6 +129,24 @@ if [ "$fails" -gt 0 ]; then
     KEPT_NEW=0
   fi
   echo "GATE REPEAT ROLLBACK | removed $((RAW_ADDED - KEPT_NEW)) rows | kept fail $KEPT_NEW | total $AFTER | fails $fails" >&2
+fi
+
+# v0.9.424：sidecar 在 history 回滚之后写，内容来自 REPEAT_ROWS（回滚前逐次抄下的行），
+# 因此失败 job 也能保留完整 4 次分布。只做取证，不参与阈值/判定，也不并入 history。
+SIDE_N="$(awk 'NF > 0 { n++ } END { print n + 0 }' "$REPEAT_ROWS")"
+SIDE_OK="$(awk -F'\t' 'NF >= 16 && tolower($16) == "ok" { n++ } END { print n + 0 }' "$REPEAT_ROWS")"
+SIDE_FAIL="$(awk -F'\t' 'NF >= 16 && tolower($16) == "fail" { n++ } END { print n + 0 }' "$REPEAT_ROWS")"
+if [ "$REPEAT_OUT" != "" ]; then
+  mkdir -p "$(dirname "$REPEAT_OUT")"
+  {
+    if [ -f "$HISTORY" ]; then
+      head -n 1 "$HISTORY"
+    fi
+    cat "$REPEAT_ROWS"
+  } > "$REPEAT_OUT"
+  echo "GATE REPEAT SIDECAR | rows $SIDE_N | ok $SIDE_OK | fail $SIDE_FAIL | path $REPEAT_OUT" >&2
+else
+  echo "GATE REPEAT SIDECAR | skipped | PINYIN_IME_REPEAT_OUT not set" >&2
 fi
 echo "GATE REPEAT SUMMARY | repeats $REPEATS | history +$ADDED | total $AFTER | fails $fails" >&2
 
