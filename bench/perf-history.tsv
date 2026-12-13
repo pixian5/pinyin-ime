@@ -398,3 +398,7 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-13T12:01:07+00:00	0.9.426	decode-gate	2.149	3.002	0.000	0.000	ci	3.521	14.73	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.22	ok	ratio	host	49106559113	1
 2026-12-13T12:01:57+00:00	0.9.426	decode-gate	2.144	3.046	0.000	0.000	ci	3.512	13.25	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.09	ok	ratio	host	49106559113	1
 2026-12-13T12:02:48+00:00	0.9.426	decode-gate	2.227	3.190	0.000	0.000	ci	3.503	8.94	AMD EPYC 9V74 80-Core Processor	4	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor|4|16367500 kB	1.24	ok	ratio	host	49106559113	1
+2026-12-13T12:39:34+00:00	0.9.427	decode-gate	2.232	3.079	0.000	0.000	ci	4.000	23.02	Intel(R) Xeon(R) 6973P-C	4	runnervmdxvd2	Intel(R) Xeon(R) 6973P-C|4|16366484 kB	1.29	ok	abs	host	49110351618	1
+2026-12-13T12:40:25+00:00	0.9.427	decode-gate	2.264	3.161	0.000	0.000	ci	3.541	10.73	Intel(R) Xeon(R) 6973P-C	4	runnervmdxvd2	Intel(R) Xeon(R) 6973P-C|4|16366484 kB	1.31	ok	ratio	host	49110351618	1
+2026-12-13T12:41:15+00:00	0.9.427	decode-gate	2.285	3.175	0.000	0.000	ci	3.588	11.51	Intel(R) Xeon(R) 6973P-C	4	runnervmdxvd2	Intel(R) Xeon(R) 6973P-C|4|16366484 kB	1.19	ok	ratio	host	49110351618	1
+2026-12-13T12:42:06+00:00	0.9.427	decode-gate	2.240	3.143	0.000	0.000	ci	3.635	13.54	Intel(R) Xeon(R) 6973P-C	4	runnervmdxvd2	Intel(R) Xeon(R) 6973P-C|4|16366484 kB	1.08	ok	ratio	host	49110351618	1
