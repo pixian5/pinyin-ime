@@ -64,8 +64,10 @@ rows = [
     "fake\t4\tfake-host\tfake|4\t0.1\tok\tratio\thost\t123\t1",
 ]
 for attempt in ("1", "2"):
+    # 行内 run_attempt 必须跟文件名一致；a2 不能复用 a1 的样本。
+    rows_attempt = [r.rsplit("\t", 1)[0] + "\t" + attempt for r in rows]
     tsv = tmp / f"repeat-a{attempt}.tsv"
-    tsv.write_text(header + "\n".join(rows) + "\n", encoding="utf-8")
+    tsv.write_text(header + "\n".join(rows_attempt) + "\n", encoding="utf-8")
     with zipfile.ZipFile(tmp / f"a{attempt}.zip", "w") as zf:
         zf.write(tsv, f"perf-repeat-123-a{attempt}.tsv")
 
@@ -78,6 +80,11 @@ with zipfile.ZipFile(tmp / "bad.zip", "w") as zf:
     zf.writestr("perf-repeat-123-a1.tsv", "timestamp\tp95_ms\tgate\n2026-12-13\t3.0\tok\n")
 with zipfile.ZipFile(tmp / "empty.zip", "w") as zf:
     zf.writestr("perf-repeat-123-a1.tsv", header)
+# 错标：文件名 a2，行内 run_attempt=1。
+wrong = tmp / "wrong.tsv"
+wrong.write_text(header + "\n".join(rows) + "\n", encoding="utf-8")
+with zipfile.ZipFile(tmp / "wrong.zip", "w") as zf:
+    zf.write(wrong, "perf-repeat-123-a2.tsv")
 PY
 
 run_case() {
@@ -167,6 +174,13 @@ mkdir -p "$TMP/dest5"
 REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
   run_case 0 "dry" --runs 123 --dest "$TMP/dest5" --dry-run
 [ ! -s "$TMP/dest5/perf-repeat-123-a1.tsv" ] && ok || bad "dry-run 竟然落盘了"
+
+# 12 错标 sidecar：文件名 a2、行内 attempt=1，必须拒绝且不落盘
+mkdir -p "$TMP/dest8"
+REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a2.tsv","archive_download_url":"https://example.com/wrong.zip"}]}' \
+REPEAT_STUB_ZIP="$TMP/wrong.zip" \
+  run_case 3 "run_attempt=1 与 artifact a2 不符" --runs 123 --dest "$TMP/dest8"
+[ ! -s "$TMP/dest8/perf-repeat-123-a2.tsv" ] && ok || bad "错标 sidecar 被落盘"
 
 echo "PULL_CI_REPEAT_TEST $pass/$((pass + fail))"
 [ "$fail" = 0 ]

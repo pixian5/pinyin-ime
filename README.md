@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.427`（2026-12-13）
+当前源码版本：`0.9.428`（2026-12-13）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **手工补拉 sidecar 取值校验（0.9.428）**：`pull-ci-repeat.sh` 下载后除 schema/列宽外，逐行校验 `run_id` 与 artifact、`run_attempt` 与文件名 `aN`；不符判 `fail schema`、不落盘。此前该手工入口仍只做 schema，错标文件会进 `bench/repeat/` 再靠 `gate-status` 事后标 `bad`，现在入口即拒。`PULL_CI_REPEAT_TEST 18/18`（新增 a2 错标夹具，另修正 a2 夹具此前复用 a1 attempt=1 的漏洞）。只做取证校验，不改阈值/判定/D。详见 **[手工补拉取值校验](docs/20261213-2053-手工补拉取值校验-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261213-2053-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261213-2053-下一步待实现-豆包.md)**。
 - **sidecar 取值校验（0.9.427）**：`history-sync.sh` 自动回捡 repeat sidecar 时，除 20 列/表头/列宽外，逐行校验 `run_id` 与 artifact run 一致、`run_attempt` 与文件名 `aN` 一致；错标文件判 `bad schema` 且不落盘。`gate-status.sh` 的 `GATE STATUS REPEAT` 同样把错标文件计入 `bad`、`state bad`，不把 shadow 算到别的 run/attempt。`HISTORY_SYNC_ATTEMPTS_TEST 18/18`（新增错标 a3 夹具）、`GATE_STATUS_TEST 48/48`（新增错标 sidecar → `bad 1 state bad`）。自身 run `49110351618` 整 run success；真实回捡后 `files 4 | bad 0 | rows 16 | ok 16 | fail 0 | shadow 0 | state ok`。只做取证校验，不改阈值/判定/D。详见 **[sidecar 取值校验](docs/20261213-2030-sidecar取值校验-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261213-2030-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261213-2030-下一步待实现-豆包.md)**。
 - **开工快照显示 repeat sidecar（0.9.426）**：`gate-status.sh` 新增 `GATE STATUS REPEAT` 行，只读汇总 `bench/repeat/` 的文件数、坏文件数、rows、ok/fail、被 history 回滚隐藏的 `shadow`、最新 run/attempt 与状态；新增 `PINYIN_IME_REPEAT_DIR` 覆盖目录。`shadow` 按 `(run_id, run_attempt)` 对 history 计数，history 未回捡该 run 时明确打 `state partial`，不把缺失当 0。只做可见化，不参与 READY/阈值/判定/D。`GATE_STATUS_TEST 47/47`（合成 4 行 sidecar、history 2 条 fail → `shadow 2 | state ok`）；自身 run `49106559113` 整 run success，真实输出 `files 3 | rows 12 | ok 12 | fail 0 | shadow 0 | state ok`。详见 **[开工快照显示 repeat](docs/20261213-1949-开工快照显示repeat-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261213-1949-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261213-1949-下一步待实现-豆包.md)**。
 - **repeat sidecar 自动回捡（0.9.425）**：`history-sync.sh` 在 history 之后、趋势守卫之前自动下载 `perf-repeat-<run>-a<attempt>.tsv` 到 `bench/repeat/`，逐份校验 20 列与 `run_id`/`run_attempt`/`gate`；全红 run 没有 `gate=ok` 时 sidecar 也先落盘，不再被 `exit 0` 跳过。每份打 `rows / ok / fail / history / shadow`，`shadow` 是 sidecar 比同 attempt history artifact 多出的行，直接暴露被回滚隐藏的绿行。`pull-ci-history` 自动获得 sidecar，`pull-ci-repeat` 保留手工回填。`HISTORY_SYNC_ATTEMPTS_TEST 16/16`、`HISTORY_SYNC_TREND_GUARD_TEST 10/10`；自身 run `49099248734` 自动回捡 sidecar 4 行 all ok（p95 2.645–2.698、thr 3.097），整 run success；回捡后 history 395 / 趋势 45 / calib 24，审计 `77/11/73/7/2`。不改阈值/判定/D/趋势 schema。详见 **[repeat sidecar 自动回捡](docs/20261213-1830-repeat-sidecar自动回捡-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261213-1830-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261213-1830-下一步待实现-豆包.md)**。

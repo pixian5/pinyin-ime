@@ -1,3 +1,8 @@
+## v0.9.428（2026-12-13）
+- `pull-ci-repeat.sh` 手工补拉逐行校验 `run_id`/`run_attempt` 与文件名一致；不符判 `fail schema`，不落盘。
+- 修正自测 a2 夹具复用 a1 attempt=1 的漏洞；新增 a2 错标拒绝用例。
+- `PULL_CI_REPEAT_TEST 18/18`；不改阈值/判定/D。
+
 ## v0.9.427（2026-12-13）
 - `history-sync.sh` 回捡 repeat sidecar 时逐行校验 `run_id` 与 artifact、`run_attempt` 与文件名一致；不符判 `bad schema`，不落盘。
 - `gate-status.sh` 的 `GATE STATUS REPEAT` 把错标 sidecar 计入 `bad`、`state bad`，不误算 shadow。

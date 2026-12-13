@@ -122,8 +122,13 @@ failn=0
 download_artifact() {
   # $1=run id  $2=archive url  $3=目标文件
   local id="$1" url="$2" target="$3"
-  local key
+  local key attempt
   key="$(basename "$target" .tsv)"
+  attempt="$(printf '%s' "$(basename "$target")" | sed -nE 's/.*-a([0-9]+)[.]tsv$/\1/p')"
+  if [ -z "$attempt" ]; then
+    echo "REPEAT PULL | run $id | fail layout（文件名无 a<attempt>：$(basename "$target")）" >&2
+    return 1
+  fi
   local zip="$TMP/$key.zip" out="$TMP/$key.out"
   rm -rf "$out"
   mkdir -p "$out"
@@ -146,22 +151,32 @@ ZIP
     echo "REPEAT PULL | run $id | fail layout（解包里没有 perf-repeat-*.tsv）" >&2
     return 1
   fi
-  # schema：20 列 history 行；至少要有 p95_ms/run_id/run_attempt/gate，且每行宽度一致。
-  if ! python3 - "$tsv" <<'VALID'
+  # schema：20 列 history 行；至少要有 p95_ms/run_id/run_attempt/gate，且每行宽度一致；
+  # 行内 run_id/run_attempt 还必须与文件名一致，避免手工补拉把错标 sidecar 落盘。
+  if ! python3 - "$tsv" "$id" "$attempt" <<'VALID'
 import sys
 from pathlib import Path
-lines = [ln.rstrip("\n") for ln in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines() if ln.strip()]
+path, run_id, attempt = sys.argv[1], sys.argv[2], sys.argv[3]
+lines = [ln.rstrip("\n") for ln in Path(path).read_text(encoding="utf-8").splitlines() if ln.strip()]
 if len(lines) < 2:
     print("REPEAT PULL | fail schema（sidecar 没有数据行）", file=sys.stderr)
     raise SystemExit(1)
 header = lines[0].split("\t")
+hmap = {name: i for i, name in enumerate(header)}
 need = {"p95_ms", "run_id", "run_attempt", "gate"}
-if not need.issubset(set(header)):
-    print(f"REPEAT PULL | fail schema（缺列 {sorted(need - set(header))}）", file=sys.stderr)
+if not need.issubset(hmap):
+    print(f"REPEAT PULL | fail schema（缺列 {sorted(need - set(hmap))}）", file=sys.stderr)
     raise SystemExit(1)
 for i, line in enumerate(lines[1:], 2):
-    if len(line.split("\t")) != len(header):
+    row = line.split("\t")
+    if len(row) != len(header):
         print(f"REPEAT PULL | fail schema（第 {i} 行宽度不一致）", file=sys.stderr)
+        raise SystemExit(1)
+    if row[hmap["run_id"]] != run_id:
+        print(f"REPEAT PULL | fail schema（第 {i} 行 run_id={row[hmap['run_id']]} 与 artifact {run_id} 不符）", file=sys.stderr)
+        raise SystemExit(1)
+    if row[hmap["run_attempt"]] != attempt:
+        print(f"REPEAT PULL | fail schema（第 {i} 行 run_attempt={row[hmap['run_attempt']]} 与 artifact a{attempt} 不符）", file=sys.stderr)
         raise SystemExit(1)
 VALID
   then
