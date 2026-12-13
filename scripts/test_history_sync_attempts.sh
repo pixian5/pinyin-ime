@@ -63,6 +63,11 @@ row() {
   row "2026-12-13T00:02:35+00:00" 2 3.235
   row "2026-12-13T00:02:45+00:00" 2 3.245
 } > "$STUB/r3.tsv"
+{
+  printf '%s\n' "$HEADER"
+  # 文件名 a4，行内 attempt=4，但 timestamp 不是 ISO 8601：统一契约必须拒绝。
+  row "not-a-time" 4 3.315
+} > "$STUB/r4.tsv"
 
 # 趋势行：19 列，source 带 a1/a2，供 history-sync 的两份趋势 artifact 合并。
 trend_row() {
@@ -87,7 +92,8 @@ cat > "$STUB/artifacts.json" <<'JSON'
  {"id":22,"name":"perf-trend-ci-777-a2.tsv","archive_download_url":"https://example.com/t2.zip","expired":false},
  {"id":31,"name":"perf-repeat-777-a1.tsv","archive_download_url":"https://example.com/r1.zip","expired":false},
  {"id":32,"name":"perf-repeat-777-a2.tsv","archive_download_url":"https://example.com/r2.zip","expired":false},
- {"id":33,"name":"perf-repeat-777-a3.tsv","archive_download_url":"https://example.com/r3.zip","expired":false}
+ {"id":33,"name":"perf-repeat-777-a3.tsv","archive_download_url":"https://example.com/r3.zip","expired":false},
+ {"id":34,"name":"perf-repeat-777-a4.tsv","archive_download_url":"https://example.com/r4.zip","expired":false}
 ]}
 JSON
 
@@ -165,6 +171,9 @@ done
 printf '%s' "$out2" | grep -q 'artifact perf-repeat-777-a1.tsv | skip exists' || { echo "FAIL: repeat a1 重跑非幂等：$out2"; fail=1; }
 printf '%s' "$out" | grep -q 'artifact perf-repeat-777-a3.tsv | bad schema' || { echo "FAIL: 错标 sidecar 未判 bad schema：$out"; fail=1; }
 [ ! -e "$REPO/bench/repeat/perf-repeat-777-a3.tsv" ] || { echo "FAIL: 错标 sidecar 被落盘"; fail=1; }
+# 坏 timestamp：列名/宽度都对，旧弱校验会放过，统一契约必须拒绝。
+printf '%s' "$out" | grep -q 'artifact perf-repeat-777-a4.tsv | bad schema' || { echo "FAIL: 坏 timestamp 未判 bad schema：$out"; fail=1; }
+[ ! -e "$REPO/bench/repeat/perf-repeat-777-a4.tsv" ] || { echo "FAIL: 坏 timestamp sidecar 被落盘"; fail=1; }
 # 已落盘的坏 sidecar 不能盲跳，必须删除并重拉为完整 4 行。
 printf 'broken\n' > "$REPO/bench/repeat/perf-repeat-777-a1.tsv"
 out3="$(run_once)"

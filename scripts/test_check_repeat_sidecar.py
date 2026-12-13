@@ -139,6 +139,18 @@ def main() -> int:
         ("bad version", HEADER + "\n" + row(version="0.0.1") + "\n", 1, None),
         ("bad p95", HEADER + "\n" + row().replace("\t3.035\t", "\tNaN\t") + "\n", 1, None),
         ("bad timestamp", HEADER + "\n" + row().replace("2026-12-13T13:02:14+00:00", "not-a-time") + "\n", 1, None),
+        (
+            "infer-version 接受历史版本",
+            HEADER + "\n" + row(version="0.9.429") + "\n",
+            0,
+            ["--infer-version"],
+        ),
+        (
+            "默认按当前 VERSION 拒绝历史版本",
+            HEADER + "\n" + row(version="0.9.429") + "\n",
+            1,
+            None,
+        ),
         ("filename mismatch", HEADER + "\n" + row() + "\n", 1, ["--run", "999"]),
         ("explicit run/attempt", HEADER + "\n" + row() + "\n", 0, ["--run", "123", "--attempt", "1"]),
     ]

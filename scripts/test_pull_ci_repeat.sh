@@ -76,6 +76,12 @@ good.write_text(header + "\n".join(rows) + "\n", encoding="utf-8")
 with zipfile.ZipFile(tmp / "good.zip", "w") as zf:
     zf.write(good, "perf-repeat-123-a1.tsv")
 
+badtime = [r for r in rows]
+badtime[0] = "not-a-time\t" + badtime[0].split("\t", 1)[1]
+bt = tmp / "badtime.tsv"
+bt.write_text(header + "\n".join(badtime) + "\n", encoding="utf-8")
+with zipfile.ZipFile(tmp / "badtime.zip", "w") as zf:
+    zf.write(bt, "perf-repeat-123-a1.tsv")
 with zipfile.ZipFile(tmp / "bad.zip", "w") as zf:
     zf.writestr("perf-repeat-123-a1.tsv", "timestamp\tp95_ms\tgate\n2026-12-13\t3.0\tok\n")
 with zipfile.ZipFile(tmp / "empty.zip", "w") as zf:
@@ -175,6 +181,13 @@ REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv"
 REPEAT_STUB_ZIP="$TMP/bad.zip" \
   run_case 3 "fail schema" --runs 123 --dest "$TMP/dest4"
 
+# 7b 坏 timestamp：内容/列宽都对，但 ISO 时间戳非法；统一契约必须拒绝且不落盘
+mkdir -p "$TMP/dest_badtime"
+REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
+REPEAT_STUB_ZIP="$TMP/badtime.zip" \
+  run_case 3 "fail schema" --runs 123 --dest "$TMP/dest_badtime"
+[ ! -s "$TMP/dest_badtime/perf-repeat-123-a1.tsv" ] && ok || bad "坏 timestamp sidecar 被落盘"
+
 # 8 空 sidecar（只有表头）
 mkdir -p "$TMP/dest7"
 REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv","archive_download_url":"https://example.com/art.zip"}]}' \
@@ -204,7 +217,7 @@ REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a1.tsv"
 mkdir -p "$TMP/dest8"
 REPEAT_STUB_JSON='{"total_count":1,"artifacts":[{"name":"perf-repeat-123-a2.tsv","archive_download_url":"https://example.com/wrong.zip"}]}' \
 REPEAT_STUB_ZIP="$TMP/wrong.zip" \
-  run_case 3 "run_attempt=1 与 artifact a2 不符" --runs 123 --dest "$TMP/dest8"
+  run_case 3 "fail schema" --runs 123 --dest "$TMP/dest8"
 [ ! -s "$TMP/dest8/perf-repeat-123-a2.tsv" ] && ok || bad "错标 sidecar 被落盘"
 
 echo "PULL_CI_REPEAT_TEST $pass/$((pass + fail))"

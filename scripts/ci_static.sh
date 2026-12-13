@@ -337,10 +337,13 @@ check "重复 sidecar 数据目录存在" test -d bench/repeat
 check "重复 sidecar 拉取逐 artifact 落盘" grep -Fq 'for art in "${ARTS[@]}"' scripts/pull-ci-repeat.sh
 check "history-sync 自动列 repeat artifact" grep -q 'list_repeat_artifacts' scripts/history-sync.sh
 check "history-sync 写 REPEAT SYNC" grep -q 'REPEAT SYNC' scripts/history-sync.sh
-check "repeat sidecar 校验 run_attempt" grep -q 'run_attempt' scripts/history-sync.sh
+check "history-sync 传入 attempt 校验" grep -q -- '--attempt' scripts/history-sync.sh
 check "repeat 回捡先于趋势守卫" bash -c 'a=$(grep -n "# ---- repeat sidecar ----" scripts/history-sync.sh | cut -d: -f1); b=$(grep -n "# ---- CI trend ----" scripts/history-sync.sh | cut -d: -f1); test -n "$a" && test -n "$b" && test "$a" -lt "$b"'
 check "history 坏sidecar替换失败保留证据" grep -q 'KEEP-HISTORY-EVIDENCE' scripts/test_history_sync_attempts.sh
 check "pull 坏sidecar替换失败保留证据" grep -q 'KEEP-EVIDENCE' scripts/test_pull_ci_repeat.sh
+check "history 下载用统一契约校验" grep -q -- '--infer-version' scripts/history-sync.sh
+check "pull 下载用统一契约校验" grep -q -- '--infer-version' scripts/pull-ci-repeat.sh
+check "坏 timestamp sidecar 不落盘" grep -q '坏 timestamp sidecar 被落盘' scripts/test_pull_ci_repeat.sh
 check "CI 重复门禁写 sidecar" grep -Fq 'PINYIN_IME_REPEAT_OUT: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "CI 上传重复 sidecar" grep -Fq 'name: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "CI 上传前校验 sidecar" grep -Fq 'check_repeat_sidecar.py' .github/workflows/ci.yml

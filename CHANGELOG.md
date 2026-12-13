@@ -1,3 +1,8 @@
+## v0.9.436（2026-12-14）
+- 两个回捡入口下载后不再用内联弱 schema，统一调用 `check_repeat_sidecar.py --file --infer-version`。
+- 坏 timestamp/p95/version 在下载阶段就判 `bad schema`/`fail schema`，不会落盘再等目录审计。
+- `CHECK_REPEAT_SIDECAR_TEST 26/26`、`HISTORY_SYNC_ATTEMPTS_TEST 20/20`、`PULL_CI_REPEAT_TEST 24/24`；不改阈值/判定/D。
+
 ## v0.9.435（2026-12-14）
 - history 覆盖校验从“时间戳”收紧为“完整 20 列行原样包含”：漏行、改 gate、改 p95/host 都会判坏。
 - `check_repeat_sidecar.py --history`、`gate-status.sh`、`ci_static --dir` 同源。

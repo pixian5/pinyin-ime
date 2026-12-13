@@ -257,32 +257,11 @@ else
       REP_FAILED=$((REP_FAILED + 1))
       continue
     fi
-    if ! python3 - "$REP_TSV" "$RUN_ID" "$REP_ATTEMPT" <<'PY'
-import sys
-from pathlib import Path
-path, run_id, attempt = sys.argv[1], sys.argv[2], sys.argv[3]
-lines = [ln.rstrip("\n") for ln in Path(path).read_text(encoding="utf-8").splitlines() if ln.strip()]
-if len(lines) < 2:
-    print("repeat sidecar 没有数据行", file=sys.stderr)
-    raise SystemExit(1)
-header = lines[0].split("\t")
-hmap = {name: i for i, name in enumerate(header)}
-need = {"p95_ms", "run_id", "run_attempt", "gate"}
-if not need.issubset(hmap):
-    print(f"repeat sidecar 缺列 {sorted(need - set(hmap))}", file=sys.stderr)
-    raise SystemExit(1)
-for i, line in enumerate(lines[1:], 2):
-    row = line.split("\t")
-    if len(row) != len(header):
-        print(f"repeat sidecar 第 {i} 行宽度不一致", file=sys.stderr)
-        raise SystemExit(1)
-    if row[hmap["run_id"]] != run_id:
-        print(f"repeat sidecar 第 {i} 行 run_id={row[hmap['run_id']]} 与 artifact {run_id} 不符", file=sys.stderr)
-        raise SystemExit(1)
-    if attempt != "-" and row[hmap["run_attempt"]] != attempt:
-        print(f"repeat sidecar 第 {i} 行 run_attempt={row[hmap['run_attempt']]} 与 artifact a{attempt} 不符", file=sys.stderr)
-        raise SystemExit(1)
-PY
+    # v0.9.436：下载物先暂存为预期文件名，再用生产端契约整体校验；
+    # 不再维护一份只看 4 列的弱化 schema，坏 timestamp/p95/version 也不会落盘。
+    if ! cp "$REP_TSV" "$TMP/validate-$REP_NAME" >/dev/null 2>&1 \
+       || ! python3 "$ROOT/scripts/check_repeat_sidecar.py" --file "$TMP/validate-$REP_NAME" \
+            --run "$RUN_ID" --attempt "$REP_ATTEMPT" --infer-version
     then
       echo "${prefix} | run ${RUN_ID} | artifact ${REP_NAME} | bad schema"
       REP_FAILED=$((REP_FAILED + 1))

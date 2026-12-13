@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""校验 repeat sidecar 的完整契约（v0.9.435）。
+"""校验 repeat sidecar 的完整契约（v0.9.436）。
 
 生产端（CI 的 Export repeat snapshot）与取数端（pull-ci-repeat / history-sync）
 各自校验过一部分，但生产端此前只统计 ok/fail，坏文件仍会被上传，等回捡时才
@@ -73,6 +73,11 @@ def parse_args() -> argparse.Namespace:
         help="期望的源码版本；省略时读仓库根目录 VERSION（--dir 时按文件内 version）",
     )
     parser.add_argument(
+        "--infer-version",
+        action="store_true",
+        help="单文件模式按首条数据行 version 校验（用于刚下载、尚未改名的 artifact）",
+    )
+    parser.add_argument(
         "--history",
         help="perf-history.tsv；给定时要求每份 sidecar 原样包含同 run/attempt 的全部 history 行",
     )
@@ -81,6 +86,10 @@ def parse_args() -> argparse.Namespace:
         parser.error("--version 不能与 --dir 同用：目录审计按每个文件内部的 version")
     if args.dir and (args.run is not None or args.attempt is not None):
         parser.error("--run/--attempt 不能与 --dir 同用：目录审计按每个文件名解析")
+    if args.dir and args.infer_version:
+        parser.error("--infer-version 只能用于 --file：目录模式本来就按文件内 version")
+    if args.infer_version and args.version is not None:
+        parser.error("--infer-version 与 --version 不能同用")
     return args
 
 
@@ -228,7 +237,12 @@ def run(args: argparse.Namespace) -> int:
     )
     if args.file:
         path = Path(args.file)
-        version = args.version if args.version is not None else current_version()
+        if args.infer_version:
+            version = None  # 由 validate_file 从首条数据行读取
+        elif args.version is not None:
+            version = args.version
+        else:
+            version = current_version()
         rows, ok, fail_n, version = validate_file(
             path, args.run, args.attempt, version, history_by_key
         )

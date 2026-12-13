@@ -13,7 +13,8 @@ REPO="$TMP/repo"
 STUB="$TMP/stub"
 mkdir -p "$REPO/scripts" "$STUB/bin" "$STUB/extract" "$REPO/bench/perf"
 cp "$ROOT/scripts/history-sync.sh" "$ROOT/scripts/merge-history.sh" \
-   "$ROOT/scripts/perf_trend.py" "$ROOT/scripts/perf_thresholds.py" "$REPO/scripts/"
+   "$ROOT/scripts/perf_trend.py" "$ROOT/scripts/perf_thresholds.py" \
+   "$ROOT/scripts/check_repeat_sidecar.py" "$REPO/scripts/"
 cp "$ROOT/bench/perf/thresholds.json" "$REPO/bench/perf/thresholds.json"
 
 HEADER="$(head -n 1 "$ROOT/bench/perf-history.tsv")"
