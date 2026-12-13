@@ -131,6 +131,10 @@ TYPE_INPUT="${PINYINIME_TEST_INPUT:-nihao}"
 TYPE_EXPECT="${PINYINIME_TEST_EXPECT:-你好}"
 # 可选：用数字键选择其他候选（默认空格选首选）。
 TYPE_SELECT_KEY="${PINYINIME_TEST_SELECT_KEY:-space}"
+# v0.9.422：dump 超时按输入长度放大。固定 25s 在 85 字母长句上会先 dump 再继续敲键，
+# 得到半截 preedit（run 49070509745 的 addon 用例就是这样误红）。
+TYPE_TIMEOUT_MS=$(( 30000 + ${#TYPE_INPUT} * 100 ))
+[ "$TYPE_TIMEOUT_MS" -lt 30000 ] && TYPE_TIMEOUT_MS=30000
 
 # 真实上屏测试脚本（GTK3 + fcitx5 GTK im module，有 xdotool 才启用）
 TYPE_PY=""
@@ -138,7 +142,7 @@ if command -v xdotool >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 \
    && python3 -c "import gi; gi.require_version('Gtk','3.0'); from gi.repository import Gtk" >/dev/null 2>&1; then
     TYPE_PY="$WORK/type_test.py"
     cat > "$TYPE_PY" <<'PY'
-import gi, sys
+import gi, os, sys
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, GLib
 win = Gtk.Window(title="pinyin-ime-test")
@@ -151,7 +155,8 @@ print("XID=%d" % win.get_window().get_xid()); sys.stdout.flush()
 def dump():
     print("TEXT=[%s]" % entry.get_text()); sys.stdout.flush()
     Gtk.main_quit(); return False
-GLib.timeout_add(25000, dump)
+timeout_ms = int(os.environ.get("PINYINIME_TEST_TYPE_TIMEOUT", "25000"))
+GLib.timeout_add(timeout_ms, dump)
 Gtk.main()
 PY
     echo "enabled" > "$WORK/type.enabled"
@@ -176,15 +181,16 @@ else
     echo 255 >"$WORK/check.rc"
 fi
 TYPE_PY="$TYPE_PY"
+export PINYINIME_TEST_TYPE_TIMEOUT="$TYPE_TIMEOUT_MS"
 if [ -n "\$TYPE_PY" ] && [ "\$(cat "$WORK/check.rc" 2>/dev/null)" = "0" ]; then
     python3 "\$TYPE_PY" >"$WORK/type.out" 2>"$WORK/type.err" &
     TPID=\$!
     sleep 4
     xdotool search --name pinyin-ime-test windowfocus 2>/dev/null || true
     sleep 1
-    xdotool type --delay 120 "$TYPE_INPUT"
+    xdotool type --clearmodifiers --delay 120 "$TYPE_INPUT"
     sleep 1
-    xdotool key "$TYPE_SELECT_KEY"
+    xdotool key --clearmodifiers "$TYPE_SELECT_KEY"
     for _ in \$(seq 1 30); do
         grep -q "TEXT=" "$WORK/type.out" 2>/dev/null && break
         sleep 1

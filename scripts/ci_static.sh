@@ -574,6 +574,9 @@ check "Sanitizer 脚本存在" test -x scripts/sanitizer_test.sh
 check "CLI 功能回归脚本存在" test -x scripts/cli_features_test.sh
 check "addon 多短语验收脚本存在" test -x scripts/test_addon_phrases.sh
 check "运行时冒烟支持短语参数化" grep -q 'PINYINIME_TEST_INPUT' scripts/test_runtime_fcitx5.sh
+# v0.9.422：输入 dump 超时按长度放大，85 字母长句不能在半截时提前 dump。
+check "运行时输入超时按长度放大" grep -Fq 'TYPE_TIMEOUT_MS=$(( 30000 + ${#TYPE_INPUT} * 100 ))' scripts/test_runtime_fcitx5.sh
+check "运行时输入超时传入 Python" grep -Fq 'PINYINIME_TEST_TYPE_TIMEOUT' scripts/test_runtime_fcitx5.sh
 check "CI 有 addon 真实上屏 job" grep -q 'addon-acceptance:' .github/workflows/ci.yml
 check "CI 有 proot ptrace 独立 job" grep -q 'proot-ptrace-smoke:' .github/workflows/ci.yml
 check "CI 有失败注入可选 job" grep -q 'fault-injection-optional:' .github/workflows/ci.yml
