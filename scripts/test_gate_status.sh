@@ -31,7 +31,7 @@ echo "=== 3. 正常输出契约 ==="
 OUT="$(bash scripts/gate-status.sh 2>&1)"
 RC=$?
 if [ "$RC" = "0" ]; then ok "exit 0"; else bad "exit 0" "rc=$RC"; fi
-for key in "GATE STATUS |" "GATE STATUS HOST |" "GATE STATUS CLI |" "GATE STATUS HISTORY |" \
+for key in "GATE STATUS |" "GATE STATUS HOST |" "GATE STATUS CLI |" "GATE STATUS HISTORY |" "GATE STATUS REPEAT |" \
            "GATE STATUS THR |" "GATE STATUS BASE |" "GATE STATUS SPREAD |" "GATE STATUS BUDGET |" \
            "GATE STATUS RUNS |" ; do
     if grep -qF "$key" <<< "$OUT"; then ok "含 $key"; else bad "含 $key"; fi
@@ -100,6 +100,63 @@ if [ "$TR_STATE" != "unknown" ] || [ "$TR_LOCAL_ROWS" = "0" ] || [ "$TR_LOCAL_RO
 else
     bad "TREND state 与行数自洽" "state=$TR_STATE local=$TR_LOCAL_ROWS"
 fi
+
+# repeat sidecar 行（v0.9.426）：sidecar 自动落盘后，开工快照必须直接给出文件/行数/
+# ok/fail 与被 history 回滚隐藏的 shadow，而不是让人再去 ls 目录。
+if grep -qE "^GATE STATUS REPEAT \| dir .+ \| files [0-9]+ \| bad [0-9]+ \| rows [0-9]+ \| ok [0-9]+ \| fail [0-9]+ \| shadow ([0-9]+|-) \| latest (run [0-9]+ a[0-9]+|-) \| state (ok|empty|bad|partial)$" <<< "$OUT"; then
+    ok "REPEAT 行格式"
+else
+    bad "REPEAT 行格式" "$(grep '^GATE STATUS REPEAT' <<< "$OUT")"
+fi
+R_LINE="$(grep '^GATE STATUS REPEAT' <<< "$OUT")"
+R_ROWS="$(sed -n 's/^GATE STATUS REPEAT .*| rows \([0-9]*\) |.*/\1/p' <<< "$R_LINE")"
+R_OK="$(sed -n 's/^GATE STATUS REPEAT .*| ok \([0-9]*\) |.*/\1/p' <<< "$R_LINE")"
+R_FAIL="$(sed -n 's/^GATE STATUS REPEAT .*| fail \([0-9]*\) |.*/\1/p' <<< "$R_LINE")"
+if [ "${R_OK:-0}" -le "${R_ROWS:-0}" ] && [ "${R_FAIL:-0}" -le "${R_ROWS:-0}" ]; then
+    ok "REPEAT ok/fail <= rows ($R_OK/$R_FAIL/$R_ROWS)"
+else
+    bad "REPEAT ok/fail 自洽" "ok=$R_OK fail=$R_FAIL rows=$R_ROWS"
+fi
+
+# 合成 sidecar：4 行（2 ok 2 fail），history 同 run/attempt 仅 2 条 fail，
+# 必须得到 shadow 2；history 没回捡该 run 时状态为 partial（不能把缺 history 当 0）。
+TMPR="$(mktemp -d)"
+cp bench/perf-history.tsv "$TMPR/h.tsv"
+mkdir -p "$TMPR/repeat"
+python3 - "$TMPR/h.tsv" "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYREP'
+import sys
+from pathlib import Path
+
+hist_path, sidecar_path = Path(sys.argv[1]), Path(sys.argv[2])
+lines = [ln.rstrip("\n") for ln in hist_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+header = lines[0].split("\t")
+cols = {name: i for i, name in enumerate(header)}
+assert all(k in cols for k in ("run_id", "run_attempt", "gate"))
+base = lines[-2:]  # 取两条已有样本，只改 run/attempt/gate，保持 20 列
+rows = []
+for i, line in enumerate(base):
+    parts = line.split("\t")
+    parts[cols["run_id"]] = "99999999"
+    parts[cols["run_attempt"]] = "1"
+    parts[cols["gate"]] = "fail"
+    rows.append(parts)
+hist_path.write_text("\n".join([lines[0]] + [ln for ln in lines[1:]] + ["\t".join(r) for r in rows]) + "\n", encoding="utf-8")
+body = []
+for i in range(4):
+    parts = rows[i % 2].copy()
+    parts[cols["gate"]] = "ok" if i in (0, 1) else "fail"
+    body.append("\t".join(parts))
+sidecar_path.write_text("\n".join([lines[0]] + body) + "\n", encoding="utf-8")
+PYREP
+RP_OUT="$(HISTORY="$TMPR/h.tsv" PINYIN_IME_REPEAT_DIR="$TMPR/repeat" bash scripts/gate-status.sh 2>&1)"
+RP_SHADOW="$(sed -n 's/^GATE STATUS REPEAT .*| shadow \([^ ]*\) |.*/\1/p' <<< "$RP_OUT")"
+RP_STATE="$(sed -n 's/^GATE STATUS REPEAT .*| state \(.*\)$/\1/p' <<< "$RP_OUT")"
+if [ "$RP_SHADOW" = "2" ] && [ "$RP_STATE" = "ok" ]; then
+    ok "合成 sidecar shadow=2 state=ok"
+else
+    bad "合成 sidecar" "$(grep '^GATE STATUS REPEAT' <<< "$RP_OUT")"
+fi
+rm -rf "$TMPR"
 
 # run 审计行（v0.9.419）：开工快照固定打 CI run 的 attempt/run 双口径。
 # 不锁具体数字，只要求字段齐全、last/last-red 非空；audit 失败时允许明确写 unavailable。

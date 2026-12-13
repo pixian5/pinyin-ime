@@ -15,6 +15,7 @@
 #   HISTORY            历史文件（默认 bench/perf-history.tsv）
 #   PINYIN_IME_CLI     CLI 路径（默认 /tmp/pinyin_ime_cli.sh）
 #   PINYIN_IME_THRESHOLD_CONFIG  阈值配置（默认 bench/perf/thresholds.json）
+#   PINYIN_IME_REPEAT_DIR  repeat sidecar 目录（默认 bench/repeat）
 #
 # 退出码: 0=正常输出；2=历史/配置不可用；3=--strict 下 CLI 版本或机型校验失败
 set -uo pipefail
@@ -31,7 +32,7 @@ while [ $# -gt 0 ]; do
         --strict) STRICT=1; shift ;;
         -h|--help)
             echo "用法: bash scripts/gate-status.sh [--env local|ci] [--strict]"
-            echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、趋势行数、阈值、baseline 判定与分散度。"
+            echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、repeat sidecar、趋势行数、阈值、baseline 判定与分散度。"
             echo "不采样、不编译、不写盘；--strict 时 CLI 版本或机型不符 exit 3。"
             echo "GATE_STATUS_SWEEP=1 时额外在 stderr 打印 batch p50 候选预算的红线条数（只读，供拍板）。"
             exit 0 ;;
@@ -41,6 +42,8 @@ done
 case "$ENV_LABEL" in local|ci) ;; *) echo "GATE STATUS FAIL: --env 只能是 local 或 ci" >&2; exit 2 ;; esac
 
 HISTORY="${HISTORY:-$ROOT/bench/perf-history.tsv}"
+# v0.9.426：repeat sidecar 目录也做成可覆盖，自测才能指向临时夹具。
+REPEAT_DIR="${PINYIN_IME_REPEAT_DIR:-$ROOT/bench/repeat}"
 # v0.9.385：两张趋势表的路径做成可覆盖，自测才能造一张「明确在变慢」的表来验 DRIFT 行。
 TREND_LOCAL_PATH="${PINYIN_IME_TREND_LOCAL:-$ROOT/bench/perf-trend.tsv}"
 TREND_CI_PATH="${PINYIN_IME_TREND_CI:-$ROOT/bench/perf-trend-ci.tsv}"
@@ -163,6 +166,85 @@ DATA_CHROOT="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(i
 DATA_UNKNOWN="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(i+6); exit}}' <<< "$FILTER_OUT")"
 DATA_HOST="${DATA_HOST:--}"; DATA_CHROOT="${DATA_CHROOT:--}"; DATA_UNKNOWN="${DATA_UNKNOWN:--}"
 echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED | data host $DATA_HOST chroot $DATA_CHROOT unknown $DATA_UNKNOWN"
+# v0.9.426：repeat sidecar 已自动落盘，但开工快照看不到——证据在目录里，人还得手敲 ls。
+# 这里只做只读汇总：文件/行数/ok/fail/被 history 回滚隐藏的 shadow 行；不参与 READY 判定。
+REPEAT_STATUS="$(python3 - "$REPEAT_DIR" "$HISTORY" <<'PYSTATS'
+import glob
+import os
+import re
+import sys
+
+repeat_dir, history_path = sys.argv[1], sys.argv[2]
+
+
+def read_rows(path):
+    try:
+        lines = [ln.rstrip("\n") for ln in open(path, encoding="utf-8") if ln.strip()]
+    except OSError:
+        return None
+    return [ln.split("\t") for ln in lines]
+
+
+# history 按 (run_id, run_attempt) 计数，用来解释 sidecar 里被回滚隐藏的绿行。
+hist_counts = {}
+hist_rows = read_rows(history_path)
+if hist_rows:
+    hmap = {name: i for i, name in enumerate(hist_rows[0])}
+    if "run_id" in hmap:
+        for row in hist_rows[1:]:
+            if len(row) != len(hist_rows[0]):
+                continue
+            rid = row[hmap["run_id"]]
+            attempt = row[hmap["run_attempt"]] if "run_attempt" in hmap else "-"
+            hist_counts[(rid, attempt)] = hist_counts.get((rid, attempt), 0) + 1
+
+files = bad = rows = ok = fail = shadow = 0
+latest = None
+shadow_unknown = False
+for path in sorted(glob.glob(os.path.join(repeat_dir, "perf-repeat-*.tsv"))):
+    m = re.match(r"perf-repeat-(\d+)-a(\d+)\.tsv$", os.path.basename(path))
+    if not m:
+        bad += 1
+        continue
+    data = read_rows(path)
+    if not data or len(data) < 2:
+        bad += 1
+        continue
+    hmap = {name: i for i, name in enumerate(data[0])}
+    need = {"p95_ms", "run_id", "run_attempt", "gate"}
+    if not need.issubset(hmap) or any(len(row) != len(data[0]) for row in data[1:]):
+        bad += 1
+        continue
+    files += 1
+    body = data[1:]
+    rows += len(body)
+    ok += sum(1 for row in body if row[hmap["gate"]].strip().lower() == "ok")
+    fail += sum(1 for row in body if row[hmap["gate"]].strip().lower() == "fail")
+    key = (m.group(1), m.group(2))
+    if hist_counts.get(key, 0) == 0:
+        shadow_unknown = True
+    else:
+        shadow += max(0, len(body) - hist_counts[key])
+    cand = (int(m.group(1)), int(m.group(2)))
+    if latest is None or cand > latest:
+        latest = cand
+
+if bad:
+    state = "bad"
+elif files == 0:
+    state = "empty"
+elif shadow_unknown:
+    state = "partial"
+else:
+    state = "ok"
+print(
+    f"files {files} | bad {bad} | rows {rows} | ok {ok} | fail {fail} | "
+    f"shadow {shadow if files and not shadow_unknown else '-'} | "
+    f"latest {f'run {latest[0]} a{latest[1]}' if latest else '-'} | state {state}"
+)
+PYSTATS
+)"
+echo "GATE STATUS REPEAT | dir $REPEAT_DIR | $REPEAT_STATUS"
 echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | age ${TL_AGE}h | ci rows $T_CI | ver $TC_VER | judge $TC_JUDGE | age ${TC_AGE}h | warn-after ${TREND_STALE_H}h | state $TREND_STATE"
 # v0.9.419：CI run 的最终结论也进开工快照。0.9.418 已把 attempt-red 与 run-red 拆开，
 # 但没人会每天手敲 gate-run-audit；这里固定打一行 ci 口径，a1 红/a2 绿只在 attempt 侧留证据，

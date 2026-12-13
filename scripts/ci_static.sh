@@ -292,6 +292,8 @@ check "门禁快照请求自伤率" grep -q -- '--risk' scripts/gate-status.sh
 # 否则「失败变多」和「机型不匹配变多」在开工第一眼分不开。
 check "门禁快照报告失败行数" grep -q -- 'fail \$H_FAIL' scripts/gate-status.sh
 check "门禁快照报告 gate 剔除数" grep -q -- 'gate-drop' scripts/gate-status.sh
+check "门禁快照报告 repeat sidecar" grep -q 'GATE STATUS REPEAT' scripts/gate-status.sh
+check "门禁快照自测覆盖 repeat shadow" grep -q '合成 sidecar shadow=2' scripts/test_gate_status.sh
 check "门禁快照自测覆盖合成失败行" grep -q '合成 1 条 fail 行' scripts/test_gate_status.sh
 # v0.9.373：baseline 不设过期，单条很旧的样本会把阈值钉在另一台机器上（CI 坏宿主 n=1 即此
 # 形态）。新鲜度必须同时出现在两处：选样脚本产出 since/until/age、快照行把它们打出来，

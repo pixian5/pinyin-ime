@@ -1,3 +1,9 @@
+## v0.9.426（2026-12-13）
+- `gate-status.sh` 新增 `GATE STATUS REPEAT`：文件/坏文件/rows/ok/fail/shadow/最新 run/state。
+- `shadow` 按 `(run_id, run_attempt)` 对 history 计数；history 未回捡时 `state partial`。
+- 新增 `PINYIN_IME_REPEAT_DIR`，默认 `bench/repeat`；只读，不改阈值/判定/D。
+- `GATE_STATUS_TEST 47/47`。
+
 ## v0.9.425（2026-12-13）
 
 - `history-sync.sh` 增加 repeat sidecar 自动回捡：`perf-repeat-<run>-a<attempt>.tsv` 落到 `bench/repeat/`，并逐份校验 20 列、`run_id`/`run_attempt`/`gate`。
