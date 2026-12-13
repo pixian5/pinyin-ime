@@ -58,9 +58,10 @@
 
 ## 验证
 
-- 真实 11 份 sidecar 全部覆盖 history：`REPEAT SIDECAR DIR OK | files 11 | rows 44 | ok 42 | fail 2 | versions 0.9.424–0.9.433`。
-- `GATE STATUS REPEAT | files 11 | bad 0 | rows 44 | ok 42 | fail 2 | shadow 2 | state ok`。
+- 真实 12 份 sidecar 全部覆盖 history：`REPEAT SIDECAR DIR OK | files 12 | rows 48 | ok 46 | fail 2 | versions 0.9.424–0.9.434`。
+- `GATE STATUS REPEAT | files 12 | bad 0 | rows 48 | ok 46 | fail 2 | shadow 2 | state ok`。
 - `CI_STATIC OK`、`PREFLIGHT OK (80s)`；`CHECK_REPEAT_SIDECAR_TEST 23/23`、`GATE_STATUS_TEST 51/51`。
+- 0.9.434 自身 run `49150685741` 整 run `completed success`（6 success / 2 skipped）；`build-eval`/`Validate repeat snapshot` success；回捡 history 433 / 趋势 54 / calib 34 / sidecar 12，审计 87/12/83/8/2，`last 49150685741 a1 ok ver 0.9.434`。D 该 run `p95-med 2.714 / thr 3.155 / adjusted 2.714 / pass +14.0% / flip -`。
 
 ## 边界
 
