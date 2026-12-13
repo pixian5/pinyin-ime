@@ -160,6 +160,8 @@ for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
     check "bash -n $f" bash -n "$f"
 done
 
+check "check_repeat_sidecar.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/check_repeat_sidecar.py
+check "test_check_repeat_sidecar.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/test_check_repeat_sidecar.py
 check "gate-threshold.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/gate-threshold.py
 check "perf_thresholds.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_thresholds.py
 check "check_host_model.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/check_host_model.py
@@ -325,6 +327,7 @@ check "标定配对打印同机残差" grep -q -- 'CALIB JOIN PAIR |' scripts/ga
 check "CI 标定拉取自测" bash scripts/test_pull_ci_calib.sh
 check "重复门禁 sidecar 自测" bash scripts/test_gate_repeat.sh
 check "重复 sidecar 拉取自测" bash scripts/test_pull_ci_repeat.sh
+check "repeat sidecar 生产端校验自测" python3 scripts/test_check_repeat_sidecar.py
 check "重复 sidecar 数据目录存在" test -d bench/repeat
 check "重复 sidecar 拉取逐 artifact 落盘" grep -Fq 'for art in "${ARTS[@]}"' scripts/pull-ci-repeat.sh
 check "history-sync 自动列 repeat artifact" grep -q 'list_repeat_artifacts' scripts/history-sync.sh
@@ -333,6 +336,7 @@ check "repeat sidecar 校验 run_attempt" grep -q 'run_attempt' scripts/history-
 check "repeat 回捡先于趋势守卫" bash -c 'a=$(grep -n "# ---- repeat sidecar ----" scripts/history-sync.sh | cut -d: -f1); b=$(grep -n "# ---- CI trend ----" scripts/history-sync.sh | cut -d: -f1); test -n "$a" && test -n "$b" && test "$a" -lt "$b"'
 check "CI 重复门禁写 sidecar" grep -Fq 'PINYIN_IME_REPEAT_OUT: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "CI 上传重复 sidecar" grep -Fq 'name: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check "CI 上传前校验 sidecar" grep -Fq 'check_repeat_sidecar.py' .github/workflows/ci.yml
 check "标定数据目录存在" test -d bench/calib
 check "标定数据含 0.9.403 首对" test -s bench/calib/perf-calib-48956354482.tsv
 check "标定数据口径为 15 列" bash -c 'head -n1 bench/calib/perf-calib-48956354482.tsv | awk -F"\t" "{exit NF==15?0:1}"'

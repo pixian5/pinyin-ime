@@ -95,6 +95,18 @@ jobs:
             echo "PERF REPEAT ARTIFACT | skip | no sidecar for run ${GITHUB_RUN_ID}"
           fi
 
+      # v0.9.429：生产端先校验，坏文件名/错标/版本漂移不静默上传。
+      - name: Validate repeat snapshot
+        if: always()
+        run: |
+          file="perf-repeat-${GITHUB_RUN_ID}-a${GITHUB_RUN_ATTEMPT}.tsv"
+          if [ -s "$file" ]; then
+            python3 scripts/check_repeat_sidecar.py --file "$file" \
+              --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+          else
+            echo "PERF REPEAT VALIDATE | skip | no sidecar for run ${GITHUB_RUN_ID}"
+          fi
+
       - name: Upload repeat snapshot
         if: always()
         uses: actions/upload-artifact@v4
