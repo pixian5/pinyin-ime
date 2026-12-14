@@ -32,5 +32,11 @@ export PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}"
 if [ -n "$RUN" ] && python3 scripts/gate-red-attrib.py --calib-dir "$WORK" --run "$RUN" --attempt "$ATT" 2>/dev/null; then
     exit 0
 fi
-python3 scripts/gate-red-attrib.py --calib-dir "$WORK" || echo "CI RED ATTRIB | skipped | 无法生成归因"
+# 退化路径必须标出来（v0.9.459）。0.9.458 的 build-eval 是 ci_static 红、门禁根本没跑，
+# history 里没有本 run 的行，于是这里默默打出了**上一个红跑** 49271614010 的归因——
+# 读日志的人会以为那就是本 run 的结论。现在先说明原因，并给归因行加 `fallback` 前缀。
+echo "CI RED ATTRIB | 本 run 未进 history（非门禁红，或门禁行未落盘）| 退化为最近一次红跑"
+python3 scripts/gate-red-attrib.py --calib-dir "$WORK" \
+    | sed 's/^GATE RED ATTRIB | /GATE RED ATTRIB | fallback | /' \
+    || echo "CI RED ATTRIB | skipped | 无法生成归因"
 exit 0

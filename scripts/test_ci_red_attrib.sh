@@ -43,6 +43,21 @@ else
     bad "找不到 run：退化并退出 0（rc=$RC2）"; printf '%s\n' "$OUT2" | tail -3
 fi
 
+# 退化必须显式标记（v0.9.459）：否则日志里那一行看起来就是本 run 的归因。
+# 0.9.458 的 build-eval 是 ci_static 红、门禁没跑，日志默默打出了上一个红跑的归因。
+TOTAL=$((TOTAL + 1))
+if printf '%s' "$OUT2" | grep -q '^CI RED ATTRIB | 本 run 未进 history'; then
+    ok "退化时说明不是本 run"
+else
+    bad "退化时未说明原因"; printf '%s\n' "$OUT2" | tail -3
+fi
+TOTAL=$((TOTAL + 1))
+if printf '%s' "$OUT2" | grep -q '^GATE RED ATTRIB | fallback |'; then
+    ok "退化行归因带 fallback 前缀"
+else
+    bad "退化行未标 fallback"; printf '%s\n' "$OUT2" | tail -3
+fi
+
 TOTAL=$((TOTAL + 1))
 if printf '%s' "$OUT2" | grep -q 'FAIL'; then
     bad "找不到 run：日志不出现 FAIL"

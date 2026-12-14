@@ -1,3 +1,18 @@
+## v0.9.459（2026-12-15）
+
+- 修 0.9.458 自身 CI 红暴露的两件事。
+- **① 测试依赖运行机器**：`test_gate_status.sh` 9b 段的负例直接跑真实机器，断言「不出现 `GATE CAP WALL`」。
+  本机 thr 3.585 不顶 cap 所以过；CI 恰好分到 EPYC 7763（thr 顶 4.000）→ 出现该行 → 反被判红，
+  `ci_static` 失败，整个 `build-eval` 红。改成用合成低阈值样本（p95 1.5/1.6/1.7）造不顶 cap 的场景，
+  与运行机器无关。
+- **② 退化归因未显形**：`build-eval` 因 `ci_static` 失败时门禁没跑，`history` 里没有本 run 的行，
+  `ci-red-attrib.sh` 默默打出了**上一个红跑** `49271614010` 的归因——读日志的人会以为那是本 run。
+  现在退化前先打 `CI RED ATTRIB | 本 run 未进 history（非门禁红，或门禁行未落盘）| 退化为最近一次红跑`，
+  归因行加 `GATE RED ATTRIB | fallback |` 前缀。
+- 测试：`test_ci_red_attrib.sh` 增两条（退化说明行、fallback 前缀），`CI_RED_ATTRIB_TEST 9/9`；
+  `test_gate_status.sh` 负例改合成数据，`GATE_STATUS_TEST 53/53`。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.458（2026-12-15）
 
 - `gate-status.sh` 增 `GATE CAP WALL` 行：当 `thr` 顶到 `cap`（ratio 门禁已退化成固定墙）时，
