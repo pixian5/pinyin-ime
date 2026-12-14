@@ -1,9 +1,11 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-14 10:45（0.9.442）
+- 交接时间：2026-12-14 11:22（0.9.443）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.442`
+- 当前版本：`0.9.443`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.443（11:22 源码轮）**：addon 长句重试判定抽库。新增 `scripts/addon_retry_lib.sh`，`addon_should_retry_long_sentence <长度> <attempt>` 只在「>=54 字母且 attempt=1」返回重试；`test_addon_phrases.sh` 复用；新增 `test_addon_retry_lib.sh` 9/9（53/54 边界、第二/三次、非法输入）。`ci_static` 加三条断言；修 README 0.9.442 文档链接 1045→1053。`CI_STATIC OK`、`PREFLIGHT --only version_mirrors OK`；完整 preflight 与自身 CI 待提交后跑。不改阈值/判定/D。详见 `docs/20261214-1122-addon长句重试判定抽库-豆包.md`。
+- **0.9.442（10:53 源码轮）**：`test_addon_phrases.sh` 对 >=54 字母长句首次失败原样重试一次，第二次才判 FAIL；短句/环境 SKIP 不重试；`ci_static` 加断言。`PREFLIGHT OK (162s)`；自身 run `49202219052` 整 run success（6 success / 2 skipped），addon 22/22，长句首试即过、重试分支未触发；回捡 history 461 / 趋势 59 / calib 42 / sidecar 20，D Xeon 6975P-C p95 2.681 / thr 3.095 / +13.3%。不改阈值/判定/D。详见 `docs/20261214-1053-addon长句失败重试-豆包.md`。
 - **最新（0.9.436，04:55 源码轮）**：下载物入口统一契约校验。`history-sync.sh` / `pull-ci-repeat.sh` 删除内联弱 schema，下载后复制成预期文件名并调用 `check_repeat_sidecar.py --file --infer-version`；坏 timestamp/p95/version 在下载阶段判 `bad schema`/`fail schema`，不落盘。`CHECK_REPEAT_SIDECAR_TEST 26/26`、`HISTORY_SYNC_ATTEMPTS_TEST 20/20`、`PULL_CI_REPEAT_TEST 24/24`、`HISTORY_SYNC_TREND_GUARD_TEST 10/10`；`CI_STATIC OK`、`PREFLIGHT OK (96s)`；自身 run `49163601300` 整 run success（6 success / 2 skipped），回捡 441/56/36、审计 89/12/85/8/2，D pair `adjusted 3.177 / pass +19.2%`。不改阈值/判定/D。详见 `docs/20261214-0455-下载物入口统一契约校验-豆包.md`。
 - **0.9.435（04:29 源码轮）**：history 覆盖收紧为完整行。`check_repeat_sidecar.py --history` 要求 sidecar 原样包含同 run/attempt 的完整 20 列 history 行；漏行、改 gate/p95/host/thr 任一列都判坏。`CHECK_REPEAT_SIDECAR_TEST 24/24`（新增 fail 行被改成 ok 用例）、`GATE_STATUS_TEST 51/51`；真实 13 份 sidecar 全部通过；`CI_STATIC OK`、`PREFLIGHT OK (95s)`；自身 run `49160601979` 整 run success（6 success / 2 skipped），回捡 437/55/35、审计 88/12/84/8/2，D pair `adjusted 2.686 / pass +13.0%`。不改阈值/判定/D。详见 `docs/20261214-0429-history覆盖收紧为完整行-豆包.md`。
 - **0.9.434（02:57 源码轮）**：sidecar 必须覆盖全部 history 行。`check_repeat_sidecar.py --history` 按 `(run_id, run_attempt)` 校验 sidecar 是否覆盖 history 的每条时间戳（计数严格）；`gate-status` 与 `ci_static --dir` 同源，内部合法但漏行判 `bad`。`CHECK_REPEAT_SIDECAR_TEST 23/23`、`GATE_STATUS_TEST 51/51`；真实 12 份 sidecar 全部覆盖；`CI_STATIC OK`、`PREFLIGHT OK (80s)`；自身 run `49150685741` 整 run success（6 success / 2 skipped），回捡 433/54/34、审计 87/12/83/8/2，D pair `adjusted 2.714 / pass +14.0%`。不改阈值/判定/D。详见 `docs/20261214-0257-sidecar覆盖history行-豆包.md`。
