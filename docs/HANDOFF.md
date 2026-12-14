@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-14 11:49（0.9.444）
+- 交接时间：2026-12-14 12:33（0.9.445）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.444`
+- 当前版本：`0.9.445`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.445（12:33 源码轮）**：addon 首轮失败证据留存。真实重试前把首轮完整日志复制到 `ADDON_RETRY_EVIDENCE_DIR`（默认 `RUNNER_TEMP/addon-retry-evidence`），提取并打印 `TEXT=[...]`；CI `addon-acceptance` 新增 `Upload addon retry evidence`（`if: always()`、7 天、无文件 ignore）。伪运行时验证证据落盘 + 重试 + 第二次通过；`CI_STATIC OK`、`PREFLIGHT OK (159s)`；自身 CI 待提交后跑。不改阈值/判定/D。详见 `docs/20261214-1233-addon首轮失败证据留存-豆包.md`。
 - **0.9.444（11:49 源码轮）**：addon 长句重试分支端到端自测。`test_addon_phrases.sh` 新增 `ADDON_RETRY_SELFTEST=1`：只跑最长句，首轮成功时人为注入失败，强制走「↻ 打印 → 原样重跑 → 第二次真实通过」；新增 `test_addon_retry_path.sh` 四项断言，CI `addon-acceptance` 增 step、timeout 15→20。伪运行时控制流 4/4；本地缺 `libpinyinime.so`，真实上屏等 CI。`CI_STATIC OK`、`PREFLIGHT OK (163s)`；自身 run `49209578671` 全绿，CI 自测 `4/4`、重试分支首次真实执行；回捡 469/61/44/22，D EPYC 9V74 p95 2.998 / thr 3.503 / +12.0%。不改阈值/判定/D。详见 `docs/20261214-1149-addon重试分支端到端自测-豆包.md`。
 - **0.9.443（11:22 源码轮）**：addon 长句重试判定抽库。新增 `scripts/addon_retry_lib.sh`，`addon_should_retry_long_sentence <长度> <attempt>` 只在「>=54 字母且 attempt=1」返回重试；`test_addon_phrases.sh` 复用；新增 `test_addon_retry_lib.sh` 9/9（53/54 边界、第二/三次、非法输入）。`ci_static` 加三条断言；修 README 0.9.442 文档链接 1045→1053。`CI_STATIC OK`、`PREFLIGHT --only version_mirrors OK`；`PREFLIGHT OK (164s)`；自身 run `49205691819` 整 run success（6 success / 2 skipped），addon 22/22；回捡 465/60/43/21，D EPYC 9V74 p95 3.133 / thr 3.503 / +7.4%。不改阈值/判定/D。详见 `docs/20261214-1122-addon长句重试判定抽库-豆包.md`。
 - **0.9.442（10:53 源码轮）**：`test_addon_phrases.sh` 对 >=54 字母长句首次失败原样重试一次，第二次才判 FAIL；短句/环境 SKIP 不重试；`ci_static` 加断言。`PREFLIGHT OK (162s)`；自身 run `49202219052` 整 run success（6 success / 2 skipped），addon 22/22，长句首试即过、重试分支未触发；回捡 history 461 / 趋势 59 / calib 42 / sidecar 20，D Xeon 6975P-C p95 2.681 / thr 3.095 / +13.3%。不改阈值/判定/D。详见 `docs/20261214-1053-addon长句失败重试-豆包.md`。
