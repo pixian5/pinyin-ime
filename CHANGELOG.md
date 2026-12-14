@@ -10,6 +10,9 @@
   不会顺带改任何历史判定。
 - 测试：`test_gate_backtest.py` 新增 5 条（cap 4.0 剔样本 / cap 4.2 纳入 / 判定随样本翻转 /
   回放打印口径），`GATE_BACKTEST_TEST 53/53`；`ci_static` 增四条断言。`CI_STATIC OK`、`PREFLIGHT OK`。
+- 本版 run `49287886223`（HEAD `fab92f3`）整 run 全绿：build-eval、addon 22/22 + 自测 4/4、
+  全量 1200 句、package/proot/install/usability 全 success；D Xeon 6975P-C p95 2.678 / thr 3.061 / +12.5%。
+  回捡：history 506、趋势 67、calib 54、sidecar 33（4/4 ok）。
 - 只读诊断修复，不改阈值/判定/D。
 
 ## v0.9.453（2026-12-14）
