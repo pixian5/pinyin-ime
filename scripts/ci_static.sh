@@ -212,6 +212,13 @@ check "CI 红跑归因单测通过" bash scripts/test_ci_red_attrib.sh
 check "CI 失败步骤调红跑归因" grep -Fq 'bash scripts/ci-red-attrib.sh' .github/workflows/ci.yml
 # 注意 set -o pipefail：这里不能用 `grep -B2 | grep -q`，上游 grep 会被 SIGPIPE 打成 141。
 check "CI 归因步骤只在失败时跑" awk '/if: failure\(\)/ { seen = 1 } /ci-red-attrib\.sh/ { if (seen) hit = 1 } END { exit !hit }' .github/workflows/ci.yml
+# v0.9.466：红跑当场取证（尾扫 + 档位）必须接进失败分支，且只读、不许影响 job 结论。
+check "红跑探针脚本存在" test -x scripts/ci-red-probe.sh
+check "红跑探针单测通过" bash scripts/test_ci_red_probe.sh
+check "CI 失败步骤调红跑探针" grep -Fq 'bash scripts/ci-red-probe.sh' .github/workflows/ci.yml
+check "CI 探针步骤只在失败时跑" awk '/if: failure\(\)/ { seen = 1 } /ci-red-probe\.sh/ { if (seen) hit = 1 } END { exit !hit }' .github/workflows/ci.yml
+check "红跑探针跳过空 history" grep -Fq 'history 不存在或为空' scripts/ci-red-probe.sh
+check "红跑探针失败不改结论" grep -Fq 'exit 0' scripts/ci-red-probe.sh
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh

@@ -1,3 +1,20 @@
+## v0.9.466（2026-12-15）
+
+- 新增 `scripts/ci-red-probe.sh`，接进 `build-eval` 的 `if: failure()` 分支：红跑当场把
+  `BASELINE AUDIT` 表头、多档宿主的 `BANDS` 行、CAP-BOUND 宿主明细、`--tail-scan 3,4,5,10`
+  切片直接落进 run 日志。
+- 动机：0.9.462~0.9.465 把「墙是旧账」「机器有两档」做成了只读参数，但每次红跑之后仍要
+  人工拉日志、找 host、手敲 `--tail-scan` / `--bands` 才看得见答案。取证链最后一公里在此补上。
+- 输出只保留四类行（总表头 / 档位档案 / 尾扫表头与切片 / CAP-BOUND 明细），宿主明细 40+ 行
+  全部过滤——红跑日志不该被一屏机台明细淹掉。实测整段 12 行。
+- **绝对不能把红跑变成「因探针而红」**：`set -uo pipefail` 不开 `-e`，history 缺失/为空打 `skip`、
+  审计退出码非 0 打 `warn`，两条路径都以 `0` 退出；workflow 侧再加 `continue-on-error: true`。
+- 顺带记一笔踩坑：审计的样本筛选按 `--cap` 走（`sample_usable`），`p95 > thr` 的行会被判不可用——
+  合成测试数据时 thr 写 2.0、p95 写 2.56，会被整台宿主丢掉、`hosts 0`，看起来像「探针没工作」。
+- 测试：新增 `scripts/test_ci_red_probe.sh` 10/10（start/表头/档位/尾扫、白名单行、行数上限、
+  空 history skip、缺 history skip、坏 config warn 且退出码 0）。`ci_static` 增六条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.465（2026-12-15）
 
 - `gate-baseline-audit.py` 增 `band_profile()` 与档位档案行：把窗口里的 p95 按 `--band-ms`

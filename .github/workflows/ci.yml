@@ -143,6 +143,14 @@ jobs:
         if: failure()
         run: bash scripts/ci-red-attrib.sh
 
+      # v0.9.466：红跑当场取证。归因行只说「哪一档」，这里补上「墙对窗口宽度多敏感」
+      # （--tail-scan）与「窗口里有几档」（BANDS）。此前每次红跑都要人工拉日志、找 host、
+      # 手敲参数复算——取证链最后一公里。只读，探针自身失败也以 0 退出，不影响 job 结论。
+      - name: Probe red run baseline shape
+        if: failure()
+        continue-on-error: true
+        run: bash scripts/ci-red-probe.sh
+
       # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 全部同宿行”供本地 merge-history.sh 合并。
       - name: Export perf history snapshot
         if: always()

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# ci-red-probe.sh 的自测：红跑探针只能「多打信息」，绝不能改变 job 结论。
+#
+# 三个必须成立的契约：
+#   1. 正常仓库 → 打出总表头 / 档位 / 尾扫切片，且宿主明细被过滤（否则日志被 40+ 行淹没）；
+#   2. history 缺失或为空 → 打 skip 并以 0 退出（红在门禁之前时就是这个形态）；
+#   3. 审计自身失败（坏 config）→ 打 warn 并以 0 退出（探针挂掉不许把红跑变成「因探针而红」）。
+set -uo pipefail
+
+cd "$(dirname "$0")/.." || exit 1
+SCRIPT="scripts/ci-red-probe.sh"
+EXPECTED_CHECKS=10
+checks=0
+fails=0
+
+expect() {
+  local cond="$1" msg="$2"
+  checks=$((checks + 1))
+  if [ "$cond" = "1" ]; then
+    echo "PASS $msg"
+  else
+    echo "FAIL $msg"
+    fails=$((fails + 1))
+  fi
+}
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+HEADER='timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1	gate	judge	data'
+hrow() { # p95 cpu cores host thr ts
+  local p95="$1" cpu="$2" cores="$3" host="$4" thr="$5" ts="$6"
+  local margin
+  margin="$(awk -v t="$thr" -v p="$p95" 'BEGIN{printf "%.2f", (t-p)/t*100}')"
+  printf '%s\t0.9.466\tdecode-ci\t2.000\t%s\t0.000\t0.000\tci\t%s\t%s\t%s\t%s\t%s\t\t0.5\tok\tunknown\thost\n' \
+    "$ts" "$p95" "$thr" "$margin" "$cpu" "$cores" "$host"
+}
+
+# 双档宿主（1.99 一档、2.56 一档）+ 单档宿主，thr 顶 cap 造 CAP-BOUND。
+HIST="$TMP/history.tsv"
+{
+  echo "$HEADER"
+  hrow 1.99 "Probe CPU" 4 "host-band" 3.8 "2026-12-12T01:00:00+08:00"
+  hrow 1.99 "Probe CPU" 4 "host-band" 3.8 "2026-12-12T01:01:00+08:00"
+  hrow 2.00 "Probe CPU" 4 "host-band" 3.8 "2026-12-12T01:02:00+08:00"
+  hrow 2.56 "Probe CPU" 4 "host-band" 3.8 "2026-12-12T02:00:00+08:00"
+  hrow 2.57 "Probe CPU" 4 "host-band" 3.8 "2026-12-12T02:01:00+08:00"
+  hrow 2.60 "Probe CPU" 4 "host-band" 3.8 "2026-12-12T02:02:00+08:00"
+  hrow 2.00 "Probe CPU" 4 "host-single" 3.8 "2026-12-12T01:00:00+08:00"
+  hrow 2.05 "Probe CPU" 4 "host-single" 3.8 "2026-12-12T01:01:00+08:00"
+  hrow 2.08 "Probe CPU" 4 "host-single" 3.8 "2026-12-12T01:02:00+08:00"
+} > "$HIST"
+CFG="$TMP/thresholds.json"
+printf '{"window": 10, "cap_ms": 4.0, "ratio_factor": 1.15}\n' > "$CFG"
+
+out="$(HISTORY="$HIST" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"
+rc=$?
+expect "$([ "$rc" = "0" ] && echo 1 || echo 0)" "正常 history：探针以 0 退出"
+expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | start' && echo 1 || echo 0)" "打 start 行"
+expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | BASELINE AUDIT |' && echo 1 || echo 0)" "打总表头"
+expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | BANDS | host host-band' && echo 1 || echo 0)" "打多档宿主的档位档案"
+expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | TAIL SCAN |' && echo 1 || echo 0)" "打尾扫切片"
+# 宿主明细每台一行（40+ 行）必须被过滤掉：输出只能由白名单前缀组成，
+# 否则读红跑日志的人又要在一屏明细里找那三行关键信息。
+bad_lines="$(printf '%s\n' "$out" | grep -vcE \
+  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \|)' || true)"
+expect "$([ "${bad_lines:-0}" = "0" ] && echo 1 || echo 0)" "输出只含白名单行（越界 ${bad_lines:-0} 行）"
+lines="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
+expect "$([ "$lines" -le 20 ] && echo 1 || echo 0)" "输出行数受控（实测 ${lines} 行 <= 20）"
+
+# 空 history → skip
+: > "$TMP/empty.tsv"
+out_empty="$(HISTORY="$TMP/empty.tsv" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"; rc_empty=$?
+expect "$([ "$rc_empty" = "0" ] && printf '%s' "$out_empty" | grep -q 'skip' && echo 1 || echo 0)" "空 history：skip 且退出码 0"
+
+# 缺 history → skip
+out_missing="$(HISTORY="$TMP/none.tsv" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"; rc_missing=$?
+expect "$([ "$rc_missing" = "0" ] && printf '%s' "$out_missing" | grep -q 'skip' && echo 1 || echo 0)" "缺 history：skip 且退出码 0"
+
+# 坏 config → warn 且仍 0（探针不许把红跑变成「因探针而红」）
+printf '{"window": 0, "cap_ms": -1, "ratio_factor": 1.15}\n' > "$TMP/bad.json"
+out_bad="$(HISTORY="$HIST" CONFIG="$TMP/bad.json" bash "$SCRIPT" 2>&1)"; rc_bad=$?
+expect "$([ "$rc_bad" = "0" ] && printf '%s' "$out_bad" | grep -q 'warn' && echo 1 || echo 0)" "坏 config：warn 且退出码 0"
+
+if [ "$checks" != "$EXPECTED_CHECKS" ]; then
+  echo "FAIL check 数量 $checks != 预期 $EXPECTED_CHECKS"
+  exit 1
+fi
+if [ "$fails" != "0" ]; then
+  echo "CI RED PROBE TEST FAIL $fails/$checks"
+  exit 1
+fi
+echo "CI RED PROBE TEST $checks/$checks OK"
