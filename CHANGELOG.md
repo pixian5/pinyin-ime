@@ -11,6 +11,9 @@
   - 该机窗口 max 3.933，**距 cap 4.0 只有 1.7% 余量**（0.9.448 那次红是 4.171–4.194，即越墙 4.3–4.9%）。
 - 测试：`test_gate_baseline_audit.py` 增两条（离墙余量 5.0%、解锁 cap 2.070），
   `BASELINE AUDIT TEST 18/18`；`ci_static` 增四条。
+- 本版 run `49336259979`（HEAD `e5fc0d4`）整 run 全绿：build-eval、addon 22/22 + 自测 4/4、
+  全量 1200 句、package/proot/install/usability 全 success；分到 Xeon 8573C，p95 2.973 / thr 3.860 / +21.9%。
+  回捡：history 518、趋势 70、calib 57、sidecar 36（4/4 ok）；`min wall 1.7% / cap need 4.210` 不变。
 - 只读诊断，不改阈值/判定/D。
 
 ## v0.9.456（2026-12-14）
