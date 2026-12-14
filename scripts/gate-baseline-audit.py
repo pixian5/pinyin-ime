@@ -8,9 +8,12 @@ gate-baseline-audit.py — 按宿主审计 ratio 基线的「自伤率」，并�
   也就是说，不管你代码多稳，只要这次落到慢一点的那台同标签机器，按 median 判就必然红。
   这不是「机器今天慢」一句话能解释的，是 median ×1.15 比窗口自身的 p75 还窄。
 
-本工具只读 history：
-  - 选样与门禁一致：只取同 env、host 指纹合法、sample_usable（gate=fail 不进基线），
-    每个宿主只取最近 --window 条（默认 10）；
+0.9.447：新增 --include-red 只读对比。默认仍只收 gate=ok（现行门禁口径）；
+加该开关后把数值合法的 gate=fail 行也算进窗口，用来量化“基线吸收红样本”会让
+自伤率/阈值变成什么，不改变任何 gate 行为。
+  - 默认选样与门禁一致：只取同 env、host 指纹合法、sample_usable（gate=fail 不进基线）；
+    --include-red 只放宽 gate/margin 检查，仍要求 p95/thr 数值合法；
+  - 每个宿主只取最近 --window 条（默认 10）；
   - 对每个宿主同时算 median×factor 与 p75×factor 两档 thr（都受 cap 封顶），
     并数「窗口内有多少条样本会超过自己的 thr」；
   - 输出的自伤率是**静态上界**，不代表首跑必红（慢样本自己会托高后续 baseline）；
@@ -51,13 +54,28 @@ def p75(values):
     return q75
 
 
-def audit(rows, env, window, cap, factor, min_n):
+def numeric_ok(row, cap):
+    """只校验数值字段，不看 gate/margin；用于 --include-red。"""
+    try:
+        p95 = float(row[4])
+        thr = float(row[8])
+    except (IndexError, ValueError):
+        return False
+    return p95 > 0 and 0 < thr <= cap
+
+
+def audit(rows, env, window, cap, factor, min_n, include_red=False):
     gate = load_gate_module()
     groups = {}
     for row in rows:
         if env != "all" and row[7] != env:
             continue
-        if not gate.host_key_matches(row) or not gate.sample_usable(row):
+        if not gate.host_key_matches(row):
+            continue
+        if include_red:
+            if not numeric_ok(row, cap):
+                continue
+        elif not gate.sample_usable(row):
             continue
         key = (row[10].strip() or "-", row[11].strip() or "-", row[12].strip() or "-")
         groups.setdefault(key, []).append(float(row[4]))
@@ -102,6 +120,8 @@ def main(argv=None):
     ap.add_argument("--cap", type=float, default=None)
     ap.add_argument("--factor", type=float, default=None)
     ap.add_argument("--min-n", type=int, default=3, help="只审计窗口 >= N 条的宿主（默认 3）")
+    ap.add_argument("--include-red", action="store_true",
+                    help="只读对比：把数值合法的 gate=fail 行也算进窗口（默认不收）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -123,17 +143,19 @@ def main(argv=None):
         print(f"BASELINE AUDIT FAIL: history 为空或不可读 {args.history}", file=sys.stderr)
         return 2
 
-    result = audit(rows, args.env, window, cap, factor, args.min_n)
+    result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red)
     total = sum(r["n"] for r in result)
     over_med = sum(r["over_median"] for r in result)
     over_p75 = sum(r["over_p75"] for r in result)
     if args.json:
         print(json.dumps({"env": args.env, "window": window, "cap": cap, "factor": factor,
+                          "policy": "all" if args.include_red else "green",
                           "hosts": result, "total": total, "over_median": over_med,
                           "over_p75": over_p75}, ensure_ascii=False))
         return 0
 
     print(f"BASELINE AUDIT | env {args.env} | window {window} | cap {cap:g} | factor {factor:g} | "
+          f"policy {'all' if args.include_red else 'green'} | "
           f"hosts {len(result)} | samples {total} | self-over median {over_med}/{total} "
           f"({pct(over_med, total):.1f}%) | p75 {over_p75}/{total} ({pct(over_p75, total):.1f}%)")
     for r in result:

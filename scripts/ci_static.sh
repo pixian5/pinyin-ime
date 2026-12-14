@@ -319,6 +319,9 @@ check "趋势分组开关自测" python3 scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 scripts/test_gate_threshold.py
 check "基线自伤审计自测" python3 scripts/test_gate_baseline_audit.py
 check "基线审计复用门禁选样口径" grep -q 'gate.sample_usable' scripts/gate-baseline-audit.py
+# v0.9.447：只读对比“基线是否吸收红样本”，默认口径不变。
+check "基线审计支持 include-red 对比" grep -q -- '--include-red' scripts/gate-baseline-audit.py
+check "include-red 不改默认选样" grep -q 'elif not gate.sample_usable(row)' scripts/gate-baseline-audit.py
 check "门禁按 run 审计自测" python3 scripts/test_gate_run_audit.py
 check "run 审计复用 history 解析" grep -q 'gate.read_rows' scripts/gate-run-audit.py
 check "门禁标定配对自测" python3 scripts/test_gate_calib_join.py

@@ -1,3 +1,8 @@
+## v0.9.447（2026-12-14）
+- `gate-baseline-audit.py` 新增只读 `--include-red`：默认仍只收 `gate=ok`（现行门禁），加开关后把数值合法的红样本也算进窗口，用于对比两种基线策略。
+- 输出头/JSON 增加 `policy green|all`；`test_gate_baseline_audit.py` 扩到 8/8；`ci_static` 增加开关存在与默认分支仍用 `sample_usable` 两条断言。
+- 9V45 整机变慢：12-13 16:35 p95 1.990/探针 12.029 → 12-14 05:05 2.821/15.696；green 基线 2.024 使本次红，all 基线 2.544 可转绿。不改 product 逻辑/阈值/判定/D。
+
 ## v0.9.446（2026-12-14）
 - 新增只读 `scripts/d_semantics_matrix.py`：同一份 history/calib 数据并排比较 `global+4.0`、`host+4.0`、`host+run`、`global+run` 的 gate/D 判定、翻转、最差余量与折算极差。
 - 新增 `scripts/test_d_semantics_matrix.sh`：`D_SEMANTICS_MATRIX_TEST 5/5`；`ci_static` 增加脚本存在、单测、只读三条断言。

@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 6
+EXPECTED_CHECKS = 8
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -72,6 +72,14 @@ def main() -> int:
         proc_json = run(tmp, rows, "--json")
         payload = json.loads(proc_json.stdout)
         expect(payload["over_median"] == 1 and payload["over_p75"] == 0, "json 汇总与文本一致")
+
+        # 0.9.447：--include-red 把 gate=fail 行算进窗口，但阈值随分布变化。
+        proc_red = run(tmp, rows, "--include-red")
+        expect(proc_red.returncode == 0 and "policy all | hosts 1 | samples 4" in proc_red.stdout,
+               "include-red：fail 行进入窗口")
+        payload_red = json.loads(run(tmp, rows, "--include-red", "--json").stdout)
+        expect(payload_red["policy"] == "all" and payload_red["total"] == 4,
+               "include-red：json policy/total 一致")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")
