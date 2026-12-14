@@ -347,6 +347,13 @@ check "include-red 不改默认选样" grep -q 'elif not gate.sample_usable(row,
 check "基线审计 --cap 跟随样本面" grep -Fq 'gate.sample_usable(row, cap_ms=cap)' scripts/gate-baseline-audit.py
 check "基线审计自测覆盖 cap 样本面" grep -Fq '把 thr 4.1 的宿主放进样本面' scripts/test_gate_baseline_audit.py
 check "cap-sweep 只换阈值面不换样本面" grep -Fq 'sweep 只换阈值面、不换样本面' scripts/gate-baseline-audit.py
+# v0.9.457：被 cap 钉住的宿主必须给出「离墙多远」——eff_factor 是倍率语言，
+# wall 是「该机器实测 max 离 cap 只剩 1.7%」，拍板 cap 时后者更直观。
+check "基线审计输出离墙余量" grep -Fq 'min wall' scripts/gate-baseline-audit.py
+check "基线审计自测覆盖离墙余量" grep -Fq 'CAP-BOUND wall 5.0%' scripts/test_gate_baseline_audit.py
+# cap 是移动目标：中位随绿色样本上移，记死某个版本够用的数会过期。
+check "基线审计给出解锁所需 cap" grep -Fq 'cap need' scripts/gate-baseline-audit.py
+check "基线审计自测覆盖解锁 cap" grep -Fq '解开压制所需的 cap' scripts/test_gate_baseline_audit.py
 # v0.9.448：基线窗口必须能看出“只覆盖一个 run”。
 check "基线审计输出覆盖 run 数" grep -Fq "runs {r['runs']}" scripts/gate-baseline-audit.py
 check "基线审计标出 single-run" grep -q "single_run" scripts/gate-baseline-audit.py

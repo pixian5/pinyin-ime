@@ -123,6 +123,9 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False):
             "thr_raw": thr_raw,
             "thr_median": thr_median,
             "cap_binds": thr_raw > cap + 1e-9,
+            # v0.9.457：CAP-BOUND 的宿主被钉在 cap 上，窗口最慢一条离墙还有多少是拍板 cap 时
+            # 最直观的数字——eff_factor 说「只允许涨 9.3%」，wall 说「该机器实测 max 离 4.0 只剩 1.7%」。
+            "cap_margin": ((cap - max(vals)) / cap * 100.0) if cap > 0 else 0.0,
             "eff_factor": (thr_median / med) if med > 0 else 0.0,
             "over_median": sum(1 for v in vals if v > thr_median + 1e-9),
             "thr_p75": min(cap, q75 * factor),
@@ -190,6 +193,11 @@ def main(argv=None):
     bound_hosts = [r for r in result if r["cap_binds"]]
     bound_n = sum(r["n"] for r in bound_hosts)
     min_eff = min((r["eff_factor"] for r in result), default=0.0)
+    # 只有被 cap 钉住的宿主才有「墙」；对没钉住的宿主，真约束是 raw 阈值而不是 cap。
+    min_wall = min((r["cap_margin"] for r in bound_hosts), default=0.0)
+    # 解开全部压制所需的 cap：cap 是移动目标（绿色样本滚动会让宿主中位缓慢上移），
+    # 0.9.451 时 4.2 就够，现在 4.210 才够 —— 拍板时看这一格而不是记死某个数。
+    cap_need = max((r["thr_raw"] for r in bound_hosts), default=0.0)
     # 只换 cap、不换窗口：同一批宿主中位数上，cap 提到多少才能恢复完整的 factor 余量。
     sweep = []
     # sweep 只换阈值面、不换样本面（v0.9.456 明确）：历史行的落盘 thr 是按当时的 cap
@@ -210,6 +218,7 @@ def main(argv=None):
                           "hosts": result, "total": total, "over_median": over_med,
                           "over_p75": over_p75, "cap_bound_hosts": len(bound_hosts),
                           "cap_bound_samples": bound_n, "min_eff_factor": min_eff,
+                          "min_cap_margin": min_wall, "cap_need": cap_need,
                           "cap_sweep": sweep}, ensure_ascii=False))
         return 0
 
@@ -218,7 +227,8 @@ def main(argv=None):
           f"hosts {len(result)} | samples {total} | self-over median {over_med}/{total} "
           f"({pct(over_med, total):.1f}%) | p75 {over_p75}/{total} ({pct(over_p75, total):.1f}%) | "
           f"cap-bound hosts {len(bound_hosts)}/{len(result)} | samples {bound_n}/{total} | "
-          f"min eff-factor {min_eff:.3f}")
+          f"min eff-factor {min_eff:.3f}"
+          + (f" | min wall {min_wall:.1f}% | cap need {cap_need:.3f}" if bound_hosts else ""))
     for r in result:
         print(f"  {r['cpu']} | cores {r['cores']} | host {r['host']} | n {r['n']} | runs {r['runs']} | "
               f"{'single-run | ' if r['single_run'] else ''}"
@@ -227,7 +237,8 @@ def main(argv=None):
               f"({pct(r['over_median'], r['n']):.1f}%) | "
               f"thr-p75 {r['thr_p75']:.3f} over {r['over_p75']}/{r['n']} "
               f"({pct(r['over_p75'], r['n']):.1f}%) | thr-raw {r['thr_raw']:.3f} "
-              f"eff {r['eff_factor']:.3f}{' CAP-BOUND' if r['cap_binds'] else ''}")
+              f"eff {r['eff_factor']:.3f}{' CAP-BOUND' if r['cap_binds'] else ''}"
+              + (f" wall {r['cap_margin']:.1f}%" if r["cap_binds"] else ""))
     if sweep:
         parts = [f"cap {s['cap']:g} -> hosts {s['hosts']}/{len(result)} "
                  f"samples {s['samples']}/{total}" for s in sweep]

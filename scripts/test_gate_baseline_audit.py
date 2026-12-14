@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 15
+EXPECTED_CHECKS = 18
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -112,6 +112,28 @@ def main() -> int:
         expect("host-c" not in [h["host"] for h in base["hosts"]]
                and "host-c" in [h["host"] for h in high["hosts"]],
                "--cap 4.2 把 thr 4.1 的宿主放进样本面")
+
+        # v0.9.457：CAP-BOUND 的宿主必须给出「离墙多远」。eff_factor 只说允许涨 9.3%，
+        # wall 说该机器实测 max 离 cap 只剩 1.7%——拍板 cap 时后者更直观。
+        wall_rows = [
+            row(1.75, "host-d", thr=2.0, ts="2026-12-12T05:00:00+08:00"),
+            row(1.80, "host-d", thr=2.0, ts="2026-12-12T06:00:00+08:00"),
+            row(1.90, "host-d", thr=2.0, ts="2026-12-12T07:00:00+08:00"),
+        ]
+        payload_wall = json.loads(run(tmp, wall_rows, "--json", "--cap", "2.0").stdout)
+        host_d = [h for h in payload_wall["hosts"] if h["host"] == "host-d"][0]
+        expect(host_d["cap_binds"] is True and abs(host_d["cap_margin"] - 5.0) < 0.01
+               and abs(payload_wall["min_cap_margin"] - 5.0) < 0.01,
+               "json 给出 CAP-BOUND 宿主的离墙余量 5.0%")
+        text_wall = run(tmp, wall_rows, "--cap", "2.0").stdout
+        expect("CAP-BOUND wall 5.0%" in text_wall and "min wall 5.0%" in text_wall,
+               "明细行与表头都打印离墙余量")
+
+        # cap 是移动目标：绿色样本滚动会让宿主中位缓慢上移，所以必须报「解开全部压制
+        # 需要多少 cap」，而不是让别人记死某个版本里刚好够的那个数。
+        expect(abs(payload_wall["cap_need"] - 2.07) < 0.01
+               and "cap need 2.070" in text_wall,
+               "表头与 json 给出解开压制所需的 cap 2.070")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

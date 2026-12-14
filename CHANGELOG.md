@@ -1,3 +1,18 @@
+## v0.9.457（2026-12-15）
+
+- `gate-baseline-audit.py` 增两个只读字段，把「cap 墙」从倍率语言换成距离语言：
+  - `wall`：CAP-BOUND 宿主窗口最慢样本距 cap 的百分比余量（`(cap - max)/cap`），负值表示已越墙；
+  - `cap need`：解开全部压制所需的最小 cap（`max(thr_raw)`）。
+  表头汇总 `min wall` / `cap need`，明细行尾 `wall X.X%`，json 增 `min_cap_margin` / `cap_need`。
+- **实测（history 514 行）：cap 是移动目标。**
+  - 0.9.451 的结论是「cap 4.2 起 0 台受压」，当时 EPYC 7763 中位 3.636、`thr-raw` 4.182。
+  - 现在同机中位升到 3.661、`thr-raw` 4.210，**cap 4.2 仍压住 1/42（eff 1.147 而非 1.150）**。
+  - `--cap-sweep`：`4.0/4.1/4.2` 均 1/42 受压，**4.3 起才 0 台**。
+  - 该机窗口 max 3.933，**距 cap 4.0 只有 1.7% 余量**（0.9.448 那次红是 4.171–4.194，即越墙 4.3–4.9%）。
+- 测试：`test_gate_baseline_audit.py` 增两条（离墙余量 5.0%、解锁 cap 2.070），
+  `BASELINE AUDIT TEST 18/18`；`ci_static` 增四条。
+- 只读诊断，不改阈值/判定/D。
+
 ## v0.9.456（2026-12-14）
 
 - 收口最后一处 cap 样本口径分叉：`gate-baseline-audit.py` 的默认分支用 `sample_usable(row)`
