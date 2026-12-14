@@ -538,9 +538,11 @@ def main(argv=None):
     path = Path(args.history)
     if not path.is_absolute() and not path.exists():
         path = Path.cwd() / args.history
+    # v0.9.454：样本筛选必须与判定用同一个 cap。此前 --cap 只作用于判定，样本仍按
+    # 生产 4.0 筛，cap 提到 4.2 的回放会把 thr∈(4.0,4.2] 的样本静默丢掉，结论偏保守。
     rows = [
         row for row in gt.read_rows(path)
-        if gt.host_key_matches(row) and gt.sample_usable(row)
+        if gt.host_key_matches(row) and gt.sample_usable(row, cap_ms=cap)
     ]
     # v0.9.374：先亮出判定方式分布。abs 行不进判定统计（只当基线样本），
     # unknown 是 16 列时代的旧行，无法证明判定方式，仍按 ratio 口径回放。
@@ -552,6 +554,10 @@ def main(argv=None):
         f"GATE BACKTEST JUDGE | usable {len(rows)} | ratio {judge_counts['ratio']} "
         f"| relative {judge_counts['relative']} | abs {judge_counts['abs']} "
         f"| unknown {judge_counts['unknown']} | skip-abs {judge_counts['abs']}"
+    )
+    print(
+        f"GATE BACKTEST SAMPLE | cap {cap:.3f}（样本筛选与判定同口径）"
+        f" | thr<={cap:.3f} 才算可用基线"
     )
     if group_min > 1:
         print(

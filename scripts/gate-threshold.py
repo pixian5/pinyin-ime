@@ -109,8 +109,12 @@ def row_key(row) -> str:
     return f"{normalize_cpu(row[10].strip())}|{row[11].strip()}|{row[12].strip()}"
 
 
-def sample_usable(row) -> bool:
+def sample_usable(row, cap_ms=None) -> bool:
     """只让通过口径的旧样本进入阈值窗口。
+
+    cap_ms（v0.9.454）：样本筛选用的 cap 上限；None 用生产配置 DEFAULT_CAP_MS。
+    回放/审计工具传自定义 cap 时必须同时改这里，否则「判定用 cap 4.2、样本仍按
+    4.0 筛」会让 cap 实验的样本集与判定口径分叉，结论偏保守且静默。
 
     v0.9.370 起 `gate-stable.sh` 也把门禁失败行落盘（第 16 列 `gate` 写 `fail`），
     目的是让回归在 history/趋势里留痕；这些行必须挡在基线之外，否则失败样本
@@ -120,13 +124,14 @@ def sample_usable(row) -> bool:
     """
     if len(row) > 15 and row[15].strip().lower() == "fail":
         return False
+    cap_limit = float(DEFAULT_CAP_MS if cap_ms is None else cap_ms)
     try:
         p95 = float(row[4])
         thr = float(row[8])
         margin = float(row[9])
     except (IndexError, ValueError):
         return False
-    if p95 <= 0 or thr <= 0 or thr > DEFAULT_CAP_MS:
+    if p95 <= 0 or thr <= 0 or thr > cap_limit:
         return False
     if margin < 0:
         return False

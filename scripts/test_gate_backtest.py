@@ -271,6 +271,27 @@ def main() -> int:
     _, text_cs = run_history(cross_rows, ["--modes", "--env", "ci"])
     check("--modes 基线不跨 env 借样本",
           "level host 0 group 0 abs 1" in text_cs, text_cs)
+    # v0.9.454：样本筛选必须跟着 --cap 走。thr=4.100 的样本在 cap 4.0 下不合法
+    # （被 sample_usable 剔除），在 cap 4.2 下就是正常基线；同一份 history 两种 cap
+    # 应给出不同的可用条数与判定，否则 cap 实验的样本集与判定口径就是分叉的。
+    cap_rows = [
+        history_row("2026-12-11T06:00:00+08:00", 3.000, "host-a", thr=4.1, env="ci"),
+        history_row("2026-12-11T06:01:00+08:00", 3.000, "host-a", thr=4.1, env="ci"),
+        history_row("2026-12-11T06:02:00+08:00", 3.000, "host-a", thr=4.1, env="ci"),
+        history_row("2026-12-11T06:03:00+08:00", 3.600, "host-a", thr=4.0, env="ci"),
+    ]
+    _, text_cap40 = run_history(cap_rows, ["--env", "ci"])
+    _, text_cap42 = run_history(cap_rows, ["--env", "ci", "--cap", "4.2"])
+    check("cap 4.0 只认 1 条可用样本（thr 4.1 被剔）",
+          "usable 1 |" in text_cap40, text_cap40)
+    check("cap 4.2 认 4 条可用样本（thr 4.1 纳入）",
+          "usable 4 |" in text_cap42, text_cap42)
+    check("cap 4.2 用 4.1 样本当基线后 3.6 判红",
+          policy_counts(text_cap42).get("host-first", {}).get("fail") == 1, text_cap42)
+    check("cap 4.0 无基线落 ci abs 4.0，3.6 判绿",
+          policy_counts(text_cap40).get("host-first", {}).get("fail") == 0, text_cap40)
+    check("回放打印样本口径 cap", "GATE BACKTEST SAMPLE | cap 4.200" in text_cap42, text_cap42)
+
     code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
           f"exit {code_mx}")

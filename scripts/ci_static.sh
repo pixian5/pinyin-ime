@@ -320,6 +320,12 @@ check "阈值选择器支持 p75 基线" grep -q -- '--baseline-stat' scripts/ga
 check "回放器跟随 p75 基线" grep -q -- '--baseline-stat' scripts/gate-backtest.py
 check "门禁快照打印基线统计量" grep -q 'baseline-stat' scripts/gate-status.sh
 check "门禁判定回放自测" python3 scripts/test_gate_backtest.py
+# v0.9.454：回放的样本筛选必须跟着 --cap 走。否则「cap 提到 4.2」的回放仍用 4.0
+# 筛基线样本，thr∈(4.0,4.2] 的样本被静默丢掉，cap 实验的结论偏保守且看不出来。
+check "回放样本筛选跟随 cap" grep -q 'sample_usable(row, cap_ms=cap)' scripts/gate-backtest.py
+check "阈值选样支持自定义 cap" grep -q 'def sample_usable(row, cap_ms=None)' scripts/gate-threshold.py
+check "回放打印样本口径 cap" grep -q 'GATE BACKTEST SAMPLE' scripts/gate-backtest.py
+check "回放自测覆盖 cap 样本口径" grep -q 'cap 4.2 认 4 条可用样本' scripts/test_gate_backtest.py
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py
 check "机型校验脚本自测" python3 scripts/test_check_host_model.py

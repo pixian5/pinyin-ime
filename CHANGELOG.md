@@ -1,3 +1,17 @@
+## v0.9.454（2026-12-14）
+
+- 修回放器口径分叉：`gate-backtest.py --cap` 此前只作用于判定阶段，基线样本仍由
+  `sample_usable` 按生产 `DEFAULT_CAP_MS`(4.0) 筛。于是 `--cap 4.2` 的回放会静默丢掉
+  `thr ∈ (4.0, 4.2]` 的样本——模拟「未来把 cap 提到 4.2」时，样本集与判定口径不是同一个世界。
+- `sample_usable(row, cap_ms=None)`：默认仍用生产配置，行为不变；回放传 `cap_ms=cap`，
+  两边同源。回放固定打印 `GATE BACKTEST SAMPLE | cap X（样本筛选与判定同口径）`，口径不再隐形。
+- 同口径复算：cap 4.2 在现有 history 上 **0 条改判**（ci 可用样本 418→420，`host-first`
+  仍是 `scored 148 / fail 0 / false 0`）。即提 cap 只解 EPYC 7763 的钉墙（0.9.451 结论），
+  不会顺带改任何历史判定。
+- 测试：`test_gate_backtest.py` 新增 5 条（cap 4.0 剔样本 / cap 4.2 纳入 / 判定随样本翻转 /
+  回放打印口径），`GATE_BACKTEST_TEST 53/53`；`ci_static` 增四条断言。`CI_STATIC OK`、`PREFLIGHT OK`。
+- 只读诊断修复，不改阈值/判定/D。
+
 ## v0.9.453（2026-12-14）
 - 修 `test_gate_threshold.py` 的时间炸弹：混排用例写死 `2026-12-09T20:00` 并断言 age < 5 天，12-14 19:00 之后必然失败、连带 `ci_static` 与 CI 全红。改为 `hours_ago()` 相对时间戳，断言与真实时钟无关，`GATE_THRESHOLD_TEST 47/47`。
 - 新增 `scripts/ci-red-attrib.sh`：build-eval 失败时把本 run 标定并入临时目录再跑归因，本 run 标定缺失则退化为「最近一次红跑」，任何情况退出码都是 0。
