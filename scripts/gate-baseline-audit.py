@@ -81,7 +81,9 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False):
         if include_red:
             if not numeric_ok(row, cap):
                 continue
-        elif not gate.sample_usable(row):
+        elif not gate.sample_usable(row, cap_ms=cap):
+            # v0.9.456：样本筛选必须跟 `--cap` 走，否则 `--cap 4.2` 仍按 4.0 筛样本，
+            # 而 --include-red 分支用的是 numeric_ok(row, cap)——两条分支 cap 不同源。
             continue
         key = (row[10].strip() or "-", row[11].strip() or "-", row[12].strip() or "-")
         groups.setdefault(key, []).append(row)
@@ -190,6 +192,10 @@ def main(argv=None):
     min_eff = min((r["eff_factor"] for r in result), default=0.0)
     # 只换 cap、不换窗口：同一批宿主中位数上，cap 提到多少才能恢复完整的 factor 余量。
     sweep = []
+    # sweep 只换阈值面、不换样本面（v0.9.456 明确）：历史行的落盘 thr 是按当时的 cap
+    # 算出来的，拿更小的候选 cap 重筛会把所有样本判成「不合法」；而拿更大的候选 cap
+    # 重筛，新增的正是主口径 `--cap` 已经纳入的那批。所以「样本面固定为主 cap、
+    # 只重算 thr_median/cap_binds」才是这批数据唯一能回答的问题。
     for value in sweep_caps:
         hosts_hit = [r for r in result if r["thr_raw"] > value + 1e-9]
         sweep.append({

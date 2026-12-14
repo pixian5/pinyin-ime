@@ -341,7 +341,12 @@ check "基线自伤审计自测" python3 scripts/test_gate_baseline_audit.py
 check "基线审计复用门禁选样口径" grep -q 'gate.sample_usable' scripts/gate-baseline-audit.py
 # v0.9.447：只读对比“基线是否吸收红样本”，默认口径不变。
 check "基线审计支持 include-red 对比" grep -q -- '--include-red' scripts/gate-baseline-audit.py
-check "include-red 不改默认选样" grep -q 'elif not gate.sample_usable(row)' scripts/gate-baseline-audit.py
+check "include-red 不改默认选样" grep -q 'elif not gate.sample_usable(row, cap_ms=cap)' scripts/gate-baseline-audit.py
+# v0.9.456：audit 的默认分支此前用 sample_usable(row)（配置 cap），而 --include-red 分支用
+# numeric_ok(row, cap)（传入 cap）——同一份数据两条分支 cap 不同源。现在都跟 --cap 走。
+check "基线审计 --cap 跟随样本面" grep -Fq 'gate.sample_usable(row, cap_ms=cap)' scripts/gate-baseline-audit.py
+check "基线审计自测覆盖 cap 样本面" grep -Fq '把 thr 4.1 的宿主放进样本面' scripts/test_gate_baseline_audit.py
+check "cap-sweep 只换阈值面不换样本面" grep -Fq 'sweep 只换阈值面、不换样本面' scripts/gate-baseline-audit.py
 # v0.9.448：基线窗口必须能看出“只覆盖一个 run”。
 check "基线审计输出覆盖 run 数" grep -Fq "runs {r['runs']}" scripts/gate-baseline-audit.py
 check "基线审计标出 single-run" grep -q "single_run" scripts/gate-baseline-audit.py

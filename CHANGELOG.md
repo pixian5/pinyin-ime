@@ -1,3 +1,21 @@
+## v0.9.456（2026-12-14）
+
+- 收口最后一处 cap 样本口径分叉：`gate-baseline-audit.py` 的默认分支用 `sample_usable(row)`
+  （配置 cap 4.0）筛样本，`--include-red` 分支却用 `numeric_ok(row, cap)`（传入 `--cap`）。
+  同一份数据两条分支的准入 cap 不同，`--cap 4.2` 与 `--include-red --cap 4.2` 不可比。
+- 默认分支改为 `gate.sample_usable(row, cap_ms=cap)`，与 include-red 分支同源。
+- `--cap-sweep` 明确语义：**只换阈值面、不换样本面**。历史行的落盘 `thr` 是按当时 cap 算出来的，
+  拿更小的候选 cap 重筛会把所有样本判成「不合法」（实测 cap 2.0 会把 thr 3.0 的样本全剃掉）；
+  拿更大的候选 cap 重筛，新增的正是主口径 `--cap` 已纳入的那批。所以 sweep 保持「固定样本面、
+  重算 `thr_median`/`cap_binds`」，并把这层限制写进代码注释。
+- 回归：`--env ci`、`--env ci --include-red`、`--env all --min-n 2`、`--env ci --cap 4.2`
+  四组输出与 0.9.455 **逐字节相同**（现有数据里 `thr∈(4.0,4.2]` 只有 2 条旧样本，进不了任何 min-n 3 的分组）。
+- 测试：`test_gate_baseline_audit.py` 新增用例——3 条 `thr=4.1` 的 host-c，默认 cap 4.0 下不进样本面、
+  `--cap 4.2` 下进；`BASELINE AUDIT TEST 15/15`。`ci_static` 修正 `include-red` 那条断言并增三条。
+- 顺带确认无分叉：`d_semantics_matrix.py` 没有 cap 类参数（`--d-thr` 只是四口径矩阵的组内定义）、
+  `gate-status.sh` 的 `CAP_MS` 由 `perf_thresholds` 导出，与配置同源。
+- 只读诊断加固，不改阈值/判定/D。
+
 ## v0.9.455（2026-12-14）
 
 - 把 `--cap` 从「只管判定式」贯穿到「谁算可用样本」。0.9.454 修的是回放器侧的同款分叉，

@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 14
+EXPECTED_CHECKS = 15
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -98,6 +98,20 @@ def main() -> int:
                and payload_sweep["cap_bound_hosts"] == 0
                and payload_sweep["cap_sweep"][0]["hosts"] == 1,
                "json 带 cap_binds/cap_bound_hosts/cap_sweep")
+
+        # v0.9.456：主口径的 --cap 必须同时决定样本面。thr=4.1 的行在默认 cap 4.0 下
+        # 不合法、--cap 4.2 下才进窗口；改之前 --cap 只影响 thr_median/cap_binds，
+        # 样本永远按配置 4.0 筛，且 --include-red 分支用的却是传入 cap（两条分支不同源）。
+        cap_rows = rows + [
+            row(3.0, "host-c", thr=4.1, ts="2026-12-12T05:00:00+08:00"),
+            row(3.0, "host-c", thr=4.1, ts="2026-12-12T06:00:00+08:00"),
+            row(3.0, "host-c", thr=4.1, ts="2026-12-12T07:00:00+08:00"),
+        ]
+        base = json.loads(run(tmp, cap_rows, "--json").stdout)
+        high = json.loads(run(tmp, cap_rows, "--json", "--cap", "4.2").stdout)
+        expect("host-c" not in [h["host"] for h in base["hosts"]]
+               and "host-c" in [h["host"] for h in high["hosts"]],
+               "--cap 4.2 把 thr 4.1 的宿主放进样本面")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")
