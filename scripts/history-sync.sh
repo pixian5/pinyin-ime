@@ -330,7 +330,11 @@ else
       echo "${prefix} | run ${RUN_ID} | artifact ${TREND_NAME} | bad artifact | added 0"
       continue
     fi
-    TREND_OUT="$(python3 scripts/perf_trend.py --trend "$WORK_TREND" --merge "$TREND_TSV")"
+    TREND_ARGS=(--trend "$WORK_TREND" --merge "$TREND_TSV" --expect-run "$RUN_ID")
+    if [ -n "$TREND_ATTEMPT" ]; then
+      TREND_ARGS+=(--expect-attempt "$TREND_ATTEMPT")
+    fi
+    TREND_OUT="$(python3 scripts/perf_trend.py "${TREND_ARGS[@]}")"
     TREND_ADDED="$(printf '%s\n' "$TREND_OUT" | sed -n 's/.*| added \([0-9][0-9]*\) | total .*/\1/p' | tail -n 1)"
     TREND_TOTAL="$(printf '%s\n' "$TREND_OUT" | sed -n 's/.*| added [0-9][0-9]* | total \([0-9][0-9]*\).*/\1/p' | tail -n 1)"
     if [ -z "$TREND_ADDED" ] || [ -z "$TREND_TOTAL" ]; then

@@ -344,6 +344,9 @@ check "history-sync 自动列 repeat artifact" grep -q 'list_repeat_artifacts' s
 check "history-sync 写 REPEAT SYNC" grep -q 'REPEAT SYNC' scripts/history-sync.sh
 check "history-sync 传入 attempt 校验" grep -q -- '--attempt' scripts/history-sync.sh
 check "history 合并校验 run" grep -q -- '--expect-run' scripts/history-sync.sh
+check "趋势合并校验 run/attempt" grep -q -- '--expect-run' scripts/history-sync.sh
+check "perf_trend 实现 source 期望" grep -q 'def expect_source' scripts/perf_trend.py
+check "趋势合并 source 期望自测" grep -q 'ci-bad-attempt' scripts/test_perf_trend.py
 check "history 合并校验 attempt" grep -q -- '--expect-attempt' scripts/history-sync.sh
 check "repeat 回捡先于趋势守卫" bash -c 'a=$(grep -n "# ---- repeat sidecar ----" scripts/history-sync.sh | cut -d: -f1); b=$(grep -n "# ---- CI trend ----" scripts/history-sync.sh | cut -d: -f1); test -n "$a" && test -n "$b" && test "$a" -lt "$b"'
 check "history 坏sidecar替换失败保留证据" grep -q 'KEEP-HISTORY-EVIDENCE' scripts/test_history_sync_attempts.sh

@@ -1,3 +1,8 @@
+## v0.9.440（2026-12-14）
+- `perf_trend.py --merge` 新增 `--expect-run`/`--expect-attempt`：只校验真正新增的趋势行，`source` 必须属于本次下载的 `ci-run <run> [a<attempt>]`；旧无 attempt 的 a1 行兼容。
+- `history-sync.sh` 合并趋势 artifact 时传入本次 run/attempt，错 run/错 attempt 的趋势行不再进入 `bench/perf-trend-ci.tsv`。
+- `PERF_TREND_TEST 30/30`；`ci_static` 增加 source 期望断言；不改阈值/判定/D。
+
 ## v0.9.439（2026-12-14）
 - `merge-history.sh` 新增 `--expect-run` / `--expect-attempt`：只校验真正要追加的新行，要求属于本次下载的 run/attempt；旧 19 列无 attempt 行跳过 attempt 期望。
 - `history-sync.sh` 合并时传入本次 run 与 attempt，错 run/错 attempt 的 history artifact 不再污染 `bench/perf-history.tsv`。

@@ -472,7 +472,31 @@ def export_legacy(source: Path, out: Path | None) -> int:
     return 0
 
 
-def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
+def expect_source(line: str, where: str, expect_run: str, expect_attempt: str) -> None:
+    """只校验真正新增的行：source 必须是本次下载的 ci-run 及其 attempt。"""
+    fields = dict(zip(COLUMNS, line.split("\t")))
+    source = fields.get("source", "").strip()
+    match = _CI_SOURCE_RE.fullmatch(source)
+    if not match:
+        fail(f"{where}: source 不是 ci-run <run> [a<attempt>]: {source!r}")
+    run = match.group(1)
+    attempt = int(match.group(2) or 0)
+    if expect_run and run != expect_run:
+        fail(f"{where}: source run={run} 与期望 {expect_run} 不一致")
+    if expect_attempt:
+        want = int(expect_attempt)
+        if attempt != want and not (attempt == 0 and want == 1):
+            fail(f"{where}: source attempt={attempt or '-'} 与期望 {want} 不一致")
+
+
+def merge_trend(
+    path: Path,
+    artifact: Path,
+    *,
+    dry_run: bool,
+    expect_run: str = "",
+    expect_attempt: str = "",
+) -> int:
     lines = existing_lines(path)
     artifact_lines = artifact.read_text(encoding="utf-8", errors="replace").splitlines()
     if not artifact_lines:
@@ -489,6 +513,8 @@ def merge_trend(path: Path, artifact: Path, *, dry_run: bool) -> int:
         validate_row(line, f"{artifact} 第 {lineno} 行")
         if line in existing or line in added:
             continue
+        if expect_run or expect_attempt:
+            expect_source(line, f"{artifact} 第 {lineno} 行", expect_run, expect_attempt)
         added.append(line)
     existing_rows = len([line for line in lines[1:] if line])
     total = existing_rows + len(added)
@@ -514,6 +540,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="从 stdin 读 JSON 字段")
     p.add_argument("--dry-run", action="store_true", help="只打印，不写文件")
     p.add_argument("--merge", metavar="TSV", help="合并另一个趋势 TSV（CI artifact）")
+    p.add_argument("--expect-run", help="配合 --merge：新增行 source 必须属于该 run")
+    p.add_argument("--expect-attempt", help="配合 --merge：新增行 source 必须属于该 attempt")
     p.add_argument("--status", action="store_true", help="只打印趋势表新鲜度（行数/末行年龄），不写盘")
     p.add_argument("--drift", action="store_true", help="只打印同口径利用率漂移（末行 vs 前 window 行），不写盘")
     p.add_argument("--window", type=int, default=5, help="配合 --drift：前多少行取中位做对照（默认 5）")
@@ -565,6 +593,10 @@ def main() -> int:
             cores=args.cores,
             data=args.data_family,
         )
+    if (args.expect_run or args.expect_attempt) and not args.merge:
+        fail("--expect-run/--expect-attempt 只能配合 --merge 使用")
+    if args.expect_attempt and not args.expect_run:
+        fail("--expect-attempt 必须同时给 --expect-run")
     if args.export_legacy:
         if args.merge or args.json:
             fail("--export-legacy 不能与 --merge/--json 同时使用")
@@ -572,7 +604,13 @@ def main() -> int:
     if args.merge:
         if args.json:
             fail("--merge 与 --json 不能同时使用")
-        return merge_trend(Path(args.trend), Path(args.merge), dry_run=args.dry_run)
+        return merge_trend(
+            Path(args.trend),
+            Path(args.merge),
+            dry_run=args.dry_run,
+            expect_run=args.expect_run or "",
+            expect_attempt=args.expect_attempt or "",
+        )
     if args.min_runs < 1:
         fail(f"--min-runs 必须 >=1: {args.min_runs}")
     if args.json:

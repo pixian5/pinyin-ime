@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.439`（2026-12-14）
+当前源码版本：`0.9.440`（2026-12-14）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **趋势合并校验 source（0.9.440）**：`perf_trend.py --merge` 新增 `--expect-run`/`--expect-attempt`，只校验新增行 `source` 必须是本次 `ci-run <run> a<attempt>`；`history-sync.sh` 自动传入，错 run/错 attempt 的趋势 artifact 不再污染 `bench/perf-trend-ci.tsv`。`PERF_TREND_TEST 30/30`，实跑 0.9.439 artifact `added 0 / dup 1`。不改阈值/判定/D。详见 **[趋势合并校验 source](docs/20261214-0932-趋势合并校验source-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0932-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0932-下一步待实现-豆包.md)**。
 - **history 合并校验 run/attempt（0.9.439）**：`merge-history.sh` 新增 `--expect-run`/`--expect-attempt`，只校验真正追加的新行；`history-sync.sh` 传入本次 run 与 attempt，错 run/错 attempt 的 history artifact 不再污染 history。旧 19 列无 attempt 行跳过 attempt 期望。`MERGE_HISTORY_TEST 13/13`，实跑 0.9.438 artifact `rows +0 / dup 4`；自身 run `49188914301` 整 run success，回捡 452/58/39/17，D `adjusted 2.756 / pass +12.8%`。不改阈值/判定/D。详见 **[history 合并校验 run/attempt](docs/20261214-0856-history合并校验run-attempt-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0856-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0856-下一步待实现-豆包.md)**。
 - **标定 artifact 契约校验（0.9.438）**：新增 `check_calib_snapshot.py`，`pull-ci-calib.sh` 下载后校验文件名/15·16 列/run/attempt/phase/version/时间戳/数值，坏文件 `fail schema` 不落盘；已存在文件先复验，坏文件 `replace bad exists`。`ci_static` 审计 37 份标定（74 行）全通过；`CHECK_CALIB_SNAPSHOT_TEST 15/15`、`PULL_CI_CALIB_TEST 16/16`；自身 run `49176699768` 整 run success（6 success / 2 skipped），回捡 448/57/38/16，D `adjusted 3.902 / pass +2.5%`。不改阈值/判定/D。详见 **[标定 artifact 契约校验](docs/20261214-0701-标定artifact契约校验-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0701-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0701-下一步待实现-豆包.md)**。
 - **孤立 sidecar 审计（0.9.437）**：`check_repeat_sidecar.py --dir --history` 新增 `--require-history`，sidecar 的 run/attempt 必须存在于 history，否则 CI 目录审计判失败；`GATE STATUS REPEAT` 对缺 history 仍显示 `partial`。`CHECK_REPEAT_SIDECAR_TEST 28/28`；真实 14 份 / 56 行 / ok 54 / fail 2 全部通过；自身 run `49173197961` 因 p95 4.056 超 cap 4.0 判红（`ci_static` 通过），D `adjusted 3.920 / pass +2.0% / flip green`。不改阈值/判定/D。详见 **[孤立 sidecar 审计](docs/20261214-0628-孤立sidecar审计-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0628-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0628-下一步待实现-豆包.md)**。

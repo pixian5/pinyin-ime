@@ -173,6 +173,26 @@ def main() -> int:
         assert legacy_merged.endswith("\t-\tunknown\tunknown"), legacy_merged
         checks += 1
 
+        header = (Path(tmp) / "perf-trend.tsv").read_text(encoding="utf-8").splitlines()[0]
+        ci_artifact = Path(tmp) / "ci-artifact.tsv"
+        ci_artifact.write_text(
+            header + "\n" + row.replace("\trun test", "\tci-run 123 a1") + "\n",
+            encoding="utf-8",
+        )
+        ci_target = Path(tmp) / "ci-target.tsv"
+        result = run_merge(ci_target, ci_artifact, "--expect-run", "123", "--expect-attempt", "1")
+        assert result.returncode == 0, result.stderr
+        assert "added 1" in result.stdout, result.stdout
+        checks += 1
+
+        result = run_merge(Path(tmp) / "ci-bad-run.tsv", ci_artifact, "--expect-run", "999")
+        assert result.returncode != 0 and "与期望 999" in result.stderr, result.stderr
+        checks += 1
+
+        result = run_merge(Path(tmp) / "ci-bad-attempt.tsv", ci_artifact, "--expect-run", "123", "--expect-attempt", "2")
+        assert result.returncode != 0 and "与期望 2" in result.stderr, result.stderr
+        checks += 1
+
         # v0.9.380/v0.9.391：17 列旧表（末列 over_thr）读入时就地迁移成 19 列，
         # 行补 judge 与 data（都记 unknown，读侧 unknown 归 host 家族）。
         old17 = Path(tmp) / "old17.tsv"
@@ -409,7 +429,7 @@ def main() -> int:
         assert "data 必须是" in bad_data.stderr, bad_data.stderr
         checks += 1
 
-    print(f"PERF_TREND_TEST OK ({checks}/27)")
+    print(f"PERF_TREND_TEST OK ({checks}/30)")
     return 0
 
 
