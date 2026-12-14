@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-14 16:31（0.9.450）
+- 交接时间：2026-12-14 16:58（0.9.451）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.450`
+- 当前版本：`0.9.451`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.451（16:58 源码轮）**：`gate-baseline-audit.py` 增只读 cap 压制核算（`thr-raw`/`eff`/`cap-bound`/`min eff-factor`）与 `--cap-sweep`。40 宿主 / 188 样本中仅 EPYC 7763（`runnervmdxvd2`，中位 3.636、raw 4.182）被 cap 压制，有效倍率 1.100；`cap 4.2` 起 0 台受压。澄清：提 cap 不会把 0.9.448 的 ratio 1.157 变绿，那次是真实边界抖动。`BASELINE AUDIT TEST 14/14`、`CI_STATIC OK`；本版自身 CI 待跑。默认口径/阈值/判定/D 未动。详见 `docs/20261214-1658-cap压制面核算-豆包.md`。
 - **0.9.450（16:31 源码轮）**：addon 验收日志标记收敛为单一契约 `scripts/addon_log_lib.sh`（注入/证据/落盘失败/重试/通过/汇总行），`test_addon_phrases.sh` 7 处打印、`test_addon_retry_path.sh` 4 处断言全部改引用常量；新增 `test_addon_log_lib.sh` 15/15，`ci_static` 增库存在/单测/两端复用/禁止硬编码四条。用 0.9.448 run `49232567136` 真实证据日志复核：`KIND=evidence`、重试/通过/汇总三条断言全过；注入路径靠常量一致性保证。`CI_STATIC OK`、`PREFLIGHT OK (165s)`；本版 run `49245606520` 整 run 全绿（addon 22/22 + 自测 4/4 走 `inject`、全量 1200 句、build-eval，D +13.3%）。只改验收脚本，不动产品逻辑/阈值/判定/D。顺带只读核算：39 宿主里仅 EPYC 7763 被 cap 压制（基线中位 3.636、raw 4.182 > cap 4.0），正文见 `docs/20261214-1631-addon日志标记单一契约-豆包.md`。
 - **0.9.449（15:27 源码轮）**：修 `test_addon_retry_path.sh` 自测断言，首轮失败同时接受 `⚠ 自测注入` 与 `🧾 首轮失败证据`。0.9.448 自身 run `49232567136` 的 addon 正常验收 22/22 后，自测长句真实首轮抖动，证据落盘、第二次通过，但旧断言只认注入导致 job 红；本版修复判定并加 `ci_static` 断言。0.9.448 build-eval 仍红：EPYC 7763 p95 4.171–4.194、cap 4.0、基线 3.620、ratio 1.15–1.16；D adjusted 4.053 / -1.3%，probe +3.3%。回捡 history 484 / sidecar 27 / calib 48，审计 `101/17/97/13`。`CI_STATIC OK`、`PREFLIGHT OK (164s)`；本版计划 run `49237019499` 全绿（addon 22/22 + 自测 4/4、全量 1200 句、build-eval，D +13.0%）。不改产品逻辑/阈值/判定/D。详见 `docs/20261214-1527-addon自测兼容真实首轮失败-豆包.md`。
 - **0.9.448（14:58 源码轮）**：`gate-baseline-audit.py` 新增 `runs` / `single-run`；窗口按 run_id 归组，旧行按 timestamp 退化。当前 47 run：38 宿主中 13 个（34.2%）基线只覆盖单 run、52 条样本，全部是 Xeon 6973P-C/6975P-C；ratio 对临时宿主基本退化为同一轮自证，真正兜底是 cap/D。`BASELINE AUDIT TEST 10/10`、`CI_STATIC OK`；`PREFLIGHT OK (166s)`；自身 CI 待提交后跑。只读，不改阈值/判定/D。详见 `docs/20261214-1458-基线窗口run覆盖-豆包.md`。
