@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-14 23:01（0.9.456）
+- 交接时间：2026-12-15 00:29（0.9.457）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.456`
+- 当前版本：`0.9.457`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.457（00:29 源码轮）**：`gate-baseline-audit.py` 增 `wall`（CAP-BOUND 宿主窗口最慢样本距 cap 的余量）与 `cap need`（解开全部压制所需最小 cap），表头 `min wall`/`cap need`、json 增 `min_cap_margin`/`cap_need`。**实测 cap 是移动目标**：0.9.451 时 cap 4.2 就 0 台受压，现在 7763 中位 3.636→3.661、thr-raw 4.182→4.210，cap 4.2 仍压 1/42（eff 1.147），需 ≥4.3；该机窗口 max 3.933、离墙仅 1.7%（0.9.448 红时越墙 4.3–4.9%）。`BASELINE AUDIT TEST 18/18`、`ci_static` 增四条、`CI_STATIC OK`。只读，不改阈值/判定/D。
 - **0.9.456（23:01 源码轮）**：收口最后一处 cap 样本口径分叉——`gate-baseline-audit.py` 默认分支用配置 cap 4.0 筛样本、`--include-red` 分支用传入 `--cap`，同一份数据两条分支不可比；现统一 `sample_usable(row, cap_ms=cap)`。`--cap-sweep` 明确只在固定样本面上换阈值面（历史 thr 按当时 cap 落盘，拿更小 cap 重筛会把样本全判不合法），并写进注释。回归四组参数与 0.9.455 逐字节相同；`BASELINE AUDIT TEST 15/15`、`ci_static` 修正一条并增三条、`CI_STATIC OK`、`PREFLIGHT OK (168s)`；本版 run `49317153132` 整 run 全绿且恰落在 EPYC 7763（p95 3.562 / thr 4.000 / ratio 0.89，D +2.9%），回捡 history 514 / 趋势 69 / calib 56 / sidecar 35。顺带确认 `d_semantics_matrix.py` 与 `gate-status.sh` 无第二处 cap 分叉。只读，不改阈值/判定/D。
 - **0.9.455（22:32 源码轮）**：`--cap` 贯穿到「谁算可用样本」——`gate-threshold.py` 里 `sample_usable` 的 9 处调用全改传 `cap_ms`（`ratio_baseline`/`baseline_pairs`/`baseline_spread_values`/`budget_fields`/`budget_sweep`/`ratio_pick`/`pick`/`main`），修掉 0.9.454 在回放器侧修过的同款分叉的源头。回归对照：与 0.9.454 在 3 组参数（含 fallback、`--spread/--risk/--budget`）下 stdout+stderr 逐字节相同，生产零影响。`GATE_THRESHOLD_TEST 48/48`、`GATE_BACKTEST_TEST 53/53`、`ci_static` 增三条、`CI_STATIC OK`、`PREFLIGHT OK (166s)`；本版 run `49311006303` 整 run 全绿（addon 22/22 + 全量 1200 句，D Xeon 6975P-C +13.7%），回捡 history 510 / 趋势 68 / calib 55 / sidecar 34。只读，不改阈值/判定/D。
 - **0.9.454（20:31 源码轮）**：修 `gate-backtest.py` 的 cap 口径分叉——`--cap` 只作用于判定，基线样本仍由 `sample_usable` 按生产 4.0 筛，`--cap 4.2` 会把 `thr∈(4.0,4.2]` 的样本静默丢掉；改 `sample_usable(row, cap_ms=None)` 并让回放传 `cap_ms=cap`，固定打印 `GATE BACKTEST SAMPLE | cap X`。同口径复算 cap 4.2 在 502 行 history 上 **0 条改判**（ci usable 418→420，host-first 仍 148/0/0/40）；`GATE_BACKTEST_TEST 53/53`、`ci_static` 增四条、`CI_STATIC OK`、`PREFLIGHT OK (155s)`；本版 run `49287886223` 整 run 全绿（addon 22/22 + 全量 1200 句，D Xeon 6975P-C +12.5%），回捡 history 506 / 趋势 67 / calib 54 / sidecar 33。只读，不改阈值/判定/D。
