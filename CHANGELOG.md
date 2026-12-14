@@ -2,6 +2,7 @@
 - 修 `test_addon_retry_path.sh` 自测断言：首轮失败不再只认「⚠ 自测注入」，同时接受 `🧾 首轮失败证据`；真实长句抖动失败 + 重试成功也判通过。
 - 背景：0.9.448 自身 run `49232567136` 的 addon 正常验收 22/22 后，自测长句真实首轮抖动，证据已落盘、第二次通过，但旧断言按注入模式要求导致 job 红。
 - `ci_static` 增加“自测接受真实首轮失败”断言；不改产品逻辑/阈值/判定/D。
+- 自身 CI 计划 run `49237019499`（HEAD `93fcadc`）全绿：build-eval ok、addon 22/22 + 自测 4/4、addon 全量 1200 句 ok；D Xeon 6975P-C p95 2.662 / thr 3.058 / +13.0%。
 
 ## v0.9.448（2026-12-14）
 - `gate-baseline-audit.py` 新增 `runs` / `single_run`：基线窗口按 run_id 归组；旧行无 run_id 时按 timestamp 退化，避免误判。
