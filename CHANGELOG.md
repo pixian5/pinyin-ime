@@ -1,3 +1,8 @@
+## v0.9.445（2026-12-14）
+- `test_addon_phrases.sh` 真实重试前保存首轮完整日志到 `ADDON_RETRY_EVIDENCE_DIR`，提取并打印最后一条 `TEXT=[...]`；落盘失败不改变重试判定。
+- CI `addon-acceptance` 新增 `Upload addon retry evidence`：`if: always()`、artifact 保留 7 天、无文件 `ignore`。
+- `ci_static` 增加证据目录与 artifact 两条断言；伪运行时验证证据落盘 + 重试 + 第二次通过。不改产品逻辑/阈值/判定/D。
+
 ## v0.9.444（2026-12-14）
 - `test_addon_phrases.sh` 新增 `ADDON_RETRY_SELFTEST=1`：只跑最长句，首轮成功人为注入失败，强制验证「↻ 打印 → 原样重跑 → 第二次通过」。
 - 新增 `scripts/test_addon_retry_path.sh`，断言 4 项；CI `addon-acceptance` 增加 step，job timeout 15→20 分钟。

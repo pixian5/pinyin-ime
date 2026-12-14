@@ -456,6 +456,17 @@ jobs:
       - name: Verify addon long-sentence retry path
         run: bash scripts/test_addon_retry_path.sh
 
+      # v0.9.445：真实抖动触发重试时，首轮失败日志已落到 runner.temp；
+      # 即使后续 job 失败也上传，避免证据随 runner 销毁。
+      - name: Upload addon retry evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: addon-retry-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/addon-retry-evidence/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
 
   usability-bench:
     # v0.9.232：日常输入可用性测量。阈值只记录、不设门禁；连续三次稳定后再议。

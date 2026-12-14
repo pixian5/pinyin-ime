@@ -622,6 +622,8 @@ check "addon 上屏复用重试判定库" grep -q 'addon_should_retry_long_sente
 check "addon 重试分支自测脚本存在" test -x scripts/test_addon_retry_path.sh
 check "CI 跑 addon 重试分支自测" grep -q 'test_addon_retry_path.sh' .github/workflows/ci.yml
 check "addon 自测只跑长句" grep -q 'ADDON_RETRY_SELFTEST' scripts/test_addon_phrases.sh
+check "addon 首轮失败证据落盘" grep -q 'ADDON_RETRY_EVIDENCE_DIR' scripts/test_addon_phrases.sh
+check "CI 保留 addon 重试证据 artifact" grep -q 'addon-retry-evidence' .github/workflows/ci.yml
 check "运行时冒烟支持短语参数化" grep -q 'PINYINIME_TEST_INPUT' scripts/test_runtime_fcitx5.sh
 # v0.9.422：输入 dump 超时按长度放大，85 字母长句不能在半截时提前 dump。
 check "运行时输入超时按长度放大" grep -Fq 'TYPE_TIMEOUT_MS=$(( 30000 + ${#TYPE_INPUT} * 100 ))' scripts/test_runtime_fcitx5.sh

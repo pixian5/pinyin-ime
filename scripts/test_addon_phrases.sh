@@ -93,6 +93,17 @@ for item in "${CASES[@]}"; do
         # v0.9.442：长句（>=54 字母）在 CI 上偶发只捕获尾部（xdotool/GTK 时序），
         # 失败后原样重试一次；两次都失败才判 FAIL，仍能抓住真实候选回归。
         if addon_should_retry_long_sentence "${#input}" "$attempt"; then
+            # v0.9.445：重试会删掉本轮日志，但首轮失败证据必须留下；
+            # 落到 RUNNER_TEMP（本地 /tmp），CI 用 always() artifact 保留 7 天。
+            EVID_DIR="${ADDON_RETRY_EVIDENCE_DIR:-${RUNNER_TEMP:-/tmp}/addon-retry-evidence}"
+            mkdir -p "$EVID_DIR" 2>/dev/null || EVID_DIR="/tmp"
+            EV_FILE="$EVID_DIR/addon-retry-first-fail-$(date +%s)-a${attempt}-${input:0:24}.log"
+            if cp "$log" "$EV_FILE" 2>/dev/null; then
+                FIRST_TEXT="$(grep -oE 'TEXT=\[[^]]*\]' "$log" | tail -1)"
+                echo "  🧾 首轮失败证据：$EV_FILE | ${FIRST_TEXT:-无 TEXT}"
+            else
+                echo "  ⚠ 首轮失败证据落盘失败（继续重试，不改变判定）"
+            fi
             echo "  ↻ 长句失败，原样重试一次（排除一次性时序抖动）"
             rm -f "$log"
             attempt=2
