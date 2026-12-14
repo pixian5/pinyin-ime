@@ -308,6 +308,11 @@ check "门禁快照报告 repeat sidecar" grep -q 'GATE STATUS REPEAT' scripts/g
 # 0.9.457 实测 7763 max 3.933、离 4.0 只有 1.7%，而 0.9.448 抖动是 4.171 —— 必须开工可见。
 check "快照报 cap 墙余量" grep -Fq 'GATE CAP WALL' scripts/gate-status.sh
 check "快照自测覆盖 cap 墙余量" grep -Fq 'thr 顶 cap 时报 wall 1.7%' scripts/test_gate_status.sh
+# v0.9.461：自测条数必须恒定。第 4 段的 READY 提示断言此前没有 else 分支，CI 无 CLI 时整条
+# 静默消失、日志照打 OK，本地 53/53 与 CI 52/52 差一条没人发现。SKIP 让跳过显式化。
+check "快照自测条数恒定（有下限护栏）" grep -q '^EXPECTED_CHECKS=' scripts/test_gate_status.sh
+check "快照自测跳过必须显式" grep -q '^skip() ' scripts/test_gate_status.sh
+check "快照自测 READY 断言有 else 分支" grep -q '本机非 READY，无 CLI' scripts/test_gate_status.sh
 check "门禁快照自测覆盖 repeat shadow" grep -q '合成 sidecar shadow=2' scripts/test_gate_status.sh
 check "门禁快照自测覆盖合成失败行" grep -q '合成 1 条 fail 行' scripts/test_gate_status.sh
 # v0.9.373：baseline 不设过期，单条很旧的样本会把阈值钉在另一台机器上（CI 坏宿主 n=1 即此

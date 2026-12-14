@@ -1,3 +1,23 @@
+## v0.9.461（2026-12-15）
+
+- `test_gate_status.sh` 自测条数改为恒定，跳过必须显式。
+- 起因：第 4 段的「READY 行带 drift local up 提示」断言写成
+
+  ```bash
+  if grep -qE "^GATE STATUS READY \|" <<< "$D_OUT"; then
+      ...
+  fi
+  ```
+
+  没有 `else`。CI 里没有 CLI 包装、本来就 NOT-READY，于是整条**静默消失**：
+  既不 `ok` 也不 `bad`，末尾照打 `GATE_STATUS_TEST OK (52/52)`。
+  本机有 CLI 是 53/53。同一条断言，两种环境差一条，而日志两边都写「OK」。
+- 改：新增 `skip()` 与 `SKIP` 计数，`⏭` 输出；该断言补 `else` 分支；
+  末尾用 `EXPECTED_CHECKS=53` 做下限护栏（`PASS+FAIL+SKIP < 53` 直接判红）。
+- 输出：本地 `GATE_STATUS_TEST OK (53/53)`；无 CLI 形态 `OK (52 pass / 1 skip / 53 total)`。
+- `ci_static.sh` 增三条守卫（有 `EXPECTED_CHECKS`、有 `skip()`、READY 断言有 else）。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.460（2026-12-15）
 
 - `gate-red-attrib.py` 未指定 `--run` 时，目标是**最近一次红跑**，不是本次。行首补 `last |` 标记，json 增 `is_last`。

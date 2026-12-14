@@ -11,9 +11,16 @@ cd "$ROOT" || exit 2
 
 PASS=0
 FAIL=0
+SKIP=0
+
+# 断言条数必须恒定（v0.9.461）。此前第 4 段的 READY 提示断言没有 else 分支：
+# 本机有 CLI 时 PASS+1，CI 里没有 CLI 包装就整条静默消失——日志仍打 OK，
+# 「本地 53/53、CI 52/52」差了整整一条没人发现。SKIP 让跳过显式化，总数恒定。
+EXPECTED_CHECKS=53
 
 ok() { echo "  ✅ $1"; PASS=$((PASS + 1)); }
 bad() { echo "  ❌ $1 ${2:+($2)}"; FAIL=$((FAIL + 1)); }
+skip() { echo "  ⏭  $1"; SKIP=$((SKIP + 1)); }
 
 echo "=== 1. 语法 ==="
 if bash -n scripts/gate-status.sh 2>/dev/null; then ok "bash -n"; else bad "bash -n"; fi
@@ -350,6 +357,9 @@ if grep -qE "^GATE STATUS READY \|" <<< "$D_OUT"; then
     else
         bad "READY 应提示 drift local up" "$(grep '^GATE STATUS READY' <<< "$D_OUT")"
     fi
+else
+    # CI 里没有 CLI 包装，本来就 NOT-READY，不是缺陷；但必须计入总数，不能静默消失。
+    skip "READY 行带 drift local up 提示（本机非 READY，无 CLI）"
 fi
 rm -rf "$TMPT"
 
@@ -617,10 +627,21 @@ else
 fi
 rm -rf "$TMPC"
 
+
 echo ""
+TOTAL=$((PASS + FAIL + SKIP))
+# 条数下限是护栏：新增断言不必改（只增不减），删断言/条件静默跳过会立刻红。
+if [ "$TOTAL" -lt "$EXPECTED_CHECKS" ]; then
+    echo "GATE_STATUS_TEST FAIL ($PASS pass / $FAIL fail / $SKIP skip / $TOTAL total | 低于下限 $EXPECTED_CHECKS，有断言被静默跳过)"
+    exit 1
+fi
 if [ "$FAIL" = "0" ]; then
-    echo "GATE_STATUS_TEST OK ($PASS/$PASS)"
+    if [ "$SKIP" = "0" ]; then
+        echo "GATE_STATUS_TEST OK ($PASS/$TOTAL)"
+    else
+        echo "GATE_STATUS_TEST OK ($PASS pass / $SKIP skip / $TOTAL total)"
+    fi
     exit 0
 fi
-echo "GATE_STATUS_TEST FAIL ($PASS pass / $FAIL fail)"
+echo "GATE_STATUS_TEST FAIL ($PASS pass / $FAIL fail / $SKIP skip / $TOTAL total)"
 exit 1
