@@ -313,6 +313,10 @@ check "门禁快照报告 repeat sidecar" grep -q 'GATE STATUS REPEAT' scripts/g
 check "开工快照报 cap 墙龄" grep -q '墙龄' scripts/gate-status.sh
 check "阈值选择器输出墙龄" grep -q 'def max_age_field' scripts/gate-threshold.py
 check "墙龄在末位不污染按位置读" grep -q 'SP_MAXAGE <<< "\$THRESH_LINE"' scripts/gate-status.sh
+# v0.9.464：尾扫必须与主审计同一批样本（collect_groups 抽出后共用），否则又是「同一份数据两套口径」。
+check "尾扫复用主审计分组" grep -q 'def collect_groups' scripts/gate-baseline-audit.py
+check "尾扫按三元组选宿主" grep -q 'picked_keys' scripts/gate-baseline-audit.py
+check "尾扫只读开关" grep -q -- '"--tail-scan"' scripts/gate-baseline-audit.py
 check "基线审计报窗口老化形状" grep -q 'maxage_worst_h' scripts/gate-baseline-audit.py
 check "审计老化形状可复现（--now）" grep -qF -- '"--now"' scripts/gate-baseline-audit.py
 check "快照报 cap 墙余量" grep -Fq 'GATE CAP WALL' scripts/gate-status.sh

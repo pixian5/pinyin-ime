@@ -1,3 +1,22 @@
+## v0.9.464（2026-12-15）
+
+- `gate-baseline-audit.py` 增 `--tail-scan 3,4,5,10` 与 `--tail-scan-host`：按窗口尾部 k 条重算
+  `med / max / thr-raw / wall`，并把各切片的时间起点打出来。json 增 `tail_scan`。
+- 动机：0.9.462 发现 7763 的 `wall 1.7%` 由 21.6 小时前的样本撑着、尾 4 条是 7.6%，
+  但那是手算的——不能复现、不能进 CI、也算不了别的宿主。cap 拍板需要一条曲线而不是一个点。
+- 口径：把 `audit()` 里的「筛样本 + 分组」抽成 `collect_groups()`，尾扫与主审计共用，
+  避免再造一套「同一份数据两套口径」（0.9.454~0.9.456 花三个版本收口过的坑）。
+- 选宿主粒度是 `(cpu, cores, host)` 三元组而不是 host 名：同一个 `runnervmdxvd2` 在 history 里
+  对应 EPYC 7763 / 9V45 / 9V74 / Xeon 6973P-C 多种 CPU，只按名字选会把无关机器一起扫出来。
+- **实测两件事**：
+  1. 7763：k=3/4 → `wall 7.6%`、`thr-raw 4.096`；k=5~10 → `wall 1.7%`、`thr-raw 4.102~4.358`。
+  2. 9V45：窗口 10 条全在 `1.990~2.083`（`newest 29.8h`），但 history 里 12-13 起几乎全是
+     `2.4~2.9` 的 fail，只有 `16:35` 那 4 条 ok 成了永久基线 → **双峰机器结构性必红**。
+- 测试：`test_gate_baseline_audit.py` 增三条（切片行数、k=3 时 wall 17.5% 未顶 cap、
+  k=6 吃进老样本后 CAP-BOUND + wall 1.0%、json 结构），`BASELINE AUDIT TEST 25/25`。
+  `ci_static` 增三条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.463（2026-12-15）
 
 - 开工快照的 `GATE CAP WALL` 行尾追加墙龄：`| 墙龄 21.6h`。

@@ -95,10 +95,12 @@ def numeric_ok(row, cap):
     return p95 > 0 and 0 < thr <= cap
 
 
-def audit(rows, env, window, cap, factor, min_n, include_red=False, now=None, stale_after=24.0):
-    """按宿主审计基线自伤率。now/stale_after 只影响 age 形状字段，不影响任何判定。"""
-    if now is None:
-        now = datetime.now(timezone.utc)
+def collect_groups(rows, env, cap, include_red=False):
+    """按 (cpu, cores, host) 分组，口径与 audit 完全同一份（v0.9.464 抽出）。
+
+    抽出来的原因：尾扫（tail scan）必须和主审计用同一批样本，否则又是「同一份数据两套口径」——
+    这个坑 0.9.454~0.9.456 已经花三个版本收口过。
+    """
     gate = load_gate_module()
     groups = {}
     for row in rows:
@@ -115,6 +117,57 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False, now=None, st
             continue
         key = (row[10].strip() or "-", row[11].strip() or "-", row[12].strip() or "-")
         groups.setdefault(key, []).append(row)
+    return groups
+
+
+def tail_scan(groups, ks, window, cap, factor, now, stale_after=24.0):
+    """按窗口尾部 k 条重算 med/max/thr-raw/wall，回答「这堵墙对窗口宽度有多敏感」。
+
+    动机（v0.9.464）：0.9.462 发现 EPYC 7763 的 wall 1.7% 由 21.6 小时前的样本撑着，
+    尾 4 条只有 7.6%。那次是手算的——手算不能复现、不能进 CI、也没法给别的宿主算。
+    cap 拍板需要一条曲线而不是一个点，所以做成只读参数。
+    """
+    out = []
+    for (cpu, cores, host), group_rows in groups.items():
+        win = group_rows[-window:]
+        if not win:
+            continue
+        stamps = [(parse_ts(r[0]), float(r[4])) for r in win]
+        keep = [(t, v) for t, v in stamps if t is not None]
+        newest_h = ((now - max(t for t, _ in keep)).total_seconds() / 3600.0) if keep else 0.0
+        slices = []
+        for k in ks:
+            if k < 1 or k > len(win):
+                continue
+            tail = win[-k:]
+            vals = [float(r[4]) for r in tail]
+            med = statistics.median(vals)
+            mx = max(vals)
+            thr_raw = med * factor
+            wall = ((cap - mx) / cap * 100.0) if cap > 0 else 0.0
+            stamps_k = [(parse_ts(r[0]), float(r[4])) for r in tail]
+            keep_k = [(t, v) for t, v in stamps_k if t is not None]
+            oldest = min((t for t, _ in keep_k), default=None)
+            slices.append({
+                "k": k,
+                "n": len(vals),
+                "median": med,
+                "max": mx,
+                "thr_raw": thr_raw,
+                "wall": wall,
+                "cap_binds": thr_raw > cap + 1e-9,
+                "oldest": oldest.strftime("%Y-%m-%dT%H:%M") if oldest else "-",
+            })
+        out.append({"cpu": cpu, "cores": cores, "host": host, "n": len(win),
+                    "newest_h": newest_h, "slices": slices})
+    return out
+
+
+def audit(rows, env, window, cap, factor, min_n, include_red=False, now=None, stale_after=24.0):
+    """按宿主审计基线自伤率。now/stale_after 只影响 age 形状字段，不影响任何判定。"""
+    if now is None:
+        now = datetime.now(timezone.utc)
+    groups = collect_groups(rows, env, cap, include_red)
 
     out = []
     for key, group_rows in groups.items():
@@ -206,6 +259,10 @@ def main(argv=None):
                     help="只读：age 形状的「现在」（ISO8601，默认取系统时间；回放旧数据时指定可复现）")
     ap.add_argument("--stale-after", type=float, default=24.0,
                     help="只读：窗口样本超过多少小时算 stale（默认 24）")
+    ap.add_argument("--tail-scan", default="", metavar="3,4,5,8,10",
+                    help="只读：按窗口尾部 k 条重算 med/max/thr-raw/wall（看墙对窗口宽度的敏感度）")
+    ap.add_argument("--tail-scan-host", default="",
+                    help="只读：只扫这台 host（默认取 CAP-BOUND 宿主，没有则取最慢一台）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -250,6 +307,39 @@ def main(argv=None):
         return 2
     result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red,
                    now=now, stale_after=args.stale_after)
+    scan_ks = []
+    for item in [x.strip() for x in args.tail_scan.split(",") if x.strip()]:
+        try:
+            value = int(item)
+        except ValueError:
+            print(f"BASELINE AUDIT FAIL: 非法 --tail-scan 取值 {item}", file=sys.stderr)
+            return 2
+        if value < 1:
+            print(f"BASELINE AUDIT FAIL: --tail-scan 必须为正整数 {item}", file=sys.stderr)
+            return 2
+        scan_ks.append(value)
+    scan_now = now if now is not None else datetime.now(timezone.utc)
+    scan_rows = []
+    if scan_ks:
+        # 选中粒度必须是 (cpu, cores, host) 三元组，不能只用 host 名：
+        # 同一个 runner 名（runnervmdxvd2）在 history 里对应 EPYC 7763 / 9V45 / Xeon 6973P-C
+        # 多种 CPU，只按名字选会把无关机器一起扫出来，读数的人第一眼就分不清哪行是自己要的。
+        if args.tail_scan_host.strip():
+            wanted = args.tail_scan_host.strip()
+            picked_keys = [k for k in [tuple(x) for x in
+                                       [(r["cpu"], r["cores"], r["host"]) for r in result]]
+                           if k[2] == wanted]
+        else:
+            bound = [(r["cpu"], r["cores"], r["host"]) for r in result if r["cap_binds"]]
+            picked_keys = bound or [(r["cpu"], r["cores"], r["host"]) for r in result[:1]]
+        picked_keys = picked_keys[:3]
+        all_groups = collect_groups(rows, args.env, cap, args.include_red)
+        for key_i, _group in all_groups.items():
+            if key_i not in picked_keys:
+                continue
+            single = {key_i: _group}
+            scan_rows.extend(tail_scan(single, scan_ks, window, cap, factor, scan_now,
+                                       stale_after=args.stale_after))
     total = sum(r["n"] for r in result)
     over_med = sum(r["over_median"] for r in result)
     over_p75 = sum(r["over_p75"] for r in result)
@@ -287,6 +377,7 @@ def main(argv=None):
                           "min_cap_margin": min_wall, "cap_need": cap_need,
                           "maxage_worst_h": maxage_worst, "stale_worst": stale_worst[0],
                           "stale_after_h": args.stale_after,
+                          "tail_scan": scan_rows,
                           "cap_sweep": sweep}, ensure_ascii=False))
         return 0
 
@@ -311,6 +402,13 @@ def main(argv=None):
               + (f" wall {r['cap_margin']:.1f}%" if r["cap_binds"] else "")
               + f" | span {fmt_age(r['span_h'])} newest {fmt_age(r['newest_h'])}"
               f" maxage {fmt_age(r['maxage_h'])} stale {r['stale']}/{r['n']}")
+    for entry in scan_rows:
+        print(f"TAIL SCAN | host {entry['host']} | cpu {entry['cpu']} | window {entry['n']} | "
+              f"newest {fmt_age(entry['newest_h'])}")
+        for sl in entry["slices"]:
+            tag = " CAP-BOUND" if sl["cap_binds"] else ""
+            print(f"  k {sl['k']:2d} | n {sl['n']} | med {sl['median']:.3f} | max {sl['max']:.3f} | "
+                  f"thr-raw {sl['thr_raw']:.3f}{tag} | wall {sl['wall']:.1f}% | since {sl['oldest']}")
     if sweep:
         parts = [f"cap {s['cap']:g} -> hosts {s['hosts']}/{len(result)} "
                  f"samples {s['samples']}/{total}" for s in sweep]

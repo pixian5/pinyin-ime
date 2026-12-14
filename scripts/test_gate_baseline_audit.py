@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 21
+EXPECTED_CHECKS = 25
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -156,6 +156,31 @@ def main() -> int:
         expect("maxage 30.0h" in text_age and "stale 2/3" in text_age
                and "| maxage 30.0h | stale" in text_age.split("\n")[0],
                "明细行与表头都打印窗口老化形状")
+
+        # v0.9.464：尾扫。构造「老样本慢、新样本快」——k 小只看新样本时余量宽，
+        # k 大到把老样本吃进来时余量立刻塌。这正是 7763 的真实形状（尾 4 条 7.6%、全窗口 1.7%）。
+        scan_rows = [
+            row(1.90, "host-f", thr=2.0, ts="2026-12-11T00:00:00+08:00"),
+            row(1.95, "host-f", thr=2.0, ts="2026-12-11T01:00:00+08:00"),
+            row(1.98, "host-f", thr=2.0, ts="2026-12-11T02:00:00+08:00"),
+            row(1.60, "host-f", thr=2.0, ts="2026-12-12T10:00:00+08:00"),
+            row(1.60, "host-f", thr=2.0, ts="2026-12-12T10:01:00+08:00"),
+            row(1.65, "host-f", thr=2.0, ts="2026-12-12T10:02:00+08:00"),
+        ]
+        text_scan = run(tmp, scan_rows, "--cap", "2.0", "--tail-scan", "3,6").stdout
+        expect("TAIL SCAN | host host-f" in text_scan and text_scan.count("  k ") == 2,
+               "尾扫输出该宿主两档切片")
+        k3 = next(ln for ln in text_scan.splitlines() if ln.strip().startswith("k  3"))
+        k6 = next(ln for ln in text_scan.splitlines() if ln.strip().startswith("k  6"))
+        expect("wall 17.5%" in k3 and "CAP-BOUND" not in k3,
+               "k=3 只看新样本：wall 17.5%、未顶 cap")
+        expect("CAP-BOUND" in k6 and "wall 1.0%" in k6,
+               "k=6 吃进老样本：顶到 cap、wall 1.0%")
+        payload_scan = json.loads(run(tmp, scan_rows, "--cap", "2.0", "--tail-scan", "3,6",
+                                     "--json").stdout)
+        expect(payload_scan["tail_scan"][0]["host"] == "host-f"
+               and [x["k"] for x in payload_scan["tail_scan"][0]["slices"]] == [3, 6],
+               "json 的 tail_scan 结构可用")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")
