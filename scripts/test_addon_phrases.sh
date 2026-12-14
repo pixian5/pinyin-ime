@@ -11,6 +11,8 @@ cd "$ROOT"
 
 # v0.9.443：重试判定抽到独立库，便于单测覆盖。
 . "$ROOT/scripts/addon_retry_lib.sh"
+# v0.9.450：日志标记抽到共享库，生产端/校验端共用一份，避免改文案后断言漂移。
+. "$ROOT/scripts/addon_log_lib.sh"
 
 # 只放已经验证过、能稳定复现的短语；新增用例先在本地跑通再加入。
 CASES=(
@@ -72,14 +74,14 @@ for item in "${CASES[@]}"; do
             if grep -q "运行时冒烟：6 通过，0 失败，0 跳过" "$log"; then
                 # v0.9.444：仅自测模式，把首次成功伪装成失败，验证重试分支本身。
                 if [ "${ADDON_FORCE_LONG_FAIL_ONCE:-0}" = 1 ] && addon_should_retry_long_sentence "${#input}" "$attempt"; then
-                    echo "  ⚠ 自测注入：首轮成功按失败处理，强制走重试分支"
-                    echo "  ↻ 长句失败，原样重试一次（排除一次性时序抖动）"
+                    echo "  ${ADDON_LOG_INJECT}：首轮成功按失败处理，强制走重试分支"
+                    echo "  ${ADDON_LOG_RETRY}（排除一次性时序抖动）"
                     ADDON_FORCE_LONG_FAIL_ONCE=0
                     rm -f "$log"
                     attempt=2
                     continue
                 fi
-                echo "  ✅ $input + 空格 → $expect"
+                echo "  ${ADDON_LOG_PASS}$input + 空格 → $expect"
                 PASS=$((PASS + 1))
                 rm -f "$log"
                 break
@@ -100,11 +102,11 @@ for item in "${CASES[@]}"; do
             EV_FILE="$EVID_DIR/addon-retry-first-fail-$(date +%s)-a${attempt}-${input:0:24}.log"
             if cp "$log" "$EV_FILE" 2>/dev/null; then
                 FIRST_TEXT="$(grep -oE 'TEXT=\[[^]]*\]' "$log" | tail -1)"
-                echo "  🧾 首轮失败证据：$EV_FILE | ${FIRST_TEXT:-无 TEXT}"
+                echo "  ${ADDON_LOG_EVIDENCE}：$EV_FILE | ${FIRST_TEXT:-无 TEXT}"
             else
-                echo "  ⚠ 首轮失败证据落盘失败（继续重试，不改变判定）"
+                echo "  ${ADDON_LOG_EVIDENCE_FAIL}（继续重试，不改变判定）"
             fi
-            echo "  ↻ 长句失败，原样重试一次（排除一次性时序抖动）"
+            echo "  ${ADDON_LOG_RETRY}（排除一次性时序抖动）"
             rm -f "$log"
             attempt=2
             continue
@@ -129,7 +131,7 @@ for item in "${CORRECT_CASES[@]}"; do
        PINYINIME_TEST_ENABLE_CORRECT="$enable_correct" \
        bash scripts/test_runtime_fcitx5.sh >"$log" 2>&1; then
         if grep -q "运行时冒烟：6 通过，0 失败，0 跳过" "$log"; then
-            echo "  ✅ [correct] $input + $select_key → $expect"
+            echo "  ${ADDON_LOG_PASS}[correct] $input + $select_key → $expect"
             PASS=$((PASS + 1))
         else
             echo "  ❌ [correct] 未完成真实上屏"
@@ -146,7 +148,7 @@ done
 fi
 
 echo ""
-echo "addon 多短语验收：$PASS 通过，$FAIL 失败，$SKIP 跳过"
+addon_log_summary_line "$PASS" "$FAIL" "$SKIP"
 if [ "$FAIL" -ne 0 ]; then
     exit 1
 fi
@@ -154,4 +156,4 @@ if [ "$SKIP" -ne 0 ]; then
     echo "缺少运行时依赖，未形成有效验收（CI 里应安装 fcitx5/Xvfb/xdotool/GTK3）"
     exit 1
 fi
-echo "全部通过 ✅"
+echo "$ADDON_LOG_ALL_PASS"

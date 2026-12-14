@@ -628,7 +628,12 @@ check "addon 上屏复用重试判定库" grep -q 'addon_should_retry_long_sente
 check "addon 重试分支自测脚本存在" test -x scripts/test_addon_retry_path.sh
 check "CI 跑 addon 重试分支自测" grep -q 'test_addon_retry_path.sh' .github/workflows/ci.yml
 check "addon 自测只跑长句" grep -q 'ADDON_RETRY_SELFTEST' scripts/test_addon_phrases.sh
-check "addon 自测接受真实首轮失败" grep -q '首轮失败证据' scripts/test_addon_retry_path.sh
+check "addon 日志标记库存在" test -f scripts/addon_log_lib.sh
+check "addon 日志标记单测通过" bash scripts/test_addon_log_lib.sh
+check "addon 上屏脚本复用日志标记" grep -q 'addon_log_lib.sh' scripts/test_addon_phrases.sh
+check "addon 自测复用日志标记" grep -q 'addon_log_lib.sh' scripts/test_addon_retry_path.sh
+check "addon 自测不再硬编码首轮标记" bash -c '! grep -qF "⚠ 自测注入" scripts/test_addon_retry_path.sh && ! grep -qF "🧾 首轮失败证据" scripts/test_addon_retry_path.sh'
+check "addon 上屏脚本不再硬编码重试文案" bash -c '! grep -qF "↻ 长句失败" scripts/test_addon_phrases.sh'
 check "addon 首轮失败证据落盘" grep -q 'ADDON_RETRY_EVIDENCE_DIR' scripts/test_addon_phrases.sh
 # v0.9.446：D 四口径只读矩阵，供拍板；不允许它改判定。
 check "D 四口径矩阵脚本存在" test -x scripts/d_semantics_matrix.py
