@@ -4,6 +4,7 @@
 - `gate-status.sh` 新增一行 `GATE RED ATTRIB`（`PINYIN_IME_RED_ATTRIB=0` 可关），开工即见红因，不必再翻三段日志。
 - `test_gate_red_attrib.py` 8/8（六档优先级 + 汇总行 + 真实数据冒烟）；`ci_static` 增四条断言。只读，不改阈值/判定/D。
 - 现状：`49249984112 a1` 判 `baseline-deadlock`（probe -11.3%、p95 -13.7%、prev `49216425274` 也红）；`49232567136 a1` 判 `cap-wall`（thr 4.000、p95 4.188）。
+- 自身 run `49266652160`（HEAD `9e156a7`）整 run 全绿：build-eval ok、addon 22/22 + 自测 4/4、全量 1200 句 ok；CI 日志两处出现 `GATE_RED_ATTRIB_TEST 8/8`。注意 CI 不执行 `gate-status.sh`，该归因行只在本地开工快照出现。D EPYC 9V74 p95 3.340 / thr 3.490 / +13.3%。
 
 ## v0.9.451（2026-12-14）
 - `gate-baseline-audit.py` 新增只读 cap 压制核算：`thr = min(cap, 宿主中位×factor)`，当 `中位×factor > cap` 时 ratio 门禁退化为固定 cap 墙，有效倍率 `eff_factor = cap/中位 < factor`——宿主越慢，允许的相对涨幅越小。
