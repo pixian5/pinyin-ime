@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 18
+EXPECTED_CHECKS = 21
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -134,6 +134,28 @@ def main() -> int:
         expect(abs(payload_wall["cap_need"] - 2.07) < 0.01
                and "cap need 2.070" in text_wall,
                "表头与 json 给出解开压制所需的 cap 2.070")
+
+        # v0.9.462：窗口的时间形状。wall/max 只说「最慢那条离 cap 多远」，不说「那条什么时候测的」。
+        # 构造：两条老样本（其中一条是最慢的）+ 一条新样本，now 固定在 2026-12-12T12:00+08:00。
+        age_rows = [
+            row(1.90, "host-e", thr=2.0, ts="2026-12-11T00:00:00+08:00"),
+            row(1.95, "host-e", thr=2.0, ts="2026-12-11T06:00:00+08:00"),
+            row(1.60, "host-e", thr=2.0, ts="2026-12-12T11:00:00+08:00"),
+        ]
+        AGE_NOW = "2026-12-12T12:00:00+08:00"
+        payload_age = json.loads(run(tmp, age_rows, "--json", "--cap", "2.0",
+                                     "--now", AGE_NOW, "--stale-after", "24").stdout)
+        host_e = [h for h in payload_age["hosts"] if h["host"] == "host-e"][0]
+        expect(age_rows and abs(host_e["span_h"] - 35.0) < 0.01
+               and abs(host_e["newest_h"] - 1.0) < 0.01,
+               "span/newest 按窗口首尾与 --now 计算（35h / 1h）")
+        # max 1.95 那条是 06:00，距 now 30h —— 决定 wall 的样本可能很老，必须单独报。
+        expect(abs(host_e["maxage_h"] - 30.0) < 0.01 and host_e["stale"] == 2,
+               "maxage 指向最慢样本（30h）且 stale 计数 2/3")
+        text_age = run(tmp, age_rows, "--cap", "2.0", "--now", AGE_NOW).stdout
+        expect("maxage 30.0h" in text_age and "stale 2/3" in text_age
+               and "| maxage 30.0h | stale" in text_age.split("\n")[0],
+               "明细行与表头都打印窗口老化形状")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

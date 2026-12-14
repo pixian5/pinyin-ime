@@ -36,6 +36,7 @@ import importlib.util
 import json
 import statistics
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -50,6 +51,30 @@ def load_gate_module():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def parse_ts(text):
+    """解析 history 的 timestamp 列。无时区按 +08:00（仓库历史数据都在这个时区）。"""
+    raw = (text or "").strip()
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone(timedelta(hours=8)))
+    return dt
+
+
+def fmt_age(hours):
+    if hours < 0:
+        hours = 0.0
+    if hours < 1.0:
+        return f"{hours * 60:.0f}m"
+    if hours < 48.0:
+        return f"{hours:.1f}h"
+    return f"{hours / 24.0:.1f}d"
 
 
 def p75(values):
@@ -70,7 +95,10 @@ def numeric_ok(row, cap):
     return p95 > 0 and 0 < thr <= cap
 
 
-def audit(rows, env, window, cap, factor, min_n, include_red=False):
+def audit(rows, env, window, cap, factor, min_n, include_red=False, now=None, stale_after=24.0):
+    """按宿主审计基线自伤率。now/stale_after 只影响 age 形状字段，不影响任何判定。"""
+    if now is None:
+        now = datetime.now(timezone.utc)
     gate = load_gate_module()
     groups = {}
     for row in rows:
@@ -131,6 +159,27 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False):
             "thr_p75": min(cap, q75 * factor),
             "over_p75": sum(1 for v in vals if v > min(cap, q75 * factor) + 1e-9),
         }
+        # v0.9.462：窗口的时间形状。`wall`/`max` 只说明「最慢那条离 cap 多远」，
+        # 不说明「那条是什么时候测的」——10 条样本里混着三天前的老值，wall 1.7% 就是旧账。
+        # 这里给出 span（窗口跨度）/ newest（最新一条多久前）/ maxage（max 那条多久前）/ stale（超过阈值的条数）。
+        stamps = [(parse_ts(r[0]), float(r[4])) for r in rows_window]
+        stamps = [(t, v) for t, v in stamps if t is not None]
+        span_h = newest_h = maxage_h = 0.0
+        stale = 0
+        if stamps:
+            newest_ts = max(t for t, _ in stamps)
+            oldest_ts = min(t for t, _ in stamps)
+            span_h = (newest_ts - oldest_ts).total_seconds() / 3600.0
+            newest_h = (now - newest_ts).total_seconds() / 3600.0
+            max_v = max(vals)
+            max_ts = next(t for t, v in stamps if abs(v - max_v) < 1e-9)
+            maxage_h = (now - max_ts).total_seconds() / 3600.0
+            stale = sum(1 for t, _ in stamps if (now - t).total_seconds() / 3600.0 > stale_after)
+        row["span_h"] = span_h
+        row["newest_h"] = newest_h
+        row["maxage_h"] = maxage_h
+        row["stale"] = stale
+        row["stale_after"] = stale_after
         out.append(row)
     out.sort(key=lambda r: (-(r["over_median"] / r["n"]), -r["n"], r["cpu"], r["host"]))
     return out
@@ -153,6 +202,10 @@ def main(argv=None):
                     help="只读对比：把数值合法的 gate=fail 行也算进窗口（默认不收）")
     ap.add_argument("--cap-sweep", default="", metavar="4.0,4.2,4.5",
                     help="只读：对这几档 cap 分别统计有多少宿主会被 cap 压制")
+    ap.add_argument("--now", default="",
+                    help="只读：age 形状的「现在」（ISO8601，默认取系统时间；回放旧数据时指定可复现）")
+    ap.add_argument("--stale-after", type=float, default=24.0,
+                    help="只读：窗口样本超过多少小时算 stale（默认 24）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -186,7 +239,17 @@ def main(argv=None):
             return 2
         sweep_caps.append(value)
 
-    result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red)
+    now = None
+    if args.now.strip():
+        now = parse_ts(args.now)
+        if now is None:
+            print(f"BASELINE AUDIT FAIL: 非法 --now {args.now}", file=sys.stderr)
+            return 2
+    if args.stale_after <= 0:
+        print(f"BASELINE AUDIT FAIL: 非法 --stale-after {args.stale_after}", file=sys.stderr)
+        return 2
+    result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red,
+                   now=now, stale_after=args.stale_after)
     total = sum(r["n"] for r in result)
     over_med = sum(r["over_median"] for r in result)
     over_p75 = sum(r["over_p75"] for r in result)
@@ -198,6 +261,9 @@ def main(argv=None):
     # 解开全部压制所需的 cap：cap 是移动目标（绿色样本滚动会让宿主中位缓慢上移），
     # 0.9.451 时 4.2 就够，现在 4.210 才够 —— 拍板时看这一格而不是记死某个数。
     cap_need = max((r["thr_raw"] for r in bound_hosts), default=0.0)
+    # 窗口时间形状的最差值：最老的 max 样本有多老、哪个窗口 stale 最多。
+    maxage_worst = max((r["maxage_h"] for r in result), default=0.0)
+    stale_worst = max(((r["stale"], r["n"]) for r in result), default=(0, 0))
     # 只换 cap、不换窗口：同一批宿主中位数上，cap 提到多少才能恢复完整的 factor 余量。
     sweep = []
     # sweep 只换阈值面、不换样本面（v0.9.456 明确）：历史行的落盘 thr 是按当时的 cap
@@ -219,6 +285,8 @@ def main(argv=None):
                           "over_p75": over_p75, "cap_bound_hosts": len(bound_hosts),
                           "cap_bound_samples": bound_n, "min_eff_factor": min_eff,
                           "min_cap_margin": min_wall, "cap_need": cap_need,
+                          "maxage_worst_h": maxage_worst, "stale_worst": stale_worst[0],
+                          "stale_after_h": args.stale_after,
                           "cap_sweep": sweep}, ensure_ascii=False))
         return 0
 
@@ -228,7 +296,9 @@ def main(argv=None):
           f"({pct(over_med, total):.1f}%) | p75 {over_p75}/{total} ({pct(over_p75, total):.1f}%) | "
           f"cap-bound hosts {len(bound_hosts)}/{len(result)} | samples {bound_n}/{total} | "
           f"min eff-factor {min_eff:.3f}"
-          + (f" | min wall {min_wall:.1f}% | cap need {cap_need:.3f}" if bound_hosts else ""))
+          + (f" | min wall {min_wall:.1f}% | cap need {cap_need:.3f}" if bound_hosts else "")
+          + f" | maxage {fmt_age(maxage_worst)} | stale {stale_worst[0]}/{stale_worst[1]}"
+          + f"(>{args.stale_after:g}h)")
     for r in result:
         print(f"  {r['cpu']} | cores {r['cores']} | host {r['host']} | n {r['n']} | runs {r['runs']} | "
               f"{'single-run | ' if r['single_run'] else ''}"
@@ -238,7 +308,9 @@ def main(argv=None):
               f"thr-p75 {r['thr_p75']:.3f} over {r['over_p75']}/{r['n']} "
               f"({pct(r['over_p75'], r['n']):.1f}%) | thr-raw {r['thr_raw']:.3f} "
               f"eff {r['eff_factor']:.3f}{' CAP-BOUND' if r['cap_binds'] else ''}"
-              + (f" wall {r['cap_margin']:.1f}%" if r["cap_binds"] else ""))
+              + (f" wall {r['cap_margin']:.1f}%" if r["cap_binds"] else "")
+              + f" | span {fmt_age(r['span_h'])} newest {fmt_age(r['newest_h'])}"
+              f" maxage {fmt_age(r['maxage_h'])} stale {r['stale']}/{r['n']}")
     if sweep:
         parts = [f"cap {s['cap']:g} -> hosts {s['hosts']}/{len(result)} "
                  f"samples {s['samples']}/{total}" for s in sweep]

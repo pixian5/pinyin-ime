@@ -1,3 +1,17 @@
+## v0.9.462（2026-12-15）
+
+- `gate-baseline-audit.py` 增窗口时间形状：明细行尾 `| span 24.5h newest 5.2h maxage 21.2h stale 2/10`，
+  表头增 `| maxage 7.2d | stale 3/10(>24h)`，json 增 `span_h`/`newest_h`/`maxage_h`/`stale`/`stale_after`。
+- 新增 `--now`（ISO8601，回放旧数据时固定「现在」）与 `--stale-after`（默认 24h 算 stale）。
+- **关键发现**：`wall`（离 cap 余量）只说明最慢那条离 cap 多远，不说明那条什么时候测的。
+  EPYC 7763 窗口 `n 10 / span 24.5h / newest 5.2h / maxage 21.2h`——撑起 `wall 1.7%` 的 3.933 是
+  **21 小时前**的样本，而最近 4 条只有 3.538~3.696。按尾 4 条重算：`wall 7.6%`、`thr-raw 4.096`。
+  也就是说「距墙 1.7%」「cap need 4.210」这两组数字都被一天前的旧样本抬起来了，
+  cap 拍板前必须先看 `maxage`，否则是在为旧账加保险。
+- 测试：`test_gate_baseline_audit.py` 增三条（span/newest 计算、maxage 指向最慢样本 + stale 计数、
+  明细与表头都打印），`BASELINE AUDIT TEST 21/21`；`ci_static` 增两条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.461（2026-12-15）
 
 - `test_gate_status.sh` 自测条数改为恒定，跳过必须显式。

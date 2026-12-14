@@ -306,6 +306,10 @@ check "门禁快照报告 gate 剔除数" grep -q -- 'gate-drop' scripts/gate-st
 check "门禁快照报告 repeat sidecar" grep -q 'GATE STATUS REPEAT' scripts/gate-status.sh
 # v0.9.458：thr 顶到 cap 时 ratio 门禁已退化成固定墙，本机真余量是「窗口最慢那条离 cap 多远」。
 # 0.9.457 实测 7763 max 3.933、离 4.0 只有 1.7%，而 0.9.448 抖动是 4.171 —— 必须开工可见。
+# v0.9.462：wall 只说「最慢那条离 cap 多远」，不说「那条什么时候测的」。7763 的 wall 1.7%
+# 实际由 21 小时前的 3.933 撑着，最近 4 条只有 3.696（wall 7.6%）——窗口老化形状必须可见。
+check "基线审计报窗口老化形状" grep -q 'maxage_worst_h' scripts/gate-baseline-audit.py
+check "审计老化形状可复现（--now）" grep -qF -- '"--now"' scripts/gate-baseline-audit.py
 check "快照报 cap 墙余量" grep -Fq 'GATE CAP WALL' scripts/gate-status.sh
 check "快照自测覆盖 cap 墙余量" grep -Fq 'thr 顶 cap 时报 wall 1.7%' scripts/test_gate_status.sh
 # v0.9.461：自测条数必须恒定。第 4 段的 READY 提示断言此前没有 else 分支，CI 无 CLI 时整条
