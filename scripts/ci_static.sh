@@ -203,6 +203,10 @@ check "run 审计汇总区分 attempt/run 红" grep -Fq 'attempt-red {len(attemp
 check "run 审计提供 --status 单行" grep -Fq 'RUN AUDIT STATUS | env' scripts/gate-run-audit.py
 check "gate-status 调 run 审计" grep -Fq 'gate-run-audit.py --env ci --status' scripts/gate-status.sh
 check "gate-status 打 RUNS 行" grep -Fq 'GATE STATUS RUNS |' scripts/gate-status.sh
+check "红跑归因脚本存在" test -x scripts/gate-red-attrib.py
+check "红跑归因单测通过" python3 scripts/test_gate_red_attrib.py
+check "gate-status 调红跑归因" grep -Fq 'gate-red-attrib.py --env ci' scripts/gate-status.sh
+check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh

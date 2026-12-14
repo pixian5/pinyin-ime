@@ -1,3 +1,10 @@
+## v0.9.452（2026-12-14）
+- 新增只读 `scripts/gate-red-attrib.py`：把 history / bench/calib / 阈值配置合成一行「最近红跑归因」，六档分类 `cap-wall` / `baseline-deadlock` / `path-jitter` / `host-slow` / `suspected-regression` / `boundary-noise`。
+- 输出含 p95 区间、thr、ratio-base、cap 是否钉住、探针与 p95 变化、残差、上一条同机 run 的绿红、D 结论；`--run/--attempt` 可指定，`--json` 供脚本消费。
+- `gate-status.sh` 新增一行 `GATE RED ATTRIB`（`PINYIN_IME_RED_ATTRIB=0` 可关），开工即见红因，不必再翻三段日志。
+- `test_gate_red_attrib.py` 8/8（六档优先级 + 汇总行 + 真实数据冒烟）；`ci_static` 增四条断言。只读，不改阈值/判定/D。
+- 现状：`49249984112 a1` 判 `baseline-deadlock`（probe -11.3%、p95 -13.7%、prev `49216425274` 也红）；`49232567136 a1` 判 `cap-wall`（thr 4.000、p95 4.188）。
+
 ## v0.9.451（2026-12-14）
 - `gate-baseline-audit.py` 新增只读 cap 压制核算：`thr = min(cap, 宿主中位×factor)`，当 `中位×factor > cap` 时 ratio 门禁退化为固定 cap 墙，有效倍率 `eff_factor = cap/中位 < factor`——宿主越慢，允许的相对涨幅越小。
 - 输出新增 `thr-raw`、`eff`、`cap-bound hosts/samples`、`min eff-factor`；新增 `--cap-sweep 4.0,4.2,...` 对比各档 cap 会压住多少宿主。默认口径与阈值不变。

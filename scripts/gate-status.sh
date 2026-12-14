@@ -265,6 +265,14 @@ else
     echo "GATE STATUS RUNS | ci audit unavailable"
 fi
 
+# v0.9.452：红跑归因接进开工快照。红之后要翻 GATE DIAG / CALIB JOIN PAIR / RUNS 三段
+# 日志才能判断是机器慢、路径抖、cap 墙还是基线僵死；这里压成一行提示。
+# 只读，不参与 READY/阈值/判定/D；可用 PINYIN_IME_RED_ATTRIB=0 关掉。
+if [ "${PINYIN_IME_RED_ATTRIB:-1}" = "1" ] && [ -f scripts/gate-red-attrib.py ]; then
+    RED_ATTRIB_LINE="$(PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}" python3 scripts/gate-red-attrib.py --env ci 2>/dev/null || true)"
+    [ -n "$RED_ATTRIB_LINE" ] && echo "$RED_ATTRIB_LINE"
+fi
+
 # v0.9.385：漂移视图接进开工快照。0.9.384 的 `--drift` 和第 0.9.380 轮之前的
 # `--status` 是同一个病：命令写好了、README 也写了，但没人会在开工时记得手动敲。
 # 快照里没有这一行，「最近的样本是不是比之前慢」就仍然要翻文档才知道。
