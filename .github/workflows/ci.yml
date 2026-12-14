@@ -407,7 +407,7 @@ jobs:
   addon-acceptance:
     needs: package
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -450,6 +450,11 @@ jobs:
 
       - name: Run addon phrase acceptance
         run: bash scripts/test_addon_phrases.sh
+
+      # v0.9.444：真实上屏跑一遍「注入首轮失败 → 重试 → 第二次通过」，
+      # 防止重试分支只在代码里存在、从未被执行。
+      - name: Verify addon long-sentence retry path
+        run: bash scripts/test_addon_retry_path.sh
 
 
   usability-bench:

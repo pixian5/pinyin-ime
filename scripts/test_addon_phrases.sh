@@ -40,6 +40,13 @@ CASES=(
     # v0.9.213：>=54 字母走 shadow 独立候选空间（长句真实上屏回归）。
     "wangjuchuanzaijiaoxueshijianzhongtongguojiangjiebangzhuxueshengzhangwogaidongzuojichu|王据传在教学实践中通过讲解帮助学生掌握该动作基础"
 )
+# v0.9.444：长句重试分支端到端自测。只跑这条长句，并在第一次成功时人为注入失败，
+# 强制走「打印 ↻ + 原样重跑」路径，第二次必须真实通过。正常验收不设该开关。
+LONG_CASE="${CASES[-1]}"
+if [ "${ADDON_RETRY_SELFTEST:-0}" = 1 ]; then
+    CASES=( "$LONG_CASE" )
+    ADDON_FORCE_LONG_FAIL_ONCE=1
+fi
 
 # v0.9.330：P0 统一提交路径回归。字段：输入|期望|选词键|开纠错。
 # 覆盖空格、数字选词、标点自动选首选、长句纠错；依赖 addon 的 EnableCorrect。
@@ -63,6 +70,15 @@ for item in "${CASES[@]}"; do
         if PINYINIME_TEST_INPUT="$input" PINYINIME_TEST_EXPECT="$expect" \
            bash scripts/test_runtime_fcitx5.sh >"$log" 2>&1; then
             if grep -q "运行时冒烟：6 通过，0 失败，0 跳过" "$log"; then
+                # v0.9.444：仅自测模式，把首次成功伪装成失败，验证重试分支本身。
+                if [ "${ADDON_FORCE_LONG_FAIL_ONCE:-0}" = 1 ] && addon_should_retry_long_sentence "${#input}" "$attempt"; then
+                    echo "  ⚠ 自测注入：首轮成功按失败处理，强制走重试分支"
+                    echo "  ↻ 长句失败，原样重试一次（排除一次性时序抖动）"
+                    ADDON_FORCE_LONG_FAIL_ONCE=0
+                    rm -f "$log"
+                    attempt=2
+                    continue
+                fi
                 echo "  ✅ $input + 空格 → $expect"
                 PASS=$((PASS + 1))
                 rm -f "$log"
@@ -91,6 +107,8 @@ for item in "${CASES[@]}"; do
 done
 
 # P0：纠错开启后的真实上屏矩阵（空格/数字/标点/长句）。
+# v0.9.444：重试自测只跑长句，跳过纠错矩阵，避免把 4 条无关用例拖进来。
+if [ "${ADDON_RETRY_SELFTEST:-0}" != 1 ]; then
 for item in "${CORRECT_CASES[@]}"; do
     IFS='|' read -r input expect select_key enable_correct <<< "$item"
     echo "--- [correct] $input + $select_key → $expect ---"
@@ -114,6 +132,7 @@ for item in "${CORRECT_CASES[@]}"; do
     fi
     rm -f "$log"
 done
+fi
 
 echo ""
 echo "addon 多短语验收：$PASS 通过，$FAIL 失败，$SKIP 跳过"

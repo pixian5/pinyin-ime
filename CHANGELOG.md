@@ -1,3 +1,8 @@
+## v0.9.444（2026-12-14）
+- `test_addon_phrases.sh` 新增 `ADDON_RETRY_SELFTEST=1`：只跑最长句，首轮成功人为注入失败，强制验证「↻ 打印 → 原样重跑 → 第二次通过」。
+- 新增 `scripts/test_addon_retry_path.sh`，断言 4 项；CI `addon-acceptance` 增加 step，job timeout 15→20 分钟。
+- `ci_static` 增加脚本/CI/selftest 开关三条断言；伪运行时控制流 `4/4`。不改产品逻辑/阈值/判定/D。
+
 ## v0.9.443（2026-12-14）
 - 新增 `scripts/addon_retry_lib.sh`：长句重试判定收敛为 `addon_should_retry_long_sentence len attempt`，仅「>=54 字母 + 第一次尝试」返回重试。
 - `test_addon_phrases.sh` 改为复用该判定；新增 `test_addon_retry_lib.sh` 9/9，覆盖 53/54 边界、第二/第三次、非法输入。
