@@ -1,3 +1,9 @@
+## v0.9.443（2026-12-14）
+- 新增 `scripts/addon_retry_lib.sh`：长句重试判定收敛为 `addon_should_retry_long_sentence len attempt`，仅「>=54 字母 + 第一次尝试」返回重试。
+- `test_addon_phrases.sh` 改为复用该判定；新增 `test_addon_retry_lib.sh` 9/9，覆盖 53/54 边界、第二/第三次、非法输入。
+- `ci_static` 增加库存在、单测通过、上屏脚本复用三条断言；修 README 0.9.442 文档链接 1045→1053。不改阈值/判定/D。
+- 0.9.442 run `49202219052` 整 run success，addon 22/22；数据回捡 history 461 / 趋势 59 / calib 42 / sidecar 20，D +13.3%。
+
 ## v0.9.442（2026-12-14）
 - `test_addon_phrases.sh` 对 >=54 字母长句失败自动原样重试一次；两次都失败才判 FAIL，抓真实候选回归，同时排除 xdotool/GTK 一次性时序抖动。
 - 0.9.441 run `49197644232` 的 addon 失败只捕获到句尾 `[gowgnaaidongzuojichu ]`，属于该抖动特征。

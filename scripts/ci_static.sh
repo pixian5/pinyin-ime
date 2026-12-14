@@ -615,6 +615,10 @@ check "覆盖率脚本存在" test -x scripts/coverage.sh
 check "Sanitizer 脚本存在" test -x scripts/sanitizer_test.sh
 check "CLI 功能回归脚本存在" test -x scripts/cli_features_test.sh
 check "addon 多短语验收脚本存在" test -x scripts/test_addon_phrases.sh
+# v0.9.443：长句重试判定抽成独立库并单测，防止阈值/尝试次数被改坏。
+check "addon 重试判定库存在" test -f scripts/addon_retry_lib.sh
+check "addon 重试判定单测通过" bash scripts/test_addon_retry_lib.sh
+check "addon 上屏复用重试判定库" grep -q 'addon_should_retry_long_sentence' scripts/test_addon_phrases.sh
 check "运行时冒烟支持短语参数化" grep -q 'PINYINIME_TEST_INPUT' scripts/test_runtime_fcitx5.sh
 # v0.9.422：输入 dump 超时按长度放大，85 字母长句不能在半截时提前 dump。
 check "运行时输入超时按长度放大" grep -Fq 'TYPE_TIMEOUT_MS=$(( 30000 + ${#TYPE_INPUT} * 100 ))' scripts/test_runtime_fcitx5.sh

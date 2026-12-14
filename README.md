@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.442`（2026-12-14）
+当前源码版本：`0.9.443`（2026-12-14）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,7 +25,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
-- **addon 长句失败重试（0.9.442）**：`test_addon_phrases.sh` 对 >=54 字母长句失败自动原样重试一次，两次都失败才判 FAIL；用于排除 xdotool/GTK 一次性时序抖动，同时保留真实候选回归信号。只改验收脚本，不改阈值/判定/D。详见 **[addon 长句失败重试](docs/20261214-1045-addon长句失败重试-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1045-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1045-下一步待实现-豆包.md)**。
+- **addon 长句重试判定抽库（0.9.443）**：把「>=54 字母且第一次尝试」的重试判定从真实上屏脚本抽到 `scripts/addon_retry_lib.sh`，新增 `test_addon_retry_lib.sh` 9/9（短句不重试、53/54 边界、第二次/第三次不重试、非法长度/尝试次数不重试）。0.9.442 run `49202219052` 整 run success（6 success / 2 skipped），addon 22/22，长句首试即过、重试分支未被真实触发；build-eval Xeon 6975P-C p95 2.681 / thr 3.095 / D +13.3%。不改阈值/判定/D。详见 **[addon 长句重试判定抽库](docs/20261214-1122-addon长句重试判定抽库-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1122-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1122-下一步待实现-豆包.md)**。
+- **addon 长句失败重试（0.9.442）**：`test_addon_phrases.sh` 对 >=54 字母长句失败自动原样重试一次，两次都失败才判 FAIL；用于排除 xdotool/GTK 一次性时序抖动，同时保留真实候选回归信号。只改验收脚本，不改阈值/判定/D。详见 **[addon 长句失败重试](docs/20261214-1053-addon长句失败重试-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1053-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1053-下一步待实现-豆包.md)**。
 - **合成 sidecar 夹具跨版本修复（0.9.441）**：`GATE_STATUS_TEST` 取 history 末尾两条样本时可能跨版本，先统一 version 再改 run/attempt/gate，避免夹具自己触发「文件内 version 不一致」。`GATE_STATUS_TEST 51/51`；自身 run `49197644232` 红：build-eval ratio 0/4（thr 3.503）、addon 21/22，D `adjusted 3.173 / pass +9.4%`。只改测试，不改阈值/判定/D。详见 **[合成 sidecar 夹具版本一致](docs/20261214-1013-合成sidecar夹具版本一致-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1013-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1013-下一步待实现-豆包.md)**。
 - **趋势合并校验 source（0.9.440）**：`perf_trend.py --merge` 新增 `--expect-run`/`--expect-attempt`，只校验新增行 `source` 必须是本次 `ci-run <run> a<attempt>`；`history-sync.sh` 自动传入，错 run/错 attempt 的趋势 artifact 不再污染 `bench/perf-trend-ci.tsv`。`PERF_TREND_TEST 30/30`，实跑 0.9.439 artifact `added 0 / dup 1`；自身 run `49193100591` 重复门禁 1/4 fail（p95 3.982 median / 4.151 max），D `adjusted 4.016 / fail -0.4%`。不改阈值/判定/D。详见 **[趋势合并校验 source](docs/20261214-0932-趋势合并校验source-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0932-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0932-下一步待实现-豆包.md)**。
 - **history 合并校验 run/attempt（0.9.439）**：`merge-history.sh` 新增 `--expect-run`/`--expect-attempt`，只校验真正追加的新行；`history-sync.sh` 传入本次 run 与 attempt，错 run/错 attempt 的 history artifact 不再污染 history。旧 19 列无 attempt 行跳过 attempt 期望。`MERGE_HISTORY_TEST 13/13`，实跑 0.9.438 artifact `rows +0 / dup 4`；自身 run `49188914301` 整 run success，回捡 452/58/39/17，D `adjusted 2.756 / pass +12.8%`。不改阈值/判定/D。详见 **[history 合并校验 run/attempt](docs/20261214-0856-history合并校验run-attempt-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-0856-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-0856-下一步待实现-豆包.md)**。

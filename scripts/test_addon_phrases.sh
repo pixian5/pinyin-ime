@@ -9,6 +9,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+# v0.9.443：重试判定抽到独立库，便于单测覆盖。
+. "$ROOT/scripts/addon_retry_lib.sh"
+
 # 只放已经验证过、能稳定复现的短语；新增用例先在本地跑通再加入。
 CASES=(
     "nihao|你好"
@@ -73,7 +76,7 @@ for item in "${CASES[@]}"; do
         fi
         # v0.9.442：长句（>=54 字母）在 CI 上偶发只捕获尾部（xdotool/GTK 时序），
         # 失败后原样重试一次；两次都失败才判 FAIL，仍能抓住真实候选回归。
-        if [ "${#input}" -ge 54 ] && [ "$attempt" -eq 1 ]; then
+        if addon_should_retry_long_sentence "${#input}" "$attempt"; then
             echo "  ↻ 长句失败，原样重试一次（排除一次性时序抖动）"
             rm -f "$log"
             attempt=2
