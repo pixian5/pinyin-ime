@@ -3,6 +3,7 @@
 - 输出新增 `thr-raw`、`eff`、`cap-bound hosts/samples`、`min eff-factor`；新增 `--cap-sweep 4.0,4.2,...` 对比各档 cap 会压住多少宿主。默认口径与阈值不变。
 - 当前 40 宿主 / 188 样本：cap 压制 1 台（EPYC 7763 `runnervmdxvd2`，中位 3.636、raw 4.182、eff 1.100）；`cap 4.2` 起 0 台被压制。`BASELINE AUDIT TEST 14/14`，`ci_static` 增三条断言。
 - 注意：cap 提到 4.2 只恢复相对余量，不会把 0.9.448 那次红转绿——该次 p95 4.188 对应自身基线 3.620 的 ratio 1.157，去掉 cap 仍越 1.15。
+- 自身 run `49249984112` 只红 `build-eval`：EPYC 9V45 ratio 四次 1.169/1.113/1.124/1.201（2 过 2 红）、cv 6.88%；同机 probe 反而 -11.3%，属 p95 路径受邻居干扰。addon 22/22 + 自测 4/4、全量 1200 句全绿。同机连续两次红仍进不了 green-only 基线（仍 2.070），是「吸收红样本」决策的直接案例。
 
 ## v0.9.450（2026-12-14）
 - 新增 `scripts/addon_log_lib.sh`：把 addon 验收的日志标记（自测注入、首轮证据、证据落盘失败、重试、通过、汇总行）收敛成一份常量，并提供 `addon_log_first_fail_kind` / `addon_log_summary_line`。
