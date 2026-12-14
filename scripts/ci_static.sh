@@ -304,6 +304,10 @@ check "门禁快照请求自伤率" grep -q -- '--risk' scripts/gate-status.sh
 check "门禁快照报告失败行数" grep -q -- 'fail \$H_FAIL' scripts/gate-status.sh
 check "门禁快照报告 gate 剔除数" grep -q -- 'gate-drop' scripts/gate-status.sh
 check "门禁快照报告 repeat sidecar" grep -q 'GATE STATUS REPEAT' scripts/gate-status.sh
+# v0.9.458：thr 顶到 cap 时 ratio 门禁已退化成固定墙，本机真余量是「窗口最慢那条离 cap 多远」。
+# 0.9.457 实测 7763 max 3.933、离 4.0 只有 1.7%，而 0.9.448 抖动是 4.171 —— 必须开工可见。
+check "快照报 cap 墙余量" grep -Fq 'GATE CAP WALL' scripts/gate-status.sh
+check "快照自测覆盖 cap 墙余量" grep -Fq 'thr 顶 cap 时报 wall 1.7%' scripts/test_gate_status.sh
 check "门禁快照自测覆盖 repeat shadow" grep -q '合成 sidecar shadow=2' scripts/test_gate_status.sh
 check "门禁快照自测覆盖合成失败行" grep -q '合成 1 条 fail 行' scripts/test_gate_status.sh
 # v0.9.373：baseline 不设过期，单条很旧的样本会把阈值钉在另一台机器上（CI 坏宿主 n=1 即此

@@ -374,6 +374,18 @@ echo "GATE STATUS SPREAD | level $LEVEL | n ${SP_N:-0} | min ${SP_MIN:-0.000} | 
 # worst-margin = thr/max-1，负数表示历史最慢那条本就会被判 fail（尾部误判）。
 echo "GATE STATUS RISK | level $LEVEL | n ${SP_N:-0} | thr $THR | over-thr ${RK_OVER:-0}/${SP_N:-0} ${RK_PCT:-0.0}% | max ${SP_MAX:-0.000} | worst-margin ${RK_WORST:-+0.0}% | state ${RK_STATE:-none}"
 
+# cap 墙余量（v0.9.458）：thr 顶到 cap 时，ratio 门禁已退化成「固定 4.0 墙」，本机真余量
+# 是「窗口最慢那条离 cap 还有多少」。0.9.457 实测 EPYC 7763 的 max 已到 3.933、离 4.0 只剩
+# 1.7%，而 0.9.448 那次抖动是 4.171（越墙 4.3%）——这个数字必须出现在开工第一眼。
+CAP_WALL_LINE="$(awk -v thr="${THR:-0}" -v cap="${CAP_MS:-0}" -v mx="${SP_MAX:-0}" 'BEGIN{
+  if (cap <= 0 || mx <= 0) exit 0;
+  if (thr < cap - 0.0005) exit 0;
+  w = (cap - mx) / cap * 100.0;
+  if (w >= 0) printf "GATE CAP WALL | thr %.3f 顶到 cap %.3f | 窗口 max %.3f | wall %.1f%%（再慢 %.1f%% 必红）", thr, cap, mx, w, w;
+  else printf "GATE CAP WALL | thr %.3f 顶到 cap %.3f | 窗口 max %.3f | wall %.1f%%（已越墙 %.1f%%）", thr, cap, mx, w, -w;
+}')"
+[ -n "$CAP_WALL_LINE" ] && echo "$CAP_WALL_LINE"
+
 # batch 预算（v0.9.377）：gate-decode 除本 env abs 外还隐含卡 batch p50<=3.0、p95<=5.0，
 # 这两条与 baseline 无关、不进 ratio，慢机器上会比 thr 更早判红（本机曾有
 # p95 3.961<thr 4.000 却 gate=fail，真因 batch p50 3.156>3.0）。余量按本机 usable

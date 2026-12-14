@@ -492,6 +492,52 @@ else
 fi
 rm -rf "$TMPB"
 
+echo "=== 9b. thr 顶到 cap 时必须报离墙余量（v0.9.458）==="
+# 7763 的真实形态：中位 3.661 → thr-raw 4.210 被 cap 4.0 截断，而窗口 max 已到 3.933，
+# 离墙只有 1.7%。这条余量必须出现在开工第一眼，否则「thr 4.000」看起来还很宽。
+TMPW="$(mktemp -d)"
+python3 - "$TMPW" <<'PYJSON'
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+tmp = Path(sys.argv[1])
+out = subprocess.run(["bash", "scripts/gate-status.sh", "--env", "local"],
+                     text=True, capture_output=True).stdout
+host_line = next(line for line in out.splitlines() if line.startswith("GATE STATUS HOST | "))
+cpu = re.search(r"\| cpu (.*?) \| cores", host_line).group(1)
+cores = re.search(r"\| cores (\d+) \|", host_line).group(1)
+mem = re.search(r"\| mem (\d+ kB)", host_line).group(1)
+host = re.search(r"\| host (.*?) \| cpu", host_line).group(1)
+fp = f"{cpu}|{cores}|{mem}"
+header = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\t"
+          "margin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata")
+rows = []
+for env in ("local", "ci"):
+    for ts, p95 in (("2026-12-11T02:00:00+08:00", 3.500),
+                    ("2026-12-11T02:01:00+08:00", 3.661),
+                    ("2026-12-11T02:02:00+08:00", 3.933)):
+        rows.append("\t".join([ts, "0.9.999", "decode-gate", "1.000", f"{p95:.3f}", "0.000",
+                               "0.000", env, "4.000", f"{(4.0 - p95) / 4.0 * 100:.2f}", cpu, cores,
+                               host, fp, "0.47", "ok", "ratio", "host"]))
+(tmp / "h.tsv").write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+PYJSON
+W_OUT="$(HISTORY="$TMPW/h.tsv" bash scripts/gate-status.sh --env local 2>&1)"
+if grep -qE "^GATE CAP WALL \| thr 4\.000 顶到 cap 4\.000 \| 窗口 max 3\.933 \| wall 1\.7%" <<< "$W_OUT"; then
+    ok "thr 顶 cap 时报 wall 1.7%"
+else
+    bad "应报 cap 墙余量 1.7%" "$(grep -E '^GATE (CAP WALL|STATUS BASE)' <<< "$W_OUT" | head -2)"
+fi
+# 没顶到 cap 时不许出现这一行：否则每台机器都会被提示「离墙多远」，而它们的真约束是 raw 阈值。
+N_OUT="$(bash scripts/gate-status.sh --env local 2>&1)"
+if grep -q '^GATE CAP WALL' <<< "$N_OUT"; then
+    bad "未顶 cap 不应报墙" "$(grep '^GATE CAP WALL' <<< "$N_OUT")"
+else
+    ok "未顶 cap 时不报墙"
+fi
+rm -rf "$TMPW"
+
 echo "=== 10. chroot 口径快照（v0.9.390）==="
 # pin 参考数据后，快照必须按 chroot 口径选基线并把 seed 状态打出来；同时锁住
 # 「stderr 提示不许混进 tab 行」——这一条以前用 `2>&1` 收 stdout，seed 行一出现
