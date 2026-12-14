@@ -317,6 +317,10 @@ check "墙龄在末位不污染按位置读" grep -q 'SP_MAXAGE <<< "\$THRESH_LI
 check "尾扫复用主审计分组" grep -q 'def collect_groups' scripts/gate-baseline-audit.py
 check "尾扫按三元组选宿主" grep -q 'picked_keys' scripts/gate-baseline-audit.py
 check "尾扫只读开关" grep -q -- '"--tail-scan"' scripts/gate-baseline-audit.py
+# v0.9.465：档位档案要能被 grep 到，且默认只对多档宿主打印——否则日志里全是单档噪音。
+check "档位切分函数存在" grep -q 'def band_profile' scripts/gate-baseline-audit.py
+check "档位默认只打多档宿主" grep -q "r\[\"band_n\"\] < 2" scripts/gate-baseline-audit.py
+check "档位间隔可调" grep -q -- '"--band-ms"' scripts/gate-baseline-audit.py
 check "基线审计报窗口老化形状" grep -q 'maxage_worst_h' scripts/gate-baseline-audit.py
 check "审计老化形状可复现（--now）" grep -qF -- '"--now"' scripts/gate-baseline-audit.py
 check "快照报 cap 墙余量" grep -Fq 'GATE CAP WALL' scripts/gate-status.sh

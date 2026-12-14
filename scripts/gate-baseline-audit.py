@@ -120,6 +120,45 @@ def collect_groups(rows, env, cap, include_red=False):
     return groups
 
 
+def band_profile(items, now, bin_ms=0.3):
+    """把窗口里的 p95 切成「档位」，回答「这台机器是一档还是多档」。
+
+    动机（v0.9.465）：0.9.464 说「9V45 是双峰」，但那是人眼看 min/max 间距得出的结论，
+    没法进 CI、也没法给别的宿主复算。基线要不要吸收红样本，争的正是「老的那一档还在不在」，
+    所以先得把「几档、每档几条、各档多快、最新一条多久前」变成一行可核对的数字。
+
+    items 是 (p95, 解析后的时间戳或 None)。每档都带 newest_h：一档数据再快，
+    如果是三天前的，它就不是这台机器的现状，而是历史。
+    切法：先排序，从每档的第一条起算，与新值相差超过 bin_ms 就另起一档。
+    用「与本档首条比」而不是「与上一条比」，是为了不出现链式粘连——
+    样本只要每 0.2ms 有一条，链式切法会把 2.0~3.0 整整 1ms 连成一档，多峰反而看不出来。
+    """
+    ordered = sorted((float(v), t) for v, t in items)
+    if not ordered:
+        return []
+    buckets = [[ordered[0]]]
+    for item in ordered[1:]:
+        if item[0] - buckets[-1][0][0] > bin_ms + 1e-9:
+            buckets.append([item])
+        else:
+            buckets[-1].append(item)
+    bands = []
+    for b in buckets:
+        vals = [v for v, _ in b]
+        stamps = [t for _, t in b if t is not None]
+        bands.append({
+            "median": statistics.median(vals),
+            "n": len(vals),
+            "min": min(vals),
+            "max": max(vals),
+            # 档的「新」按该档里最新一条算：拍板关心的是这一档还在不在继续产出样本。
+            "newest_h": ((now - max(stamps)).total_seconds() / 3600.0) if stamps else None,
+        })
+    # 条数多的档排前面：拍板时先看「主力档」，零星的边界样本不该抢头条。
+    bands.sort(key=lambda x: (-x["n"], x["median"]))
+    return bands
+
+
 def tail_scan(groups, ks, window, cap, factor, now, stale_after=24.0):
     """按窗口尾部 k 条重算 med/max/thr-raw/wall，回答「这堵墙对窗口宽度有多敏感」。
 
@@ -163,7 +202,8 @@ def tail_scan(groups, ks, window, cap, factor, now, stale_after=24.0):
     return out
 
 
-def audit(rows, env, window, cap, factor, min_n, include_red=False, now=None, stale_after=24.0):
+def audit(rows, env, window, cap, factor, min_n, include_red=False, now=None, stale_after=24.0,
+          band_ms=0.3):
     """按宿主审计基线自伤率。now/stale_after 只影响 age 形状字段，不影响任何判定。"""
     if now is None:
         now = datetime.now(timezone.utc)
@@ -233,6 +273,12 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False, now=None, st
         row["maxage_h"] = maxage_h
         row["stale"] = stale
         row["stale_after"] = stale_after
+        # v0.9.465：档位档案。单档宿主的 bands 只有一条，等于什么都没多说；
+        # 双峰宿主才是拍板材料，所以默认只打印多档宿主（见 main 里的 band_n >= 2）。
+        row["bands"] = band_profile([(float(r[4]), parse_ts(r[0])) for r in rows_window],
+                                    now, band_ms)
+        row["band_n"] = len(row["bands"])
+        row["band_ms"] = band_ms
         out.append(row)
     out.sort(key=lambda r: (-(r["over_median"] / r["n"]), -r["n"], r["cpu"], r["host"]))
     return out
@@ -263,6 +309,10 @@ def main(argv=None):
                     help="只读：按窗口尾部 k 条重算 med/max/thr-raw/wall（看墙对窗口宽度的敏感度）")
     ap.add_argument("--tail-scan-host", default="",
                     help="只读：只扫这台 host（默认取 CAP-BOUND 宿主，没有则取最慢一台）")
+    ap.add_argument("--bands", action="store_true",
+                    help="只读：给所有宿主打印档位档案（默认只打多档宿主）")
+    ap.add_argument("--band-ms", type=float, default=0.3,
+                    help="只读：档位切分间隔（毫秒，默认 0.3）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -305,8 +355,11 @@ def main(argv=None):
     if args.stale_after <= 0:
         print(f"BASELINE AUDIT FAIL: 非法 --stale-after {args.stale_after}", file=sys.stderr)
         return 2
+    if args.band_ms <= 0:
+        print(f"BASELINE AUDIT FAIL: 非法 --band-ms {args.band_ms:g}", file=sys.stderr)
+        return 2
     result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red,
-                   now=now, stale_after=args.stale_after)
+                   now=now, stale_after=args.stale_after, band_ms=args.band_ms)
     scan_ks = []
     for item in [x.strip() for x in args.tail_scan.split(",") if x.strip()]:
         try:
@@ -389,7 +442,8 @@ def main(argv=None):
           f"min eff-factor {min_eff:.3f}"
           + (f" | min wall {min_wall:.1f}% | cap need {cap_need:.3f}" if bound_hosts else "")
           + f" | maxage {fmt_age(maxage_worst)} | stale {stale_worst[0]}/{stale_worst[1]}"
-          + f"(>{args.stale_after:g}h)")
+          + f"(>{args.stale_after:g}h)"
+          + f" | 多档宿主 {sum(1 for r in result if r['band_n'] >= 2)}/{len(result)}")
     for r in result:
         print(f"  {r['cpu']} | cores {r['cores']} | host {r['host']} | n {r['n']} | runs {r['runs']} | "
               f"{'single-run | ' if r['single_run'] else ''}"
@@ -402,6 +456,17 @@ def main(argv=None):
               + (f" wall {r['cap_margin']:.1f}%" if r["cap_binds"] else "")
               + f" | span {fmt_age(r['span_h'])} newest {fmt_age(r['newest_h'])}"
               f" maxage {fmt_age(r['maxage_h'])} stale {r['stale']}/{r['n']}")
+    # v0.9.465：多档宿主默认就把档案打出来。双峰机器用 green-only 基线必然死锁，
+    # 这是「基线该不该吸收红样本」的核心证据，不能要求读日志的人先记得加参数才看得见。
+    for r in result:
+        if not args.bands and r["band_n"] < 2:
+            continue
+        parts = []
+        for b in r["bands"]:
+            age = fmt_age(b["newest_h"]) if b["newest_h"] is not None else "-"
+            parts.append(f"档位 {b['median']:.1f}×{b['n']} [{b['min']:.2f}-{b['max']:.2f}] 新 {age}")
+        print(f"BANDS | host {r['host']} | cpu {r['cpu']} | n {r['n']} | "
+              f"档位 {r['band_n']}（{args.band_ms:g}ms 间隔）| " + " | ".join(parts))
     for entry in scan_rows:
         print(f"TAIL SCAN | host {entry['host']} | cpu {entry['cpu']} | window {entry['n']} | "
               f"newest {fmt_age(entry['newest_h'])}")
