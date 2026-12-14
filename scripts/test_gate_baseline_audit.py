@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 8
+EXPECTED_CHECKS = 10
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -67,6 +67,8 @@ def main() -> int:
         expect("self-over median 1/3 (33.3%)" in proc.stdout, "median 档自伤 1/3")
         expect("thr-med 2.300 over 1/3 (33.3%)" in proc.stdout, "median thr=2.000×1.15 命中 2.400")
         expect("thr-p75 2.530 over 0/3 (0.0%)" in proc.stdout, "p75 thr=2.200×1.15 放过 2.400")
+        # 0.9.448：没有 run_id 时按时间戳区分 run；host-a 三条为 3 个 run。
+        expect("n 3 | runs 3 |" in proc.stdout, "基线窗口标出覆盖 run 数")
 
         # --json 与文本口径一致
         proc_json = run(tmp, rows, "--json")
@@ -80,6 +82,8 @@ def main() -> int:
         payload_red = json.loads(run(tmp, rows, "--include-red", "--json").stdout)
         expect(payload_red["policy"] == "all" and payload_red["total"] == 4,
                "include-red：json policy/total 一致")
+        expect(payload["hosts"][0]["runs"] == 3 and payload["hosts"][0]["single_run"] is False,
+               "json 标出 runs 与 single_run")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

@@ -78,14 +78,21 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False):
         elif not gate.sample_usable(row):
             continue
         key = (row[10].strip() or "-", row[11].strip() or "-", row[12].strip() or "-")
-        groups.setdefault(key, []).append(float(row[4]))
+        groups.setdefault(key, []).append(row)
 
     out = []
-    for key, values in groups.items():
+    for key, group_rows in groups.items():
         cpu, cores, host = key
-        vals = values[-window:]
+        rows_window = group_rows[-window:]
+        vals = [float(r[4]) for r in rows_window]
         if len(vals) < min_n:
             continue
+        # v0.9.448：基线窗口覆盖了几个 run；只有一个 run 时阈值等于用同一轮自证。
+        run_keys = set()
+        for r in rows_window:
+            rid = r[18].strip() if len(r) > 18 else ""
+            run_keys.add(rid if rid and rid != "-" else "ts:" + r[0])
+        runs = len(run_keys)
         med = statistics.median(vals)
         q75 = p75(vals)
         row = {
@@ -93,6 +100,8 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False):
             "cores": cores,
             "host": host,
             "n": len(vals),
+            "runs": runs,
+            "single_run": runs == 1 and len(vals) > 1,
             "min": min(vals),
             "median": med,
             "p75": q75,
@@ -159,7 +168,8 @@ def main(argv=None):
           f"hosts {len(result)} | samples {total} | self-over median {over_med}/{total} "
           f"({pct(over_med, total):.1f}%) | p75 {over_p75}/{total} ({pct(over_p75, total):.1f}%)")
     for r in result:
-        print(f"  {r['cpu']} | cores {r['cores']} | host {r['host']} | n {r['n']} | "
+        print(f"  {r['cpu']} | cores {r['cores']} | host {r['host']} | n {r['n']} | runs {r['runs']} | "
+              f"{'single-run | ' if r['single_run'] else ''}"
               f"min {r['min']:.3f} | med {r['median']:.3f} | p75 {r['p75']:.3f} | max {r['max']:.3f} | "
               f"thr-med {r['thr_median']:.3f} over {r['over_median']}/{r['n']} "
               f"({pct(r['over_median'], r['n']):.1f}%) | "

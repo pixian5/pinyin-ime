@@ -1,3 +1,8 @@
+## v0.9.448（2026-12-14）
+- `gate-baseline-audit.py` 新增 `runs` / `single_run`：基线窗口按 run_id 归组；旧行无 run_id 时按 timestamp 退化，避免误判。
+- 当前 47 run：38 宿主中 13 个（34.2%）基线只覆盖单个 run、共 52 条样本，全部为 Xeon 6973P-C/6975P-C；ratio 门禁对这类临时宿主基本退化为同一轮自证。
+- `test_gate_baseline_audit.py` 扩到 10/10；`ci_static` 增加 runs 输出与 single-run 两条断言。只读，不改阈值/判定/D。
+
 ## v0.9.447（2026-12-14）
 - `gate-baseline-audit.py` 新增只读 `--include-red`：默认仍只收 `gate=ok`（现行门禁），加开关后把数值合法的红样本也算进窗口，用于对比两种基线策略。
 - 输出头/JSON 增加 `policy green|all`；`test_gate_baseline_audit.py` 扩到 8/8；`ci_static` 增加开关存在与默认分支仍用 `sample_usable` 两条断言。
