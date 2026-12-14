@@ -1,0 +1,3 @@
+timestamp	cli_version	phase	run_id	run_attempt	host_name	cpu_model	cores	reps	loop	total_med_ms	total_min_ms	total_max_ms	cv_pct	type_med_ms	cand_med_ms
+2026-12-14T18:38:32+00:00	0.9.460	pre	49361970147	1	ip-10-0-130-3	Intel(R) Xeon(R) 6975P-C	4	3	100	16.501	16.469	16.686	0.71	16.416	0.086
+2026-12-14T18:41:35+00:00	0.9.460	post	49361970147	1	ip-10-0-130-3	Intel(R) Xeon(R) 6975P-C	4	3	100	16.662	16.660	16.764	0.36	16.573	0.090
