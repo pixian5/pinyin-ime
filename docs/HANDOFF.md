@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-14 18:33（0.9.452）
+- 交接时间：2026-12-14 19:01（0.9.453）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.452`
+- 当前版本：`0.9.453`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.453（19:01 源码轮）**：① 修时间炸弹 `test_gate_threshold.py`——混排用例写死 `2026-12-09T20:00` 且断言 age<5 天，12-14 19:00 后必挂，改成 `hours_ago()` 相对时间，`GATE_THRESHOLD_TEST 47/47`；② 新增 `scripts/ci-red-attrib.sh` 并接进 `build-eval` 的 `if: failure()` 步骤，本 run 标定并入临时目录，缺失则退化到最近红跑，永不影响 job 结论，`CI_RED_ATTRIB_TEST 7/7`；③ `ci_static` 增四条断言，其中「步骤只在失败时跑」用 awk 避开 `pipefail` 下 `grep -q` 的 SIGPIPE 141（本次真实踩到，整段静态检查中止）。`CI_STATIC OK`；本版自身 CI 待跑。只读，不改阈值/判定/D。详见 `docs/20261214-1901-红跑归因进CI-豆包.md`。
 - **0.9.452（18:33 源码轮）**：新增只读 `scripts/gate-red-attrib.py`，把 p95/thr/ratio-base、cap 是否钉住、探针与残差、上一条同机 run 绿红、D 合成一行，六档 `cap-wall`/`baseline-deadlock`/`path-jitter`/`host-slow`/`suspected-regression`/`boundary-noise`；`gate-status.sh` 固定打印（`PINYIN_IME_RED_ATTRIB=0` 可关）。`GATE_RED_ATTRIB_TEST 8/8`、`GATE_STATUS_TEST 50/50`、`CI_STATIC OK`、`PREFLIGHT OK (112s)`；本版 run `49266652160` 整 run 全绿（addon 22/22 + 自测 4/4、全量 1200 句、build-eval，D +13.3%）。CI 不跑 `gate-status.sh`，归因行只在本地快照出现。只读，不改阈值/判定/D。实测：`49249984112 a1` → `baseline-deadlock`（probe -11.3%、prev 也红）；`49232567136 a1` → `cap-wall`（thr 4.000、p95 4.188）。详见 `docs/20261214-1833-红跑一行归因-豆包.md`。
 - **0.9.451（16:58 源码轮）**：`gate-baseline-audit.py` 增只读 cap 压制核算（`thr-raw`/`eff`/`cap-bound`/`min eff-factor`）与 `--cap-sweep`。40 宿主 / 188 样本中仅 EPYC 7763（`runnervmdxvd2`，中位 3.636、raw 4.182）被 cap 压制，有效倍率 1.100；`cap 4.2` 起 0 台受压。澄清：提 cap 不会把 0.9.448 的 ratio 1.157 变绿，那次是真实边界抖动。`BASELINE AUDIT TEST 14/14`、`CI_STATIC OK`、`PREFLIGHT OK (164s)`；本版 run `49249984112` 只红 build-eval（EPYC 9V45 ratio 1.169/1.113/1.124/1.201、cv 6.88%、probe 反降 11.3%），addon 22/22 + 自测 4/4、全量 1200 句全绿。默认口径/阈值/判定/D 未动。详见 `docs/20261214-1658-cap压制面核算-豆包.md`。
 - **0.9.450（16:31 源码轮）**：addon 验收日志标记收敛为单一契约 `scripts/addon_log_lib.sh`（注入/证据/落盘失败/重试/通过/汇总行），`test_addon_phrases.sh` 7 处打印、`test_addon_retry_path.sh` 4 处断言全部改引用常量；新增 `test_addon_log_lib.sh` 15/15，`ci_static` 增库存在/单测/两端复用/禁止硬编码四条。用 0.9.448 run `49232567136` 真实证据日志复核：`KIND=evidence`、重试/通过/汇总三条断言全过；注入路径靠常量一致性保证。`CI_STATIC OK`、`PREFLIGHT OK (165s)`；本版 run `49245606520` 整 run 全绿（addon 22/22 + 自测 4/4 走 `inject`、全量 1200 句、build-eval，D +13.3%）。只改验收脚本，不动产品逻辑/阈值/判定/D。顺带只读核算：39 宿主里仅 EPYC 7763 被 cap 压制（基线中位 3.636、raw 4.182 > cap 4.0），正文见 `docs/20261214-1631-addon日志标记单一契约-豆包.md`。
