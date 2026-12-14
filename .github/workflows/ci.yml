@@ -136,6 +136,13 @@ jobs:
           path: perf-calib-${{ github.run_id }}-a${{ github.run_attempt }}.tsv
           if-no-files-found: warn
 
+      # v0.9.453：红跑归因进 CI 日志。此前 GATE DIAG 只给当次数字，
+      # 判「机器慢 / 路径抖 / cap 墙 / 基线僵死」还得人工翻三段日志。
+      # 只读，失败不影响 job 结论。
+      - name: Attribute red run
+        if: failure()
+        run: bash scripts/ci-red-attrib.sh
+
       # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 全部同宿行”供本地 merge-history.sh 合并。
       - name: Export perf history snapshot
         if: always()

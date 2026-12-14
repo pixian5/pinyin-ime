@@ -1,0 +1,63 @@
+#!/bin/bash
+# ci-red-attrib.sh 的自测（v0.9.453）：正常路径、缺标定退化、找不到 run 退化、CI 接线。
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+TOTAL=0
+PASS=0
+FAIL=0
+ok() { PASS=$((PASS + 1)); echo "  ok   $1"; }
+bad() { FAIL=$((FAIL + 1)); echo "  FAIL $1"; }
+check() { # 说明 条件命令...
+    TOTAL=$((TOTAL + 1))
+    local name="$1"; shift
+    if "$@" >/dev/null 2>&1; then ok "$name"; else bad "$name"; fi
+}
+
+check "脚本可执行" test -x scripts/ci-red-attrib.sh
+check "脚本语法" bash -n scripts/ci-red-attrib.sh
+
+OUT1="$(bash scripts/ci-red-attrib.sh 2>&1)"
+TOTAL=$((TOTAL + 1))
+if printf '%s' "$OUT1" | grep -q '^GATE RED ATTRIB |'; then
+    ok "无参数：输出一行归因"
+else
+    bad "无参数：输出一行归因"; printf '%s\n' "$OUT1" | tail -3
+fi
+
+TOTAL=$((TOTAL + 1))
+if printf '%s' "$OUT1" | grep -q 'hint '; then
+    ok "无参数：带 hint 分档"
+else
+    bad "无参数：带 hint 分档"
+fi
+
+# 指定一个不存在的 run，必须退化到最近一次红跑，且退出码仍为 0。
+OUT2="$(bash scripts/ci-red-attrib.sh 999999999 1 2>&1)"
+RC2=$?
+TOTAL=$((TOTAL + 1))
+if [ "$RC2" -eq 0 ] && printf '%s' "$OUT2" | grep -q '^GATE RED ATTRIB |'; then
+    ok "找不到 run：退化并退出 0"
+else
+    bad "找不到 run：退化并退出 0（rc=$RC2）"; printf '%s\n' "$OUT2" | tail -3
+fi
+
+TOTAL=$((TOTAL + 1))
+if printf '%s' "$OUT2" | grep -q 'FAIL'; then
+    bad "找不到 run：日志不出现 FAIL"
+else
+    ok "找不到 run：日志不出现 FAIL"
+fi
+
+# CI 接线：build-eval 失败时必须调它。
+TOTAL=$((TOTAL + 1))
+if grep -q 'name: Attribute red run' .github/workflows/ci.yml \
+   && grep -q 'bash scripts/ci-red-attrib.sh' .github/workflows/ci.yml; then
+    ok "CI：失败步骤已接线"
+else
+    bad "CI：失败步骤已接线"
+fi
+
+echo "CI_RED_ATTRIB_TEST $PASS/$TOTAL"
+[ "$FAIL" -eq 0 ]

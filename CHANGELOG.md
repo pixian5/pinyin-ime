@@ -1,3 +1,9 @@
+## v0.9.453（2026-12-14）
+- 修 `test_gate_threshold.py` 的时间炸弹：混排用例写死 `2026-12-09T20:00` 并断言 age < 5 天，12-14 19:00 之后必然失败、连带 `ci_static` 与 CI 全红。改为 `hours_ago()` 相对时间戳，断言与真实时钟无关，`GATE_THRESHOLD_TEST 47/47`。
+- 新增 `scripts/ci-red-attrib.sh`：build-eval 失败时把本 run 标定并入临时目录再跑归因，本 run 标定缺失则退化为「最近一次红跑」，任何情况退出码都是 0。
+- CI `build-eval` 增 `Attribute red run` 步骤（`if: failure()`），红跑日志直接带 `GATE RED ATTRIB` 一行；新增 `CI_RED_ATTRIB_TEST 7/7`，`ci_static` 增四条断言（含「步骤只在失败时跑」，用 awk 避开 `pipefail` 下 `grep -q` 的 SIGPIPE 141）。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.452（2026-12-14）
 - 新增只读 `scripts/gate-red-attrib.py`：把 history / bench/calib / 阈值配置合成一行「最近红跑归因」，六档分类 `cap-wall` / `baseline-deadlock` / `path-jitter` / `host-slow` / `suspected-regression` / `boundary-noise`。
 - 输出含 p95 区间、thr、ratio-base、cap 是否钉住、探针与 p95 变化、残差、上一条同机 run 的绿红、D 结论；`--run/--attempt` 可指定，`--json` 供脚本消费。

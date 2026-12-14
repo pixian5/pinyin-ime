@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.452`（2026-12-14）
+当前源码版本：`0.9.453`（2026-12-14）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **红跑归因进 CI + 时间炸弹修复（0.9.453）**：`build-eval` 失败时自动跑 `scripts/ci-red-attrib.sh`，红跑日志直接带 `GATE RED ATTRIB` 一行（本 run 标定缺失则退化到最近红跑，永不改 job 结论）；同时修掉 `test_gate_threshold.py` 里写死 `2026-12-09` 且断言 age<5 天的到点自爆用例，改为相对时间。`CI_RED_ATTRIB_TEST 7/7`、`GATE_THRESHOLD_TEST 47/47`。只读，不改阈值/判定/D。详见 **[红跑归因进 CI](docs/20261214-1901-红跑归因进CI-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1901-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1901-下一步待实现-豆包.md)**。
 - **红跑一行归因（0.9.452）**：新增只读 `scripts/gate-red-attrib.py`，把 p95/thr/ratio-base、cap 是否钉住、探针与残差、上一条同机 run 的绿红、D 合成一行，分六档 `cap-wall`／`baseline-deadlock`／`path-jitter`／`host-slow`／`suspected-regression`／`boundary-noise`；`gate-status.sh` 直接打印，`PINYIN_IME_RED_ATTRIB=0` 可关。`GATE_RED_ATTRIB_TEST 8/8`。只读，不改阈值/判定/D。详见 **[红跑一行归因](docs/20261214-1833-红跑一行归因-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1833-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1833-下一步待实现-豆包.md)**。
 - **cap 压制面只读核算（0.9.451）**：`gate-baseline-audit.py` 输出 `thr-raw` / `eff` / `cap-bound`，并支持 `--cap-sweep`。40 宿主中仅 EPYC 7763 被 cap 压住（中位 3.636、raw 4.182、有效倍率 1.100 而非 1.15），`cap 4.2` 起 0 台受压；但提 cap 不会把 0.9.448 那次红转绿（其 ratio 1.157 本身已越 1.15）。`BASELINE AUDIT TEST 14/14`；不改阈值/判定/D。详见 **[cap 压制面核算](docs/20261214-1658-cap压制面核算-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1658-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1658-下一步待实现-豆包.md)**。
 - **addon 日志标记单一契约（0.9.450）**：新增 `scripts/addon_log_lib.sh`，把自测注入/首轮证据/重试/通过/汇总行收敛成常量，生产端与校验端共用；`ADDON_LOG_LIB_TEST 15/15`，`ci_static` 禁止两端再写死标记。根因是 0.9.444 断言写死「⚠ 自测注入」、0.9.445 生产端改走「🧾 首轮失败证据」。不改阈值/判定/D。详见 **[addon 日志标记单一契约](docs/20261214-1631-addon日志标记单一契约-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261214-1631-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261214-1631-下一步待实现-豆包.md)**。

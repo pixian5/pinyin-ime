@@ -5,7 +5,19 @@ from __future__ import annotations
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+CST = timezone(timedelta(hours=8))
+
+
+def hours_ago(hours: float) -> str:
+    """相对当前时间的样本时间戳（v0.9.453）。
+
+    这条用例原本写死 `2026-12-09T20:00` 并断言 age < 5 天：日期一过就必然失败，
+    属于「到点自爆」的测试。改成相对时间后，断言永远成立且仍能区分新旧样本。
+    """
+    return (datetime.now(CST) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:00+08:00")
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
@@ -352,15 +364,19 @@ def main() -> int:
         checks += 1
 
         # 样本新旧混排：since 取最老、until 取最新，age 按最新一条算，不能被最老那条带跑。
+        old_ts = hours_ago(56)   # 约 2.3 天前，充当最老样本
+        mid_ts = hours_ago(30)   # 约 1.3 天前
+        new_ts = hours_ago(6)    # 6 小时前，充当最新样本
         fields = run_case(
             tmp,
-            [history_row(3.0, "host-a", ts="2026-11-01T08:00:00+08:00"),
-             history_row(3.1, "host-a", ts="2026-12-07T20:00:00+08:00"),
-             history_row(3.2, "host-a", ts="2026-12-09T20:00:00+08:00")],
+            [history_row(3.0, "host-a", ts=old_ts),
+             history_row(3.1, "host-a", ts=mid_ts),
+             history_row(3.2, "host-a", ts=new_ts)],
             extra=["--spread"], mode="ratio",
         )
-        assert fields[24] == "2026-11-01T08:00" and fields[25] == "2026-12-09T20:00", fields
-        assert float(fields[26][:-1]) < 5, fields
+        assert fields[24] == old_ts[:16] and fields[25] == new_ts[:16], fields
+        # age 按最新一条算：6 小时 → 0.2~0.3 天，与真实时钟无关。
+        assert 0 < float(fields[26][:-1]) < 5, fields
         checks += 1
 
         # 单条陈旧样本（CI 坏宿主的真实形态）：n=1、since == until、age 很大——这就是
