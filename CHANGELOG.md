@@ -12,6 +12,9 @@
 - 测试：`test_gate_threshold.py` 新增 cap 用例——同样 3 条 `thr=4.1` 样本，`--cap 4.2` 下
   进基线出 `thr 3.450`，默认 cap 4.0 下全被剔落 `abs 3.300`；`GATE_THRESHOLD_TEST 48/48`、
   `GATE_BACKTEST_TEST 53/53`。`ci_static` 增三条（cap 贯穿、基线签名、自测覆盖）。
+- 本版 run `49311006303`（HEAD `3a36a12`）整 run 全绿：build-eval、addon 22/22 + 自测 4/4、
+  全量 1200 句、package/proot/install/usability 全 success；D Xeon 6975P-C p95 2.680 / thr 3.107 / +13.7%。
+  回捡：history 510、趋势 68、calib 55、sidecar 34（4/4 ok）。
 - 只读诊断加固，不改阈值/判定/D。
 
 ## v0.9.454（2026-12-14）
