@@ -132,10 +132,14 @@ lines = [ln.rstrip("\n") for ln in hist_path.read_text(encoding="utf-8").splitli
 header = lines[0].split("\t")
 cols = {name: i for i, name in enumerate(header)}
 assert all(k in cols for k in ("run_id", "run_attempt", "gate"))
-base = lines[-2:]  # 取两条已有样本，只改 run/attempt/gate，保持 20 列
+# 取两条已有样本，只改 run/attempt/gate，保持 20 列。
+# v0.9.441：两条样本可能跨版本（历史表持续增长），先把 version 统一成第一条，
+# 避免合成 sidecar 自己触发「文件内 version 不一致」，掩盖 shadow 用例。
+base = [line.split("\t") for line in lines[-2:]]
+version = base[0][cols["version"]]
 rows = []
-for i, line in enumerate(base):
-    parts = line.split("\t")
+for parts in base:
+    parts[cols["version"]] = version
     parts[cols["run_id"]] = "99999999"
     parts[cols["run_attempt"]] = "1"
     parts[cols["gate"]] = "fail"

@@ -1,3 +1,7 @@
+## v0.9.441（2026-12-14）
+- 修 `GATE_STATUS_TEST` 合成 sidecar 夹具：两条历史样本可能跨版本，先统一 version 再改 run/gate，避免夹具自身触发「文件内 version 不一致」。
+- 这是测试夹具修复，不改产品逻辑/阈值/判定/D；`GATE_STATUS_TEST 51/51`。
+
 ## v0.9.440（2026-12-14）
 - `perf_trend.py --merge` 新增 `--expect-run`/`--expect-attempt`：只校验真正新增的趋势行，`source` 必须属于本次下载的 `ci-run <run> [a<attempt>]`；旧无 attempt 的 a1 行兼容。
 - `history-sync.sh` 合并趋势 artifact 时传入本次 run/attempt，错 run/错 attempt 的趋势行不再进入 `bench/perf-trend-ci.tsv`。
