@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 10
+EXPECTED_CHECKS = 14
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -84,6 +84,20 @@ def main() -> int:
                "include-red：json policy/total 一致")
         expect(payload["hosts"][0]["runs"] == 3 and payload["hosts"][0]["single_run"] is False,
                "json 标出 runs 与 single_run")
+
+        # 0.9.451：cap 压制核算。host-a 中位 2.000 → raw 2.300 < cap 4.0，未被压制。
+        expect("cap-bound hosts 0/1" in proc.stdout and "min eff-factor 1.150" in proc.stdout,
+               "默认 cap 未压制，有效倍率等于 factor")
+        expect("thr-raw 2.300 eff 1.150" in proc.stdout, "每宿主输出 raw 阈值与有效倍率")
+        proc_sweep = run(tmp, rows, "--cap-sweep", "2.0,2.4")
+        expect("cap 2 -> hosts 1/1 samples 3/3" in proc_sweep.stdout
+               and "cap 2.4 -> hosts 0/1 samples 0/3" in proc_sweep.stdout,
+               "cap-sweep 标出各档 cap 压制多少宿主/样本")
+        payload_sweep = json.loads(run(tmp, rows, "--cap-sweep", "2.0", "--json").stdout)
+        expect(payload_sweep["hosts"][0]["cap_binds"] is False
+               and payload_sweep["cap_bound_hosts"] == 0
+               and payload_sweep["cap_sweep"][0]["hosts"] == 1,
+               "json 带 cap_binds/cap_bound_hosts/cap_sweep")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

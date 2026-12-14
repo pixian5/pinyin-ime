@@ -1,3 +1,9 @@
+## v0.9.451（2026-12-14）
+- `gate-baseline-audit.py` 新增只读 cap 压制核算：`thr = min(cap, 宿主中位×factor)`，当 `中位×factor > cap` 时 ratio 门禁退化为固定 cap 墙，有效倍率 `eff_factor = cap/中位 < factor`——宿主越慢，允许的相对涨幅越小。
+- 输出新增 `thr-raw`、`eff`、`cap-bound hosts/samples`、`min eff-factor`；新增 `--cap-sweep 4.0,4.2,...` 对比各档 cap 会压住多少宿主。默认口径与阈值不变。
+- 当前 40 宿主 / 188 样本：cap 压制 1 台（EPYC 7763 `runnervmdxvd2`，中位 3.636、raw 4.182、eff 1.100）；`cap 4.2` 起 0 台被压制。`BASELINE AUDIT TEST 14/14`，`ci_static` 增三条断言。
+- 注意：cap 提到 4.2 只恢复相对余量，不会把 0.9.448 那次红转绿——该次 p95 4.188 对应自身基线 3.620 的 ratio 1.157，去掉 cap 仍越 1.15。
+
 ## v0.9.450（2026-12-14）
 - 新增 `scripts/addon_log_lib.sh`：把 addon 验收的日志标记（自测注入、首轮证据、证据落盘失败、重试、通过、汇总行）收敛成一份常量，并提供 `addon_log_first_fail_kind` / `addon_log_summary_line`。
 - `test_addon_phrases.sh`、`test_addon_retry_path.sh` 只引用常量，不再各写一份字面量；这解决了 0.9.444 断言写死「⚠ 自测注入」、0.9.445 生产端改文案后校验端必然误判的根因。

@@ -325,6 +325,9 @@ check "include-red 不改默认选样" grep -q 'elif not gate.sample_usable(row)
 # v0.9.448：基线窗口必须能看出“只覆盖一个 run”。
 check "基线审计输出覆盖 run 数" grep -Fq "runs {r['runs']}" scripts/gate-baseline-audit.py
 check "基线审计标出 single-run" grep -q "single_run" scripts/gate-baseline-audit.py
+check "基线审计输出 cap 压制" grep -q 'cap-bound hosts' scripts/gate-baseline-audit.py
+check "基线审计支持 cap-sweep" grep -q -- '--cap-sweep' scripts/gate-baseline-audit.py
+check "基线审计输出有效倍率" grep -q 'eff_factor' scripts/gate-baseline-audit.py
 check "门禁按 run 审计自测" python3 scripts/test_gate_run_audit.py
 check "run 审计复用 history 解析" grep -q 'gate.read_rows' scripts/gate-run-audit.py
 check "门禁标定配对自测" python3 scripts/test_gate_calib_join.py

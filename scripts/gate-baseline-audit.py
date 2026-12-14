@@ -8,6 +8,11 @@ gate-baseline-audit.py — 按宿主审计 ratio 基线的「自伤率」，并�
   也就是说，不管你代码多稳，只要这次落到慢一点的那台同标签机器，按 median 判就必然红。
   这不是「机器今天慢」一句话能解释的，是 median ×1.15 比窗口自身的 p75 还窄。
 
+0.9.451：新增 cap 压制只读核算。thr = min(cap, 宿主中位×factor)，所以当宿主自身
+  基线 ×factor 超过 cap 时，ratio 门禁实际变成固定 cap 墙，有效倍率 eff_factor
+  = cap/中位 < factor——**宿主越慢，允许的相对涨幅越小**。输出 cap-bound 宿主数/
+  样本数/最小 eff_factor，并支持 --cap-sweep 对比多档 cap 各会压住多少宿主。
+
 0.9.447：新增 --include-red 只读对比。默认仍只收 gate=ok（现行门禁口径）；
 加该开关后把数值合法的 gate=fail 行也算进窗口，用来量化“基线吸收红样本”会让
 自伤率/阈值变成什么，不改变任何 gate 行为。
@@ -22,6 +27,7 @@ gate-baseline-audit.py — 按宿主审计 ratio 基线的「自伤率」，并�
 用法：
   python3 scripts/gate-baseline-audit.py                 # env ci，只看 >=3 条的宿主
   python3 scripts/gate-baseline-audit.py --env all --min-n 2
+  python3 scripts/gate-baseline-audit.py --cap-sweep 4.0,4.2,4.5
   python3 scripts/gate-baseline-audit.py --json
 退出码：0 正常；2 参数/输入错误。
 """
@@ -95,6 +101,12 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False):
         runs = len(run_keys)
         med = statistics.median(vals)
         q75 = p75(vals)
+        # v0.9.451：cap 是绝对上限，会吃掉部分相对余量。
+        # thr_raw 是本宿主按 median×factor 应有的阈值；thr_median 是 cap 截断后的实际阈值。
+        # cap_binds 为真时，这台机器的 ratio 门禁已退化成「固定 cap 墙」，
+        # 有效倍率 eff_factor = cap/median < factor —— 宿主越慢，允许的相对涨幅越小。
+        thr_raw = med * factor
+        thr_median = min(cap, thr_raw)
         row = {
             "cpu": cpu,
             "cores": cores,
@@ -106,8 +118,11 @@ def audit(rows, env, window, cap, factor, min_n, include_red=False):
             "median": med,
             "p75": q75,
             "max": max(vals),
-            "thr_median": min(cap, med * factor),
-            "over_median": sum(1 for v in vals if v > min(cap, med * factor) + 1e-9),
+            "thr_raw": thr_raw,
+            "thr_median": thr_median,
+            "cap_binds": thr_raw > cap + 1e-9,
+            "eff_factor": (thr_median / med) if med > 0 else 0.0,
+            "over_median": sum(1 for v in vals if v > thr_median + 1e-9),
             "thr_p75": min(cap, q75 * factor),
             "over_p75": sum(1 for v in vals if v > min(cap, q75 * factor) + 1e-9),
         }
@@ -131,6 +146,8 @@ def main(argv=None):
     ap.add_argument("--min-n", type=int, default=3, help="只审计窗口 >= N 条的宿主（默认 3）")
     ap.add_argument("--include-red", action="store_true",
                     help="只读对比：把数值合法的 gate=fail 行也算进窗口（默认不收）")
+    ap.add_argument("--cap-sweep", default="", metavar="4.0,4.2,4.5",
+                    help="只读：对这几档 cap 分别统计有多少宿主会被 cap 压制")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -152,21 +169,50 @@ def main(argv=None):
         print(f"BASELINE AUDIT FAIL: history 为空或不可读 {args.history}", file=sys.stderr)
         return 2
 
+    sweep_caps = []
+    for item in [x.strip() for x in args.cap_sweep.split(",") if x.strip()]:
+        try:
+            value = float(item)
+        except ValueError:
+            print(f"BASELINE AUDIT FAIL: 非法 --cap-sweep 取值 {item}", file=sys.stderr)
+            return 2
+        if value <= 0:
+            print(f"BASELINE AUDIT FAIL: --cap-sweep 必须为正数 {item}", file=sys.stderr)
+            return 2
+        sweep_caps.append(value)
+
     result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red)
     total = sum(r["n"] for r in result)
     over_med = sum(r["over_median"] for r in result)
     over_p75 = sum(r["over_p75"] for r in result)
+    bound_hosts = [r for r in result if r["cap_binds"]]
+    bound_n = sum(r["n"] for r in bound_hosts)
+    min_eff = min((r["eff_factor"] for r in result), default=0.0)
+    # 只换 cap、不换窗口：同一批宿主中位数上，cap 提到多少才能恢复完整的 factor 余量。
+    sweep = []
+    for value in sweep_caps:
+        hosts_hit = [r for r in result if r["thr_raw"] > value + 1e-9]
+        sweep.append({
+            "cap": value,
+            "hosts": len(hosts_hit),
+            "samples": sum(r["n"] for r in hosts_hit),
+            "eff_min": min((min(value, r["thr_raw"]) / r["median"] for r in hosts_hit), default=0.0),
+        })
     if args.json:
         print(json.dumps({"env": args.env, "window": window, "cap": cap, "factor": factor,
                           "policy": "all" if args.include_red else "green",
                           "hosts": result, "total": total, "over_median": over_med,
-                          "over_p75": over_p75}, ensure_ascii=False))
+                          "over_p75": over_p75, "cap_bound_hosts": len(bound_hosts),
+                          "cap_bound_samples": bound_n, "min_eff_factor": min_eff,
+                          "cap_sweep": sweep}, ensure_ascii=False))
         return 0
 
     print(f"BASELINE AUDIT | env {args.env} | window {window} | cap {cap:g} | factor {factor:g} | "
           f"policy {'all' if args.include_red else 'green'} | "
           f"hosts {len(result)} | samples {total} | self-over median {over_med}/{total} "
-          f"({pct(over_med, total):.1f}%) | p75 {over_p75}/{total} ({pct(over_p75, total):.1f}%)")
+          f"({pct(over_med, total):.1f}%) | p75 {over_p75}/{total} ({pct(over_p75, total):.1f}%) | "
+          f"cap-bound hosts {len(bound_hosts)}/{len(result)} | samples {bound_n}/{total} | "
+          f"min eff-factor {min_eff:.3f}")
     for r in result:
         print(f"  {r['cpu']} | cores {r['cores']} | host {r['host']} | n {r['n']} | runs {r['runs']} | "
               f"{'single-run | ' if r['single_run'] else ''}"
@@ -174,7 +220,12 @@ def main(argv=None):
               f"thr-med {r['thr_median']:.3f} over {r['over_median']}/{r['n']} "
               f"({pct(r['over_median'], r['n']):.1f}%) | "
               f"thr-p75 {r['thr_p75']:.3f} over {r['over_p75']}/{r['n']} "
-              f"({pct(r['over_p75'], r['n']):.1f}%)")
+              f"({pct(r['over_p75'], r['n']):.1f}%) | thr-raw {r['thr_raw']:.3f} "
+              f"eff {r['eff_factor']:.3f}{' CAP-BOUND' if r['cap_binds'] else ''}")
+    if sweep:
+        parts = [f"cap {s['cap']:g} -> hosts {s['hosts']}/{len(result)} "
+                 f"samples {s['samples']}/{total}" for s in sweep]
+        print("CAP SWEEP | " + " | ".join(parts))
     return 0
 
 
