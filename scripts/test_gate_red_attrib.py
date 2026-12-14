@@ -9,7 +9,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = Path(__file__).with_name("gate-red-attrib.py")
-EXPECTED_CHECKS = 8
+EXPECTED_CHECKS = 9
 
 
 def load_module():
@@ -71,6 +71,10 @@ def main() -> int:
     expect(proc.returncode == 0 and proc.stdout.startswith("GATE RED ATTRIB |")
            and "hint " in proc.stdout,
            "真实数据冒烟：一行输出且退出 0")
+
+    # 9. 不带 --run 时目标是「最近一次红跑」，必须在行首标 last，否则会被读成本次归因。
+    expect(proc.stdout.startswith("GATE RED ATTRIB | last | run "),
+           "无 --run 时标 last（不是本次）")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

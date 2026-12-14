@@ -1,3 +1,15 @@
+## v0.9.460（2026-12-15）
+
+- `gate-red-attrib.py` 未指定 `--run` 时，目标是**最近一次红跑**，不是本次。行首补 `last |` 标记，json 增 `is_last`。
+- 起因：`gate-status.sh` 的开工快照直接调 `--env ci`（不带 `--run`），本地打出的
+  `GATE RED ATTRIB | run 49271614010 …` 与「本次归因」长得完全一样，读者会当成本次结论。
+  这与 0.9.459 修掉的 CI 退化分支是同一种误读，只是发生在另一条路径上。
+- 与 0.9.459 的 `fallback |` 正交、可叠加：`GATE RED ATTRIB | fallback | last | run …`
+  同时表达「退化了」与「不是本次」。
+- 测试：`test_gate_red_attrib.py` 增一条（无 `--run` 必须以 `GATE RED ATTRIB | last | run ` 开头），
+  `GATE_RED_ATTRIB_TEST 9/9`；`CI_RED_ATTRIB_TEST 9/9` 不受影响（`sed` 前缀仍匹配）。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.459（2026-12-15）
 
 - 修 0.9.458 自身 CI 红暴露的两件事。

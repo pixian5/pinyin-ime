@@ -180,12 +180,16 @@ def main(argv=None):
 
     pairs = {(p.get("cur"), p.get("cur_attempt")): p for p in (payload.get("pairs") or [])}
     info = summary_line(target, load_versions(history), cap, factor, pairs)
+    # 未指定 --run 时目标不是「本次」，而是「最近一次红跑」。必须在行里标出来：
+    # 否则 CI 红跑日志 / 本地开工快照里这行会被读成「本次归因」（v0.9.459 修过同一误读的退化分支）。
+    is_last = not args.run.strip()
+    info["is_last"] = is_last
     if args.json:
         print(json.dumps(info, ensure_ascii=False))
         return 0
 
     print(
-        f"GATE RED ATTRIB | run {info['run']} a{info['attempt']} ver {info['version']} | "
+        f"GATE RED ATTRIB | {'last | ' if is_last else ''}run {info['run']} a{info['attempt']} ver {info['version']} | "
         f"host {info['host']} | p95 {info['p95_med']:.3f} ({info['p95_min']:.3f}-{info['p95_max']:.3f}) "
         f"thr {info['thr']:.3f} ratio-base {info['ratio_base']:.3f} | "
         f"cap {info['cap']:g} bind {'y' if info['cap_bind'] else 'n'} | "
