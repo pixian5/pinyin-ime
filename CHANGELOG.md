@@ -14,6 +14,11 @@
   `--cap 4.2` 下进；`BASELINE AUDIT TEST 15/15`。`ci_static` 修正 `include-red` 那条断言并增三条。
 - 顺带确认无分叉：`d_semantics_matrix.py` 没有 cap 类参数（`--d-thr` 只是四口径矩阵的组内定义）、
   `gate-status.sh` 的 `CAP_MS` 由 `perf_thresholds` 导出，与配置同源。
+- 本版 run `49317153132`（HEAD `def5d2e`）整 run 全绿：build-eval、addon 22/22 + 自测 4/4、
+  全量 1200 句、package/proot/install/usability 全 success。**恰落在 EPYC 7763 上**：
+  p95 3.562（thr 4.000，ratio 0.89 松过），D adjusted 3.883 / +2.9%；对比 0.9.448 同机 4.188 / -1.3%，
+  说明那次是机器变慢、这次机器回到正常速度。
+  回捡：history 514、趋势 69、calib 56、sidecar 35（4/4 ok）。
 - 只读诊断加固，不改阈值/判定/D。
 
 ## v0.9.455（2026-12-14）
