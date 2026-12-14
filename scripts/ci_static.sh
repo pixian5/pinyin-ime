@@ -325,6 +325,7 @@ check "门禁标定配对自测" python3 scripts/test_gate_calib_join.py
 check "标定配对复用 history 解析" grep -q 'gate.read_rows' scripts/gate-calib-join.py
 check "标定配对打印同机残差" grep -q -- 'CALIB JOIN PAIR |' scripts/gate-calib-join.py
 check "CI 标定拉取自测" bash scripts/test_pull_ci_calib.sh
+check "addon 长句失败自动重试" grep -q '原样重试一次' scripts/test_addon_phrases.sh
 check "calib 契约校验自测" python3 scripts/test_check_calib_snapshot.py
 check "仓库 calib 全目录审计" python3 scripts/check_calib_snapshot.py --dir bench/calib
 check "calib 下载用统一契约" grep -q 'check_calib_snapshot.py' scripts/pull-ci-calib.sh

@@ -1,3 +1,8 @@
+## v0.9.442（2026-12-14）
+- `test_addon_phrases.sh` 对 >=54 字母长句失败自动原样重试一次；两次都失败才判 FAIL，抓真实候选回归，同时排除 xdotool/GTK 一次性时序抖动。
+- 0.9.441 run `49197644232` 的 addon 失败只捕获到句尾 `[gowgnaaidongzuojichu ]`，属于该抖动特征。
+- 只改验收脚本，不改产品逻辑/阈值/判定/D。
+
 ## v0.9.441（2026-12-14）
 - 修 `GATE_STATUS_TEST` 合成 sidecar 夹具：两条历史样本可能跨版本，先统一 version 再改 run/gate，避免夹具自身触发「文件内 version 不一致」。
 - 这是测试夹具修复，不改产品逻辑/阈值/判定/D；`GATE_STATUS_TEST 51/51`。

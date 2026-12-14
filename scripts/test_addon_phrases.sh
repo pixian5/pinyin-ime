@@ -54,23 +54,37 @@ for item in "${CASES[@]}"; do
     input="${item%%|*}"
     expect="${item#*|}"
     echo "--- $input → $expect ---"
-    log="$(mktemp /tmp/pinyin-addon-case.XXXXXX)"
-    if PINYINIME_TEST_INPUT="$input" PINYINIME_TEST_EXPECT="$expect" \
-       bash scripts/test_runtime_fcitx5.sh >"$log" 2>&1; then
-        if grep -q "运行时冒烟：6 通过，0 失败，0 跳过" "$log"; then
-            echo "  ✅ $input + 空格 → $expect"
-            PASS=$((PASS + 1))
-        else
+    attempt=1
+    while :; do
+        log="$(mktemp /tmp/pinyin-addon-case.XXXXXX)"
+        if PINYINIME_TEST_INPUT="$input" PINYINIME_TEST_EXPECT="$expect" \
+           bash scripts/test_runtime_fcitx5.sh >"$log" 2>&1; then
+            if grep -q "运行时冒烟：6 通过，0 失败，0 跳过" "$log"; then
+                echo "  ✅ $input + 空格 → $expect"
+                PASS=$((PASS + 1))
+                rm -f "$log"
+                break
+            fi
             echo "  ❌ 未完成真实上屏（可能缺 fcitx5/Xvfb/GTK 依赖）"
             tail -8 "$log" | sed 's/^/     /'
             SKIP=$((SKIP + 1))
+            rm -f "$log"
+            break
         fi
-    else
+        # v0.9.442：长句（>=54 字母）在 CI 上偶发只捕获尾部（xdotool/GTK 时序），
+        # 失败后原样重试一次；两次都失败才判 FAIL，仍能抓住真实候选回归。
+        if [ "${#input}" -ge 54 ] && [ "$attempt" -eq 1 ]; then
+            echo "  ↻ 长句失败，原样重试一次（排除一次性时序抖动）"
+            rm -f "$log"
+            attempt=2
+            continue
+        fi
         echo "  ❌ $input 真实上屏失败"
         grep -E "FAIL|未得到|未加载|未注册" "$log" | tail -4 | sed 's/^/     /'
         FAIL=$((FAIL + 1))
-    fi
-    rm -f "$log"
+        rm -f "$log"
+        break
+    done
 done
 
 # P0：纠错开启后的真实上屏矩阵（空格/数字/标点/长句）。
