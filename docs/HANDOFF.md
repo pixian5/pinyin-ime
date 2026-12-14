@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-14 11:22（0.9.443）
+- 交接时间：2026-12-14 11:49（0.9.444）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.443`
+- 当前版本：`0.9.444`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.444（11:49 源码轮）**：addon 长句重试分支端到端自测。`test_addon_phrases.sh` 新增 `ADDON_RETRY_SELFTEST=1`：只跑最长句，首轮成功时人为注入失败，强制走「↻ 打印 → 原样重跑 → 第二次真实通过」；新增 `test_addon_retry_path.sh` 四项断言，CI `addon-acceptance` 增 step、timeout 15→20。伪运行时控制流 4/4；本地缺 `libpinyinime.so`，真实上屏等 CI。`CI_STATIC OK`、`PREFLIGHT OK (163s)`。不改阈值/判定/D。详见 `docs/20261214-1149-addon重试分支端到端自测-豆包.md`。
 - **0.9.443（11:22 源码轮）**：addon 长句重试判定抽库。新增 `scripts/addon_retry_lib.sh`，`addon_should_retry_long_sentence <长度> <attempt>` 只在「>=54 字母且 attempt=1」返回重试；`test_addon_phrases.sh` 复用；新增 `test_addon_retry_lib.sh` 9/9（53/54 边界、第二/三次、非法输入）。`ci_static` 加三条断言；修 README 0.9.442 文档链接 1045→1053。`CI_STATIC OK`、`PREFLIGHT --only version_mirrors OK`；`PREFLIGHT OK (164s)`；自身 run `49205691819` 整 run success（6 success / 2 skipped），addon 22/22；回捡 465/60/43/21，D EPYC 9V74 p95 3.133 / thr 3.503 / +7.4%。不改阈值/判定/D。详见 `docs/20261214-1122-addon长句重试判定抽库-豆包.md`。
 - **0.9.442（10:53 源码轮）**：`test_addon_phrases.sh` 对 >=54 字母长句首次失败原样重试一次，第二次才判 FAIL；短句/环境 SKIP 不重试；`ci_static` 加断言。`PREFLIGHT OK (162s)`；自身 run `49202219052` 整 run success（6 success / 2 skipped），addon 22/22，长句首试即过、重试分支未触发；回捡 history 461 / 趋势 59 / calib 42 / sidecar 20，D Xeon 6975P-C p95 2.681 / thr 3.095 / +13.3%。不改阈值/判定/D。详见 `docs/20261214-1053-addon长句失败重试-豆包.md`。
 - **最新（0.9.436，04:55 源码轮）**：下载物入口统一契约校验。`history-sync.sh` / `pull-ci-repeat.sh` 删除内联弱 schema，下载后复制成预期文件名并调用 `check_repeat_sidecar.py --file --infer-version`；坏 timestamp/p95/version 在下载阶段判 `bad schema`/`fail schema`，不落盘。`CHECK_REPEAT_SIDECAR_TEST 26/26`、`HISTORY_SYNC_ATTEMPTS_TEST 20/20`、`PULL_CI_REPEAT_TEST 24/24`、`HISTORY_SYNC_TREND_GUARD_TEST 10/10`；`CI_STATIC OK`、`PREFLIGHT OK (96s)`；自身 run `49163601300` 整 run success（6 success / 2 skipped），回捡 441/56/36、审计 89/12/85/8/2，D pair `adjusted 3.177 / pass +19.2%`。不改阈值/判定/D。详见 `docs/20261214-0455-下载物入口统一契约校验-豆包.md`。
