@@ -178,7 +178,11 @@ else
     if [ -n "$ART_ATTEMPT" ]; then
       HISTORY_OK_BY_ATTEMPT["$ART_ATTEMPT"]=$(( ${HISTORY_OK_BY_ATTEMPT["$ART_ATTEMPT"]:-0} + ART_OK ))
     fi
-    MERGE_OUT="$(bash scripts/merge-history.sh "$ART_TSV" --history "$WORK_HISTORY")"
+    MERGE_ARGS=(--history "$WORK_HISTORY" --expect-run "$RUN_ID")
+    if [ -n "$ART_ATTEMPT" ]; then
+      MERGE_ARGS+=(--expect-attempt "$ART_ATTEMPT")
+    fi
+    MERGE_OUT="$(bash scripts/merge-history.sh "$ART_TSV" "${MERGE_ARGS[@]}")"
     ADDED="$(printf '%s\n' "$MERGE_OUT" | sed -n 's/.*| added \([0-9][0-9]*\) |.*/\1/p' | tail -n 1)"
     TOTAL="$(printf '%s\n' "$MERGE_OUT" | sed -n 's/.*| total \([0-9][0-9]*\) |.*/\1/p' | tail -n 1)"
     if [ -z "$ADDED" ] || [ -z "$TOTAL" ]; then

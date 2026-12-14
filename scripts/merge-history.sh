@@ -18,9 +18,22 @@ cd "$ROOT"
 SRC="${1:-}"
 shift || true
 HISTORY="bench/perf-history.tsv"
-if [ "${1:-}" = "--history" ] && [ -n "${2:-}" ]; then
-  HISTORY="$2"
-fi
+EXPECT_RUN=""
+EXPECT_ATTEMPT=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --history) HISTORY="${2:?--history 需要值}"; shift 2 ;;
+    --expect-run) EXPECT_RUN="${2:?--expect-run 需要值}"; shift 2 ;;
+    --expect-attempt) EXPECT_ATTEMPT="${2:?--expect-attempt 需要值}"; shift 2 ;;
+    *) echo "MERGE HISTORY FAIL: 未知参数 $1" >&2; exit 2 ;;
+  esac
+done
+case "$EXPECT_RUN" in
+  ''|*[!0-9]*) [ -n "$EXPECT_RUN" ] && { echo "MERGE HISTORY FAIL: --expect-run 必须是数字：$EXPECT_RUN" >&2; exit 2; } ;;
+esac
+case "$EXPECT_ATTEMPT" in
+  ''|*[!0-9]*) [ -n "$EXPECT_ATTEMPT" ] && { echo "MERGE HISTORY FAIL: --expect-attempt 必须是数字：$EXPECT_ATTEMPT" >&2; exit 2; } ;;
+esac
 if [ -z "$SRC" ]; then
   echo "usage: $0 <artifact.tsv|artifact.zip|dir> [--history bench/perf-history.tsv]" >&2
   exit 2
@@ -51,7 +64,7 @@ if [ -z "$SOURCE_FILE" ] || [ ! -f "$SOURCE_FILE" ]; then
   exit 2
 fi
 
-python3 - "$SOURCE_FILE" "$HISTORY" <<'PY'
+python3 - "$SOURCE_FILE" "$HISTORY" "$EXPECT_RUN" "$EXPECT_ATTEMPT" <<'PY'
 import os
 import sys
 import tempfile
@@ -62,6 +75,7 @@ from pathlib import Path
 # 其中 0.9.29x 的老行 `env` 是 `-`、cpu_model/host_name 为空——这些行本地早就有了，
 # 却因为「先校验」被当成非法新行，整次合并直接失败（run 48618048311 就是这么挂的）。
 src_path, history_path = Path(sys.argv[1]), Path(sys.argv[2])
+expect_run, expect_attempt = sys.argv[3], sys.argv[4]
 HEADER = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id\trun_attempt"
 # v0.9.411：19 列 artifact（0.9.403–0.9.410 的 CI run）仍可合并，run_attempt 补 `-`。
 HEADER_19 = "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id"
@@ -181,6 +195,16 @@ for lineno, line in artifact_rows:
     if line in existing or line in added:
         continue
     validate_new(lineno, line)
+    # v0.9.439：只校验真正要追加的新行，要求它们属于本次下载的 run/attempt。
+    # artifact 带整份 history 时，旧行已在本地，走不到这里；不会误伤。
+    if expect_run:
+        run_id = line.split("\t")[18].strip()
+        if run_id != expect_run:
+            fail(f"artifact line {lineno}: run_id={run_id!r} 与期望 {expect_run} 不一致")
+    if expect_attempt:
+        run_attempt = line.split("\t")[19].strip()
+        if run_attempt != "-" and run_attempt != expect_attempt:
+            fail(f"artifact line {lineno}: run_attempt={run_attempt} 与期望 {expect_attempt} 不一致")
     # GitHub Actions 重跑 attempt 会复用同一个 run_id，但 run_attempt 不同。
     # 只有 (run_id, run_attempt) 完全相同才是真重复；允许 attempt 2 的 ok 行
     # 与 attempt 1 的 fail 行并存，gate-run-audit 会按 attempt 分开聚 run。

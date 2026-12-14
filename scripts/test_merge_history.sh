@@ -158,6 +158,50 @@ case_snapshot_with_legacy
 case_new_bad_numeric
 case_legacy16_backfill
 case_bad_judge
+
+case_expect_run_reject() {
+  # v0.9.439：artifact 新行的 run_id 与 --expect-run 不符，拒绝追加。
+  local dir="$TMP/expbad" rc=0
+  make_case "$dir"
+  { printf "$H20_FORMAT"; printf "$NEW20_A1_FORMAT"; } > "$dir/art.tsv"
+  bash "$ROOT/scripts/merge-history.sh" "$dir/art.tsv" --history "$dir/history.tsv" --expect-run 999 > "$dir/out" 2>&1 || rc=$?
+  if [ "$rc" -ne 2 ] || ! grep -q '与期望 999' "$dir/out"; then
+    echo "FAIL: expect-run 拒绝 rc=$rc"; sed -n '1,3p' "$dir/out"; fail=1
+  fi
+}
+
+case_expect_run_accept() {
+  local dir="$TMP/expok" rc=0
+  make_case "$dir"
+  { printf "$H20_FORMAT"; printf "$NEW20_A1_FORMAT"; } > "$dir/art.tsv"
+  bash "$ROOT/scripts/merge-history.sh" "$dir/art.tsv" --history "$dir/history.tsv" --expect-run 48998064566 > "$dir/out" 2>&1 || rc=$?
+  local added; added="$(grep -o 'added [0-9]*' "$dir/out" | awk '{print $2}')"
+  if [ "$rc" -ne 0 ] || [ "$added" != "1" ]; then
+    echo "FAIL: expect-run 接受 rc=$rc added=$added"; sed -n '1,3p' "$dir/out"; fail=1
+  fi
+}
+
+case_expect_attempt_reject() {
+  local dir="$TMP/expatt" rc=0
+  make_case "$dir"
+  { printf "$H20_FORMAT"; printf "$NEW20_A2_FORMAT"; } > "$dir/art.tsv"
+  bash "$ROOT/scripts/merge-history.sh" "$dir/art.tsv" --history "$dir/history.tsv" --expect-run 48998064566 --expect-attempt 1 > "$dir/out" 2>&1 || rc=$?
+  if [ "$rc" -ne 2 ] || ! grep -q 'run_attempt=2 与期望 1' "$dir/out"; then
+    echo "FAIL: expect-attempt 拒绝 rc=$rc"; sed -n '1,3p' "$dir/out"; fail=1
+  fi
+}
+
+case_expect_attempt_old19() {
+  # 旧 19 列 artifact 没有 attempt，补 `-` 后不应被 attempt 期望误杀。
+  local dir="$TMP/exp19" rc=0
+  make_case "$dir"
+  { printf "$H19_FORMAT"; printf "$NEW19_FORMAT"; } > "$dir/art.tsv"
+  bash "$ROOT/scripts/merge-history.sh" "$dir/art.tsv" --history "$dir/history.tsv" --expect-run 48952913335 --expect-attempt 1 > "$dir/out" 2>&1 || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "FAIL: 19 列 attempt 期望 rc=$rc"; sed -n '1,3p' "$dir/out"; fail=1
+  fi
+}
+
 case_run_id_19
 case_run_id_reuse
 case_rerun_attempt2
@@ -167,4 +211,4 @@ if [ "$fail" -ne 0 ]; then
   echo "MERGE_HISTORY_TEST FAIL"
   exit 1
 fi
-echo "MERGE_HISTORY_TEST OK (9/9)"
+echo "MERGE_HISTORY_TEST OK (13/13)"

@@ -1,3 +1,8 @@
+## v0.9.439（2026-12-14）
+- `merge-history.sh` 新增 `--expect-run` / `--expect-attempt`：只校验真正要追加的新行，要求属于本次下载的 run/attempt；旧 19 列无 attempt 行跳过 attempt 期望。
+- `history-sync.sh` 合并时传入本次 run 与 attempt，错 run/错 attempt 的 history artifact 不再污染 `bench/perf-history.tsv`。
+- `MERGE_HISTORY_TEST 13/13`（新增拒绝/接受/旧 19 列四例）；不改阈值/判定/D。
+
 ## v0.9.438（2026-12-14）
 - 新增 `scripts/check_calib_snapshot.py`：标定 artifact 文件名、15/16 列表头、行宽、run/attempt、phase、version、时间戳与数值范围统一校验。
 - `pull-ci-calib.sh` 下载后统一走该契约；已存在文件先复验，坏文件 `replace bad exists`，下载失败保留原文件。
