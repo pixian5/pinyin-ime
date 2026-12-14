@@ -2,6 +2,7 @@
 - 修 `test_gate_threshold.py` 的时间炸弹：混排用例写死 `2026-12-09T20:00` 并断言 age < 5 天，12-14 19:00 之后必然失败、连带 `ci_static` 与 CI 全红。改为 `hours_ago()` 相对时间戳，断言与真实时钟无关，`GATE_THRESHOLD_TEST 47/47`。
 - 新增 `scripts/ci-red-attrib.sh`：build-eval 失败时把本 run 标定并入临时目录再跑归因，本 run 标定缺失则退化为「最近一次红跑」，任何情况退出码都是 0。
 - CI `build-eval` 增 `Attribute red run` 步骤（`if: failure()`），红跑日志直接带 `GATE RED ATTRIB` 一行；新增 `CI_RED_ATTRIB_TEST 7/7`，`ci_static` 增四条断言（含「步骤只在失败时跑」，用 awk 避开 `pipefail` 下 `grep -q` 的 SIGPIPE 141）。
+- 本版 run `49271614010` CI 实测：`build-eval` 红时日志出现 `CI RED ATTRIB | 本 run 标定已并入 …` + `GATE RED ATTRIB | run 49271614010 a1 … hint host-slow`（probe +11.4%、p95 +16.4%、residual +5.0pp、prev 绿），新步骤按设计生效；addon 22/22 + 自测 4/4、全量 1200 句全绿。
 - 只读，不改阈值/判定/D。
 
 ## v0.9.452（2026-12-14）
