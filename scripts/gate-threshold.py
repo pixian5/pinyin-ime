@@ -183,7 +183,7 @@ def baseline_value(values, stat="median"):
 
 
 def ratio_baseline(rows, key, cpu, cores, host_min_samples=1, group_min_samples=1,
-                   allow_global=False, stat="median"):
+                   allow_global=False, stat="median", cap_ms=None):
     """ratio 基线：当前宿主（样本数需 >= host_min_samples）> 同 CPU/核数分组 > 全局，均只取可用样本。
 
     v0.9.376：分组层也加样本数门槛 group_min_samples。分组有样本但不足门槛时：
@@ -191,7 +191,9 @@ def ratio_baseline(rows, key, cpu, cores, host_min_samples=1, group_min_samples=
     - 否则返回 level="group-skip"（baseline 仍给分组中位，只作诊断），
       由 ratio_pick 落成该 env 的 abs —— 对应待拍板的 A 方案。
     """
-    usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
+    # cap_ms（v0.9.455）：`--cap` 必须同时作用于「谁算可用样本」，否则实验 cap 时
+    # 基线集与判定口径分叉（0.9.454 在回放器里修过同一个坑）。
+    usable = [row for row in rows if host_key_matches(row) and sample_usable(row, cap_ms=cap_ms)]
 
     host_values = [float(row[4]) for row in usable if row_key(row) == key]
     if host_values and len(host_values) >= host_min_samples:
@@ -238,7 +240,7 @@ def _parse_ts(text: str):
     return dt
 
 
-def baseline_pairs(rows, level, key, cpu, cores):
+def baseline_pairs(rows, level, key, cpu, cores, cap_ms=None):
     """返回该 level 实际参与取中位的 (时间戳, p95) 对。
 
     这是 `baseline_spread_values` / `provenance_fields` 的唯一选样口径：分散度
@@ -251,7 +253,7 @@ def baseline_pairs(rows, level, key, cpu, cores):
     # 「借来的这批有多散」；否则首跑 SPREAD 恒为 n 0，等于把最需要看的诊断关掉。
     if level.startswith("seed-"):
         level = level[len("seed-"):]
-    usable = [row for row in rows if host_key_matches(row) and sample_usable(row)]
+    usable = [row for row in rows if host_key_matches(row) and sample_usable(row, cap_ms=cap_ms)]
     if level == "host":
         picked = [row for row in usable if row_key(row) == key]
     elif level == "cpu-group":
@@ -268,14 +270,14 @@ def baseline_pairs(rows, level, key, cpu, cores):
     return [(_parse_ts(row[0]), float(row[4])) for row in picked]
 
 
-def baseline_spread_values(rows, level, key, cpu, cores):
+def baseline_spread_values(rows, level, key, cpu, cores, cap_ms=None):
     """返回该 level 实际参与取中位的样本 p95 列表（--spread 诊断用）。
 
     只读，不改变阈值判定：目的是让「这批 baseline 到底有多散」可见——同一
     CPU|核数 分组里不同实例的系统性偏移可达 ±20%，与 15% 的 ratio 容差同量级，
     看不到分散度就无法判断一次 fail 是回归还是换了台慢机器。
     """
-    return [p95 for _, p95 in baseline_pairs(rows, level, key, cpu, cores)]
+    return [p95 for _, p95 in baseline_pairs(rows, level, key, cpu, cores, cap_ms=cap_ms)]
 
 
 def provenance_fields(pairs, now=None):
@@ -347,7 +349,7 @@ def risk_fields(values, thr):
     return [str(over), f"{pct:.1f}", f"{margin:+.1f}", state]
 
 
-def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95, src_prefix=""):
+def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95, src_prefix="", cap_ms=None):
     """把 batch 绝对预算套到本机实际 p50/p95 上，算余量（--budget 诊断用，只读）。
 
     为什么单列这条：`gate-decode.js` 的 `absPass()` 除了本 env 的 abs 阈值，还隐含
@@ -367,7 +369,7 @@ def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95, src_prefix
 
     host_rows = [row for row in rows
                  if row[7] == env and row_key(row) == key
-                 and host_key_matches(row) and sample_usable(row)]
+                 and host_key_matches(row) and sample_usable(row, cap_ms=cap_ms)]
     # src_prefix（v0.9.390）：这批 p50/p95 来自被借的数据口径时标 `seed-host`，
     # 否则快照里一串 host 数字分不清是「本口径测的」还是「借来的那套」。
     src = f"{src_prefix}host"
@@ -375,7 +377,7 @@ def budget_fields(rows, env, key, cpu, cores, budget_p50, budget_p95, src_prefix
     if not pool:
         pool = [row for row in rows
                 if row[7] == env and normalize_cpu(row[10].strip()) == normalize_cpu(cpu)
-                and row[11].strip() == str(cores) and sample_usable(row)]
+                and row[11].strip() == str(cores) and sample_usable(row, cap_ms=cap_ms)]
         src = f"{src_prefix}group" if pool else "none"
     if not pool:
         return ["none", "0", f"{budget_p50:.3f}", "0.000", "+0.0",
@@ -407,7 +409,7 @@ def parse_budget_candidate(text):
     return "abs", value
 
 
-def budget_sweep(rows, env, candidates, base_p50):
+def budget_sweep(rows, env, candidates, base_p50, cap_ms=None):
     """把候选 batch p50 预算灌回历史，数「会红几条 / 最坏是谁」（--budget-sweep，只读）。
 
     为什么需要：batch p50 是**绝对**预算，调它是一道配置题。拍板前要能回答
@@ -449,7 +451,7 @@ def budget_sweep(rows, env, candidates, base_p50):
                     (worst_row[12].strip() or "-") if worst_row else "-",
                     f"{worst_hr:+.1f}" if worst_hr is not None else "+0.0",
                     hosts])
-    return len([row for row in pool if sample_usable(row)]), len(pool), out
+    return len([row for row in pool if sample_usable(row, cap_ms=cap_ms)]), len(pool), out
 
 
 def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
@@ -468,7 +470,8 @@ def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
     只借 host 口径、不借 global，因为跨机型不可比这条规则对两套数据同样成立。
     """
     baseline, level, baseline_n = ratio_baseline(
-        rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global, stat)
+        rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global, stat,
+        cap_ms=cap_ms)
     if level in ("global", "group-skip") and not allow_global:
         # 保留 baseline 数值供诊断，但阈值按本 env 的 abs。
         # `global-skip` = 只有全局可用，被「不回退全局」跳过；`group-skip` = 分组样本
@@ -482,7 +485,8 @@ def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
         # 不借 seed 侧的 global（跨机型不可比），也不放松 ratio_factor——借来的
         # 基线本身已经偏宽松（参考数据 p95 快 3.6~9.6%），再乘系数等于双重放宽。
         seed_baseline, seed_level, seed_n = ratio_baseline(
-            seed_rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global, stat)
+            seed_rows, key, cpu, cores, host_min_samples, group_min_samples, allow_global, stat,
+            cap_ms=cap_ms)
         if seed_baseline > 0 and seed_level in ("host", "cpu-group"):
             seeded_thr = round(min(cap_ms, seed_baseline * ratio_factor), 3)
             # 一次调用会同时算 local/ci 两个阈值，只给真正请求的那个 env 打日志，
@@ -501,17 +505,18 @@ def ratio_pick(rows, env, key, abs_ms, cap_ms, ratio_factor, cpu, cores,
     thr = min(cap_ms, baseline * ratio_factor)
     # 同一宿主样本数供报告；没有同宿主时 local_n 仍记 0。
     host_n = sum(1 for row in rows if row[7] == env and row_key(row) == key
-                 and host_key_matches(row) and sample_usable(row))
+                 and host_key_matches(row) and sample_usable(row, cap_ms=cap_ms))
     latest = 0.0
     for row in rows:
-        if row[7] == env and row_key(row) == key and host_key_matches(row) and sample_usable(row):
+        if row[7] == env and row_key(row) == key and host_key_matches(row) \
+                and sample_usable(row, cap_ms=cap_ms):
             latest = float(row[4])
     p50 = 0.0
     if host_n:
         p50 = statistics.median([
             float(row[3]) for row in rows
             if row[7] == env and row_key(row) == key and host_key_matches(row)
-            and sample_usable(row) and float(row[3]) > 0
+            and sample_usable(row, cap_ms=cap_ms) and float(row[3]) > 0
         ] or [0.0])
     return round(thr, 3), "ratio", host_n, latest, ("same" if level == "host" else "none"), p50, baseline, level, baseline_n, thr
 
@@ -533,7 +538,7 @@ def pick(rows, env, key, abs_ms, factor, cap_ms, guard_ms, window, min_samples):
         for row in rows:
             if row[7] != env or row_key(row) != k:
                 continue
-            if not host_key_matches(row) or not sample_usable(row):
+            if not host_key_matches(row) or not sample_usable(row, cap_ms=cap_ms):
                 continue
             out.append(float(row[4]))
             last = float(row[4])
@@ -655,7 +660,7 @@ def main():
         try:
             sweep = budget_sweep(rows, args.env,
                                  [c for c in args.budget_candidates.split(",") if c.strip()],
-                                 args.batch_p50)
+                                 args.batch_p50, cap_ms=args.cap)
         except ValueError as exc:
             print(f"GATE THRESHOLD FAIL: {exc}", file=sys.stderr)
             raise SystemExit(2)
@@ -727,7 +732,8 @@ def main():
         spread_rows = rows
         if current_level.startswith("seed-"):
             spread_rows = (seed_rows["local"] if args.env == "local" else seed_rows["ci"]) or []
-        spread_pairs = baseline_pairs(spread_rows, current_level, spread_key, cpu, cores)
+        spread_pairs = baseline_pairs(spread_rows, current_level, spread_key, cpu, cores,
+                                      cap_ms=args.cap)
         spread_values = [p95 for _, p95 in spread_pairs]
         fields += spread_fields(spread_values)
         # 新鲜度（0.9.373）：since/until/age，跟分散度同一批样本，只读不改判定。
@@ -745,7 +751,8 @@ def main():
             budget_prefix = "seed-"
         fields += budget_fields(budget_rows, args.env,
                                 local_key if args.env == "local" else ci_key,
-                                cpu, cores, args.batch_p50, args.batch_p95, budget_prefix)
+                                cpu, cores, args.batch_p50, args.batch_p95, budget_prefix,
+                                cap_ms=args.cap)
     print("\t".join(fields))
     if sweep is not None:
         usable_n, pool_n, sweep_rows = sweep

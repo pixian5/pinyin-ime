@@ -326,6 +326,11 @@ check "回放样本筛选跟随 cap" grep -q 'sample_usable(row, cap_ms=cap)' sc
 check "阈值选样支持自定义 cap" grep -q 'def sample_usable(row, cap_ms=None)' scripts/gate-threshold.py
 check "回放打印样本口径 cap" grep -q 'GATE BACKTEST SAMPLE' scripts/gate-backtest.py
 check "回放自测覆盖 cap 样本口径" grep -q 'cap 4.2 认 4 条可用样本' scripts/test_gate_backtest.py
+# v0.9.455：`--cap` 要贯穿到「谁算可用样本」。只改判定式会让 cap 实验的基线集
+# 和判定口径分叉，且输出上看不出来（0.9.454 在回放器修过同一个坑，这里补源头）。
+check "阈值选择器 cap 贯穿样本筛选" grep -Fq 'sample_usable(row, cap_ms=cap_ms)' scripts/gate-threshold.py
+check "样本基线与判定共用 cap" grep -Fq 'allow_global=False, stat="median", cap_ms=None)' scripts/gate-threshold.py
+check "自测覆盖 cap 贯穿样本" grep -Fq '默认 cap 4.0 全被剔' scripts/test_gate_threshold.py
 check "perf trend 记录自测" python3 scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py
 check "机型校验脚本自测" python3 scripts/test_check_host_model.py

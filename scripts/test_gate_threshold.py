@@ -21,7 +21,7 @@ def hours_ago(hours: float) -> str:
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 47
+EXPECTED_CHECKS = 48
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -349,6 +349,16 @@ def main() -> int:
         # --spread 默认关闭：不传时仍是 18 字段，老消费方按列号取值不受影响。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)])
         assert len(fields) == 18, fields
+        checks += 1
+
+        # --cap 必须同时决定「谁算可用样本」（v0.9.455）。thr=4.1 的样本在默认 cap 4.0 下
+        # 不合法、在 --cap 4.2 下就是合法基线；改之前 --cap 只进判定式，样本仍按 4.0 筛，
+        # 所以「把 cap 提到 4.2 会怎样」的实验从一开始就少了一批样本。
+        cap_rows = [history_row(3.0, "host-a", ts=hours_ago(20 + i), thr=4.1) for i in range(3)]
+        fields = run_case(tmp, cap_rows, host="host-a", extra=["--cap", "4.2"], mode="ratio")
+        assert fields[0] == "3.450", fields      # 3 条 3.0 进基线 → 3.0×1.15
+        fields = run_case(tmp, cap_rows, host="host-a", mode="ratio")
+        assert fields[0] == "3.300", fields      # 默认 cap 4.0 全被剔 → 落 abs
         checks += 1
 
         # --spread 打开：追加 n/min/p25/med/p75/max 六字段 + 新鲜度 since/until/age 三字段，且不改判定。

@@ -1,3 +1,19 @@
+## v0.9.455（2026-12-14）
+
+- 把 `--cap` 从「只管判定式」贯穿到「谁算可用样本」。0.9.454 修的是回放器侧的同款分叉，
+  这轮补源头：`gate-threshold.py` 里 `sample_usable` 全部 9 处调用改传 `cap_ms`。
+- 接口：`ratio_baseline(..., cap_ms=None)`、`baseline_pairs(..., cap_ms=None)`、
+  `baseline_spread_values(..., cap_ms=None)`、`budget_fields(..., cap_ms=None)`、
+  `budget_sweep(..., cap_ms=None)`；`ratio_pick`/`pick` 本来就有 `cap_ms`，内部调用补齐透传。
+  `main` 侧统一传 `args.cap`。默认 `args.cap` 即配置的 `DEFAULT_CAP_MS`，所以生产行为不变。
+- 回归对照：用 `git show HEAD:scripts/gate-threshold.py` 跑同一份 history、三组不同参数
+  （含 `--spread/--risk/--budget`、fallback 到 group/global 的路径），新旧 stdout 与 stderr
+  **逐字节相同**。
+- 测试：`test_gate_threshold.py` 新增 cap 用例——同样 3 条 `thr=4.1` 样本，`--cap 4.2` 下
+  进基线出 `thr 3.450`，默认 cap 4.0 下全被剔落 `abs 3.300`；`GATE_THRESHOLD_TEST 48/48`、
+  `GATE_BACKTEST_TEST 53/53`。`ci_static` 增三条（cap 贯穿、基线签名、自测覆盖）。
+- 只读诊断加固，不改阈值/判定/D。
+
 ## v0.9.454（2026-12-14）
 
 - 修回放器口径分叉：`gate-backtest.py --cap` 此前只作用于判定阶段，基线样本仍由
