@@ -1,7 +1,7 @@
 ## v0.9.446（2026-12-14）
 - 新增只读 `scripts/d_semantics_matrix.py`：同一份 history/calib 数据并排比较 `global+4.0`、`host+4.0`、`host+run`、`global+run` 的 gate/D 判定、翻转、最差余量与折算极差。
 - 新增 `scripts/test_d_semantics_matrix.sh`：`D_SEMANTICS_MATRIX_TEST 5/5`；`ci_static` 增加脚本存在、单测、只读三条断言。
-- 当前 45 条 run：`global+4.0` D 全过；`host+4.0` 漏 9 个 gate 红、0 假红；`host+run` 漏 5、假红 2；`global+run` 漏 7、假红 3。不改阈值/判定/D。
+- 当前 46 条 run：`global+4.0` D 全过；`host+4.0` 漏 10 个 gate 红、0 假红；`host+run` 漏 5、假红 2；`global+run` 漏 7、假红 3。不改阈值/判定/D。
 
 ## v0.9.445（2026-12-14）
 - `test_addon_phrases.sh` 真实重试前保存首轮完整日志到 `ADDON_RETRY_EVIDENCE_DIR`，提取并打印最后一条 `TEXT=[...]`；落盘失败不改变重试判定。
