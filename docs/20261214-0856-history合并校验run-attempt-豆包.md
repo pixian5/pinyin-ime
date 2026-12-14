@@ -20,3 +20,9 @@
 - 实跑 `history-sync.sh --run 49176699768`：`rows +0 / dup 4`、sidecar `skip exists`、趋势 `added 0 / dup 1`，新参数不影响正常回捡。
 - `CI_STATIC OK`、`PREFLIGHT OK (152s)`。
 - 不改阈值、门禁判定、D 语义与 cap。
+
+## 自身 run 49188914301（全绿）
+
+- 整 run `completed success`（6 success / 2 skipped）；自动回捡带 `--expect-run`/`--expect-attempt` 正常，`rows +4 / dup 0`。
+- 回捡：history 452 / 趋势 58 / calib 39 / sidecar 17；sidecar `rows 4 | ok 4 | fail 0`；审计 `92/13/88/9/2`。
+- D：CPU Xeon 6975P-C，`p95-med 2.756 / range 2.740-2.835 / thr 3.160 / probe 17.040 / coef 0.1617 / adjusted 2.756 / pass +12.8% / flip -`。
