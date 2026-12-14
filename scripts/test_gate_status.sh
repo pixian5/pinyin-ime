@@ -16,7 +16,7 @@ SKIP=0
 # 断言条数必须恒定（v0.9.461）。此前第 4 段的 READY 提示断言没有 else 分支：
 # 本机有 CLI 时 PASS+1，CI 里没有 CLI 包装就整条静默消失——日志仍打 OK，
 # 「本地 53/53、CI 52/52」差了整整一条没人发现。SKIP 让跳过显式化，总数恒定。
-EXPECTED_CHECKS=53
+EXPECTED_CHECKS=54
 
 ok() { echo "  ✅ $1"; PASS=$((PASS + 1)); }
 bad() { echo "  ❌ $1 ${2:+($2)}"; FAIL=$((FAIL + 1)); }
@@ -538,6 +538,14 @@ if grep -qE "^GATE CAP WALL \| thr 4\.000 顶到 cap 4\.000 \| 窗口 max 3\.933
     ok "thr 顶 cap 时报 wall 1.7%"
 else
     bad "应报 cap 墙余量 1.7%" "$(grep -E '^GATE (CAP WALL|STATUS BASE)' <<< "$W_OUT" | head -2)"
+fi
+# v0.9.463：wall 由窗口 max 定义，而 max 可能是很久以前测的（7763 实测 21.6h）。
+# 行尾必须自己带墙龄，否则开工第一眼分不清这堵墙是新的还是旧的。数值不锁（合成样本的
+# ts 是固定的，真实 now 在漂），只锁「末尾有一个 N.Nh 的墙龄」。
+if grep -qE '\| 墙龄 [0-9]+\.[0-9]h$' <<< "$W_OUT"; then
+    ok "CAP WALL 行尾带墙龄"
+else
+    bad "CAP WALL 未带墙龄" "$(grep '^GATE CAP WALL' <<< "$W_OUT")"
 fi
 # 负例必须也走合成 history：v0.9.458 这里用了真实机器，本机 thr 3.585 不顶 cap 所以通过，
 # CI 恰好分到 EPYC 7763（thr 顶 4.000）就反被判红——测试依赖运行机器是这类断言的通病。

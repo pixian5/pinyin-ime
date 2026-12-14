@@ -307,6 +307,27 @@ def provenance_fields(pairs, now=None):
     ]
 
 
+def max_age_field(pairs, now=None):
+    """窗口最慢那条（决定 cap 墙余量的那条）距现在多少小时（v0.9.463）。
+
+    为什么单独报这个：`wall` = 离 cap 还剩多少，由窗口 max 定义；但 max 可能是
+    一天前测的。0.9.462 实测 EPYC 7763 的 wall 1.7% 由 21.6 小时前的 3.933 定义，
+    最近 4 条只有 3.538~3.696（wall 7.6%）——不报墙龄，开工第一眼就会为旧账加保险。
+    只读诊断，不改变任何判定。
+    """
+    usable = [(ts, p95) for ts, p95 in pairs if ts is not None]
+    if not usable:
+        return ["-"]
+    if now is None:
+        now = datetime.now(timezone.utc)
+    _, max_p95 = max(usable, key=lambda item: item[1])
+    max_ts = next(ts for ts, p95 in usable if p95 == max_p95)
+    hours = (now - max_ts).total_seconds() / 3600.0
+    if hours < 0:  # 时钟漂移/未来样本：不显示负数
+        hours = 0.0
+    return [f"{hours:.1f}"]
+
+
 def spread_fields(values):
     """把样本列表压成 6 个 tab 字段：n / min / p25 / med / p75 / max。"""
     if not values:
@@ -738,6 +759,7 @@ def main():
         fields += spread_fields(spread_values)
         # 新鲜度（0.9.373）：since/until/age，跟分散度同一批样本，只读不改判定。
         fields += provenance_fields(spread_pairs)
+        spread_pairs_for_age = spread_pairs
         if args.risk:
             # 自伤率：同一批 baseline 样本套回本 env 的 thr，看有多少条自己就过不了。
             fields += risk_fields(spread_values, thr)
@@ -753,6 +775,13 @@ def main():
                                 local_key if args.env == "local" else ci_key,
                                 cpu, cores, args.batch_p50, args.batch_p95, budget_prefix,
                                 cap_ms=args.cap)
+    # 墙龄（v0.9.463）：必须放在**最后一个字段**，否则会污染前面所有按位置读的脚本。
+    # 条件与 spread 段一致：gate-status.sh 只传 --risk 不传 --spread，若这里只认 --spread
+    # 就会出现「默认开工快照拿不到墙龄」——那正是这个字段最该出现的场合。
+    if args.spread or args.risk:
+        # 直接复用 spread 段算好的那批样本，不重算：重算一次就等于再造一份「哪批样本」，
+        # 而那正是 0.9.454~0.9.456 花三个版本收口掉的分叉。
+        fields += max_age_field(spread_pairs_for_age)
     print("\t".join(fields))
     if sweep is not None:
         usable_n, pool_n, sweep_rows = sweep

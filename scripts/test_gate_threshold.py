@@ -20,8 +20,18 @@ def hours_ago(hours: float) -> str:
     return (datetime.now(CST) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:00+08:00")
 
 SCRIPT = Path(__file__).with_name("gate-threshold.py")
+
+
+def _load_module():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("gate_threshold_mod", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 48
+EXPECTED_CHECKS = 50
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -135,6 +145,23 @@ def main() -> int:
         assert fields[1] == "abs", fields
         assert fields[12] == "none", fields
         assert float(fields[0]) == 3.3, fields
+        checks += 1
+
+        # v0.9.463：墙龄 = 「窗口最慢那条」距现在多少小时。直接单测函数，不走 history：
+        # 合成 history 的宿主指纹里内存段是写死的，造不出 spread 分组，测不到这一段。
+        # 让它指向 newest（1h）而不是 max（30h）就失去意义——wall 由 max 定义。
+        mod = _load_module()
+        age_now = datetime(2026, 12, 12, 12, 0, tzinfo=CST)
+        age_pairs = [
+            (age_now - timedelta(hours=30), 3.000),
+            (age_now - timedelta(hours=20), 2.600),
+            (age_now - timedelta(hours=1), 2.500),
+        ]
+        assert mod.max_age_field(age_pairs, now=age_now) == ["30.0"], mod.max_age_field(age_pairs, now=age_now)
+        checks += 1
+
+        # 无样本给 `-`（不是 0.0：0.0 会被读成「刚测过」，正好反了）。
+        assert mod.max_age_field([], now=age_now) == ["-"], mod.max_age_field([], now=age_now)
         checks += 1
 
         # 宿主指纹 CPU 不匹配的行必须被过滤，剩余 3 条仍可算 relative。
@@ -361,10 +388,11 @@ def main() -> int:
         assert fields[0] == "3.300", fields      # 默认 cap 4.0 全被剔 → 落 abs
         checks += 1
 
-        # --spread 打开：追加 n/min/p25/med/p75/max 六字段 + 新鲜度 since/until/age 三字段，且不改判定。
+        # --spread 打开：追加 n/min/p25/med/p75/max 六字段 + 新鲜度 since/until/age 三字段，
+        # 再加 v0.9.463 的墙龄 1 字段（末位），且不改判定。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)],
                           extra=["--spread"], mode="ratio")
-        assert len(fields) == 27, fields
+        assert len(fields) == 28, fields
         assert float(fields[0]) == 3.565, fields
         assert fields[12] == "same" and fields[16] == "host", fields
         assert fields[18:24] == ["3", "3.000", "3.050", "3.100", "3.150", "3.200"], fields
@@ -409,25 +437,27 @@ def main() -> int:
         assert fields[24] == fields[25] == "2026-12-07T20:00", fields
         checks += 1
 
-        # --risk 隐含 --spread：27 字段（含新鲜度）后再追加 over/over_pct/worst_margin/state。
+        # --risk 隐含 --spread：28 字段（含新鲜度与墙龄）后再追加 over/over_pct/worst_margin/state，
+        # 墙龄始终在最后一位。
         # 样本 3.0/3.1/3.2，宿主中位 3.1 × 1.15 = 3.565，三条全在阈值内 → ok。
         fields = run_case(tmp, [history_row(3.0 + i / 10, "host-a") for i in range(3)],
                           extra=["--risk"], mode="ratio")
-        assert len(fields) == 31, fields
+        assert len(fields) == 32, fields
         assert float(fields[0]) == 3.565, fields
-        assert fields[27:] == ["0", "0.0", "+11.4", "ok"], fields
+        assert fields[27:31] == ["0", "0.0", "+11.4", "ok"], fields
+        assert float(fields[31]) > 0, fields
         checks += 1
 
         # 尾部越过阈值：3.9 > 3.565，1/3 条自己就过不了，worst-margin 转负 → high。
         fields = run_case(tmp, [history_row(v, "host-a") for v in (3.0, 3.1, 3.9)],
                           extra=["--risk"], mode="ratio")
-        assert fields[27:] == ["1", "33.3", "-8.6", "high"], fields
+        assert fields[27:31] == ["1", "33.3", "-8.6", "high"], fields
         checks += 1
 
         # 只有偶发一条越界时给 warn（<=5%）：40 条里 1 条，thr = 3.0×1.15 = 3.450。
         fields = run_case(tmp, [history_row(3.0, "host-a")] * 39 + [history_row(3.9, "host-a")],
                           extra=["--risk"], mode="ratio")
-        assert fields[27:] == ["1", "2.5", "-11.5", "warn"], fields
+        assert fields[27:31] == ["1", "2.5", "-11.5", "warn"], fields
         checks += 1
 
         # 没有任何可用样本时不允许伪造数字：4 个字段全是中性值。
@@ -435,7 +465,7 @@ def main() -> int:
         assert fields[16] == "none", fields
         # 没有样本时不许编造时间：新鲜度三段全是 `-`，age 不能是 0.0d（那会被读成「刚采过」）。
         assert fields[24:27] == ["-", "-", "-"], fields
-        assert fields[27:] == ["0", "0.0", "+0.0", "none"], fields
+        assert fields[27:31] == ["0", "0.0", "+0.0", "none"], fields
         checks += 1
 
         history = tmp / "perf-history.tsv"

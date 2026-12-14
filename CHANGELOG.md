@@ -1,3 +1,21 @@
+## v0.9.463（2026-12-15）
+
+- 开工快照的 `GATE CAP WALL` 行尾追加墙龄：`| 墙龄 21.6h`。
+- 动机：`wall` = `(cap - 窗口max)/cap`，由窗口最慢那条定义；但那条可能是很久以前测的。
+  0.9.462 实测 EPYC 7763 的 `wall 1.7%` 由 **21.6 小时前**的 3.933 撑着，最近 4 条只有 3.538~3.696
+  （wall 7.6%）。不标墙龄，开工第一眼就是在为旧账加保险。
+- 实现：`gate-threshold.py` 增 `max_age_field()`，取「窗口 max 那条」距现在多少小时，
+  **放在 tab 字段的最末位**（插在中间会让所有按位置读的脚本错位）。
+  条件与 spread 段一致（`--spread` **或** `--risk`）——`gate-status.sh` 只传 `--risk`，
+  若只认 `--spread` 就会出现「默认开工快照拿不到墙龄」，恰好是最该出现的场合。
+- `gate-status.sh` 的 `IFS read` 末尾加 `SP_MAXAGE`，`CAP WALL` 的 awk 拼在行尾；
+  `gate-stable.sh` 同步加变量，避免末变量把新字段吸收进 `S_AGE`。
+- 测试：`test_gate_threshold.py` 增两条（墙龄精确 30.0 且指向 max 而非 newest；无样本给 `-`），
+  `--spread` 27→28、`--risk` 31→32 字段数断言同步；`GATE_THRESHOLD_TEST 50/50`。
+  `test_gate_status.sh` 增一条（CAP WALL 行尾有 `N.Nh`），`GATE_STATUS_TEST 54/54`。
+  `ci_static` 增三条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.462（2026-12-15）
 
 - `gate-baseline-audit.py` 增窗口时间形状：明细行尾 `| span 24.5h newest 5.2h maxage 21.2h stale 2/10`，

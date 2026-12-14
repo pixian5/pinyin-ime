@@ -353,12 +353,13 @@ if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
     rm -f "$THRESH_ERR"
     exit 2
 fi
-# stdout 是固定 47 个 tab 字段，stderr 是给人看的提示（GUARD / DATA SEED）。
+# stdout 是 tab 分隔的定序字段（随 --spread/--risk/--budget 增减，墙龄恒在末位），
+# stderr 是给人看的提示（GUARD / DATA SEED）。
 # 以前这里用 `2>&1` 一起收，只要有任意一条提示，整行就被塞进字段里错位——
 # v0.9.390 的 seed 行第一次真跑就撞上了。提示照常转给终端，绝不混进 THRESH_LINE。
 if [ -s "$THRESH_ERR" ]; then cat "$THRESH_ERR" >&2; fi
 rm -f "$THRESH_ERR"
-IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX SP_SINCE SP_UNTIL SP_AGE RK_OVER RK_PCT RK_WORST RK_STATE BD_SRC BD_N BD_B50 BD_P50 BD_HR50 BD_B95 BD_P95 BD_HR95 BD_STATE <<< "$THRESH_LINE"
+IFS=$'\t' read -r THR MODE KEY_OK L_THR C_THR L_P95 C_P95 L_N C_N S_CPU S_CORES S_HOST MATCH L_P50 C_P50 BASELINE LEVEL BASELINE_N SP_N SP_MIN SP_P25 SP_MED SP_P75 SP_MAX SP_SINCE SP_UNTIL SP_AGE RK_OVER RK_PCT RK_WORST RK_STATE BD_SRC BD_N BD_B50 BD_P50 BD_HR50 BD_B95 BD_P95 BD_HR95 BD_STATE SP_MAXAGE <<< "$THRESH_LINE"
 echo "GATE STATUS BASE | env $ENV_LABEL | mode $MODE | level $LEVEL | match $MATCH | baseline $BASELINE | baseline-n $BASELINE_N | local-n $L_N | ci-n $C_N | thr $THR | local-p50 $L_P50 | ci-p50 $C_P50 | host-key $KEY_OK"
 
 # 分散度：这批 baseline 样本本身横跨多宽。ratio 容差是 15%，范围若接近或超过它，
@@ -377,12 +378,16 @@ echo "GATE STATUS RISK | level $LEVEL | n ${SP_N:-0} | thr $THR | over-thr ${RK_
 # cap 墙余量（v0.9.458）：thr 顶到 cap 时，ratio 门禁已退化成「固定 4.0 墙」，本机真余量
 # 是「窗口最慢那条离 cap 还有多少」。0.9.457 实测 EPYC 7763 的 max 已到 3.933、离 4.0 只剩
 # 1.7%，而 0.9.448 那次抖动是 4.171（越墙 4.3%）——这个数字必须出现在开工第一眼。
-CAP_WALL_LINE="$(awk -v thr="${THR:-0}" -v cap="${CAP_MS:-0}" -v mx="${SP_MAX:-0}" 'BEGIN{
+# 墙龄（v0.9.463）：wall 由窗口 max 定义，而 max 可能是一天前测的。0.9.462 实测 EPYC 7763
+# 的 wall 1.7% 由 21.6 小时前的 3.933 撑着，最近 4 条只有 3.538~3.696（wall 7.6%）——
+# 不标墙龄，开工第一眼就是为旧账加保险。字段来自 gate-threshold.py 的最后一个 tab 字段。
+CAP_WALL_LINE="$(awk -v thr="${THR:-0}" -v cap="${CAP_MS:-0}" -v mx="${SP_MAX:-0}" -v ma="${SP_MAXAGE:-}" 'BEGIN{
   if (cap <= 0 || mx <= 0) exit 0;
   if (thr < cap - 0.0005) exit 0;
   w = (cap - mx) / cap * 100.0;
-  if (w >= 0) printf "GATE CAP WALL | thr %.3f 顶到 cap %.3f | 窗口 max %.3f | wall %.1f%%（再慢 %.1f%% 必红）", thr, cap, mx, w, w;
-  else printf "GATE CAP WALL | thr %.3f 顶到 cap %.3f | 窗口 max %.3f | wall %.1f%%（已越墙 %.1f%%）", thr, cap, mx, w, -w;
+  age = (ma != "" && ma != "-") ? sprintf(" | 墙龄 %.1fh", ma + 0) : "";
+  if (w >= 0) printf "GATE CAP WALL | thr %.3f 顶到 cap %.3f | 窗口 max %.3f | wall %.1f%%（再慢 %.1f%% 必红）%s", thr, cap, mx, w, w, age;
+  else printf "GATE CAP WALL | thr %.3f 顶到 cap %.3f | 窗口 max %.3f | wall %.1f%%（已越墙 %.1f%%）%s", thr, cap, mx, w, -w, age;
 }')"
 [ -n "$CAP_WALL_LINE" ] && echo "$CAP_WALL_LINE"
 
