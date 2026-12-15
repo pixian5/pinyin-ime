@@ -1,3 +1,27 @@
+## v0.9.468（2026-12-15）
+
+- 档位口径抽成唯一库 `scripts/lib_bands.py`（`band_profile` / `render_bands` / `format_age`）：
+  0.9.465 把它写在 `gate-baseline-audit.py` 里，本版出现第二个调用方，于是就地抽库——
+  这个项目为「同一份数据两套口径」已经付过三次学费（cap 分叉、尾扫复用 `collect_groups`）。
+- `gate-threshold.py` 增只读 `--bands-line`（+`--band-ms`，默认 0.3ms）：只打印一行
+  `GATE BANDS | level host | n 32 | 档位 2（0.3ms 间隔）| 档位 3.6×28 [3.49-3.75] 新 9.8h | 档位 3.9×4 [3.88-3.93] 新 25.8h`，
+  **不改 tab 字段**（那条路径一个字没动）。
+- `gate-status.sh` 开工快照接上这一行（`GATE_STATUS_BANDS=0` 可关）。动机：在此之前「本机基线有几档」
+  只有红跑（`ci-red-probe.sh`）时看得见，开工第一眼看不到——而双峰机器（9V45）在 green-only 下必红，
+  本地快照当时只报 baseline 与 wall，看不出这一点。
+- **两条口径约束（都写进代码，不只是注释）**：
+  1. 只在 `level=host/seed-host` 打印。回退到 cpu-group/global 时那批样本混着别的实例，
+     打成「本机有 N 档」是假话（本机实测回退时 `n 462 / 6 档`，读的人会以为自己的机器有六档）。
+  2. 单档不打印：那等于什么都没多说，只给每次开工加一行噪音。
+- 报的是「阈值实际用的那批样本」（`baseline_pairs` 全量），不是最近 `window` 条；
+  审计脚本走 `window`。两者口径不同但都诚实，行里带 `n` 供核对。
+- 测试：`test_gate_threshold.py` 增三条（两档输出格式与条数、单档不打印、回退不打印），
+  `GATE_THRESHOLD_TEST 53/53`；`BASELINE AUDIT TEST 30/30`、`GATE_STATUS_TEST 54/54`、
+  `CI RED PROBE TEST 10/10` 全部回归通过。`ci_static` 增七条守卫。
+- 踩坑：`--bands-line` 必须配 `--mode ratio`。relative/abs 路径不选基线（`level none`），
+  档位行按设计不打印——自测第一版写死 relative，整段输出为空，看起来像「功能没生效」。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.467（2026-12-15）
 
 - `gate-run-audit.py` 增只读 `--host-streaks` 与 `--streak-n`：按宿主排时间线，给出

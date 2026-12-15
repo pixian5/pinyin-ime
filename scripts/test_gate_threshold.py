@@ -31,7 +31,7 @@ def _load_module():
     return module
 
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 50
+EXPECTED_CHECKS = 53
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -58,6 +58,26 @@ def history_row(p95: float, host_name: str, *, key: str = "Test CPU", fp_key: st
     if data is not None:
         cols.append(data)
     return "\t".join(cols)
+
+
+def run_stdout(tmp: Path, rows: list[str], *, host: str = "host-a", cpu: str = "Test CPU",
+               extra: list[str] | None = None, mode: str = "ratio") -> str:
+    """原样返回 stdout（不按 tab 切）：给 `--bands-line` 这类「只打一行可读文本」的开关用。
+
+    默认走 ratio：`--mode relative` 是 legacy 路径，`baseline_level` 恒为 none，
+    档位行（只在 level=host 时打印）会直接消失——这里踩过一次，别改回去。
+    """
+    history = tmp / "perf-history.tsv"
+    history.write_text(HEADER + "\n" + "\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--env", "local", "--history", str(history),
+         "--cpu", cpu, "--cores", "2", "--host", host,
+         "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0", "--factor", "1.25",
+         "--min-samples", "3", "--mode", mode, *(extra or [])],
+        text=True, capture_output=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout
 
 
 def run_case(
@@ -646,6 +666,31 @@ def main() -> int:
         assert proc.returncode == 2, proc
         assert "系数必须 >0" in proc.stderr, proc.stderr
         assert proc.stdout == "", proc.stdout
+        checks += 1
+
+    # v0.9.468：开工快照的档位行。口径必须与 baseline 同源（baseline_pairs），
+    # 且只在 level=host 时打印——回退到 cpu-group/global 时那批样本混着别的实例，
+    # 打成「本机有 N 档」是假话。
+    with tempfile.TemporaryDirectory() as band_name:
+        band_tmp = Path(band_name)
+        band_hist = [history_row(v, "host-a") for v in (3.0, 3.0, 3.0, 3.4, 3.4, 3.4)]
+        band_out = run_stdout(band_tmp, band_hist, extra=["--bands-line"])
+        band_line = band_out.rstrip("\n")
+        # 只许一行、且不许出现 tab：tab 是 THRESH_LINE 的字段分隔符，混进来就说明
+        # 档位行被塞进了字段流，下游按位置读会全部错位。
+        assert "\n" not in band_line and "\t" not in band_line, band_out
+        assert band_line.startswith("GATE BANDS | level host | n 6 | 档位 2（0.3ms 间隔）|"), band_line
+        assert "档位 3.0×3" in band_line and "档位 3.4×3" in band_line, band_line
+        checks += 1
+
+        single_out = run_stdout(band_tmp, [history_row(3.0, "host-a") for _ in range(4)],
+                                extra=["--bands-line"])
+        assert single_out == "", repr(single_out)
+        checks += 1
+
+        fallback_out = run_stdout(band_tmp, band_hist, host="host-other",
+                                  extra=["--bands-line"])
+        assert fallback_out == "", repr(fallback_out)
         checks += 1
 
     assert checks == EXPECTED_CHECKS, f"用例数 {checks} != EXPECTED_CHECKS {EXPECTED_CHECKS}"

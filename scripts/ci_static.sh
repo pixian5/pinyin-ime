@@ -204,6 +204,15 @@ check "run 审计连红函数存在" grep -Fq 'def host_streaks' scripts/gate-ru
 check "run 审计刷新策略只读开关" grep -q -- '"--host-streaks"' scripts/gate-run-audit.py
 check "run 审计拒绝 status 与连红同用" grep -Fq '不能同时使用' scripts/gate-run-audit.py
 check "run 审计连红自测通过" python3 scripts/test_gate_run_audit.py
+# v0.9.468：档位口径抽成唯一库 lib_bands.py，两个调用方都必须走它（不许各写一套切档）。
+check "档位库存在" test -f scripts/lib_bands.py
+check "审计走档位库" grep -Fq 'from lib_bands import' scripts/gate-baseline-audit.py
+check "阈值走档位库" grep -Fq 'import lib_bands' scripts/gate-threshold.py
+check "开工快照档位开关" grep -q -- '"--bands-line"' scripts/gate-threshold.py
+# 只有 host/seed-host 层才算「本机」；回退到分组/全局时样本混着别的实例，不许打印。
+check "档位只在 host 层打印" grep -Fq 'own_host = current_level in ("host", "seed-host")' scripts/gate-threshold.py
+check "gate-status 调用档位行" grep -Fq -- '--bands-line' scripts/gate-status.sh
+check "gate-status 档位行可关" grep -Fq 'GATE_STATUS_BANDS' scripts/gate-status.sh
 # v0.9.419：审计单行接进开工快照，避免「工具有了但没人敲」。
 check "run 审计提供 --status 单行" grep -Fq 'RUN AUDIT STATUS | env' scripts/gate-run-audit.py
 check "gate-status 调 run 审计" grep -Fq 'gate-run-audit.py --env ci --status' scripts/gate-status.sh
@@ -330,7 +339,8 @@ check "尾扫复用主审计分组" grep -q 'def collect_groups' scripts/gate-ba
 check "尾扫按三元组选宿主" grep -q 'picked_keys' scripts/gate-baseline-audit.py
 check "尾扫只读开关" grep -q -- '"--tail-scan"' scripts/gate-baseline-audit.py
 # v0.9.465：档位档案要能被 grep 到，且默认只对多档宿主打印——否则日志里全是单档噪音。
-check "档位切分函数存在" grep -q 'def band_profile' scripts/gate-baseline-audit.py
+# v0.9.468：切档函数搬进 lib_bands.py，守卫跟着走（别让守卫指向已经不存在的位置）。
+check "档位切分函数存在" grep -q 'def band_profile' scripts/lib_bands.py
 check "档位默认只打多档宿主" grep -q "r\[\"band_n\"\] < 2" scripts/gate-baseline-audit.py
 check "档位间隔可调" grep -q -- '"--band-ms"' scripts/gate-baseline-audit.py
 check "基线审计报窗口老化形状" grep -q 'maxage_worst_h' scripts/gate-baseline-audit.py

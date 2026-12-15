@@ -391,6 +391,20 @@ CAP_WALL_LINE="$(awk -v thr="${THR:-0}" -v cap="${CAP_MS:-0}" -v mx="${SP_MAX:-0
 }')"
 [ -n "$CAP_WALL_LINE" ] && echo "$CAP_WALL_LINE"
 
+# 档位（v0.9.468）：本机窗口里有几档。双峰机器（EPYC 9V45）在 green-only 基线下必红，
+# 而在此之前「几档」只有红跑（ci-red-probe.sh）里看得见，开工第一眼看不到。
+# 单独一次调用、只打一行，且**不能并进上面那条**（tab 行会被 stderr/多行污染）；
+# 单档不打印——那等于什么都没多说，只给每次开工加一行噪音。
+if [ "${GATE_STATUS_BANDS:-1}" = "1" ]; then
+    BANDS_LINE="$(python3 scripts/gate-threshold.py --env "$ENV_LABEL" --history "$HISTORY" \
+        --cpu "${CPU_MODEL:-}" --cores "${CORES:-0}" --host "$HOST_FULL" \
+        --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
+        --ratio-factor "$RATIO_FACTOR" --mode "$(gate_effective_mode "$ENV_LABEL")" \
+        --batch-p50 "$BATCH_P50_MS" --batch-p95 "$BATCH_P95_MS" \
+        --risk "${RATIO_GLOBAL_ARGS[@]}" "${DATA_ARGS[@]}" --bands-line 2>/dev/null || true)"
+    [ -n "$BANDS_LINE" ] && echo "$BANDS_LINE"
+fi
+
 # batch 预算（v0.9.377）：gate-decode 除本 env abs 外还隐含卡 batch p50<=3.0、p95<=5.0，
 # 这两条与 baseline 无关、不进 ratio，慢机器上会比 thr 更早判红（本机曾有
 # p95 3.961<thr 4.000 却 gate=fail，真因 batch p50 3.156>3.0）。余量按本机 usable

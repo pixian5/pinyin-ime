@@ -12,6 +12,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import lib_bands
 import perf_thresholds
 
 HISTORY_FIELDS = 15
@@ -633,6 +634,12 @@ def main():
                     help="batch p50 绝对预算（默认读配置 batch_p50_ms）")
     ap.add_argument("--batch-p95", type=float, default=DEFAULT_BATCH_P95_MS,
                     help="batch p95 绝对预算（默认读配置 batch_p95_ms）")
+    ap.add_argument("--bands-line", action="store_true",
+                    help="只读：只打印一行 `GATE BANDS | …`（本机基线样本的档位），不打 tab 字段")
+    ap.add_argument("--band-ms", type=float, default=0.3,
+                    help="只读：档位切分间隔（毫秒，默认 0.3）")
+    ap.add_argument("--band-age", dest="bands_age", action="store_true", default=True,
+                    help="只读：档位带「该档最新样本多久前」（默认开）")
     ap.add_argument("--budget", action="store_true",
                     help="追加 batch 绝对预算 9 字段（src/n/b50/p50/hr50/b95/p95/hr95/state），只读诊断")
     ap.add_argument("--budget-sweep", action="store_true",
@@ -735,6 +742,32 @@ def main():
     current_baseline = local_baseline if args.env == "local" else ci_baseline
     current_level = local_level if args.env == "local" else ci_level
     current_baseline_n = local_baseline_n if args.env == "local" else ci_baseline_n
+    # v0.9.468：开工快照的档位行。只读，且只打一行——tab 字段那条路径一个字都不动。
+    # 0.9.467 之前「本机基线有几档」只有红跑（ci-red-probe）时看得见，开工第一眼看不到；
+    # 双峰机器（9V45）在 green-only 基线下必红，而本地快照当时只报 baseline 与 wall，看不出这一点。
+    # 报的是「阈值实际用的那批样本」（baseline_pairs 全量），不是最近 window 条——
+    # 审计脚本 gate-baseline-audit.py 走 window，两者口径不同但都诚实，行里带 n 供核对。
+    if args.bands_line:
+        band_rows = rows
+        if current_level.startswith("seed-"):
+            band_rows = (seed_rows["local"] if args.env == "local" else seed_rows["ci"]) or []
+        band_key = local_key if args.env == "local" else ci_key
+        # 口径必须与 baseline 同源：直接复用 baseline_pairs，不再自己筛一次样本。
+        pairs = baseline_pairs(band_rows, current_level, band_key, cpu, cores, cap_ms=args.cap)
+        bands = lib_bands.band_profile(
+            [(p95, ts) for ts, p95 in pairs],
+            datetime.now(timezone.utc) if args.bands_age else None,
+            args.band_ms,
+        )
+        # 只在 level=host/seed-host 时打印：只有这两档的样本是「这台机器自己」产出的。
+        # 回退到 cpu-group/global 时那批样本混着别的实例，打成「本机有 6 档」是假话
+        #（本机实测回退时 n 462、6 档，读的人会以为自己的机器有六档）。
+        # 单档也不打印：那等于什么都没多说，只会给每次开工多加一行噪音。
+        own_host = current_level in ("host", "seed-host")
+        if own_host and len(bands) >= 2:
+            print(f"GATE BANDS | level {current_level} | n {len(pairs)} | "
+                  + lib_bands.render_bands(bands, args.band_ms))
+        return
     host_key_ok = "y" if cpu and cores and host else "n"
     # 输出固定 tab 分隔；CPU model 含空格，shell 必须用 IFS=$'\t' 读取。
     fields = [
