@@ -50,6 +50,10 @@
 # 判定用的是 env abs（如 4.0ms），拿它的 p95 去套 ratio 阈值必然「fail」——
 # 这是假的。实测全表 105 条里 4 条属此类。judge=unknown 的旧行仍按老口径打分
 # （否则整张表都不能回放），但表头会写明有多少条是这种不确定行。
+# v0.9.484：`--refresh-rescue` 回答 refresh 拍板时的那句追问——「现在尾巴上这串
+# 连红，上 k 会不会变绿」。`--refresh-scan` 只报总数（少几次红），看不出被救的
+# 是陈年旧 run 还是眼前这波；本命令逐 run 比对 green / refresh-k 两次回放，
+# 报「整 run 全绿 / 部分转绿 / 未救」以及每台宿主的尾连红长度与救回数。
 import argparse
 import importlib.util
 import statistics
@@ -516,6 +520,110 @@ def refresh_scan(rows, envs, gt, factor, cap, ks, host_min, group_min, abs_by_en
             print(margin_line(env, "基准 green", base))
             for marg in margins:
                 print(marg)
+
+
+def refresh_rescue(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
+                   stat="median", refresh_k=3, history=None, calib_dir=None):
+    """refresh k 到底救回了哪些红 run、现在尾巴上的连红救不救得回（只读）。
+
+    `--refresh-scan` 只报总数（少几次红 + 放开归因），回答不了拍板时的那句追问：
+    「每台宿主现在连红这几跑，上 k 之后会不会变绿？」同一条时间线上并排重放
+    green 与 refresh-k，按 run 聚合（没有 run_id 的老行各自单列，与 `_bucket_units`
+    同口径）后分三类：
+      - 整 run 全绿：这个 run 的每一行都被 k 救成绿；
+      - 部分转绿：run 里还有行是红的，这个 run 仍算一次红；
+      - 未救：红行数与 green 口径完全相同。
+    再对每台宿主报「尾连红」——最后连续几次红 run 的长度和 k 救回几个。
+
+    口径注意：replay_env 的 refresh 触发是**行级**的（按 recorded gate 累加该宿主
+    连续 fail 的行数，凑够 k 才把整串红样本收进基线），不是 run 级，所以不能用
+    「第几次连红」去手算，只能看回放结果。本函数只读回放，不改判定。
+    """
+    for env in envs:
+        scoped = ratio_scoped(rows, env)
+        if not scoped:
+            print(f"REFRESH RESCUE | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        green = replay_env(ordered, env, "ratio", gt, factor, cap, host_min, group_min,
+                           abs_by_env, stat=stat, inclusion="green")
+        ref = replay_env(ordered, env, "ratio", gt, factor, cap, host_min, group_min,
+                         abs_by_env, stat=stat, inclusion="refresh", refresh_k=refresh_k)
+        units = {}
+        for idx, (row, g, k) in enumerate(zip(ordered, green, ref)):
+            key = _run_key(row)
+            if key is None:
+                # 老行没有 run_id，无法去重：每条单独成 unit，不编造合并（同 _bucket_units）
+                key = ("", idx)
+                label = f"老行@{row[0][:10]}"
+            else:
+                label = f"{key[0]}:a{key[1]}"
+            unit = units.get(key)
+            if unit is None:
+                unit = units[key] = {"label": label, "hkey": _host_key_of(row, gt),
+                                     "cpu": g[2], "g": 0, "k": 0}
+            unit["g"] += int(bool(g[6]))
+            unit["k"] += int(bool(k[6]))
+        red_units = [unit for unit in units.values() if unit["g"] > 0]
+        if not red_units:
+            print(f"REFRESH RESCUE | env {env} | k {refresh_k} | 基准 green 无红 run")
+            continue
+        full = [unit for unit in red_units if unit["k"] == 0]
+        part = [unit for unit in red_units if 0 < unit["k"] < unit["g"]]
+        none_n = len(red_units) - len(full) - len(part)
+        old_n = sum(1 for unit in red_units if unit["label"].startswith("老行@"))
+        freed = [row for row, g, k in zip(ordered, green, ref) if g[6] and not k[6]]
+        buckets, note = ["无标定"] * len(freed), ""
+        if freed and history:
+            try:
+                buckets = attribute_rows(freed, history, calib_dir, env, cap, factor)
+            except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                note = f" | 归因不可用（{str(exc)[:60]}）"
+        out_units, _ = _bucket_units(freed, buckets)
+        tally = Counter(out_units)
+        real = tally["host-slow"] + tally["suspected-regression"]
+        line = (f"REFRESH RESCUE | env {env} | k {refresh_k} | 红 {len(red_units)} 次 run-unit"
+                f"（含无 run_id 老行 {old_n}）| 整 run 全绿 {len(full)} · 部分转绿 {len(part)}"
+                f" · 未救 {none_n}")
+        if freed:
+            line += (f" | 被 k 捞回 {len(freed)} 行（{len(out_units)} 次 run）| "
+                     + " | ".join(f"{key} {tally[key]}" for key in MISSED_BUCKETS if tally[key])
+                     + f" | 真回归 {real}/{len(out_units)} run")
+        else:
+            line += " | k 没捞回任何行"
+        if full:
+            line += " | 全绿 run：" + "、".join(unit["label"] for unit in full)
+        if part:
+            line += " | 部分转绿 run：" + "、".join(unit["label"] for unit in part)
+        print(line + note)
+        # 每台宿主的「尾连红」：最后连续几次红 run（以 green 回放为准）与 k 救回几个
+        per_host = {}
+        for unit in units.values():
+            per_host.setdefault(unit["hkey"], []).append(unit)
+        tails = []
+        for seq in per_host.values():
+            tail = []
+            for unit in reversed(seq):
+                if unit["g"] > 0:
+                    tail.append(unit)
+                else:
+                    break
+            if tail:
+                tail.reverse()
+                tails.append((seq[-1]["cpu"], tail))
+        # 短名撞车（本地 sandbox 同 CPU 多台、hostname 各不相同）时加 #序号 区分，
+        # 否则同一个「8457C」打两行、读者以为重复打印。
+        name_count = Counter(short_cpu(cpu) for cpu, _ in tails)
+        seen = Counter()
+        for cpu, tail in tails:
+            name = short_cpu(cpu)
+            if name_count[name] > 1:
+                seen[name] += 1
+                name = f"{name}#{seen[name]}"
+            rescued = sum(1 for unit in tail if unit["k"] == 0)
+            print(f"REFRESH RESCUE | env {env} | 尾连红 {name} | "
+                  f"连红 {len(tail)} 次（{' → '.join(unit['label'] for unit in tail)}）| "
+                  f"k {refresh_k} 救回 {rescued}/{len(tail)}")
 
 
 def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
@@ -1192,6 +1300,11 @@ def main(argv=None):
              "回答「按宿主开小灶是不是一个短清单」",
     )
     parser.add_argument(
+        "--refresh-rescue", action="store_true",
+        help="只读：上 refresh k（--refresh-k）后到底救回了哪些红 run（整 run 全绿/部分转绿/未救），"
+             "以及每台宿主尾部连红有几次被救回",
+    )
+    parser.add_argument(
         "--calib-dir", default="bench/calib",
         help="--inclusion-missed 用的标定目录（与 gate-red-attrib 同一份）",
     )
@@ -1269,6 +1382,14 @@ def main(argv=None):
         parser.error("--by-host 不能与 --cap-scan/--refresh-scan/--combo-scan/--inclusion-* 同时用")
     if args.by_host and args.with_margin:
         parser.error("--by-host 自带硬红余量，不能与 --with-margin 同时用")
+    if args.refresh_rescue and (combo_pairs or refresh_ks or cap_scan_caps
+                                or args.inclusion_compare or args.inclusion_missed
+                                or args.by_host or args.with_margin):
+        parser.error("--refresh-rescue 不能与 --cap-scan/--refresh-scan/--combo-scan/"
+                     "--inclusion-*/--by-host/--with-margin 同时用（回放口径不同）")
+    if args.refresh_rescue:
+        # 同 --by-host：必须在整张表按 env 重放的坐标系里比 green / refresh-k 两条线。
+        args.modes = True
     if args.with_margin and not (combo_pairs or refresh_ks or cap_scan_caps):
         # 单独用时只回放一次基准，构不成一组对比——但仍然要在整表坐标系里，
         # 切片会把别的机型样本抽走，余量分布就不是生产的了。
@@ -1355,6 +1476,11 @@ def main(argv=None):
             if args.by_host:
                 by_host(rows_inc, (env,), gt, factor, cap, host_min, group_min,
                         abs_by_env, stat=stat, history=path, calib_dir=args.calib_dir)
+                continue
+            if args.refresh_rescue:
+                refresh_rescue(rows_inc, (env,), gt, factor, cap, host_min, group_min,
+                               abs_by_env, stat=stat, refresh_k=args.refresh_k,
+                               history=path, calib_dir=args.calib_dir)
                 continue
             if args.with_margin and not (combo_pairs or refresh_ks or cap_scan_caps
                                          or args.inclusion_missed or args.inclusion_compare):

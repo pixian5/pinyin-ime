@@ -632,6 +632,14 @@ check "按宿主拆分报硬红集中度" grep -Fq '硬红只出在：' scripts/
 check "余量 NOTE 声明 unknown 不再计入" grep -Fq 'unknown 旧行不再计入（0.9.483 修）' scripts/gate-backtest.py
 check "回放自测覆盖按宿主拆分" grep -q '硬红只出在：9V45 1（100.0%）' scripts/test_gate_backtest.py
 check "回放自测覆盖 unknown 不计入余量" grep -q 'unknown 旧行不计入余量画像' scripts/test_gate_backtest.py
+# v0.9.484：--refresh-rescue 回答 refresh 拍板时的追问——「尾巴上这串连红上 k 会不会变绿」。
+# 只看总数（少几次红）会把陈年旧 run 的救回误当成眼前这波有救；必须按 run 分类 + 报尾连红。
+check "回放支持 refresh 救回明细" grep -Fq -- '--refresh-rescue' scripts/gate-backtest.py
+check "refresh 救回按 run 分类（全绿/部分/未救）" grep -Fq '整 run 全绿' scripts/gate-backtest.py
+check "refresh 救回报尾连红" grep -Fq '尾连红' scripts/gate-backtest.py
+check "refresh 救回声明触发是行级口径" grep -Fq '触发是**行级**' scripts/gate-backtest.py
+check "回放自测覆盖 refresh 救回" grep -q '只把凑够连败的 R3 整 run 救绿' scripts/test_gate_backtest.py
+check "回放自测覆盖尾连红" grep -q '尾连红报连红次数与 k 救回数' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

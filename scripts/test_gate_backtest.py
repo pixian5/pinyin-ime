@@ -330,7 +330,10 @@ def main() -> int:
     check("无 run_id 时不编造归因（无标定 4）",
           "无标定 4" in text_ms and "吸收掉的真回归 0/4 run" in text_ms, text_ms)
     # 同一 run 的多条样本只能算一次：按行数报会把「1 次真回归」虚报成 4 次。
-    same_run = [row + "\tR1\t1" if i >= 3 else row
+    # v0.9.484 顺手修夹具列位：真实 history 是 20 列，run_id 在第 19 列（data 列之后），
+    # 直接接 "\tR1\t1" 会把 run_id 写进 data 列、attempt 写进 run_id 列（旧夹具靠
+    # 「所有行都撞上同一串错位值」碰巧折成一个 unit，没暴露出来）。
+    same_run = [row + "\t-\tR1\t1" if i >= 3 else row
                 for i, row in enumerate(drift_rows)]
     code_sr, text_sr = run_history(same_run, ["--modes", "--env", "ci",
                                               "--inclusion-missed"])
@@ -480,6 +483,58 @@ def main() -> int:
                                                 "--cap-scan", "4.0,4.1"])
     check("--by-host 与 --cap-scan 互斥", code_bh3 == 2 and "--by-host 不能与" in text_bh3,
           f"exit {code_bh3} {text_bh3[-120:]}")
+
+    # v0.9.484：--refresh-rescue——refresh k 到底救回了哪些红 run，尾连红救不救得回。
+    # 夹具（同一宿主 9V45）：3 条绿 2.0 → 3 个红 run 各 2 行 2.5（R1/R2/R3）→ 1 个绿 run 2.0
+    # → 2 个红 run（R4/R5 各 1 行）。k=4 时连败行数在 R3 首行前刚好凑到 4，R3 整 run 转绿；
+    # R1/R2 判在凑够之前 → 未救；绿 run 把 streak 清零，R4/R5 又从头累 → 未救且构成尾连红。
+    def rescue_run(rid: str, hour: int, minute: int, n: int) -> list[str]:
+        # 真实 history 是 20 列：第 18 列 data、第 19 列 run_id、第 20 列 run_attempt
+        return [history_row(f"2026-12-10T{hour:02d}:{minute:02d}:00+08:00", 2.5, "host-r",
+                            cpu=cpu_a, judge="ratio", env="ci", gate="fail", thr=2.3)
+                + f"\t-\t{rid}\t1" for minute in range(minute, minute + n)]
+
+    rescue_rows = (
+        [history_row(f"2026-12-10T08:0{i}:00+08:00", 2.0, "host-r", cpu=cpu_a,
+                     judge="ratio", env="ci") for i in range(3)]
+        + rescue_run("R1", 9, 0, 2) + rescue_run("R2", 9, 2, 2) + rescue_run("R3", 9, 4, 2)
+        + [history_row(f"2026-12-10T10:0{i}:00+08:00", 2.0, "host-r", cpu=cpu_a,
+                       judge="ratio", env="ci") for i in range(2)]
+        + rescue_run("R4", 11, 0, 1) + rescue_run("R5", 11, 1, 1)
+    )
+    code_rr, text_rr = run_history(rescue_rows, ["--env", "ci", "--refresh-k", "4",
+                                                "--refresh-rescue"])
+    check("--refresh-rescue 退出码 0 且有 REFRESH RESCUE 摘要行",
+          code_rr == 0 and "REFRESH RESCUE | env ci | k 4 | 红 5 次 run-unit" in text_rr,
+          text_rr)
+    check("k=4 只把凑够连败的 R3 整 run 救绿（1 全绿 · 0 部分 · 4 未救）",
+          "整 run 全绿 1 · 部分转绿 0 · 未救 4" in text_rr
+          and "被 k 捞回 2 行（1 次 run）" in text_rr and "全绿 run：R3:a1" in text_rr,
+          text_rr)
+    check("尾连红报连红次数与 k 救回数",
+          "REFRESH RESCUE | env ci | 尾连红 9V45 | 连红 2 次（R4:a1 → R5:a1）| k 4 救回 0/2"
+          in text_rr, text_rr)
+    code_rr3, text_rr3 = run_history(rescue_rows, ["--env", "ci", "--refresh-k", "3",
+                                                  "--refresh-rescue"])
+    check("k=3 把 R2 部分转绿（仍算红 run）",
+          "整 run 全绿 1 · 部分转绿 1 · 未救 3" in text_rr3
+          and "部分转绿 run：R2:a1" in text_rr3, text_rr3)
+    # 老行没有 run_id：各自单列成 unit，不编造合并（同 _bucket_units）。
+    rescue_legacy = [row.rsplit("\t-\t", 1)[0] for row in rescue_rows]
+    _, text_rl = run_history(rescue_legacy, ["--env", "ci", "--refresh-k", "4",
+                                             "--refresh-rescue"])
+    check("无 run_id 老行各自单列 (红 8 次 run-unit，全绿 2)",
+          "红 8 次 run-unit（含无 run_id 老行 8）" in text_rl
+          and "整 run 全绿 2 · 部分转绿 0 · 未救 6" in text_rl
+          and "全绿 run：老行@2026-12-10、老行@2026-12-10" in text_rl, text_rl)
+    code_rr2, text_rr2 = run_history(rescue_rows, ["--env", "ci", "--refresh-rescue",
+                                                   "--with-margin"])
+    check("--refresh-rescue 与 --with-margin 互斥",
+          code_rr2 == 2 and "不能与" in text_rr2, f"exit {code_rr2} {text_rr2[-120:]}")
+    code_rr4, text_rr4 = run_history(rescue_rows, ["--env", "ci", "--refresh-rescue",
+                                                   "--refresh-scan", "3"])
+    check("--refresh-rescue 与 --refresh-scan 互斥",
+          code_rr4 == 2 and "不能与" in text_rr4, f"exit {code_rr4} {text_rr4[-120:]}")
 
     code_mc, text_mc = run_history(margin_rows, ["--env", "ci",
                                                 "--cap-scan", "4.0,4.1", "--with-margin"])
