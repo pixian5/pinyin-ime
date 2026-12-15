@@ -213,6 +213,12 @@ check "开工快照档位开关" grep -q -- '"--bands-line"' scripts/gate-thresh
 check "档位只在 host 层打印" grep -Fq 'own_host = current_level in ("host", "seed-host")' scripts/gate-threshold.py
 check "gate-status 调用档位行" grep -Fq -- '--bands-line' scripts/gate-status.sh
 check "gate-status 档位行可关" grep -Fq 'GATE_STATUS_BANDS' scripts/gate-status.sh
+# v0.9.469：本机连红进开工快照。三条口径不能退化：单行输出、按 (cpu, host) 双键过滤、默认只报 >=2 连红。
+check "run 审计提供 --streak-line" grep -q -- '"--streak-line"' scripts/gate-run-audit.py
+check "连红行按 cpu+host 双键过滤" grep -Fq 'h["host"] == host and (not cpu or h["cpu"] == cpu)' scripts/gate-run-audit.py
+check "连红行默认门槛 2" grep -Fq '"--streak-min", type=int, default=2' scripts/gate-run-audit.py
+check "gate-status 调用连红行" grep -Fq -- '--streak-line' scripts/gate-status.sh
+check "gate-status 连红行可关" grep -Fq 'GATE_STATUS_STREAK' scripts/gate-status.sh
 # v0.9.419：审计单行接进开工快照，避免「工具有了但没人敲」。
 check "run 审计提供 --status 单行" grep -Fq 'RUN AUDIT STATUS | env' scripts/gate-run-audit.py
 check "gate-status 调 run 审计" grep -Fq 'gate-run-audit.py --env ci --status' scripts/gate-status.sh

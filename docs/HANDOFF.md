@@ -1,10 +1,11 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-15 09:36（0.9.468）
+- 交接时间：2026-12-15 10:39（0.9.469）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.468`
+- 当前版本：`0.9.469`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - **0.9.467 CI 已定论**：run `49431684490` 整 run **success**（`p95 2.819 / thr 3.260 / ratio 0.994 / gate ok`），日志确认 `GATE RUN AUDIT TEST 25/25 OK`；回捡 history +4（total 554）、sidecar 4/4 ok、趋势 +1（total 78）、calib 3 行，回捡后连红统计未变（9V45 3 连红、全仓 4 次重复红）。数据提交见下一笔 `data(ci)`。
+- **0.9.469（10:39 源码轮）**：`gate-run-audit.py` 增只读 `--streak-line`（+`--cpu`/`--host`/`--streak-min`），给本机打一行 `RUN AUDIT STREAK | host … | 当前连红 3 | 最长 3 | 重复红 3 | red-age 3.5h | 基线未刷新，重跑同样会红`；`gate-status.sh` 接线（`GATE_STATUS_STREAK=0` 可关、`PINYIN_IME_STREAK_MIN` 改门槛），与 `GATE BANDS` 同套路独立一行。三条口径：只一行或零行、按 `(cpu, host)` 双键过滤（同名宿主已对应过 4 种 CPU，同名混多 CPU 且未给 `--cpu` 时拒打）、默认当前连红 ≥2 才打印。踩坑：夹具里 `run_id` 必须全局唯一（501/502 复用到两个 CPU 会被聚成一个 run、用例假通过）。`GATE RUN AUDIT TEST 31/31`、`GATE_STATUS_TEST 56/56`、`ci_static` 增五条、`PREFLIGHT OK (218s)`。真数据：9V45 `12/6/3/0`（3 连红已被 0.9.468 的绿跑打断）、7763 `13/5/2/0`、9V74 `28/4/1/1`、8573C `7/0/0/0`。只读，不改阈值/判定/D。
 - **0.9.468（09:36 源码轮）**：档位口径抽成唯一库 `scripts/lib_bands.py`（`band_profile`/`render_bands`/`format_age`），`gate-threshold.py` 增只读 `--bands-line`（+`--band-ms`），`gate-status.sh` 开工快照接上 `GATE BANDS` 行（`GATE_STATUS_BANDS=0` 可关），tab 字段路径一字未动。两条口径写进代码：只在 `level=host/seed-host` 打印（回退时样本混着别的实例，本机实测 n 462/6 档）、单档不打印。踩坑：`--bands-line` 必须配 `--mode ratio`，relative/abs 不选基线（level none），行按设计不打印——自测写死 relative 时整段为空。`GATE_THRESHOLD_TEST 53/53`、`BASELINE AUDIT TEST 30/30`、`GATE_STATUS_TEST 54/54`、`CI RED PROBE TEST 10/10`、`ci_static` 增七条并修正一条指向已搬走位置的旧守卫、`PREFLIGHT OK (180s)`。只读，不改阈值/判定/D。
 - **0.9.467（08:37 源码轮）**：`gate-run-audit.py` 增只读 `--host-streaks` / `--streak-n`，按 `(cpu, host)` 排时间线给 `runs/red/最长连红/当前连红/重复红`，汇总 `RED REPEAT`（重复红=连红尾巴，baseline-deadlock 的直接计数）与 `RED STREAK SAVED`（同机连红 N 次刷新能少红几次；`N=1` 拒绝）。实测 9V45 `11/6/3/3/3`（当前仍在连红中）、7763 `13/5/2/0/1`、9V74 `28/4/1/1/0`；全仓 15 红中 4 次重复红（26.7%）。`--status` 与 `--host-streaks` 互斥（单行快照按位置解析）。踩坑：verdict 按 `over>0` 算、不按行内 `gate` 列算，自测的「绿跑」写成 `p95 3.10 > thr 3.0` 会变成 5 连红。`GATE RUN AUDIT TEST 25/25`、`ci_static` 增四条、`CI_STATIC OK`。只读，不改阈值/判定/D。
 - **0.9.466（07:28 源码轮）**：新增 `scripts/ci-red-probe.sh` 接进 `build-eval` 的 `if: failure()`，红跑自动打印 `BASELINE AUDIT` 表头 + 多档 `BANDS` + CAP-BOUND 明细 + `--tail-scan 3,4,5,10` 切片，过滤掉 40+ 行机台明细（实测整段 12 行）。取证链补齐最后一公里：0.9.452 给归因、0.9.462~465 给参数，本版让红跑当场自证。**探针不许制造红**：不开 `-e`、空/缺 history→`skip`、审计失败→`warn`，均 `exit 0`，workflow 再加 `continue-on-error`。踩坑：`sample_usable` 按 `--cap` 筛样本，合成数据里 `p95 > thr` 会被整台丢掉（表头 `hosts 0`，看着像探针没工作）。`CI RED PROBE TEST 10/10`、`ci_static` 增六条。只读，不改阈值/判定/D。

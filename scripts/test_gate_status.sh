@@ -16,7 +16,7 @@ SKIP=0
 # 断言条数必须恒定（v0.9.461）。此前第 4 段的 READY 提示断言没有 else 分支：
 # 本机有 CLI 时 PASS+1，CI 里没有 CLI 包装就整条静默消失——日志仍打 OK，
 # 「本地 53/53、CI 52/52」差了整整一条没人发现。SKIP 让跳过显式化，总数恒定。
-EXPECTED_CHECKS=54
+EXPECTED_CHECKS=56
 
 ok() { echo "  ✅ $1"; PASS=$((PASS + 1)); }
 bad() { echo "  ❌ $1 ${2:+($2)}"; FAIL=$((FAIL + 1)); }
@@ -583,6 +583,53 @@ else
     ok "未顶 cap 时不报墙（合成低阈值样本，与运行机器无关）"
 fi
 rm -rf "$TMPW"
+
+echo "=== 9c. 本机连红必须进开工快照（v0.9.469）==="
+# 合成一份「本机 3 连红」的 history：cpu/host 必须取本机真值，否则 streak-line 按
+# (cpu, host) 双键过滤，压根挑不到这条记录——第一版写死 host 就在这里空转。
+TMPK="$(mktemp -d)"
+python3 - "$TMPK" <<'PYJSON'
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+tmp = Path(sys.argv[1])
+out = subprocess.run(["bash", "scripts/gate-status.sh", "--env", "local"],
+                     text=True, capture_output=True).stdout
+host_line = next(line for line in out.splitlines() if line.startswith("GATE STATUS HOST | "))
+cpu = re.search(r"\| cpu (.*?) \| cores", host_line).group(1)
+cores = re.search(r"\| cores (\d+) \|", host_line).group(1)
+mem = re.search(r"\| mem (\d+ kB)", host_line).group(1)
+host = re.search(r"\| host (.*?) \| cpu", host_line).group(1)
+fp = f"{cpu}|{cores}|{mem}"
+header = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\t"
+          "margin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\t"
+          "run_id\trun_attempt")
+plan = [("2026-12-15T01:00:00+08:00", 2.100, "ok", "901"),
+        ("2026-12-15T03:00:00+08:00", 3.400, "fail", "902"),
+        ("2026-12-15T05:00:00+08:00", 3.500, "fail", "903"),
+        ("2026-12-15T07:00:00+08:00", 3.600, "fail", "904")]
+rows = []
+for ts, p95, gate, rid in plan:
+    rows.append("\t".join([ts, "0.9.999", "decode-gate", "1.000", f"{p95:.3f}", "0.000", "0.000",
+                           "local", "4.000", f"{(4.0 - p95) / 4.0 * 100:.2f}", cpu, cores,
+                           host, fp, "0.47", gate, "ratio", "host", rid, "1"]))
+(tmp / "h.tsv").write_text(header + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+PYJSON
+K_OUT="$(HISTORY="$TMPK/h.tsv" bash scripts/gate-status.sh --env local 2>&1)"
+if grep -qE '^RUN AUDIT STREAK \| host .+ \| 当前连红 3 \|' <<< "$K_OUT" && [ "$(grep -c '^RUN AUDIT STREAK' <<< "$K_OUT")" = "1" ]; then
+    ok "本机 3 连红打一行 RUN AUDIT STREAK（含 red-age）"
+else
+    bad "应打一行本机连红" "$(grep -E '^RUN AUDIT (STREAK|STATUS)' <<< "$K_OUT" | head -1)"
+fi
+K_CLOSED="$(GATE_STATUS_STREAK=0 HISTORY="$TMPK/h.tsv" bash scripts/gate-status.sh --env local 2>&1)"
+if [ "$(grep -c '^RUN AUDIT STREAK' <<< "$K_CLOSED")" = "0" ]; then
+    ok "GATE_STATUS_STREAK=0 可关掉连红行"
+else
+    bad "GATE_STATUS_STREAK=0 未生效" "$(grep '^RUN AUDIT STREAK' <<< "$K_CLOSED")"
+fi
+rm -rf "$TMPK"
 
 echo "=== 10. chroot 口径快照（v0.9.390）==="
 # pin 参考数据后，快照必须按 chroot 口径选基线并把 seed 状态打出来；同时锁住

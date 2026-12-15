@@ -1,3 +1,18 @@
+## v0.9.469（2026-12-15）
+
+- `gate-run-audit.py` 增只读 `--streak-line`（+`--cpu` / `--host` / `--streak-min`）：
+  给 `--cpu`+`--host` 指定的那台机器打**一行**连红快照，供 `gate-status.sh` 消费。
+  只在当前连红 >=2（`--streak-min`，默认 2）时打印；单次红是常态，不该占开工快照一行。
+- `gate-status.sh` 接线（`GATE_STATUS_STREAK=0` 可关、`PINYIN_IME_STREAK_MIN` 改门槛）。
+  与 `GATE BANDS` 同一套路：单独一次调用、只收一行；不并进 tab 行。
+- 过滤按 `(cpu, host)` 双键：history 里同名宿主 `runnervmdxvd2` 对应过 4 种 CPU
+  （7763/9V45/9V74/6973P-C），只按 hostname 过滤会把别台连红算到本机头上；同名宿主混多 CPU
+  且没给 `--cpu` 时拒打（stderr `SKIP`，stdout 空）。
+- `test_gate_run_audit.py` 25→31（一行输出/末次绿不打/CPU 不匹配不打/同名多 CPU 拒打/两条互斥），
+  `test_gate_status.sh` 54→56（本机 3 连红打一行、`GATE_STATUS_STREAK=0` 可关）；
+  `ci_static` 增五条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.468（2026-12-15）
 
 - 档位口径抽成唯一库 `scripts/lib_bands.py`（`band_profile` / `render_bands` / `format_age`）：

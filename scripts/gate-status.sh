@@ -35,6 +35,7 @@ while [ $# -gt 0 ]; do
             echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、repeat sidecar、趋势行数、阈值、baseline 判定与分散度。"
             echo "不采样、不编译、不写盘；--strict 时 CLI 版本或机型不符 exit 3。"
             echo "GATE_STATUS_SWEEP=1 时额外在 stderr 打印 batch p50 候选预算的红线条数（只读，供拍板）。"
+            echo "GATE_STATUS_BANDS=0 / GATE_STATUS_STREAK=0 可关掉档位行与本机连红行；PINYIN_IME_STREAK_MIN 改连红显示门槛（默认 2）。"
             exit 0 ;;
         *) echo "GATE STATUS FAIL: 未知参数 $1" >&2; exit 2 ;;
     esac
@@ -403,6 +404,21 @@ if [ "${GATE_STATUS_BANDS:-1}" = "1" ]; then
         --batch-p50 "$BATCH_P50_MS" --batch-p95 "$BATCH_P95_MS" \
         --risk "${RATIO_GLOBAL_ARGS[@]}" "${DATA_ARGS[@]}" --bands-line 2>/dev/null || true)"
     [ -n "$BANDS_LINE" ] && echo "$BANDS_LINE"
+fi
+
+# 连红（v0.9.469）：开工快照看得到 p95/thr，看不到「这台机器已经连续红了几次」。
+# 9V45 曾 3 连红：同机第 2 次起的红不是「又变慢了」，而是基线还停在旧档（green-only 下不自愈），
+# 重跑只会再红一次——这个事实必须在开工第一眼，否则「再跑一遍看看」就是白烧一次 CI。
+# 与 BANDS 同一套路：单独一次调用、只收一行；默认只在当前连红 >=2 时打印
+# （单次红是常态，占一行纯噪音）。PINYIN_IME_STREAK_MIN=1 可强制显示（排查用）。
+# 过滤按 (cpu, host) 双键：history 里同名宿主 runnervmdxvd2 对应过 4 种 CPU，
+# 只按 hostname 过滤会把别的机器的连红算到本机头上。
+if [ "${GATE_STATUS_STREAK:-1}" = "1" ]; then
+    STREAK_LINE="$(python3 scripts/gate-run-audit.py --env "$ENV_LABEL" --history "$HISTORY" \
+        --data "${PINYIN_IME_GATE_DATA:-host}" --streak-line \
+        --streak-min "${PINYIN_IME_STREAK_MIN:-2}" \
+        --cpu "${CPU_MODEL:-}" --host "$HOST_FULL" 2>/dev/null || true)"
+    [ -n "$STREAK_LINE" ] && echo "$STREAK_LINE"
 fi
 
 # batch 预算（v0.9.377）：gate-decode 除本 env abs 外还隐含卡 batch p50<=3.0、p95<=5.0，

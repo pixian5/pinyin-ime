@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 25
+EXPECTED_CHECKS = 31
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -19,11 +19,12 @@ HEADER = (
 
 def row(p95: float, *, version: str, ts: str, thr: float = 3.0, gate: str = "ok",
         env: str = "ci", data: str = "host", host: str = "host-a",
+        cpu: str = "Test CPU",
         run_id: str | None = None, run_attempt: str | None = None) -> str:
     margin = (thr - p95) / thr * 100.0
     cols = [
         ts, version, "decode-gate", "2.000", f"{p95:.3f}", "0.000", "0.000",
-        env, f"{thr:.3f}", f"{margin:.2f}", "Test CPU", "4", host, "", "0.5", gate, "ratio", data,
+        env, f"{thr:.3f}", f"{margin:.2f}", cpu, "4", host, "", "0.5", gate, "ratio", data,
     ]
     if run_id is not None:
         cols.append(run_id)
@@ -233,6 +234,43 @@ def main() -> int:
                          header=HEADER + "\trun_id\trun_attempt")
         expect(proc_bad_n.returncode == 2 and "--streak-n 必须 >= 2" in proc_bad_n.stderr,
                "N=1 被拒（一红就刷新等于把抖动写进基线）")
+
+        # v0.9.469：本机连红一行（gate-status.sh 消费）。host-s 当前 3 连红。
+        hdr_streak = HEADER + "\trun_id\trun_attempt"
+        proc_line = run(tmp, streak_rows, "--streak-line", "--cpu", "Test CPU", "--host", "host-s",
+                        header=hdr_streak)
+        line_out = proc_line.stdout.strip()
+        expect(proc_line.returncode == 0 and line_out.startswith("RUN AUDIT STREAK | host host-s")
+               and "runs 5 | red 4 | 当前连红 3 | 最长 3 | 重复红 2" in line_out
+               and "red-age " in line_out and "\n" not in line_out,
+               "连红一行：本机 3 连红只打一行，含 runs/red/当前/最长/重复红/red-age")
+        proc_green = run(tmp, streak_rows, "--streak-line", "--host", "host-t", header=hdr_streak)
+        expect(proc_green.returncode == 0 and proc_green.stdout.strip() == "",
+               "当前连红 0（末次绿）不打行——单次红/无连红是常态，不占开工快照")
+        proc_cpu = run(tmp, streak_rows, "--streak-line", "--cpu", "Other CPU", "--host", "host-s",
+                       header=hdr_streak)
+        expect(proc_cpu.returncode == 0 and proc_cpu.stdout.strip() == "",
+               "CPU 不匹配不打行（同名宿主对应过 4 种 CPU，不能串台）")
+        # 同名宿主、两个 CPU 各 2 个 run：没给 --cpu 时无法判断是哪台 → 宁可不打印。
+        ambig = []
+        # run_id 必须全局唯一：两台机器共用 501/502 会被聚成同一 run（第一次写就踩了）。
+        for cpu_name, base_ts, ids in (("CPU-A", "2026-12-14T01:00:00+00:00", ("501", "502")),
+                                      ("CPU-B", "2026-12-14T05:00:00+00:00", ("503", "504"))):
+            for offset, run_id in ((0, ids[0]), (120, ids[1])):
+                ts = (datetime.fromisoformat(base_ts) + timedelta(minutes=offset)).isoformat()
+                ambig.append(row(3.5, version="0.9.469", host="host-w", cpu=cpu_name,
+                                 thr=3.0, gate="fail", ts=ts, run_id=run_id, run_attempt="1"))
+        proc_ambig = run(tmp, ambig, "--streak-line", "--host", "host-w", header=hdr_streak)
+        expect(proc_ambig.returncode == 0 and proc_ambig.stdout.strip() == ""
+               and "无唯一连红记录" in proc_ambig.stderr,
+               "同名宿主混多 CPU 时拒打（不把别台连红算到本机）")
+        proc_conflict_line = run(tmp, streak_rows, "--streak-line", "--status", "--host", "host-s",
+                                 header=hdr_streak)
+        expect(proc_conflict_line.returncode == 2 and "--streak-line 不能与" in proc_conflict_line.stderr,
+               "--streak-line 与 --status/--host-streaks/--json 互斥")
+        proc_no_host = run(tmp, streak_rows, "--streak-line", header=hdr_streak)
+        expect(proc_no_host.returncode == 2 and "必须给 --host" in proc_no_host.stderr,
+               "--streak-line 缺 --host 被拒")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

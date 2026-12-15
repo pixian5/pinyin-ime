@@ -30,12 +30,19 @@ v0.9.420：`--status` 的 `last` / `last-red` 追加 `ver` 与 `age`。
   history 只在手动回捡后更新，`last` 是「最后回捡到的 run」，不是「远端最新 run」；
   版本和年龄摆在同一行，0.9.420 开工时能直接看出 last 还停在 0.9.418、已经多少小时。
 
+v0.9.469：`--streak-line` 给「本机」打一行连红快照，供 gate-status.sh 消费。
+  0.9.467 的 `--host-streaks` 要人记得手敲、还要自己在一屏宿主里找到本机；开工时不会敲。
+  现在压成一行，且只在「当前连红 >= 2」时打印——单次红是常态，占一行就是噪音。
+  过滤按 (cpu, host) 双键：同名宿主在 history 里对应过 4 种 CPU（runnervmdxvd2 就有 7763/9V45/9V74/6973P-C），
+  只按 hostname 过滤会把别的机器的连红算到本机头上。
+
 用法：
   python3 scripts/gate-run-audit.py                 # env ci、data host，只列红 run
   python3 scripts/gate-run-audit.py --all
   python3 scripts/gate-run-audit.py --env all --data all --since 2026-12-10
   python3 scripts/gate-run-audit.py --json
   python3 scripts/gate-run-audit.py --status      # 单行，供 gate-status.sh 开工快照消费
+  python3 scripts/gate-run-audit.py --streak-line --cpu "$CPU" --host "$(hostname)"   # 本机连红一行
 退出码：0 正常（有红 run 也算正常）；2 参数/输入错误。
 """
 import argparse
@@ -316,18 +323,50 @@ def status_tag(run: dict | None) -> str:
     return f"legacy {run['start'][:19]} {run['verdict']}"
 
 
-def status_age(run: dict | None) -> str:
-    """距该 run 结束多少小时；让 `last` 不再被读成「远端最新 run」。"""
-    if run is None:
-        return "-"
+def age_hours(iso: str) -> str:
+    """某个 ISO 时间距现在多少小时（一位小数）；解析不了给 -，不抛异常。"""
     try:
-        end = datetime.fromisoformat(run["end"].replace("Z", "+00:00"))
-    except ValueError:
+        end = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
         return "-"
     if end.tzinfo is None:
         end = end.replace(tzinfo=timezone.utc)
     seconds = (datetime.now(timezone.utc) - end.astimezone(timezone.utc)).total_seconds()
     return f"{max(seconds, 0.0) / 3600:.1f}h"
+
+
+def status_age(run: dict | None) -> str:
+    """距该 run 结束多少小时；让 `last` 不再被读成「远端最新 run」。"""
+    if run is None:
+        return "-"
+    return age_hours(run["end"])
+
+
+def pick_streak(streaks, cpu: str, host: str):
+    """按 (cpu, host) 双键挑出本机那条连红记录。
+
+    只按 hostname 挑是错的：history 里 runnervmdxvd2 这一台名字对应过 4 种 CPU
+    （7763 / 9V45 / 9V74 / 6973P-C），挑错就把别的机器的连红算到本机头上。
+    cpu 为空时退回只看 host，但若命中多台不同 CPU 就返回 None —— 宁可不打印，
+    也不能在开工快照里报一个不属于本机的连红数字。
+    """
+    matched = [h for h in streaks if h["host"] == host and (not cpu or h["cpu"] == cpu)]
+    if len(matched) == 1:
+        return matched[0]
+    if len(matched) > 1:
+        # 多于一条说明只给了 host、且同名宿主混着多个 CPU：交给调用方决定能否打印。
+        return None
+    return None
+
+
+def render_streak_line(entry: dict) -> str:
+    """一行连红快照。字段固定，供 gate-status.sh 原样输出（不按位置解析）。"""
+    return (
+        f"RUN AUDIT STREAK | host {entry['host']} | cpu {entry['cpu']} | "
+        f"runs {entry['runs']} | red {entry['red']} | 当前连红 {entry['current']} | "
+        f"最长 {entry['longest']} | 重复红 {entry['repeat']} | red-age {age_hours(entry['last'])} | "
+        f"基线未刷新，重跑同样会红"
+    )
 
 
 def fmt_thr(run):
@@ -369,6 +408,12 @@ def main(argv=None):
                     help="只读：按宿主统计连红长度，并算「同机连红 N 次刷新基线」能救回几次红")
     ap.add_argument("--streak-n", default="2,3,4,5", metavar="2,3,4",
                     help="只读：刷新策略的候选 N（默认 2,3,4,5）")
+    ap.add_argument("--streak-line", action="store_true",
+                    help="只读：给 --cpu/--host 指定的本机打一行连红快照（供 gate-status.sh 消费）")
+    ap.add_argument("--cpu", default="", help="--streak-line 时的 CPU 型号（与 history 第 11 列精确匹配）")
+    ap.add_argument("--host", default="", help="--streak-line 时的宿主名（与 history 第 13 列精确匹配）")
+    ap.add_argument("--streak-min", type=int, default=2,
+                    help="当前连红达到几次才打印（默认 2；单次红是常态，不该占开工快照一行）")
     args = ap.parse_args(argv)
 
     if args.json and args.status:
@@ -377,6 +422,17 @@ def main(argv=None):
     if args.status and args.host_streaks:
         # --status 是给 gate-status.sh 按位置解析的单行；多打一行会把下游读串。
         print("RUN AUDIT FAIL: --status 与 --host-streaks 不能同时使用", file=sys.stderr)
+        return 2
+    if args.streak_line and (args.status or args.host_streaks or args.json):
+        # 同理：--streak-line 只会是「一行或零行」，混进多行输出就没法当快照行用。
+        print("RUN AUDIT FAIL: --streak-line 不能与 --status/--host-streaks/--json 同时使用",
+              file=sys.stderr)
+        return 2
+    if args.streak_line and not args.host:
+        print("RUN AUDIT FAIL: --streak-line 必须给 --host（否则不知道该报哪台机器）", file=sys.stderr)
+        return 2
+    if args.streak_min < 1:
+        print(f"RUN AUDIT FAIL: 非法 --streak-min={args.streak_min}", file=sys.stderr)
         return 2
 
     if args.gap < 1:
@@ -411,7 +467,7 @@ def main(argv=None):
 
     # v0.9.467：连红统计只在显式开启时算，默认输出一字不变。
     streak_rows = saved_rows = []
-    if args.host_streaks:
+    if args.host_streaks or args.streak_line:
         ns = []
         for item in [x.strip() for x in args.streak_n.split(",") if x.strip()]:
             try:
@@ -429,6 +485,18 @@ def main(argv=None):
             return 2
         streak_rows = host_streaks(final_runs)
         saved_rows = refresh_saved(streak_rows, ns)
+
+    if args.streak_line:
+        # 只打一行或零行：零行 = 本机没有连红（或 history 里根本没有这台机器）。
+        entry = pick_streak(streak_rows, args.cpu, args.host)
+        if entry is None:
+            print("RUN AUDIT SKIP: 本机无唯一连红记录（cpu/host 不匹配或同名宿主混多 CPU）",
+                  file=sys.stderr)
+            return 0
+        if entry["current"] < args.streak_min:
+            return 0
+        print(render_streak_line(entry))
+        return 0
 
     if args.status:
         last = max(final_runs, key=lambda run: run["end"], default=None)
