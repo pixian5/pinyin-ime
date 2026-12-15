@@ -1,0 +1,5 @@
+timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1	gate	judge	data	run_id	run_attempt
+2026-12-15T18:46:10+00:00	0.9.483	decode-gate	1.938	2.885	0.000	0.000	ci	2.380	-21.22	AMD EPYC 9V45 96-Core Processor	4	runnervmdxvd2	AMD EPYC 9V45 96-Core Processor|4|16367500 kB	1.17	fail	ratio	host	49618215414	1
+2026-12-15T18:46:53+00:00	0.9.483	decode-gate	1.677	2.646	0.000	0.000	ci	2.380	-11.16	AMD EPYC 9V45 96-Core Processor	4	runnervmdxvd2	AMD EPYC 9V45 96-Core Processor|4|16367500 kB	1.08	fail	ratio	host	49618215414	1
+2026-12-15T18:47:33+00:00	0.9.483	decode-gate	1.618	2.402	0.000	0.000	ci	2.380	-0.92	AMD EPYC 9V45 96-Core Processor	4	runnervmdxvd2	AMD EPYC 9V45 96-Core Processor|4|16367500 kB	1.30	fail	ratio	host	49618215414	1
+2026-12-15T18:48:12+00:00	0.9.483	decode-gate	1.551	2.281	0.000	0.000	ci	2.380	4.16	AMD EPYC 9V45 96-Core Processor	4	runnervmdxvd2	AMD EPYC 9V45 96-Core Processor|4|16367500 kB	1.15	ok	ratio	host	49618215414	1
