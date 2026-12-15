@@ -4,6 +4,7 @@
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
 - 当前版本：`0.9.476`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.478 CI 已定论（success）**：run `49541630631` 整 run success（`p95 3.519 / thr 4.000 / ratio 0.984 / cv 1.27%`、`GATE_BACKTEST_TEST 69/69`、`PREFLIGHT OK (69s)`）。回捡 history +4（total 595）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。
 - **0.9.478（20:31 源码轮）**：`gate-backtest.py --cap-scan 4.0,4.1` 量化 cap 这条轴——`cap 4.0 红 74 → 4.1 红 64（−10）`，新放开 10 行 = 5 run 全 `cap-wall`、真回归 0；`4.1` 与 `4.3` 等价（最大 `thr-raw` 4.097，收益到顶）。与 `all`（28 红/放 4 真回归）并列成两条轴的代价表。`GATE_BACKTEST_TEST 69/69`、`ci_static +5`。只读，`thresholds.json` 未动。
 - **0.9.477（19:05 源码轮）**：`gate-backtest.py` 增 `--inclusion-missed`，把 `all 44 (−28)` 拆成档位——被吸收 28/72 行 = 10 run：`host-slow 4`（真回归，含唯一确认的 9V45 真红 `49499248632`）、`baseline-deadlock 5`、`无标定 1`。结论：`all` 收益 5 次自伤、代价 4 次真回归。计数单位必须是 run（一次 run 落 4 条样本）。`GATE_BACKTEST_TEST 64/64`、`ci_static +5`。只读，不改阈值/判定/D。
 - **0.9.477 CI 已定论（red / cap-wall）**：run `49527845979` build-eval RED，8370C `p95 4.130 / thr 4.000 / ratio 1.187`、`cap bind y`、探针 `+20.3%`。`self` 段首验命中（`thr-raw 4.022 / cap-binds y / bands 1 / stale 0/4`）——排掉「窗口偏旧/双峰」，直指 cap，thr-raw 被 cap 削到 0.5% 余量。回捡 history 591 / sidecar ok2 fail2 / 趋势跳过 / calib 3 行；`RED MIX 红 18 | cap-wall 6 | 自伤 11/18 61%`。
