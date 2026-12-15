@@ -640,6 +640,13 @@ check "refresh 救回报尾连红" grep -Fq '尾连红' scripts/gate-backtest.py
 check "refresh 救回声明触发是行级口径" grep -Fq '触发是**行级**' scripts/gate-backtest.py
 check "回放自测覆盖 refresh 救回" grep -q '只把凑够连败的 R3 整 run 救绿' scripts/test_gate_backtest.py
 check "回放自测覆盖尾连红" grep -q '尾连红报连红次数与 k 救回数' scripts/test_gate_backtest.py
+# v0.9.485：--host-axes 把「这套旋钮下去每台宿主各剩几次红」逐宿主并排——三 scan 只报总数、
+# --by-host 只拆基准，拍板缺的就是这张按宿主的候选表；硬红按基准阈值量，跨视角可比。
+check "回放支持按宿主并排候选视角" grep -Fq -- '--host-axes' scripts/gate-backtest.py
+check "按宿主候选表报硬红剩几个" grep -Fq '硬红剩 {n_hard}/{total_hard}' scripts/gate-backtest.py
+check "按宿主候选表硬红按基准阈值量" grep -Fq '硬红一律按**基准视角**' scripts/gate-backtest.py
+check "按宿主候选表样本按最大 cap 筛" grep -Fq -- '--host-axes 样本按最大 cap' scripts/gate-backtest.py
+check "回放自测覆盖按宿主候选表" grep -q 'cap:4.1 只动 8370C' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

@@ -54,6 +54,10 @@
 # 连红，上 k 会不会变绿」。`--refresh-scan` 只报总数（少几次红），看不出被救的
 # 是陈年旧 run 还是眼前这波；本命令逐 run 比对 green / refresh-k 两次回放，
 # 报「整 run 全绿 / 部分转绿 / 未救」以及每台宿主的尾连红长度与救回数。
+# v0.9.485：`--host-axes cap:4.1,k:4,combo:4.1:4` 把基准与各候选视角逐宿主并排——
+# 三 scan 只报总红数、`--by-host` 只拆基准；拍板要问的那句是「这套旋钮下去，
+# 每台宿主各剩几次红」。口径与三 scan 一致：同一张表（按最大 cap 筛）、基准
+# green@cap；硬红一律按**基准阈值**的余量量（换视角阈值会动，本视角硬红不可跨比）。
 import argparse
 import importlib.util
 import statistics
@@ -940,6 +944,68 @@ def by_host(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
                   + "、".join(short_cpu(cpu) for cpu in quiet))
 
 
+def host_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
+              abs_by_env, stat="median"):
+    """基准与各候选视角（cap / refresh / combo）逐宿主并排（只读）。
+
+    v0.9.485：`--cap-scan` / `--refresh-scan` / `--combo-scan` 只报总红数，
+    `--by-host` 只拆基准视角——拍板前差的那一句是「这套旋钮下去，每台宿主
+    各剩几次红」。这里在同一条时间线上把基准与每个候选各回放一遍，每台 CPU
+    报 `红行/基准硬红剩`，括号里是红行相对基准的变化。
+
+    `variants` 是 (label, cap, inclusion, refresh_k) 列表；cap 为 None 表示沿用
+    基准 cap（`k:` 视角）。硬红一律按**基准视角**的余量量（同 `freed_margin_line`）：
+    换视角后阈值会动，本视角的 `is_hard` 会把「被上限削掉的余量」算成不硬，
+    跨视角比就没有意义了。
+    """
+    for env in envs:
+        scoped = ratio_scoped(rows, env)
+        if not scoped:
+            print(f"HOST AXIS | env {env} | 无 judge=ratio 家族样本")
+            continue
+        base_recs = replay_env(scoped, env, "ratio", gt, factor, base_cap, host_min,
+                               group_min, abs_by_env, stat=stat, inclusion="green")
+        hard_mask = [is_hard(rec) for rec in base_recs]
+
+        def tally(recs):
+            # 红行按 cpu 计；硬红只认「基准视角里是硬红、这个视角下仍红」的行。
+            red, hard_left = Counter(), Counter()
+            for idx, rec in enumerate(recs):
+                if rec[6]:
+                    red[rec[2]] += 1
+                    if hard_mask[idx]:
+                        hard_left[rec[2]] += 1
+            return red, hard_left
+
+        views = []
+        for label, cap_v, inclusion, k_v in variants:
+            views.append((label, replay_env(
+                scoped, env, "ratio", gt, factor, base_cap if cap_v is None else cap_v,
+                host_min, group_min, abs_by_env, stat=stat, inclusion=inclusion,
+                refresh_k=k_v)))
+        base_red, base_hard_left = tally(base_recs)
+        total_red, total_hard = sum(base_red.values()), sum(base_hard_left.values())
+        # 基准红多的排前面；并列按短名排，输出顺序稳定（测试好断言）。
+        base_cpus = sorted(base_red, key=lambda cpu: (-base_red[cpu], short_cpu(cpu)))
+        all_cpus = set(base_red)
+        for _, recs in views:
+            all_cpus.update(rec[2] for rec in recs if rec[6])
+        cpus = sorted(all_cpus, key=lambda cpu: (-base_red.get(cpu, 0), short_cpu(cpu)))
+        cells = " · ".join(
+            f"{short_cpu(cpu)} {base_red[cpu]}/{base_hard_left[cpu]}" for cpu in base_cpus
+        ) or "无红行"
+        print(f"HOST AXIS | env {env} | 样本 {len(scoped)} | 基准 green@{base_cap:g} | "
+              f"红 {total_red} 行 | 基准硬红 {total_hard} 行 | {cells}")
+        for label, recs in views:
+            red, hard_left = tally(recs)
+            n_red, n_hard = sum(red.values()), sum(hard_left.values())
+            cells = " · ".join(
+                f"{short_cpu(cpu)} {red.get(cpu, 0)}/{hard_left.get(cpu, 0)}"
+                f"（{red.get(cpu, 0) - base_red.get(cpu, 0):+d}）" for cpu in cpus)
+            print(f"HOST AXIS | env {env} | {label} | 红 {n_red} 行（{n_red - total_red:+d}）| "
+                  f"硬红剩 {n_hard}/{total_hard} | {cells}")
+
+
 def inclusion_missed(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
                      stat="median", refresh_k=3, history=None, calib_dir=None,
                      examples=3):
@@ -1305,6 +1371,11 @@ def main(argv=None):
              "以及每台宿主尾部连红有几次被救回",
     )
     parser.add_argument(
+        "--host-axes", default="",
+        help="只读：逗号分隔的候选视角（cap:4.1 / k:4 / combo:4.1:4），"
+             "逐宿主并排基准与候选各剩几次红、硬红剩几个",
+    )
+    parser.add_argument(
         "--calib-dir", default="bench/calib",
         help="--inclusion-missed 用的标定目录（与 gate-red-attrib 同一份）",
     )
@@ -1376,6 +1447,53 @@ def main(argv=None):
             parser.error("--cap-scan 必须按升序给（基准在前）")
         if args.inclusion_compare or args.inclusion_missed:
             parser.error("--cap-scan 与 --inclusion-compare/--inclusion-missed 不能同时用（三次重放口径不同）")
+        args.modes = True
+    host_axis_variants = []
+    if args.host_axes.strip():
+        for token in args.host_axes.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            kind, _, rest = token.partition(":")
+            if kind == "cap":
+                try:
+                    cap_v = float(rest)
+                except ValueError:
+                    parser.error(f"--host-axes 里的 {token!r} 的 cap 不是数字")
+                if cap_v <= 0:
+                    parser.error("--host-axes 的 cap 必须 > 0")
+                host_axis_variants.append((f"cap {cap_v:g}", cap_v, "green", 3))
+            elif kind == "k":
+                try:
+                    k_v = int(rest)
+                except ValueError:
+                    parser.error(f"--host-axes 里的 {token!r} 的 k 不是整数")
+                if k_v < 1:
+                    parser.error("--host-axes 的 k 必须 >= 1（k=0 等于不要门禁）")
+                # cap 留 None：解析发生在读配置之前，回放时用基准 cap（同 --refresh-scan）。
+                host_axis_variants.append((f"k {k_v}", None, "refresh", k_v))
+            elif kind == "combo":
+                parts = rest.split(":")
+                try:
+                    if len(parts) != 2:
+                        raise ValueError
+                    cap_v, k_v = float(parts[0]), int(parts[1])
+                except ValueError:
+                    parser.error(f"--host-axes 里的 {token!r} 要写成 combo:cap:k（如 combo:4.1:4）")
+                if cap_v <= 0 or k_v < 1:
+                    parser.error("--host-axes 的 combo cap 必须 > 0、k 必须 >= 1")
+                host_axis_variants.append((f"cap {cap_v:g} + k {k_v}", cap_v, "refresh", k_v))
+            else:
+                parser.error(f"--host-axes 里的 {token!r} 认不出（只认 cap:4.1 / k:4 / combo:4.1:4）")
+        if not host_axis_variants:
+            parser.error("--host-axes 至少要给一个候选视角（如 cap:4.1,k:4,combo:4.1:4）")
+    if host_axis_variants and (combo_pairs or refresh_ks or cap_scan_caps
+                               or args.inclusion_compare or args.inclusion_missed
+                               or args.by_host or args.refresh_rescue or args.with_margin):
+        parser.error("--host-axes 不能与 --cap-scan/--refresh-scan/--combo-scan/"
+                     "--inclusion-*/--by-host/--refresh-rescue/--with-margin 同时用（回放口径不同）")
+    if host_axis_variants:
+        # 同 --by-host：要在整张表按 env 重放的坐标系里才分得动这几台宿主。
         args.modes = True
     if args.by_host and (combo_pairs or refresh_ks or cap_scan_caps
                          or args.inclusion_compare or args.inclusion_missed):
@@ -1462,7 +1580,8 @@ def main(argv=None):
         # 收样对比必须用「含红样本」的表（见 inclusion_usable），否则分母是假的。
         # cap-scan 要跨 cap 比较，样本必须用**最大 cap** 筛：否则每个 cap 用的是
         # 不同的表，红数差里混进了「样本被丢掉」的量，看起来像 cap 的功劳。
-        extra_caps = cap_scan_caps + [item[0] for item in combo_pairs]
+        extra_caps = (cap_scan_caps + [item[0] for item in combo_pairs]
+                      + [item[1] for item in host_axis_variants if item[1] is not None])
         sample_cap = max([cap] + extra_caps) if extra_caps else cap
         rows_inc = [
             row for row in gt.read_rows(path)
@@ -1472,7 +1591,14 @@ def main(argv=None):
             # 说清楚「表是按谁筛的」：上面那行 SAMPLE 打的是生产 cap，
             # cap-scan 实际用了更大的 cap 筛表，不点明就会被当成口径不一致。
             print(f"NOTE         cap-scan 样本按最大 cap {sample_cap:g} 筛（各档同一张表，差值才可比）")
+        elif host_axis_variants and sample_cap != cap:
+            # 同 cap-scan：cap 视角要抬高样本上限，否则各视角不是同一张表。
+            print(f"NOTE         --host-axes 样本按最大 cap {sample_cap:g} 筛（各视角同一张表，差值才可比）")
         for env in envs:
+            if host_axis_variants:
+                host_axes(rows_inc, (env,), gt, factor, cap, host_axis_variants,
+                          host_min, group_min, abs_by_env, stat=stat)
+                continue
             if args.by_host:
                 by_host(rows_inc, (env,), gt, factor, cap, host_min, group_min,
                         abs_by_env, stat=stat, history=path, calib_dir=args.calib_dir)

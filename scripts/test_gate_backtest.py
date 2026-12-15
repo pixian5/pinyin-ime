@@ -536,6 +536,51 @@ def main() -> int:
     check("--refresh-rescue 与 --refresh-scan 互斥",
           code_rr4 == 2 and "不能与" in text_rr4, f"exit {code_rr4} {text_rr4[-120:]}")
 
+    # v0.9.485：--host-axes 逐宿主并排基准与候选——「这套旋钮下去，每台宿主各剩几次红」。
+    # 夹具：9V45 3 绿 2.0（thr 2.3）+ 4 红 2.5（k=1 到第 4 行时红样本凑够 3 条把中位抬到 2.25
+    # → thr 2.5875 转绿 1 行）；8370C 3 绿 3.5（thr 被 cap 4.0 钉死）+ 1 红 4.01（cap 4.1 放开）；
+    # 9V74 3 绿 2.0 + 1 红 4.5（硬红，任何候选都救不回）。
+    cpu_c = "AMD EPYC 9V74 80-Core Processor"
+    host_axes_rows = (
+        [history_row(f"2026-12-10T08:0{i}:00+08:00", 2.0, "host-x", cpu=cpu_a,
+                     judge="ratio", env="ci", thr=2.3) for i in range(3)]
+        + [history_row(f"2026-12-10T08:1{i}:00+08:00", 2.5, "host-x", cpu=cpu_a,
+                       judge="ratio", env="ci", thr=2.3, gate="fail") for i in range(4)]
+        + [history_row(f"2026-12-10T08:2{i}:00+08:00", 3.5, "host-y", cpu=cpu_b,
+                       judge="ratio", env="ci", thr=4.0) for i in range(3)]
+        + [history_row("2026-12-10T08:30:00+08:00", 4.01, "host-y", cpu=cpu_b,
+                       judge="ratio", env="ci", thr=4.0, gate="fail")]
+        + [history_row(f"2026-12-10T08:4{i}:00+08:00", 2.0, "host-z", cpu=cpu_c,
+                       judge="ratio", env="ci", thr=2.3) for i in range(3)]
+        + [history_row("2026-12-10T08:50:00+08:00", 4.5, "host-z", cpu=cpu_c,
+                       judge="ratio", env="ci", thr=2.3, gate="fail")]
+    )
+    code_ha, text_ha = run_history(
+        host_axes_rows, ["--env", "ci", "--host-axes", "cap:4.1,k:1,combo:4.1:1"])
+    check("--host-axes 退出码 0 且基准行逐宿主报 红/硬红",
+          code_ha == 0 and "HOST AXIS | env ci | 样本 15 | 基准 green@4 | 红 6 行 | 基准硬红 1 行"
+          " | 9V45 4/0 · 8370C 1/0 · 9V74 1/1" in text_ha, text_ha)
+    check("cap:4.1 只动 8370C（-1），硬红剩 1/1",
+          "HOST AXIS | env ci | cap 4.1 | 红 5 行（-1）| 硬红剩 1/1"
+          " | 9V45 4/0（+0） · 8370C 0/0（-1） · 9V74 1/1（+0）" in text_ha, text_ha)
+    check("k:1 只动 9V45（-1）",
+          "HOST AXIS | env ci | k 1 | 红 5 行（-1）| 硬红剩 1/1"
+          " | 9V45 3/0（-1） · 8370C 1/0（+0） · 9V74 1/1（+0）" in text_ha, text_ha)
+    check("combo:4.1:1 两台的收益相加（-2）",
+          "HOST AXIS | env ci | cap 4.1 + k 1 | 红 4 行（-2）| 硬红剩 1/1"
+          " | 9V45 3/0（-1） · 8370C 0/0（-1） · 9V74 1/1（+0）" in text_ha, text_ha)
+    code_ha1, text_ha1 = run_history(host_axes_rows,
+                                     ["--env", "ci", "--host-axes", "cap:4.1", "--by-host"])
+    check("--host-axes 与 --by-host 互斥",
+          code_ha1 == 2 and "--host-axes 不能与" in text_ha1,
+          f"exit {code_ha1} {text_ha1[-120:]}")
+    code_ha2, text_ha2 = run_history(host_axes_rows, ["--env", "ci", "--host-axes", "foo:1"])
+    check("--host-axes 认不出的 token 报错",
+          code_ha2 == 2 and "认不出" in text_ha2, f"exit {code_ha2} {text_ha2[-120:]}")
+    code_ha3, text_ha3 = run_history(host_axes_rows, ["--env", "ci", "--host-axes", "k:0"])
+    check("--host-axes 的 k 必须 >=1",
+          code_ha3 == 2 and "k 必须 >= 1" in text_ha3, f"exit {code_ha3} {text_ha3[-120:]}")
+
     code_mc, text_mc = run_history(margin_rows, ["--env", "ci",
                                                 "--cap-scan", "4.0,4.1", "--with-margin"])
     # cap 4.1 放开 4.02（余量 0.5%），4.50 的 12.5% 硬红一个都不动 → 硬红剩 1/1。
