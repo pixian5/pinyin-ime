@@ -588,3 +588,5 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-15T10:44:30+00:00	0.9.476	decode-gate	1.944	2.637	0.000	0.000	ci	3.019	12.65	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-137-251	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.02	ok	ratio	host	49520921818	1
 2026-12-15T10:45:14+00:00	0.9.476	decode-gate	1.961	2.660	0.000	0.000	ci	3.026	12.08	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-137-251	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.01	ok	ratio	host	49520921818	1
 2026-12-15T10:45:57+00:00	0.9.476	decode-gate	1.954	2.652	0.000	0.000	ci	3.033	12.56	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-137-251	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.00	ok	ratio	host	49520921818	1
+2026-12-15T11:23:16+00:00	0.9.477	decode-gate	2.931	4.002	0.000	0.000	ci	4.000	-0.05	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz|4|16366480 kB	1.28	fail	ratio	host	49527845979	1
+2026-12-15T11:26:33+00:00	0.9.477	decode-gate	3.064	4.258	0.000	0.000	ci	4.000	-6.46	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz|4|16366480 kB	1.05	fail	ratio	host	49527845979	1

@@ -10,6 +10,10 @@
   同 run 跨档取更严重档；无 run_id / 无 calib pair 单列 `无标定`，不硬分类。
 - `test_gate_backtest.py` 60→64（被吞行数、无 run_id 不编造、同 run 去重），`ci_static` 增 5 条守卫。
 - 只读，不改阈值/判定/D；不传新开关时输出与 0.9.476 完全一致。
+- **本版 CI 真红**（run `49527845979`，build-eval RED）：8370C / runnervmdxvd2，
+  `p95 4.130 / thr 4.000 / ratio 1.187`、`cap bind y`、探针 `+20.3%` → 归因 `cap-wall`。
+  0.9.475 加的 `self` 段**首次在真红里执行并命中**：`n 4 / med 3.498 / max 3.516 / thr-raw 4.022 / cap-binds y / bands 1 / stale 0/4`
+  ——排掉「窗口偏旧」与「双峰」，直指 cap（thr-raw 4.022 被 cap 4.000 削到只剩 0.5% 余量）。
 
 ## v0.9.476（2026-12-15）
 
