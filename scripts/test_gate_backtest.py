@@ -397,6 +397,34 @@ def main() -> int:
     check("--combo-scan 与 --refresh-scan 互斥",
           code_cb3 == 2 and "不能同时用" in text_cb3, f"exit {code_cb3}")
 
+    # v0.9.481：超阈余量。总红数被「脆红」主导——任何微调都能刷低，
+    # 真正该看的是「硬红（>10%）还剩几次」。夹具刻意放一条 12.5% 的硬红，验证它不被旋钮动到。
+    margin_rows = (
+        [history_row(f"2026-12-10T08:0{i}:00+08:00", 3.5, "host-margin",
+                     judge="ratio", env="ci", thr=4.0) for i in range(3)]
+        + [history_row("2026-12-10T08:10:00+08:00", 4.02, "host-margin",
+                       judge="ratio", env="ci", thr=4.0, gate="fail")]
+        + [history_row("2026-12-10T08:11:00+08:00", 4.50, "host-margin",
+                       judge="ratio", env="ci", thr=4.0, gate="fail")]
+    )
+    code_mg, text_mg = run_history(margin_rows, ["--env", "ci", "--with-margin"])
+    check("余量画像退出码 0 且有 MARGIN 行",
+          code_mg == 0 and "MARGIN | env ci | green@4 | 红 2" in text_mg, text_mg.strip()[:240])
+    # 4.02/4.00-1=0.5% 落 <=1%，4.50/4.00-1=12.5% 落 >10% 且算硬红。
+    check("余量分档 <=1% 与 >10% 各 1 条、硬红 1",
+          "<=1% 1" in text_mg and ">10% 1" in text_mg and "硬红(本视角阈值 >10%) 1" in text_mg, text_mg)
+    check("单独用说明按生产 cap 筛样本", "按生产 cap 4 筛样本" in text_mg, text_mg)
+    # 硬红是**显示刻度**不是判定线：4.50 仍是红，阈值不许因为余量大小而放宽。
+    check("硬红仍计入红数（余量不是判定线）", "红 2" in text_mg, text_mg)
+
+    code_mc, text_mc = run_history(margin_rows, ["--env", "ci",
+                                                "--cap-scan", "4.0,4.1", "--with-margin"])
+    # cap 4.1 放开 4.02（余量 0.5%），4.50 的 12.5% 硬红一个都不动 → 硬红剩 1/1。
+    check("cap 扫描补充量：放开脆红、硬红剩 1/1",
+          "MARGIN | env ci | cap 4.1 | 放开 1 行" in text_mc
+          and "余量中位 0.5%" in text_mc and "其中硬红(基准阈值) 0" in text_mc and "硬红剩 1/1" in text_mc, text_mc)
+    check("基准余量行注明硬红刻度", "硬红(本视角阈值 >10%) 1" in text_mc, text_mc)
+
     code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
           f"exit {code_mx}")

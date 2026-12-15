@@ -608,6 +608,15 @@ check "回放支持组合扫描" grep -Fq -- '--combo-scan' scripts/gate-backtes
 check "组合扫描写明不是相加" grep -Fq '单轴相加只是上界' scripts/gate-backtest.py
 check "组合扫描按基准 cap 归因" grep -Fq 'attribute_rows(freed, history, calib_dir, env, base_cap, factor)' scripts/gate-backtest.py
 check "回放自测覆盖组合扫描" grep -q 'cap 4.1 + refresh k 4 红 0' scripts/test_gate_backtest.py
+# v0.9.481：总红数被「脆红」主导，旋钮救的都是这一层，硬红（>10%）几乎不动。
+# 余量分档是**显示刻度**不是判定线——一旦被当成「余量小就不算红」，门禁就废了。
+check "回放支持超阈余量" grep -Fq -- '--with-margin' scripts/gate-backtest.py
+check "余量分档写明不是判定线" grep -Fq '不许反向推导成「余量小就不算红」' scripts/gate-backtest.py
+check "余量口径声明 run 内 cv 很小" grep -Fq '不是测量噪声' scripts/gate-backtest.py
+check "余量行报硬红剩几次" grep -Fq '硬红剩 {base_hard - hard}/{base_hard}' scripts/gate-backtest.py
+check "硬红数声明不能跨视角比较" grep -Fq '硬红数不能跨视角比较' scripts/gate-backtest.py
+check "放开行硬红按基准阈值量" grep -Fq '其中硬红(基准阈值)' scripts/gate-backtest.py
+check "回放自测覆盖余量分档" grep -q '硬红剩 1/1' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

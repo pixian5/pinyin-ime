@@ -385,7 +385,8 @@ def _bucket_units(absorbed, buckets):
 
 
 def combo_scan(rows, envs, gt, factor, base_cap, pairs, host_min, group_min, abs_by_env,
-               stat="median", history=None, calib_dir=None, examples=3):
+               stat="median", history=None, calib_dir=None, examples=3,
+               with_margin=False):
     """cap 与 refresh 同时生效时的红数（只读）。
 
     单轴收益不能相加：cap 抬高后一批红变绿，连红 streak 被打断，
@@ -407,8 +408,9 @@ def combo_scan(rows, envs, gt, factor, base_cap, pairs, host_min, group_min, abs
         base = replay_env(scoped, env, "ratio", gt, factor, base_cap, host_min, group_min,
                           abs_by_env, stat=stat, inclusion="green")
         base_red = sum(1 for rec in base if rec[6])
+        base_hard = sum(1 for rec in base if is_hard(rec))
         cells = [f"基准 green@{base_cap:g} 红 {base_red}"]
-        details = []
+        details, margins = [], []
         for cap, k in pairs:
             recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
                               abs_by_env, stat=stat, inclusion="refresh", refresh_k=k)
@@ -436,13 +438,21 @@ def combo_scan(rows, envs, gt, factor, base_cap, pairs, host_min, group_min, abs
                     f"{rid}:a{att}({bucket})"
                     for (rid, att), bucket in list(per_run.items())[:examples])
             details.append(detail)
+            if with_margin:
+                margins.append(freed_margin_line(
+                    env, f"cap {cap:g} + k {k}", base, recs, base_hard))
         print(f"COMBO SCAN | env {env} | 样本 {len(scoped)} | " + " | ".join(cells))
         for line in details:
             print(line)
+        if with_margin:
+            print(margin_line(env, f"基准 green@{base_cap:g}", base))
+            for marg in margins:
+                print(marg)
 
 
 def refresh_scan(rows, envs, gt, factor, cap, ks, host_min, group_min, abs_by_env,
-                 stat="median", history=None, calib_dir=None, examples=3):
+                 stat="median", history=None, calib_dir=None, examples=3,
+                 with_margin=False):
     """同机连红 k 次后刷新基线：每档少几次红、放开的是哪几档（只读）。
 
     基准是 green（生产现状），不是 all：refresh 是「在 green 上开口子」，
@@ -463,8 +473,9 @@ def refresh_scan(rows, envs, gt, factor, cap, ks, host_min, group_min, abs_by_en
         base = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
                           abs_by_env, stat=stat, inclusion="green")
         base_red = sum(1 for rec in base if rec[6])
+        base_hard = sum(1 for rec in base if is_hard(rec))
         cells = [f"基准 green 红 {base_red}"]
-        details = []
+        details, margins = [], []
         for k in ks:
             recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
                               abs_by_env, stat=stat, inclusion="refresh", refresh_k=k)
@@ -492,13 +503,20 @@ def refresh_scan(rows, envs, gt, factor, cap, ks, host_min, group_min, abs_by_en
                     f"{rid}:a{att}({bucket})"
                     for (rid, att), bucket in list(per_run.items())[:examples])
             details.append(detail)
+            if with_margin:
+                margins.append(freed_margin_line(env, f"k {k}", base, recs, base_hard))
         print(f"REFRESH SCAN | env {env} | 样本 {len(scoped)} | " + " | ".join(cells))
         for line in details:
             print(line)
+        if with_margin:
+            print(margin_line(env, "基准 green", base))
+            for marg in margins:
+                print(marg)
 
 
 def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
-             stat="median", refresh_k=3, history=None, calib_dir=None, examples=3):
+             stat="median", refresh_k=3, history=None, calib_dir=None, examples=3,
+             with_margin=False):
     """同一个 env、同一张表，在几个 cap 下各红几次，以及「新放开的是哪几档」。
 
     基准 cap 是 caps[0]；只报相对基准的变化，不报绝对红数变好/变坏——
@@ -520,8 +538,9 @@ def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
         base = replay_env(scoped, env, "ratio", gt, factor, base_cap, host_min, group_min,
                           abs_by_env, stat=stat, inclusion="green", refresh_k=refresh_k)
         base_red = sum(1 for rec in base if rec[6])
+        base_hard = sum(1 for rec in base if is_hard(rec))
         cells = [f"基准 cap {base_cap:g} 红 {base_red}"]
-        details = []
+        details, margins = [], []
         for cap in caps[1:]:
             recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
                               abs_by_env, stat=stat, inclusion="green", refresh_k=refresh_k)
@@ -553,9 +572,93 @@ def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
                     f"{rid}:a{att}({bucket})"
                     for (rid, att), bucket in list(per_run.items())[:examples])
             details.append(detail)
+            if with_margin:
+                margins.append(freed_margin_line(
+                    env, f"cap {cap:g}", base, recs, base_hard))
         print(f"CAP SCAN | env {env} | 样本 {len(scoped)} | " + " | ".join(cells))
         for line in details:
             print(line)
+        if with_margin:
+            print(margin_line(env, f"基准 cap {base_cap:g}", base))
+            for marg in margins:
+                print(marg)
+
+
+MARGIN_HARD_PP = 10.0
+# 分档线只是**显示用**的刻度，不是判定线：任何一档里的行都是真判红，
+# 不许反向推导成「余量小就不算红」。刻度从紧到松，最后一项 None 是开口。
+MARGIN_BANDS = ((1.0, "<=1%"), (3.0, "1-3%"), (5.0, "3-5%"),
+                (10.0, "5-10%"), (None, ">10%"))
+
+
+def margin_of(rec):
+    """红行的超阈余量（%）= p95/thr - 1。只对红行有定义，绿行返回 None。
+
+    为什么单看这个：run 内 4 条 repeat 的 cv 中位只有 0.85%（p75 1.45%），
+    所以 1~3% 的余量**不是测量噪声**，是「同宿主基线随窗口漂移」的量——
+    拿它当噪声清掉，等于把基线采样不足的问题藏起来（见 --with-margin 文档）。
+    """
+    thr = float(rec[4])
+    if not rec[6] or thr <= 0:
+        return None
+    return (float(rec[3]) / thr - 1.0) * 100.0
+
+
+def margin_band(x):
+    for hi, label in MARGIN_BANDS:
+        if hi is None or x <= hi:
+            return label
+    return MARGIN_BANDS[-1][1]
+
+
+def is_hard(rec):
+    """硬红 = 超阈 >10%。这一层才是「真问题」的规模：cap/refresh/p75 三个旋钮
+    实测放开的行余量中位 1.2%~8.4%、最大 12.7%，几乎全落在脆红区。"""
+    m = margin_of(rec)
+    return m is not None and m > MARGIN_HARD_PP
+
+
+def margin_line(env, label, recs):
+    """一行：这批记录里红行的余量分布 + 硬红数。
+
+    **硬红数不能跨视角比较**：余量是 p95 相对**当次阈值**算的，换个 cap/stat
+    尺子就变了——p75 会把「本视角硬红」从 26 打到 11，那不是问题解决了，是
+    分母的尺子抬高了。跨视角只能看 `freed_margin_line` 里的「基准阈值」列。
+    """
+    margins = [x for x in (margin_of(rec) for rec in recs) if x is not None]
+    if not margins:
+        return f"MARGIN | env {env} | {label} | 无红行"
+    ordered = sorted(margins)
+    med = ordered[len(ordered) // 2]
+    tally = Counter(margin_band(x) for x in margins)
+    hard = sum(1 for x in margins if x > MARGIN_HARD_PP)
+    return (f"MARGIN | env {env} | {label} | 红 {len(margins)} | "
+            f"余量中位 {med:.1f}% 最大 {ordered[-1]:.1f}% | "
+            + " ".join(f"{label_:>6} {tally[label_]}"
+                       for _, label_ in MARGIN_BANDS)
+            + f" | 硬红(本视角阈值 >{MARGIN_HARD_PP:g}%) {hard}")
+
+
+def freed_margin_line(env, label, base, recs, base_hard):
+    """一行：这一步放开了几行、它们的余量有多薄、动到了几次硬红。
+
+    「硬红剩 x/y」是拍板该看的那一列：总红数被脆红主导，任何微调都能刷低，
+    但硬红几乎不动（实测 combo 4.1+k4 只碰到 26 次硬红里的 1 次）。
+
+    这里的「硬红」一律按**基准阈值**量（`margin_of(before)`），与 `margin_line`
+    的本视角阈值刻意不同——否则换了 cap 就连「被放开的行有多硬」都跟着漂。
+    """
+    freed = [margin_of(before) for before, after in zip(base, recs)
+             if before[6] and not after[6]]
+    freed = [x for x in freed if x is not None]
+    if not freed:
+        return f"MARGIN | env {env} | {label} | 放开 0 行 | 硬红剩 {base_hard}/{base_hard}"
+    ordered = sorted(freed)
+    med = ordered[len(ordered) // 2]
+    hard = sum(1 for x in freed if x > MARGIN_HARD_PP)
+    return (f"MARGIN | env {env} | {label} | 放开 {len(freed)} 行 | "
+            f"余量中位 {med:.1f}% 最大 {ordered[-1]:.1f}% | "
+            f"其中硬红(基准阈值) {hard} | 硬红剩 {base_hard - hard}/{base_hard}")
 
 
 def _run_key(row):
@@ -992,6 +1095,11 @@ def main(argv=None):
         help="只读：逗号分隔的 cap 列表（如 4.0,4.3,4.5），逐档重放看红数与新放开的归因；第一个是基准",
     )
     parser.add_argument(
+        "--with-margin", action="store_true",
+        help="只读：给 cap/refresh/combo 扫描每个视角补一行超阈余量（红有多薄、动到几次硬红）；"
+             "单独用则只打基准 green 的余量画像",
+    )
+    parser.add_argument(
         "--calib-dir", default="bench/calib",
         help="--inclusion-missed 用的标定目录（与 gate-red-attrib 同一份）",
     )
@@ -1063,6 +1171,10 @@ def main(argv=None):
             parser.error("--cap-scan 必须按升序给（基准在前）")
         if args.inclusion_compare or args.inclusion_missed:
             parser.error("--cap-scan 与 --inclusion-compare/--inclusion-missed 不能同时用（三次重放口径不同）")
+        args.modes = True
+    if args.with_margin and not (combo_pairs or refresh_ks or cap_scan_caps):
+        # 单独用时只回放一次基准，构不成一组对比——但仍然要在整表坐标系里，
+        # 切片会把别的机型样本抽走，余量分布就不是生产的了。
         args.modes = True
     if args.inclusion_missed and not args.modes:
         # 与 --inclusion-compare 同理：必须在「整张表按 env 重放」的坐标系里算，
@@ -1140,20 +1252,34 @@ def main(argv=None):
             # cap-scan 实际用了更大的 cap 筛表，不点明就会被当成口径不一致。
             print(f"NOTE         cap-scan 样本按最大 cap {sample_cap:g} 筛（各档同一张表，差值才可比）")
         for env in envs:
+            if args.with_margin and not (combo_pairs or refresh_ks or cap_scan_caps
+                                         or args.inclusion_missed or args.inclusion_compare):
+                # 余量画像固定用 green（生产现状）与三 scan 的基准同口径；
+                # 想看 p75 画像就配 --baseline-stat p75，想看组合就看 --combo-scan。
+                recs = replay_env(rows_inc, env, "ratio", gt, factor, cap, host_min,
+                                  group_min, abs_by_env, stat=stat, inclusion="green",
+                                  refresh_k=args.refresh_k)
+                # 与 scan 的口径差必须当场说明：scan 为了跨 cap 可比按最大 cap 筛样本，
+                # 单独跑按生产 cap 筛，两者会差几行（实测 73 vs 74），混着引用就会被当成回归。
+                print(f"NOTE         单独 --with-margin 按生产 cap {cap:g} 筛样本"
+                      f"（红数会比配 scan 时少）；配 scan 时按最大 cap 筛，两数不可混引")
+                print(margin_line(env, f"green@{cap:g}", recs))
+                continue
             if combo_pairs:
                 combo_scan(rows_inc, (env,), gt, factor, cap, combo_pairs, host_min,
                            group_min, abs_by_env, stat=stat, history=path,
-                           calib_dir=args.calib_dir)
+                           calib_dir=args.calib_dir, with_margin=args.with_margin)
                 continue
             if refresh_ks:
                 refresh_scan(rows_inc, (env,), gt, factor, cap, refresh_ks, host_min,
                              group_min, abs_by_env, stat=stat, history=path,
-                             calib_dir=args.calib_dir)
+                             calib_dir=args.calib_dir, with_margin=args.with_margin)
                 continue
             if cap_scan_caps:
                 cap_scan(rows_inc, (env,), gt, factor, cap_scan_caps, host_min, group_min,
                          abs_by_env, stat=stat, refresh_k=args.refresh_k,
-                         history=path, calib_dir=args.calib_dir)
+                         history=path, calib_dir=args.calib_dir,
+                         with_margin=args.with_margin)
                 continue
             if args.inclusion_missed:
                 inclusion_missed(rows_inc, (env,), gt, factor, cap, host_min, group_min,
