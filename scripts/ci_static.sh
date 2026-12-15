@@ -260,6 +260,11 @@ check "审计支持聚焦宿主" grep -Fq -- '--focus-host' scripts/gate-baselin
 check "审计聚焦只打一行" grep -Fq 'HOST FOCUS | cpu' scripts/gate-baseline-audit.py
 check "聚焦未命中不顶替" grep -Fq 'HOST FOCUS MISS' scripts/gate-baseline-audit.py
 check "探针打本次红的宿主" grep -Fq -- '--focus-line' scripts/ci-red-probe.sh
+# v0.9.486：探针 streak 段口径修复。CI 当场 gate-stable 已把本 run 的 fail 行写进工作区
+# history，连红数已含本次；再按「未含本次」+1 就会把第 2 次红报成第 3 次（0.9.485 实测）。
+check "探针连红段识别本 run 已落盘" grep -Fq 'THIS_RUN_IN_HISTORY' scripts/ci-red-probe.sh
+check "探针连红段按 run_id+attempt 查 fail 行" grep -Fq '$19 == rid && (att == "" || $20 == att) && $16 == "fail"' scripts/ci-red-probe.sh
+check "探针连红段已含本次不加 1" grep -Fq '本次即第 ${STREAK_CUR:--} 次红' scripts/ci-red-probe.sh
 # v0.9.471：history 丢行必须显形。read_rows 曾对四种情况静默 continue，
 # 而「丢一条 fail 行」等于抹掉一次红（run 审计与连红统计会一起变好看）。
 # 口径单份：统计必须来自 read_rows_with_stats，不许在诊断脚本里再写一套过滤。

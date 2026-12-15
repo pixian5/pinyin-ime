@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=16
+EXPECTED_CHECKS=20
 checks=0
 fails=0
 
@@ -86,7 +86,24 @@ if [ -n "${CPU_REAL:-}" ] && [ -n "${HOST_REAL:-}" ]; then
   expect "$([ "$rc_streak" = "0" ] && printf '%s' "$out_streak" | grep -q 'streak | 本机历史连红 2 次' && echo 1 || echo 0)" \
     "本机 2 连红：探针报「本次为第 3 次红」"
   expect "$(printf '%s' "$out_streak" | grep -q '本次为第 3 次红' && echo 1 || echo 0)" "连红行给出本次序号（不是只报历史数字）"
+  # v0.9.486：CI 当场 gate-stable 已把本 run 的 fail 行写进工作区 history，
+  # 此时「当前连红」已含本次，本次序号就是当前连红，不能再 +1。
+  out_ci_in="$(GITHUB_RUN_ID=r2 GITHUB_RUN_ATTEMPT=1 HISTORY="$STREAK_HIST" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"
+  expect "$(printf '%s' "$out_ci_in" | grep -q 'history 已含本次' && echo 1 || echo 0)" \
+    "CI 当场 history 已含本 run：明说「已含本次」"
+  expect "$(printf '%s' "$out_ci_in" | grep -q '本次即第 2 次红' && echo 1 || echo 0)" \
+    "CI 当场 history 已含本 run：本次即第 2 次红（不再 +1）"
+  expect "$(if printf '%s' "$out_ci_in" | grep -q '第 3 次红'; then echo 0; else echo 1; fi)" \
+    "CI 当场 history 已含本 run：不出现「第 3 次红」"
+  # 同 run_id 但 attempt 不同 = 另一次重跑，history 里还没有本次的 fail 行 → 仍按未含本次 +1。
+  out_ci_att="$(GITHUB_RUN_ID=r2 GITHUB_RUN_ATTEMPT=2 HISTORY="$STREAK_HIST" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"
+  expect "$(printf '%s' "$out_ci_att" | grep -q 'history 未含本次，本次为第 3 次红' && echo 1 || echo 0)" \
+    "run_id 相同但 attempt 不同：按未含本次，仍 +1"
 else
+  expect 0 "本机 cpu/host 不可读，连红用例无法构造"
+  expect 0 "本机 cpu/host 不可读，连红用例无法构造"
+  expect 0 "本机 cpu/host 不可读，连红用例无法构造"
+  expect 0 "本机 cpu/host 不可读，连红用例无法构造"
   expect 0 "本机 cpu/host 不可读，连红用例无法构造"
   expect 0 "本机 cpu/host 不可读，连红用例无法构造"
 fi

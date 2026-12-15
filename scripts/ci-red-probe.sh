@@ -11,6 +11,13 @@
 # v0.9.470：补「这是本机第几次红」。归因只能判「同机上一条也是 fail」（baseline-deadlock），
 # 给不出连红长度；而待拍板的「同机连红 N 次刷新基线」里，N 的依据正是连红长度。
 # 注意 history 尚未含本次（回捡才写入），所以打印的是「历史连红 n 次 → 本次为第 n+1 次」。
+#
+# v0.9.486：修 0.9.485 CI 暴露的「本次序号 +1」口径 bug。CI 当场 gate-stable.sh 失败时
+# 已把本 run 的 fail 行追加进工作区 history（GATE HISTORY | fail row，只留痕不进基线），
+# 所以探针读到 history 时「当前连红」往往已经把本次算进去了（0.9.485 run 49642056189：
+# 探针打「历史连红 2 次 → 第 3 次红」，回捡后真实当前连红 2；0.9.483 那次第 4 同源）。
+# 现在先按 (GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT) 查 history 里有没有本 run 的 fail 行：
+# 有 → 本次序号就是 STREAK_CUR，不再 +1；没有（本机 / 行没落盘）→ 沿用旧口径 +1。
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 0
@@ -57,6 +64,19 @@ printf '%s\n' "$out" | awk -v p="$PREFIX" '
 # 用 --streak-min 1：本次红之前只要红过一次（历史连红 1）就值得说，默认门槛 2 会把它吞掉。
 CPU_MODEL="$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)"
 HOST_FULL="$(hostname 2>/dev/null || true)"
+# v0.9.486：history 里是否已经有本 run 的 fail 行（gate-stable 当场落盘）。
+# 列位：第 16 列 gate、第 19 列 run_id、第 20 列 run_attempt（0-based 15/18/19）。
+# 没有 GITHUB_RUN_ID（本机运行）时保持 0，走旧的「未含本次 → +1」口径。
+THIS_RUN_IN_HISTORY=0
+RUN_ID="${GITHUB_RUN_ID:-}"
+RUN_ATTEMPT="${GITHUB_RUN_ATTEMPT:-}"
+if [ -n "$RUN_ID" ]; then
+  if awk -F'\t' -v rid="$RUN_ID" -v att="$RUN_ATTEMPT" '
+      $19 == rid && (att == "" || $20 == att) && $16 == "fail" { hit = 1 }
+      END { exit !hit }' "$HISTORY" 2>/dev/null; then
+    THIS_RUN_IN_HISTORY=1
+  fi
+fi
 if [ -n "${CPU_MODEL:-}" ] && [ -n "${HOST_FULL:-}" ]; then
   STREAK_LINE="$(PYTHONPATH=scripts python3 scripts/gate-run-audit.py --env ci --history "$HISTORY" \
       --data host --streak-line --streak-min 1 \
@@ -65,9 +85,19 @@ if [ -n "${CPU_MODEL:-}" ] && [ -n "${HOST_FULL:-}" ]; then
     # 当前连红 n / red-age Xh 从固定字段里取；取不到就给 -，绝不编数。
     STREAK_CUR="$(printf '%s' "$STREAK_LINE" | awk -F' \\| ' '{for(i=1;i<=NF;i++){if($i ~ /^当前连红 /){sub(/^当前连红 /,"",$i); print $i; exit}}}')"
     STREAK_AGE="$(printf '%s' "$STREAK_LINE" | awk -F' \\| ' '{for(i=1;i<=NF;i++){if($i ~ /^red-age /){sub(/^red-age /,"",$i); print $i; exit}}}')"
-    say "streak | 本机历史连红 ${STREAK_CUR:--} 次（red-age ${STREAK_AGE:--}）| history 未含本次，本次为第 $(( ${STREAK_CUR:-0} + 1 )) 次红 | 若为第 2 次起，优先查基线是否停在旧档，别急着重跑"
+    if [ "$THIS_RUN_IN_HISTORY" = "1" ]; then
+      # v0.9.486：history 已含本次（gate-stable 当场写了 fail 行），当前连红就是本次序号。
+      say "streak | 本机历史连红 ${STREAK_CUR:--} 次（red-age ${STREAK_AGE:--}）| history 已含本次（gate-stable 当场落盘 fail 行），本次即第 ${STREAK_CUR:--} 次红 | 若为第 2 次起，优先查基线是否停在旧档，别急着重跑"
+    else
+      say "streak | 本机历史连红 ${STREAK_CUR:--} 次（red-age ${STREAK_AGE:--}）| history 未含本次，本次为第 $(( ${STREAK_CUR:-0} + 1 )) 次红 | 若为第 2 次起，优先查基线是否停在旧档，别急着重跑"
+    fi
   else
-    say "streak | 本机历史无连红记录（history 未含本次）"
+    if [ "$THIS_RUN_IN_HISTORY" = "1" ]; then
+      # 已含本次却拿不到连红行：多半是 (cpu,host) 双键没挑到唯一记录——如实说，不编序号。
+      say "streak | 本机历史连红 - 次（history 已含本次，但 --streak-line 未给出唯一连红记录）"
+    else
+      say "streak | 本机历史无连红记录（history 未含本次）"
+    fi
   fi
 fi
 

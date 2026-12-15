@@ -1,3 +1,13 @@
+## v0.9.486（2026-12-16）
+
+- `ci-red-probe.sh` streak 段修「本次为第 n+1 次红」+1 口径 bug：CI 当场 `gate-stable.sh` 失败时已把本 run 的 fail 行写进工作区 history
+  （`GATE HISTORY | fail row`，只留痕不进基线），`gate-run-audit.py --streak-line` 读到的「当前连红」已含本次。
+  新增 `THIS_RUN_IN_HISTORY`：按 `GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT` 精确匹配 history 第 19 列 run_id、第 20 列 run_attempt 且第 16 列 `gate == fail`，
+  命中打「history 已含本次（gate-stable 当场落盘 fail 行），本次即第 ${STREAK_CUR} 次红」；未命中（本机 / attempt 不同）保持旧口径 +1；
+  已含本次却无 `--streak-line` 行时如实打 `-` 不编号。
+- 动机：0.9.485 CI run `49642056189` 探针打「历史连红 2 次 → 本次为第 3 次红」，回捡后真实当前连红 2（0.9.483 那次第 4 同源）。
+- 测试：`CI RED PROBE TEST` 16→20（+4：已含本次明说 / 本次即第 2 次 / 不出现「第 3 次」/ attempt 不同仍 +1）；`ci_static` +3；VERSION 0.9.486，CLI 已重建；只读，`thresholds.json` 与 `gate-backtest.py` 未动。
+
 ## v0.9.485（2026-12-16）
 
 - `gate-backtest.py` 增 `--host-axes`（只读，逗号分隔候选视角：`cap:4.1` / `k:4` / `combo:4.1:4`）：
