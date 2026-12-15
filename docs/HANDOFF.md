@@ -5,6 +5,7 @@
 - 当前版本：`0.9.476`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - **0.9.478 CI 已定论（success）**：run `49541630631` 整 run success（`p95 3.519 / thr 4.000 / ratio 0.984 / cv 1.27%`、`GATE_BACKTEST_TEST 69/69`、`PREFLIGHT OK (69s)`）。回捡 history +4（total 595）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。
+- **0.9.479 CI 已定论（success）**：run `49546716366` 整 run success（`p95 3.432 / thr 3.861 / ratio 1.022 / cv 1.23%`、`GATE_BACKTEST_TEST 74/74`、`PREFLIGHT OK (61s)`）。回捡 history +4（total 599）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。
 - **0.9.479（20:59 源码轮）**：`--refresh-scan 2,3,4` 量化第三条轴（同机连红 k 次刷新）——`green 74 | k2 66 | k3 67 | k4 68`，k=2/3 各放 1 次真回归（`48998064566`），**k=4 起零漏放**、收益 3 次僵死。三轴：`all` 28/放4、`cap4.1` 10/放0、`refresh k4` 6/放0，cap 与 refresh 放开的 run 不重叠。`GATE_BACKTEST_TEST 74/74`、`ci_static +4`。只读。
 - **0.9.478（20:31 源码轮）**：`gate-backtest.py --cap-scan 4.0,4.1` 量化 cap 这条轴——`cap 4.0 红 74 → 4.1 红 64（−10）`，新放开 10 行 = 5 run 全 `cap-wall`、真回归 0；`4.1` 与 `4.3` 等价（最大 `thr-raw` 4.097，收益到顶）。与 `all`（28 红/放 4 真回归）并列成两条轴的代价表。`GATE_BACKTEST_TEST 69/69`、`ci_static +5`。只读，`thresholds.json` 未动。
 - **0.9.477（19:05 源码轮）**：`gate-backtest.py` 增 `--inclusion-missed`，把 `all 44 (−28)` 拆成档位——被吸收 28/72 行 = 10 run：`host-slow 4`（真回归，含唯一确认的 9V45 真红 `49499248632`）、`baseline-deadlock 5`、`无标定 1`。结论：`all` 收益 5 次自伤、代价 4 次真回归。计数单位必须是 run（一次 run 落 4 条样本）。`GATE_BACKTEST_TEST 64/64`、`ci_static +5`。只读，不改阈值/判定/D。
