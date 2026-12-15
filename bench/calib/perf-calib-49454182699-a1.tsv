@@ -1,0 +1,3 @@
+timestamp	cli_version	phase	run_id	run_attempt	host_name	cpu_model	cores	reps	loop	total_med_ms	total_min_ms	total_max_ms	cv_pct	type_med_ms	cand_med_ms
+2026-12-15T03:23:53+00:00	0.9.470	pre	49454182699	1	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	3	100	21.457	21.409	21.483	0.17	21.369	0.088
+2026-12-15T03:27:54+00:00	0.9.470	post	49454182699	1	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	3	100	21.715	21.711	21.760	0.13	21.625	0.090
