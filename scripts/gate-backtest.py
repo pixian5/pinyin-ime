@@ -58,6 +58,11 @@
 # 三 scan 只报总红数、`--by-host` 只拆基准；拍板要问的那句是「这套旋钮下去，
 # 每台宿主各剩几次红」。口径与三 scan 一致：同一张表（按最大 cap 筛）、基准
 # green@cap；硬红一律按**基准阈值**的余量量（换视角阈值会动，本视角硬红不可跨比）。
+# v0.9.487：`--cap-scan` 每档多打一行 eff-factor = min(cap, base×1.15)/base——
+# 「cap 把这行的有效倍率削到了多少」。此前 cap 削掉多少只能靠 `cap-binds` 是/否猜
+# （0.9.477 真红是 3.498×1.15=4.022 被削到 4.000，只剩 0.5% 余量）；现在回放记录
+# 多带第 8 项 thr_raw（cap 截断前的 base×factor），每档直接报：被削几行、哪些宿主、
+# eff-factor 最小/中位、其中红几行。只读展示，判定公式（min(cap, base×factor)）一位不动。
 import argparse
 import importlib.util
 import statistics
@@ -269,6 +274,11 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
     mode="ratio"：只判真按 ratio 家族判过的行（abs 行跳过，理由同 judged_by_ratio）。
     mode="abs"  ：一律用该 env 的 abs 阈值，判全部行 —— 这就是「换成 B 方案后
                   历史会怎么判」的反事实。
+
+    v0.9.487：记录追加第 8 项 thr_raw——cap 截断前的阈值（base×factor；落 abs 时等于
+    abs_thr）。判定公式不变（thr = min(cap, base×factor)）；多这一项是为了让 CAP SCAN
+    能直接算 eff-factor = min(cap, base×factor)/base = factor×min(cap, thr_raw)/thr_raw，
+    不用再靠 cap-binds 猜「削了多少」。既有调用只看下标 0~6，追加第 8 项不改任何旧输出。
     """
     ordered = sorted((row for row in rows if env_of(row) == env), key=lambda row: row[0])
     prior, out = [], []
@@ -282,7 +292,7 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
     for row in ordered:
         p95 = float(row[4])
         if mode == "abs":
-            thr, level = abs_thr, "abs"
+            thr, level, thr_raw = abs_thr, "abs", abs_thr
         elif not judged_by_ratio(row):
             prior.append(row)
             if _recorded_fail(row):
@@ -300,9 +310,14 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
                 extra = streak.get(_host_key_of(row, gt), [])
                 sample = green_prior + (extra if len(extra) >= refresh_k else [])
             base, level = resolve_prior_base(sample, row, gt, host_min, group_min, stat)
-            thr = min(cap, base * factor) if base is not None else abs_thr
+            if base is not None:
+                # v0.9.487：thr_raw 是 cap 截断前的阈值，给 CAP SCAN 算 eff-factor 用。
+                thr_raw = base * factor
+                thr = min(cap, thr_raw)
+            else:
+                thr_raw = thr = abs_thr
         out.append((row[0], row[12], row[10].strip(), p95, thr, level,
-                    p95 > thr + 1e-9))
+                    p95 > thr + 1e-9, thr_raw))
         prior.append(row)
         if _recorded_fail(row):
             streak.setdefault(_host_key_of(row, gt), []).append(row)
@@ -651,7 +666,7 @@ def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
         base_red = sum(1 for rec in base if rec[6])
         base_hard = sum(1 for rec in base if is_hard(rec))
         cells = [f"基准 cap {base_cap:g} 红 {base_red}"]
-        details, margins = [], []
+        details, margins, eff_lines = [], [], []
         for cap in caps[1:]:
             recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
                               abs_by_env, stat=stat, inclusion="green", refresh_k=refresh_k)
@@ -683,11 +698,17 @@ def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
                     f"{rid}:a{att}({bucket})"
                     for (rid, att), bucket in list(per_run.items())[:examples])
             details.append(detail)
+            # v0.9.487：该档的 eff-factor 行紧贴在它的放开明细之前——先说「削了多少」，
+            # 再说「放开的是哪档」，读的人不用回头找 cap-binds。
+            eff_lines.append(cap_eff_line(env, cap, factor, recs))
             if with_margin:
                 margins.append(freed_margin_line(
                     env, f"cap {cap:g}", base, recs, base_hard))
         print(f"CAP SCAN | env {env} | 样本 {len(scoped)} | " + " | ".join(cells))
-        for line in details:
+        # v0.9.487：基准 cap 也报一行 eff-factor（今天 cap 4.0 削了谁、削到多少）。
+        print(cap_eff_line(env, base_cap, factor, base))
+        for eff_line, line in zip(eff_lines, details):
+            print(eff_line)
             print(line)
         if with_margin:
             print(margin_line(env, f"基准 cap {base_cap:g}", base))
@@ -859,6 +880,46 @@ def attribute_rows(rows_to_tag, history, calib_dir, env, cap, factor):
             continue
         buckets.append(ra.summary_line(runs[key], versions, cap, factor, pairs)["bucket"])
     return buckets
+
+
+def eff_factor_of(rec, cap, factor):
+    """这一行在给定 cap 下的有效倍率 eff-factor = min(cap, base×factor)/base（v0.9.487）。
+
+    记 raw = rec[7]（cap 截断前的 base×factor），则 base = raw/factor，
+    eff = min(cap, raw) / (raw/factor) = factor × min(cap, raw) / raw。
+    没被 cap 削的行 eff 恰为名义 factor（1.150）；被削的行越小说明削得越狠——
+    0.9.477 真红 3.498×1.15=4.022 被削到 4.000，eff = 1.143（名义 1.150）。
+    """
+    raw = float(rec[7])
+    if raw <= 0:
+        return factor
+    return factor * min(cap, raw) / raw
+
+
+def cap_eff_line(env, cap, factor, recs):
+    """CAP SCAN 的一档一行：这个 cap 把多少行的有效倍率削短、削到多少（v0.9.487）。
+
+    只统计「被削」的行：thr_raw > cap（base×factor 被 cap 截成 cap）。逐宿主列出
+    行数与最小 eff（与 `--by-host` 同一套 short_cpu 短名），并给出其中已判红的行数
+    ——「被削得最狠的那几行现在是不是正好红着」就是 cap-wall 的直接读数。
+    """
+    capped = [rec for rec in recs if float(rec[7]) > cap + 1e-9]
+    if not capped:
+        return (f"CAP SCAN | env {env} | cap {cap:g} 未被 cap 削任何行"
+                f"（eff-factor 全为名义 {factor:.3f}）")
+    effs = sorted(eff_factor_of(rec, cap, factor) for rec in capped)
+    by_cpu = {}
+    for rec in capped:
+        by_cpu.setdefault(short_cpu(rec[2]), []).append(rec)
+    host_parts = []
+    for cpu, items in sorted(by_cpu.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        host_min = min(eff_factor_of(rec, cap, factor) for rec in items)
+        host_parts.append(f"{cpu} {len(items)} 行（eff 最小 {host_min:.3f}）")
+    red_n = sum(1 for rec in capped if rec[6])
+    return (f"CAP SCAN | env {env} | cap {cap:g} 被 cap 削 {len(capped)} 行"
+            f"（{len(by_cpu)} 台，其中红 {red_n} 行）| eff-factor 最小 {effs[0]:.3f}"
+            f" 中位 {effs[len(effs) // 2]:.3f}（名义 {factor:.3f}）| 按宿主："
+            + " · ".join(host_parts))
 
 
 def short_cpu(cpu):

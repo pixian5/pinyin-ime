@@ -366,6 +366,21 @@ def main() -> int:
           and "新放开 1 行（1 次 run）" in text_cs
           and "放开真回归 0/1 run" in text_cs, text_cs)
     check("cap 扫描声明样本按最大 cap 筛", "cap-scan 样本按最大 cap 4.1 筛" in text_cs, text_cs)
+    # v0.9.487：CAP SCAN 每档报 eff-factor = min(cap, base×1.15)/base。
+    # 夹具：3 条 3.5 → base 3.5、thr_raw 4.025；cap 4.0 把后 3 行的阈值削成 4.000
+    # （eff = 4.0/3.5 = 1.143，名义 1.150），4.02 那行因此红；cap 4.1 时 4.025 不再被削。
+    check("cap 扫描报基准 cap 被削行数与 eff-factor",
+          "CAP SCAN | env ci | cap 4 被 cap 削 3 行（1 台，其中红 1 行）" in text_cs
+          and "eff-factor 最小 1.143 中位 1.143（名义 1.150）" in text_cs, text_cs)
+    check("cap 扫描按宿主列出被削行",
+          "按宿主：Test CPU 3 行（eff 最小 1.143）" in text_cs, text_cs)
+    check("cap 扫描抬 cap 后未被削的行明说未削",
+          "CAP SCAN | env ci | cap 4.1 未被 cap 削任何行（eff-factor 全为名义 1.150）" in text_cs,
+          text_cs)
+    pos_eff41 = text_cs.find("cap 4.1 未被 cap 削任何行")
+    pos_free41 = text_cs.find("cap 4.1 新放开")
+    check("eff-factor 行排在放开明细之前（先削多少、再放开谁）",
+          pos_eff41 >= 0 and pos_free41 > pos_eff41, text_cs)
     code_c1, text_c1 = run_history(cap_rows, ["--modes", "--cap-scan", "4.1"])
     check("--cap-scan 少于两档被拒", code_c1 == 2 and "至少给两个" in text_c1, f"exit {code_c1}")
     code_c2, text_c2 = run_history(cap_rows, ["--modes", "--cap-scan", "4.1,4.0"])

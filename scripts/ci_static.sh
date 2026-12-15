@@ -598,6 +598,12 @@ check "回放自测覆盖被吞红去重" grep -q '被吸收 4/7 行（1 次 run
 check "回放支持 cap 扫描" grep -Fq -- '--cap-scan' scripts/gate-backtest.py
 check "cap 扫描按基准 cap 归因" grep -Fq '归因必须按**基准 cap** 算' scripts/gate-backtest.py
 check "cap 扫描样本按最大 cap 筛" grep -Fq 'cap-scan 样本按最大 cap' scripts/gate-backtest.py
+# v0.9.487：CAP SCAN 每档要报 eff-factor = min(cap, base×1.15)/base——cap 削掉了多少
+# 余量以前只能靠 cap-binds 是/否猜（0.9.477 真红 4.022→4.000 的 0.5% 只能手算）。
+check "回放记录带 cap 前阈值 thr_raw" grep -Fq 'thr_raw' scripts/gate-backtest.py
+check "cap 扫描报 eff-factor 行" grep -Fq 'def cap_eff_line' scripts/gate-backtest.py
+check "eff-factor 口径 min(cap, raw)/raw" grep -Fq 'factor * min(cap, raw) / raw' scripts/gate-backtest.py
+check "cap 扫描逐档打被削行" grep -Fq '被 cap 削' scripts/gate-backtest.py
 check "cap 扫描报敞开真回归" grep -Fq '放开真回归 {real}/{len(units)} run' scripts/gate-backtest.py
 check "回放自测覆盖 cap 扫描" grep -q '放开真回归 0/1 run' scripts/test_gate_backtest.py
 # v0.9.479：refresh（同机连红 k 次刷新）是第三条轴，与 cap 互相独立：

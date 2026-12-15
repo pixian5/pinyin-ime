@@ -1,3 +1,13 @@
+## v0.9.487（2026-12-16）
+
+- `gate-backtest.py --cap-scan` 每档多报一行 `eff-factor = min(cap, base×1.15)/base`（cap 把这行有效倍率削到了多少）：
+  `replay_env()` 记录追加第 8 项 `thr_raw`（cap 截断前的 `base×factor`；落 abs 时=abs_thr），
+  新增 `eff_factor_of()`（`factor×min(cap, raw)/raw`）与 `cap_eff_line()`（被削行数/宿主数/其中红几行/eff 最小与中位/按宿主最小 eff），
+  基准 cap 与每个候选 cap 各一行，排在放开明细之前。判定公式 `thr = min(cap, base×factor)` 一位不动。
+- 实测（env ci，443 行 judge=ratio）：cap 4.0 被削 66 行（3 台：7763 55 · 9V74 7 · 8370C 4，其中红 22 行），eff 最小 1.049 中位 1.123；
+  cap 4.1 被削 30 行（2 台：7763 23 · 9V74 7，其中红 3 行），eff 最小 1.075 中位 1.139；红数 85→73 与归因逐数不变。
+- 测试：`GATE_BACKTEST_TEST` 111→115（+4）；`ci_static` +4；8 种既有调用新旧脚本 md5 全 SAME；VERSION 0.9.487，CLI 已重建；只读，`thresholds.json` 未动。
+
 ## v0.9.486（2026-12-16）
 
 - `ci-red-probe.sh` streak 段修「本次为第 n+1 次红」+1 口径 bug：CI 当场 `gate-stable.sh` 失败时已把本 run 的 fail 行写进工作区 history
