@@ -1,0 +1,5 @@
+timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1	gate	judge	data	run_id	run_attempt
+2026-12-15T00:47:32+00:00	0.9.467	decode-gate	2.040	2.837	0.000	0.000	ci	3.123	9.14	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-84	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.03	ok	ratio	host	49431684490	1
+2026-12-15T00:48:18+00:00	0.9.467	decode-gate	2.045	2.832	0.000	0.000	ci	3.263	13.22	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-84	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.01	ok	ratio	host	49431684490	1
+2026-12-15T00:49:03+00:00	0.9.467	decode-gate	2.043	2.835	0.000	0.000	ci	3.260	13.05	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-84	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.00	ok	ratio	host	49431684490	1
+2026-12-15T00:49:49+00:00	0.9.467	decode-gate	2.046	2.819	0.000	0.000	ci	3.260	13.54	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-133-84	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.00	ok	ratio	host	49431684490	1
