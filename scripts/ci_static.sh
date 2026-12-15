@@ -239,6 +239,17 @@ check "CI 失败步骤调红跑探针" grep -Fq 'bash scripts/ci-red-probe.sh' .
 check "CI 探针步骤只在失败时跑" awk '/if: failure\(\)/ { seen = 1 } /ci-red-probe\.sh/ { if (seen) hit = 1 } END { exit !hit }' .github/workflows/ci.yml
 check "红跑探针跳过空 history" grep -Fq 'history 不存在或为空' scripts/ci-red-probe.sh
 check "红跑探针失败不改结论" grep -Fq 'exit 0' scripts/ci-red-probe.sh
+# v0.9.470：红跑探针要报「本机第几次红」——归因只判 baseline-deadlock，给不出连红长度，
+# 而「同机连红 N 次刷新基线」这个待拍板选项的 N 只能来自连红长度。
+check "红跑探针报本机连红" grep -Fq -- '--streak-line' scripts/ci-red-probe.sh
+check "红跑探针连红门槛放宽到 1" grep -Fq -- '--streak-min 1' scripts/ci-red-probe.sh
+# 白名单漂移守卫：探针的输出白名单必须指回真实存在的行前缀。
+# 0.9.468/0.9.469 加了两类新诊断行之后，白名单若继续停在 0.9.466 的三种，
+# 红跑日志会「看起来正常」但缺掉最新的两类——这类静默缺行只能靠对源脚本校验。
+check "探针白名单指向真实表头" grep -Fq 'BASELINE AUDIT |' scripts/gate-baseline-audit.py
+check "探针白名单指向真实档位行" grep -Fq 'BANDS |' scripts/gate-baseline-audit.py
+check "探针白名单指向真实尾扫行" grep -Fq 'TAIL SCAN |' scripts/gate-baseline-audit.py
+check "探针连红行来源存在" grep -Fq 'RUN AUDIT STREAK |' scripts/gate-run-audit.py
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh

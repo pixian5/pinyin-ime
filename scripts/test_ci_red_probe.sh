@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=10
+EXPECTED_CHECKS=13
 checks=0
 fails=0
 
@@ -63,10 +63,35 @@ expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | TAIL SCAN |' && echo 1 ||
 # 宿主明细每台一行（40+ 行）必须被过滤掉：输出只能由白名单前缀组成，
 # 否则读红跑日志的人又要在一屏明细里找那三行关键信息。
 bad_lines="$(printf '%s\n' "$out" | grep -vcE \
-  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \|)' || true)"
+  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \|)' || true)"
 expect "$([ "${bad_lines:-0}" = "0" ] && echo 1 || echo 0)" "输出只含白名单行（越界 ${bad_lines:-0} 行）"
 lines="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
 expect "$([ "$lines" -le 20 ] && echo 1 || echo 0)" "输出行数受控（实测 ${lines} 行 <= 20）"
+
+# v0.9.470：本机连红必须出现在红跑日志里——「第几次红」决定该重跑还是该刷基线。
+# 夹具的 cpu/host 必须是本机真值，否则 --streak-line 按 (cpu,host) 双键挑不到记录。
+CPU_REAL="$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)"
+HOST_REAL="$(hostname 2>/dev/null || true)"
+if [ -n "${CPU_REAL:-}" ] && [ -n "${HOST_REAL:-}" ]; then
+  STREAK_HIST="$TMP/streak.tsv"
+  {
+    printf '%s\trun_id\trun_attempt\n' "$HEADER"
+    for spec in "2026-12-12T01:00:00+08:00 r1" "2026-12-12T03:00:00+08:00 r2"; do
+      ts="${spec% *}"; rid="${spec#* }"
+      printf '%s\t0.9.466\tdecode-ci\t2.000\t3.600\t0.000\t0.000\tci\t4.000\t10.00\t%s\t4\t%s\t\t0.5\tfail\tratio\thost\t%s\t1\n' \
+        "$ts" "$CPU_REAL" "$HOST_REAL" "$rid"
+    done
+  } > "$STREAK_HIST"
+  out_streak="$(HISTORY="$STREAK_HIST" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"; rc_streak=$?
+  expect "$([ "$rc_streak" = "0" ] && printf '%s' "$out_streak" | grep -q 'streak | 本机历史连红 2 次' && echo 1 || echo 0)" \
+    "本机 2 连红：探针报「本次为第 3 次红」"
+  expect "$(printf '%s' "$out_streak" | grep -q '本次为第 3 次红' && echo 1 || echo 0)" "连红行给出本次序号（不是只报历史数字）"
+else
+  expect 0 "本机 cpu/host 不可读，连红用例无法构造"
+  expect 0 "本机 cpu/host 不可读，连红用例无法构造"
+fi
+expect "$(printf '%s' "$out" | grep -q 'streak | 本机历史无连红记录' && echo 1 || echo 0)" \
+  "夹具宿主与本机不符时，连红行只打「无连红记录」而不编数字"
 
 # 空 history → skip
 : > "$TMP/empty.tsv"

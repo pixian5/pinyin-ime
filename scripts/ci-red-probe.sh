@@ -7,6 +7,10 @@
 #
 # 只读：不改阈值、不改判定、不写仓库；脚本自身任何失败都只打一行、以 0 退出，
 # 绝不影响 job 结论（红跑归因 ci-red-attrib.sh 同款约定）。
+#
+# v0.9.470：补「这是本机第几次红」。归因只能判「同机上一条也是 fail」（baseline-deadlock），
+# 给不出连红长度；而待拍板的「同机连红 N 次刷新基线」里，N 的依据正是连红长度。
+# 注意 history 尚未含本次（回捡才写入），所以打印的是「历史连红 n 次 → 本次为第 n+1 次」。
 set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 0
@@ -47,5 +51,25 @@ printf '%s\n' "$out" | awk -v p="$PREFIX" '
   # CAP-BOUND 是 cap 拍板的直接对象，明细行里只保留这一种。
   /CAP-BOUND/         { print p " | host | " $0; next }
 '
+# 4) 本机连红（v0.9.470）。
+# 红跑最需要的一句话是「这台机器已经是第几次红了」：第 2 次起多半不是又变慢，
+# 而是基线还停在旧档（green-only 不自愈）——那就不该重跑，该刷新基线或换宿主。
+# 用 --streak-min 1：本次红之前只要红过一次（历史连红 1）就值得说，默认门槛 2 会把它吞掉。
+CPU_MODEL="$(awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo 2>/dev/null)"
+HOST_FULL="$(hostname 2>/dev/null || true)"
+if [ -n "${CPU_MODEL:-}" ] && [ -n "${HOST_FULL:-}" ]; then
+  STREAK_LINE="$(PYTHONPATH=scripts python3 scripts/gate-run-audit.py --env ci --history "$HISTORY" \
+      --data host --streak-line --streak-min 1 \
+      --cpu "$CPU_MODEL" --host "$HOST_FULL" 2>/dev/null || true)"
+  if [ -n "$STREAK_LINE" ]; then
+    # 当前连红 n / red-age Xh 从固定字段里取；取不到就给 -，绝不编数。
+    STREAK_CUR="$(printf '%s' "$STREAK_LINE" | awk -F' \\| ' '{for(i=1;i<=NF;i++){if($i ~ /^当前连红 /){sub(/^当前连红 /,"",$i); print $i; exit}}}')"
+    STREAK_AGE="$(printf '%s' "$STREAK_LINE" | awk -F' \\| ' '{for(i=1;i<=NF;i++){if($i ~ /^red-age /){sub(/^red-age /,"",$i); print $i; exit}}}')"
+    say "streak | 本机历史连红 ${STREAK_CUR:--} 次（red-age ${STREAK_AGE:--}）| history 未含本次，本次为第 $(( ${STREAK_CUR:-0} + 1 )) 次红 | 若为第 2 次起，优先查基线是否停在旧档，别急着重跑"
+  else
+    say "streak | 本机历史无连红记录（history 未含本次）"
+  fi
+fi
+
 say "done"
 exit 0
