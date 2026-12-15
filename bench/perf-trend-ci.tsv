@@ -82,3 +82,4 @@ version	timestamp	env	host_cpu	cores	host_name	load1	thr_ms	p50_ms	p95_min_ms	p9
 0.9.470	2026-12-15T03:27:45+00:00	ci	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	runnervmdxvd2	1.09	4.000	2.552	3.470	3.500	3.586	0.95	12.51	10	ci-run 49454182699 a1	0	ratio	host
 0.9.471	2026-12-15T04:44:22+00:00	ci	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-137-27	1.01	3.174	1.985	2.649	2.669	2.729	0.99	15.91	10	ci-run 49464568266 a1	0	ratio	host
 0.9.472	2026-12-15T05:15:59+00:00	ci	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-138-178	1.02	3.038	1.943	2.607	2.639	2.663	0.63	13.12	10	ci-run 49468738278 a1	0	ratio	host
+0.9.473	2026-12-15T06:50:17+00:00	ci	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-132-194	1.02	3.160	1.998	2.700	2.744	2.913	2.31	13.15	10	ci-run 49481738771 a1	0	ratio	host
