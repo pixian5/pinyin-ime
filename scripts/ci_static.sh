@@ -572,6 +572,14 @@ check "回放口径对比以落盘 thr 为准" grep -q 'thr 来自落盘 thr_ms'
 check "回放复算基线须标明非真相" grep -q '复算基线，非当时真相' scripts/gate-backtest.py
 check "回放自测覆盖 recorded/abs/counterf" grep -q 'MODE counterf | rows 2 | fail 1' scripts/test_gate_backtest.py
 check "回放自测覆盖 ci recorded 用落盘 thr" grep -q 'MODE recorded | rows 2 | fail 0' scripts/test_gate_backtest.py
+# v0.9.476：基线收不收红样本是总输g 待拍板项，回放要能给出「换口径后还剩几次红」。
+# 两个口径必须写死：只回放 judge=ratio 家族（unknown 行当年按 abs 判，套 ratio 必产假红）、
+# 红样本必须留在表里（sample_usable 把 fail 行挡掉，拿它算收样对比会得到 3/391 的假分母）。
+check "回放支持收样口径" grep -Fq -- '--inclusion-compare' scripts/gate-backtest.py
+check "收样对比含红样本口径" grep -Fq 'def inclusion_usable' scripts/gate-backtest.py
+check "收样对比先报 recorded" grep -Fq 'recorded {recorded}' scripts/gate-backtest.py
+check "收样对比不许当结论" grep -Fq '少红不等于变好' scripts/gate-backtest.py
+check "回放自测覆盖三种收样口径" grep -q 'refresh3 4 (-3)' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

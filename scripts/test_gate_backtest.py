@@ -18,7 +18,7 @@ CPU = "Test CPU"
 def history_row(ts: str, p95: float, host: str, *, mode: str = "decode-gate",
                 margin: float | None = None, cpu: str = CPU,
                 judge: str | None = None, env: str = "local",
-                thr: float = 4.0) -> str:
+                thr: float = 4.0, gate: str = "ok") -> str:
     # thr 是落盘的第 9 列（当次真实阈值）；--modes 的 recorded 行直接拿它判，
     # 不用复算基线——这正是它比回放可信的原因。
     real_margin = (thr - p95) / thr * 100.0 if margin is None else margin
@@ -29,7 +29,7 @@ def history_row(ts: str, p95: float, host: str, *, mode: str = "decode-gate",
     ]
     # v0.9.374：judge 非空时写 17 列（gate=ok + 判定方式），用于验证 abs 行不被回放。
     if judge is not None:
-        fields += ["ok", judge]
+        fields += [gate, judge]
     return "\t".join(fields)
 
 
@@ -291,6 +291,34 @@ def main() -> int:
     check("cap 4.0 无基线落 ci abs 4.0，3.6 判绿",
           policy_counts(text_cap40).get("host-first", {}).get("fail") == 0, text_cap40)
     check("回放打印样本口径 cap", "GATE BACKTEST SAMPLE | cap 4.200" in text_cap42, text_cap42)
+
+    # v0.9.476：基线收不收红样本（green / all / 连红 k 次刷新）——拍板需要的分母。
+    # 夹具：3 条 2.0 绿 → 5 条 2.5 红 → 2 条 2.5 绿（机器漂了，基线没漂）。
+    drift_rows = ([history_row(f"2026-12-10T08:0{i}:00+08:00", 2.0, "host-drift",
+                               env="ci", judge="ratio") for i in range(3)]
+                  + [history_row(f"2026-12-10T09:0{i}:00+08:00", 2.5, "host-drift",
+                                 env="ci", judge="ratio", gate="fail", thr=2.3)
+                     for i in range(5)]
+                  + [history_row(f"2026-12-10T10:0{i}:00+08:00", 2.5, "host-drift",
+                                 env="ci", judge="ratio", thr=2.9) for i in range(2)])
+    code_inc, text_inc = run_history(drift_rows, ["--modes", "--env", "ci",
+                                                  "--inclusion-compare"])
+    check("收样对比退出码 0 且有 INCLUSION 行",
+          code_inc == 0 and "INCLUSION | env ci |" in text_inc, text_inc.strip()[:200])
+    check("收样对比只回放 judge=ratio 家族（样本 10）", "样本 10（judge=ratio 家族）" in text_inc,
+          text_inc)
+    # 手算依据（median 的偶数取中间两值均值，最容易算错的一步）：
+    #   红样本 <2 条时 prior=[2,2,2] → med 2.0 → thr 2.3，仍红；
+    #   红样本满 3 条 prior=[2,2,2,2.5,2.5,2.5] → med 2.25 → thr 2.5875，2.5 过。
+    check("green 口径与 recorded 同量级（7 vs 5，差 +2）",
+          "green 7（recorded 5，差 +2）" in text_inc, text_inc)
+    check("all 口径少 4 次红（红样本进基线，中位被抬到 2.25）", "all 3 (-4)" in text_inc, text_inc)
+    check("refresh3 少 3 次红（比 all 多红 1 次：连红被绿行打断后基线又掉回去）",
+          "refresh3 4 (-3)" in text_inc, text_inc)
+    check("行尾写明「少红不等于变好」", "少红不等于变好" in text_inc, text_inc)
+    code_rk, text_rk = run_history(drift_rows, ["--modes", "--refresh-k", "0"])
+    check("--refresh-k 0 被拒（连红 0 次就收红样本等于不要门禁）",
+          code_rk == 2 and "refresh-k" in text_rk, f"exit {code_rk}")
 
     code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,

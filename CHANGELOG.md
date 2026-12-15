@@ -1,3 +1,17 @@
+## v0.9.476（2026-12-15）
+
+- `gate-backtest.py` 增 `--inclusion all|green|refresh`（+`--refresh-k`，默认 3）与
+  `--inclusion-compare`：回答「基线收不收红样本，历史上会少红几次」。
+  默认 `all` 与改动前输出完全一致（`--modes` 全表 `diff` IDENTICAL）。
+- 两个差点算错的口径写进代码：只回放 `judge=ratio/relative`（`unknown` 是 16 列时代按 abs 判的旧行，
+  套 ratio 必产假红：含 unknown 71 红、只留 ratio 家族 72 红）；收样表用 `inclusion_usable()`
+  ——与 `sample_usable` 只差「不排除 fail 行」，否则分母里根本没有红（第一版跑出 3/391）。
+- 实测 env ci 406 行：`green 72（recorded 68，差 +4）| all 44 (−28) | refresh3 65 (−7）`。
+  `all` 少 39% 的红、`refresh3` 只少 10%；行尾写死「少红不等于变好：真回归也会抬高基线」。
+- `test_gate_backtest.py` 54→60（漂移夹具三口径、`--refresh-k 0` 被拒、行尾声明必须存在），
+  `ci_static` 增 5 条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.475（2026-12-15）
 
 - `gate-baseline-audit.py` 增只读 `--focus-host` / `--focus-cpu` / `--focus-line`：

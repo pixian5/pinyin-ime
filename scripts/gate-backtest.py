@@ -17,6 +17,13 @@
 # 也就是相对自己这台机器的常态没有变慢，fail 只可能来自实例间系统性偏移。
 # 只读 history，不写盘、不改阈值、不参与门禁判定。
 #
+# v0.9.476：加「基线收不收红样本」这一维（--inclusion / --inclusion-compare）。
+# 这是总输g 待拍板的一件事：现状 green-only（红样本永不进基线），另两个候选是
+# all（红样本也进）与「同机连红 k 次后刷新」。回放能给出的只有一半答案——
+# 换口径后**还剩几次红**；至于「少掉的那些红里有没有真回归」，history 自己判不了
+# （真回归恰恰会抬高基线），必须靠探针的 host-slow 归因，所以输出里写明这一句，
+# 不许拿「少红」当「变好」。
+#
 # v0.9.374：只判「当时真是 ratio 判的」行。history 第 17 列 judge 为 abs 的行，
 # 判定用的是 env abs（如 4.0ms），拿它的 p95 去套 ratio 阈值必然「fail」——
 # 这是假的。实测全表 105 条里 4 条属此类。judge=unknown 的旧行仍按老口径打分
@@ -189,8 +196,43 @@ def resolve_prior_base(prior, row, gt, host_min, group_min, stat="median"):
     return None, "abs"
 
 
+def inclusion_usable(row, cap_ms) -> bool:
+    """收样对比专用的可用性口径：与 `gt.sample_usable` 只差一条——**不排除 fail 行**。
+
+    红样本必须留在表里：它既是「还剩几次红」的分子，也是 refresh 口径要被收进基线的那批。
+    `sample_usable` 把 fail 行挡掉是对的（基线不该被失败样本拖高），但那意味着
+    「拿它筛出来的表根本不含红」——用它算收样对比会得到 3/391 这种假数字。
+    margin 一致性仍照查：红行的 margin 天生为负，只要求它与 (thr-p95)/thr 自洽。
+    """
+    cap_limit = float(cap_ms)
+    try:
+        p95 = float(row[4])
+        thr = float(row[8])
+        margin = float(row[9])
+    except (IndexError, ValueError):
+        return False
+    if p95 <= 0 or thr <= 0 or thr > cap_limit:
+        return False
+    calculated = (thr - p95) / thr * 100.0
+    return abs(calculated - margin) <= 0.1
+
+
+def _recorded_fail(row) -> bool:
+    """history 第 16 列 gate 的原样值——「当时红没红」，与任何回放口径无关。"""
+    return len(row) > 15 and (row[15] or "").strip().lower() == "fail"
+
+
+def _host_key_of(row, gt):
+    """宿主键必须与 gate-threshold.row_key 同构：CPU|核数|hostname。
+
+    只按 hostname 聚簇会把 9V45 的快样本算进 7763 的连红里（同名 runner 见过 5 种 CPU），
+    连红长度一旦算错，「连红 k 次刷新」这个候选的 k 就失去了依据。
+    """
+    return (gt.normalize_cpu(row[10].strip()), row[11].strip(), row[12].strip())
+
+
 def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env,
-               stat="median"):
+               stat="median", inclusion="all", refresh_k=3):
     """整张 history 里只挑某个 env、按时间重放，返回逐条记录。
 
     记录：(ts, host, cpu, p95, thr, level, fail)。
@@ -200,6 +242,12 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
     """
     ordered = sorted((row for row in rows if env_of(row) == env), key=lambda row: row[0])
     prior, out = [], []
+    # inclusion 只决定「谁能进基线」，判定公式（min(cap, base*factor)）一位不动。
+    #   all      ：红样本也进（本脚本历来如此，默认值保持既有输出不变）
+    #   green    ：只有 gate=ok 的样本进（生产现状）
+    #   refresh  ：绿样本 + 「该宿主当前连红 >= refresh_k」时的那串红样本
+    green_prior = []
+    streak = {}
     abs_thr = min(cap, float(abs_by_env.get(env, cap)))
     for row in ordered:
         p95 = float(row[4])
@@ -207,16 +255,78 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
             thr, level = abs_thr, "abs"
         elif not judged_by_ratio(row):
             prior.append(row)
+            if _recorded_fail(row):
+                streak.setdefault(_host_key_of(row, gt), []).append(row)
+            else:
+                green_prior.append(row)
+                streak[_host_key_of(row, gt)] = []
             continue
         else:
-            base, level = resolve_prior_base(prior, row, gt, host_min, group_min, stat)
+            if inclusion == "all":
+                sample = prior
+            elif inclusion == "green":
+                sample = green_prior
+            else:
+                extra = streak.get(_host_key_of(row, gt), [])
+                sample = green_prior + (extra if len(extra) >= refresh_k else [])
+            base, level = resolve_prior_base(sample, row, gt, host_min, group_min, stat)
             thr = min(cap, base * factor) if base is not None else abs_thr
         out.append((row[0], row[12], row[10].strip(), p95, thr, level,
                     p95 > thr + 1e-9))
         prior.append(row)
+        if _recorded_fail(row):
+            streak.setdefault(_host_key_of(row, gt), []).append(row)
+        else:
+            green_prior.append(row)
+            streak[_host_key_of(row, gt)] = []
     return out
 
 
+def inclusion_compare(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
+                      stat="median", refresh_k=3):
+    """一行对比三种「基线收不收红样本」的回放结果（只读）。
+
+    两个必须写进代码的口径：
+
+    1. **只回放 judge=ratio/relative 的行**。`unknown` 是 16 列时代的旧行，当年按 env abs
+       判（4.0ms），拿它套 ratio 阈值必然产假红：实测同一张表，含 unknown 是 71 红，
+       只留 ratio 家族是 72 红但对得上 history 记录的 73 —— 前者是「行多了但错」。
+    2. **先报 recorded 再报回放**。green 口径的回放红数必须贴着 recorded 才算模型可信；
+       贴着才有资格谈另外两个口径少了多少。本次实测差 1（72 vs 73）。
+
+    输出的是**还剩几次红**，不是「变好多少」：真回归恰恰会把基线抬高，
+    「少红」既可能是自伤消失，也可能是真问题被吸收——这一层只能靠探针归因，
+    history 自己判不了，所以行尾把这句话写死，防止被当成结论引用。
+    """
+    for env in envs:
+        scoped = [
+            row for row in rows
+            if env_of(row) == env
+            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
+            in ("ratio", "relative")
+        ]
+        if not scoped:
+            print(f"INCLUSION | env {env} | 无 judge=ratio 家族样本")
+            continue
+        recorded = sum(1 for row in scoped if _recorded_fail(row))
+        counts = []
+        for label, incl in (("green", "green"), ("all", "all"),
+                            (f"refresh{refresh_k}", "refresh")):
+            recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
+                              abs_by_env, stat=stat, inclusion=incl, refresh_k=refresh_k)
+            counts.append((label, len(recs), sum(1 for r in recs if r[6])))
+        parts = []
+        base_red = counts[0][2]
+        for label, scored, red in counts:
+            cell = f"{label} {red}"
+            if label == "green":
+                cell += f"（recorded {recorded}，差 {red - recorded:+d}）"
+            else:
+                cell += f" ({red - base_red:+d})"
+            parts.append(cell)
+        print(f"INCLUSION | env {env} | 样本 {len(scoped)}（judge=ratio 家族）| "
+              + " | ".join(parts)
+              + " | 少红不等于变好：真回归也会抬高基线，需用探针 host-slow 归因核对")
 def report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env,
                      fail_limit=20, stat="median"):
     """一个 env 三种读法并排：recorded（落盘 thr）/ abs（B 方案）/ counterf（回放）。
@@ -512,12 +622,30 @@ def main(argv=None):
         help="--modes 对比哪些执行环境（默认 all：local 与 ci 各一张表）",
     )
     parser.add_argument(
+        "--inclusion", choices=("all", "green", "refresh"), default="all",
+        help="只读：基线收不收红样本（all 默认=历来回放口径 / green=生产现状 / refresh=同机连红 k 次后收）",
+    )
+    parser.add_argument(
+        "--refresh-k", type=int, default=3,
+        help="只读：--inclusion refresh 用，连红达到几次才把那串红样本收进基线（默认 3，<1 被拒）",
+    )
+    parser.add_argument(
+        "--inclusion-compare", action="store_true",
+        help="只读：一行对比 green / all / refresh-k 三种收样口径还剩几次红（--modes 同坐标系）",
+    )
+    parser.add_argument(
         "--modes", action="store_true",
         help="跨机型按生产口径重放整张 history，并排 ratio 与 env abs 两种判定（只读）",
     )
     args = parser.parse_args(argv)
     if args.all_groups and (args.cpu or args.cores):
         parser.error("--all-groups 与 --cpu/--cores 不能同时使用")
+    if args.refresh_k < 1:
+        parser.error("--refresh-k 必须 >= 1（连红 0 次就收红样本等于不要门禁）")
+    if args.inclusion_compare and not args.modes:
+        # 对比必须在「整张表按 env 重放」的坐标系里做，单分组切片会把别的机型样本
+        # 抽走，算出来的连红长度和基线都不是生产形态。
+        args.modes = True
     if args.modes and (args.all_groups or args.first_run or args.cpu or args.cores):
         # --modes 是「整张表按 env 重放」，跟单分组/首跑不是同一个坐标系，混用只会
         # 得到一张自相矛盾的表；直接拒掉比默默取其一安全。
@@ -572,7 +700,16 @@ def main(argv=None):
             "ci": float(gt._CFG["ci_abs_ms"]),
         }
         envs = ("local", "ci") if args.env == "all" else (args.env,)
+        # 收样对比必须用「含红样本」的表（见 inclusion_usable），否则分母是假的。
+        rows_inc = [
+            row for row in gt.read_rows(path)
+            if gt.host_key_matches(row) and inclusion_usable(row, cap)
+        ]
         for env in envs:
+            if args.inclusion_compare:
+                inclusion_compare(rows_inc, (env,), gt, factor, cap, host_min, group_min,
+                                  abs_by_env, stat=stat, refresh_k=args.refresh_k)
+                continue
             report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env,
                              stat=stat)
         return 0
