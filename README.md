@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.473`（2026-12-15）
+当前源码版本：`0.9.474`（2026-12-15）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **history 拼错显形（0.9.474）**：`skip-mode` 里混着的「自家 mode 拼错」单独计数 `mode_typo`——`decode-gat` / `decode_gate` / `decode-gate ` 尾空格这类行，以前被当成「别的 benchmark」静默跳过：基线少一条样本，若它还是 `gate=fail`，红证据也一起消失，而 `HISTORY SHAPE` 照旧打 `verdict ok`。0.9.471 让「丢行」可见，这一版让**「丢的是不是自己的数据」**也可见。三条判据（只差分隔符 / 前缀且一致到第 8 字符 / 编辑距离 ≤2 且两侧 ≥6）保证 `ipc`/`split`/`core` 零误报，而 `decode` 这种「只是名字短」不算拼错。`HISTORY SHAPE` 行多一格 `mode-typo N (例子)`，`verdict` 增一档且仍以 `bad` 优先；`--strict` 不因此 exit 3（拦不拦属拍板）。真 history 578 行实测 `skip-mode 4 / mode-typo 0 / verdict ok`——**「0」从「没查过」变成「查过，是 0」**。`HISTORY SHAPE TEST 21/21`（13→21）。只读，不改阈值/判定/D。详见 **[history 拼错显形](docs/20261215-1630-history拼错显形-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261215-1630-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261215-1630-下一步待实现-豆包.md)**。
 - **红跑的六档分布（0.9.473）**：`gate-red-attrib.py --mix` 把所有红 attempt 归六档数成一行——实测 `红 16 次 | cap-wall 5 | baseline-deadlock 5 | host-slow 6 | 自伤嫌疑（cap 墙+僵死）10/16 62%`。单条归因只答「这次为什么红」，答不了「我们的红里有多少是自伤」，而后者才是基线/cap 拍板要的分母：**六成以上的红不是机器变慢**，是 cap 太低 + 基线不吸收红——两个来源要一起动，只动一个另一头照样红。分档口径完全复用 `classify()`（零新增判定）；没有 calib pair 的红单列 `无标定`，不硬算成 boundary-noise。`GATE_RED_ATTRIB_TEST 13/13`。只读，不接开工快照（按需手敲）。详见 **[红跑的六档分布](docs/20261215-1432-红跑分布自伤占比-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261215-1432-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261215-1432-下一步待实现-豆包.md)**。
 - **文档轨迹可检查（0.9.472）**：新增 `scripts/check_docs_trail.py`，逐项核对最新一版的三篇 docs（正文 / 当前开发进度 / 下一步待实现）是否存在且正文含该版本号、README 是否指向、`文档索引.md` 是否登记，并校验 `VERSION` 与 `CHANGELOG` 首条一致。版本号按**整段匹配**（`0.9.47` 不命中 `0.9.471`），正文篇不许拿「进度/下一步」顶替。`ci_static` 增三条守卫——**从这一版起漏写 docs 是红**，不再静默通过；这条规矩是总输g 定的，两百多个版本全靠手工维持却没人检查，三轮之后接手的人只看到「README 里没有这一版」，分不清没做还是没写文档。`DOCS TRAIL TEST 10/10`（合成仓库自测）。只读，不碰阈值/判定/D。详见 **[文档轨迹可检查](docs/20261215-1302-文档轨迹可检查-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261215-1302-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261215-1302-下一步待实现-豆包.md)**。
 - **history 丢行显形（0.9.471）**：`read_rows` 拆出 `read_rows_with_stats`，把四种「静默 continue」（短行/非门禁 mode/p95 非数字/p95<=0）如实计数，并**单独计 `fail_drop`**——被跳过的行里 `gate=fail` 的条数。动机是不对称：坏行只是少一条样本，**丢一条 fail 行等于抹掉一次红**，`run-red` 与连红统计会一起变好看。新工具 `scripts/history_shape.py` 打一行 `HISTORY SHAPE | lines 566 | used 562 | bad 0 | skip-mode 4 | fail-drop 0 | verdict ok`，`--only-bad` 让开工快照在干净 history 下一个字都不加（`GATE_STATUS_SHAPE=0` 可关）。实测 4 行 skip-mode 是 `ipc`/`split`/`core` 其它 benchmark，不是坏行。`HISTORY SHAPE TEST 13/13`。只读，坏行暂不拦 CI（属拍板项）。详见 **[history 丢行显形](docs/20261215-1231-history丢行显形-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261215-1231-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261215-1231-下一步待实现-豆包.md)**。

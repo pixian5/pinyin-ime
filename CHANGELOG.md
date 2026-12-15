@@ -1,3 +1,20 @@
+## v0.9.474（2026-12-15）
+
+- `gate-threshold.py` 增 `mode_near_miss()`：`skip-mode` 里「长得像自家 mode 拼错」的行
+  （`decode-gat` / `decode_gate` / `decode-gate ` 尾空格 / `decod-gate`）单独计 `mode_typo`。
+  动机：这类行会被当成「别的 benchmark」静默跳过——基线少一条样本，如果它还是 `gate=fail`，
+  红证据也一起消失，而 `HISTORY SHAPE` 照旧打 `verdict ok`。0.9.471 让「丢行」可见了，
+  这一版让「丢的是不是自己的数据」也可见。
+- 三条判据：只差分隔符 / 前缀且长度差 ≤3 且至少一致到第 8 字符 / 编辑距离 ≤2 且两侧长度 ≥6。
+  `ipc`/`split`/`core` 零误报（不喊狼来了），`decode` 这类「只是名字短」也不算拼错。
+- `HISTORY SHAPE` 行插入 `mode-typo N (例子)`，`verdict` 增一档：`bad` > `fail-drop` > `mode-typo` > `ok`；
+  `--only-bad` 在只有拼写错时也打印，`--strict` 不因此 exit 3（拦不拦 CI 属拍板项）。
+- `mode_typo` 是 `skip_mode` 的子集，不是新桶：`used` 与门禁实际样本数一位没变。
+- `test_history_shape.py` 13→21（拼错计数与例子、verdict、`--strict` 不报、`--only-bad` 放行、
+  尾空格、其它 benchmark 不误报、例子去重且最多 3 个、gate-status 集成）；`ci_static` 增 5 条守卫
+  （含「`GATE_MODES` 名单未变」，改名单就是改判定面）。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.473（2026-12-15）
 
 - `gate-red-attrib.py` 增 `--mix`：把**所有红 attempt** 各自归到六档，数成一行

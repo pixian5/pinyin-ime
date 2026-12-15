@@ -265,6 +265,15 @@ check "坏行工具单测通过" python3 scripts/test_history_shape.py
 check "gate-status 打坏行行" grep -Fq 'history_shape.py --history' scripts/gate-status.sh
 check "gate-status 坏行行可关" grep -Fq 'GATE_STATUS_SHAPE' scripts/gate-status.sh
 check "gate-status 只在有坏行时打" grep -Fq -- '--only-bad' scripts/gate-status.sh
+# v0.9.474：skip-mode 里藏着的「自家 mode 拼错」要单列。写 history 的脚本把 mode 写成
+# `decode-gat`，那行会被当成「别的 benchmark」静默跳过——基线少样本、红证据也可能一起消失，
+# 而 `skip-mode 4` 和合法的 ipc/split/core 长得一模一样。
+check "拼写错识别存在" grep -Fq 'def mode_near_miss' scripts/gate-threshold.py
+check "拼写错在读行处计数" grep -Fq 'near = mode_near_miss(cols[2])' scripts/gate-threshold.py
+check "拼写错进 shape 行" grep -Fq 'mode-typo {typo}' scripts/history_shape.py
+check "拼写错只报不判" grep -Fq 'if stats["bad"]:' scripts/history_shape.py
+# 守卫：门禁 mode 名单是判定口径的一部分，改它就是改判定面，必须走拍板而不是顺手加。
+check "门禁 mode 名单未变" grep -Fq 'GATE_MODES = ("decode-gate", "decode-ci")' scripts/gate-threshold.py
 # v0.9.472：文档轨迹是总输g 定的规矩（每轮三篇 docs + README 指向 + 索引登记），
 # 两百多个版本全靠手工维持、却没有任何检查——漏写一篇、忘加链接一律静默通过。
 # 这里把它变成可执行的不变量：最新一版的三篇 docs 必须存在且 version 对得上。

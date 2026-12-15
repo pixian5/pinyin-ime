@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-15 14:32（0.9.473）
+- 交接时间：2026-12-15 16:30（0.9.474）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.473`
+- 当前版本：`0.9.474`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.474（16:30 源码轮）**：`gate-threshold.py` 增 `mode_near_miss()`（+`_levenshtein()`）——`skip-mode` 里「长得像自家 mode 拼错」的行单独计 `mode_typo`（`decode-gat` / `decode_gate` / 尾空格 / `decod-gate`）。此前这类行被当成「别的 benchmark」静默跳过：基线少一条样本，若还是 `gate=fail` 红证据一起消失，而 `HISTORY SHAPE` 照旧 `verdict ok`。三条判据：只差分隔符 / 前缀且长度差 ≤3 且一致到第 8 字符 / 编辑距离 ≤2 且两侧 ≥6；`ipc`/`split`/`core` 零误报，`decode` 这种「名字短」不算拼错。`HISTORY SHAPE` 行多一格 `mode-typo N (例子)`，`verdict` 增一档（`bad`>`fail-drop`>`mode-typo`>`ok`），`--only-bad` 放行、`--strict` 不因此 exit 3。`mode_typo` 是 `skip_mode` 子集，`used` 一位没变。实测 `lines 578 / used 574 / skip-mode 4 / mode-typo 0 / verdict ok`。`HISTORY SHAPE TEST 21/21`（13→21）、`ci_static` 增 5 条（含 `GATE_MODES` 名单未变）。只读，不改阈值/判定/D。
 - **0.9.467 CI 已定论**：run `49431684490` 整 run **success**（`p95 2.819 / thr 3.260 / ratio 0.994 / gate ok`），日志确认 `GATE RUN AUDIT TEST 25/25 OK`；回捡 history +4（total 554）、sidecar 4/4 ok、趋势 +1（total 78）、calib 3 行，回捡后连红统计未变（9V45 3 连红、全仓 4 次重复红）。数据提交见下一笔 `data(ci)`。
 - **0.9.473（14:32 源码轮）**：`gate-red-attrib.py` 增 `--mix`——所有红 attempt 归六档数成一行，`mix_tally()` 纯函数、分档复用 `classify()`（零新增判定）；没有 calib pair 的红单列 `无标定`，不硬算成 boundary-noise。实测 `红 16 | cap-wall 5 | baseline-deadlock 5 | host-slow 6 | 自伤 10/16 62%`——**六成以上的红不是机器变慢**，cap 与 green-only 基线是一体的两个来源。`GATE_RED_ATTRIB_TEST 13/13`（9→13）、`ci_static` 增两条。踩坑：夹具 `pairs` 键必须是 `(run, attempt)` 元组、`prev_attempt` 要对得上，否则僵死档会落回 boundary-noise 而数字看着「正常」。只读，不接开工快照。
 - **0.9.472（13:02 源码轮）**：新增 `scripts/check_docs_trail.py`——检查最新一版三篇 docs 是否存在且正文含该版本号、README 是否指向、`文档索引.md` 是否登记，并校验 `VERSION` 与 `CHANGELOG` 首条一致；版本号整段匹配（`0.9.47` 不命中 `0.9.471`），正文篇不许拿「进度/下一步」顶替；不全 exit 3（`--warn-only` 只报不判）。`ci_static` 增三条守卫，**漏写 docs 从此是红**。`DOCS TRAIL TEST 10/10`（`--repo` 合成仓库，避免「本仓库恰好齐全」让负例测不到）。只读，不碰阈值/判定/D。
@@ -266,14 +267,15 @@ cd /home/user/code/pinyin-ime
 
 bash scripts/gate-status.sh              # 开工先跑：状态一行行看完再决定要不要采样
 bash scripts/ci_static.sh
-python3 scripts/test_gate_threshold.py      # 18/18
-python3 scripts/test_perf_thresholds.py     # 10/10
-python3 scripts/test_perf_trend.py          # 11/11
-python3 scripts/test_filter_perf_history.py # 6/6
-bash scripts/test_gate_repeat.sh            # 3/3
+python3 scripts/test_gate_threshold.py      # 53/53
+python3 scripts/test_perf_thresholds.py     # 15/15
+python3 scripts/test_perf_trend.py          # 30/30
+python3 scripts/test_filter_perf_history.py # 21/21
+bash scripts/test_gate_repeat.sh            # 5/5
 bash scripts/test_cli_version.sh            # 4/4
-bash scripts/test_gate_status.sh            # 14/14
+bash scripts/test_gate_status.sh            # 56/56
 python3 scripts/test_check_host_model.py    # 6/6
+python3 scripts/test_history_shape.py       # 21/21
 
 python3 scripts/gate-threshold.py \
   --env local --history bench/perf-history.tsv \

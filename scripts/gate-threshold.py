@@ -83,6 +83,72 @@ def _row_is_fail(cols) -> bool:
     return len(cols) > 15 and cols[15].strip().lower() == "fail"
 
 
+# v0.9.474：skip-mode 里藏着的「自家 mode 拼错」单独显形。
+# 背景：写 history 的脚本如果把 mode 写成 `decode-gat` / `decode_gate`，那一行会被当成
+# 「别的 benchmark」静默跳过——基线少一条样本、红证据也可能一起消失，而 `HISTORY SHAPE`
+# 只报一句 `skip-mode N`，看着和合法的 ipc/split/core 一模一样。这里加一层「长得像不像」
+# 的判断，只报警不改判定。
+MODE_TYPO_MAX_DIST = 2   # 编辑距离上限（要求两边都够长，见 mode_near_miss）
+MODE_TYPO_MIN_LEN = 6    # 太短的 mode（ipc/core）不参与近似判断，避免误报
+
+
+def _levenshtein(a: str, b: str) -> int:
+    """经典编辑距离（插入/删除/替换各算 1），只用于 mode 近似判断，规模个位数。"""
+    if a == b:
+        return 0
+    if len(a) > len(b):
+        a, b = b, a
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def mode_near_miss(mode: str):
+    """mode 不在 GATE_MODES 里时，判断它像不像「自家 mode 拼错了」。
+
+    返回最像的那个已知 mode（提示用），不像则返回 None。三条规则都要求「几乎一样」，
+    宁可不报也不误报——把 `ipc`/`split`/`core` 这类真的别的 benchmark 报成拼写错，
+    等于天天喊狼来了，最后没人看这行：
+      1. 只差分隔符（`decode_gate` / `decode.gate` / `decode gate`）→ 一定是拼错
+      2. 前缀关系且长度差 <= 3（`decode-gat` / `decode-gates`）→ 拼错或分叉命名，都该看一眼
+      3. 编辑距离 <= 2，且两边长度都 >= MODE_TYPO_MIN_LEN（`decode-gate ` 多空格、`decod-gate`）
+    """
+    raw = mode or ""
+    if raw in GATE_MODES:            # 调用方只在「不在门禁口径」时才会问；双保险
+        return None
+    low = raw.strip().lower()
+    if not low:
+        return None
+
+    def _norm(s: str) -> str:            # 去首尾空白 + 分隔符统一成 `-`
+        return "".join("-" if c in "_. " else c for c in s.strip().lower())
+
+    for known in GATE_MODES:
+        if _norm(raw) == _norm(known):
+            return known
+    for known in GATE_MODES:
+        if low.startswith(known) or known.startswith(low):
+            # 前缀相同还不够：`decode` 是 `decode-ci` 的前缀，但它是名字太短而不是拼错。
+            # 要求两边至少一致到第 8 个字符（`decode-g` / `decode-c`），才当成拼错/分叉命名。
+            common = 0
+            for ca, cb in zip(low, known):
+                if ca != cb:
+                    break
+                common += 1
+            if common >= 8 and abs(len(low) - len(known)) <= 3:
+                return known
+    for known in GATE_MODES:
+        if min(len(low), len(known)) < MODE_TYPO_MIN_LEN:
+            continue
+        if _levenshtein(low, known) <= MODE_TYPO_MAX_DIST:
+            return known
+    return None
+
+
 def read_rows_with_stats(path: Path):
     """按门禁口径读 history，并如实记下被跳过的行数——丢行不许是静默的。
 
@@ -94,10 +160,11 @@ def read_rows_with_stats(path: Path):
     分类：
       bad        —— 坏行：列数不足 10 / p95 非数字 / p95<=0（数据损坏，应视为异常）
       skip-mode  —— mode 不是门禁口径（其它 benchmark；但也可能是拼写错，按「跳过」而非「坏」计）
+      mode_typo  —— skip-mode 的子集：mode 长得像自家 mode 拼错（v0.9.474，只报不改判定）
       fail_drop  —— 被跳过的行里 gate=fail 的条数（红证据丢失，单独计数）
     """
     stats = {"lines": 0, "used": 0, "bad": 0, "skip_mode": 0, "fail_drop": 0,
-             "short": 0, "p95": 0, "nonpos": 0}
+             "short": 0, "p95": 0, "nonpos": 0, "mode_typo": 0, "mode_typo_names": []}
     rows = []
     if not path.exists():
         return rows, stats
@@ -115,6 +182,13 @@ def read_rows_with_stats(path: Path):
             cols += [""] * (HISTORY_FIELDS - len(cols))
         if cols[2] not in GATE_MODES:
             stats["skip_mode"] += 1
+            near = mode_near_miss(cols[2])
+            if near:
+                stats["mode_typo"] += 1
+                pair = f"{cols[2].strip()}→{near}"
+                # 例子最多留 3 个、只留去重后的，免得一行被刷爆
+                if pair not in stats["mode_typo_names"] and len(stats["mode_typo_names"]) < 3:
+                    stats["mode_typo_names"].append(pair)
             if _row_is_fail(cols):
                 stats["fail_drop"] += 1
             continue

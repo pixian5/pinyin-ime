@@ -18,12 +18,18 @@ history_shape.py — history 的「读进去多少、丢了多少」单行显形
   used       真正进门禁口径的行数
   bad        short + p95 + nonpos（数据损坏，应当被看见）
   skip-mode  mode 不是 decode-gate/decode-ci（其它 benchmark；也可能是拼写错）
+  mode-typo  skip-mode 的子集：mode 长得像自家 mode 拼错了（v0.9.474）
   fail-drop  被跳过的行里 gate=fail 的条数（红证据丢失，单独计数）
+
+为什么要单列 mode-typo：写 history 的脚本把 mode 写成 `decode-gat` / `decode_gate`，
+那一行会被当成「别的 benchmark」静默跳过——基线少一条样本、红证据也可能一起消失，
+而 `skip-mode 4` 看起来和合法的 ipc/split/core 一模一样。判定口径（哪些行进基线）不变，
+只是让「像拼错」和「确实是别的 benchmark」在同一行里分得开。
 
 用法：
   python3 scripts/history_shape.py                      # 一行，永远打印
-  python3 scripts/history_shape.py --only-bad           # 只有 bad>0 或 fail-drop>0 才打印（供快照用）
-  python3 scripts/history_shape.py --strict             # bad>0 时 exit 3
+  python3 scripts/history_shape.py --only-bad           # 只有 bad/fail-drop/mode-typo 才打印（供快照用）
+  python3 scripts/history_shape.py --strict             # bad>0 时 exit 3（拼写错只报不拦，属拍板项）
   python3 scripts/history_shape.py --json
 退出码：0 正常；2 参数/history 不可读；3 --strict 且有坏行。
 """
@@ -47,18 +53,31 @@ def load_gate_module():
 
 
 def verdict(stats: dict) -> str:
-    """坏行 → bad；只有红证据被跳过 → fail-drop；其余 ok。"""
+    """坏行 → bad；红证据被跳过 → fail-drop；mode 像拼错 → mode-typo；其余 ok。"""
     if stats["bad"]:
         return "bad"
     if stats["fail_drop"]:
         return "fail-drop"
+    if stats.get("mode_typo"):
+        return "mode-typo"
     return "ok"
 
 
+def noisy(stats: dict) -> bool:
+    """开工快照要不要打这一行：坏行、红证据丢失、mode 像拼错，三种都值得当场看见。"""
+    return bool(stats["bad"] or stats["fail_drop"] or stats.get("mode_typo"))
+
+
 def shape_line(path: Path, stats: dict) -> str:
+    typo = stats.get("mode_typo", 0)
+    names = stats.get("mode_typo_names") or []
+    typo_cell = f"mode-typo {typo}"
+    if typo and names:
+        typo_cell += " (" + "; ".join(names) + ")"
     return (
         f"HISTORY SHAPE | file {path} | lines {stats['lines']} | used {stats['used']} | "
-        f"bad {stats['bad']} | skip-mode {stats['skip_mode']} | fail-drop {stats['fail_drop']} | "
+        f"bad {stats['bad']} | skip-mode {stats['skip_mode']} | {typo_cell} | "
+        f"fail-drop {stats['fail_drop']} | "
         f"short {stats['short']} | p95 {stats['p95']} | nonpos {stats['nonpos']} | "
         f"verdict {verdict(stats)}"
     )
@@ -68,8 +87,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="history 丢行显形（只读）")
     ap.add_argument("--history", default=str(DEFAULT_HISTORY))
     ap.add_argument("--only-bad", action="store_true",
-                    help="只有 bad>0 或 fail-drop>0 才打印（开工快照用，避免每次多一行噪音）")
-    ap.add_argument("--strict", action="store_true", help="bad>0 时 exit 3")
+                    help="只有 bad/fail-drop/mode-typo 才打印（开工快照用，避免每次多一行噪音）")
+    ap.add_argument("--strict", action="store_true", help="bad>0 时 exit 3（拼写错只报不拦）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -85,8 +104,7 @@ def main(argv=None) -> int:
         print(json.dumps({"file": str(path), **stats, "verdict": verdict(stats)},
                          ensure_ascii=False))
     else:
-        noisy = stats["bad"] > 0 or stats["fail_drop"] > 0
-        if not (args.only_bad and not noisy):
+        if not (args.only_bad and not noisy(stats)):
             print(shape_line(path, stats))
 
     if args.strict and stats["bad"] > 0:
