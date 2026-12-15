@@ -1,11 +1,12 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-16 00:37（0.9.481）
+- 交接时间：2026-12-16 01:18（0.9.482）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.481`
+- 当前版本：`0.9.482`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - **0.9.478 CI 已定论（success）**：run `49541630631` 整 run success（`p95 3.519 / thr 4.000 / ratio 0.984 / cv 1.27%`、`GATE_BACKTEST_TEST 69/69`、`PREFLIGHT OK (69s)`）。回捡 history +4（total 595）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。
 - **0.9.479 CI 已定论（success）**：run `49546716366` 整 run success（`p95 3.432 / thr 3.861 / ratio 1.022 / cv 1.23%`、`GATE_BACKTEST_TEST 74/74`、`PREFLIGHT OK (61s)`）。回捡 history +4（total 599）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。
+- **0.9.482（01:18 源码轮）**：修 `_run_key` —— 老行 `run_id` 是占位符 `-` 不是空串，旧代码 `if rid` 把它当真 run_id，3 条老行折成 1 个 unit。修后 `--inclusion-missed` `10 次 run / 无标定 1 / 4/10 run` → **`12 次 run / 无标定 3 / 4/12 run`**；`refresh k=2` `5→6 run`。cap4.1 / k3 / k4 / combo 不变；六种调用红数 md5 全同。`GATE_BACKTEST_TEST 87/87`、`ci_static +3`。只读。
 - **0.9.481 CI 已定论（RED / cap-wall）**：run `49595038674` 的 `build-eval` 红（其余 8 job success），代码侧全绿（`GATE_BACKTEST_TEST 85/85`、`PREFLIGHT OK (72s)`）。7763 / `runnervmdxvd2`，`median 4.066 / thr 4.000 / ratio 1.135`、`cap-binds y`、`thr-raw 4.065`、`eff 1.132`、`wall 10.0%`；`self` 段第 2 次命中、首次自报 `cap-binds y`。本次 2 条红余量 **0.45% / 1.65%**，正落在本版量出的「cap 4.1 放开行余量中位 1.2%、最大 2.0%」区间内。回捡 history +2（total 605）、sidecar ok2/fail2、calib 3 行；`run-red 19 / last-red 49595038674`；`RED MIX 红 19 | cap-wall 7 | deadlock 5 | host-slow 7 | 自伤 12/19 63%`。回捡后重算（426 行）：基准 **76**、`cap 4.1` **64（−12，−15.8%）**、`combo 4.1+k4` **58（−18，−23.7%）**，**硬红仍 26（新加 2 次全是脆红）**。
 - **0.9.481（00:37 源码轮）**：`--with-margin` 把「红」按超阈余量（`p95/thr−1`）分档，并与 cap/refresh/combo 联动。实测（420 行 judge=ratio，基准 `green@4.0` 红 74）：余量中位 5.3%、最大 23.4%，`<=1% 11 · 1-3% 15 · 3-5% 9 · 5-10% 13 · >10% 26` → **26 次硬红（35%）**。四旋钮放开行余量中位 1.2%/8.4%/2.8%/1.4%，**全在脆红区**；按基准阈值算 `cap 4.1` 硬红剩 26/26，其余各 25/26。顺带量 `--baseline-stat p75`：74→55 但放 5 次 `host-slow` 真回归（含 `49499248632`），**判死**。口径坑：硬红数不能跨视角比较（p75 会把本视角硬红 26→11，是尺子动了）；`run` 内 cv 中位 0.85%，故 1~3% 余量是基线窗口漂移不是噪声。`GATE_BACKTEST_TEST 85/85`、`ci_static +7`；不加 `--with-margin` 时五种调用输出 md5 全 SAME。只读，`thresholds.json` 未动。
 - **0.9.480 CI 已定论（success）**：run `49564617358` 整 run success（`p95 2.741 / thr 3.096 / ratio 1.018 / cv 1.33%`、`GATE_BACKTEST_TEST 79/79`、`PREFLIGHT OK (50s)`）。回捡 history +4（total 603）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。

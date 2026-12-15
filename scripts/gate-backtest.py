@@ -662,9 +662,19 @@ def freed_margin_line(env, label, base, recs, base_hard):
 
 
 def _run_key(row):
+    """(run_id, attempt)；没有 run_id 的行返回 None。
+
+    v0.9.482：老行把 run_id 写成占位符 `-`（不是空串），旧版只看 `if rid` 就把
+    它们当成同一个 run——3 条各自独立的老行被折成 1 个 unit，于是
+    `--inclusion-missed` 报「10 次 run / 无标定 1」、实际是 12 次 run / 无标定 3。
+    与 `_bucket_units` 自己的口径（「没有 run_id 的老行无法去重，各自单列，
+    不编造合并」）相反，属于把不该合并的合并了。
+    """
     rid = row[18].strip() if len(row) > 18 else ""
     att = (row[19].strip() or "-") if len(row) > 19 else "-"
-    return (rid, att) if rid else None
+    if not rid or rid == "-":
+        return None
+    return (rid, att)
 
 
 def missed_line(env, absorbed, buckets, total_red, examples=3):

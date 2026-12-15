@@ -337,6 +337,16 @@ def main() -> int:
     check("同 run 多行去重成一个 run（4 行 1 次 run）",
           "被吸收 4/7 行（1 次 run）" in text_sr, text_sr)
 
+    # v0.9.482：老行把 run_id 写成占位符 `-`（不是空串）。旧版只看 `if rid` 就把它
+    # 当成一个真 run id，3 条互不相干的老行被折成 1 个 unit——与「各自单列，不编造合并」
+    # 相反。修法：`-` 与空串一样视为缺 run_id。
+    legacy_rows = [row + "\t-\t-" for row in drift_rows]
+    code_lg, text_lg = run_history(legacy_rows, ["--modes", "--env", "ci",
+                                                "--inclusion-missed"])
+    check("run_id 为占位符 - 按缺 run_id 处理（无标定 4，不折成 1）",
+          "无标定 4" in text_lg and "被吸收 4/7 行（4 次 run）" in text_lg, text_lg)
+    check("占位符 - 不会被当成 run（例子不带 -:a-）", "-:a-" not in text_lg, text_lg)
+
     # v0.9.478：cap 是另一条待拍板的轴——抬 cap 能放开「被 cap 削掉余量」的自伤，
     # 但也会放真回归，所以必须报「新放开的那几次是哪档」。
     cap_rows = [history_row(f"2026-12-10T08:0{i}:00+08:00", 3.5, "host-cap",

@@ -1,3 +1,15 @@
+## v0.9.482（2026-12-16）
+
+- 修 `gate-backtest.py` `_run_key`：老行 `run_id` 是占位符 `-`（不是空串），旧代码只看 `if rid`
+  就当成真 run_id → 3 条互不相干的老行被折成 1 个 unit，与 `_bucket_units` 自己文档写的
+  「没有 run_id 的老行无法去重，各自单列，不编造合并」相反。改成 `if not rid or rid == "-": return None`。
+- 实测（426 行 judge=ratio）：`--inclusion-missed` `10 次 run / 无标定 1 / 4/10 run` →
+  **`12 次 run / 无标定 3 / 4/12 run`**；`--refresh-scan` k=2 `5 次 run / 无标定 1 / 1/5` →
+  **`6 次 run / 无标定 2 / 1/6`**。cap 4.1（6 run）、refresh k3/k4、combo（10 run）不变。
+- 真回归绝对数没变（4 次 host-slow），变的是虚低的分母：`4/10=40%` 被读成「代价四成」，实际 `4/12=33%`。
+- 六种调用的红数 md5 与 0.9.481 完全一致（只改 run 计数，判定面零变化）。
+- `test_gate_backtest.py` 85→87（新增两条占位符 run_id 用例），`ci_static` +3。只读，`thresholds.json` 未动。
+
 ## v0.9.481（2026-12-16）
 
 - `gate-backtest.py` 增 `--with-margin`：给 cap / refresh / combo 每个视角补一行超阈余量

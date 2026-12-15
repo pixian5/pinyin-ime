@@ -617,6 +617,11 @@ check "余量行报硬红剩几次" grep -Fq '硬红剩 {base_hard - hard}/{base
 check "硬红数声明不能跨视角比较" grep -Fq '硬红数不能跨视角比较' scripts/gate-backtest.py
 check "放开行硬红按基准阈值量" grep -Fq '其中硬红(基准阈值)' scripts/gate-backtest.py
 check "回放自测覆盖余量分档" grep -q '硬红剩 1/1' scripts/test_gate_backtest.py
+# v0.9.482：老行把 run_id 写成占位符 `-`（不是空串）。旧版只看 `if rid` 就把它当真 run id，
+# 3 条互不相干的老行被折成 1 个 unit——与「各自单列，不编造合并」相反，run 计数虚低。
+check "run_id 占位符 - 视为缺 run_id" grep -Fq 'if not rid or rid == "-"' scripts/gate-backtest.py
+check "run 计数口径写明占位符坑" grep -Fq '老行把 run_id 写成占位符' scripts/gate-backtest.py
+check "回放自测覆盖占位符 run_id" grep -q 'run_id 为占位符 - 按缺 run_id 处理' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。
