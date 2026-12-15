@@ -261,6 +261,12 @@ check "坏行工具单测通过" python3 scripts/test_history_shape.py
 check "gate-status 打坏行行" grep -Fq 'history_shape.py --history' scripts/gate-status.sh
 check "gate-status 坏行行可关" grep -Fq 'GATE_STATUS_SHAPE' scripts/gate-status.sh
 check "gate-status 只在有坏行时打" grep -Fq -- '--only-bad' scripts/gate-status.sh
+# v0.9.472：文档轨迹是总输g 定的规矩（每轮三篇 docs + README 指向 + 索引登记），
+# 两百多个版本全靠手工维持、却没有任何检查——漏写一篇、忘加链接一律静默通过。
+# 这里把它变成可执行的不变量：最新一版的三篇 docs 必须存在且 version 对得上。
+check "文档轨迹工具存在" test -f scripts/check_docs_trail.py
+check "文档轨迹工具单测通过" python3 scripts/test_docs_trail.py
+check "文档轨迹齐全" python3 scripts/check_docs_trail.py
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh

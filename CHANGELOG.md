@@ -1,3 +1,16 @@
+## v0.9.472（2026-12-15）
+
+- 新增 `scripts/check_docs_trail.py`：检查**最新一版**的文档轨迹是否齐全——
+  三篇 docs（正文 / 当前开发进度 / 下一步待实现）存在且正文含该版本号、README 指向它们、
+  `文档索引.md` 各登记一行；另查 `VERSION` 与 `CHANGELOG` 首条是否一致（只改一边是最常见的漏改）。
+- 输出一行 `DOCS TRAIL | version 0.9.472 | body … | progress … | next … | readme 3/3 | index 3/3 | verdict ok`；
+  不全时 `verdict missing:<篇>` / `readme` / `index` 并 exit 3（`--warn-only` 只报不判）。
+- `ci_static` 增三条守卫（工具存在、单测通过、轨迹齐全）：漏写一篇 docs 从此是**红**，
+  而不是三轮之后只剩一句「README 里没有这一版」。
+- 版本号按**整段匹配**（`0.9.47` 不命中 `0.9.471` 的文档），正文篇不许拿「进度/下一步」顶替。
+- `test_docs_trail.py` 10/10（齐全/缺篇/缺链接/缺索引/版本不一致/前缀误命中/正文顶替/json）。
+- 只读，不碰阈值/判定/D；不改任何采样与回捡流程。
+
 ## v0.9.471（2026-12-15）
 
 - `gate-threshold.read_rows` 拆出 `read_rows_with_stats`：把四种「静默 continue」如实计数
