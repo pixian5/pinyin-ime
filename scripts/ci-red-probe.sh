@@ -71,5 +71,26 @@ if [ -n "${CPU_MODEL:-}" ] && [ -n "${HOST_FULL:-}" ]; then
   fi
 fi
 
+# 5) 本次红的宿主自己（v0.9.475）。
+# 0.9.474 那次真红证明前面四段会「跑偏」：探针打的全是 cap-bound 宿主与多档宿主，
+# 而失败的 9V45 是 ratio 红（cap 没钉住、窗口单档）——**红的是谁，日志里一个字都没有**，
+# 四段全在讲 7763/8370C 的 cap 墙。这里按 (cpu, host) 双键把本机单独打一行，
+# 字段全部取自 gate-baseline-audit 的同一份计算（不在这里另拼数字）。
+if [ -n "${CPU_MODEL:-}" ] && [ -n "${HOST_FULL:-}" ]; then
+  SELF_ARGS=(--env ci --history "$HISTORY" --focus-host "$HOST_FULL" --focus-cpu "$CPU_MODEL" --focus-line)
+  [ -n "$CONFIG" ] && SELF_ARGS+=(--config "$CONFIG")
+  SELF_LINE="$(PYTHONPATH=scripts python3 scripts/gate-baseline-audit.py "${SELF_ARGS[@]}" 2>/dev/null || true)"
+  case "$SELF_LINE" in
+    "HOST FOCUS | "*)
+      say "self | ${SELF_LINE#HOST FOCUS | }" ;;
+    "HOST FOCUS MISS"*)
+      say "self | 本机 ${HOST_FULL} / ${CPU_MODEL} 在 history 里没有合规样本（首次分到这台，或被 cap 筛掉）" ;;
+    *)
+      say "self | 取证失败，跳过（不影响 job 结论）" ;;
+  esac
+else
+  say "self | 本机 cpu/host 不可读，跳过"
+fi
+
 say "done"
 exit 0

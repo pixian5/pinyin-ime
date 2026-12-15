@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-15 16:30（0.9.474）
+- 交接时间：2026-12-15 17:00（0.9.475）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.474`
+- 当前版本：`0.9.475`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.475（17:00 源码轮）**：`gate-baseline-audit.py` 增只读 `--focus-host/--focus-cpu/--focus-line`，`ci-red-probe.sh` 增第 5 段 `self`——0.9.474 那次真红里探针**打不出「红的是谁」**（宿主明细只留 cap-bound 行，而 9V45 是 ratio 红、`cap-binds n`、窗口单档，四段全在讲 7763/8370C 的 cap 墙）。现在一行 `HOST FOCUS | cpu … | host runnervmdxvd2 | n 10 | runs 4 | med 2.062 | max 2.175 | thr-raw 2.372 | cap-binds n | bands 1 | newest 7.2h | stale 6/10` 答完三个问题。双键 cpu+host（同名 runner 对应 4 种 CPU）、聚焦时 `--min-n` 放宽到 1；未命中打 `HOST FOCUS MISS`、不拿全表顶替。`BASELINE AUDIT TEST 34/34`（30→34）、`CI RED PROBE TEST 16/16`（13→16）、`ci_static` 增 4 条。判定面零变化：旧/新脚本同参数 `--tail-scan 3,4,10 --bands` 输出 `diff` 完全一致。只读，不改阈值/判定/D。
 - **0.9.474 CI 已定论**：run `49499248632` → **build-eval red**（其余 7 job success），是本仓库 10 小时来第一次真红，也是 `ci-red-probe.sh` 第一次在真红里执行。红的机器 AMD EPYC 9V45：`p95 2.421 (2.386-2.444) / thr 2.383 / ratio-base 1.168 / cap 4 bind n`，归因 **`host-slow`**（probe +9.1%、p95 +15.5%、prev ok）。结构原因仍是 green-only：9V45 最近 10 条绿样本停在 12-07 的 `1.99~2.08`，机器漂到 2.4 后永远够不到。探针四段全打全，但**失败宿主不在输出里**（它只打 cap-bound/多档宿主），缺口已列为下一轮第一件事。回捡：history +3（total 581）、sidecar 4 行 ok 1/fail 3、趋势跳过（失败 job 不写绿趋势）、calib 3 行；`RED MIX` 红 17 / host-slow 7 / 自伤 10（59%）。本版改动本身无回归：`HISTORY SHAPE TEST 21/21`、`PREFLIGHT OK (50s)`。
 - **0.9.474（16:30 源码轮）**：`gate-threshold.py` 增 `mode_near_miss()`（+`_levenshtein()`）——`skip-mode` 里「长得像自家 mode 拼错」的行单独计 `mode_typo`（`decode-gat` / `decode_gate` / 尾空格 / `decod-gate`）。此前这类行被当成「别的 benchmark」静默跳过：基线少一条样本，若还是 `gate=fail` 红证据一起消失，而 `HISTORY SHAPE` 照旧 `verdict ok`。三条判据：只差分隔符 / 前缀且长度差 ≤3 且一致到第 8 字符 / 编辑距离 ≤2 且两侧 ≥6；`ipc`/`split`/`core` 零误报，`decode` 这种「名字短」不算拼错。`HISTORY SHAPE` 行多一格 `mode-typo N (例子)`，`verdict` 增一档（`bad`>`fail-drop`>`mode-typo`>`ok`），`--only-bad` 放行、`--strict` 不因此 exit 3。`mode_typo` 是 `skip_mode` 子集，`used` 一位没变。实测 `lines 578 / used 574 / skip-mode 4 / mode-typo 0 / verdict ok`。`HISTORY SHAPE TEST 21/21`（13→21）、`ci_static` 增 5 条（含 `GATE_MODES` 名单未变）。只读，不改阈值/判定/D。
 - **0.9.467 CI 已定论**：run `49431684490` 整 run **success**（`p95 2.819 / thr 3.260 / ratio 0.994 / gate ok`），日志确认 `GATE RUN AUDIT TEST 25/25 OK`；回捡 history +4（total 554）、sidecar 4/4 ok、趋势 +1（total 78）、calib 3 行，回捡后连红统计未变（9V45 3 连红、全仓 4 次重复红）。数据提交见下一笔 `data(ci)`。

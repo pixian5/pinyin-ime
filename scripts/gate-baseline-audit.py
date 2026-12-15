@@ -267,6 +267,12 @@ def main(argv=None):
                     help="只读：给所有宿主打印档位档案（默认只打多档宿主）")
     ap.add_argument("--band-ms", type=float, default=0.3,
                     help="只读：档位切分间隔（毫秒，默认 0.3）")
+    ap.add_argument("--focus-host", default="", metavar="HOST",
+                    help="只读：把审计面收窄到这台 host（红跑探针用，配合 --focus-cpu）")
+    ap.add_argument("--focus-cpu", default="",
+                    help="只读：同名 host 对应过多种 CPU，这里再按 cpu_model 收窄")
+    ap.add_argument("--focus-line", action="store_true",
+                    help="只读：只打一行 HOST FOCUS（本次红的宿主窗口长什么样）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -312,8 +318,54 @@ def main(argv=None):
     if args.band_ms <= 0:
         print(f"BASELINE AUDIT FAIL: 非法 --band-ms {args.band_ms:g}", file=sys.stderr)
         return 2
-    result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red,
-                   now=now, stale_after=args.stale_after, band_ms=args.band_ms)
+    # v0.9.475：`--focus-host/--focus-cpu` 把审计面收窄到「本次红的这台」。
+    # 动机是 0.9.474 那次真红：探针只打 cap-bound 宿主与多档宿主，而失败的 9V45
+    # 是 ratio 红（cap 没钉住、窗口单档），四段输出全在讲别人的 cap 墙——
+    # 取证链在「红的是谁」这一步是断的。收窄只在展示层，判定口径一位不动。
+    focus_host = args.focus_host.strip()
+    focus_cpu = args.focus_cpu.strip()
+    focus_miss = False
+    if focus_host:
+        def _same_host(row):
+            if row["host"].strip() != focus_host:
+                return False
+            if not focus_cpu:
+                return True
+            want = " ".join(focus_cpu.split()).lower()
+            got = " ".join(row["cpu"].split()).lower()
+            return got == want
+        # min_n 在聚焦时要放宽到 1：一台只留下 2 条样本的宿主恰恰最该被看见，
+        # 而 --min-n 的默认 3 是为了避免全表被单条宿主噪音撑大。
+        result_all = audit(rows, args.env, window, cap, factor, 1 if focus_host else args.min_n,
+                           args.include_red, now=now, stale_after=args.stale_after,
+                           band_ms=args.band_ms)
+        picked = [r for r in result_all if _same_host(r)]
+        if picked:
+            result = picked
+        else:
+            result = result_all
+            focus_miss = True
+    else:
+        result = audit(rows, args.env, window, cap, factor, args.min_n, args.include_red,
+                       now=now, stale_after=args.stale_after, band_ms=args.band_ms)
+    if args.focus_line:
+        # 一行说清「本次红的宿主，它的基线窗口长什么样」。字段全部取自 audit 的同一份
+        # 计算结果，探针不再自己拼数字；未命中就明说未命中，不许拿全表顶替。
+        if not focus_host:
+            print("FOCUS LINE FAIL: 需要 --focus-host", file=sys.stderr)
+            return 2
+        if focus_miss or not result:
+            print(f"HOST FOCUS MISS | host {focus_host} | cpu {focus_cpu or '-'} | "
+                  f"history 里没有该 (cpu, host) 的合规样本")
+            return 0
+        r = result[0]
+        print(f"HOST FOCUS | cpu {r['cpu']} | cores {r['cores']} | host {r['host']} | "
+              f"n {r['n']} | runs {r['runs']} | med {r['median']:.3f} | max {r['max']:.3f} | "
+              f"thr-raw {r['thr_raw']:.3f} | cap-binds {'y' if r['cap_binds'] else 'n'} | "
+              f"bands {r['band_n']} | newest {format_age(r['newest_h'])} | "
+              f"stale {r['stale']}/{r['n']}")
+        return 0
+
     scan_ks = []
     for item in [x.strip() for x in args.tail_scan.split(",") if x.strip()]:
         try:
@@ -331,7 +383,10 @@ def main(argv=None):
         # 选中粒度必须是 (cpu, cores, host) 三元组，不能只用 host 名：
         # 同一个 runner 名（runnervmdxvd2）在 history 里对应 EPYC 7763 / 9V45 / Xeon 6973P-C
         # 多种 CPU，只按名字选会把无关机器一起扫出来，读数的人第一眼就分不清哪行是自己要的。
-        if args.tail_scan_host.strip():
+        if focus_host and not focus_miss:
+            # 聚焦时只扫这一台：红跑最需要的就是「它自己的窗口对宽度有多敏感」。
+            picked_keys = [(r["cpu"], r["cores"], r["host"]) for r in result]
+        elif args.tail_scan_host.strip():
             wanted = args.tail_scan_host.strip()
             picked_keys = [k for k in [tuple(x) for x in
                                        [(r["cpu"], r["cores"], r["host"]) for r in result]]
@@ -388,6 +443,10 @@ def main(argv=None):
                           "cap_sweep": sweep}, ensure_ascii=False))
         return 0
 
+    focus_note = ""
+    if focus_host:
+        focus_note = (f" | focus {focus_host}" + (f"/{focus_cpu}" if focus_cpu else "")
+                      + (" MISS" if focus_miss else ""))
     print(f"BASELINE AUDIT | env {args.env} | window {window} | cap {cap:g} | factor {factor:g} | "
           f"policy {'all' if args.include_red else 'green'} | "
           f"hosts {len(result)} | samples {total} | self-over median {over_med}/{total} "
@@ -397,7 +456,8 @@ def main(argv=None):
           + (f" | min wall {min_wall:.1f}% | cap need {cap_need:.3f}" if bound_hosts else "")
           + f" | maxage {format_age(maxage_worst)} | stale {stale_worst[0]}/{stale_worst[1]}"
           + f"(>{args.stale_after:g}h)"
-          + f" | 多档宿主 {sum(1 for r in result if r['band_n'] >= 2)}/{len(result)}")
+          + f" | 多档宿主 {sum(1 for r in result if r['band_n'] >= 2)}/{len(result)}"
+          + focus_note)
     for r in result:
         print(f"  {r['cpu']} | cores {r['cores']} | host {r['host']} | n {r['n']} | runs {r['runs']} | "
               f"{'single-run | ' if r['single_run'] else ''}"
@@ -413,7 +473,7 @@ def main(argv=None):
     # v0.9.465：多档宿主默认就把档案打出来。双峰机器用 green-only 基线必然死锁，
     # 这是「基线该不该吸收红样本」的核心证据，不能要求读日志的人先记得加参数才看得见。
     for r in result:
-        if not args.bands and r["band_n"] < 2:
+        if not (args.bands or focus_host) and r["band_n"] < 2:
             continue
         print(f"BANDS | host {r['host']} | cpu {r['cpu']} | n {r['n']} | "
               + render_bands(r["bands"], args.band_ms))

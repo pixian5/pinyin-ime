@@ -254,6 +254,12 @@ check "探针白名单指向真实表头" grep -Fq 'BASELINE AUDIT |' scripts/ga
 check "探针白名单指向真实档位行" grep -Fq 'BANDS |' scripts/gate-baseline-audit.py
 check "探针白名单指向真实尾扫行" grep -Fq 'TAIL SCAN |' scripts/gate-baseline-audit.py
 check "探针连红行来源存在" grep -Fq 'RUN AUDIT STREAK |' scripts/gate-run-audit.py
+# v0.9.475：探针必须打「本次红的宿主」自己。0.9.474 真红证明：9V45 是 ratio 红
+# （cap 没钉住、窗口单档），而探针只打 cap-bound/多档宿主——四段全在讲别人的 cap 墙。
+check "审计支持聚焦宿主" grep -Fq -- '--focus-host' scripts/gate-baseline-audit.py
+check "审计聚焦只打一行" grep -Fq 'HOST FOCUS | cpu' scripts/gate-baseline-audit.py
+check "聚焦未命中不顶替" grep -Fq 'HOST FOCUS MISS' scripts/gate-baseline-audit.py
+check "探针打本次红的宿主" grep -Fq -- '--focus-line' scripts/ci-red-probe.sh
 # v0.9.471：history 丢行必须显形。read_rows 曾对四种情况静默 continue，
 # 而「丢一条 fail 行」等于抹掉一次红（run 审计与连红统计会一起变好看）。
 # 口径单份：统计必须来自 read_rows_with_stats，不许在诊断脚本里再写一套过滤。

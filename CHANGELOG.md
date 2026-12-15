@@ -1,3 +1,18 @@
+## v0.9.475（2026-12-15）
+
+- `gate-baseline-audit.py` 增只读 `--focus-host` / `--focus-cpu` / `--focus-line`：
+  把审计面收窄到「本次红的这台」，对它只打一行
+  `HOST FOCUS | cpu … | host runnervmdxvd2 | n 10 | runs 4 | med 2.062 | max 2.175 | thr-raw 2.372 | cap-binds n | bands 1 | newest 7.2h | stale 6/10`。
+  动机是 0.9.474 那次真红：探针的宿主明细只留 cap-bound 行，而失败的 9V45 是 ratio 红
+  （`cap-binds n`、窗口单档）——**四段输出全在讲别人的 cap 墙，红的是谁一个字都没有**。
+- 双键收窄必须 cpu+host：同名 runner `runnervmdxvd2` 对应过 4 种 CPU；
+  聚焦时 `--min-n` 放宽到 1（只剩 2 条样本的宿主最该被看见）。
+- `ci-red-probe.sh` 增第 5 段 `self`：命中打一行、未命中打「本机没有合规样本」、取证失败打「跳过」，均 `exit 0`。
+- `test_gate_baseline_audit.py` 30→34、`test_ci_red_probe.sh` 13→16（含「self 行不要求 CAP-BOUND」）；
+  `ci_static` 增 4 条守卫。
+- 判定面零变化：旧/新脚本同参数跑 `--tail-scan 3,4,10 --bands`，输出 `diff` 完全一致。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.474（2026-12-15）
 
 - `gate-threshold.py` 增 `mode_near_miss()`：`skip-mode` 里「长得像自家 mode 拼错」的行

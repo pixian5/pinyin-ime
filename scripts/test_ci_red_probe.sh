@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=13
+EXPECTED_CHECKS=16
 checks=0
 fails=0
 
@@ -63,10 +63,10 @@ expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | TAIL SCAN |' && echo 1 ||
 # 宿主明细每台一行（40+ 行）必须被过滤掉：输出只能由白名单前缀组成，
 # 否则读红跑日志的人又要在一屏明细里找那三行关键信息。
 bad_lines="$(printf '%s\n' "$out" | grep -vcE \
-  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \|)' || true)"
+  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \||self \|)' || true)"
 expect "$([ "${bad_lines:-0}" = "0" ] && echo 1 || echo 0)" "输出只含白名单行（越界 ${bad_lines:-0} 行）"
 lines="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
-expect "$([ "$lines" -le 20 ] && echo 1 || echo 0)" "输出行数受控（实测 ${lines} 行 <= 20）"
+expect "$([ "$lines" -le 24 ] && echo 1 || echo 0)" "输出行数受控（实测 ${lines} 行 <= 24）"
 
 # v0.9.470：本机连红必须出现在红跑日志里——「第几次红」决定该重跑还是该刷基线。
 # 夹具的 cpu/host 必须是本机真值，否则 --streak-line 按 (cpu,host) 双键挑不到记录。
@@ -92,6 +92,28 @@ else
 fi
 expect "$(printf '%s' "$out" | grep -q 'streak | 本机历史无连红记录' && echo 1 || echo 0)" \
   "夹具宿主与本机不符时，连红行只打「无连红记录」而不编数字"
+
+# v0.9.475：本次红的宿主自己必须出现在日志里。0.9.474 真红的 9V45 是 ratio 红
+# （cap 没钉住、窗口单档），而探针只打 cap-bound/多档宿主——红的是谁根本没出现。
+if [ -n "${CPU_REAL:-}" ] && [ -n "${HOST_REAL:-}" ]; then
+  SELF_HIST="$TMP/self.tsv"
+  {
+    echo "$HEADER"
+    hrow 2.00 "$CPU_REAL" 4 "$HOST_REAL" 4.0 "2026-12-12T01:00:00+08:00"
+    hrow 2.02 "$CPU_REAL" 4 "$HOST_REAL" 4.0 "2026-12-12T01:01:00+08:00"
+    hrow 2.04 "$CPU_REAL" 4 "$HOST_REAL" 4.0 "2026-12-12T01:02:00+08:00"
+  } > "$SELF_HIST"
+  out_self="$(HISTORY="$SELF_HIST" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"
+  expect "$(printf '%s' "$out_self" | grep -q "self | .*host ${HOST_REAL}" && echo 1 || echo 0)" \
+    "本机样本存在时打出 self 行（红的是谁）"
+  expect "$(printf '%s' "$out_self" | grep -q 'self | .*n 3 .*cap-binds n' && echo 1 || echo 0)" \
+    "self 行不要求 CAP-BOUND（ratio 红也能被看见）"
+else
+  expect 0 "本机 cpu/host 不可读，self 用例无法构造"
+  expect 0 "本机 cpu/host 不可读，self 用例无法构造"
+fi
+expect "$(printf '%s' "$out" | grep -q 'self | 本机 .*没有合规样本' && echo 1 || echo 0)" \
+  "本机不在 history 时 self 行明说没有样本，不拿全表顶替"
 
 # 空 history → skip
 : > "$TMP/empty.tsv"

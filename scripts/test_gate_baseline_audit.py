@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-baseline-audit.py")
-EXPECTED_CHECKS = 30
+EXPECTED_CHECKS = 34
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -217,6 +217,29 @@ def main() -> int:
                and by_host["host-g"]["band_n"] == 2
                and by_host["host-g"]["bands"][0]["n"] == 4,
                "json 的 bands/band_n 与条数可用")
+
+        # v0.9.475：--focus-line 给红跑探针打「本次红的这一台」。
+        # 动机：0.9.474 真红的 9V45 是 ratio 红（cap 没钉住、窗口单档），
+        # 而探针原来只打 cap-bound/多档宿主——红的是谁根本没出现在日志里。
+        focus_rows = [
+            row(2.0, "host-f", cpu="Focus CPU", ts="2026-12-12T01:00:00+08:00"),
+            row(2.1, "host-f", cpu="Focus CPU", ts="2026-12-12T02:00:00+08:00"),
+            row(2.2, "host-f", cpu="Focus CPU", ts="2026-12-12T03:00:00+08:00"),
+            row(3.0, "host-other", cpu="Other CPU", ts="2026-12-12T03:30:00+08:00"),
+        ]
+        focus = run(tmp, focus_rows, "--focus-host", "host-f", "--focus-cpu", "Focus CPU",
+                    "--focus-line")
+        expect(focus.returncode == 0 and len(focus.stdout.strip().splitlines()) == 1,
+               "--focus-line 只打一行（不再把全表倒出来）")
+        expect("| host host-f | n 3 |" in focus.stdout and "cap-binds n" in focus.stdout,
+               "聚焦行给出该宿主的 n 与 cap-binds（ratio 红也能看见）")
+        miss = run(tmp, focus_rows, "--focus-host", "host-f", "--focus-cpu", "Wrong CPU",
+                   "--focus-line")
+        expect("HOST FOCUS MISS" in miss.stdout and miss.returncode == 0,
+               "cpu 对不上时打 FOCUS MISS 且退出 0，不拿别的宿主顶替")
+        narrowed = run(tmp, focus_rows, "--focus-host", "host-f", "--focus-cpu", "Focus CPU")
+        expect("hosts 1 | samples 3" in narrowed.stdout and "host-other" not in narrowed.stdout,
+               "--focus-host 把审计面收窄到一台（判定的别家宿主不出现）")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")
