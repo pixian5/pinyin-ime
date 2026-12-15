@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-16 01:18（0.9.482）
+- 交接时间：2026-12-16 02:32（0.9.483）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.482`
+- 当前版本：`0.9.483`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.483（02:32 源码轮）**：`--by-host`（只读）把红/硬红按宿主（CPU 型号）拆开——回答「按宿主开小灶是不是短清单」。实测（env ci，428 行 judge=ratio）：红 78、硬红 28 只出在 **3/7 台 CPU**——**9V45 20 行（71.4%）**、9V74 6、8573C 2，共 12 次 run-unit（9 次 run + 3 条无 run_id 老行）；9V45 的 9 次硬红 unit：baseline-deadlock 4（自伤）、host-slow 2、无标定 3；9V74 / 8573C 全 host-slow；7763 / 8370C 硬红 0（红全是 cap-wall）。顺带修：单独 `--with-margin` 漏了 judge=ratio 家族筛选，把 145 条 unknown 旧行也算进去（红 77 vs scan 基准 78），抽出 `ratio_scoped()` 共用后 78=78（余量中位 5.3% 最大 23.4%）。六种调用 md5 与 0.9.482 全 SAME（判定面零变化）；`GATE_BACKTEST_TEST 97/97`（87→97）；`ci_static` +7；只读，thresholds.json 未动。
 - **0.9.478 CI 已定论（success）**：run `49541630631` 整 run success（`p95 3.519 / thr 4.000 / ratio 0.984 / cv 1.27%`、`GATE_BACKTEST_TEST 69/69`、`PREFLIGHT OK (69s)`）。回捡 history +4（total 595）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。
 - **0.9.479 CI 已定论（success）**：run `49546716366` 整 run success（`p95 3.432 / thr 3.861 / ratio 1.022 / cv 1.23%`、`GATE_BACKTEST_TEST 74/74`、`PREFLIGHT OK (61s)`）。回捡 history +4（total 599）、sidecar 4/4 ok、calib 3 行；`run-red 18 / last-red 49527845979`。
 - **0.9.482 CI 已定论（RED / baseline-deadlock）**：run `49602761984` build-eval 红、其余 8 job success，代码侧全绿（`GATE_BACKTEST_TEST 87/87`、`PREFLIGHT OK (48s)`）。9V45 / `runnervmdxvd2`，`p95 2.926 (2.920-2.933) / thr 2.385 / ratio-base 1.411`、`cap 4 bind n`、probe `+5.1%`、`p95 +20.9%`、`prev 49499248632 fail` → `baseline-deadlock`；`self` 段 `n 10 / med 2.062 / max 2.175 / thr-raw 2.372 / cap-binds n / bands 1 / newest 15.8h / stale 6/10`；`streak` 报第 3 次连红。回捡 history +2（total 607）、sidecar ok2/fail2、calib 3 行；`attempts 134 / attempt-red 24 / runs 130 / run-red 20`；`RED MIX 红 20 | cap-wall 7 | baseline-deadlock 6 | host-slow 7 | 自伤 13/20 65%`。回捡后（428 行）：基准 **78**、**硬红 28**；`combo 4.1+k4` **60（−18，−23.1%）**、硬红剩 27/28；`inclusion-missed` 28/78 行（12 次 run）/ 无标定 3 / 4/12 run。

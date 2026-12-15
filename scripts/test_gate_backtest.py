@@ -423,9 +423,63 @@ def main() -> int:
     # 4.02/4.00-1=0.5% 落 <=1%，4.50/4.00-1=12.5% 落 >10% 且算硬红。
     check("余量分档 <=1% 与 >10% 各 1 条、硬红 1",
           "<=1% 1" in text_mg and ">10% 1" in text_mg and "硬红(本视角阈值 >10%) 1" in text_mg, text_mg)
-    check("单独用说明按生产 cap 筛样本", "按生产 cap 4 筛样本" in text_mg, text_mg)
+    check("单独用与 scan 基准同口径（judge=ratio 家族）",
+          "judge=ratio 家族 5 行" in text_mg, text_mg)
+    check("单独用声明 unknown 旧行不再计入", "unknown 旧行不再计入（0.9.483 修）" in text_mg, text_mg)
     # 硬红是**显示刻度**不是判定线：4.50 仍是红，阈值不许因为余量大小而放宽。
     check("硬红仍计入红数（余量不是判定线）", "红 2" in text_mg, text_mg)
+
+    # v0.9.483：unknown 旧行（15 列，无 judge 列）不算进 --with-margin。
+    # 旧版直接拿整张 env 表回放，unknown 行被 judged_by_ratio 当 True 计入（77 vs 78）。
+    unknown_row = history_row("2026-12-10T08:12:00+08:00", 4.50, "host-margin",
+                              env="ci", thr=4.0, gate="fail")
+    _, text_um = run_history(margin_rows + [unknown_row], ["--env", "ci", "--with-margin"])
+    check("unknown 旧行不计入余量画像（红仍 2，不因多一行变 3）",
+          "红 2 |" in text_um and "judge=ratio 家族 5 行" in text_um, text_um)
+    # 对照：同一行标上 judge=ratio 就必须被算进来（红 3）。
+    _, text_um2 = run_history(
+        margin_rows + [history_row("2026-12-10T08:12:00+08:00", 4.50, "host-margin",
+                                   judge="ratio", env="ci", thr=4.0, gate="fail")],
+        ["--env", "ci", "--with-margin"])
+    check("同一条标 judge=ratio 则计入（对照：红 3）", "红 3 |" in text_um2, text_um2)
+
+    # v0.9.483：--by-host 把硬红按宿主（CPU 型号）拆开——「按宿主开小灶是不是短清单」。
+    # 夹具：两台 CPU 各 3 条绿 3.5 + 1 条红；9V45 红 4.50（余量 12.5% 硬红）、
+    # 8370C 红 4.02（余量 0.5% 脆红），第三台 CPU 全绿（验证「无红 CPU」那行）。
+    cpu_a = "AMD EPYC 9V45 96-Core Processor"
+    cpu_b = "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+    bh_rows = (
+        [history_row(f"2026-12-10T08:0{i}:00+08:00", 3.5, "host-h1", cpu=cpu_a,
+                     judge="ratio", env="ci", thr=4.0) for i in range(3)]
+        + [history_row("2026-12-10T08:10:00+08:00", 4.50, "host-h1", cpu=cpu_a,
+                       judge="ratio", env="ci", thr=4.0, gate="fail")]
+        + [history_row(f"2026-12-10T08:2{i}:00+08:00", 3.5, "host-h2", cpu=cpu_b,
+                       judge="ratio", env="ci", thr=4.0) for i in range(3)]
+        + [history_row("2026-12-10T08:30:00+08:00", 4.02, "host-h2", cpu=cpu_b,
+                       judge="ratio", env="ci", thr=4.0, gate="fail")]
+        + [history_row(f"2026-12-10T08:4{i}:00+08:00", 3.5, "host-h3", cpu="Other CPU",
+                       judge="ratio", env="ci", thr=4.0) for i in range(2)]
+    )
+    code_bh, text_bh = run_history(bh_rows, ["--env", "ci", "--by-host"])
+    check("--by-host 退出码 0 且有 BY HOST 摘要行",
+          code_bh == 0 and "BY HOST | env ci | 基准 green@4 | 红 2 行（2/3 台 CPU）| 硬红(本视角阈值 >10%) 1 行（1/3 台）" in text_bh,
+          text_bh)
+    check("硬红只出在 9V45 1（100.0%）",
+          "硬红只出在：9V45 1（100.0%）" in text_bh, text_bh)
+    check("9V45 行：红 1 行、硬红 1 行、余量 12.5%、归因无标定",
+          "BY HOST | env ci | 9V45 | 红 1 行（1 次 run）| 硬红 1 行（1 次 run）| 硬红余量中位 12.5% 最大 12.5% | 硬红归因 无标定 1"
+          in text_bh, text_bh)
+    check("8370C 行：硬红 0 行退回按全部红行归因、短名取 8370C",
+          "BY HOST | env ci | 8370C | 红 1 行（1 次 run）| 硬红 0 行 | 红归因 无标定 1" in text_bh,
+          text_bh)
+    check("无红 CPU 单列一行", "无红 CPU 1/3 台：Other CPU" in text_bh, text_bh)
+    code_bh2, text_bh2 = run_history(bh_rows, ["--env", "ci", "--by-host", "--with-margin"])
+    check("--by-host 与 --with-margin 互斥", code_bh2 == 2 and "不能与 --with-margin" in text_bh2,
+          f"exit {code_bh2} {text_bh2[-120:]}")
+    code_bh3, text_bh3 = run_history(bh_rows, ["--env", "ci", "--by-host",
+                                                "--cap-scan", "4.0,4.1"])
+    check("--by-host 与 --cap-scan 互斥", code_bh3 == 2 and "--by-host 不能与" in text_bh3,
+          f"exit {code_bh3} {text_bh3[-120:]}")
 
     code_mc, text_mc = run_history(margin_rows, ["--env", "ci",
                                                 "--cap-scan", "4.0,4.1", "--with-margin"])

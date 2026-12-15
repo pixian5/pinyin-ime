@@ -622,6 +622,16 @@ check "回放自测覆盖余量分档" grep -q '硬红剩 1/1' scripts/test_gate
 check "run_id 占位符 - 视为缺 run_id" grep -Fq 'if not rid or rid == "-"' scripts/gate-backtest.py
 check "run 计数口径写明占位符坑" grep -Fq '老行把 run_id 写成占位符' scripts/gate-backtest.py
 check "回放自测覆盖占位符 run_id" grep -q 'run_id 为占位符 - 按缺 run_id 处理' scripts/test_gate_backtest.py
+# v0.9.483：硬红按宿主（CPU 型号）拆开——「按宿主开小灶是不是一个短清单」。
+# 顺带修：单独 --with-margin 漏了 ratio 家族筛选，把 145 条 unknown 旧行也算了进去
+# （红 77 vs scan 基准 78），差因还被错记到「按生产 cap 筛样本」头上。
+check "回放支持按宿主拆分" grep -Fq -- '--by-host' scripts/gate-backtest.py
+check "按宿主拆分共用 ratio 家族筛选" grep -Fq 'def ratio_scoped' scripts/gate-backtest.py
+check "单独 --with-margin 走 ratio 家族筛选" grep -Fq 'scoped = ratio_scoped(rows_inc, env)' scripts/gate-backtest.py
+check "按宿主拆分报硬红集中度" grep -Fq '硬红只出在：' scripts/gate-backtest.py
+check "余量 NOTE 声明 unknown 不再计入" grep -Fq 'unknown 旧行不再计入（0.9.483 修）' scripts/gate-backtest.py
+check "回放自测覆盖按宿主拆分" grep -q '硬红只出在：9V45 1（100.0%）' scripts/test_gate_backtest.py
+check "回放自测覆盖 unknown 不计入余量" grep -q 'unknown 旧行不计入余量画像' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

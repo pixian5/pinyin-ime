@@ -1,3 +1,18 @@
+## v0.9.483（2026-12-16）
+
+- `gate-backtest.py` 增 `--by-host`（只读）：把「红 / 硬红」按宿主（CPU 型号）拆开——每台报 红/硬红 行数、
+  按 run 去重后的次数（老行各自单列）、硬红余量、归因。动机：0.9.481 量出硬红 28 次，但没说摊在几台机器上，
+  而「按宿主开小灶」是否可行全看这个数。
+- 实测（env ci，428 行 judge=ratio）：**硬红只出在 3/7 台 CPU**——**9V45 20 行（71.4%）**、9V74 6 行（21.4%）、
+  8573C 2 行（7.1%），合计 12 次 run-unit（9 次 run + 3 条无 run_id 老行）。9V45 的 9 次硬红里
+  `baseline-deadlock` 4（自伤）、`host-slow` 2、无标定 3；9V74 / 8573C 全是 `host-slow`；
+  7763 / 8370C 硬红 0（红全是 `cap-wall`）。
+- 顺带修：单独 `--with-margin` 漏了 judge=ratio 家族筛选，把 145 条 unknown 旧行也算了进去（481 行 → 红 77；
+  scan 基准 428 行 → 红 78），当时把差因记成「按生产 cap 筛样本」（实测 cap 4.0/4.1 的 ratio 家族都是 428 行）。
+  抽出 `ratio_scoped()` 共用后修好：`MARGIN | 红 78 | 余量中位 5.3% 最大 23.4% | >10% 28`。
+- 六种调用（combo/cap/refresh/inclusion-compare/inclusion-missed/modes）md5 与 0.9.482 全 SAME；
+  只有单独 `--with-margin` 变了（有意修正）。`GATE_BACKTEST_TEST` 87→97，`ci_static` +7。只读，`thresholds.json` 未动。
+
 ## v0.9.482（2026-12-16）
 
 - 修 `gate-backtest.py` `_run_key`：老行 `run_id` 是占位符 `-`（不是空串），旧代码只看 `if rid`

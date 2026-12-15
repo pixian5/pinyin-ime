@@ -321,12 +321,7 @@ def inclusion_compare(rows, envs, gt, factor, cap, host_min, group_min, abs_by_e
     history 自己判不了，所以行尾把这句话写死，防止被当成结论引用。
     """
     for env in envs:
-        scoped = [
-            row for row in rows
-            if env_of(row) == env
-            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
-            in ("ratio", "relative")
-        ]
+        scoped = ratio_scoped(rows, env)
         if not scoped:
             print(f"INCLUSION | env {env} | 无 judge=ratio 家族样本")
             continue
@@ -384,6 +379,25 @@ def _bucket_units(absorbed, buckets):
     return list(per_run.values()) + ["无标定"] * no_id, per_run
 
 
+def ratio_scoped(rows, env):
+    """某个 env 下 judge 属 ratio 家族的样本——四条轴 / --with-margin / --by-host 共用一份筛选。
+
+    为什么要有这个函数（v0.9.483）：0.9.481 的「单独 --with-margin」漏了这一步，直接拿
+    整个 env 的表（含 145 条 unknown 旧行）去 replay_env；而 replay_env 的 `judged_by_ratio`
+    对 unknown 返回 True（沿用老口径），于是 unknown 行也被算进了余量画像：
+    实测 481 行 → 红 77，而四 scan 的基准是 428 行 → 红 78。当时把这一行差错记到
+    「按生产 cap 筛样本」头上（实测 cap 4.0/4.1 筛出的 ratio 家族行数一样，都是 428）。
+    unknown 是 16 列时代按 env abs 判的旧行（0.9.476 口径），套 ratio 阈值只会产假红；
+    所以这里统一按 ratio 家族筛，所有视角对同一批 428 行说话。
+    """
+    return [
+        row for row in rows
+        if env_of(row) == env
+        and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
+        in ("ratio", "relative")
+    ]
+
+
 def combo_scan(rows, envs, gt, factor, base_cap, pairs, host_min, group_min, abs_by_env,
                stat="median", history=None, calib_dir=None, examples=3,
                with_margin=False):
@@ -394,12 +408,7 @@ def combo_scan(rows, envs, gt, factor, base_cap, pairs, host_min, group_min, abs
     pairs 元素是 (cap, k)。
     """
     for env in envs:
-        scoped = [
-            row for row in rows
-            if env_of(row) == env
-            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
-            in ("ratio", "relative")
-        ]
+        scoped = ratio_scoped(rows, env)
         if not scoped:
             print(f"COMBO SCAN | env {env} | 无 judge=ratio 家族样本")
             continue
@@ -459,12 +468,7 @@ def refresh_scan(rows, envs, gt, factor, cap, ks, host_min, group_min, abs_by_en
     拿 all 当基准会把「本来就会进基线的红样本」也算成本档的功劳。
     """
     for env in envs:
-        scoped = [
-            row for row in rows
-            if env_of(row) == env
-            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
-            in ("ratio", "relative")
-        ]
+        scoped = ratio_scoped(rows, env)
         if not scoped:
             print(f"REFRESH SCAN | env {env} | 无 judge=ratio 家族样本")
             continue
@@ -523,12 +527,7 @@ def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
     基准本身（green 口径 74 红 vs recorded 70）已经偏保守，拿绝对数当结论会跑偏。
     """
     for env in envs:
-        scoped = [
-            row for row in rows
-            if env_of(row) == env
-            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
-            in ("ratio", "relative")
-        ]
+        scoped = ratio_scoped(rows, env)
         if not scoped:
             print(f"CAP SCAN | env {env} | 无 judge=ratio 家族样本")
             continue
@@ -750,17 +749,95 @@ def attribute_rows(rows_to_tag, history, calib_dir, env, cap, factor):
     return buckets
 
 
+def short_cpu(cpu):
+    """CPU 型号压成行内短名（9V45 / 7763 / 8573C / 8370C），只用于显示。
+
+    规则：取「含数字、且不是 96-Core / 2.80GHz 这类尾巴」的 token。
+    候选不唯一或一个都没有就原样返回全名——宁可行长一点，不许张冠李戴。
+    """
+    toks = [t for t in cpu.split()
+            if any(ch.isdigit() for ch in t)
+            and not t.endswith("GHz") and not t.endswith("-Core")]
+    return toks[0] if len(toks) == 1 else cpu
+
+
+def by_host(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
+            stat="median", history=None, calib_dir=None):
+    """红按宿主（CPU 型号）拆开：硬红到底是不是一个「短清单」（只读）。
+
+    0.9.481 量出硬红 28 次，但没说它们摊在几台机器上——而「按宿主开小灶」这个
+    方案是否可行，全看这个数：只出在 3 台上是短清单，摊在十几台上就是尺子的问题。
+    所以每台 CPU 报：红/硬红 行数、按 run 去重后的次数（老行各自单列，与
+    `_bucket_units` 同口径）、硬红的超阈余量、以及归因（host-slow 是真慢、
+    cap-wall / baseline-deadlock 是自伤）。
+    归因：有硬红的宿主只看硬红；没有硬红的宿主退回看它的全部红行（行文写明）。
+    """
+    for env in envs:
+        scoped = ratio_scoped(rows, env)
+        if not scoped:
+            print(f"BY HOST | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        recs = replay_env(ordered, env, "ratio", gt, factor, cap, host_min, group_min,
+                          abs_by_env, stat=stat, inclusion="green")
+        red = [(row, rec) for row, rec in zip(ordered, recs) if rec[6]]
+        n_cpu = len({rec[2] for rec in recs})
+        if not red:
+            print(f"BY HOST | env {env} | 基准 green@{cap:g} | 无红行（{n_cpu} 台 CPU）")
+            continue
+        groups = {}
+        for row, rec in red:
+            groups.setdefault(rec[2], []).append((row, rec))
+        hard_rows = [(row, rec) for row, rec in red if is_hard(rec)]
+        hard_n = len(hard_rows)
+        hard_by_cpu = Counter(rec[2] for _, rec in hard_rows)
+        summary = (f"BY HOST | env {env} | 基准 green@{cap:g} | 红 {len(red)} 行"
+                   f"（{len(groups)}/{n_cpu} 台 CPU）| 硬红(本视角阈值 >{MARGIN_HARD_PP:g}%) {hard_n} 行")
+        if hard_n:
+            ranked = sorted(hard_by_cpu.items(), key=lambda kv: (-kv[1], kv[0]))
+            summary += (f"（{len(ranked)}/{n_cpu} 台）| 硬红只出在："
+                        + " · ".join(f"{short_cpu(cpu)} {n}（{n / hard_n * 100:.1f}%）"
+                                     for cpu, n in ranked))
+        print(summary)
+        for cpu, items in sorted(
+                groups.items(),
+                key=lambda kv: (-hard_by_cpu.get(kv[0], 0), -len(kv[1]), kv[0])):
+            rows_h = [row for row, _ in items]
+            hards = [rec for _, rec in items if is_hard(rec)]
+            units, _ = _bucket_units(rows_h, ["无标定"] * len(rows_h))
+            # 有硬红就只看硬红的归因（拍板关心的就是这层）；没有硬红才退回看全部红行。
+            target = [row for row, rec in items if is_hard(rec)] if hards else rows_h
+            buckets, note = ["无标定"] * len(target), ""
+            if history and target:
+                try:
+                    buckets = attribute_rows(target, history, calib_dir, env, cap, factor)
+                except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                    note = f"（归因不可用 {str(exc)[:60]}）"
+            target_units, _ = _bucket_units(target, buckets)
+            tally = Counter(target_units)
+            parts = " | ".join(f"{key} {tally[key]}" for key in MISSED_BUCKETS if tally[key])
+            detail = (f"BY HOST | env {env} | {short_cpu(cpu)} | 红 {len(items)} 行"
+                      f"（{len(units)} 次 run）| 硬红 {len(hards)} 行")
+            if hards:
+                margins = sorted(margin_of(rec) for rec in hards)
+                detail += (f"（{len(target_units)} 次 run）| 硬红余量中位"
+                           f" {margins[len(margins) // 2]:.1f}% 最大 {margins[-1]:.1f}%"
+                           f" | 硬红归因 {parts}{note}")
+            else:
+                detail += f" | 红归因 {parts}{note}"
+            print(detail)
+        quiet = sorted({rec[2] for rec in recs} - set(groups))
+        if quiet:
+            print(f"BY HOST | env {env} | 无红 CPU {len(quiet)}/{n_cpu} 台："
+                  + "、".join(short_cpu(cpu) for cpu in quiet))
+
+
 def inclusion_missed(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
                      stat="median", refresh_k=3, history=None, calib_dir=None,
                      examples=3):
     """green 口径吞掉的那几次红，分别是哪一档（只读）。"""
     for env in envs:
-        scoped = [
-            row for row in rows
-            if env_of(row) == env
-            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
-            in ("ratio", "relative")
-        ]
+        scoped = ratio_scoped(rows, env)
         if not scoped:
             print(f"INCLUSION MISSED | env {env} | 无 judge=ratio 家族样本")
             continue
@@ -1110,6 +1187,11 @@ def main(argv=None):
              "单独用则只打基准 green 的余量画像",
     )
     parser.add_argument(
+        "--by-host", action="store_true",
+        help="只读：红按宿主（CPU 型号）拆开——每台的红/硬红 行数、run 数、硬红余量、归因；"
+             "回答「按宿主开小灶是不是一个短清单」",
+    )
+    parser.add_argument(
         "--calib-dir", default="bench/calib",
         help="--inclusion-missed 用的标定目录（与 gate-red-attrib 同一份）",
     )
@@ -1182,9 +1264,17 @@ def main(argv=None):
         if args.inclusion_compare or args.inclusion_missed:
             parser.error("--cap-scan 与 --inclusion-compare/--inclusion-missed 不能同时用（三次重放口径不同）")
         args.modes = True
+    if args.by_host and (combo_pairs or refresh_ks or cap_scan_caps
+                         or args.inclusion_compare or args.inclusion_missed):
+        parser.error("--by-host 不能与 --cap-scan/--refresh-scan/--combo-scan/--inclusion-* 同时用")
+    if args.by_host and args.with_margin:
+        parser.error("--by-host 自带硬红余量，不能与 --with-margin 同时用")
     if args.with_margin and not (combo_pairs or refresh_ks or cap_scan_caps):
         # 单独用时只回放一次基准，构不成一组对比——但仍然要在整表坐标系里，
         # 切片会把别的机型样本抽走，余量分布就不是生产的了。
+        args.modes = True
+    if args.by_host:
+        # 同 --with-margin：整张表按 env 重放，才能按 CPU 型号分得动这几台宿主。
         args.modes = True
     if args.inclusion_missed and not args.modes:
         # 与 --inclusion-compare 同理：必须在「整张表按 env 重放」的坐标系里算，
@@ -1262,17 +1352,22 @@ def main(argv=None):
             # cap-scan 实际用了更大的 cap 筛表，不点明就会被当成口径不一致。
             print(f"NOTE         cap-scan 样本按最大 cap {sample_cap:g} 筛（各档同一张表，差值才可比）")
         for env in envs:
+            if args.by_host:
+                by_host(rows_inc, (env,), gt, factor, cap, host_min, group_min,
+                        abs_by_env, stat=stat, history=path, calib_dir=args.calib_dir)
+                continue
             if args.with_margin and not (combo_pairs or refresh_ks or cap_scan_caps
                                          or args.inclusion_missed or args.inclusion_compare):
                 # 余量画像固定用 green（生产现状）与三 scan 的基准同口径；
                 # 想看 p75 画像就配 --baseline-stat p75，想看组合就看 --combo-scan。
-                recs = replay_env(rows_inc, env, "ratio", gt, factor, cap, host_min,
+                # v0.9.483：先按 ratio 家族筛行（与四 scan 同一份筛选），
+                # 之前直接拿整张 env 表回放，unknown 旧行被一起算进余量画像（77 vs 78）。
+                scoped = ratio_scoped(rows_inc, env)
+                recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min,
                                   group_min, abs_by_env, stat=stat, inclusion="green",
                                   refresh_k=args.refresh_k)
-                # 与 scan 的口径差必须当场说明：scan 为了跨 cap 可比按最大 cap 筛样本，
-                # 单独跑按生产 cap 筛，两者会差几行（实测 73 vs 74），混着引用就会被当成回归。
-                print(f"NOTE         单独 --with-margin 按生产 cap {cap:g} 筛样本"
-                      f"（红数会比配 scan 时少）；配 scan 时按最大 cap 筛，两数不可混引")
+                print(f"NOTE         单独 --with-margin 与三 scan 的基准同口径"
+                      f"（judge=ratio 家族 {len(scoped)} 行）；unknown 旧行不再计入（0.9.483 修）")
                 print(margin_line(env, f"green@{cap:g}", recs))
                 continue
             if combo_pairs:
