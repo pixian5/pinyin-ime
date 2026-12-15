@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = Path(__file__).with_name("gate-red-attrib.py")
-EXPECTED_CHECKS = 9
+EXPECTED_CHECKS = 13
 
 
 def load_module():
@@ -67,6 +68,33 @@ def main() -> int:
            "汇总行：ratio-base/bucket/cap_bind 一致")
 
     # 8. 真实数据冒烟：仓库内直接跑，必须一行输出且退出 0。
+    # v0.9.473：--mix 只数「已经算得出来的归因」，缺标定对的单列、不硬分类。
+    def run_row(rid, gate, p95, thr, attempt="1"):
+        return {"run": rid, "run_attempt": attempt, "gate": gate, "p95_med": p95,
+                "p95_min": p95, "p95_max": p95, "thr": thr, "host": "h", "cpu": "c"}
+
+    def pair(rid, probe_ratio=0.0, residual=0.0, prev="-", prev_attempt="-"):
+        return {"cur": rid, "cur_attempt": "1", "probe_ratio_pct": probe_ratio,
+                "p95_ratio_pct": 0.0, "residual_pp": residual,
+                "prev": prev, "prev_attempt": prev_attempt}
+
+    mix_runs = [
+        run_row("r1", "fail", 4.2, 4.0),     # cap 钉住且越 cap → cap-wall
+        run_row("r2", "fail", 2.6, 2.3),     # 上一台也是 fail → baseline-deadlock
+        run_row("r3", "fail", 3.2, 2.9),     # 探针 +6% → host-slow
+        run_row("r4", "fail", 3.0, 2.9),     # 无标定对 → 单列
+        run_row("r5", "ok", 2.0, 2.9),       # 绿跑不参与
+    ]
+    # pairs 的键是 (run, attempt) 元组——main 里就是这么建的，自测必须同构。
+    mix_pairs = {("r1", "1"): pair("r1"), ("r2", "1"): pair("r2", prev="r0", prev_attempt="1"),
+                 ("r3", "1"): pair("r3", probe_ratio=6.0)}
+    mix_versions = {("r0", "1"): ("0.9.0", "fail", "2026-12-15T00:00:00")}
+    tally, skipped = mod.mix_tally(mix_runs, mix_pairs, mix_versions, 4.0, 1.15)
+    expect(tally["cap-wall"] == 1 and tally["baseline-deadlock"] == 1 and tally["host-slow"] == 1
+           and sum(tally.values()) == 3 and skipped == 1,
+           "mix_tally：三档各 1、缺标定的红单列 skipped=1、绿跑不计")
+    expect(tally["boundary-noise"] == 0, "mix_tally：缺标定的红不许被算成 boundary-noise（那是编数）")
+
     proc = subprocess.run([sys.executable, str(SCRIPT)], text=True, capture_output=True)
     expect(proc.returncode == 0 and proc.stdout.startswith("GATE RED ATTRIB |")
            and "hint " in proc.stdout,
@@ -75,6 +103,16 @@ def main() -> int:
     # 9. 不带 --run 时目标是「最近一次红跑」，必须在行首标 last，否则会被读成本次归因。
     expect(proc.stdout.startswith("GATE RED ATTRIB | last | run "),
            "无 --run 时标 last（不是本次）")
+
+    proc_mix = subprocess.run([sys.executable, str(SCRIPT), "--mix"], text=True, capture_output=True)
+    expect(proc_mix.returncode == 0 and proc_mix.stdout.startswith("RED MIX |")
+           and "自伤嫌疑（cap 墙+僵死）" in proc_mix.stdout,
+           "真实 history：--mix 一行且带自伤嫌疑占比")
+    payload_mix = json.loads(subprocess.run([sys.executable, str(SCRIPT), "--mix", "--json"],
+                                            text=True, capture_output=True).stdout)
+    expect(payload_mix["banded"] + payload_mix["no_calib"] == payload_mix["red"]
+           and 0 <= payload_mix["self_harm_pct"] <= 100,
+           "--mix --json：可分档 + 无标定 == 红总数，占比在 0~100")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

@@ -1,3 +1,15 @@
+## v0.9.473（2026-12-15）
+
+- `gate-red-attrib.py` 增 `--mix`：把**所有红 attempt** 各自归到六档，数成一行
+  `RED MIX | env ci | 红 16 次 | 可分档 16 | cap-wall 5 | baseline-deadlock 5 | path-jitter 0 | host-slow 6 | … | 自伤嫌疑（cap 墙+僵死）10/16 62%`。
+  单条归因只能回答「这次为什么红」，回答不了「我们的红里有多少是自伤」——后者才是基线/cap 拍板要的数字。
+- 分档口径完全复用 `classify()`，**不新增判定**；`mix_tally()` 抽成纯函数便于单测。
+- 没有 calib pair 的红跑**不参与分档**、单列 `无标定 N`：硬塞进 `boundary-noise`
+  等于把「缺数据」报成「边界噪声」，那是编数。
+- `test_gate_red_attrib.py` 9→13（三档各 1、缺标定单列且不计入 boundary-noise、绿跑不计、
+  真实数据 `--mix` 冒烟、json 里 `可分档+无标定==红总数`）；`ci_static` 增两条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.472（2026-12-15）
 
 - 新增 `scripts/check_docs_trail.py`：检查**最新一版**的文档轨迹是否齐全——

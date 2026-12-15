@@ -1,10 +1,11 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-15 13:02（0.9.472）
+- 交接时间：2026-12-15 14:32（0.9.473）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.472`
+- 当前版本：`0.9.473`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - **0.9.467 CI 已定论**：run `49431684490` 整 run **success**（`p95 2.819 / thr 3.260 / ratio 0.994 / gate ok`），日志确认 `GATE RUN AUDIT TEST 25/25 OK`；回捡 history +4（total 554）、sidecar 4/4 ok、趋势 +1（total 78）、calib 3 行，回捡后连红统计未变（9V45 3 连红、全仓 4 次重复红）。数据提交见下一笔 `data(ci)`。
+- **0.9.473（14:32 源码轮）**：`gate-red-attrib.py` 增 `--mix`——所有红 attempt 归六档数成一行，`mix_tally()` 纯函数、分档复用 `classify()`（零新增判定）；没有 calib pair 的红单列 `无标定`，不硬算成 boundary-noise。实测 `红 16 | cap-wall 5 | baseline-deadlock 5 | host-slow 6 | 自伤 10/16 62%`——**六成以上的红不是机器变慢**，cap 与 green-only 基线是一体的两个来源。`GATE_RED_ATTRIB_TEST 13/13`（9→13）、`ci_static` 增两条。踩坑：夹具 `pairs` 键必须是 `(run, attempt)` 元组、`prev_attempt` 要对得上，否则僵死档会落回 boundary-noise 而数字看着「正常」。只读，不接开工快照。
 - **0.9.472（13:02 源码轮）**：新增 `scripts/check_docs_trail.py`——检查最新一版三篇 docs 是否存在且正文含该版本号、README 是否指向、`文档索引.md` 是否登记，并校验 `VERSION` 与 `CHANGELOG` 首条一致；版本号整段匹配（`0.9.47` 不命中 `0.9.471`），正文篇不许拿「进度/下一步」顶替；不全 exit 3（`--warn-only` 只报不判）。`ci_static` 增三条守卫，**漏写 docs 从此是红**。`DOCS TRAIL TEST 10/10`（`--repo` 合成仓库，避免「本仓库恰好齐全」让负例测不到）。只读，不碰阈值/判定/D。
 - **0.9.471（12:31 源码轮）**：`gate-threshold.py` 拆出 `read_rows_with_stats`（`read_rows` 留薄壳），四种静默跳过如实计数（short/p95/nonpos/skip_mode）并单列 `fail_drop`；新增 `scripts/history_shape.py` 打一行 `HISTORY SHAPE | lines 566 | used 562 | bad 0 | skip-mode 4 | fail-drop 0 | verdict ok`，`--only-bad`/`--strict`/`--json`；`gate-status.sh` 接线（`GATE_STATUS_SHAPE=0` 可关），干净 history 不加行。动机：丢一条 fail 行等于抹掉一次红，run-red 与连红统计会一起变好看。`HISTORY SHAPE TEST 13/13`、`ci_static` 增八条、`PREFLIGHT OK (127s)`。实测 skip-mode 4 行是 ipc/split/core 其它 benchmark，非坏行。只读，坏行是否拦 CI 属拍板项。
 - **0.9.470（11:11 源码轮）**：`ci-red-probe.sh` 增第 4 段「本机连红」——`streak | 本机历史连红 n 次（red-age Xh）| history 未含本次，本次为第 n+1 次红`，复用 `--streak-line` 并按 `(cpu, host)` 双键挑本机（cpu 取自 /proc/cpuinfo、host 取自 hostname）；门槛 `--streak-min 1`（开工快照仍 2，红跑里「第 2 次红」是最常见僵死形态）。另加四条**白名单漂移守卫**：探针白名单的每个行前缀必须指回真实生产脚本，防 0.9.468/0.9.469 新行静默丢。`CI RED PROBE TEST 13/13`（10→13）、`ci_static` 增七条、`PREFLIGHT OK (232s)`。踩坑：本机验证时 `HISTORY="$T/ h.tsv"` 多一个空格 → 走空 history 的 skip 分支，看着像功能没生效。只读，不改阈值/判定/D。
@@ -277,6 +278,16 @@ python3 scripts/test_check_host_model.py    # 6/6
 python3 scripts/gate-threshold.py \
   --env local --history bench/perf-history.tsv \
   --abs 3.3 --abs-ci 4.0 --cap 4.0 --ratio-factor 1.15
+```
+
+只读诊断 / 决策材料（都不改阈值、判定、D）：
+
+```bash
+python3 scripts/gate-red-attrib.py            # 最近一次红跑的六档归因（一行）
+python3 scripts/gate-red-attrib.py --mix      # 全部红的六档分布 + 自伤嫌疑占比（基线/cap 拍板用）
+PYTHONPATH=scripts python3 scripts/gate-run-audit.py --env ci --host-streaks   # 全仓连红
+python3 scripts/history_shape.py              # history 丢行/坏行（bad / skip-mode / fail-drop）
+python3 scripts/check_docs_trail.py           # 最新一版三篇 docs + README + 索引是否齐全
 ```
 
 单次快测（不写 history）：

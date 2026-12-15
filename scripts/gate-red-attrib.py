@@ -15,8 +15,15 @@ gate-red-attrib.py — 最近一次红跑的一行归因（只读，输出是提
   6. 边界噪声    其余。
 只读取 history / bench/calib / 阈值配置，不改阈值、判定、D。
 
+v0.9.473：`--mix` 把「所有红跑各自归到哪一档」数成一行。
+  单条归因回答「这次为什么红」，回答不了「我们的红里有多少是自伤」——
+  而后者才是基线/cap 拍板要的数字。分档口径完全复用 classify()，不新增判定。
+  没有标定对（calib pair）的红跑**不参与分档**，单列 `无标定 N`：
+  硬把它塞进 boundary-noise 会把「缺数据」算成「边界噪声」，那是编数。
+
 用法：
   python3 scripts/gate-red-attrib.py                 # 最近一次红 attempt
+  python3 scripts/gate-red-attrib.py --mix           # 全部红跑的归因分布（一行）
   python3 scripts/gate-red-attrib.py --run 49249984112 --attempt 1
   python3 scripts/gate-red-attrib.py --json
 退出码：0 正常（含 skipped）；2 输入/配置错误；3 指定 run 找不到。
@@ -137,6 +144,20 @@ def summary_line(run: dict, versions: dict, cap: float, factor: float, pairs: di
     }
 
 
+def mix_tally(runs: list, pairs: dict, versions: dict, cap: float, factor: float):
+    """把所有红 attempt 数进六档；没有标定对的单列 skipped（不硬分类，不编数）。"""
+    tally = {key: 0 for key in HINTS}
+    skipped = 0
+    for run in runs:
+        if run.get("gate") != "fail":
+            continue
+        if (run["run"], run["run_attempt"]) not in pairs:
+            skipped += 1
+            continue
+        tally[summary_line(run, versions, cap, factor, pairs)["bucket"]] += 1
+    return tally, skipped
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="最近一次红跑的一行归因（只读）")
     ap.add_argument("--history", default=str(DEFAULT_HISTORY))
@@ -145,6 +166,8 @@ def main(argv=None):
     ap.add_argument("--env", default="ci", choices=["ci", "local", "all"])
     ap.add_argument("--run", default="", help="指定 run id（默认取最近一次红跑）")
     ap.add_argument("--attempt", default="", help="配合 --run 指定 attempt")
+    ap.add_argument("--mix", action="store_true",
+                    help="全部红跑的归因分布（一行；没有标定对的红跑单列，不硬分类）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -170,6 +193,29 @@ def main(argv=None):
         print("GATE RED ATTRIB | skipped | 无标定 run")
         return 0
 
+    pairs = {(p.get("cur"), p.get("cur_attempt")): p for p in (payload.get("pairs") or [])}
+
+    if args.mix:
+        # 只数已经算得出来的归因：没有 calib pair 的红跑单列，不硬分类。
+        versions = load_versions(history)
+        reds = [r for r in runs if r.get("gate") == "fail"]
+        tally, no_calib = mix_tally(runs, pairs, versions, cap, factor)
+        banded = sum(tally.values())
+        self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
+        pct = (self_harm / banded * 100.0) if banded else 0.0
+        if args.json:
+            print(json.dumps({"env": args.env, "red": len(reds), "banded": banded,
+                              "no_calib": no_calib, "tally": tally,
+                              "self_harm": self_harm, "self_harm_pct": round(pct, 1)},
+                             ensure_ascii=False))
+            return 0
+        print(
+            f"RED MIX | env {args.env} | 红 {len(reds)} 次 | 可分档 {banded} | "
+            + " | ".join(f"{key} {tally[key]}" for key in HINTS)
+            + f" | 无标定 {no_calib} | 自伤嫌疑（cap 墙+僵死）{self_harm}/{banded} {pct:.0f}%"
+        )
+        return 0
+
     target = pick_target(runs, args.run.strip(), args.attempt.strip())
     if target is None:
         if args.run:
@@ -178,7 +224,6 @@ def main(argv=None):
         print("GATE RED ATTRIB | skipped | 无红跑")
         return 0
 
-    pairs = {(p.get("cur"), p.get("cur_attempt")): p for p in (payload.get("pairs") or [])}
     info = summary_line(target, load_versions(history), cap, factor, pairs)
     # 未指定 --run 时目标不是「本次」，而是「最近一次红跑」。必须在行里标出来：
     # 否则 CI 红跑日志 / 本地开工快照里这行会被读成「本次归因」（v0.9.459 修过同一误读的退化分支）。
