@@ -378,6 +378,25 @@ def main() -> int:
     check("--refresh-scan 与 --cap-scan 互斥",
           code_rc == 2 and "不能同时用" in text_rc, f"exit {code_rc}")
 
+    # v0.9.480：组合轴。单轴相加只是上界，必须真重放——cap 抬高后红变绿会打断 streak，
+    # refresh 的触发次数会跟着变，两者不是简单相加。
+    code_cb, text_cb = run_history(cap_rows, ["--modes", "--env", "ci",
+                                             "--combo-scan", "4.1:4,4.0:4"])
+    check("组合扫描退出码 0 且有 COMBO SCAN 行",
+          code_cb == 0 and "COMBO SCAN | env ci |" in text_cb, text_cb.strip()[:200])
+    # 同一张夹具：cap 4.0 时 thr 被钉在 4.0，4.02 红；cap 4.1 放行。
+    # refresh k=4 对这条（单次红、无 streak）不起作用，所以两格差值全部来自 cap。
+    check("组合里 cap 抬到 4.1 放行、cap 4.0 不动",
+          "cap 4.1 + refresh k 4 红 0（-1，-100.0%）" in text_cb
+          and "cap 4 + refresh k 4 红 1（+0，+0.0%）" in text_cb, text_cb)
+    check("组合明细声明单轴相加只是上界", "单轴相加只是上界" in text_cb, text_cb)
+    code_cb2, text_cb2 = run_history(cap_rows, ["--modes", "--combo-scan", "4.1"])
+    check("--combo-scan 缺 k 被拒", code_cb2 == 2 and "cap:k" in text_cb2, f"exit {code_cb2}")
+    code_cb3, text_cb3 = run_history(cap_rows, ["--modes", "--combo-scan", "4.1:4",
+                                                "--refresh-scan", "4"])
+    check("--combo-scan 与 --refresh-scan 互斥",
+          code_cb3 == 2 and "不能同时用" in text_cb3, f"exit {code_cb3}")
+
     code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
           f"exit {code_mx}")

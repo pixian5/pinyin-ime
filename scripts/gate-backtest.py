@@ -24,6 +24,10 @@
 # （真回归恰恰会抬高基线），必须靠探针的 host-slow 归因，所以输出里写明这一句，
 # 不许拿「少红」当「变好」。
 #
+# v0.9.480：`--combo-scan 4.1:4` 验组合——cap 与 refresh 单轴各少 10 / 6 次红，
+# 但两者会互相影响：cap 抬高后一部分红变绿，宿主的连红 streak 就断了，
+# refresh 反而更少触发。所以「10+6=16」只是上界，实际必须重放。
+# 这一版只算组合，不改任何口径；基准仍是 green@4.0（生产现状）。
 # v0.9.479：`--refresh-scan 2,3,4` 补上第三条轴——「同机连红 k 次后刷新基线」。
 # cap 扫描证明抬 cap 只解 cap 墙（5 次），而 RED MIX 里还有 5 次 baseline-deadlock：
 # 红样本永远进不了基线，同机连红几次后阈值卡在旧档，重跑必然同红。refresh 口径
@@ -378,6 +382,63 @@ def _bucket_units(absorbed, buckets):
         if prev is None or MISSED_BUCKETS.index(bucket) < MISSED_BUCKETS.index(prev):
             per_run[key] = bucket
     return list(per_run.values()) + ["无标定"] * no_id, per_run
+
+
+def combo_scan(rows, envs, gt, factor, base_cap, pairs, host_min, group_min, abs_by_env,
+               stat="median", history=None, calib_dir=None, examples=3):
+    """cap 与 refresh 同时生效时的红数（只读）。
+
+    单轴收益不能相加：cap 抬高后一批红变绿，连红 streak 被打断，
+    refresh 的触发次数会跟着变少。只有重放才能给出真实组合值。
+    pairs 元素是 (cap, k)。
+    """
+    for env in envs:
+        scoped = [
+            row for row in rows
+            if env_of(row) == env
+            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
+            in ("ratio", "relative")
+        ]
+        if not scoped:
+            print(f"COMBO SCAN | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        judged = [row for row in ordered if judged_by_ratio(row)]
+        base = replay_env(scoped, env, "ratio", gt, factor, base_cap, host_min, group_min,
+                          abs_by_env, stat=stat, inclusion="green")
+        base_red = sum(1 for rec in base if rec[6])
+        cells = [f"基准 green@{base_cap:g} 红 {base_red}"]
+        details = []
+        for cap, k in pairs:
+            recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
+                              abs_by_env, stat=stat, inclusion="refresh", refresh_k=k)
+            red = sum(1 for rec in recs if rec[6])
+            freed = [row for row, before, after in zip(judged, base, recs)
+                     if before[6] and not after[6]]
+            pct = (red - base_red) / base_red * 100.0 if base_red else 0.0
+            cells.append(f"cap {cap:g} + refresh k {k} 红 {red}（{red - base_red:+d}，{pct:+.1f}%）")
+            buckets, note = ["无标定"] * len(freed), ""
+            if freed and history:
+                try:
+                    buckets = attribute_rows(freed, history, calib_dir, env, base_cap, factor)
+                except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                    note = f"（归因不可用 {str(exc)[:60]}）"
+            units, per_run = _bucket_units(freed, buckets)
+            tally = Counter(units)
+            real = tally["host-slow"] + tally["suspected-regression"]
+            detail = (f"COMBO SCAN | env {env} | cap {cap:g} + k {k} 新放开 {len(freed)} 行"
+                      f"（{len(units)} 次 run）| "
+                      + " | ".join(f"{key} {tally[key]}" for key in MISSED_BUCKETS)
+                      + f" | 放开真回归 {real}/{len(units)} run | "
+                      + "单轴相加只是上界，这一行才是组合实测" + note)
+            if per_run and examples > 0:
+                detail += " | 例子 " + ", ".join(
+                    f"{rid}:a{att}({bucket})"
+                    for (rid, att), bucket in list(per_run.items())[:examples])
+            details.append(detail)
+        print(f"COMBO SCAN | env {env} | 样本 {len(scoped)} | " + " | ".join(cells))
+        for line in details:
+            print(line)
 
 
 def refresh_scan(rows, envs, gt, factor, cap, ks, host_min, group_min, abs_by_env,
@@ -919,6 +980,10 @@ def main(argv=None):
         help="只读：green 口径判红、all 口径判绿的那几次红分别归到哪档（真回归会被吞几次）",
     )
     parser.add_argument(
+        "--combo-scan", default="",
+        help="只读：逗号分隔的 cap:k 列表（如 4.1:4），组合重放看真实红数（单轴相加只是上界）",
+    )
+    parser.add_argument(
         "--refresh-scan", default="",
         help="只读：逗号分隔的 k 列表（如 2,3,4），逐档看重放少几次红、放开的是哪几档",
     )
@@ -939,6 +1004,28 @@ def main(argv=None):
         parser.error("--all-groups 与 --cpu/--cores 不能同时使用")
     if args.refresh_k < 1:
         parser.error("--refresh-k 必须 >= 1（连红 0 次就收红样本等于不要门禁）")
+    combo_pairs = []
+    if args.combo_scan.strip():
+        for token in args.combo_scan.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            if ":" not in token:
+                parser.error(f"--combo-scan 里的 {token!r} 要写成 cap:k（如 4.1:4）")
+            cap_s, k_s = token.split(":", 1)
+            try:
+                cap_v, k_v = float(cap_s), int(k_s)
+            except ValueError:
+                parser.error(f"--combo-scan 里的 {token!r} 不是 cap:k 数字")
+            if cap_v <= 0 or k_v < 1:
+                parser.error("--combo-scan 的 cap 必须 > 0、k 必须 >= 1")
+            combo_pairs.append((cap_v, k_v))
+        if not combo_pairs:
+            parser.error("--combo-scan 至少给一组 cap:k")
+        if args.inclusion_compare or args.inclusion_missed or args.refresh_scan.strip() \
+                or args.cap_scan.strip():
+            parser.error("--combo-scan 与 --inclusion-*/--cap-scan/--refresh-scan 不能同时用")
+        args.modes = True
     refresh_ks = []
     if args.refresh_scan.strip():
         for token in args.refresh_scan.split(","):
@@ -1042,7 +1129,8 @@ def main(argv=None):
         # 收样对比必须用「含红样本」的表（见 inclusion_usable），否则分母是假的。
         # cap-scan 要跨 cap 比较，样本必须用**最大 cap** 筛：否则每个 cap 用的是
         # 不同的表，红数差里混进了「样本被丢掉」的量，看起来像 cap 的功劳。
-        sample_cap = max([cap] + cap_scan_caps) if cap_scan_caps else cap
+        extra_caps = cap_scan_caps + [item[0] for item in combo_pairs]
+        sample_cap = max([cap] + extra_caps) if extra_caps else cap
         rows_inc = [
             row for row in gt.read_rows(path)
             if gt.host_key_matches(row) and inclusion_usable(row, sample_cap)
@@ -1052,6 +1140,11 @@ def main(argv=None):
             # cap-scan 实际用了更大的 cap 筛表，不点明就会被当成口径不一致。
             print(f"NOTE         cap-scan 样本按最大 cap {sample_cap:g} 筛（各档同一张表，差值才可比）")
         for env in envs:
+            if combo_pairs:
+                combo_scan(rows_inc, (env,), gt, factor, cap, combo_pairs, host_min,
+                           group_min, abs_by_env, stat=stat, history=path,
+                           calib_dir=args.calib_dir)
+                continue
             if refresh_ks:
                 refresh_scan(rows_inc, (env,), gt, factor, cap, refresh_ks, host_min,
                              group_min, abs_by_env, stat=stat, history=path,

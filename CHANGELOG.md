@@ -1,3 +1,14 @@
+## v0.9.480（2026-12-15）
+
+- `gate-backtest.py` 增 `--combo-scan 4.1:4`（可多组 `cap:k`，隐含 `--modes`）：cap 与 refresh 同时生效时的真实红数，
+  并给「基准判红、组合判绿」的行查六档归因。动机：单轴收益不能相加——cap 抬高让红变绿会打断连红 streak，
+  refresh 触发随之变少；反之 refresh 收样本抬高 base 又会让 cap 更晚碰到。
+- 实测 env ci（420 行 judge=ratio，基准 `green@4.0` 74）：`cap 4.1 + k 4 → 58（−16，−21.6%）`，
+  新放开 9 run（cap-wall 5 + deadlock 3 + 无标定 1），**真回归 0**；`k 5 → 59`；`k 3 → 57` 但漏 1 次真回归。
+- 组合收益与单轴相加恰好一致（10 + 6 = 16），因为两轴放开的 run 集合不相交；**这是巧合不是规律**，已写进文档与代码注释。
+- 四条轴/组合汇总：`all` 28 红/放 4；`cap4.1` 10/0；`refresh k4` 6/0；`cap4.1+k4` **16/0**；`cap4.1+k3` 17/1。
+- `test_gate_backtest.py` 74→79，`ci_static` 增 4 条守卫。只读，`thresholds.json` 未动。
+
 ## v0.9.479（2026-12-15）
 
 - `gate-backtest.py` 增 `--refresh-scan 2,3,4`（隐含 `--modes`）：以 **green（生产现状）** 为基准，

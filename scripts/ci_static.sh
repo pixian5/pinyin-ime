@@ -602,6 +602,12 @@ check "回放支持 refresh 扫描" grep -Fq -- '--refresh-scan' scripts/gate-ba
 check "refresh 扫描以 green 为基准" grep -Fq '基准是 green（生产现状）' scripts/gate-backtest.py
 check "refresh 去重共用 run 级函数" grep -Fq 'def _bucket_units' scripts/gate-backtest.py
 check "回放自测覆盖 refresh 扫描" grep -q 'refresh k=2/3 各少 3 次红' scripts/test_gate_backtest.py
+# v0.9.480：cap 与 refresh 的收益不能相加。cap 抬高会让一批红变绿、打断 streak，
+# refresh 触发变少，所以「10+6=16」只是上界，必须真重放；组合结果也要给归因。
+check "回放支持组合扫描" grep -Fq -- '--combo-scan' scripts/gate-backtest.py
+check "组合扫描写明不是相加" grep -Fq '单轴相加只是上界' scripts/gate-backtest.py
+check "组合扫描按基准 cap 归因" grep -Fq 'attribute_rows(freed, history, calib_dir, env, base_cap, factor)' scripts/gate-backtest.py
+check "回放自测覆盖组合扫描" grep -q 'cap 4.1 + refresh k 4 红 0' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。
