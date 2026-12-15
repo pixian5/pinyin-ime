@@ -238,6 +238,73 @@ def finalize_runs(attempts: list[dict]) -> tuple[list[dict], int]:
     return finals, superseded
 
 
+def host_streaks(final_runs, min_runs=2):
+    """按宿主排时间线，算「连红有多长」——回答「同机连红 N 次刷新基线」这个选项值不值得选。
+
+    v0.9.467：基线该不该吸收红样本还在拍板，第三个候选是「同机连续 N 次红后刷新基线」。
+    要拍这个板，先得知道本仓库宿主上连红到底多长：如果连红普遍只有 1 次，刷新策略没有收益；
+    如果存在 3~4 连红（9V45 就是），那就是现行 green-only 基线僵死的直接证据。
+
+    只读：不改判定、不改阈值，只读 history 里已经落盘的 verdict。
+    """
+    by_host = {}
+    for run in final_runs:
+        key = (run["cpu"], run["host"])
+        by_host.setdefault(key, []).append(run)
+    out = []
+    for (cpu, host), runs in sorted(by_host.items()):
+        ordered = sorted(runs, key=lambda r: r["end"])
+        if len(ordered) < min_runs:
+            continue
+        seq = [r["verdict"] for r in ordered]
+        reds = seq.count("red")
+        longest = current = 0
+        streaks = []
+        for verdict in seq:
+            if verdict == "red":
+                current += 1
+                longest = max(longest, current)
+            else:
+                if current:
+                    streaks.append(current)
+                current = 0
+        if current:
+            streaks.append(current)
+        out.append({
+            "cpu": cpu,
+            "host": host,
+            "runs": len(seq),
+            "red": reds,
+            "longest": longest,
+            "current": current,
+            # 末尾那次红之后的连续绿已被上面循环吃掉，current 只表示「至今仍在连续红」。
+            "streaks": streaks,
+            # 重复红 = 连红尾巴。一条长度 L 的连红里，第 2..L 次不是「又变慢了」，
+            # 而是「基线还停在旧档、机器没变」——这就是 baseline-deadlock 的直接计数。
+            "repeat": sum(max(0, length - 1) for length in streaks),
+            "first": ordered[0]["end"],
+            "last": ordered[-1]["end"],
+        })
+    out.sort(key=lambda h: (-h["longest"], -h["red"], h["cpu"], h["host"]))
+    return out
+
+
+def refresh_saved(streaks, ns):
+    """若采用「同机连红 N 次后刷新基线」，能救回多少次红。
+
+    口径：一条长度 L 的连续红，第 N 次触发刷新，其后 L-N 次本来可以不红。
+    前 N-1 次仍然算红——它们就该红（基线还停在旧档），这个策略不掩盖首次回归。
+    """
+    rows = []
+    all_red = sum(h["red"] for h in streaks)
+    for n in ns:
+        saved = sum(max(0, length - n) for h in streaks for length in h["streaks"]) \
+            if any(h["streaks"] for h in streaks) else 0
+        hosts = sum(1 for h in streaks if any(length > n for length in h["streaks"]))
+        rows.append({"n": n, "saved": saved, "red": all_red, "hosts": hosts})
+    return rows
+
+
 def status_tag(run: dict | None) -> str:
     """单行快照里的 run 标签：CI 用 run_id+aN，旧行用 legacy+起始时间。"""
     if run is None:
@@ -298,10 +365,18 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="列出全部 run（默认只列红 run）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--status", action="store_true", help="输出单行汇总，供 gate-status.sh 消费")
+    ap.add_argument("--host-streaks", action="store_true",
+                    help="只读：按宿主统计连红长度，并算「同机连红 N 次刷新基线」能救回几次红")
+    ap.add_argument("--streak-n", default="2,3,4,5", metavar="2,3,4",
+                    help="只读：刷新策略的候选 N（默认 2,3,4,5）")
     args = ap.parse_args(argv)
 
     if args.json and args.status:
         print("RUN AUDIT FAIL: --json 与 --status 不能同时使用", file=sys.stderr)
+        return 2
+    if args.status and args.host_streaks:
+        # --status 是给 gate-status.sh 按位置解析的单行；多打一行会把下游读串。
+        print("RUN AUDIT FAIL: --status 与 --host-streaks 不能同时使用", file=sys.stderr)
         return 2
 
     if args.gap < 1:
@@ -334,6 +409,27 @@ def main(argv=None):
     # render 会在行尾标 `superseded by aN`，避免把 a1 红读成这个 run 仍红。
     shown = attempts if args.all else attempt_red
 
+    # v0.9.467：连红统计只在显式开启时算，默认输出一字不变。
+    streak_rows = saved_rows = []
+    if args.host_streaks:
+        ns = []
+        for item in [x.strip() for x in args.streak_n.split(",") if x.strip()]:
+            try:
+                value = int(item)
+            except ValueError:
+                print(f"RUN AUDIT FAIL: 非法 --streak-n 取值 {item}", file=sys.stderr)
+                return 2
+            if value < 2:
+                # N=1 等于「一红就刷新」，那不是「连红 N 次」，且会把单次抖动直接写进基线。
+                print(f"RUN AUDIT FAIL: --streak-n 必须 >= 2（给的是 {value}）", file=sys.stderr)
+                return 2
+            ns.append(value)
+        if not ns:
+            print("RUN AUDIT FAIL: --streak-n 为空", file=sys.stderr)
+            return 2
+        streak_rows = host_streaks(final_runs)
+        saved_rows = refresh_saved(streak_rows, ns)
+
     if args.status:
         last = max(final_runs, key=lambda run: run["end"], default=None)
         last_red = max((run for run in red), key=lambda run: run["end"], default=None)
@@ -355,6 +451,8 @@ def main(argv=None):
             "superseded": superseded, "mixed": len(mixed),
             "hidden_median": len(hidden), "max_spread_pct": max_spread,
             "groups": shown,
+            "host_streaks": streak_rows,
+            "refresh_saved": saved_rows,
         }, ensure_ascii=False))
         return 0
 
@@ -369,6 +467,25 @@ def main(argv=None):
         print("  (no red runs)")
     for run in shown:
         print(render(run))
+    if args.host_streaks:
+        if not streak_rows:
+            print("HOST STREAK | (没有 >=2 个 run 的宿主)")
+        for host in streak_rows:
+            print(
+                f"HOST STREAK | host {host['host']} | cpu {host['cpu']} | runs {host['runs']} | "
+                f"red {host['red']} | 最长连红 {host['longest']} | 当前连红 {host['current']} | "
+                f"重复红 {host['repeat']}"
+            )
+        if saved_rows:
+            total_red = sum(h["red"] for h in streak_rows)
+            total_repeat = sum(h["repeat"] for h in streak_rows)
+            print(
+                f"RED REPEAT | 红 {total_red} 次中 {total_repeat} 次是连红尾巴"
+                f"（同一台机器在旧基线下重复判红，不是新回归）"
+            )
+            parts = [f"n {row['n']} -> 少红 {row['saved']} 次（{row['hosts']} 台受影响）"
+                     for row in saved_rows]
+            print("RED STREAK SAVED | 若同机连红 N 次后刷新基线 | " + " | ".join(parts))
     return 0
 
 

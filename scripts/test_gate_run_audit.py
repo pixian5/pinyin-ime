@@ -6,10 +6,11 @@ import json
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 19
+EXPECTED_CHECKS = 25
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -186,6 +187,52 @@ def main() -> int:
                and "last 101 a1 ok ver 0.9.403 age " in proc_status_ok.stdout
                and "| last-red - ver - age -" in proc_status_ok.stdout,
                "--status 全绿时 last 取最新 run 带 ver/age，last-red 全为 -")
+
+        # v0.9.467：连红统计。host-s 时间线上是 R G R R R —— 最长连红 3、当前连红 3、重复红 2；
+        # 注意「绿」必须 p95 < thr（2.50 < 3.0）：verdict 是按 over 算的，不是按 gate 列算的，
+        # 第一版把绿跑写成 3.10 > thr 3.0，整条时间线变成 5 连红，断言直接红在这。
+        # host-t 全绿，不该出现在连红表里也要能被 n 表忽略。
+        streak_rows = []
+        plan = [("301", "2026-12-13T01:00:00+00:00", 3.40, "fail"),
+                ("302", "2026-12-13T03:00:00+00:00", 2.50, "ok"),
+                ("303", "2026-12-13T05:00:00+00:00", 3.60, "fail"),
+                ("304", "2026-12-13T07:00:00+00:00", 3.70, "fail"),
+                ("305", "2026-12-13T09:00:00+00:00", 3.80, "fail")]
+        for run_id, ts, p95, gate in plan:
+            base = datetime.fromisoformat(ts)
+            for offset in (0, 1):
+                streak_rows.append(row(p95, version="0.9.466", host="host-s", thr=3.0, gate=gate,
+                                       ts=(base + timedelta(minutes=offset)).isoformat(),
+                                       run_id=run_id, run_attempt="1"))
+        streak_rows.append(row(2.00, version="0.9.466", host="host-t", thr=3.0,
+                               ts="2026-12-13T02:00:00+00:00", run_id="401", run_attempt="1"))
+        proc_streak = run(tmp, streak_rows, "--host-streaks", "--all",
+                          header=HEADER + "\trun_id\trun_attempt")
+        line_s = next((ln for ln in proc_streak.stdout.splitlines()
+                       if ln.startswith("HOST STREAK | host host-s")), "")
+        expect("runs 5 | red 4 | 最长连红 3 | 当前连红 3 | 重复红 2" in line_s,
+               "按宿主算最长/当前连红与重复红（R G R R R → 3/3/2）")
+        expect("RED REPEAT | 红 4 次中 2 次是连红尾巴" in proc_streak.stdout,
+               "汇总行点明重复红（连红尾巴不是新回归）")
+        saved_line = next((ln for ln in proc_streak.stdout.splitlines()
+                           if ln.startswith("RED STREAK SAVED")), "")
+        expect("n 2 -> 少红 1 次（1 台受影响）" in saved_line
+               and "n 3 -> 少红 0 次" in saved_line,
+               "N 表：连红 3 条在 N=2 时少红 1 次、N=3 时少红 0 次")
+        payload_streak = json.loads(run(tmp, streak_rows, "--host-streaks", "--json",
+                                        header=HEADER + "\trun_id\trun_attempt").stdout)
+        host_s = next(h for h in payload_streak["host_streaks"] if h["host"] == "host-s")
+        expect(host_s["longest"] == 3 and host_s["current"] == 3 and host_s["repeat"] == 2
+               and payload_streak["refresh_saved"][0]["n"] == 2,
+               "json 的 host_streaks / refresh_saved 可用")
+        proc_conflict = run(tmp, streak_rows, "--status", "--host-streaks",
+                            header=HEADER + "\trun_id\trun_attempt")
+        expect(proc_conflict.returncode == 2 and "不能同时使用" in proc_conflict.stderr,
+               "--status 与 --host-streaks 互斥（单行快照不许被多行污染）")
+        proc_bad_n = run(tmp, streak_rows, "--host-streaks", "--streak-n", "1",
+                         header=HEADER + "\trun_id\trun_attempt")
+        expect(proc_bad_n.returncode == 2 and "--streak-n 必须 >= 2" in proc_bad_n.stderr,
+               "N=1 被拒（一红就刷新等于把抖动写进基线）")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

@@ -199,6 +199,11 @@ check "run 审计按 run_id+attempt 分组" grep -q 'rid, row\[1\], run_attempt(
 check "run 审计按最终 attempt 汇总" grep -Fq 'def finalize_runs' scripts/gate-run-audit.py
 check "run 审计标 superseded attempt" grep -Fq 'superseded by a' scripts/gate-run-audit.py
 check "run 审计汇总区分 attempt/run 红" grep -Fq 'attempt-red {len(attempt_red)} | runs {len(final_runs)} | run-red {len(red)}' scripts/gate-run-audit.py
+# v0.9.467：连红统计必须只读、且不许污染 --status 单行快照（gate-status.sh 按位置解析）。
+check "run 审计连红函数存在" grep -Fq 'def host_streaks' scripts/gate-run-audit.py
+check "run 审计刷新策略只读开关" grep -q -- '"--host-streaks"' scripts/gate-run-audit.py
+check "run 审计拒绝 status 与连红同用" grep -Fq '不能同时使用' scripts/gate-run-audit.py
+check "run 审计连红自测通过" python3 scripts/test_gate_run_audit.py
 # v0.9.419：审计单行接进开工快照，避免「工具有了但没人敲」。
 check "run 审计提供 --status 单行" grep -Fq 'RUN AUDIT STATUS | env' scripts/gate-run-audit.py
 check "gate-status 调 run 审计" grep -Fq 'gate-run-audit.py --env ci --status' scripts/gate-status.sh

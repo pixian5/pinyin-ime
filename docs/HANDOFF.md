@@ -1,9 +1,10 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-15 07:28（0.9.466）
+- 交接时间：2026-12-15 08:37（0.9.467）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.466`
+- 当前版本：`0.9.467`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
+- **0.9.467（08:37 源码轮）**：`gate-run-audit.py` 增只读 `--host-streaks` / `--streak-n`，按 `(cpu, host)` 排时间线给 `runs/red/最长连红/当前连红/重复红`，汇总 `RED REPEAT`（重复红=连红尾巴，baseline-deadlock 的直接计数）与 `RED STREAK SAVED`（同机连红 N 次刷新能少红几次；`N=1` 拒绝）。实测 9V45 `11/6/3/3/3`（当前仍在连红中）、7763 `13/5/2/0/1`、9V74 `28/4/1/1/0`；全仓 15 红中 4 次重复红（26.7%）。`--status` 与 `--host-streaks` 互斥（单行快照按位置解析）。踩坑：verdict 按 `over>0` 算、不按行内 `gate` 列算，自测的「绿跑」写成 `p95 3.10 > thr 3.0` 会变成 5 连红。`GATE RUN AUDIT TEST 25/25`、`ci_static` 增四条、`CI_STATIC OK`。只读，不改阈值/判定/D。
 - **0.9.466（07:28 源码轮）**：新增 `scripts/ci-red-probe.sh` 接进 `build-eval` 的 `if: failure()`，红跑自动打印 `BASELINE AUDIT` 表头 + 多档 `BANDS` + CAP-BOUND 明细 + `--tail-scan 3,4,5,10` 切片，过滤掉 40+ 行机台明细（实测整段 12 行）。取证链补齐最后一公里：0.9.452 给归因、0.9.462~465 给参数，本版让红跑当场自证。**探针不许制造红**：不开 `-e`、空/缺 history→`skip`、审计失败→`warn`，均 `exit 0`，workflow 再加 `continue-on-error`。踩坑：`sample_usable` 按 `--cap` 筛样本，合成数据里 `p95 > thr` 会被整台丢掉（表头 `hosts 0`，看着像探针没工作）。`CI RED PROBE TEST 10/10`、`ci_static` 增六条。只读，不改阈值/判定/D。
 - **0.9.466 CI 已定论**：run `49420719890` 整 run **success**（`p95 2.738 / thr 3.146 / ratio 1.001 / gate ok`），CI 日志确认 `CI RED PROBE TEST 10/10 OK`；回捡 history +4（total 550）、sidecar 4/4 ok、趋势 +1（total 77）、calib 3 行，数据提交 `c214e5f`。**未验证**：探针挂 `if: failure()`，绿跑不执行，四类行要等下一次真红跑才看得到。
 - **0.9.465（06:58 源码轮）**：`gate-baseline-audit.py` 增 `band_profile()` + `--bands` / `--band-ms`（默认 0.3ms），把窗口 p95 切成「档位」，每档给 `中位×条数 [min-max] 新 Xh`，json 增 `bands/band_n/band_ms`，默认只打多档宿主（`band_n>=2`）。**把 0.9.464 的「9V45 双峰」从人眼结论变成数字**：`--include-red` 下 `2.8×6 [2.69-2.92] 新 1.6h` + `2.5×4 [2.38-2.66] 新 1.6h`、`med 2.736 / thr-raw 3.146`、自伤 **0/10**；green-only 窗口仍 `1.99~2.08` 单档、阈值 2.328 → 必红。即 9V45 的红不是机器变慢，是基线窗口里只剩 29.8h 前的旧绿样本。7763 同样两档：`3.6×6 新 7.6h` + `3.9×4 新 23.6h`（慢档是 `wall 1.7%` 的来源）。切档用「与本档首条比」避免单链接粘连；`newest_h` 防「旧档冒充现状」。`BASELINE AUDIT TEST 30/30`、`ci_static` 增三条守卫。只读，不改阈值/判定/D。
