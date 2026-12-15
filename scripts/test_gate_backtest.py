@@ -337,6 +337,27 @@ def main() -> int:
     check("同 run 多行去重成一个 run（4 行 1 次 run）",
           "被吸收 4/7 行（1 次 run）" in text_sr, text_sr)
 
+    # v0.9.478：cap 是另一条待拍板的轴——抬 cap 能放开「被 cap 削掉余量」的自伤，
+    # 但也会放真回归，所以必须报「新放开的那几次是哪档」。
+    cap_rows = [history_row(f"2026-12-10T08:0{i}:00+08:00", 3.5, "host-cap",
+                            env="ci", judge="ratio", thr=4.0) for i in range(3)]
+    cap_rows.append(history_row("2026-12-10T09:00:00+08:00", 4.02, "host-cap",
+                                env="ci", judge="ratio", thr=4.0))
+    code_cs, text_cs = run_history(cap_rows, ["--modes", "--env", "ci",
+                                             "--cap-scan", "4.0,4.1"])
+    check("cap 扫描退出码 0 且有 CAP SCAN 行",
+          code_cs == 0 and "CAP SCAN | env ci |" in text_cs, text_cs.strip()[:200])
+    # 3.5 × 1.15 = 4.025：cap 4.0 时 thr 被钉在 4.0，4.02 红；cap 4.1 时 thr=4.025 放行。
+    check("抬 cap 放开 1 行（cap 墙），真回归 0",
+          "cap 4.1 红 0（-1，-100.0%）" in text_cs
+          and "新放开 1 行（1 次 run）" in text_cs
+          and "放开真回归 0/1 run" in text_cs, text_cs)
+    check("cap 扫描声明样本按最大 cap 筛", "cap-scan 样本按最大 cap 4.1 筛" in text_cs, text_cs)
+    code_c1, text_c1 = run_history(cap_rows, ["--modes", "--cap-scan", "4.1"])
+    check("--cap-scan 少于两档被拒", code_c1 == 2 and "至少给两个" in text_c1, f"exit {code_c1}")
+    code_c2, text_c2 = run_history(cap_rows, ["--modes", "--cap-scan", "4.1,4.0"])
+    check("--cap-scan 降序被拒", code_c2 == 2 and "升序" in text_c2, f"exit {code_c2}")
+
     code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
           f"exit {code_mx}")

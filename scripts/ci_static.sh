@@ -587,6 +587,14 @@ check "被吞红归因复用六档口径" grep -Fq 'def load_red_attrib' scripts
 check "被吞红按 run 去重" grep -Fq 'def _run_key(row)' scripts/gate-backtest.py
 check "被吞红不许当收益引用" grep -Fq '真回归被吞是漏放' scripts/gate-backtest.py
 check "回放自测覆盖被吞红去重" grep -q '被吸收 4/7 行（1 次 run）' scripts/test_gate_backtest.py
+# v0.9.478：cap 与基线收样是两条独立的轴，抬 cap 同样可能放真回归。
+# 扫描必须按基准 cap 归因（拿新 cap 去 classify 会把 cap-wall 认成 host-slow），
+# 且各档必须用同一张表（样本按最大 cap 筛），否则差值里混着「样本被丢掉」的量。
+check "回放支持 cap 扫描" grep -Fq -- '--cap-scan' scripts/gate-backtest.py
+check "cap 扫描按基准 cap 归因" grep -Fq '归因必须按**基准 cap** 算' scripts/gate-backtest.py
+check "cap 扫描样本按最大 cap 筛" grep -Fq 'cap-scan 样本按最大 cap' scripts/gate-backtest.py
+check "cap 扫描报敞开真回归" grep -Fq '放开真回归 {real}/{len(units)} run' scripts/gate-backtest.py
+check "回放自测覆盖 cap 扫描" grep -q '放开真回归 0/1 run' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。
