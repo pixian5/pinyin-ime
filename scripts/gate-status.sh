@@ -35,7 +35,7 @@ while [ $# -gt 0 ]; do
             echo "输出门禁开工快照：宿主/机型、CLI 版本、history 行数与过滤、repeat sidecar、趋势行数、阈值、baseline 判定与分散度。"
             echo "不采样、不编译、不写盘；--strict 时 CLI 版本或机型不符 exit 3。"
             echo "GATE_STATUS_SWEEP=1 时额外在 stderr 打印 batch p50 候选预算的红线条数（只读，供拍板）。"
-            echo "GATE_STATUS_BANDS=0 / GATE_STATUS_STREAK=0 可关掉档位行与本机连红行；PINYIN_IME_STREAK_MIN 改连红显示门槛（默认 2）。"
+            echo "GATE_STATUS_BANDS=0 / GATE_STATUS_STREAK=0 / GATE_STATUS_SHAPE=0 可关掉档位行、本机连红行与 history 坏行行；PINYIN_IME_STREAK_MIN 改连红显示门槛（默认 2）。"
             exit 0 ;;
         *) echo "GATE STATUS FAIL: 未知参数 $1" >&2; exit 2 ;;
     esac
@@ -167,6 +167,15 @@ DATA_CHROOT="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(i
 DATA_UNKNOWN="$(awk '/PERF_FILTER OK/{for(i=1;i<=NF;i++) if($i=="data"){print $(i+6); exit}}' <<< "$FILTER_OUT")"
 DATA_HOST="${DATA_HOST:--}"; DATA_CHROOT="${DATA_CHROOT:--}"; DATA_UNKNOWN="${DATA_UNKNOWN:--}"
 echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept $KEPT | fail $H_FAIL | gate-drop $GATE_DROP | this-host $H_THIS | cpu-group $H_GROUP | hosts $H_HOSTS | ratio $RATIO_JUDGED | data host $DATA_HOST chroot $DATA_CHROOT unknown $DATA_UNKNOWN"
+# history 丢行显形（v0.9.471）：read_rows 对四种情况静默 continue，其中「丢一条 fail 行」
+# 等于抹掉一次红——run 审计与连红统计会一起变好看，而没人知道是丢了还是真变快。
+# 与 CAP WALL / BANDS 同一口径：默认只在有坏行或红证据被跳过时才打这一行（--only-bad）。
+# 只报不判：坏行不拦 READY（拦不拦是总输g 的拍板项），但必须在开工第一眼可见。
+if [ "${GATE_STATUS_SHAPE:-1}" = "1" ] && [ -f scripts/history_shape.py ]; then
+    SHAPE_LINE="$(python3 scripts/history_shape.py --history "$HISTORY" --only-bad 2>/dev/null || true)"
+    [ -n "$SHAPE_LINE" ] && echo "$SHAPE_LINE"
+fi
+
 # v0.9.426：repeat sidecar 已自动落盘，但开工快照看不到——证据在目录里，人还得手敲 ls。
 # 这里只做只读汇总：文件/行数/ok/fail/被 history 回滚隐藏的 shadow 行；不参与 READY 判定。
 REPEAT_STATUS="$(python3 - "$REPEAT_DIR" "$HISTORY" <<'PYSTATS'

@@ -1,10 +1,11 @@
 # HANDOFF — pinyin-ime
 
-- 交接时间：2026-12-15 11:11（0.9.470）
+- 交接时间：2026-12-15 12:31（0.9.471）
 - 仓库：`/home/user/code/pinyin-ime`（分支 `main`）
-- 当前版本：`0.9.470`
+- 当前版本：`0.9.471`
 - 编写时 HEAD：以 `git log -1` 为准（本文件提交后 HEAD 会前进一位）
 - **0.9.467 CI 已定论**：run `49431684490` 整 run **success**（`p95 2.819 / thr 3.260 / ratio 0.994 / gate ok`），日志确认 `GATE RUN AUDIT TEST 25/25 OK`；回捡 history +4（total 554）、sidecar 4/4 ok、趋势 +1（total 78）、calib 3 行，回捡后连红统计未变（9V45 3 连红、全仓 4 次重复红）。数据提交见下一笔 `data(ci)`。
+- **0.9.471（12:31 源码轮）**：`gate-threshold.py` 拆出 `read_rows_with_stats`（`read_rows` 留薄壳），四种静默跳过如实计数（short/p95/nonpos/skip_mode）并单列 `fail_drop`；新增 `scripts/history_shape.py` 打一行 `HISTORY SHAPE | lines 566 | used 562 | bad 0 | skip-mode 4 | fail-drop 0 | verdict ok`，`--only-bad`/`--strict`/`--json`；`gate-status.sh` 接线（`GATE_STATUS_SHAPE=0` 可关），干净 history 不加行。动机：丢一条 fail 行等于抹掉一次红，run-red 与连红统计会一起变好看。`HISTORY SHAPE TEST 13/13`、`ci_static` 增八条、`PREFLIGHT OK (127s)`。实测 skip-mode 4 行是 ipc/split/core 其它 benchmark，非坏行。只读，坏行是否拦 CI 属拍板项。
 - **0.9.470（11:11 源码轮）**：`ci-red-probe.sh` 增第 4 段「本机连红」——`streak | 本机历史连红 n 次（red-age Xh）| history 未含本次，本次为第 n+1 次红`，复用 `--streak-line` 并按 `(cpu, host)` 双键挑本机（cpu 取自 /proc/cpuinfo、host 取自 hostname）；门槛 `--streak-min 1`（开工快照仍 2，红跑里「第 2 次红」是最常见僵死形态）。另加四条**白名单漂移守卫**：探针白名单的每个行前缀必须指回真实生产脚本，防 0.9.468/0.9.469 新行静默丢。`CI RED PROBE TEST 13/13`（10→13）、`ci_static` 增七条、`PREFLIGHT OK (232s)`。踩坑：本机验证时 `HISTORY="$T/ h.tsv"` 多一个空格 → 走空 history 的 skip 分支，看着像功能没生效。只读，不改阈值/判定/D。
 - **0.9.469（10:39 源码轮）**：`gate-run-audit.py` 增只读 `--streak-line`（+`--cpu`/`--host`/`--streak-min`），给本机打一行 `RUN AUDIT STREAK | host … | 当前连红 3 | 最长 3 | 重复红 3 | red-age 3.5h | 基线未刷新，重跑同样会红`；`gate-status.sh` 接线（`GATE_STATUS_STREAK=0` 可关、`PINYIN_IME_STREAK_MIN` 改门槛），与 `GATE BANDS` 同套路独立一行。三条口径：只一行或零行、按 `(cpu, host)` 双键过滤（同名宿主已对应过 4 种 CPU，同名混多 CPU 且未给 `--cpu` 时拒打）、默认当前连红 ≥2 才打印。踩坑：夹具里 `run_id` 必须全局唯一（501/502 复用到两个 CPU 会被聚成一个 run、用例假通过）。`GATE RUN AUDIT TEST 31/31`、`GATE_STATUS_TEST 56/56`、`ci_static` 增五条、`PREFLIGHT OK (218s)`。真数据：9V45 `12/6/3/0`（3 连红已被 0.9.468 的绿跑打断）、7763 `13/5/2/0`、9V74 `28/4/1/1`、8573C `7/0/0/0`。只读，不改阈值/判定/D。
 - **0.9.468（09:36 源码轮）**：档位口径抽成唯一库 `scripts/lib_bands.py`（`band_profile`/`render_bands`/`format_age`），`gate-threshold.py` 增只读 `--bands-line`（+`--band-ms`），`gate-status.sh` 开工快照接上 `GATE BANDS` 行（`GATE_STATUS_BANDS=0` 可关），tab 字段路径一字未动。两条口径写进代码：只在 `level=host/seed-host` 打印（回退时样本混着别的实例，本机实测 n 462/6 档）、单档不打印。踩坑：`--bands-line` 必须配 `--mode ratio`，relative/abs 不选基线（level none），行按设计不打印——自测写死 relative 时整段为空。`GATE_THRESHOLD_TEST 53/53`、`BASELINE AUDIT TEST 30/30`、`GATE_STATUS_TEST 54/54`、`CI RED PROBE TEST 10/10`、`ci_static` 增七条并修正一条指向已搬走位置的旧守卫、`PREFLIGHT OK (180s)`。只读，不改阈值/判定/D。

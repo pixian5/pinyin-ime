@@ -250,6 +250,17 @@ check "探针白名单指向真实表头" grep -Fq 'BASELINE AUDIT |' scripts/ga
 check "探针白名单指向真实档位行" grep -Fq 'BANDS |' scripts/gate-baseline-audit.py
 check "探针白名单指向真实尾扫行" grep -Fq 'TAIL SCAN |' scripts/gate-baseline-audit.py
 check "探针连红行来源存在" grep -Fq 'RUN AUDIT STREAK |' scripts/gate-run-audit.py
+# v0.9.471：history 丢行必须显形。read_rows 曾对四种情况静默 continue，
+# 而「丢一条 fail 行」等于抹掉一次红（run 审计与连红统计会一起变好看）。
+# 口径单份：统计必须来自 read_rows_with_stats，不许在诊断脚本里再写一套过滤。
+check "history 读行带统计" grep -Fq 'def read_rows_with_stats' scripts/gate-threshold.py
+check "读行老接口保留" grep -Fq 'return read_rows_with_stats(path)[0]' scripts/gate-threshold.py
+check "坏行工具存在" test -f scripts/history_shape.py
+check "坏行工具走同一份读行" grep -Fq 'read_rows_with_stats' scripts/history_shape.py
+check "坏行工具单测通过" python3 scripts/test_history_shape.py
+check "gate-status 打坏行行" grep -Fq 'history_shape.py --history' scripts/gate-status.sh
+check "gate-status 坏行行可关" grep -Fq 'GATE_STATUS_SHAPE' scripts/gate-status.sh
+check "gate-status 只在有坏行时打" grep -Fq -- '--only-bad' scripts/gate-status.sh
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh

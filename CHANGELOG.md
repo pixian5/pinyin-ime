@@ -1,3 +1,19 @@
+## v0.9.471（2026-12-15）
+
+- `gate-threshold.read_rows` 拆出 `read_rows_with_stats`：把四种「静默 continue」如实计数
+  （`short` 列数不足 / `p95` 非数字 / `nonpos` p95<=0 / `skip_mode` 非门禁 mode），
+  并单独计 `fail_drop`——**被跳过的行里 gate=fail 的条数**。`read_rows` 保留为老接口，口径仍只有一份。
+- 新增 `scripts/history_shape.py`：一行 `HISTORY SHAPE | lines 566 | used 562 | bad 0 | skip-mode 4 |
+  fail-drop 0 | verdict ok`；`--only-bad` 只在有坏行/红证据丢失时打印，`--strict` 坏行 exit 3。
+- `gate-status.sh` 接线（`GATE_STATUS_SHAPE=0` 可关）：有坏行才多这一行，干净 history 一字不加。
+  只报不判，坏行不拦 READY（拦不拦属拍板项）。
+- 动机：丢一行的后果不对称——坏行只是少一条样本，**丢一条 fail 行等于抹掉一次红**，
+  run 审计与连红统计会一起变好看，而没人知道是数据丢了还是机器真变快。
+  这个仓库已为「静默跳过」付过两次学费（0.9.380 趋势表停写、0.9.461 测试条数漂移）。
+- `test_history_shape.py` 13/13（四种理由分别计数、fail-drop 单独计、干净 history 保持安静、
+  `--strict` exit 3、gate-status 集成）；`ci_static` 增八条守卫。
+- 只读，不改阈值/判定/D。
+
 ## v0.9.470（2026-12-15）
 
 - `ci-red-probe.sh` 增「本机连红」一段：红跑当场用 `gate-run-audit.py --streak-line --streak-min 1`

@@ -74,28 +74,72 @@ def host_name() -> str:
     return socket.gethostname()
 
 
-def read_rows(path: Path):
+# history 里被当作门禁数据的 mode 取值（其它 benchmark 的 ipc/split/core 行不进基线）。
+GATE_MODES = ("decode-gate", "decode-ci")
+
+
+def _row_is_fail(cols) -> bool:
+    """第 16 列 gate=fail。只用于统计「被跳过的行里有没有红证据」，不参与判定。"""
+    return len(cols) > 15 and cols[15].strip().lower() == "fail"
+
+
+def read_rows_with_stats(path: Path):
+    """按门禁口径读 history，并如实记下被跳过的行数——丢行不许是静默的。
+
+    v0.9.471：这里一直是「读得到就用、读不到就 continue」，四种跳过理由全都无声无息。
+    丢一行的后果不对称：短行/坏 p95 只是少一条样本，而**丢一条 gate=fail 的行等于抹掉一次红**，
+    run 审计和连红统计会一起变好看。这个仓库已经为「静默跳过」付过两次学费
+    （0.9.380 趋势表停写、0.9.461 测试条数漂移），所以口径统计要跟着读取一起回来。
+
+    分类：
+      bad        —— 坏行：列数不足 10 / p95 非数字 / p95<=0（数据损坏，应视为异常）
+      skip-mode  —— mode 不是门禁口径（其它 benchmark；但也可能是拼写错，按「跳过」而非「坏」计）
+      fail_drop  —— 被跳过的行里 gate=fail 的条数（红证据丢失，单独计数）
+    """
+    stats = {"lines": 0, "used": 0, "bad": 0, "skip_mode": 0, "fail_drop": 0,
+             "short": 0, "p95": 0, "nonpos": 0}
     rows = []
     if not path.exists():
-        return rows
+        return rows, stats
     for line in path.read_text(errors="replace").splitlines():
         if not line or line.startswith("timestamp\t"):
             continue
+        stats["lines"] += 1
         cols = line.split("\t")
         if len(cols) < 10:
+            stats["short"] += 1
+            stats["bad"] += 1
+            # 列数太少，无法判断 gate 列；这种行连红证据都可能被吞掉。
             continue
         if len(cols) < HISTORY_FIELDS:
             cols += [""] * (HISTORY_FIELDS - len(cols))
-        if cols[2] not in ("decode-gate", "decode-ci"):
+        if cols[2] not in GATE_MODES:
+            stats["skip_mode"] += 1
+            if _row_is_fail(cols):
+                stats["fail_drop"] += 1
             continue
         try:
             p95 = float(cols[4])
         except ValueError:
+            stats["p95"] += 1
+            stats["bad"] += 1
+            if _row_is_fail(cols):
+                stats["fail_drop"] += 1
             continue
         if p95 <= 0:
+            stats["nonpos"] += 1
+            stats["bad"] += 1
+            if _row_is_fail(cols):
+                stats["fail_drop"] += 1
             continue
+        stats["used"] += 1
         rows.append(cols)
-    return rows
+    return rows, stats
+
+
+def read_rows(path: Path):
+    """只要行、不要统计的老接口：保留给所有既有调用方，口径只有一份。"""
+    return read_rows_with_stats(path)[0]
 
 
 def normalize_cpu(cpu: str) -> str:
