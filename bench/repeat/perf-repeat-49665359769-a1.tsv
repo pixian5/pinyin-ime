@@ -1,0 +1,5 @@
+timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1	gate	judge	data	run_id	run_attempt
+2026-12-15T22:43:32+00:00	0.9.487	decode-gate	2.608	3.616	0.000	0.000	ci	4.000	9.60	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.14	ok	ratio	host	49665359769	1
+2026-12-15T22:44:32+00:00	0.9.487	decode-gate	2.604	3.612	0.000	0.000	ci	4.000	9.69	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.24	ok	ratio	host	49665359769	1
+2026-12-15T22:45:33+00:00	0.9.487	decode-gate	2.603	3.614	0.000	0.000	ci	4.000	9.65	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.12	ok	ratio	host	49665359769	1
+2026-12-15T22:46:33+00:00	0.9.487	decode-gate	2.591	3.582	0.000	0.000	ci	4.000	10.45	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.20	ok	ratio	host	49665359769	1
