@@ -595,6 +595,13 @@ check "cap 扫描按基准 cap 归因" grep -Fq '归因必须按**基准 cap** �
 check "cap 扫描样本按最大 cap 筛" grep -Fq 'cap-scan 样本按最大 cap' scripts/gate-backtest.py
 check "cap 扫描报敞开真回归" grep -Fq '放开真回归 {real}/{len(units)} run' scripts/gate-backtest.py
 check "回放自测覆盖 cap 扫描" grep -q '放开真回归 0/1 run' scripts/test_gate_backtest.py
+# v0.9.479：refresh（同机连红 k 次刷新）是第三条轴，与 cap 互相独立：
+# cap 只解 cap 墙，refresh 只解僵死。基准必须是 green（生产现状），
+# 拿 all 当基准会把「本来就会进基线的红样本」算成本档功劳。
+check "回放支持 refresh 扫描" grep -Fq -- '--refresh-scan' scripts/gate-backtest.py
+check "refresh 扫描以 green 为基准" grep -Fq '基准是 green（生产现状）' scripts/gate-backtest.py
+check "refresh 去重共用 run 级函数" grep -Fq 'def _bucket_units' scripts/gate-backtest.py
+check "回放自测覆盖 refresh 扫描" grep -q 'refresh k=2/3 各少 3 次红' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

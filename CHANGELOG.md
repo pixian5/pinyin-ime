@@ -1,3 +1,14 @@
+## v0.9.479（2026-12-15）
+
+- `gate-backtest.py` 增 `--refresh-scan 2,3,4`（隐含 `--modes`）：以 **green（生产现状）** 为基准，
+  逐 k 重放「同机连红 ≥k 收红样本进基线」，报「少几次红 + 新放开的是哪几档」。基准不能用 `all`：
+  那会把「本来就进基线的红样本」算成本档功劳。
+- 去重抽成 `_bucket_units()`，与 `--cap-scan` 共用（run 级、跨档取严重、无 run_id 单列无标定）。
+- 实测 env ci（416 行 judge=ratio）：`green 红 74 | k2 66（−8）| k3 67（−7）| k4 68（−6）`；
+  k=2/3 各放 **1 次真回归**（`48998064566`，`p95 3.613 / thr 3.602`，机器真慢），**k=4 起零漏放**，只剩 3 次僵死收益。
+- 三轴对照：`all` 28 红/放 4 真回归；`cap 4.1` 10 红/放 0；`refresh k=4` 6 红/放 0。cap 与 refresh 放开的 run 完全不重叠（全 cap-wall vs 全 deadlock），理论上界 16 次，组合未实测。
+- `test_gate_backtest.py` 69→74，`ci_static` 增 4 条守卫。只读，`thresholds.json` 未动。
+
 ## v0.9.478（2026-12-15）
 
 - `gate-backtest.py` 增 `--cap-scan 4.0,4.1`（隐含 `--modes`）：同一张表（样本按最大 cap 筛）逐档重放，

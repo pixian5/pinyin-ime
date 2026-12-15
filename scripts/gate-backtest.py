@@ -24,6 +24,11 @@
 # （真回归恰恰会抬高基线），必须靠探针的 host-slow 归因，所以输出里写明这一句，
 # 不许拿「少红」当「变好」。
 #
+# v0.9.479：`--refresh-scan 2,3,4` 补上第三条轴——「同机连红 k 次后刷新基线」。
+# cap 扫描证明抬 cap 只解 cap 墙（5 次），而 RED MIX 里还有 5 次 baseline-deadlock：
+# 红样本永远进不了基线，同机连红几次后阈值卡在旧档，重跑必然同红。refresh 口径
+# 就是给这类自伤开口子，但白送的口子同样会放真回归，所以要像 cap 那样逐 k 报
+# 「少几次红 + 放开的是哪几档」。基准固定 green（生产现状），归因仍用基准 cap。
 # v0.9.478：`--cap-scan 4.0,4.3,4.5` 把 cap 这一项也量化——0.9.477 已经证明
 # 「放宽收样口径」会吞掉真回归，那么剩下的候选就是抬 cap。抬 cap 同样有代价：
 # 它只对「thr 被 cap 钉住」的宿主起作用（8370C 的 thr-raw 4.022 被削到 4.000，
@@ -356,6 +361,81 @@ def missed_rows(judged, green_recs, all_recs):
             if green[6] and not allrec[6]]
 
 
+def _bucket_units(absorbed, buckets):
+    """把「被放开」的行按 (run_id, attempt) 折成 run 级计数。
+
+    计数单位必须是 run：一次 run 落 4 条 repeat 样本，按行会把 1 次真回归数成 4 次。
+    同一 run 若跨档，取更严重的那档（MISSED_BUCKETS 顺序即严重度）。
+    没有 run_id 的老行无法去重，各自单列，不编造合并。
+    """
+    per_run, no_id = {}, 0
+    for row, bucket in zip(absorbed, buckets):
+        key = _run_key(row)
+        if key is None:
+            no_id += 1
+            continue
+        prev = per_run.get(key)
+        if prev is None or MISSED_BUCKETS.index(bucket) < MISSED_BUCKETS.index(prev):
+            per_run[key] = bucket
+    return list(per_run.values()) + ["无标定"] * no_id, per_run
+
+
+def refresh_scan(rows, envs, gt, factor, cap, ks, host_min, group_min, abs_by_env,
+                 stat="median", history=None, calib_dir=None, examples=3):
+    """同机连红 k 次后刷新基线：每档少几次红、放开的是哪几档（只读）。
+
+    基准是 green（生产现状），不是 all：refresh 是「在 green 上开口子」，
+    拿 all 当基准会把「本来就会进基线的红样本」也算成本档的功劳。
+    """
+    for env in envs:
+        scoped = [
+            row for row in rows
+            if env_of(row) == env
+            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
+            in ("ratio", "relative")
+        ]
+        if not scoped:
+            print(f"REFRESH SCAN | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        judged = [row for row in ordered if judged_by_ratio(row)]
+        base = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
+                          abs_by_env, stat=stat, inclusion="green")
+        base_red = sum(1 for rec in base if rec[6])
+        cells = [f"基准 green 红 {base_red}"]
+        details = []
+        for k in ks:
+            recs = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
+                              abs_by_env, stat=stat, inclusion="refresh", refresh_k=k)
+            red = sum(1 for rec in recs if rec[6])
+            freed = [row for row, before, after in zip(judged, base, recs)
+                     if before[6] and not after[6]]
+            pct = (red - base_red) / base_red * 100.0 if base_red else 0.0
+            cells.append(f"k {k} 红 {red}（{red - base_red:+d}，{pct:+.1f}%）")
+            buckets, note = ["无标定"] * len(freed), ""
+            if freed and history:
+                try:
+                    buckets = attribute_rows(freed, history, calib_dir, env, cap, factor)
+                except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                    note = f"（归因不可用 {str(exc)[:60]}）"
+            units, per_run = _bucket_units(freed, buckets)
+            tally = Counter(units)
+            real = tally["host-slow"] + tally["suspected-regression"]
+            detail = (f"REFRESH SCAN | env {env} | k {k} 新放开 {len(freed)} 行"
+                      f"（{len(units)} 次 run）| "
+                      + " | ".join(f"{key} {tally[key]}" for key in MISSED_BUCKETS)
+                      + f" | 放开真回归 {real}/{len(units)} run | "
+                      + "僵死放开是收益，host-slow/疑似回归 放开是漏放" + note)
+            if per_run and examples > 0:
+                detail += " | 例子 " + ", ".join(
+                    f"{rid}:a{att}({bucket})"
+                    for (rid, att), bucket in list(per_run.items())[:examples])
+            details.append(detail)
+        print(f"REFRESH SCAN | env {env} | 样本 {len(scoped)} | " + " | ".join(cells))
+        for line in details:
+            print(line)
+
+
 def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
              stat="median", refresh_k=3, history=None, calib_dir=None, examples=3):
     """同一个 env、同一张表，在几个 cap 下各红几次，以及「新放开的是哪几档」。
@@ -398,16 +478,7 @@ def cap_scan(rows, envs, gt, factor, caps, host_min, group_min, abs_by_env,
                     buckets = attribute_rows(freed, history, calib_dir, env, base_cap, factor)
                 except (RuntimeError, OSError, ValueError, KeyError) as exc:
                     note = f"（归因不可用 {str(exc)[:60]}）"
-            per_run, no_id = {}, 0
-            for row, bucket in zip(freed, buckets):
-                key = _run_key(row)
-                if key is None:
-                    no_id += 1
-                    continue
-                prev = per_run.get(key)
-                if prev is None or MISSED_BUCKETS.index(bucket) < MISSED_BUCKETS.index(prev):
-                    per_run[key] = bucket
-            units = list(per_run.values()) + ["无标定"] * no_id
+            units, per_run = _bucket_units(freed, buckets)
             tally = Counter(units)
             real = tally["host-slow"] + tally["suspected-regression"]
             detail = (f"CAP SCAN | env {env} | cap {cap:g} 新放开 {len(freed)} 行"
@@ -848,6 +919,10 @@ def main(argv=None):
         help="只读：green 口径判红、all 口径判绿的那几次红分别归到哪档（真回归会被吞几次）",
     )
     parser.add_argument(
+        "--refresh-scan", default="",
+        help="只读：逗号分隔的 k 列表（如 2,3,4），逐档看重放少几次红、放开的是哪几档",
+    )
+    parser.add_argument(
         "--cap-scan", default="",
         help="只读：逗号分隔的 cap 列表（如 4.0,4.3,4.5），逐档重放看红数与新放开的归因；第一个是基准",
     )
@@ -864,6 +939,24 @@ def main(argv=None):
         parser.error("--all-groups 与 --cpu/--cores 不能同时使用")
     if args.refresh_k < 1:
         parser.error("--refresh-k 必须 >= 1（连红 0 次就收红样本等于不要门禁）")
+    refresh_ks = []
+    if args.refresh_scan.strip():
+        for token in args.refresh_scan.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            try:
+                value = int(token)
+            except ValueError:
+                parser.error(f"--refresh-scan 里的 {token!r} 不是整数")
+            if value < 1:
+                parser.error("--refresh-scan 的 k 必须 >= 1（k=0 等于不要门禁）")
+            refresh_ks.append(value)
+        if not refresh_ks:
+            parser.error("--refresh-scan 至少给一个 k")
+        if args.inclusion_compare or args.inclusion_missed or args.cap_scan.strip():
+            parser.error("--refresh-scan 与 --inclusion-*/--cap-scan 不能同时用（重放口径不同）")
+        args.modes = True
     cap_scan_caps = []
     if args.cap_scan.strip():
         for token in args.cap_scan.split(","):
@@ -959,6 +1052,11 @@ def main(argv=None):
             # cap-scan 实际用了更大的 cap 筛表，不点明就会被当成口径不一致。
             print(f"NOTE         cap-scan 样本按最大 cap {sample_cap:g} 筛（各档同一张表，差值才可比）")
         for env in envs:
+            if refresh_ks:
+                refresh_scan(rows_inc, (env,), gt, factor, cap, refresh_ks, host_min,
+                             group_min, abs_by_env, stat=stat, history=path,
+                             calib_dir=args.calib_dir)
+                continue
             if cap_scan_caps:
                 cap_scan(rows_inc, (env,), gt, factor, cap_scan_caps, host_min, group_min,
                          abs_by_env, stat=stat, refresh_k=args.refresh_k,

@@ -358,6 +358,26 @@ def main() -> int:
     code_c2, text_c2 = run_history(cap_rows, ["--modes", "--cap-scan", "4.1,4.0"])
     check("--cap-scan 降序被拒", code_c2 == 2 and "升序" in text_c2, f"exit {code_c2}")
 
+    # v0.9.479：第三条轴——同机连红 k 次后刷新基线。k 越小开的口子越大，
+    # 所以既要报「少几次红」，也要报「放开的是哪几档」。
+    code_rs, text_rs = run_history(drift_rows, ["--modes", "--env", "ci",
+                                              "--refresh-scan", "2,3,4"])
+    check("refresh 扫描退出码 0 且有 REFRESH SCAN 行",
+          code_rs == 0 and "REFRESH SCAN | env ci |" in text_rs, text_rs.strip()[:200])
+    # 漂移夹具：3 条绿 2.0 + 5 条红 2.5。k=3 时第 4 条红起基线中位变 2.25 → thr 2.5875 放行，
+    # 故 k=2/3 都少 3 次红；k=4 要到第 5 条才凑够 streak，少 2 次。
+    check("refresh k=2/3 各少 3 次红、k=4 少 2 次",
+          "基准 green 红 7" in text_rs and "k 2 红 4（-3，-42.9%）" in text_rs
+          and "k 3 红 4（-3，-42.9%）" in text_rs and "k 4 红 5（-2，-28.6%）" in text_rs,
+          text_rs)
+    check("refresh 明细报放开档位", "僵死放开是收益" in text_rs, text_rs)
+    code_r0, text_r0 = run_history(drift_rows, ["--modes", "--refresh-scan", "0"])
+    check("--refresh-scan k=0 被拒", code_r0 == 2 and "必须 >= 1" in text_r0, f"exit {code_r0}")
+    code_rc, text_rc = run_history(drift_rows, ["--modes", "--refresh-scan", "2",
+                                                "--cap-scan", "4.0,4.1"])
+    check("--refresh-scan 与 --cap-scan 互斥",
+          code_rc == 2 and "不能同时用" in text_rc, f"exit {code_rc}")
+
     code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
           f"exit {code_mx}")
