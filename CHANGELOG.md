@@ -1,3 +1,16 @@
+## v0.9.477（2026-12-15）
+
+- `gate-backtest.py` 增 `--inclusion-missed`（隐含 `--modes`）：把「green 判红、all 判绿」的行挑出来，
+  按 `(run_id, run_attempt)` 查 `gate-red-attrib.classify()` 的六档归因，回答 0.9.476 只答了一半的问题
+  ——**换收样口径后吞掉的是哪几次红**。归因复用不重写：同一次红只能有一个档位。
+- 实测 env ci（410 行 judge=ratio）：被吸收 **28/72 行 = 10 个 run** → `host-slow 4 | baseline-deadlock 5 | 无标定 1`。
+  4 次真回归会被漏放，其中 `49499248632` 就是 12-15 早上唯一确认的真红（9V45 `p95 2.421 / thr 2.383`）。
+  结论：`all` 的收益是 5 次自伤，代价是 4 次真回归——**收益小于代价**，39% 只是混合数字。
+- 计数单位必须是 **run**：一次 run 落 4 条 repeat 样本，按行会把 1 次真回归虚报成 4 次（第一版实测 10 行 → 4 run）。
+  同 run 跨档取更严重档；无 run_id / 无 calib pair 单列 `无标定`，不硬分类。
+- `test_gate_backtest.py` 60→64（被吞行数、无 run_id 不编造、同 run 去重），`ci_static` 增 5 条守卫。
+- 只读，不改阈值/判定/D；不传新开关时输出与 0.9.476 完全一致。
+
 ## v0.9.476（2026-12-15）
 
 - `gate-backtest.py` 增 `--inclusion all|green|refresh`（+`--refresh-k`，默认 3）与

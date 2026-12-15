@@ -24,6 +24,12 @@
 # （真回归恰恰会抬高基线），必须靠探针的 host-slow 归因，所以输出里写明这一句，
 # 不许拿「少红」当「变好」。
 #
+# v0.9.477：`--inclusion-missed` 回答 0.9.476 留下的那一半问题——「换收样口径后
+# 少掉的红里，有几次是真回归」。做法是把 green 口径判红、all 口径判绿的行挑出来，
+# 逐个按 (run, attempt) 去 calib 标定对上查，复用 gate-red-attrib 的六档归因。
+# 这一步必须做：all 能少近四成红，靠的是**红样本抬高基线**，而真回归抬得比漂移更多，
+# 于是真回归最容易被吞掉。不给「吞掉的是哪几档」，`all 44 (-28)` 就会被读成「变好了」。
+# 归因缺 calib pair 的行仍单列「无标定」，不硬分类（与 RED MIX 同规矩）。
 # v0.9.374：只判「当时真是 ratio 判的」行。history 第 17 列 judge 为 abs 的行，
 # 判定用的是 env abs（如 4.0ms），拿它的 p95 去套 ratio 阈值必然「fail」——
 # 这是假的。实测全表 105 条里 4 条属此类。judge=unknown 的旧行仍按老口径打分
@@ -327,6 +333,133 @@ def inclusion_compare(rows, envs, gt, factor, cap, host_min, group_min, abs_by_e
         print(f"INCLUSION | env {env} | 样本 {len(scoped)}（judge=ratio 家族）| "
               + " | ".join(parts)
               + " | 少红不等于变好：真回归也会抬高基线，需用探针 host-slow 归因核对")
+MISSED_BUCKETS = ("host-slow", "suspected-regression", "cap-wall",
+                  "baseline-deadlock", "path-jitter", "boundary-noise", "无标定")
+
+
+def missed_rows(judged, green_recs, all_recs):
+    """green 口径判红、all 口径判绿的行 —— 也就是「收红样本后被吞掉的那几次红」。
+
+    三段序列一一对应（都由 replay_env 按同一 ts 顺序产出），长度不等说明上游
+    改了跳过规则，直接不猜、不压平，交给调用方看空列表。
+    """
+    if not (len(judged) == len(green_recs) == len(all_recs)):
+        return []
+    return [row for row, green, allrec in zip(judged, green_recs, all_recs)
+            if green[6] and not allrec[6]]
+
+
+def _run_key(row):
+    rid = row[18].strip() if len(row) > 18 else ""
+    att = (row[19].strip() or "-") if len(row) > 19 else "-"
+    return (rid, att) if rid else None
+
+
+def missed_line(env, absorbed, buckets, total_red, examples=3):
+    """一行给出「被吞掉几次红 + 这几次分别归到哪档」。
+
+    计数单位是 **run**，不是行：一次 run 会落 4 条 repeat 样本，按行数会把同一次红
+    数 4 遍，「真回归被吞 10 次」立刻虚高。没有 run_id 的老行没法去重，各自单列。
+
+    真回归 = host-slow + suspected-regression：这两档是机器/代码真的变慢了，
+    被 all 口径吸收掉就等于漏放。cap-wall / baseline-deadlock 本来就是自伤，
+    被吸收反而是好事——所以必须分档报，不能只报总数。
+    """
+    per_run, no_id = {}, 0
+    for row, bucket in zip(absorbed, buckets):
+        key = _run_key(row)
+        if key is None:
+            no_id += 1
+            continue
+        # 同一 run 的多个样本理论上同档；若不同，取「更严重」的那个，
+        # 免得一次真回归被同 run 的边界噪声样本盖掉。
+        prev = per_run.get(key)
+        if prev is None or MISSED_BUCKETS.index(bucket) < MISSED_BUCKETS.index(prev):
+            per_run[key] = bucket
+    units = list(per_run.values()) + ["无标定"] * no_id
+    tally = Counter(units)
+    real = tally["host-slow"] + tally["suspected-regression"]
+    parts = [f"{key} {tally[key]}" for key in MISSED_BUCKETS]
+    sample = ""
+    if per_run and examples > 0:
+        picked = [f"{rid}:a{att}({bucket})"
+                  for (rid, att), bucket in list(per_run.items())[:examples]]
+        sample = " | 例子 " + ", ".join(picked)
+    return (f"INCLUSION MISSED | env {env} | 被吸收 {len(absorbed)}/{total_red} 行"
+            f"（{len(units)} 次 run）"
+            + " | " + " | ".join(parts)
+            + f" | 吸收掉的真回归 {real}/{len(units)} run"
+            + " | 这一档才是拍板代价：自伤被吞是好事，真回归被吞是漏放"
+            + sample)
+
+
+def load_red_attrib():
+    """动态加载 gate-red-attrib.py，复用它的六档归因口径。
+
+    复用而不是重写：归因优先级（cap 墙 > 僵死 > 路径抖 > 宿主慢 > 疑似回归 > 边界）
+    只能有一份实现，否则 `RED MIX` 与本行会对同一次红给出两个答案。
+    """
+    spec = importlib.util.spec_from_file_location(
+        "gate_red_attrib_shared", SCRIPT_DIR / "gate-red-attrib.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def attribute_rows(rows_to_tag, history, calib_dir, env, cap, factor):
+    """给每行查归因档位；查不到的记「无标定」，绝不猜。"""
+    ra = load_red_attrib()
+    payload = ra.join_data(Path(history), Path(calib_dir), env)
+    runs = {(str(item.get("run")), str(item.get("run_attempt"))): item
+            for item in (payload.get("runs") or [])}
+    pairs = {(str(item.get("cur")), str(item.get("cur_attempt"))): item
+             for item in (payload.get("pairs") or [])}
+    versions = ra.load_versions(Path(history))
+    buckets = []
+    for row in rows_to_tag:
+        rid = row[18].strip() if len(row) > 18 else ""
+        att = (row[19].strip() or "-") if len(row) > 19 else "-"
+        key = (rid, att)
+        if key not in runs or key not in pairs:
+            buckets.append("无标定")
+            continue
+        buckets.append(ra.summary_line(runs[key], versions, cap, factor, pairs)["bucket"])
+    return buckets
+
+
+def inclusion_missed(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
+                     stat="median", refresh_k=3, history=None, calib_dir=None,
+                     examples=3):
+    """green 口径吞掉的那几次红，分别是哪一档（只读）。"""
+    for env in envs:
+        scoped = [
+            row for row in rows
+            if env_of(row) == env
+            and (row[16].strip().lower() if len(row) > 16 and row[16].strip() else "unknown")
+            in ("ratio", "relative")
+        ]
+        if not scoped:
+            print(f"INCLUSION MISSED | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        judged = [row for row in ordered if judged_by_ratio(row)]
+        green = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
+                           abs_by_env, stat=stat, inclusion="green", refresh_k=refresh_k)
+        allrec = replay_env(scoped, env, "ratio", gt, factor, cap, host_min, group_min,
+                            abs_by_env, stat=stat, inclusion="all", refresh_k=refresh_k)
+        absorbed = missed_rows(judged, green, allrec)
+        total_red = sum(1 for rec in green if rec[6])
+        buckets = ["无标定"] * len(absorbed)
+        note = ""
+        if absorbed and history:
+            try:
+                buckets = attribute_rows(absorbed, history, calib_dir, env, cap, factor)
+            except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                note = f" | 归因不可用（{str(exc)[:80]}）"
+        print(missed_line(env, absorbed, buckets, total_red, examples=examples) + note)
+
+
 def report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env,
                      fail_limit=20, stat="median"):
     """一个 env 三种读法并排：recorded（落盘 thr）/ abs（B 方案）/ counterf（回放）。
@@ -634,6 +767,14 @@ def main(argv=None):
         help="只读：一行对比 green / all / refresh-k 三种收样口径还剩几次红（--modes 同坐标系）",
     )
     parser.add_argument(
+        "--inclusion-missed", action="store_true",
+        help="只读：green 口径判红、all 口径判绿的那几次红分别归到哪档（真回归会被吞几次）",
+    )
+    parser.add_argument(
+        "--calib-dir", default="bench/calib",
+        help="--inclusion-missed 用的标定目录（与 gate-red-attrib 同一份）",
+    )
+    parser.add_argument(
         "--modes", action="store_true",
         help="跨机型按生产口径重放整张 history，并排 ratio 与 env abs 两种判定（只读）",
     )
@@ -642,6 +783,10 @@ def main(argv=None):
         parser.error("--all-groups 与 --cpu/--cores 不能同时使用")
     if args.refresh_k < 1:
         parser.error("--refresh-k 必须 >= 1（连红 0 次就收红样本等于不要门禁）")
+    if args.inclusion_missed and not args.modes:
+        # 与 --inclusion-compare 同理：必须在「整张表按 env 重放」的坐标系里算，
+        # 单分组切片会把别的机型样本抽走，被吸收的行就不是同一批。
+        args.modes = True
     if args.inclusion_compare and not args.modes:
         # 对比必须在「整张表按 env 重放」的坐标系里做，单分组切片会把别的机型样本
         # 抽走，算出来的连红长度和基线都不是生产形态。
@@ -706,9 +851,14 @@ def main(argv=None):
             if gt.host_key_matches(row) and inclusion_usable(row, cap)
         ]
         for env in envs:
+            if args.inclusion_missed:
+                inclusion_missed(rows_inc, (env,), gt, factor, cap, host_min, group_min,
+                                 abs_by_env, stat=stat, refresh_k=args.refresh_k,
+                                 history=path, calib_dir=args.calib_dir)
             if args.inclusion_compare:
                 inclusion_compare(rows_inc, (env,), gt, factor, cap, host_min, group_min,
                                   abs_by_env, stat=stat, refresh_k=args.refresh_k)
+            if args.inclusion_missed or args.inclusion_compare:
                 continue
             report_env_modes(rows, env, gt, factor, cap, host_min, group_min, abs_by_env,
                              stat=stat)

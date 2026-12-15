@@ -320,6 +320,23 @@ def main() -> int:
     check("--refresh-k 0 被拒（连红 0 次就收红样本等于不要门禁）",
           code_rk == 2 and "refresh-k" in text_rk, f"exit {code_rk}")
 
+    # v0.9.477：--inclusion-missed 必须回答「吞掉的几次红是哪档」，且计数单位是 run。
+    code_ms, text_ms = run_history(drift_rows, ["--modes", "--env", "ci",
+                                               "--inclusion-missed"])
+    check("收样被吞退出码 0 且有 INCLUSION MISSED 行",
+          code_ms == 0 and "INCLUSION MISSED | env ci |" in text_ms, text_ms.strip()[:200])
+    check("被吞行数与 green-all 差值一致（4/7 行）", "被吸收 4/7 行" in text_ms, text_ms)
+    # 夹具行没有 run_id 列：不能去重就各自单列「无标定」，绝不硬分类。
+    check("无 run_id 时不编造归因（无标定 4）",
+          "无标定 4" in text_ms and "吸收掉的真回归 0/4 run" in text_ms, text_ms)
+    # 同一 run 的多条样本只能算一次：按行数报会把「1 次真回归」虚报成 4 次。
+    same_run = [row + "\tR1\t1" if i >= 3 else row
+                for i, row in enumerate(drift_rows)]
+    code_sr, text_sr = run_history(same_run, ["--modes", "--env", "ci",
+                                              "--inclusion-missed"])
+    check("同 run 多行去重成一个 run（4 行 1 次 run）",
+          "被吸收 4/7 行（1 次 run）" in text_sr, text_sr)
+
     code_mx, text_mx = run_history(ci_rows, ["--modes", "--all-groups"])
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
           f"exit {code_mx}")
