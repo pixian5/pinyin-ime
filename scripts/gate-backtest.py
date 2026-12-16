@@ -1097,6 +1097,162 @@ def host_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
                   f"硬红剩 {n_hard}/{total_hard} | {cells}")
 
 
+def run_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
+             abs_by_env, stat="median", examples=5):
+    """只读：候选旋钮的 run 级影响（v0.9.494）——红行少了不等于红 run 少了。
+
+    `--host-axes` 只报行级红数（一行红也算一次），但 CI 失败是按 run 判的：
+    一个 run 剩 1 行红和剩 4 行红同样失败。这里把基准与候选各回放到
+    `_run_key(row)`（run_id+attempt）级，报「红 run 单元数 / 整 run 翻绿 /
+    新红 / 部分转绿」，以及无 run_id 老行单列的行数（不编造合并，口径同
+    `_run_key` 与 `--refresh-rescue`）。硬红仍按基准视角的余量量（跨视角可比）。
+    只回放 judge=ratio 家族（同 `ratio_scoped`），判定/阈值/`thresholds.json` 一字不动。
+    """
+    for env in envs:
+        scoped = ratio_scoped(rows, env)
+        if not scoped:
+            print(f"RUN AXIS | env {env} | 无 judge=ratio 家族样本")
+            continue
+        # replay_env 内部按 timestamp 字符串稳定排序；这里用同样的排序把记录对回原行。
+        ordered = sorted(scoped, key=lambda row: row[0])
+        base_recs = replay_env(scoped, env, "ratio", gt, factor, base_cap, host_min,
+                               group_min, abs_by_env, stat=stat, inclusion="green")
+        hard_mask = [is_hard(rec) for rec in base_recs]
+        all_units = {key for row in ordered if (key := _run_key(row)) is not None}
+
+        def summarize(recs, mask=None):
+            # 返回：红行数、无 run_id 红行数、硬红行数、无 run_id 硬红行数、
+            #       run 单元 -> {red: 红行数, cpu: 宿主}、含硬红的 run 单元集合。
+            red_rows = noid_red = hard_rows = noid_hard = 0
+            per, hard_units = {}, set()
+            for idx, (row, rec) in enumerate(zip(ordered, recs)):
+                if not rec[6]:
+                    continue
+                red_rows += 1
+                is_h = bool(mask[idx]) if mask is not None else False
+                if is_h:
+                    hard_rows += 1
+                key = _run_key(row)
+                if key is None:
+                    noid_red += 1
+                    if is_h:
+                        noid_hard += 1
+                    continue
+                slot = per.setdefault(key, {"red": 0, "cpu": row[10].strip()})
+                slot["red"] += 1
+                if is_h:
+                    hard_units.add(key)
+            return red_rows, noid_red, hard_rows, noid_hard, per, hard_units
+
+        b_red, b_noid, b_hard, b_hard_noid, b_units, b_hard_units = summarize(
+            base_recs, hard_mask)
+        print("NOTE         run 单元按 run_id+attempt（仅 judge=ratio 家族）；无 run_id 老行单列不合并；"
+              "翻绿 = 该 run 在新视角下 0 红行")
+        print(f"RUN AXIS | env {env} | 样本 {len(scoped)} | 基准 green@{base_cap:g} | "
+              f"红 {b_red} 行 | 红 run 单元 {len(b_units)}/{len(all_units)}"
+              f"（无 run_id 红行 {b_noid}）| 硬红 {b_hard} 行"
+              f"（含硬红 run 单元 {len(b_hard_units)} + 无 run_id {b_hard_noid} 行）")
+        base_cpus_all = sorted({rec[2] for rec in base_recs})
+        for label, cap_v, inclusion, k_v, host_token in variants:
+            refresh_hosts = None
+            if host_token is not None:
+                matches = [cpu for cpu in base_cpus_all
+                           if cpu == host_token or short_cpu(cpu) == host_token]
+                if not matches:
+                    print(f"RUN AXIS | env {env} | {label} | 宿主 {host_token} 不在样本里"
+                          f"（可选：{'、'.join(short_cpu(cpu) for cpu in base_cpus_all)}）")
+                    continue
+                if len(matches) > 1:
+                    print(f"RUN AXIS | env {env} | {label} | 宿主短名 {host_token} 不唯一"
+                          f"（{'、'.join(matches)}），请写全名")
+                    continue
+                refresh_hosts = {matches[0]}
+            recs = replay_env(scoped, env, "ratio", gt, factor,
+                              base_cap if cap_v is None else cap_v, host_min, group_min,
+                              abs_by_env, stat=stat, inclusion=inclusion,
+                              refresh_k=k_v, refresh_hosts=refresh_hosts)
+            c_red, c_noid, _, _, c_units, _ = summarize(recs)
+            hard_left = sum(1 for idx, rec in enumerate(recs) if rec[6] and hard_mask[idx])
+            flips = sorted(key for key in b_units if key not in c_units)
+            new_red = sorted(key for key in c_units if key not in b_units)
+            partial = sorted(key for key in b_units
+                             if key in c_units and c_units[key]["red"] < b_units[key]["red"])
+            flip_counts = Counter(short_cpu(b_units[key]["cpu"]) for key in flips)
+            flip_detail = " · ".join(
+                f"{cpu} {n}"
+                for cpu, n in sorted(flip_counts.items(), key=lambda item: (-item[1], item[0]))
+            ) or "无"
+            line = (f"RUN AXIS | env {env} | {label} | 红 {c_red} 行（{c_red - b_red:+d}）| "
+                    f"硬红剩 {hard_left}/{b_hard} | 红 run 单元 {len(c_units)}/{len(all_units)}"
+                    f"（{len(c_units) - len(b_units):+d}）| 翻绿 {len(flips)}（{flip_detail}）· "
+                    f"新红 {len(new_red)} · 部分转绿 {len(partial)} | 无 run_id 红行 {c_noid}"
+                    f"（{c_noid - b_noid:+d}）")
+            if flips:
+                shown = "、".join(f"{rid}:{att}" for rid, att in flips[:examples])
+                more = f" 等 {len(flips)} 个" if len(flips) > examples else ""
+                line += f" | 翻绿 run：{shown}{more}"
+            print(line)
+
+
+def parse_axis_variants(raw, flag, parser):
+    """--host-axes / --run-axes 共用的候选视角解析（v0.9.494 抽出，避免两份语法漂移）。"""
+    variants = []
+    for token in raw.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        kind, _, rest = token.partition(":")
+        if kind == "cap":
+            try:
+                cap_v = float(rest)
+            except ValueError:
+                parser.error(f"{flag} 里的 {token!r} 的 cap 不是数字")
+            if cap_v <= 0:
+                parser.error(f"{flag} 的 cap 必须 > 0")
+            variants.append((f"cap {cap_v:g}", cap_v, "green", 3, None))
+        elif kind == "k":
+            try:
+                k_v = int(rest)
+            except ValueError:
+                parser.error(f"{flag} 里的 {token!r} 的 k 不是整数")
+            if k_v < 1:
+                parser.error(f"{flag} 的 k 必须 >= 1（k=0 等于不要门禁）")
+            # cap 留 None：解析发生在读配置之前，回放时用基准 cap（同 --refresh-scan）。
+            variants.append((f"k {k_v}", None, "refresh", k_v, None))
+        elif kind == "combo":
+            parts = rest.split(":")
+            try:
+                if len(parts) != 2:
+                    raise ValueError
+                cap_v, k_v = float(parts[0]), int(parts[1])
+            except ValueError:
+                parser.error(f"{flag} 里的 {token!r} 要写成 combo:cap:k（如 combo:4.1:4）")
+            if cap_v <= 0 or k_v < 1:
+                parser.error(f"{flag} 的 combo cap 必须 > 0、k 必须 >= 1")
+            variants.append((f"cap {cap_v:g} + k {k_v}", cap_v, "refresh", k_v, None))
+        elif kind == "hostcombo":
+            # v0.9.493：cap 与「按宿主 refresh」组合（只让一台 CPU 吃 refresh k）。
+            parts = rest.split(":")
+            if len(parts) != 3 or not parts[1].strip():
+                parser.error(f"{flag} 里的 {token!r} 要写成 hostcombo:cap:HOST:k"
+                             "（如 hostcombo:4.1:9V45:2）")
+            try:
+                cap_v, k_v = float(parts[0]), int(parts[2])
+            except ValueError:
+                parser.error(f"{flag} 里的 {token!r} 不是 hostcombo:cap:HOST:k 数字")
+            if cap_v <= 0 or k_v < 1:
+                parser.error(f"{flag} 的 hostcombo cap 必须 > 0、k 必须 >= 1")
+            host_tok = parts[1].strip()
+            variants.append(
+                (f"cap {cap_v:g} + {host_tok} k {k_v}", cap_v, "refresh", k_v, host_tok))
+        else:
+            parser.error(f"{flag} 里的 {token!r} 认不出"
+                         "（只认 cap:4.1 / k:4 / combo:4.1:4 / hostcombo:4.1:9V45:2）")
+    if not variants:
+        parser.error(f"{flag} 至少要给一个候选视角（如 cap:4.1,k:4,combo:4.1:4）")
+    return variants
+
+
 def host_factor_scan(rows, envs, gt, factor, cap, host, factors, host_min, group_min,
                      abs_by_env, stat="median", history=None, calib_dir=None):
     """只读预演「按宿主开小灶」：只把某一台 CPU 的 ratio 倍率调高，其余宿主不变。
@@ -1621,6 +1777,11 @@ def main(argv=None):
              "逐宿主并排基准与候选各剩几次红、硬红剩几个",
     )
     parser.add_argument(
+        "--run-axes", default="",
+        help="只读：逗号分隔的候选视角（同 --host-axes 语法）——按 run 单元（run_id+attempt）"
+             "报红 run 数、整 run 翻绿/新红/部分转绿，回答「行级少红几次到底有几个 CI run 会变绿」",
+    )
+    parser.add_argument(
         "--host-factor-scan", default="",
         help="只读：HOST:f1,f2（如 9V45:1.2,1.25）——只把该 CPU 型号的 ratio 倍率调成各候选值，"
              "看少几次红、硬红剩多少、新放开的行归到哪档（按宿主开小灶预演）",
@@ -1703,61 +1864,10 @@ def main(argv=None):
         if args.inclusion_compare or args.inclusion_missed:
             parser.error("--cap-scan 与 --inclusion-compare/--inclusion-missed 不能同时用（三次重放口径不同）")
         args.modes = True
-    host_axis_variants = []
-    if args.host_axes.strip():
-        for token in args.host_axes.split(","):
-            token = token.strip()
-            if not token:
-                continue
-            kind, _, rest = token.partition(":")
-            if kind == "cap":
-                try:
-                    cap_v = float(rest)
-                except ValueError:
-                    parser.error(f"--host-axes 里的 {token!r} 的 cap 不是数字")
-                if cap_v <= 0:
-                    parser.error("--host-axes 的 cap 必须 > 0")
-                host_axis_variants.append((f"cap {cap_v:g}", cap_v, "green", 3, None))
-            elif kind == "k":
-                try:
-                    k_v = int(rest)
-                except ValueError:
-                    parser.error(f"--host-axes 里的 {token!r} 的 k 不是整数")
-                if k_v < 1:
-                    parser.error("--host-axes 的 k 必须 >= 1（k=0 等于不要门禁）")
-                # cap 留 None：解析发生在读配置之前，回放时用基准 cap（同 --refresh-scan）。
-                host_axis_variants.append((f"k {k_v}", None, "refresh", k_v, None))
-            elif kind == "combo":
-                parts = rest.split(":")
-                try:
-                    if len(parts) != 2:
-                        raise ValueError
-                    cap_v, k_v = float(parts[0]), int(parts[1])
-                except ValueError:
-                    parser.error(f"--host-axes 里的 {token!r} 要写成 combo:cap:k（如 combo:4.1:4）")
-                if cap_v <= 0 or k_v < 1:
-                    parser.error("--host-axes 的 combo cap 必须 > 0、k 必须 >= 1")
-                host_axis_variants.append((f"cap {cap_v:g} + k {k_v}", cap_v, "refresh", k_v, None))
-            elif kind == "hostcombo":
-                # v0.9.493：cap 与「按宿主 refresh」组合（只让一台 CPU 吃 refresh k）。
-                parts = rest.split(":")
-                if len(parts) != 3 or not parts[1].strip():
-                    parser.error(f"--host-axes 里的 {token!r} 要写成 hostcombo:cap:HOST:k"
-                                 "（如 hostcombo:4.1:9V45:2）")
-                try:
-                    cap_v, k_v = float(parts[0]), int(parts[2])
-                except ValueError:
-                    parser.error(f"--host-axes 里的 {token!r} 不是 hostcombo:cap:HOST:k 数字")
-                if cap_v <= 0 or k_v < 1:
-                    parser.error("--host-axes 的 hostcombo cap 必须 > 0、k 必须 >= 1")
-                host_tok = parts[1].strip()
-                host_axis_variants.append(
-                    (f"cap {cap_v:g} + {host_tok} k {k_v}", cap_v, "refresh", k_v, host_tok))
-            else:
-                parser.error(f"--host-axes 里的 {token!r} 认不出"
-                             "（只认 cap:4.1 / k:4 / combo:4.1:4 / hostcombo:4.1:9V45:2）")
-        if not host_axis_variants:
-            parser.error("--host-axes 至少要给一个候选视角（如 cap:4.1,k:4,combo:4.1:4）")
+    host_axis_variants = (parse_axis_variants(args.host_axes, "--host-axes", parser)
+                          if args.host_axes.strip() else [])
+    run_axes_variants = (parse_axis_variants(args.run_axes, "--run-axes", parser)
+                         if args.run_axes.strip() else [])
     host_factor_host, host_factor_values = "", []
     if args.host_factor_scan.strip():
         if ":" not in args.host_factor_scan:
@@ -1825,6 +1935,16 @@ def main(argv=None):
                      "--inclusion-*/--by-host/--refresh-rescue/--with-margin 同时用（回放口径不同）")
     if host_axis_variants:
         # 同 --by-host：要在整张表按 env 重放的坐标系里才分得动这几台宿主。
+        args.modes = True
+    if run_axes_variants and (combo_pairs or refresh_ks or cap_scan_caps
+                              or host_axis_variants or host_factor_values or host_refresh_values
+                              or args.inclusion_compare or args.inclusion_missed or args.by_host
+                              or args.refresh_rescue or args.with_margin):
+        parser.error("--run-axes 不能与 --cap-scan/--refresh-scan/--combo-scan/--host-axes/"
+                     "--host-factor-scan/--host-refresh-scan/--inclusion-*/--by-host/"
+                     "--refresh-rescue/--with-margin 同时用（回放口径不同）")
+    if run_axes_variants:
+        # 同 --host-axes：按 run 单元回放必须整张表按 env 重放，切片会抽走别的宿主样本。
         args.modes = True
     if args.by_host and (combo_pairs or refresh_ks or cap_scan_caps
                          or args.inclusion_compare or args.inclusion_missed):
@@ -1912,7 +2032,8 @@ def main(argv=None):
         # cap-scan 要跨 cap 比较，样本必须用**最大 cap** 筛：否则每个 cap 用的是
         # 不同的表，红数差里混进了「样本被丢掉」的量，看起来像 cap 的功劳。
         extra_caps = (cap_scan_caps + [item[0] for item in combo_pairs]
-                      + [item[1] for item in host_axis_variants if item[1] is not None])
+                      + [item[1] for item in host_axis_variants + run_axes_variants
+                         if item[1] is not None])
         sample_cap = max([cap] + extra_caps) if extra_caps else cap
         rows_inc = [
             row for row in gt.read_rows(path)
@@ -1925,7 +2046,14 @@ def main(argv=None):
         elif host_axis_variants and sample_cap != cap:
             # 同 cap-scan：cap 视角要抬高样本上限，否则各视角不是同一张表。
             print(f"NOTE         --host-axes 样本按最大 cap {sample_cap:g} 筛（各视角同一张表，差值才可比）")
+        elif run_axes_variants and sample_cap != cap:
+            # 同 host-axes：候选 cap 视角要抬高样本上限，否则各视角不是同一张表。
+            print(f"NOTE         --run-axes 样本按最大 cap {sample_cap:g} 筛（各视角同一张表，差值才可比）")
         for env in envs:
+            if run_axes_variants:
+                run_axes(rows_inc, (env,), gt, factor, cap, run_axes_variants,
+                         host_min, group_min, abs_by_env, stat=stat)
+                continue
             if host_factor_values:
                 host_factor_scan(rows_inc, (env,), gt, factor, cap, host_factor_host,
                                  host_factor_values, host_min, group_min, abs_by_env,

@@ -627,6 +627,59 @@ def main() -> int:
     check("hostcombo 缺宿主名被拒",
           code_hc5 == 2 and "hostcombo:cap:HOST:k" in text_hc5, f"exit {code_hc5} {text_hc5[-120:]}")
 
+    # v0.9.494：--run-axes 按 run 单元看候选影响——「行级少红几次」不等于「几个 CI run 变绿」。
+    # 夹具：9V45 3 绿 + R1 一个红 run 4 行 2.5（k1 只能部分转绿 4→3）；8370C 3 绿（cap 钉死）
+    # + C1 一个红 run 1 行 4.01（cap4.1 整 run 翻绿）；9V74 3 绿 + H1 红 run 1 行 4.5（硬红）；
+    # 另加一条无 run_id 老红行（单列不合并）。
+    def mark_run(row: str, rid: str, att: str = "1") -> str:
+        return row + f"\t-\t{rid}\t{att}"
+
+    run_axes_rows = (
+        [mark_run(history_row(f"2026-12-10T08:0{i}:00+08:00", 2.0, "host-x", cpu=cpu_a,
+                              judge="ratio", env="ci", thr=2.3), "G1") for i in range(3)]
+        + [mark_run(history_row(f"2026-12-10T08:1{i}:00+08:00", 2.5, "host-x", cpu=cpu_a,
+                                judge="ratio", env="ci", thr=2.3, gate="fail"), "R1")
+           for i in range(4)]
+        + [mark_run(history_row(f"2026-12-10T08:2{i}:00+08:00", 3.5, "host-y", cpu=cpu_b,
+                                judge="ratio", env="ci", thr=4.0), "G2") for i in range(3)]
+        + [mark_run(history_row("2026-12-10T08:30:00+08:00", 4.01, "host-y", cpu=cpu_b,
+                                judge="ratio", env="ci", thr=4.0, gate="fail"), "C1")]
+        + [mark_run(history_row(f"2026-12-10T08:4{i}:00+08:00", 2.0, "host-z", cpu=cpu_c,
+                                judge="ratio", env="ci", thr=2.3), "G3") for i in range(3)]
+        + [mark_run(history_row("2026-12-10T08:50:00+08:00", 4.5, "host-z", cpu=cpu_c,
+                                judge="ratio", env="ci", thr=2.3, gate="fail"), "H1")]
+        + [history_row("2026-12-10T08:55:00+08:00", 4.5, "host-z", cpu=cpu_c,
+                       judge="ratio", env="ci", thr=2.3, gate="fail")]
+    )
+    code_ra, text_ra = run_history(
+        run_axes_rows, ["--env", "ci", "--run-axes", "cap:4.1,k:1,combo:4.1:1"])
+    check("--run-axes 退出码 0 且基准行报红 run 单元/无 run_id 单列",
+          code_ra == 0 and "RUN AXIS | env ci | 样本 16 | 基准 green@4 | 红 7 行 | "
+          "红 run 单元 3/6（无 run_id 红行 1）| 硬红 2 行"
+          "（含硬红 run 单元 1 + 无 run_id 1 行）" in text_ra, text_ra)
+    check("cap:4.1 把 8370C 的单行红 run C1 整 run 翻绿（少 1 个红 run 单元）",
+          "RUN AXIS | env ci | cap 4.1 | 红 6 行（-1）| 硬红剩 2/2 | "
+          "红 run 单元 2/6（-1）| 翻绿 1（8370C 1）· 新红 0 · 部分转绿 0 | "
+          "无 run_id 红行 1（+0） | 翻绿 run：C1:1" in text_ra, text_ra)
+    check("k:1 只把 R1 部分转绿（行 -1，红 run 单元不变）",
+          "RUN AXIS | env ci | k 1 | 红 6 行（-1）| 硬红剩 2/2 | "
+          "红 run 单元 3/6（+0）| 翻绿 0（无）· 新红 0 · 部分转绿 1 | "
+          "无 run_id 红行 1（+0）" in text_ra and "翻绿 run：" not in
+          next(line for line in text_ra.splitlines() if "| k 1 |" in line), text_ra)
+    check("combo:4.1:1 同时拿到翻绿 1 + 部分转绿 1",
+          "RUN AXIS | env ci | cap 4.1 + k 1 | 红 5 行（-2）| 硬红剩 2/2 | "
+          "红 run 单元 2/6（-1）| 翻绿 1（8370C 1）· 新红 0 · 部分转绿 1 | "
+          "无 run_id 红行 1（+0）" in text_ra, text_ra)
+    code_ra1, text_ra1 = run_history(
+        run_axes_rows, ["--env", "ci", "--run-axes", "cap:4.1", "--host-axes", "cap:4.1"])
+    check("--run-axes 与 --host-axes 互斥",
+          code_ra1 == 2 and "--run-axes 不能与" in text_ra1, f"exit {code_ra1} {text_ra1[-120:]}")
+    code_ra2, text_ra2 = run_history(
+        run_axes_rows, ["--env", "ci", "--run-axes", "hostcombo:4.1:9V99:1"])
+    check("--run-axes 认不出的宿主报可选清单",
+          code_ra2 == 0 and "RUN AXIS | env ci | cap 4.1 + 9V99 k 1 | 宿主 9V99 不在样本里"
+          "（可选：9V45、9V74、8370C）" in text_ra2, text_ra2)
+
     # v0.9.491：--host-factor-scan 只读预演「按宿主开小灶」——只调目标 CPU 的倍率。
     code_hf, text_hf = run_history(host_axes_rows,
                                    ["--env", "ci", "--host-factor-scan", "9V45:1.2,1.25"])

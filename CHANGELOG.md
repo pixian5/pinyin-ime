@@ -1,3 +1,9 @@
+## v0.9.494（2026-12-17）
+
+- `gate-backtest.py`：新增只读 `--run-axes`（候选语法与 `--host-axes` 共用新抽出的 `parse_axis_variants()`：`cap:4.1` / `k:4` / `combo:4.1:4` / `hostcombo:4.1:9V45:2`）——按 `run_id+attempt` 汇总基准与候选：红行数、红 run 单元数 / 已知总数、整 run 翻绿（按宿主拆分 + run id）、新红、部分转绿、无 run_id 老红行单列；硬红仍按基准视角余量量。回答「行级少红几次，到底有几个 CI run 真会变绿」。
+- 真表（env ci，469 行 judge=ratio，样本按最大 cap 筛）：基准红 95 行、红 run 单元 **27/92**（无 run_id 红行 10）· 硬红 39 行（含硬红 run 单元 13 + 无 run_id 3 行）；`cap 4.1` 红 82（−13）翻绿 **4**（全 7763）；`k 4` 红 89（−6）翻绿 **1**（9V45）；`combo:4.1:4` 红 76（−19）翻绿 **5**；**`hostcombo:4.1:9V45:2` 红 75（−20）红 run 单元 22/92（−5）翻绿 5（7763 4 · 9V45 1）新红 0 部分转绿 5**；`hostcombo:4.2:9V45:2` 红 74 翻绿 6（多 1 个 7763 run `49682966292` 争议行）。硬红剩 38/39 不变。
+- `test_gate_backtest.py` 136→142（GATE_BACKTEST_TEST 142/142 OK，+6）；`ci_static.sh` +5 守卫；阈值/判定/`thresholds.json` 未动。
+
 ## v0.9.493（2026-12-16）
 
 - `gate-backtest.py`：`--host-axes` 新增第四种候选视角 `hostcombo:cap:HOST:k`（cap 与「按宿主 refresh k」组合）——`host_axes()` variants 扩为 5 元组并在基准 CPU 列表里解析短名/全名，向 `replay_env(..., refresh_hosts={目标 CPU})` 收窄 refresh 口子；未知/不唯一宿主打印可选清单并继续；缺 k/缺宿主/k<1 均 parser.error；默认回放逐位不变（五种既有调用输出 md5 全 SAME）。只读，阈值/判定/thresholds.json 未动。
