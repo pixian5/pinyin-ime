@@ -1,3 +1,13 @@
+## v0.9.488（2026-12-16）
+
+- `ci-red-probe.sh` 新增第 6 段 `axes`：红跑当场补打 4 行全表摘要（cap / combo / 按宿主 / refresh k4），每件工具只取首行总表：
+  `axes | cap`（CAP SCAN：样本 447 | 基准 cap 4 红 85 | cap 4.1 红 73）、`axes | combo`（COMBO SCAN：cap 4.1 + k4 红 67）、
+  `axes | host`（BY HOST：红 85 行 5/7 台 | 硬红 34 行 3/7 台，只出在 9V45 22 · 9V74 10 · 8573C 2）、
+  `axes | rescue`（REFRESH RESCUE：k4 红 34 run-unit | 救回 6 行/4 run | 真回归 0/4 run）；失败只打一行并以 0 退出。
+- 实测本机 history 探针输出 17→21 行（≤24 预算）；夹具 14 行 / 11 行。
+- 测试：`CI RED PROBE TEST 29/29`（20→29，+9）；`ci_static` +9 守卫（4 个调用参数 + 4 个来源前缀 + 输出格式）；白名单加 `axes \|`。
+- VERSION 0.9.488，CLI 已重建；只读，不改阈值/判定/`gate-backtest.py`。
+
 ## v0.9.487（2026-12-16）
 
 - `gate-backtest.py --cap-scan` 每档多报一行 `eff-factor = min(cap, base×1.15)/base`（cap 把这行有效倍率削到了多少）：

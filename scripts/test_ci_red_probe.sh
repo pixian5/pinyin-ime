@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=20
+EXPECTED_CHECKS=29
 checks=0
 fails=0
 
@@ -63,10 +63,43 @@ expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | TAIL SCAN |' && echo 1 ||
 # 宿主明细每台一行（40+ 行）必须被过滤掉：输出只能由白名单前缀组成，
 # 否则读红跑日志的人又要在一屏明细里找那三行关键信息。
 bad_lines="$(printf '%s\n' "$out" | grep -vcE \
-  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \||self \|)' || true)"
+  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \||self \||axes \|)' || true)"
 expect "$([ "${bad_lines:-0}" = "0" ] && echo 1 || echo 0)" "输出只含白名单行（越界 ${bad_lines:-0} 行）"
 lines="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
 expect "$([ "$lines" -le 24 ] && echo 1 || echo 0)" "输出行数受控（实测 ${lines} 行 <= 24）"
+
+# v0.9.488：第 6 段 axes 摘要（cap / combo / host / rescue 各一行）。
+# 夹具是 unknown 旧行，四件工具都会回「无 judge=ratio 家族样本」——只要摘要行本身在场即可。
+expect "$(printf '%s' "$out" | grep -q 'axes | cap | CAP SCAN |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | cap 摘要行"
+expect "$(printf '%s' "$out" | grep -q 'axes | combo | COMBO SCAN |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | combo 摘要行"
+expect "$(printf '%s' "$out" | grep -q 'axes | host | BY HOST |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | host 摘要行"
+expect "$(printf '%s' "$out" | grep -q 'axes | rescue | REFRESH RESCUE |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | rescue 摘要行"
+
+# 有 ratio 样本时，axes 摘要必须来自 gate-backtest 的真实数字（不是占位符）。
+AXES_HIST="$TMP/axes.tsv"
+{
+  printf '%s\trun_id\trun_attempt\n' "$HEADER"
+  axes_row() { # p95 thr margin gate rid ts
+    printf '%s\t0.9.487\tdecode-ci\t2.000\t%s\t0.000\t0.000\tci\t%s\t%s\tProbe CPU\t4\thost-x\tProbe CPU|4|16367500 kB\t0.5\t%s\tratio\thost\t%s\t1\n' \
+      "$6" "$1" "$2" "$3" "$4" "$5"
+  }
+  axes_row 2.000 3.000 33.33 ok r1 "2026-12-12T01:00:00+08:00"
+  axes_row 2.010 3.000 33.00 ok r1 "2026-12-12T01:01:00+08:00"
+  axes_row 2.020 3.000 32.67 ok r2 "2026-12-12T02:00:00+08:00"
+  axes_row 4.100 3.800 -7.89 fail r3 "2026-12-12T03:00:00+08:00"
+  axes_row 4.200 3.800 -10.53 fail r4 "2026-12-12T04:00:00+08:00"
+} > "$AXES_HIST"
+out_axes="$(HISTORY="$AXES_HIST" CONFIG="$CFG" bash "$SCRIPT" 2>&1)"; rc_axes=$?
+expect "$([ "$rc_axes" = "0" ] && printf '%s' "$out_axes" | grep -q 'axes | cap | CAP SCAN | env ci | 样本 5 | 基准 cap 4 红 2 | cap 4.1 红 2' && echo 1 || echo 0)" \
+  "axes | cap 给 CAP SCAN 真实首行（样本 5 / 基准 红 2）"
+expect "$(printf '%s' "$out_axes" | grep -q 'axes | combo | COMBO SCAN | env ci | 样本 5 | 基准 green@4 红 2 | cap 4.1 + refresh k 4 红 2' && echo 1 || echo 0)" \
+  "axes | combo 给 COMBO SCAN 真实首行"
+expect "$(printf '%s' "$out_axes" | grep -q 'axes | host | BY HOST | env ci | 基准 green@4 | 红 2 行（1/1 台 CPU）| 硬红(本视角阈值 >10%) 2 行（1/1 台）' && echo 1 || echo 0)" \
+  "axes | host 给 BY HOST 真实首行（红/硬红按宿主）"
+expect "$(printf '%s' "$out_axes" | grep -q 'axes | rescue | REFRESH RESCUE | env ci | k 4 | 红 2 次 run-unit' && echo 1 || echo 0)" \
+  "axes | rescue 给 REFRESH RESCUE 真实首行"
+axes_lines="$(printf '%s\n' "$out_axes" | wc -l | tr -d ' ')"
+expect "$([ "$axes_lines" -le 24 ] && echo 1 || echo 0)" "axes 夹具输出行数受控（实测 ${axes_lines} 行 <= 24）"
 
 # v0.9.470：本机连红必须出现在红跑日志里——「第几次红」决定该重跑还是该刷基线。
 # 夹具的 cpu/host 必须是本机真值，否则 --streak-line 按 (cpu,host) 双键挑不到记录。

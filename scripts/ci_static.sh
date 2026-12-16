@@ -265,6 +265,18 @@ check "探针打本次红的宿主" grep -Fq -- '--focus-line' scripts/ci-red-pr
 check "探针连红段识别本 run 已落盘" grep -Fq 'THIS_RUN_IN_HISTORY' scripts/ci-red-probe.sh
 check "探针连红段按 run_id+attempt 查 fail 行" grep -Fq '$19 == rid && (att == "" || $20 == att) && $16 == "fail"' scripts/ci-red-probe.sh
 check "探针连红段已含本次不加 1" grep -Fq '本次即第 ${STREAK_CUR:--} 次红' scripts/ci-red-probe.sh
+
+# v0.9.488：红跑探针第 6 段 axes 摘要——cap 4.1 / combo / 按宿主 / refresh k4 的全表总表
+# 此前只在事后手敲 gate-backtest 时看得到，现在红跑当场各打首行（4 行，预算 24 内）。
+check "探针打旋钮摘要段" grep -Fq 'axes | ${tag} | ${line}' scripts/ci-red-probe.sh
+check "探针摘要调 cap-scan" grep -Fq -- '--cap-scan 4.0,4.1' scripts/ci-red-probe.sh
+check "探针摘要调 combo-scan" grep -Fq -- '--combo-scan 4.1:4' scripts/ci-red-probe.sh
+check "探针摘要调 by-host" grep -Fq -- '--by-host' scripts/ci-red-probe.sh
+check "探针摘要调 refresh-rescue" grep -Fq -- '--refresh-k 4 --refresh-rescue' scripts/ci-red-probe.sh
+check "探针摘要来源 CAP SCAN" grep -Fq 'CAP SCAN |' scripts/gate-backtest.py
+check "探针摘要来源 COMBO SCAN" grep -Fq 'COMBO SCAN |' scripts/gate-backtest.py
+check "探针摘要来源 BY HOST" grep -Fq 'BY HOST |' scripts/gate-backtest.py
+check "探针摘要来源 REFRESH RESCUE" grep -Fq 'REFRESH RESCUE |' scripts/gate-backtest.py
 # v0.9.471：history 丢行必须显形。read_rows 曾对四种情况静默 continue，
 # 而「丢一条 fail 行」等于抹掉一次红（run 审计与连红统计会一起变好看）。
 # 口径单份：统计必须来自 read_rows_with_stats，不许在诊断脚本里再写一套过滤。

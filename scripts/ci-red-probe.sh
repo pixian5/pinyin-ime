@@ -122,5 +122,29 @@ else
   say "self | 本机 cpu/host 不可读，跳过"
 fi
 
+# v0.9.488：第 6 段「拍板旋钮摘要（axes）」。红跑当场只有本机 self 与全表 BANDS/TAIL；
+# 待拍板的 cap 4.1 / refresh k4 / combo / 按宿主分布这些全表数字此前都得事后手敲
+# gate-backtest.py。这里每件工具只取**首行总表**各打一行（4 行，行数预算 24 内）：
+#   axes | cap | CAP SCAN 首行（基准 cap vs cap 4.1 各剩几次红）
+#   axes | combo | COMBO SCAN 首行（cap 4.1 + refresh k 4）
+#   axes | host | BY HOST 首行（红/硬红摊在几台 CPU）
+#   axes | rescue | REFRESH RESCUE 首行（k 4 救回几条）
+# 只读、失败只打一行、不改 job 结论（同全脚本约定）。
+axis_line() { # 标签，行首正则，gate-backtest 参数…
+  local tag="$1"; shift
+  local pat="$1"; shift
+  local line
+  line="$(PYTHONPATH=scripts python3 scripts/gate-backtest.py --env ci --history "$HISTORY" "$@" 2>/dev/null | grep -m1 -E "$pat" || true)"
+  if [ -n "$line" ]; then
+    say "axes | ${tag} | ${line}"
+  else
+    say "axes | ${tag} | 取证失败，跳过（不影响 job 结论）"
+  fi
+}
+axis_line cap '^CAP SCAN \|' --cap-scan 4.0,4.1
+axis_line combo '^COMBO SCAN \|' --combo-scan 4.1:4
+axis_line host '^BY HOST \|' --by-host
+axis_line rescue '^REFRESH RESCUE \|' --refresh-k 4 --refresh-rescue
+
 say "done"
 exit 0
