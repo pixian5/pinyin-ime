@@ -596,6 +596,39 @@ def main() -> int:
     check("--host-axes 的 k 必须 >=1",
           code_ha3 == 2 and "k 必须 >= 1" in text_ha3, f"exit {code_ha3} {text_ha3[-120:]}")
 
+    # v0.9.491：--host-factor-scan 只读预演「按宿主开小灶」——只调目标 CPU 的倍率。
+    code_hf, text_hf = run_history(host_axes_rows,
+                                   ["--env", "ci", "--host-factor-scan", "9V45:1.2,1.25"])
+    check("--host-factor-scan 退出码 0 且基准行逐宿主报 红/硬红",
+          code_hf == 0 and "HOST FACTOR SCAN | env ci | 样本 15 | 基准 factor 1.150 green@4 | "
+          "红 6 行 | 基准硬红 1 行 | 9V45 4/0 · 8370C 1/0 · 9V74 1/1" in text_hf, text_hf)
+    check("倍率 1.2 不够放开 9V45（2.5 > 2.4）",
+          "HOST FACTOR SCAN | env ci | 9V45 factor 1.200 | 红 6 行（+0）| 硬红剩 1/1 | "
+          "9V45 4/0（+0）| 新放开 0 行（0 次 run）" in text_hf, text_hf)
+    check("倍率 1.25 放开 9V45 4 行且不动 8370C/9V74",
+          "HOST FACTOR SCAN | env ci | 9V45 factor 1.250 | 红 2 行（-4）| 硬红剩 1/1 | "
+          "9V45 0/0（-4）| 新放开 4 行（4 次 run）| host-slow 0 | suspected-regression 0 | "
+          "cap-wall 0 | baseline-deadlock 0 | path-jitter 0 | boundary-noise 0 | 无标定 4 | "
+          "放开真回归 0/4 run" in text_hf, text_hf)
+    code_hf1, text_hf1 = run_history(host_axes_rows,
+                                     ["--env", "ci", "--host-factor-scan", "9V45"])
+    check("--host-factor-scan 缺倍率被拒",
+          code_hf1 == 2 and "HOST:f1,f2" in text_hf1, f"exit {code_hf1}")
+    code_hf2, text_hf2 = run_history(host_axes_rows,
+                                     ["--env", "ci", "--host-factor-scan", "9V45:0"])
+    check("--host-factor-scan 倍率必须 >0",
+          code_hf2 == 2 and "必须 > 0" in text_hf2, f"exit {code_hf2}")
+    code_hf3, text_hf3 = run_history(host_axes_rows,
+                                     ["--env", "ci", "--host-factor-scan", "9V99:1.2"])
+    check("--host-factor-scan 认不出的宿主报可选清单",
+          code_hf3 == 0 and "宿主 9V99 不在样本里" in text_hf3
+          and "9V45、9V74、8370C" in text_hf3, text_hf3)
+    code_hf4, text_hf4 = run_history(host_axes_rows,
+                                     ["--env", "ci", "--host-factor-scan", "9V45:1.2",
+                                      "--host-axes", "cap:4.1"])
+    check("--host-factor-scan 与 --host-axes 互斥",
+          code_hf4 == 2 and "不能与" in text_hf4, f"exit {code_hf4}")
+
     code_mc, text_mc = run_history(margin_rows, ["--env", "ci",
                                                 "--cap-scan", "4.0,4.1", "--with-margin"])
     # cap 4.1 放开 4.02（余量 0.5%），4.50 的 12.5% 硬红一个都不动 → 硬红剩 1/1。

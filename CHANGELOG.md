@@ -1,3 +1,9 @@
+## v0.9.491（2026-12-16）
+
+- `gate-backtest.py`：新增只读参数 `--host-factor-scan HOST:f1,f2` 与 `replay_env factor_overrides`（仅对指定 CPU 型号覆盖 ratio 倍率），新函数 `host_factor_scan()` 输出基准行 + 每档一行（总红/硬红剩、目标宿主红/硬红、新放开行数与六档归因、放开真回归）；只读预演「按宿主开小灶」，默认回放逐位不变。
+- 真表 9V45:1.2~1.5：1.20 起就漏放 host-slow 真回归（2/6 run），1.50 才清完 9V45 硬红但漏 3/16 run → 按宿主开小灶优先 refresh k 而非调倍率。
+- `test_gate_backtest.py` 115→122（GATE_BACKTEST_TEST 122/122 OK）；`ci_static.sh` 守卫 13→15；阈值/判定/thresholds.json 未动。
+
 ## v0.9.490（2026-12-16）
 
 - `ci-red-probe.sh`：`axes` 段在 `axis_line cap` 前新增 `axis_line eff '^CAP SCAN \| env ci \| (cap 4 (被|未被) cap 削|无 judge=ratio)' --cap-scan 4.0,4.1`，把基准 cap 4 的「被 cap 削 N 行（其中红 M 行）/ eff-factor 最小·中位·名义 / 按宿主 eff 最小」摘要打进红跑日志；探针 23→24 行（顶满 24 预算）。

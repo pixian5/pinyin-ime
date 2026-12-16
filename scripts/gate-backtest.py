@@ -267,7 +267,7 @@ def _host_key_of(row, gt):
 
 
 def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env,
-               stat="median", inclusion="all", refresh_k=3):
+               stat="median", inclusion="all", refresh_k=3, factor_overrides=None):
     """整张 history 里只挑某个 env、按时间重放，返回逐条记录。
 
     记录：(ts, host, cpu, p95, thr, level, fail)。
@@ -311,8 +311,13 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
                 sample = green_prior + (extra if len(extra) >= refresh_k else [])
             base, level = resolve_prior_base(sample, row, gt, host_min, group_min, stat)
             if base is not None:
+                # v0.9.491：factor_overrides 只对指定 CPU 型号覆盖 ratio 倍率（其余宿主仍用出厂 factor），
+                # 用于只读预演「按宿主开小灶」；默认 None 时与旧回放逐位一致。
+                f_row = factor
+                if factor_overrides:
+                    f_row = factor_overrides.get(row[10].strip(), factor)
                 # v0.9.487：thr_raw 是 cap 截断前的阈值，给 CAP SCAN 算 eff-factor 用。
-                thr_raw = base * factor
+                thr_raw = base * f_row
                 thr = min(cap, thr_raw)
             else:
                 thr_raw = thr = abs_thr
@@ -1067,6 +1072,83 @@ def host_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
                   f"硬红剩 {n_hard}/{total_hard} | {cells}")
 
 
+def host_factor_scan(rows, envs, gt, factor, cap, host, factors, host_min, group_min,
+                     abs_by_env, stat="median", history=None, calib_dir=None):
+    """只读预演「按宿主开小灶」：只把某一台 CPU 的 ratio 倍率调高，其余宿主不变。
+
+    v0.9.491：拍板表里「按宿主开小灶（9V45）」一直缺一张曲线——调高 9V45 的倍率
+    少几次红、动到几条硬红、新放开的路行按基准视角归到哪档（是自伤还是真回归）。
+    这里复用 replay_env 的 factor_overrides：判定公式 min(cap, base×倍率) 一位不动，
+    只是把目标 CPU 的倍率从出厂 factor 换成候选值；基线收样仍是 green（生产现状），
+    硬红一律按基准视角的余量量（同 host_axes 的 hard_mask）。
+    """
+    for env in envs:
+        scoped = ratio_scoped(rows, env)
+        if not scoped:
+            print(f"HOST FACTOR SCAN | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        base_recs = replay_env(ordered, env, "ratio", gt, factor, cap, host_min, group_min,
+                               abs_by_env, stat=stat, inclusion="green")
+        cpus = sorted({rec[2] for rec in base_recs})
+        matches = [cpu for cpu in cpus if cpu == host or short_cpu(cpu) == host]
+        if not matches:
+            print(f"HOST FACTOR SCAN | env {env} | 宿主 {host} 不在样本里"
+                  f"（可选：{'、'.join(short_cpu(cpu) for cpu in cpus)}）")
+            continue
+        if len(matches) > 1:
+            print(f"HOST FACTOR SCAN | env {env} | 宿主短名 {host} 不唯一"
+                  f"（{'、'.join(matches)}），请写全名")
+            continue
+        target_cpu = matches[0]
+        hard_mask = [is_hard(rec) for rec in base_recs]
+
+        def tally(recs):
+            # 红行按 cpu 计；硬红只认「基准视角里是硬红、这个视角下仍红」的行。
+            red, hard_left = Counter(), Counter()
+            for idx, rec in enumerate(recs):
+                if rec[6]:
+                    red[rec[2]] += 1
+                    if hard_mask[idx]:
+                        hard_left[rec[2]] += 1
+            return red, hard_left
+
+        base_red, base_hard = tally(base_recs)
+        total_red, total_hard = sum(base_red.values()), sum(base_hard.values())
+        base_cpus = sorted(base_red, key=lambda cpu: (-base_red[cpu], short_cpu(cpu)))
+        cells = " · ".join(
+            f"{short_cpu(cpu)} {base_red[cpu]}/{base_hard[cpu]}" for cpu in base_cpus) or "无红行"
+        print(f"HOST FACTOR SCAN | env {env} | 样本 {len(scoped)} | 基准 factor {factor:.3f} "
+              f"green@{cap:g} | 红 {total_red} 行 | 基准硬红 {total_hard} 行 | {cells}")
+        target_red = base_red.get(target_cpu, 0)
+        for f in factors:
+            recs = replay_env(ordered, env, "ratio", gt, factor, cap, host_min, group_min,
+                              abs_by_env, stat=stat, inclusion="green",
+                              factor_overrides={target_cpu: f})
+            red, hard_left = tally(recs)
+            n_red, n_hard = sum(red.values()), sum(hard_left.values())
+            freed = [row for row, before, after in zip(ordered, base_recs, recs)
+                     if before[6] and not after[6]]
+            buckets, note = ["无标定"] * len(freed), ""
+            if freed and history:
+                try:
+                    # 归因按**基准视角**的 cap/factor 算（同 cap_scan）。
+                    buckets = attribute_rows(freed, history, calib_dir, env, cap, factor)
+                except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                    note = f"（归因不可用 {str(exc)[:60]}）"
+            units, _ = _bucket_units(freed, buckets)
+            tally_units = Counter(units)
+            real = tally_units["host-slow"] + tally_units["suspected-regression"]
+            parts = " | ".join(f"{key} {tally_units[key]}" for key in MISSED_BUCKETS)
+            t_red, t_hard = red.get(target_cpu, 0), hard_left.get(target_cpu, 0)
+            print(f"HOST FACTOR SCAN | env {env} | {short_cpu(target_cpu)} factor {f:.3f} | "
+                  f"红 {n_red} 行（{n_red - total_red:+d}）| 硬红剩 {n_hard}/{total_hard} | "
+                  f"{short_cpu(target_cpu)} {t_red}/{t_hard}（{t_red - target_red:+d}）| "
+                  f"新放开 {len(freed)} 行（{len(units)} 次 run）| {parts} | "
+                  f"放开真回归 {real}/{len(units)} run | "
+                  f"cap-wall/僵死 放开是收益，host-slow/疑似回归 放开是漏放{note}")
+
+
 def inclusion_missed(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
                      stat="median", refresh_k=3, history=None, calib_dir=None,
                      examples=3):
@@ -1437,6 +1519,11 @@ def main(argv=None):
              "逐宿主并排基准与候选各剩几次红、硬红剩几个",
     )
     parser.add_argument(
+        "--host-factor-scan", default="",
+        help="只读：HOST:f1,f2（如 9V45:1.2,1.25）——只把该 CPU 型号的 ratio 倍率调成各候选值，"
+             "看少几次红、硬红剩多少、新放开的行归到哪档（按宿主开小灶预演）",
+    )
+    parser.add_argument(
         "--calib-dir", default="bench/calib",
         help="--inclusion-missed 用的标定目录（与 gate-red-attrib 同一份）",
     )
@@ -1548,6 +1635,36 @@ def main(argv=None):
                 parser.error(f"--host-axes 里的 {token!r} 认不出（只认 cap:4.1 / k:4 / combo:4.1:4）")
         if not host_axis_variants:
             parser.error("--host-axes 至少要给一个候选视角（如 cap:4.1,k:4,combo:4.1:4）")
+    host_factor_host, host_factor_values = "", []
+    if args.host_factor_scan.strip():
+        if ":" not in args.host_factor_scan:
+            parser.error("--host-factor-scan 要写成 HOST:f1,f2（如 9V45:1.2,1.25）")
+        host_factor_host, _, rest = args.host_factor_scan.partition(":")
+        host_factor_host = host_factor_host.strip()
+        if not host_factor_host:
+            parser.error("--host-factor-scan 缺宿主 CPU 名")
+        for token in rest.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            try:
+                value = float(token)
+            except ValueError:
+                parser.error(f"--host-factor-scan 里的 {token!r} 不是数字")
+            if value <= 0:
+                parser.error("--host-factor-scan 的倍率必须 > 0")
+            host_factor_values.append(value)
+        if not host_factor_values:
+            parser.error("--host-factor-scan 至少给一个倍率")
+    if host_factor_values and (combo_pairs or refresh_ks or cap_scan_caps
+                               or host_axis_variants or args.inclusion_compare
+                               or args.inclusion_missed or args.by_host
+                               or args.refresh_rescue or args.with_margin):
+        parser.error("--host-factor-scan 不能与 --cap-scan/--refresh-scan/--combo-scan/"
+                     "--host-axes/--inclusion-*/--by-host/--refresh-rescue/--with-margin 同时用"
+                     "（回放口径不同）")
+    if host_factor_values:
+        args.modes = True
     if host_axis_variants and (combo_pairs or refresh_ks or cap_scan_caps
                                or args.inclusion_compare or args.inclusion_missed
                                or args.by_host or args.refresh_rescue or args.with_margin):
@@ -1656,6 +1773,11 @@ def main(argv=None):
             # 同 cap-scan：cap 视角要抬高样本上限，否则各视角不是同一张表。
             print(f"NOTE         --host-axes 样本按最大 cap {sample_cap:g} 筛（各视角同一张表，差值才可比）")
         for env in envs:
+            if host_factor_values:
+                host_factor_scan(rows_inc, (env,), gt, factor, cap, host_factor_host,
+                                 host_factor_values, host_min, group_min, abs_by_env,
+                                 stat=stat, history=path, calib_dir=args.calib_dir)
+                continue
             if host_axis_variants:
                 host_axes(rows_inc, (env,), gt, factor, cap, host_axis_variants,
                           host_min, group_min, abs_by_env, stat=stat)
