@@ -625,3 +625,5 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-15T22:44:32+00:00	0.9.487	decode-gate	2.604	3.612	0.000	0.000	ci	4.000	9.69	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.24	ok	ratio	host	49665359769	1
 2026-12-15T22:45:33+00:00	0.9.487	decode-gate	2.603	3.614	0.000	0.000	ci	4.000	9.65	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.12	ok	ratio	host	49665359769	1
 2026-12-15T22:46:33+00:00	0.9.487	decode-gate	2.591	3.582	0.000	0.000	ci	4.000	10.45	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.20	ok	ratio	host	49665359769	1
+2026-12-16T00:28:43+00:00	0.9.488	decode-gate	2.870	4.055	0.000	0.000	ci	4.000	-1.37	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.15	fail	ratio	host	49682966292	1
+2026-12-16T00:29:48+00:00	0.9.488	decode-gate	2.890	4.104	0.000	0.000	ci	4.000	-2.61	AMD EPYC 7763 64-Core Processor	4	runnervmdxvd2	AMD EPYC 7763 64-Core Processor|4|16367500 kB	1.19	fail	ratio	host	49682966292	1
