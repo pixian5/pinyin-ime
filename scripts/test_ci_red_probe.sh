@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=30
+EXPECTED_CHECKS=32
 checks=0
 fails=0
 
@@ -72,6 +72,7 @@ expect "$([ "$lines" -le 24 ] && echo 1 || echo 0)" "输出行数受控（实测
 # 夹具是 unknown 旧行，四件工具都会回「无 judge=ratio 家族样本」——只要摘要行本身在场即可。
 expect "$(printf '%s' "$out" | grep -q 'axes | cap | CAP SCAN |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | cap 摘要行"
 expect "$(printf '%s' "$out" | grep -q 'axes | combo | COMBO SCAN |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | combo 摘要行"
+expect "$(printf '%s' "$out" | grep -q 'axes | eff | CAP SCAN | env ci | 无 judge=ratio' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | eff 摘要行"
 expect "$(printf '%s' "$out" | grep -q 'axes | host | HOST AXIS |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | host 摘要行"
 expect "$(printf '%s' "$out" | grep -q 'axes | rescue | REFRESH RESCUE |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | rescue 摘要行"
 
@@ -99,6 +100,8 @@ expect "$(printf '%s' "$out_axes" | grep -q 'axes | host | HOST AXIS | env ci | 
 host_axes_lines="$(printf '%s\n' "$out_axes" | grep -c 'axes | host | HOST AXIS |' || true)"
 expect "$([ "${host_axes_lines:-0}" = "3" ] && ! printf '%s' "$out_axes" | grep -q 'axes | host | HOST AXIS | env ci | 样本' && echo 1 || echo 0)" \
   "axes | host 跳过基准行、只打候选 3 行（实测 ${host_axes_lines:-0} 行）"
+expect "$(printf '%s' "$out_axes" | grep -q 'axes | eff | CAP SCAN | env ci | cap 4 未被 cap 削任何行（eff-factor 全为名义 1.150）' && echo 1 || echo 0)" \
+  "axes | eff 给 cap eff 真实行（未被削文案）"
 expect "$(printf '%s' "$out_axes" | grep -q 'axes | rescue | REFRESH RESCUE | env ci | k 4 | 红 2 次 run-unit' && echo 1 || echo 0)" \
   "axes | rescue 给 REFRESH RESCUE 真实首行"
 axes_lines="$(printf '%s\n' "$out_axes" | wc -l | tr -d ' ')"

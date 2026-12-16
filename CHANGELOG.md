@@ -1,3 +1,9 @@
+## v0.9.490（2026-12-16）
+
+- `ci-red-probe.sh`：`axes` 段在 `axis_line cap` 前新增 `axis_line eff '^CAP SCAN \| env ci \| (cap 4 (被|未被) cap 削|无 judge=ratio)' --cap-scan 4.0,4.1`，把基准 cap 4 的「被 cap 削 N 行（其中红 M 行）/ eff-factor 最小·中位·名义 / 按宿主 eff 最小」摘要打进红跑日志；探针 23→24 行（顶满 24 预算）。
+- `test_ci_red_probe.sh`：30→32（unknown 夹具 `无 judge=ratio 家族样本`、ratio 夹具 `cap 4 未被 cap 削任何行（eff-factor 全为名义 1.150）`，夹具整输出 14 行 ≤24）；`ci_static.sh` 守卫 11→13。
+- 阈值 / 判定 / `gate-backtest.py` 未动；有 CI 就跑（源码提交，不带 `[skip ci]`）。
+
 ## v0.9.489（2026-12-16）
 
 - `ci-red-probe.sh`：新增多行函数 `axis_lines`（行首正则 + 排除正则，多行逐条 `say`）；`axes` 段 `axis_line host '^BY HOST \|' --by-host` 换成 `axis_lines host '^HOST AXIS \|' '基准 green@4' --host-axes cap:4.1,k:4,combo:4.1:4`，只打 3 条候选逐宿主行：

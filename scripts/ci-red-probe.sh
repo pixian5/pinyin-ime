@@ -160,6 +160,10 @@ axis_lines() { # 标签，行首正则，排除正则（空不过滤），gate-b
     say "axes | ${tag} | 取证失败，跳过（不影响 job 结论）"
   fi
 }
+# v0.9.490：补第 7 条 axes 摘要 `eff`——CAP SCAN 的「被 cap 削了多少行 / eff-factor」行。
+# cap 4.0 红数与 cap 4.1 红数只说明差几个，eff 行回答「cap 把 1.15 的余量实际削到了多少」。
+# 只取基准 cap 4 的 eff 行（被削 / 未被削两种文案都算命中）；探针实测 23→24 行（预算 24 内）。
+axis_line eff '^CAP SCAN \| env ci \| (cap 4 (被|未被) cap 削|无 judge=ratio)' --cap-scan 4.0,4.1
 axis_line cap '^CAP SCAN \|' --cap-scan 4.0,4.1
 axis_line combo '^COMBO SCAN \|' --combo-scan 4.1:4
 axis_lines host '^HOST AXIS \|' '基准 green@4' --host-axes cap:4.1,k:4,combo:4.1:4

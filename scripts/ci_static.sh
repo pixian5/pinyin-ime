@@ -269,6 +269,8 @@ check "探针连红段已含本次不加 1" grep -Fq '本次即第 ${STREAK_CUR:
 # v0.9.488：红跑探针第 6 段 axes 摘要——cap 4.1 / combo / 按宿主 / refresh k4 的全表总表
 # 此前只在事后手敲 gate-backtest 时看得到，现在红跑当场各打首行（4 行，预算 24 内）。
 check "探针打旋钮摘要段" grep -Fq 'axes | ${tag} | ${line}' scripts/ci-red-probe.sh
+check "探针摘要调 cap eff 行" grep -Fq 'axis_line eff' scripts/ci-red-probe.sh
+check "探针摘要来源 cap eff 行" grep -Fq '未被 cap 削任何行' scripts/gate-backtest.py
 check "探针摘要调 cap-scan" grep -Fq -- '--cap-scan 4.0,4.1' scripts/ci-red-probe.sh
 check "探针摘要调 combo-scan" grep -Fq -- '--combo-scan 4.1:4' scripts/ci-red-probe.sh
 check "探针摘要调 host-axes 候选逐宿主" grep -Fq -- '--host-axes cap:4.1,k:4,combo:4.1:4' scripts/ci-red-probe.sh
