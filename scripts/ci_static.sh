@@ -676,6 +676,9 @@ check "按宿主候选表样本按最大 cap 筛" grep -Fq -- '--host-axes 样�
 # v0.9.491：--host-factor-scan 只读预演「按宿主开小灶」——只调目标 CPU 的 ratio 倍率。
 check "回放支持按宿主倍率覆盖" grep -Fq 'factor_overrides' scripts/gate-backtest.py
 check "按宿主倍率扫描选项存在" grep -Fq -- '--host-factor-scan' scripts/gate-backtest.py
+# v0.9.492：--host-refresh-scan 只读预演「按宿主开小灶」refresh k 曲线——只让目标 CPU 的连红刷新生效。
+check "回放支持按宿主限定 refresh" grep -Fq 'refresh_hosts' scripts/gate-backtest.py
+check "按宿主 refresh 扫描选项存在" grep -Fq -- '--host-refresh-scan' scripts/gate-backtest.py
 check "回放自测覆盖按宿主候选表" grep -q 'cap:4.1 只动 8370C' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。

@@ -267,7 +267,8 @@ def _host_key_of(row, gt):
 
 
 def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env,
-               stat="median", inclusion="all", refresh_k=3, factor_overrides=None):
+               stat="median", inclusion="all", refresh_k=3, factor_overrides=None,
+               refresh_hosts=None):
     """整张 history 里只挑某个 env、按时间重放，返回逐条记录。
 
     记录：(ts, host, cpu, p95, thr, level, fail)。
@@ -308,6 +309,10 @@ def replay_env(rows, env, mode, gt, factor, cap, host_min, group_min, abs_by_env
                 sample = green_prior
             else:
                 extra = streak.get(_host_key_of(row, gt), [])
+                # v0.9.492：refresh_hosts 限定只对指定 CPU 型号开 refresh 口子，其余宿主保持 green
+                # （生产现状）；默认 None 时所有宿主都按 refresh_k 收样，与旧行为逐位一致。
+                if refresh_hosts is not None and row[10].strip() not in refresh_hosts:
+                    extra = []
                 sample = green_prior + (extra if len(extra) >= refresh_k else [])
             base, level = resolve_prior_base(sample, row, gt, host_min, group_min, stat)
             if base is not None:
@@ -1149,6 +1154,83 @@ def host_factor_scan(rows, envs, gt, factor, cap, host, factors, host_min, group
                   f"cap-wall/僵死 放开是收益，host-slow/疑似回归 放开是漏放{note}")
 
 
+def host_refresh_scan(rows, envs, gt, factor, cap, host, ks, host_min, group_min,
+                      abs_by_env, stat="median", history=None, calib_dir=None):
+    """只读预演「按宿主开小灶」：只让某一台 CPU 型号的连红刷新生效，其余宿主保持 green。
+
+    v0.9.492：0.9.491 的结论是 9V45 开小灶优先 refresh k 而不是调倍率，但现有
+    `--refresh-scan` 只能全局开 k（会把 9V74 的 48998064566 也放掉）。这里用
+    replay_env 的 refresh_hosts 把 refresh 口子限定在目标 CPU 上，其余宿主按生产
+    green 口径收样；判定公式 min(cap, base×factor) 一位不动，归因与硬红仍按基准
+    green@cap 视角（同 host_factor_scan）。
+    """
+    for env in envs:
+        scoped = ratio_scoped(rows, env)
+        if not scoped:
+            print(f"HOST REFRESH SCAN | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        base_recs = replay_env(ordered, env, "ratio", gt, factor, cap, host_min, group_min,
+                               abs_by_env, stat=stat, inclusion="green")
+        cpus = sorted({rec[2] for rec in base_recs})
+        matches = [cpu for cpu in cpus if cpu == host or short_cpu(cpu) == host]
+        if not matches:
+            print(f"HOST REFRESH SCAN | env {env} | 宿主 {host} 不在样本里"
+                  f"（可选：{'、'.join(short_cpu(cpu) for cpu in cpus)}）")
+            continue
+        if len(matches) > 1:
+            print(f"HOST REFRESH SCAN | env {env} | 宿主短名 {host} 不唯一"
+                  f"（{'、'.join(matches)}），请写全名")
+            continue
+        target_cpu = matches[0]
+        hard_mask = [is_hard(rec) for rec in base_recs]
+
+        def tally(recs):
+            # 红行按 cpu 计；硬红只认「基准视角里是硬红、这个视角下仍红」的行。
+            red, hard_left = Counter(), Counter()
+            for idx, rec in enumerate(recs):
+                if rec[6]:
+                    red[rec[2]] += 1
+                    if hard_mask[idx]:
+                        hard_left[rec[2]] += 1
+            return red, hard_left
+
+        base_red, base_hard = tally(base_recs)
+        total_red, total_hard = sum(base_red.values()), sum(base_hard.values())
+        base_cpus = sorted(base_red, key=lambda cpu: (-base_red[cpu], short_cpu(cpu)))
+        cells = " · ".join(
+            f"{short_cpu(cpu)} {base_red[cpu]}/{base_hard[cpu]}" for cpu in base_cpus) or "无红行"
+        print(f"HOST REFRESH SCAN | env {env} | 样本 {len(scoped)} | 基准 green@{cap:g} "
+              f"| 红 {total_red} 行 | 基准硬红 {total_hard} 行 | {cells}")
+        target_red = base_red.get(target_cpu, 0)
+        for k in ks:
+            recs = replay_env(ordered, env, "ratio", gt, factor, cap, host_min, group_min,
+                              abs_by_env, stat=stat, inclusion="refresh", refresh_k=k,
+                              refresh_hosts={target_cpu})
+            red, hard_left = tally(recs)
+            n_red, n_hard = sum(red.values()), sum(hard_left.values())
+            freed = [row for row, before, after in zip(ordered, base_recs, recs)
+                     if before[6] and not after[6]]
+            buckets, note = ["无标定"] * len(freed), ""
+            if freed and history:
+                try:
+                    # 归因按**基准视角**的 cap/factor 算（同 cap_scan / host_factor_scan）。
+                    buckets = attribute_rows(freed, history, calib_dir, env, cap, factor)
+                except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                    note = f"（归因不可用 {str(exc)[:60]}）"
+            units, _ = _bucket_units(freed, buckets)
+            tally_units = Counter(units)
+            real = tally_units["host-slow"] + tally_units["suspected-regression"]
+            parts = " | ".join(f"{key} {tally_units[key]}" for key in MISSED_BUCKETS)
+            t_red, t_hard = red.get(target_cpu, 0), hard_left.get(target_cpu, 0)
+            print(f"HOST REFRESH SCAN | env {env} | {short_cpu(target_cpu)} k {k} | "
+                  f"红 {n_red} 行（{n_red - total_red:+d}）| 硬红剩 {n_hard}/{total_hard} | "
+                  f"{short_cpu(target_cpu)} {t_red}/{t_hard}（{t_red - target_red:+d}）| "
+                  f"新放开 {len(freed)} 行（{len(units)} 次 run）| {parts} | "
+                  f"放开真回归 {real}/{len(units)} run | "
+                  f"cap-wall/僵死 放开是收益，host-slow/疑似回归 放开是漏放{note}")
+
+
 def inclusion_missed(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
                      stat="median", refresh_k=3, history=None, calib_dir=None,
                      examples=3):
@@ -1524,6 +1606,11 @@ def main(argv=None):
              "看少几次红、硬红剩多少、新放开的行归到哪档（按宿主开小灶预演）",
     )
     parser.add_argument(
+        "--host-refresh-scan", default="",
+        help="只读：HOST:k1,k2（如 9V45:2,3,4）——只让该 CPU 型号的连红刷新生效、其余宿主保持 green，"
+             "看少几次红、硬红剩多少、新放开的行归到哪档（按宿主开小灶：refresh k 曲线）",
+    )
+    parser.add_argument(
         "--calib-dir", default="bench/calib",
         help="--inclusion-missed 用的标定目录（与 gate-red-attrib 同一份）",
     )
@@ -1656,6 +1743,36 @@ def main(argv=None):
             host_factor_values.append(value)
         if not host_factor_values:
             parser.error("--host-factor-scan 至少给一个倍率")
+    host_refresh_host, host_refresh_values = "", []
+    if args.host_refresh_scan.strip():
+        if ":" not in args.host_refresh_scan:
+            parser.error("--host-refresh-scan 要写成 HOST:k1,k2（如 9V45:2,3,4）")
+        host_refresh_host, _, rest = args.host_refresh_scan.partition(":")
+        host_refresh_host = host_refresh_host.strip()
+        if not host_refresh_host:
+            parser.error("--host-refresh-scan 缺宿主 CPU 名")
+        for token in rest.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            try:
+                value = int(token)
+            except ValueError:
+                parser.error(f"--host-refresh-scan 里的 {token!r} 不是整数")
+            if value < 1:
+                parser.error("--host-refresh-scan 的 k 必须 >= 1（k=0 等于不要门禁）")
+            host_refresh_values.append(value)
+        if not host_refresh_values:
+            parser.error("--host-refresh-scan 至少给一个 k")
+    if host_refresh_values and (combo_pairs or refresh_ks or cap_scan_caps
+                                or host_axis_variants or host_factor_values
+                                or args.inclusion_compare or args.inclusion_missed
+                                or args.by_host or args.refresh_rescue or args.with_margin):
+        parser.error("--host-refresh-scan 不能与 --cap-scan/--refresh-scan/--combo-scan/"
+                     "--host-axes/--host-factor-scan/--inclusion-*/--by-host/--refresh-rescue/"
+                     "--with-margin 同时用（回放口径不同）")
+    if host_refresh_values:
+        args.modes = True
     if host_factor_values and (combo_pairs or refresh_ks or cap_scan_caps
                                or host_axis_variants or args.inclusion_compare
                                or args.inclusion_missed or args.by_host
@@ -1777,6 +1894,11 @@ def main(argv=None):
                 host_factor_scan(rows_inc, (env,), gt, factor, cap, host_factor_host,
                                  host_factor_values, host_min, group_min, abs_by_env,
                                  stat=stat, history=path, calib_dir=args.calib_dir)
+                continue
+            if host_refresh_values:
+                host_refresh_scan(rows_inc, (env,), gt, factor, cap, host_refresh_host,
+                                  host_refresh_values, host_min, group_min, abs_by_env,
+                                  stat=stat, history=path, calib_dir=args.calib_dir)
                 continue
             if host_axis_variants:
                 host_axes(rows_inc, (env,), gt, factor, cap, host_axis_variants,

@@ -629,6 +629,45 @@ def main() -> int:
     check("--host-factor-scan 与 --host-axes 互斥",
           code_hf4 == 2 and "不能与" in text_hf4, f"exit {code_hf4}")
 
+    # v0.9.492：--host-refresh-scan 只读预演「按宿主开小灶」——只让目标 CPU 的连红刷新生效，
+    # 其余宿主保持 green（避免全局 k2 把 9V74 真回归放掉）。
+    code_hr, text_hr = run_history(host_axes_rows,
+                                   ["--env", "ci", "--host-refresh-scan", "9V45:1,2"])
+    check("--host-refresh-scan 退出码 0 且基准行逐宿主报 红/硬红",
+          code_hr == 0 and "HOST REFRESH SCAN | env ci | 样本 15 | 基准 green@4 | "
+          "红 6 行 | 基准硬红 1 行 | 9V45 4/0 · 8370C 1/0 · 9V74 1/1" in text_hr, text_hr)
+    check("9V45 k 1 放开 1 行且 8370C/9V74 不动",
+          "HOST REFRESH SCAN | env ci | 9V45 k 1 | 红 5 行（-1）| 硬红剩 1/1 | "
+          "9V45 3/0（-1）| 新放开 1 行（1 次 run）| host-slow 0 | suspected-regression 0 | "
+          "cap-wall 0 | baseline-deadlock 0 | path-jitter 0 | boundary-noise 0 | 无标定 1 | "
+          "放开真回归 0/1 run" in text_hr, text_hr)
+    check("9V45 k 2 与 k 1 同数（4 连红第 4 条被拉起）",
+          "HOST REFRESH SCAN | env ci | 9V45 k 2 | 红 5 行（-1）| 硬红剩 1/1 | "
+          "9V45 3/0（-1）| 新放开 1 行（1 次 run）|" in text_hr, text_hr)
+    code_hr1, text_hr1 = run_history(host_axes_rows,
+                                      ["--env", "ci", "--host-refresh-scan", "9V74:1"])
+    check("9V74 单条红行不触发 refresh（红 6 +0）",
+          code_hr1 == 0 and "HOST REFRESH SCAN | env ci | 9V74 k 1 | 红 6 行（+0）| "
+          "硬红剩 1/1 | 9V74 1/1（+0）| 新放开 0 行（0 次 run）|" in text_hr1, text_hr1)
+    code_hr2, text_hr2 = run_history(host_axes_rows,
+                                      ["--env", "ci", "--host-refresh-scan", "9V45"])
+    check("--host-refresh-scan 缺 k 被拒",
+          code_hr2 == 2 and "HOST:k1,k2" in text_hr2, f"exit {code_hr2}")
+    code_hr3, text_hr3 = run_history(host_axes_rows,
+                                      ["--env", "ci", "--host-refresh-scan", "9V45:0"])
+    check("--host-refresh-scan k 必须 >=1",
+          code_hr3 == 2 and "必须 >= 1" in text_hr3, f"exit {code_hr3}")
+    code_hr4, text_hr4 = run_history(host_axes_rows,
+                                      ["--env", "ci", "--host-refresh-scan", "9V99:1"])
+    check("--host-refresh-scan 认不出的宿主报可选清单",
+          code_hr4 == 0 and "宿主 9V99 不在样本里" in text_hr4
+          and "9V45、9V74、8370C" in text_hr4, text_hr4)
+    code_hr5, text_hr5 = run_history(host_axes_rows,
+                                      ["--env", "ci", "--host-refresh-scan", "9V45:1",
+                                       "--host-factor-scan", "9V45:1.2"])
+    check("--host-refresh-scan 与 --host-factor-scan 互斥",
+          code_hr5 == 2 and "不能与" in text_hr5, f"exit {code_hr5}")
+
     code_mc, text_mc = run_history(margin_rows, ["--env", "ci",
                                                 "--cap-scan", "4.0,4.1", "--with-margin"])
     # cap 4.1 放开 4.02（余量 0.5%），4.50 的 12.5% 硬红一个都不动 → 硬红剩 1/1。

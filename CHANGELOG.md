@@ -1,3 +1,10 @@
+## v0.9.492（2026-12-16）
+
+- `gate-backtest.py`：`replay_env` 新增 `refresh_hosts=None`，新函数 `host_refresh_scan()` 与只读参数 `--host-refresh-scan HOST:k1,k2`——只让目标 CPU 型号的连红刷新生效、其余宿主保持 green（按宿主开小灶 refresh k 曲线）；默认 None 逐位不变，阈值/判定/thresholds.json 未动。
+- 真表（461 行 judge=ratio）`9V45:2,3,4`：k2 红 84（−7）硬红 34/35、9V45 31/21（−7）、新放开 7 行/5 run（deadlock 3 · 无标定 2 · 真回归 0/5 run）；k3/k4 红 85（−6）硬红 34/35、真回归 0/4 run；对照全局 k2 会多放 9V74 `48998064566` 真回归 → 按宿主 k2 最优单机档。
+- `test_gate_backtest.py` 122→130（GATE_BACKTEST_TEST 130/130 OK）；`ci_static.sh` 守卫 15→17；四种既有调用输出与旧版全 SAME。
+- 阈值 / 判定 / `gate-backtest.py` 判定面未动；有 CI 就跑（源码提交，不带 `[skip ci]`）。
+
 ## v0.9.491（2026-12-16）
 
 - `gate-backtest.py`：新增只读参数 `--host-factor-scan HOST:f1,f2` 与 `replay_env factor_overrides`（仅对指定 CPU 型号覆盖 ratio 倍率），新函数 `host_factor_scan()` 输出基准行 + 每档一行（总红/硬红剩、目标宿主红/硬红、新放开行数与六档归因、放开真回归）；只读预演「按宿主开小灶」，默认回放逐位不变。
