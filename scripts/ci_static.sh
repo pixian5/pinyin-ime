@@ -691,6 +691,11 @@ check "run 单元视角复用 run_id+attempt 口径" grep -Fq '_run_key(row)' sc
 check "run 单元视角单列无 run_id 老行" grep -Fq '无 run_id 老行单列不合并' scripts/gate-backtest.py
 check "run 单元视角共用候选视角解析" grep -Fq 'def parse_axis_variants' scripts/gate-backtest.py
 check "回放自测覆盖 run 级翻绿与部分转绿" grep -q '把 8370C 的单行红 run C1 整 run 翻绿' scripts/test_gate_backtest.py
+# v0.9.495：--run-axes-attrib 给翻绿 run 按基准 cap/factor 打六档归因（复用 gate-red-attrib，无标定单列）。
+check "run 级翻绿支持归因选项" grep -Fq -- '--run-axes-attrib' scripts/gate-backtest.py
+check "run 级翻绿归因复用 gate-red-attrib" grep -Fq 'attribute_rows(flip_rows' scripts/gate-backtest.py
+check "run 级翻绿归因输出固定前缀" grep -Fq 'RUN AXIS ATTRIB |' scripts/gate-backtest.py
+check "回放自测覆盖翻绿 run 归因" grep -q '把 cap 墙翻绿 run 归到 cap-wall' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

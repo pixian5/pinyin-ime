@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.494`（2026-12-17）
+当前源码版本：`0.9.495`（2026-12-17）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **翻绿 run 归因：`--run-axes-attrib` 给翻绿 run 打六档标签（0.9.495）**：`gate-backtest.py` 新增只读 `--run-axes-attrib`（配合 `--run-axes`，默认输出不变），按基准 cap 4.0/factor 1.15 复用 `gate-red-attrib.py` 六档归因翻绿 run 的基准红行，无标定单列。473 行真表：首推 `hostcombo:4.1:9V45:2` 翻绿 5 = **cap-wall 4（7763）· baseline-deadlock 1（9V45）· 真回归 0/5 · 无标定 0**；`cap 4.1` 4/4 cap-wall；`cap 4.2` 5/5 cap-wall（含争议行 `49682966292`，4.1 视角实为 host-slow，仍否决）；`k 4` 1/1 deadlock；`combo:4.1:4` 5 = 4 cap-wall + 1 deadlock。单测 142→145（GATE_BACKTEST_TEST 145/145）；`ci_static` +4 守卫；只读，阈值/判定/`thresholds.json` 未动。详见 [正文](docs/20261217-0430-翻绿run归因-豆包.md) · [当前开发进度](docs/20261217-0430-当前开发进度-豆包.md) · [下一步待实现](docs/20261217-0430-下一步待实现-豆包.md)。
 - **候选旋钮的 run 级影响：行少 20 条红 = 少 5 个红 run 单元，整 run 翻绿 5（0.9.494）**：`gate-backtest.py` 新增只读 `--run-axes`（语法同 `--host-axes`：`cap:4.1` / `k:4` / `combo:4.1:4` / `hostcombo:4.1:9V45:2`），按 `run_id+attempt` 把基准与候选各自汇总：**红 run 单元数 / 整 run 翻绿（含按宿主拆分与 run id）/ 新红 / 部分转绿 / 无 run_id 老红行单列**——CI 按 run 判失败，一个 run 剩 1 行红和 4 行红同样红。真表 469 行：基准红 95 行、红 run 单元 **27/92**（无 run_id 红行 10）· 含硬红 run 单元 13(+3 行无标定)=硬红 39；首推 `hostcombo:4.1:9V45:2` 红 75（−20）但红 run 单元 **22/92（−5）**、整 run 翻绿 **5**（7763 4 · 9V45 1）、新红 0、部分转绿 5，硬红剩 38/39；`cap 4.1` 翻绿 4（全 7763）；`k 4` 翻绿 1（9V45）；`cap 4.2+9V45:2` 红 74 多翻 1 个 7763 run（含争议行 `49682966292`）。即推荐档把已知红 run 单元从 27 降到 22（−18.5%），余下 22 个里含 38 行硬红。单测 136→142（GATE_BACKTEST_TEST 142/142 OK）；`ci_static` +5 守卫；只读，阈值/判定/`thresholds.json` 未动。详见 [正文](docs/20261217-0045-候选旋钮的run级影响-豆包.md) · [当前开发进度](docs/20261217-0045-当前开发进度-豆包.md) · [下一步待实现](docs/20261217-0045-下一步待实现-豆包.md)。
 
 - **按宿主组合视角 hostcombo：cap + 只对一台 CPU refresh k 一起预演（0.9.493）**：`--host-axes` 新增 `hostcombo:cap:HOST:k`——真表 465 行（基准 green@4.0 红 95 / 硬红 39）下 **`hostcombo:4.1:9V45:2` 红 75（−20）硬红剩 38/39** = 9V45 35/25（−7）· 7763 14/1（−12）· 9V74 19/10（+0）· 8370C 3/0（−1）· 8573C 4/2（+0），只动 1 个硬红（9V45 deadlock 收益），避开全局 k2 漏放 9V74；`hostcombo:4.2:9V45:2` 74（−21）多 1 条争议行。按宿主 refresh 只有 9V45 净收益（9V74 k2/k3 漏放 host-slow 1/1 run；7763/8573C +0）；单测 136/136、ci_static 守卫 20；详见 [正文](docs/20261216-1912-按宿主组合视角hostcombo-豆包.md) · [当前开发进度](docs/20261216-1912-当前开发进度-豆包.md) · [下一步待实现](docs/20261216-1912-下一步待实现-豆包.md)。

@@ -1,3 +1,9 @@
+## v0.9.495（2026-12-17）
+
+- `gate-backtest.py`：新增只读 `--run-axes-attrib`（必须配合 `--run-axes`；默认 `--run-axes` 输出逐位不变，旧/新 md5 SAME）——把每个候选的翻绿 run 按基准 cap/factor（4.0/1.15）交给 `attribute_rows()` 复用 `gate-red-attrib.py` 六档归因；同一 run 跨档取更严重档，无标定单列且不计入真回归/自伤分母；输出 `RUN AXIS ATTRIB` 行。
+- 真表 473 行（基准红 95 / 硬红 39 / 红 run 27/93）：首推 `hostcombo:4.1:9V45:2` 翻绿 5 = **cap-wall 4（7763）+ baseline-deadlock 1（9V45），真回归 0/5，无标定 0**；`cap 4.1` 4/4 cap-wall；`cap 4.2` 5/5 cap-wall（含争议行 `49682966292`，4.1 视角为 host-slow 仍否决）；`k 4` 1/1 deadlock；`combo:4.1:4` 5 = 4 cap-wall + 1 deadlock；`hostcombo:4.2:9V45:2` 6 = 5 cap-wall + 1 deadlock。
+- `test_gate_backtest.py` 142→145（GATE_BACKTEST_TEST 145/145 OK）；`ci_static.sh` +4 守卫；阈值/判定/`bench/perf/thresholds.json` 未动；docs `docs/20261217-0430-*` 三篇。
+
 ## v0.9.494（2026-12-17）
 
 - `gate-backtest.py`：新增只读 `--run-axes`（候选语法与 `--host-axes` 共用新抽出的 `parse_axis_variants()`：`cap:4.1` / `k:4` / `combo:4.1:4` / `hostcombo:4.1:9V45:2`）——按 `run_id+attempt` 汇总基准与候选：红行数、红 run 单元数 / 已知总数、整 run 翻绿（按宿主拆分 + run id）、新红、部分转绿、无 run_id 老红行单列；硬红仍按基准视角余量量。回答「行级少红几次，到底有几个 CI run 真会变绿」。

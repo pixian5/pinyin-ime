@@ -63,6 +63,9 @@
 # （0.9.477 真红是 3.498×1.15=4.022 被削到 4.000，只剩 0.5% 余量）；现在回放记录
 # 多带第 8 项 thr_raw（cap 截断前的 base×factor），每档直接报：被削几行、哪些宿主、
 # eff-factor 最小/中位、其中红几行。只读展示，判定公式（min(cap, base×factor)）一位不动。
+# v0.9.495：`--run-axes-attrib` 给翻绿 run 按基准 cap/factor 打六档归因（复用
+# gate-red-attrib，无标定单列）——回答「翻绿的 run 是 cap 墙/基线僵死这类自伤，
+# 还是 host-slow/疑似回归这类真回归」。只读展示，阈值/判定一位不动。
 import argparse
 import importlib.util
 import statistics
@@ -1098,7 +1101,8 @@ def host_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
 
 
 def run_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
-             abs_by_env, stat="median", examples=5):
+             abs_by_env, stat="median", examples=5, history=None, calib_dir=None,
+             attrib=False):
     """只读：候选旋钮的 run 级影响（v0.9.494）——红行少了不等于红 run 少了。
 
     `--host-axes` 只报行级红数（一行红也算一次），但 CI 失败是按 run 判的：
@@ -1107,6 +1111,9 @@ def run_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
     新红 / 部分转绿」，以及无 run_id 老行单列的行数（不编造合并，口径同
     `_run_key` 与 `--refresh-rescue`）。硬红仍按基准视角的余量量（跨视角可比）。
     只回放 judge=ratio 家族（同 `ratio_scoped`），判定/阈值/`thresholds.json` 一字不动。
+    v0.9.495：`attrib=True` 时给每个候选的翻绿 run 补一行 `RUN AXIS ATTRIB`——把该 run
+    在基准视角下的红行交给 `attribute_rows`（复用 gate-red-attrib 六档口径，按基准
+    cap/factor 算），同一 run 跨档取更严重档；无标定单列，不把缺标定算成自伤或真回归。
     """
     for env in envs:
         scoped = ratio_scoped(rows, env)
@@ -1148,6 +1155,15 @@ def run_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
             base_recs, hard_mask)
         print("NOTE         run 单元按 run_id+attempt（仅 judge=ratio 家族）；无 run_id 老行单列不合并；"
               "翻绿 = 该 run 在新视角下 0 红行")
+        if attrib:
+            print("NOTE         --run-axes-attrib 按基准 cap/factor 归因翻绿 run 的基准红行"
+                  "（复用 gate-red-attrib 六档；无标定单列；自伤翻绿=收益，真回归翻绿=漏放）")
+        base_red_rows = {}
+        for row, rec in zip(ordered, base_recs):
+            if rec[6]:
+                key = _run_key(row)
+                if key is not None:
+                    base_red_rows.setdefault(key, []).append(row)
         print(f"RUN AXIS | env {env} | 样本 {len(scoped)} | 基准 green@{base_cap:g} | "
               f"红 {b_red} 行 | 红 run 单元 {len(b_units)}/{len(all_units)}"
               f"（无 run_id 红行 {b_noid}）| 硬红 {b_hard} 行"
@@ -1192,6 +1208,44 @@ def run_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
                 more = f" 等 {len(flips)} 个" if len(flips) > examples else ""
                 line += f" | 翻绿 run：{shown}{more}"
             print(line)
+            if attrib and flips:
+                # 同一 run 的基准红行一起送归因；按 MISSED_BUCKETS 顺序取最严重档。
+                flip_rows = [row for key in flips for row in base_red_rows.get(key, [])]
+                buckets, note = ["无标定"] * len(flip_rows), ""
+                if history and flip_rows:
+                    try:
+                        # 归因固定按基准 cap/factor 算（同 --by-host / --host-factor-scan）。
+                        buckets = attribute_rows(flip_rows, history, calib_dir, env,
+                                                 base_cap, factor)
+                    except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                        note = f"（归因不可用 {str(exc)[:60]}）"
+                idx = 0
+                per_flip = {}
+                for key in flips:
+                    rows_n = len(base_red_rows.get(key, []))
+                    run_buckets = buckets[idx:idx + rows_n]
+                    idx += rows_n
+                    per_flip[key] = min(
+                        run_buckets or ["无标定"],
+                        key=lambda b: MISSED_BUCKETS.index(b)
+                        if b in MISSED_BUCKETS else len(MISSED_BUCKETS) - 1,
+                    )
+                tally = Counter(per_flip[key] for key in flips)
+                parts = " | ".join(f"{key} {tally[key]}"
+                                   for key in MISSED_BUCKETS if tally[key])
+                no_calib = tally["无标定"]
+                banded = len(flips) - no_calib
+                real = tally["host-slow"] + tally["suspected-regression"]
+                self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
+                detail = "、".join(
+                    f"{rid}:{att}({per_flip[(rid, att)]})"
+                    for rid, att in flips[:examples]
+                )
+                if len(flips) > examples:
+                    detail += f" 等 {len(flips)} 个"
+                print(f"RUN AXIS ATTRIB | env {env} | {label} | 翻绿 {len(flips)} 次 run 归因："
+                      f"{parts} | 真回归 {real}/{banded} 有标定 · 自伤 {self_harm}/{banded}"
+                      f" | 无标定 {no_calib}{note} | 明细：{detail}")
 
 
 def parse_axis_variants(raw, flag, parser):
@@ -1782,6 +1836,11 @@ def main(argv=None):
              "报红 run 数、整 run 翻绿/新红/部分转绿，回答「行级少红几次到底有几个 CI run 会变绿」",
     )
     parser.add_argument(
+        "--run-axes-attrib", action="store_true",
+        help="只读：配合 --run-axes，给翻绿 run 按基准 cap/factor 打六档归因（复用 gate-red-attrib；"
+             "无标定单列），回答「翻绿的是自伤还是真回归」",
+    )
+    parser.add_argument(
         "--host-factor-scan", default="",
         help="只读：HOST:f1,f2（如 9V45:1.2,1.25）——只把该 CPU 型号的 ratio 倍率调成各候选值，"
              "看少几次红、硬红剩多少、新放开的行归到哪档（按宿主开小灶预演）",
@@ -1936,6 +1995,8 @@ def main(argv=None):
     if host_axis_variants:
         # 同 --by-host：要在整张表按 env 重放的坐标系里才分得动这几台宿主。
         args.modes = True
+    if args.run_axes_attrib and not run_axes_variants:
+        parser.error("--run-axes-attrib 必须与 --run-axes 同时使用")
     if run_axes_variants and (combo_pairs or refresh_ks or cap_scan_caps
                               or host_axis_variants or host_factor_values or host_refresh_values
                               or args.inclusion_compare or args.inclusion_missed or args.by_host
@@ -2052,7 +2113,9 @@ def main(argv=None):
         for env in envs:
             if run_axes_variants:
                 run_axes(rows_inc, (env,), gt, factor, cap, run_axes_variants,
-                         host_min, group_min, abs_by_env, stat=stat)
+                         host_min, group_min, abs_by_env, stat=stat,
+                         history=path, calib_dir=args.calib_dir,
+                         attrib=args.run_axes_attrib)
                 continue
             if host_factor_values:
                 host_factor_scan(rows_inc, (env,), gt, factor, cap, host_factor_host,

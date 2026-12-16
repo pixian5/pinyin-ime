@@ -679,6 +679,64 @@ def main() -> int:
     check("--run-axes 认不出的宿主报可选清单",
           code_ra2 == 0 and "RUN AXIS | env ci | cap 4.1 + 9V99 k 1 | 宿主 9V99 不在样本里"
           "（可选：9V45、9V74、8370C）" in text_ra2, text_ra2)
+    # v0.9.495：--run-axes-attrib 给翻绿 run 按基准 cap/factor 打六档归因（无标定单列）。
+    code_ra3, text_ra3 = run_history(
+        run_axes_rows, ["--env", "ci", "--run-axes", "cap:4.1,cap:4.2",
+                        "--run-axes-attrib"])
+    check("--run-axes-attrib 打印翻绿 run 归因且无标定时不硬分类",
+          code_ra3 == 0 and "NOTE         --run-axes-attrib 按基准 cap/factor 归因翻绿 run 的基准红行"
+          in text_ra3
+          and "RUN AXIS ATTRIB | env ci | cap 4.1 | 翻绿 1 次 run 归因：无标定 1 | "
+              "真回归 0/0 有标定 · 自伤 0/0 | 无标定 1 | 明细：C1:1(无标定)" in text_ra3,
+          text_ra3)
+    code_ra4, text_ra4 = run_history(
+        run_axes_rows, ["--env", "ci", "--run-axes-attrib"])
+    check("--run-axes-attrib 必须配合 --run-axes",
+          code_ra4 == 2 and "--run-axes-attrib 必须与 --run-axes 同时使用" in text_ra4,
+          f"exit {code_ra4} {text_ra4[-120:]}")
+    # 有标定对时归因走 gate-red-attrib：cap 墙行的 thr 被 cap 钉死且 p95 越 cap → cap-wall。
+    cpu_w = "AMD EPYC 7763 64-Core Processor"
+    def mark_host_run(row: str, rid: str) -> str:
+        return row + f"\thost\t{rid}\t1"
+    attr_rows = [
+        mark_host_run(history_row("2026-12-10T08:00:00+08:00", 3.5, "host-w",
+                                  cpu=cpu_w, judge="ratio", env="ci", thr=4.0), "G1"),
+        mark_host_run(history_row("2026-12-10T08:10:00+08:00", 4.01, "host-w",
+                                  cpu=cpu_w, judge="ratio", env="ci", thr=4.0,
+                                  gate="fail"), "C1"),
+    ]
+    calib_header = "\t".join([
+        "timestamp", "cli_version", "phase", "run_id", "run_attempt", "host_name",
+        "cpu_model", "cores", "reps", "loop", "total_med_ms", "total_min_ms",
+        "total_max_ms", "cv_pct", "type_med_ms", "cand_med_ms",
+    ])
+    def calib_row(ts: str, phase: str, rid: str) -> str:
+        return "\t".join([ts, "0.9.995", phase, rid, "1", "host-w", cpu_w, "4",
+                          "3", "100", "20.000", "20.000", "20.000", "1.0",
+                          "20.000", "0.100"])
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        hist = tmp_path / "perf-history.tsv"
+        hist.write_text(HEADER + "\n" + "\n".join(attr_rows) + "\n", encoding="utf-8")
+        cal = tmp_path / "calib"
+        cal.mkdir()
+        for rid, pre_ts, post_ts in (
+                ("G1", "2026-12-10T07:59:00+08:00", "2026-12-10T08:01:00+08:00"),
+                ("C1", "2026-12-10T08:09:00+08:00", "2026-12-10T08:11:00+08:00")):
+            (cal / f"perf-calib-{rid}-a1.tsv").write_text(
+                calib_header + "\n" + calib_row(pre_ts, "pre", rid) + "\n"
+                + calib_row(post_ts, "post", rid) + "\n", encoding="utf-8")
+        proc_attr = subprocess.run(
+            [sys.executable, str(SCRIPT), "--history", str(hist), "--factor", "1.15",
+             "--cap", "4.0", "--host-min", "1", "--calib-dir", str(cal),
+             "--env", "ci", "--run-axes", "cap:4.1", "--run-axes-attrib"],
+            capture_output=True, text=True)
+    text_attr = proc_attr.stdout + proc_attr.stderr
+    check("--run-axes-attrib 有标定对时把 cap 墙翻绿 run 归到 cap-wall",
+          proc_attr.returncode == 0
+          and "RUN AXIS ATTRIB | env ci | cap 4.1 | 翻绿 1 次 run 归因：cap-wall 1 | "
+              "真回归 0/1 有标定 · 自伤 1/1 | 无标定 0 | 明细：C1:1(cap-wall)" in text_attr,
+          text_attr)
 
     # v0.9.491：--host-factor-scan 只读预演「按宿主开小灶」——只调目标 CPU 的倍率。
     code_hf, text_hf = run_history(host_axes_rows,
