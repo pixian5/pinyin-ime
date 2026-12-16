@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=29
+EXPECTED_CHECKS=30
 checks=0
 fails=0
 
@@ -72,7 +72,7 @@ expect "$([ "$lines" -le 24 ] && echo 1 || echo 0)" "输出行数受控（实测
 # 夹具是 unknown 旧行，四件工具都会回「无 judge=ratio 家族样本」——只要摘要行本身在场即可。
 expect "$(printf '%s' "$out" | grep -q 'axes | cap | CAP SCAN |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | cap 摘要行"
 expect "$(printf '%s' "$out" | grep -q 'axes | combo | COMBO SCAN |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | combo 摘要行"
-expect "$(printf '%s' "$out" | grep -q 'axes | host | BY HOST |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | host 摘要行"
+expect "$(printf '%s' "$out" | grep -q 'axes | host | HOST AXIS |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | host 摘要行"
 expect "$(printf '%s' "$out" | grep -q 'axes | rescue | REFRESH RESCUE |' && echo 1 || echo 0)" "夹具 unknown 行也打 axes | rescue 摘要行"
 
 # 有 ratio 样本时，axes 摘要必须来自 gate-backtest 的真实数字（不是占位符）。
@@ -94,8 +94,11 @@ expect "$([ "$rc_axes" = "0" ] && printf '%s' "$out_axes" | grep -q 'axes | cap 
   "axes | cap 给 CAP SCAN 真实首行（样本 5 / 基准 红 2）"
 expect "$(printf '%s' "$out_axes" | grep -q 'axes | combo | COMBO SCAN | env ci | 样本 5 | 基准 green@4 红 2 | cap 4.1 + refresh k 4 红 2' && echo 1 || echo 0)" \
   "axes | combo 给 COMBO SCAN 真实首行"
-expect "$(printf '%s' "$out_axes" | grep -q 'axes | host | BY HOST | env ci | 基准 green@4 | 红 2 行（1/1 台 CPU）| 硬红(本视角阈值 >10%) 2 行（1/1 台）' && echo 1 || echo 0)" \
-  "axes | host 给 BY HOST 真实首行（红/硬红按宿主）"
+expect "$(printf '%s' "$out_axes" | grep -q 'axes | host | HOST AXIS | env ci | cap 4.1 | 红 2 行（+0）| 硬红剩 2/2 | Probe CPU 2/2（+0）' && echo 1 || echo 0)" \
+  "axes | host 给 host-axes 候选真实行（cap 4.1 逐宿主）"
+host_axes_lines="$(printf '%s\n' "$out_axes" | grep -c 'axes | host | HOST AXIS |' || true)"
+expect "$([ "${host_axes_lines:-0}" = "3" ] && ! printf '%s' "$out_axes" | grep -q 'axes | host | HOST AXIS | env ci | 样本' && echo 1 || echo 0)" \
+  "axes | host 跳过基准行、只打候选 3 行（实测 ${host_axes_lines:-0} 行）"
 expect "$(printf '%s' "$out_axes" | grep -q 'axes | rescue | REFRESH RESCUE | env ci | k 4 | 红 2 次 run-unit' && echo 1 || echo 0)" \
   "axes | rescue 给 REFRESH RESCUE 真实首行"
 axes_lines="$(printf '%s\n' "$out_axes" | wc -l | tr -d ' ')"

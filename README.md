@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.488`（2026-12-16）
+当前源码版本：`0.9.489`（2026-12-16）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -25,6 +25,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 
+- **红跑探针 axes 段 host 行换成按宿主候选逐行（0.9.489）**：`ci-red-probe.sh` 新增多行函数 `axis_lines`，`axes | host` 从 `BY HOST` 首行换成 `--host-axes cap:4.1,k:4,combo:4.1:4` 的 3 条候选逐宿主行（跳过基准行）——红跑当场读到「每套旋钮拍下去每台宿主各剩几次红」：`cap 4.1 | 红 74（-13）| 硬红剩 34/34 | 7763 10/0（-12） · 8370C 3/0（-1） · 9V45/9V74/8573C +0`；`k 4 | 红 81（-6）| 只动 9V45 32/21（-6）`；`cap 4.1 + k 4 | 红 68（-19）`。探针本机 history 21→**23 行**（≤24）；`CI RED PROBE TEST 30/30 OK`（29→30）；`ci_static` +2 守卫；VERSION 0.9.489、CLI 已重建；只读，不改阈值/判定/`gate-backtest.py`。详见 **[红跑探针 axes 段：host 行换成按宿主候选逐行](docs/20261216-0914-探针接入按宿主候选-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261216-0914-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261216-0914-下一步待实现-豆包.md)**。
 - **红跑探针接入「拍板旋钮摘要」（0.9.488）**：`ci-red-probe.sh` 新增第 6 段 `axes`——红跑当场补打 4 行全表摘要（每件工具 `grep -m1` 只取首行总表，行数受控）：`axes | cap`（CAP SCAN：基准 cap 4 红 85 vs cap 4.1 红 73）、`axes | combo`（COMBO SCAN：cap 4.1 + k4 红 67）、`axes | host`（BY HOST：红 85 行 / 硬红 34 行，只出在 9V45 22 · 9V74 10 · 8573C 2）、`axes | rescue`（REFRESH RESCUE：k4 救回 6 行 / 4 run，真回归 0/4）；任一工具失败只打一行「取证失败，跳过」并以 0 退出。实测本机 history 输出 17→**21 行**（≤24 预算）；`CI RED PROBE TEST 29/29 OK`（20→29，+9）；`ci_static +9` 守卫；VERSION 0.9.488、CLI 已重建；只读，不改阈值/判定/`gate-backtest.py`。详见 **[红跑探针接入拍板旋钮摘要](docs/20261216-0817-探针接入旋钮摘要-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261216-0817-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261216-0817-下一步待实现-豆包.md)**。
 - **CAP SCAN 报 eff-factor：cap 把有效倍率削到了多少（0.9.487）**：`gate-backtest.py --cap-scan` 每档多报一行 `eff-factor = min(cap, base×1.15)/base`——`replay_env()` 记录追加第 8 项 `thr_raw`（cap 截断前的 `base×factor`），`cap_eff_line()` 统计被 cap 削的行（`thr_raw > cap`）：行数、宿主数、其中红几行、eff 最小/中位、按宿主最小 eff。实测（env ci，443 行 judge=ratio）：cap 4.0 被削 66 行（3 台：7763 55 · 9V74 7 · 8370C 4，其中红 22 行），eff 最小 **1.049** 中位 1.123（名义 1.150）；cap 4.1 被削 30 行（2 台：7763 23 · 9V74 7，其中红 3 行），eff 最小 **1.075** 中位 1.139；红数 85→73、cap-wall 6、真回归 0/6 不变。`GATE_BACKTEST_TEST 115/115`（111→115，+4）；`ci_static +4`；8 种既有调用 md5 全 SAME（只有 `--cap-scan` 新增行）；只读，`thresholds.json` 未动。详见 **[CAP SCAN 报 eff-factor](docs/20261216-0634-cap扫描报eff-factor-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261216-0634-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261216-0634-下一步待实现-豆包.md)**。
 - **探针连红序号修复：CI 当场 history 已含本次，不再 +1（0.9.486）**：`ci-red-probe.sh` 的 streak 段仍按「history 未含本次（回捡才写入）」打 `本次为第 $((STREAK_CUR+1)) 次红`，但 CI 当场 `gate-stable.sh` 失败时已把本 run 的 fail 行追加进工作区 history（`GATE HISTORY | fail row`，只留痕不进基线），`gate-run-audit.py --streak-line` 读到的「当前连红」已含本次——0.9.485 run `49642056189` 探针打「历史连红 2 次 → 第 3 次红」，回捡后真实当前连红 2（0.9.483 那次第 4 同源）。新增 `THIS_RUN_IN_HISTORY`：按 `GITHUB_RUN_ID` / `GITHUB_RUN_ATTEMPT` 精确匹配 history 第 19/20 列且第 16 列 `gate == fail`，命中打「history 已含本次（gate-stable 当场落盘 fail 行），本次即第 ${STREAK_CUR} 次红」；未命中（本机 / 重跑 attempt 不同）保持旧口径 +1；已含本次却拿不到 `--streak-line` 行时如实打 `-` 不编号。`CI RED PROBE TEST 20/20`（16→20，+4）；`ci_static +3`；只读，`thresholds.json` 与 `gate-backtest.py` 未动。详见 **[探针连红序号修复](docs/20261216-0513-探针连红序号修复-豆包.md)**；进度/下一步：**[当前开发进度](docs/20261216-0513-当前开发进度-豆包.md)** · **[下一步待实现](docs/20261216-0513-下一步待实现-豆包.md)**。

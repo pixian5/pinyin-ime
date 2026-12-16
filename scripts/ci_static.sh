@@ -271,11 +271,13 @@ check "探针连红段已含本次不加 1" grep -Fq '本次即第 ${STREAK_CUR:
 check "探针打旋钮摘要段" grep -Fq 'axes | ${tag} | ${line}' scripts/ci-red-probe.sh
 check "探针摘要调 cap-scan" grep -Fq -- '--cap-scan 4.0,4.1' scripts/ci-red-probe.sh
 check "探针摘要调 combo-scan" grep -Fq -- '--combo-scan 4.1:4' scripts/ci-red-probe.sh
-check "探针摘要调 by-host" grep -Fq -- '--by-host' scripts/ci-red-probe.sh
+check "探针摘要调 host-axes 候选逐宿主" grep -Fq -- '--host-axes cap:4.1,k:4,combo:4.1:4' scripts/ci-red-probe.sh
 check "探针摘要调 refresh-rescue" grep -Fq -- '--refresh-k 4 --refresh-rescue' scripts/ci-red-probe.sh
 check "探针摘要来源 CAP SCAN" grep -Fq 'CAP SCAN |' scripts/gate-backtest.py
 check "探针摘要来源 COMBO SCAN" grep -Fq 'COMBO SCAN |' scripts/gate-backtest.py
-check "探针摘要来源 BY HOST" grep -Fq 'BY HOST |' scripts/gate-backtest.py
+check "探针摘要来源 HOST AXIS" grep -Fq 'HOST AXIS |' scripts/gate-backtest.py
+check "探针摘要按宿主跳过基准行" grep -Fq "'基准 green@4'" scripts/ci-red-probe.sh
+check "探针多行摘要函数 axis_lines" grep -Fq 'axis_lines()' scripts/ci-red-probe.sh
 check "探针摘要来源 REFRESH RESCUE" grep -Fq 'REFRESH RESCUE |' scripts/gate-backtest.py
 # v0.9.471：history 丢行必须显形。read_rows 曾对四种情况静默 continue，
 # 而「丢一条 fail 行」等于抹掉一次红（run 审计与连红统计会一起变好看）。

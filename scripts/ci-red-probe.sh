@@ -127,7 +127,7 @@ fi
 # gate-backtest.py。这里每件工具只取**首行总表**各打一行（4 行，行数预算 24 内）：
 #   axes | cap | CAP SCAN 首行（基准 cap vs cap 4.1 各剩几次红）
 #   axes | combo | COMBO SCAN 首行（cap 4.1 + refresh k 4）
-#   axes | host | BY HOST 首行（红/硬红摊在几台 CPU）
+#   axes | host | BY HOST 首行（红/硬红摊在几台 CPU）→ v0.9.489 起换成 --host-axes 候选逐宿主 3 行
 #   axes | rescue | REFRESH RESCUE 首行（k 4 救回几条）
 # 只读、失败只打一行、不改 job 结论（同全脚本约定）。
 axis_line() { # 标签，行首正则，gate-backtest 参数…
@@ -141,9 +141,28 @@ axis_line() { # 标签，行首正则，gate-backtest 参数…
     say "axes | ${tag} | 取证失败，跳过（不影响 job 结论）"
   fi
 }
+# v0.9.489：第 6 段把 `axes | host` 从「BY HOST 首行」换成 `--host-axes` 的候选逐宿主并排
+# （cap 4.1 / k 4 / cap 4.1 + k 4 各一行，跳过基准行——基准数字 cap/combo 行已有）。
+# 回答红跑当场最想知道的：「这几套旋钮拍下去，每台宿主各剩几次红」。
+# 只打候选行 3 行，探针实测 21→23 行（预算 24 内）。
+axis_lines() { # 标签，行首正则，排除正则（空不过滤），gate-backtest 参数…
+  local tag="$1"; shift
+  local pat="$1"; shift
+  local excl="$1"; shift
+  local lines
+  lines="$(PYTHONPATH=scripts python3 scripts/gate-backtest.py --env ci --history "$HISTORY" "$@" 2>/dev/null \
+    | grep -E "$pat" | { if [ -n "$excl" ]; then grep -vE "$excl" || true; else cat; fi; } || true)"
+  if [ -n "$lines" ]; then
+    while IFS= read -r line; do
+      [ -n "$line" ] && say "axes | ${tag} | ${line}"
+    done <<< "$lines"
+  else
+    say "axes | ${tag} | 取证失败，跳过（不影响 job 结论）"
+  fi
+}
 axis_line cap '^CAP SCAN \|' --cap-scan 4.0,4.1
 axis_line combo '^COMBO SCAN \|' --combo-scan 4.1:4
-axis_line host '^BY HOST \|' --by-host
+axis_lines host '^HOST AXIS \|' '基准 green@4' --host-axes cap:4.1,k:4,combo:4.1:4
 axis_line rescue '^REFRESH RESCUE \|' --refresh-k 4 --refresh-rescue
 
 say "done"

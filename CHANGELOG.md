@@ -1,3 +1,11 @@
+## v0.9.489（2026-12-16）
+
+- `ci-red-probe.sh`：新增多行函数 `axis_lines`（行首正则 + 排除正则，多行逐条 `say`）；`axes` 段 `axis_line host '^BY HOST \|' --by-host` 换成 `axis_lines host '^HOST AXIS \|' '基准 green@4' --host-axes cap:4.1,k:4,combo:4.1:4`，只打 3 条候选逐宿主行：
+  `axes | host | HOST AXIS | env ci | cap 4.1 | 红 74 行（-13）| 硬红剩 34/34 | 9V45 38/22（+0） · 7763 10/0（-12） · 9V74 19/10（+0） · 8370C 3/0（-1） · 8573C 4/2（+0）`、`k 4 | 红 81 行（-6）| 硬红剩 33/34`、`cap 4.1 + k 4 | 红 68 行（-19）| 硬红剩 33/34`。
+- 探针本机 history 实测 21→23 行（≤24 预算）；夹具 13 行。
+- 测试：`CI RED PROBE TEST 30/30`（29→30，+1：跳过基准行、只打候选 3 行）；`ci_static` +2 守卫（`--host-axes cap:4.1,k:4,combo:4.1:4`、`HOST AXIS |` 来源、`'基准 green@4'` 排除、`axis_lines()` 存在）。
+- VERSION 0.9.489，CLI 已重建；只读，不改阈值/判定/`gate-backtest.py`。
+
 ## v0.9.488（2026-12-16）
 
 - `ci-red-probe.sh` 新增第 6 段 `axes`：红跑当场补打 4 行全表摘要（cap / combo / 按宿主 / refresh k4），每件工具只取首行总表：
