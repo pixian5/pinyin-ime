@@ -679,6 +679,10 @@ check "按宿主倍率扫描选项存在" grep -Fq -- '--host-factor-scan' scrip
 # v0.9.492：--host-refresh-scan 只读预演「按宿主开小灶」refresh k 曲线——只让目标 CPU 的连红刷新生效。
 check "回放支持按宿主限定 refresh" grep -Fq 'refresh_hosts' scripts/gate-backtest.py
 check "按宿主 refresh 扫描选项存在" grep -Fq -- '--host-refresh-scan' scripts/gate-backtest.py
+# v0.9.493：--host-axes 新增 hostcombo:cap:HOST:k——cap 与按宿主 refresh k 组合，只让目标 CPU 吃 refresh。
+check "按宿主候选表支持组合视角 hostcombo" grep -Fq -- 'hostcombo:cap:HOST:k' scripts/gate-backtest.py
+check "按宿主组合视角把 refresh_hosts 收窄到目标宿主" grep -Fq 'refresh_hosts=refresh_hosts' scripts/gate-backtest.py
+check "回放自测覆盖 hostcombo 组合视角" grep -q 'hostcombo:4.1:9V45:1 同时放开' scripts/test_gate_backtest.py
 check "回放自测覆盖按宿主候选表" grep -q 'cap:4.1 只动 8370C' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。

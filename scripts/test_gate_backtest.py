@@ -596,6 +596,37 @@ def main() -> int:
     check("--host-axes 的 k 必须 >=1",
           code_ha3 == 2 and "k 必须 >= 1" in text_ha3, f"exit {code_ha3} {text_ha3[-120:]}")
 
+    # v0.9.493：--host-axes 新增 hostcombo:cap:HOST:k——cap 与「按宿主 refresh k」组合，
+    # 只让目标 CPU 型号的连红刷新生效，其余宿主保持 green（硬红仍按基准视角量）。
+    code_hc, text_hc = run_history(
+        host_axes_rows, ["--env", "ci", "--host-axes", "hostcombo:4.1:9V45:1"])
+    check("hostcombo:4.1:9V45:1 同时放开 8370C(cap) 与 9V45(按宿主 k)",
+          code_hc == 0 and "HOST AXIS | env ci | cap 4.1 + 9V45 k 1 | 红 4 行（-2）| "
+          "硬红剩 1/1 | 9V45 3/0（-1） · 8370C 0/0（-1） · 9V74 1/1（+0）" in text_hc, text_hc)
+    code_hc1, text_hc1 = run_history(
+        host_axes_rows, ["--env", "ci", "--host-axes", "hostcombo:4.1:9V74:1"])
+    check("hostcombo:4.1:9V74:1 只放 cap，不误放开 9V45（同 cap:4.1）",
+          code_hc1 == 0 and "HOST AXIS | env ci | cap 4.1 + 9V74 k 1 | 红 5 行（-1）| "
+          "硬红剩 1/1 | 9V45 4/0（+0） · 8370C 0/0（-1） · 9V74 1/1（+0）" in text_hc1, text_hc1)
+    code_hc2, text_hc2 = run_history(
+        host_axes_rows, ["--env", "ci", "--host-axes", "hostcombo:4.1:9V99:1"])
+    check("hostcombo 认不出的宿主报可选清单且不拖垮其它输出",
+          code_hc2 == 0 and "HOST AXIS | env ci | 样本 15 |" in text_hc2
+          and "HOST AXIS | env ci | cap 4.1 + 9V99 k 1 | 宿主 9V99 不在样本里"
+              "（可选：9V45、9V74、8370C）" in text_hc2, text_hc2)
+    code_hc3, text_hc3 = run_history(
+        host_axes_rows, ["--env", "ci", "--host-axes", "hostcombo:4.1:9V45"])
+    check("hostcombo 缺 k 被拒（要写成 hostcombo:cap:HOST:k）",
+          code_hc3 == 2 and "hostcombo:cap:HOST:k" in text_hc3, f"exit {code_hc3} {text_hc3[-120:]}")
+    code_hc4, text_hc4 = run_history(
+        host_axes_rows, ["--env", "ci", "--host-axes", "hostcombo:4.1:9V45:0"])
+    check("hostcombo 的 k 必须 >=1",
+          code_hc4 == 2 and "k 必须 >= 1" in text_hc4, f"exit {code_hc4} {text_hc4[-120:]}")
+    code_hc5, text_hc5 = run_history(
+        host_axes_rows, ["--env", "ci", "--host-axes", "hostcombo:4.1::1"])
+    check("hostcombo 缺宿主名被拒",
+          code_hc5 == 2 and "hostcombo:cap:HOST:k" in text_hc5, f"exit {code_hc5} {text_hc5[-120:]}")
+
     # v0.9.491：--host-factor-scan 只读预演「按宿主开小灶」——只调目标 CPU 的倍率。
     code_hf, text_hf = run_history(host_axes_rows,
                                    ["--env", "ci", "--host-factor-scan", "9V45:1.2,1.25"])

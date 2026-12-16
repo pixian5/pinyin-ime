@@ -1024,8 +1024,10 @@ def host_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
     各剩几次红」。这里在同一条时间线上把基准与每个候选各回放一遍，每台 CPU
     报 `红行/基准硬红剩`，括号里是红行相对基准的变化。
 
-    `variants` 是 (label, cap, inclusion, refresh_k) 列表；cap 为 None 表示沿用
-    基准 cap（`k:` 视角）。硬红一律按**基准视角**的余量量（同 `freed_margin_line`）：
+    `variants` 是 (label, cap, inclusion, refresh_k, refresh_host) 列表；cap 为 None 表示沿用
+    基准 cap（`k:` 视角）；refresh_host 为 None 表示全局 refresh，写宿主短名/全名时只让该
+    CPU 型号的连红刷新生效（`hostcombo:` 视角：cap 与按宿主 refresh 组合，如
+    `hostcombo:4.1:9V45:2`）。硬红一律按**基准视角**的余量量（同 `freed_margin_line`）：
     换视角后阈值会动，本视角的 `is_hard` 会把「被上限削掉的余量」算成不硬，
     跨视角比就没有意义了。
     """
@@ -1048,12 +1050,28 @@ def host_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
                         hard_left[rec[2]] += 1
             return red, hard_left
 
-        views = []
-        for label, cap_v, inclusion, k_v in variants:
+        base_cpus_all = sorted({rec[2] for rec in base_recs})
+        views, host_errors = [], []
+        for label, cap_v, inclusion, k_v, host_token in variants:
+            # v0.9.493：hostcombo 视角先用基准里出现过的 CPU 型号解析短名/全名，
+            # 解析成功才把 refresh_hosts 收窄到这一台；解析失败照实打一行、不影响其它视角。
+            refresh_hosts = None
+            if host_token is not None:
+                matches = [cpu for cpu in base_cpus_all
+                           if cpu == host_token or short_cpu(cpu) == host_token]
+                if not matches:
+                    host_errors.append((label, f"宿主 {host_token} 不在样本里"
+                                               f"（可选：{'、'.join(short_cpu(cpu) for cpu in base_cpus_all)}）"))
+                    continue
+                if len(matches) > 1:
+                    host_errors.append((label, f"宿主短名 {host_token} 不唯一"
+                                               f"（{'、'.join(matches)}），请写全名"))
+                    continue
+                refresh_hosts = {matches[0]}
             views.append((label, replay_env(
                 scoped, env, "ratio", gt, factor, base_cap if cap_v is None else cap_v,
                 host_min, group_min, abs_by_env, stat=stat, inclusion=inclusion,
-                refresh_k=k_v)))
+                refresh_k=k_v, refresh_hosts=refresh_hosts)))
         base_red, base_hard_left = tally(base_recs)
         total_red, total_hard = sum(base_red.values()), sum(base_hard_left.values())
         # 基准红多的排前面；并列按短名排，输出顺序稳定（测试好断言）。
@@ -1067,6 +1085,8 @@ def host_axes(rows, envs, gt, factor, base_cap, variants, host_min, group_min,
         ) or "无红行"
         print(f"HOST AXIS | env {env} | 样本 {len(scoped)} | 基准 green@{base_cap:g} | "
               f"红 {total_red} 行 | 基准硬红 {total_hard} 行 | {cells}")
+        for label, msg in host_errors:
+            print(f"HOST AXIS | env {env} | {label} | {msg}")
         for label, recs in views:
             red, hard_left = tally(recs)
             n_red, n_hard = sum(red.values()), sum(hard_left.values())
@@ -1597,7 +1617,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--host-axes", default="",
-        help="只读：逗号分隔的候选视角（cap:4.1 / k:4 / combo:4.1:4），"
+        help="只读：逗号分隔的候选视角（cap:4.1 / k:4 / combo:4.1:4 / hostcombo:4.1:9V45:2），"
              "逐宿主并排基准与候选各剩几次红、硬红剩几个",
     )
     parser.add_argument(
@@ -1697,7 +1717,7 @@ def main(argv=None):
                     parser.error(f"--host-axes 里的 {token!r} 的 cap 不是数字")
                 if cap_v <= 0:
                     parser.error("--host-axes 的 cap 必须 > 0")
-                host_axis_variants.append((f"cap {cap_v:g}", cap_v, "green", 3))
+                host_axis_variants.append((f"cap {cap_v:g}", cap_v, "green", 3, None))
             elif kind == "k":
                 try:
                     k_v = int(rest)
@@ -1706,7 +1726,7 @@ def main(argv=None):
                 if k_v < 1:
                     parser.error("--host-axes 的 k 必须 >= 1（k=0 等于不要门禁）")
                 # cap 留 None：解析发生在读配置之前，回放时用基准 cap（同 --refresh-scan）。
-                host_axis_variants.append((f"k {k_v}", None, "refresh", k_v))
+                host_axis_variants.append((f"k {k_v}", None, "refresh", k_v, None))
             elif kind == "combo":
                 parts = rest.split(":")
                 try:
@@ -1717,9 +1737,25 @@ def main(argv=None):
                     parser.error(f"--host-axes 里的 {token!r} 要写成 combo:cap:k（如 combo:4.1:4）")
                 if cap_v <= 0 or k_v < 1:
                     parser.error("--host-axes 的 combo cap 必须 > 0、k 必须 >= 1")
-                host_axis_variants.append((f"cap {cap_v:g} + k {k_v}", cap_v, "refresh", k_v))
+                host_axis_variants.append((f"cap {cap_v:g} + k {k_v}", cap_v, "refresh", k_v, None))
+            elif kind == "hostcombo":
+                # v0.9.493：cap 与「按宿主 refresh」组合（只让一台 CPU 吃 refresh k）。
+                parts = rest.split(":")
+                if len(parts) != 3 or not parts[1].strip():
+                    parser.error(f"--host-axes 里的 {token!r} 要写成 hostcombo:cap:HOST:k"
+                                 "（如 hostcombo:4.1:9V45:2）")
+                try:
+                    cap_v, k_v = float(parts[0]), int(parts[2])
+                except ValueError:
+                    parser.error(f"--host-axes 里的 {token!r} 不是 hostcombo:cap:HOST:k 数字")
+                if cap_v <= 0 or k_v < 1:
+                    parser.error("--host-axes 的 hostcombo cap 必须 > 0、k 必须 >= 1")
+                host_tok = parts[1].strip()
+                host_axis_variants.append(
+                    (f"cap {cap_v:g} + {host_tok} k {k_v}", cap_v, "refresh", k_v, host_tok))
             else:
-                parser.error(f"--host-axes 里的 {token!r} 认不出（只认 cap:4.1 / k:4 / combo:4.1:4）")
+                parser.error(f"--host-axes 里的 {token!r} 认不出"
+                             "（只认 cap:4.1 / k:4 / combo:4.1:4 / hostcombo:4.1:9V45:2）")
         if not host_axis_variants:
             parser.error("--host-axes 至少要给一个候选视角（如 cap:4.1,k:4,combo:4.1:4）")
     host_factor_host, host_factor_values = "", []

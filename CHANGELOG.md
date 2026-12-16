@@ -1,3 +1,9 @@
+## v0.9.493（2026-12-16）
+
+- `gate-backtest.py`：`--host-axes` 新增第四种候选视角 `hostcombo:cap:HOST:k`（cap 与「按宿主 refresh k」组合）——`host_axes()` variants 扩为 5 元组并在基准 CPU 列表里解析短名/全名，向 `replay_env(..., refresh_hosts={目标 CPU})` 收窄 refresh 口子；未知/不唯一宿主打印可选清单并继续；缺 k/缺宿主/k<1 均 parser.error；默认回放逐位不变（五种既有调用输出 md5 全 SAME）。只读，阈值/判定/thresholds.json 未动。
+- 真表 465 行 judge=ratio（基准 green@4.0 红 95 / 硬红 39）：`hostcombo:4.1:9V45:2` 红 **75（−20）**、硬红剩 **38/39** = 9V45 35/25（−7）· 7763 14/1（−12）· 9V74 19/10（+0）· 8370C 3/0（−1）· 8573C 4/2（+0）；`hostcombo:4.1:9V45:3` 76（−19）；`hostcombo:4.2:9V45:2` 74（−21，多 1 条争议行）。按宿主 refresh 只有 9V45 净收益：9V74 k2/k3 漏放 host-slow 1/1 run、7763/8573C +0。
+- `test_gate_backtest.py` 130→136（GATE_BACKTEST_TEST 136/136 OK）；`ci_static.sh` 守卫 17→20（+3）；docs `docs/20261216-1912-*` 三篇。
+
 ## v0.9.492（2026-12-16）
 
 - `gate-backtest.py`：`replay_env` 新增 `refresh_hosts=None`，新函数 `host_refresh_scan()` 与只读参数 `--host-refresh-scan HOST:k1,k2`——只让目标 CPU 型号的连红刷新生效、其余宿主保持 green（按宿主开小灶 refresh k 曲线）；默认 None 逐位不变，阈值/判定/thresholds.json 未动。
