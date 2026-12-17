@@ -66,6 +66,10 @@
 # v0.9.495：`--run-axes-attrib` 给翻绿 run 按基准 cap/factor 打六档归因（复用
 # gate-red-attrib，无标定单列）——回答「翻绿的 run 是 cap 墙/基线僵死这类自伤，
 # 还是 host-slow/疑似回归这类真回归」。只读展示，阈值/判定一位不动。
+# v0.9.496：修 `--env` 静默失效。此前 `--env` 只被 `--modes` 分支使用，单组明细 /
+# --all-groups / --first-run 完全不看它——`--all-groups --env ci` 与 `--env local`
+# 输出逐字节相同，还会把 local 的 9Y24/8457C 分组混进 CI 表。现在非 --modes 路径
+# 同样按 env 过滤；默认 `--env all` 不过滤，旧命令输出逐位不变。
 import argparse
 import importlib.util
 import statistics
@@ -1780,7 +1784,8 @@ def main(argv=None):
     )
     parser.add_argument(
         "--env", choices=("local", "ci", "all"), default="all",
-        help="--modes 对比哪些执行环境（默认 all：local 与 ci 各一张表）",
+        help="执行环境：--modes 对比哪几个 env（all=local+ci 各一张表）；"
+             "单组 / --all-groups / --first-run 只回放该 env 的样本（all=不过滤，默认）",
     )
     parser.add_argument(
         "--inclusion", choices=("all", "green", "refresh"), default="all",
@@ -2061,6 +2066,11 @@ def main(argv=None):
         row for row in gt.read_rows(path)
         if gt.host_key_matches(row) and gt.sample_usable(row, cap_ms=cap)
     ]
+    # v0.9.496：--env 以前只对 --modes 生效，单组 / --all-groups / --first-run 静默忽略
+    # （实测 `--all-groups --env ci` 与 `--env local` 输出逐字节相同，还混进 local 分组）。
+    # 非 --modes 路径按 env_of(row) 过滤；默认 all 不过滤，保持旧命令输出逐位不变。
+    if not args.modes and args.env != "all":
+        rows = [row for row in rows if env_of(row) == args.env]
     # v0.9.374：先亮出判定方式分布。abs 行不进判定统计（只当基线样本），
     # unknown 是 16 列时代的旧行，无法证明判定方式，仍按 ratio 口径回放。
     judge_counts = Counter(
@@ -2076,6 +2086,11 @@ def main(argv=None):
         f"GATE BACKTEST SAMPLE | cap {cap:.3f}（样本筛选与判定同口径）"
         f" | thr<={cap:.3f} 才算可用基线"
     )
+    if not args.modes and args.env != "all":
+        print(
+            f"GATE BACKTEST ENV | {args.env} | 只回放 env={args.env} 的样本"
+            f"（单组 / --all-groups / --first-run 与 --modes 同口径）"
+        )
     if group_min > 1:
         print(
             f"NOTE         group-min {group_min}：分组先验样本不足时按该 env abs 判"

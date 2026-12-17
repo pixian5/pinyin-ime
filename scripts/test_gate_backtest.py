@@ -175,6 +175,39 @@ def main() -> int:
     _, text_frg = run_history(fr_rows, ["--all-groups", "--first-run"])
     check("--all-groups --first-run 输出分组冷启动表", "FIRST RUN GROUPS" in text_frg and "saved" in text_frg, text_frg)
 
+    # v0.9.496：--env 以前只对 --modes 生效，单组 / --all-groups / --first-run 静默忽略。
+    # 混合 local/CI 样本：CI 组 CI CPU 三条（首跑 1 条），local 组 Test CPU 两条。
+    env_mix = [
+        history_row("2026-12-10T09:35:00+08:00", 2.000, "host-local", env="local"),
+        history_row("2026-12-10T09:36:00+08:00", 2.100, "host-local", env="local"),
+        history_row("2026-12-10T09:37:00+08:00", 2.000, "host-ci-a", env="ci", cpu="CI CPU"),
+        history_row("2026-12-10T09:38:00+08:00", 2.100, "host-ci-b", env="ci", cpu="CI CPU"),
+        history_row("2026-12-10T09:39:00+08:00", 2.200, "host-ci-b", env="ci", cpu="CI CPU"),
+    ]
+    code_ec, text_ec = run_history(env_mix, ["--all-groups", "--env", "ci"])
+    check("--all-groups 按 --env ci 过滤",
+          code_ec == 0 and "CI CPU|2" in text_ec and "Test CPU|2" not in text_ec,
+          text_ec)
+    check("非 modes 路径打印 ENV 作用域",
+          "GATE BACKTEST ENV | ci | 只回放 env=ci 的样本" in text_ec, text_ec)
+    _, text_el = run_history(env_mix, ["--all-groups", "--env", "local"])
+    check("--all-groups 按 --env local 过滤",
+          "Test CPU|2" in text_el and "CI CPU|2" not in text_el, text_el)
+    _, text_ea = run_history(env_mix, ["--all-groups"])
+    check("--env 默认 all 不过滤且不打 ENV 行",
+          "Test CPU|2" in text_ea and "CI CPU|2" in text_ea
+          and "GATE BACKTEST ENV |" not in text_ea, text_ea)
+    code_es1, text_es1 = run_history(env_mix, ["--cpu", "Test CPU", "--cores", "2", "--env", "ci"])
+    check("单组明细按 --env 过滤（local-only 分组报无样本）",
+          code_es1 == 1 and "no usable samples" in text_es1, text_es1)
+    code_es2, text_es2 = run_history(env_mix, ["--cpu", "CI CPU", "--cores", "2", "--env", "ci"])
+    check("单组明细按 --env 保留目标 env 样本",
+          code_es2 == 0 and "usable 3" in text_es2 and "GATE BACKTEST ENV | ci |" in text_es2,
+          text_es2)
+    _, text_efr = run_history(env_mix, ["--first-run", "--cpu", "CI CPU", "--cores", "2", "--env", "ci"])
+    check("--first-run 按 --env 过滤并保留目标组首跑",
+          "cold 1" in text_efr and "Test CPU|2" not in text_efr, text_efr)
+
     # v0.9.374：judge=abs 的行不进 ratio 判定统计（只当基线样本）。
     # 前四条建立 host-a 基线（med 3.0 → thr 3.45）；第 5 条 3.900 若按 ratio 会 fail，
     # 但它当时是 abs 4.0 判的，属于「假 fail」，必须被跳过。

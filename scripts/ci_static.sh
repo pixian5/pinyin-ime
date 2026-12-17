@@ -696,6 +696,11 @@ check "run 级翻绿支持归因选项" grep -Fq -- '--run-axes-attrib' scripts/
 check "run 级翻绿归因复用 gate-red-attrib" grep -Fq 'attribute_rows(flip_rows' scripts/gate-backtest.py
 check "run 级翻绿归因输出固定前缀" grep -Fq 'RUN AXIS ATTRIB |' scripts/gate-backtest.py
 check "回放自测覆盖翻绿 run 归因" grep -q '把 cap 墙翻绿 run 归到 cap-wall' scripts/test_gate_backtest.py
+# v0.9.496：--env 此前只对 --modes 生效，单组 / --all-groups / --first-run 静默忽略
+# （ci 与 local 输出逐字节相同，还混进 local 的 9Y24/8457C 分组）。现在非 modes 路径同口径过滤。
+check "回放非 modes 路径按 env 过滤" grep -Fq 'if not args.modes and args.env != "all":' scripts/gate-backtest.py
+check "回放 env 作用域行可见" grep -Fq 'GATE BACKTEST ENV |' scripts/gate-backtest.py
+check "回放自测覆盖 env 过滤" grep -q '单组明细按 --env 过滤' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

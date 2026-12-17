@@ -1,3 +1,9 @@
+## v0.9.496（2026-12-18）
+
+- `gate-backtest.py`：修复 `--env` 在非 `--modes` 路径被静默忽略——单组明细 / `--all-groups` / `--first-run` 现在同样按 `env_of(row)` 过滤；默认 `--env all` 不过滤，旧命令输出逐位不变；显式 `--env ci|local` 多打一行 `GATE BACKTEST ENV | <env> | ...` 作用域，帮助文案补全语义。
+- 真表 656 行：`--all-groups --env ci` usable 441 / ratio 386 / groups 7（过滤前 542/395/11，混入 local 4 组）；`--all-groups --env local` usable 101 / ratio 9 / groups 4；`--first-run --env ci` 6975P cold 60 / fail-med 0 / fail-p75 0 / saved 0；默认三种调用 md5 全 SAME。
+- `test_gate_backtest.py` 145→152（GATE_BACKTEST_TEST 152/152 OK，+7 用例）；`ci_static.sh` +3 守卫；只读诊断修复，阈值/判定/`bench/perf/thresholds.json` 未动。
+
 ## v0.9.495（2026-12-17）
 
 - `gate-backtest.py`：新增只读 `--run-axes-attrib`（必须配合 `--run-axes`；默认 `--run-axes` 输出逐位不变，旧/新 md5 SAME）——把每个候选的翻绿 run 按基准 cap/factor（4.0/1.15）交给 `attribute_rows()` 复用 `gate-red-attrib.py` 六档归因；同一 run 跨档取更严重档，无标定单列且不计入真回归/自伤分母；输出 `RUN AXIS ATTRIB` 行。
