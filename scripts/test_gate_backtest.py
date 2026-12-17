@@ -855,6 +855,49 @@ def main() -> int:
     check("--modes 与 --all-groups 互斥", code_mx == 2 and "不能与" in text_mx,
           f"exit {code_mx}")
 
+    # v0.9.497：--policy-scan 对比 0b 选样口径——含 fail 行回放，但基线只用 green。
+    # host-a 四条都过关（med 3.0、p75 3.1）；host-b 首跑 3.5：
+    # host-first/group-med 的 thr 3.45 判红，hybrid/group-p75 的 thr 3.565 放过。
+    policy_rows = [
+        history_row("2026-12-10T10:00:00+08:00", 2.800, "host-a", env="ci", judge="ratio"),
+        history_row("2026-12-10T10:01:00+08:00", 3.000, "host-a", env="ci", judge="ratio"),
+        history_row("2026-12-10T10:02:00+08:00", 3.000, "host-a", env="ci", judge="ratio"),
+        history_row("2026-12-10T10:03:00+08:00", 3.400, "host-a", env="ci", judge="ratio"),
+        history_row("2026-12-10T10:04:00+08:00", 3.500, "host-b", env="ci",
+                    judge="ratio", thr=3.45, gate="fail"),
+    ]
+    code_ps, text_ps = run_history(policy_rows, ["--env", "ci", "--policy-scan"])
+    check("--policy-scan 退出码 0 且打印样本含 fail 计数",
+          code_ps == 0 and "POLICY SCAN | env ci | 样本 5（judge=ratio 家族，含 fail 1）" in text_ps,
+          text_ps)
+    check("--policy-scan host-first 判 1 条红",
+          "POLICY SCAN | host-first | 红 1 | 硬红(基准视角) 0/0 | "
+          "翻绿 0 行（0 次 run）| 新红 0 行" in text_ps, text_ps)
+    check("--policy-scan hybrid 首跑借 p75 翻绿 1 行",
+          "POLICY SCAN | hybrid | 红 0 | 硬红(基准视角) 0/0 | "
+          "翻绿 1 行（1 次 run）| 新红 0 行" in text_ps, text_ps)
+    check("--policy-scan group-med 与 host-first 同数",
+          "POLICY SCAN | group-med | 红 1 | 硬红(基准视角) 0/0 |" in text_ps, text_ps)
+    check("--policy-scan group-p75 翻绿 1 行且不产新红",
+          "POLICY SCAN | group-p75 | 红 0 | 硬红(基准视角) 0/0 | "
+          "翻绿 1 行（1 次 run）| 新红 0 行" in text_ps, text_ps)
+
+    # fail 行必须被挡在基线外：host-a 3.0（green）+ 4.0（fail）之后，3.6 只能拿
+    # 3.0 当基线（thr 3.45 → 红）；若 fail 4.0 混进基线，med 3.5*1.15 顶 cap 4.0 → 绿。
+    policy_fail_rows = [
+        history_row("2026-12-10T10:10:00+08:00", 3.000, "host-a", env="ci", judge="ratio"),
+        history_row("2026-12-10T10:11:00+08:00", 4.000, "host-a", env="ci",
+                    judge="ratio", thr=3.45, gate="fail"),
+        history_row("2026-12-10T10:12:00+08:00", 3.600, "host-a", env="ci", judge="ratio"),
+    ]
+    code_pf, text_pf = run_history(policy_fail_rows, ["--env", "ci", "--policy-scan"])
+    check("--policy-scan 基线只用 green（fail 行不抬高基线）",
+          code_pf == 0 and "POLICY SCAN | host-first | 红 2 |" in text_pf, text_pf)
+    code_px, text_px = run_history(policy_rows,
+                                   ["--env", "ci", "--policy-scan", "--host-axes", "cap:4.1"])
+    check("--policy-scan 与其它扫描互斥",
+          code_px == 2 and "不能与" in text_px, f"exit {code_px}")
+
     passed = sum(1 for _, ok, _ in checks if ok)
     for name, ok, detail in checks:
         print(f"{'ok  ' if ok else 'FAIL'} {name}{'' if ok else f'  <- {detail}'}")

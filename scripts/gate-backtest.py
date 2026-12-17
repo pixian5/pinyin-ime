@@ -384,6 +384,112 @@ def inclusion_compare(rows, envs, gt, factor, cap, host_min, group_min, abs_by_e
         print(f"INCLUSION | env {env} | 样本 {len(scoped)}（judge=ratio 家族）| "
               + " | ".join(parts)
               + " | 少红不等于变好：真回归也会抬高基线，需用探针 host-slow 归因核对")
+
+
+# 0b 选样口径：host-first 是现状（宿主中位，新宿主借分组中位）；hybrid 只在
+# 新宿主首跑时借分组 p75；group-med / group-p75 全程按 cpu-group 选样。
+POLICY_SCAN_POLICIES = ("host-first", "hybrid", "group-med", "group-p75")
+
+
+def replay_policy(ordered, env, gt, factor, cap, host_min, group_min, abs_thr, policy):
+    """按 0b 选样口径回放 judge=ratio 家族，含 fail 行，但基线只收 green 行。
+
+    与 replay_env(inclusion="green") 的区别只在选样口径：这里把 host-first /
+    hybrid / group-med / group-p75 四种基线策略放在同一条时间线上比较。
+    返回记录与 replay_env 同构：(ts, host, cpu, p95, thr, level, fail, thr_raw)。
+    """
+    green = []
+    recs = []
+    for row in ordered:
+        p95 = float(row[4])
+        cpu = gt.normalize_cpu(row[10].strip())
+        cores = row[11].strip()
+        host_key = (cpu, cores, row[12].strip())
+        group_key = (cpu, cores)
+        host_values = [
+            float(item[4]) for item in green
+            if (gt.normalize_cpu(item[10].strip()), item[11].strip(), item[12].strip())
+            == host_key
+        ]
+        group_values = [
+            float(item[4]) for item in green
+            if (gt.normalize_cpu(item[10].strip()), item[11].strip()) == group_key
+        ]
+        level = "abs"
+        base = None
+        if policy in ("host-first", "hybrid"):
+            if host_values and len(host_values) >= host_min:
+                base = stat_of(host_values, "med")
+                level = "host"
+            elif cpu and len(group_values) >= group_min:
+                base = stat_of(group_values, "p75" if policy == "hybrid" else "med")
+                level = "group"
+        elif policy == "group-med" and cpu and len(group_values) >= group_min:
+            base = stat_of(group_values, "med")
+            level = "group"
+        elif policy == "group-p75" and cpu and len(group_values) >= group_min:
+            base = stat_of(group_values, "p75")
+            level = "group"
+        thr_raw = abs_thr if base is None else base * factor
+        thr = min(cap, thr_raw)
+        recs.append((row[0], row[12], row[10].strip(), p95, thr, level,
+                     p95 > thr + 1e-9, thr_raw))
+        # 与生产一致：fail 行只留在 scored 里看它红不红，不能进后续基线。
+        if not _recorded_fail(row):
+            green.append(row)
+    return recs
+
+
+def policy_scan(rows, envs, gt, factor, cap, host_min, group_min, abs_by_env,
+                history=None, calib_dir=None):
+    """0b 选样口径只读对比：含 fail 行回放，基线只用 green（生产现状）。"""
+    for env in envs:
+        scoped = ratio_scoped(rows, env)
+        if not scoped:
+            print(f"POLICY SCAN | env {env} | 无 judge=ratio 家族样本")
+            continue
+        ordered = sorted(scoped, key=lambda row: row[0])
+        n_fail = sum(1 for row in ordered if _recorded_fail(row))
+        abs_thr = min(cap, float(abs_by_env.get(env, cap)))
+        print(
+            f"POLICY SCAN | env {env} | 样本 {len(ordered)}（judge=ratio 家族，含 fail {n_fail}）"
+            f" | 基线只用 green（gate!=fail）| factor {factor:.2f} | cap {cap:.3f}"
+        )
+        base_recs = replay_policy(ordered, env, gt, factor, cap, host_min, group_min,
+                                  abs_thr, "host-first")
+        base_hard = [is_hard(rec) for rec in base_recs]
+        base_hard_n = sum(base_hard)
+        for policy in POLICY_SCAN_POLICIES:
+            recs = (base_recs if policy == "host-first" else
+                    replay_policy(ordered, env, gt, factor, cap, host_min, group_min,
+                                  abs_thr, policy))
+            red = sum(1 for rec in recs if rec[6])
+            hard_left = sum(1 for rec, hard in zip(recs, base_hard)
+                            if rec[6] and hard)
+            freed = [(row, before, after) for row, before, after in zip(ordered, base_recs, recs)
+                     if before[6] and not after[6]]
+            newred = sum(1 for before, after in zip(base_recs, recs)
+                         if not before[6] and after[6])
+            freed_rows = [row for row, _, _ in freed]
+            n_units = len(_bucket_units(freed_rows, ["无标定"] * len(freed_rows))[0])
+            detail = (f"POLICY SCAN | {policy} | 红 {red} | 硬红(基准视角) {hard_left}/{base_hard_n}"
+                      f" | 翻绿 {len(freed_rows)} 行（{n_units} 次 run）| 新红 {newred} 行")
+            if freed_rows:
+                buckets = ["无标定"] * len(freed_rows)
+                note = ""
+                if history:
+                    try:
+                        buckets = attribute_rows(freed_rows, history, calib_dir, env, cap, factor)
+                    except (RuntimeError, OSError, ValueError, KeyError) as exc:
+                        note = f"（归因不可用 {str(exc)[:60]}）"
+                units, _ = _bucket_units(freed_rows, buckets)
+                tally = Counter(units)
+                real = tally["host-slow"] + tally["suspected-regression"]
+                detail += (" | " + " | ".join(f"{key} {tally[key]}" for key in MISSED_BUCKETS)
+                           + f" | 放开真回归 {real}/{len(units)} run{note}")
+            print(detail)
+
+
 MISSED_BUCKETS = ("host-slow", "suspected-regression", "cap-wall",
                   "baseline-deadlock", "path-jitter", "boundary-noise", "无标定")
 
@@ -1846,6 +1952,11 @@ def main(argv=None):
              "无标定单列），回答「翻绿的是自伤还是真回归」",
     )
     parser.add_argument(
+        "--policy-scan", action="store_true",
+        help="只读：对比 0b 选样口径（host-first / hybrid / group-med / group-p75）——"
+             "含 fail 行回放、基线只用 green（gate!=fail），报红/硬红/翻绿 run 与六档归因",
+    )
+    parser.add_argument(
         "--host-factor-scan", default="",
         help="只读：HOST:f1,f2（如 9V45:1.2,1.25）——只把该 CPU 型号的 ratio 倍率调成各候选值，"
              "看少几次红、硬红剩多少、新放开的行归到哪档（按宿主开小灶预演）",
@@ -2025,6 +2136,17 @@ def main(argv=None):
     if args.refresh_rescue:
         # 同 --by-host：必须在整张表按 env 重放的坐标系里比 green / refresh-k 两条线。
         args.modes = True
+    if args.policy_scan and (combo_pairs or refresh_ks or cap_scan_caps
+                             or host_axis_variants or host_factor_values or host_refresh_values
+                             or run_axes_variants or args.inclusion_compare
+                             or args.inclusion_missed or args.by_host
+                             or args.refresh_rescue or args.with_margin):
+        parser.error("--policy-scan 不能与 --cap-scan/--refresh-scan/--combo-scan/--host-axes/"
+                     "--host-factor-scan/--host-refresh-scan/--run-axes/--inclusion-*/"
+                     "--by-host/--refresh-rescue/--with-margin 同时用（回放口径不同）")
+    if args.policy_scan:
+        # 与 --by-host 同理：0b 四种选样口径必须整张表按 env 重放，切片会抽走分组样本。
+        args.modes = True
     if args.with_margin and not (combo_pairs or refresh_ks or cap_scan_caps):
         # 单独用时只回放一次基准，构不成一组对比——但仍然要在整表坐标系里，
         # 切片会把别的机型样本抽走，余量分布就不是生产的了。
@@ -2126,6 +2248,10 @@ def main(argv=None):
             # 同 host-axes：候选 cap 视角要抬高样本上限，否则各视角不是同一张表。
             print(f"NOTE         --run-axes 样本按最大 cap {sample_cap:g} 筛（各视角同一张表，差值才可比）")
         for env in envs:
+            if args.policy_scan:
+                policy_scan(rows_inc, (env,), gt, factor, cap, host_min, group_min,
+                            abs_by_env, history=path, calib_dir=args.calib_dir)
+                continue
             if run_axes_variants:
                 run_axes(rows_inc, (env,), gt, factor, cap, run_axes_variants,
                          host_min, group_min, abs_by_env, stat=stat,

@@ -701,6 +701,12 @@ check "回放自测覆盖翻绿 run 归因" grep -q '把 cap 墙翻绿 run 归�
 check "回放非 modes 路径按 env 过滤" grep -Fq 'if not args.modes and args.env != "all":' scripts/gate-backtest.py
 check "回放 env 作用域行可见" grep -Fq 'GATE BACKTEST ENV |' scripts/gate-backtest.py
 check "回放自测覆盖 env 过滤" grep -q '单组明细按 --env 过滤' scripts/test_gate_backtest.py
+# v0.9.497：0b 选样口径只读对比——含 fail 行回放，但基线只用 green，四种口径同表。
+check "回放支持 0b 选样口径扫描" grep -Fq -- '--policy-scan' scripts/gate-backtest.py
+check "0b 扫描含 fail 行回放但基线只用 green" grep -Fq '基线只用 green（gate!=fail）' scripts/gate-backtest.py
+check "0b 扫描 fail 行不进后续基线" grep -Fq 'fail 行只留在 scored 里看它红不红' scripts/gate-backtest.py
+check "0b 扫描 hybrid 首跑借分组 p75" grep -Fq '"p75" if policy == "hybrid" else "med"' scripts/gate-backtest.py
+check "回放自测覆盖 0b 选样口径" grep -q '0b 选样口径' scripts/test_gate_backtest.py
 check "阈值自测覆盖 group-skip" grep -q 'group-skip' scripts/test_gate_threshold.py
 # v0.9.377：batch 绝对预算（p50 3.0 / p95 5.0）不进 ratio，却能先于 thr 判红。
 # 一旦它重新变成隐形的，history 里就会出现「p95 < thr 却 fail」的行又说不出原因。

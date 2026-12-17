@@ -1,3 +1,9 @@
+## v0.9.497（2026-12-18）
+
+- `gate-backtest.py`：新增只读 `--policy-scan`（`replay_policy()`/`policy_scan()`）——0b 选样口径同表回放：`host-first`（现状，宿主中位 / 回退分组中位）、`hybrid`（新宿主首跑借分组 p75，之后宿主中位）、`group-med`、`group-p75`；样本 `ratio_scoped`（env ci 481 行，含 fail 91），**含 fail 行回放判红但基线只用 green（gate!=fail）**；输出每口径红 / 硬红(基准视角) / 翻绿行与 run 单元 / 新红，翻绿行复用 `attribute_rows()` 六档归因并报放开真回归 N/M run；与其它扫描/回放互斥；默认三种调用输出与旧 HEAD md5 全 SAME（`--all-groups` `f81936e2…`、`--first-run` `39a58215…`、单组 `b7dba1c2…`）。
+- 真表 660 行实测：host-first / hybrid / group-med 均红 95 / 硬红 39/39 / 翻绿 0（hybrid 抬高 51 条回退行阈值但 0 改判）；group-p75 红 75 / 硬红 38/39 / 翻绿 20 行（13 次 run 单元）= host-slow 5 · baseline-deadlock 4 · 无标定 4，放开真回归 5/13 run → 0b 可结项：维持 median，p75 否决。
+- `test_gate_backtest.py` 152→159（GATE_BACKTEST_TEST 159/159 OK，+7 用例）；`ci_static.sh` +5 守卫；只读诊断，阈值/判定/`bench/perf/thresholds.json` 未动；docs `docs/20261218-0632-*` 三篇。
+
 ## v0.9.496（2026-12-18）
 
 - `gate-backtest.py`：修复 `--env` 在非 `--modes` 路径被静默忽略——单组明细 / `--all-groups` / `--first-run` 现在同样按 `env_of(row)` 过滤；默认 `--env all` 不过滤，旧命令输出逐位不变；显式 `--env ci|local` 多打一行 `GATE BACKTEST ENV | <env> | ...` 作用域，帮助文案补全语义。
