@@ -484,8 +484,10 @@ check "基线审计支持 cap-sweep" grep -q -- '--cap-sweep' scripts/gate-basel
 check "基线审计输出有效倍率" grep -q 'eff_factor' scripts/gate-baseline-audit.py
 check "门禁按 run 审计自测" python3 scripts/test_gate_run_audit.py
 check "run 审计复用 history 解析" grep -q 'gate.read_rows' scripts/gate-run-audit.py
+check "run 审计剔除 host 指纹坏行" grep -q 'gate.host_key_matches' scripts/gate-run-audit.py
 check "门禁标定配对自测" python3 scripts/test_gate_calib_join.py
 check "标定配对复用 history 解析" grep -q 'gate.read_rows' scripts/gate-calib-join.py
+check "标定配对剔除 host 指纹坏行" grep -q 'gate.host_key_matches' scripts/gate-calib-join.py
 check "标定配对打印同机残差" grep -q -- 'CALIB JOIN PAIR |' scripts/gate-calib-join.py
 check "CI 标定拉取自测" bash scripts/test_pull_ci_calib.sh
 check "addon 长句失败自动重试" grep -q '原样重试一次' scripts/test_addon_phrases.sh

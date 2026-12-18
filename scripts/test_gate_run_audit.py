@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 31
+EXPECTED_CHECKS = 32
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -19,12 +19,12 @@ HEADER = (
 
 def row(p95: float, *, version: str, ts: str, thr: float = 3.0, gate: str = "ok",
         env: str = "ci", data: str = "host", host: str = "host-a",
-        cpu: str = "Test CPU",
+        cpu: str = "Test CPU", host_fp: str = "",
         run_id: str | None = None, run_attempt: str | None = None) -> str:
     margin = (thr - p95) / thr * 100.0
     cols = [
         ts, version, "decode-gate", "2.000", f"{p95:.3f}", "0.000", "0.000",
-        env, f"{thr:.3f}", f"{margin:.2f}", cpu, "4", host, "", "0.5", gate, "ratio", data,
+        env, f"{thr:.3f}", f"{margin:.2f}", cpu, "4", host, host_fp, "0.5", gate, "ratio", data,
     ]
     if run_id is not None:
         cols.append(run_id)
@@ -271,6 +271,22 @@ def main() -> int:
         proc_no_host = run(tmp, streak_rows, "--streak-line", header=hdr_streak)
         expect(proc_no_host.returncode == 2 and "必须给 --host" in proc_no_host.stderr,
                "--streak-line 缺 --host 被拒")
+
+        # v0.9.499：host 指纹与 CPU/核数列矛盾的行按坏样本剔除（与生产基线同口径），
+        # 否则一条伪造/损坏的 fail 行就能污染 attempts/samples 与红 run 计数。
+        bad_fp_rows = [
+            row(2.0, version="0.9.499", ts="2026-12-16T10:00:00+00:00",
+                run_id="900", run_attempt="1"),
+            row(2.1, version="0.9.499", ts="2026-12-16T10:01:00+00:00",
+                run_id="900", run_attempt="1"),
+            row(4.0, version="0.9.499", ts="2026-12-16T12:00:00+00:00", thr=3.0, gate="fail",
+                run_id="901", run_attempt="1", host_fp="Other CPU|4|1 kB"),
+        ]
+        proc_bad_fp = run(tmp, bad_fp_rows)
+        expect(proc_bad_fp.returncode == 0
+               and "attempts 1 | samples 2 | attempt-red 0 | runs 1 | run-red 0" in proc_bad_fp.stdout
+               and "901" not in proc_bad_fp.stdout,
+               "host 指纹矛盾行被剔除，不污染 run 计数/红统计")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

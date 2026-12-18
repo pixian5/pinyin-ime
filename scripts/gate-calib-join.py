@@ -225,10 +225,14 @@ def main(argv=None):
         return 2
 
     gate = load_module("_gate_threshold", "gate-threshold.py")
+    # v0.9.499：与生产基线同口径剔除 host 指纹与 CPU/核数不一致的坏行——
+    # gate-threshold / gate-baseline-audit / gate-backtest / filter_perf_history 都已拒绝这类行，
+    # 此前 calib join 漏了这一步，会让 D 矩阵把基线根本不承认的坏样本算成一次 run。
     rows = [pad(r) for r in gate.read_rows(history)]
     rows = [
         r for r in rows
-        if (args.env == "all" or r[7].strip() == args.env)
+        if gate.host_key_matches(r)
+        and (args.env == "all" or r[7].strip() == args.env)
         and (args.data == "all" or row_data(r) == args.data)
     ]
     blocks = load_blocks(Path(args.calib_dir))

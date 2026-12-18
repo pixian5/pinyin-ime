@@ -1,3 +1,9 @@
+## v0.9.499（2026-12-18）
+
+- 诊断链 host 指纹口径对齐：`gate-calib-join.py` 与 `gate-run-audit.py` 读 history 后统一按 `gate.host_key_matches(row)` 剔除 host 指纹与 `cpu`/`cores` 矛盾的坏行（与生产 `gate-threshold.py` / `gate-baseline-audit.py` / `gate-backtest.py` / `filter_perf_history.py` 同口径）；此前两处漏筛，坏行会进入 calib 配对（进而污染 `d_semantics_matrix.py` D 四口径）与 run 审计的 attempts/samples/红 run/连红统计。
+- 真表 `bench/perf-history.tsv` 663 行 / `read_rows` 659 行，`host_key_bad 0`，修复前后 `gate-run-audit --status`（除 age）、`--host-streaks`、`gate-calib-join --env ci`（md5 `96f9c46502d2b2309f6b94e5beb32f5e`）、`d_semantics_matrix --env ci`（md5 `85cba53220059d101edfa6bc2c2432cb`）全部逐位一致；当前数字零变化。
+- `test_gate_run_audit.py` 31→32（`GATE RUN AUDIT TEST 32/32 OK`）；`test_gate_calib_join.py` 38→41（夹具指纹改合法 CPU/核数指纹 + 新增 `case_host_key_mismatch` 3 断言，`GATE_CALIB_JOIN_TEST 41/41`）；`ci_static.sh` +2 守卫；只读诊断修复，阈值/判定/`bench/perf/thresholds.json` 未动；docs `docs/20261218-1429-*` 三篇。
+
 ## v0.9.498（2026-12-18）
 
 - `gate-threshold.py`：`--window`/`--min-samples` 只被 legacy `--mode relative` 的 `pick()` 读取，此前在 ratio/abs 模式静默忽略，容易被当成有效旋钮。现显式传入非默认值时在 stderr 打一行 `GATE THRESHOLD NOTE: mode=<mode> 不使用 --window/--min-samples（仅 --mode relative 生效）；忽略 window=… min-samples=…（默认 10/3）`，判定与 stdout 的 tab 字段逐位不变；两参数补帮助文案；`--window <1` / `--min-samples <1` 在跑判定前 exit 2。`gate-status.sh` 每次传的是配置默认值，不触发 NOTE。

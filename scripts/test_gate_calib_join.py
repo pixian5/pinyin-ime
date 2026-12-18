@@ -41,10 +41,13 @@ def check(name, cond, detail=""):
 
 
 def hrow(ts, p95, gate="ok", run="-", cpu="EPYC 7763", cores="4",
-         host="runnervmdxvd2", env="ci", data="host", thr="4.000", attempt="-"):
+         host="runnervmdxvd2", env="ci", data="host", thr="4.000", attempt="-",
+         host_fp=None):
+    # v0.9.499：夹具的 host 指纹必须与 CPU/核数一致（空只留给旧行），否则按坏样本被剔除。
+    fingerprint = f"{cpu}|{cores}|1 kB" if host_fp is None else host_fp
     return "\t".join([
         ts, "0.9.403", "decode-gate", "2.900", f"{p95:.3f}", "0", "0", env, thr, "0.0",
-        cpu, cores, host, "x", "1.2", gate, "ratio", data, run, attempt,
+        cpu, cores, host, fingerprint, "1.2", gate, "ratio", data, run, attempt,
     ])
 
 
@@ -287,12 +290,36 @@ def case_multi_attempt_paired():
     check("attempt no-probe 0", "no-probe 0" in proc.stdout, proc.stdout)
 
 
+def case_host_key_mismatch():
+    # v0.9.499：host 指纹与 CPU/核数列矛盾的行是坏样本（filter_perf_history 判 invalid），
+    # 与 gate-threshold 基线同口径剔除，不进 matched / blocks / D 矩阵。
+    rows = [
+        hrow("2026-12-12T10:00:20+00:00", 3.0, run="111"),
+        hrow("2026-12-12T10:10:20+00:00", 3.5, gate="fail", run="222", thr="4.000",
+             host_fp="Other CPU|4|1 kB"),
+    ]
+    calib_rows = [
+        crow("2026-12-12T10:00:00+00:00", "pre", "111", 20.0),
+        crow("2026-12-12T10:01:00+00:00", "post", "111", 20.0),
+        crow("2026-12-12T10:10:00+00:00", "pre", "222", 20.0),
+        crow("2026-12-12T10:11:00+00:00", "post", "222", 20.0),
+    ]
+    proc, _ = run_tool(rows, calib_rows)
+    check("host_key mismatch rc", proc.returncode == 0, proc.stderr)
+    check("host_key mismatch dropped before match",
+          "blocks 1" in proc.stdout and "rows 1" in proc.stdout and "matched 1" in proc.stdout,
+          proc.stdout)
+    check("host_key mismatch run absent",
+          "run 111 a-" in proc.stdout and "run 222" not in proc.stdout, proc.stdout)
+
+
 def main():
     for case in (case_basic, case_runid_outside_window, case_time_window,
                  case_time_window_miss, case_flip_green, case_flip_red,
                  case_no_calib, case_probe_pre_vs_mean, case_pair_same_speed,
                  case_d_thr_run, case_ref_scope_host, case_json,
-                 case_multi_attempt_legacy_no_mix, case_multi_attempt_paired):
+                 case_multi_attempt_legacy_no_mix, case_multi_attempt_paired,
+                 case_host_key_mismatch):
         case()
     total = passed + failed
     print(f"GATE_CALIB_JOIN_TEST {passed}/{total}")

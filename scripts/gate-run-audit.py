@@ -447,7 +447,9 @@ def main(argv=None):
             return 2
 
     gate = load_gate_module()
-    rows = gate.read_rows(Path(args.history))
+    # v0.9.499：与生产基线同口径跳过 host 指纹矛盾行（filter_perf_history 判 host_key_mismatch/
+    # invalid）；此前这里漏筛，会把基线丢弃的坏样本算进 attempts/samples 与红 run 统计。
+    rows = [row for row in gate.read_rows(Path(args.history)) if gate.host_key_matches(row)]
     if not rows:
         print(f"RUN AUDIT FAIL: history 为空或不可读 {args.history}", file=sys.stderr)
         return 2
