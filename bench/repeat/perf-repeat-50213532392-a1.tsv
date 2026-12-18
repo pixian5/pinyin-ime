@@ -1,0 +1,5 @@
+timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1	gate	judge	data	run_id	run_attempt
+2026-12-18T03:03:23+00:00	0.9.498	decode-gate	2.795	3.877	0.000	0.000	ci	3.947	1.76	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	INTEL(R) XEON(R) PLATINUM 8573C|4|16366488 kB	1.25	ok	ratio	host	50213532392	1
+2026-12-18T03:04:24+00:00	0.9.498	decode-gate	2.788	3.861	0.000	0.000	ci	3.949	2.23	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	INTEL(R) XEON(R) PLATINUM 8573C|4|16366488 kB	1.12	ok	ratio	host	50213532392	1
+2026-12-18T03:05:27+00:00	0.9.498	decode-gate	2.910	3.984	0.000	0.000	ci	3.951	-0.84	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	INTEL(R) XEON(R) PLATINUM 8573C|4|16366488 kB	1.27	fail	ratio	host	50213532392	1
+2026-12-18T03:06:29+00:00	0.9.498	decode-gate	2.881	3.943	0.000	0.000	ci	3.951	0.20	INTEL(R) XEON(R) PLATINUM 8573C	4	runnervmdxvd2	INTEL(R) XEON(R) PLATINUM 8573C|4|16366488 kB	1.12	ok	ratio	host	50213532392	1
