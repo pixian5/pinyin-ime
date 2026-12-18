@@ -1,0 +1,3 @@
+timestamp	cli_version	phase	run_id	run_attempt	host_name	cpu_model	cores	reps	loop	total_med_ms	total_min_ms	total_max_ms	cv_pct	type_med_ms	cand_med_ms
+2026-12-17T22:49:47+00:00	0.9.497	pre	50176325578	1	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor	4	3	100	21.413	21.278	21.738	1.10	21.307	0.104
+2026-12-17T22:53:35+00:00	0.9.497	post	50176325578	1	runnervmdxvd2	AMD EPYC 9V74 80-Core Processor	4	3	100	21.729	20.909	21.766	2.23	21.625	0.104
