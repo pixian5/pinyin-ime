@@ -723,8 +723,10 @@ def main():
                     help="ratio 上限；当前 p95 中位 / baseline 超过它判 fail")
     ap.add_argument("--baseline-stat", choices=("median", "p75"), default=DEFAULT_BASELINE_STAT,
                     help="ratio 基线统计量：median（默认）或 p75（opt-in，只读配置/本参数）")
-    ap.add_argument("--window", type=int, default=DEFAULT_WINDOW)
-    ap.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES)
+    ap.add_argument("--window", type=int, default=DEFAULT_WINDOW,
+                    help="relative 模式相对阈值的回看窗口条数（仅 --mode relative 生效；ratio/abs 忽略）")
+    ap.add_argument("--min-samples", type=int, default=DEFAULT_MIN_SAMPLES,
+                    help="relative 模式启用 relative 的最小样本数（仅 --mode relative 生效；ratio/abs 忽略）")
     ap.add_argument("--cpu", default="")
     ap.add_argument("--cores", type=int, default=0)
     ap.add_argument("--host", default="", help=argparse.SUPPRESS)
@@ -783,6 +785,23 @@ def main():
     if args.abs_ci <= 0 or args.abs_ci > args.cap:
         print("GATE THRESHOLD FAIL: abs-ci 必须在 (0, cap] 内", file=sys.stderr)
         raise SystemExit(2)
+    if args.window < 1:
+        print(f"GATE THRESHOLD FAIL: window 必须 >=1: {args.window}", file=sys.stderr)
+        raise SystemExit(2)
+    if args.min_samples < 1:
+        print(f"GATE THRESHOLD FAIL: min-samples 必须 >=1: {args.min_samples}", file=sys.stderr)
+        raise SystemExit(2)
+    # v0.9.498：--window/--min-samples 只被 legacy relative 的 pick() 读取，ratio/abs 模式
+    # 静默忽略它们曾让人误以为调了有效参数。这里不改判定、不动 stdout 的 tab 字段，
+    # 只在显式传入非默认值时打一行 stderr NOTE；gate-status.sh 传的是配置默认值，不会触发。
+    if args.mode != "relative" and (
+            args.window != DEFAULT_WINDOW or args.min_samples != DEFAULT_MIN_SAMPLES):
+        print(
+            f"GATE THRESHOLD NOTE: mode={args.mode} 不使用 --window/--min-samples"
+            f"（仅 --mode relative 生效）；忽略 window={args.window} min-samples={args.min_samples}"
+            f"（默认 {DEFAULT_WINDOW}/{DEFAULT_MIN_SAMPLES}）",
+            file=sys.stderr,
+        )
 
     all_rows = read_rows(Path(args.history))
     # 第 18 列 data 存在时按口径过滤；缺列（<18 列的老表）与 unknown 都算 host。

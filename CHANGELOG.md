@@ -1,3 +1,9 @@
+## v0.9.498（2026-12-18）
+
+- `gate-threshold.py`：`--window`/`--min-samples` 只被 legacy `--mode relative` 的 `pick()` 读取，此前在 ratio/abs 模式静默忽略，容易被当成有效旋钮。现显式传入非默认值时在 stderr 打一行 `GATE THRESHOLD NOTE: mode=<mode> 不使用 --window/--min-samples（仅 --mode relative 生效）；忽略 window=… min-samples=…（默认 10/3）`，判定与 stdout 的 tab 字段逐位不变；两参数补帮助文案；`--window <1` / `--min-samples <1` 在跑判定前 exit 2。`gate-status.sh` 每次传的是配置默认值，不触发 NOTE。
+- 真表 662 行实测（env ci，9V45 宿主）：默认与 `--window 1 --min-samples 99` stdout md5 同为 `3fb442d12b2c460102a4902d6329ae0f`，后者仅 stderr 多一行 NOTE；默认 stderr 为空。
+- `test_gate_threshold.py` 53→57（GATE_THRESHOLD_TEST 57/57 OK，+4 用例）；`ci_static.sh` +4 守卫；只读诊断提示，阈值/判定/`bench/perf/thresholds.json` 未动；docs `docs/20261218-1043-*` 三篇。
+
 ## v0.9.497（2026-12-18）
 
 - `gate-backtest.py`：新增只读 `--policy-scan`（`replay_policy()`/`policy_scan()`）——0b 选样口径同表回放：`host-first`（现状，宿主中位 / 回退分组中位）、`hybrid`（新宿主首跑借分组 p75，之后宿主中位）、`group-med`、`group-p75`；样本 `ratio_scoped`（env ci 481 行，含 fail 91），**含 fail 行回放判红但基线只用 green（gate!=fail）**；输出每口径红 / 硬红(基准视角) / 翻绿行与 run 单元 / 新红，翻绿行复用 `attribute_rows()` 六档归因并报放开真回归 N/M run；与其它扫描/回放互斥；默认三种调用输出与旧 HEAD md5 全 SAME（`--all-groups` `f81936e2…`、`--first-run` `39a58215…`、单组 `b7dba1c2…`）。

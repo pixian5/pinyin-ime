@@ -31,7 +31,7 @@ def _load_module():
     return module
 
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 53
+EXPECTED_CHECKS = 57
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -666,6 +666,72 @@ def main() -> int:
         assert proc.returncode == 2, proc
         assert "系数必须 >0" in proc.stderr, proc.stderr
         assert proc.stdout == "", proc.stdout
+        checks += 1
+
+        # v0.9.498：ratio 模式收到非默认 --window/--min-samples 时打 stderr NOTE，
+        # 判定与 stdout 的 tab 字段逐字节不变；默认值（gate-status 传配置默认）不打扰。
+        history = tmp / "perf-history.tsv"
+        history.write_text(HEADER + "\n" + "\n".join(
+            history_row(3.0 + i / 10, "host-a") for i in range(3)) + "\n", encoding="utf-8")
+        ratio_base = [
+            sys.executable, str(SCRIPT),
+            "--env", "local", "--history", str(history),
+            "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+            "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+            "--ratio-factor", "1.15", "--mode", "ratio",
+        ]
+        proc_default = subprocess.run(ratio_base, text=True, capture_output=True)
+        assert proc_default.returncode == 0, proc_default.stderr
+        assert "GATE THRESHOLD NOTE" not in proc_default.stderr, proc_default.stderr
+        proc_ignored = subprocess.run(
+            ratio_base + ["--window", "1", "--min-samples", "99"],
+            text=True, capture_output=True,
+        )
+        assert proc_ignored.returncode == 0, proc_ignored.stderr
+        assert proc_ignored.stdout == proc_default.stdout, (proc_default.stdout, proc_ignored.stdout)
+        assert "GATE THRESHOLD NOTE" in proc_ignored.stderr, proc_ignored.stderr
+        assert "忽略 window=1 min-samples=99" in proc_ignored.stderr, proc_ignored.stderr
+        checks += 1
+
+        # abs 模式同样惰性：非默认值给 NOTE、stdout 不变。
+        abs_base = [
+            sys.executable, str(SCRIPT),
+            "--env", "local", "--history", str(history),
+            "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+            "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0", "--mode", "abs",
+        ]
+        proc_abs = subprocess.run(abs_base, text=True, capture_output=True)
+        assert proc_abs.returncode == 0, proc_abs.stderr
+        proc_abs_note = subprocess.run(
+            abs_base + ["--min-samples", "99"], text=True, capture_output=True,
+        )
+        assert proc_abs_note.returncode == 0, proc_abs_note.stderr
+        assert proc_abs_note.stdout == proc_abs.stdout, (proc_abs.stdout, proc_abs_note.stdout)
+        assert "mode=abs" in proc_abs_note.stderr and "GATE THRESHOLD NOTE" in proc_abs_note.stderr, proc_abs_note.stderr
+        checks += 1
+
+        # legacy relative 模式它们是真生效的参数：不打 NOTE，且 window 1 < min-samples 99 → abs。
+        rel_base = [
+            sys.executable, str(SCRIPT),
+            "--env", "local", "--history", str(history),
+            "--cpu", "Test CPU", "--cores", "2", "--host", "host-a",
+            "--abs", "3.3", "--abs-ci", "4.0", "--cap", "4.0",
+            "--factor", "1.25", "--mode", "relative",
+        ]
+        proc_rel = subprocess.run(
+            rel_base + ["--window", "1", "--min-samples", "99"],
+            text=True, capture_output=True,
+        )
+        assert proc_rel.returncode == 0, proc_rel.stderr
+        assert "GATE THRESHOLD NOTE" not in proc_rel.stderr, proc_rel.stderr
+        assert proc_rel.stdout.rstrip("\n").split("\t")[1] == "abs", proc_rel.stdout
+        checks += 1
+
+        # 非法窗口/最小样本数必须在跑判定前 exit 2（避免 window=0/-1 这类输入静默乱切）。
+        proc_bad_w = subprocess.run(ratio_base + ["--window", "0"], text=True, capture_output=True)
+        assert proc_bad_w.returncode == 2 and "window 必须 >=1" in proc_bad_w.stderr, proc_bad_w
+        proc_bad_m = subprocess.run(ratio_base + ["--min-samples", "0"], text=True, capture_output=True)
+        assert proc_bad_m.returncode == 2 and "min-samples 必须 >=1" in proc_bad_m.stderr, proc_bad_m
         checks += 1
 
     # v0.9.468：开工快照的档位行。口径必须与 baseline 同源（baseline_pairs），

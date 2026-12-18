@@ -744,6 +744,11 @@ check "重复门禁按前序 fails 关趋势" grep -Fq '[ "$fails" -gt 0 ]' scri
 check "重复门禁测试覆盖带空格机型" grep -q '96-Core Processor' scripts/test_gate_repeat.sh
 check "bench/README 写清按 tab 分列" grep -q '读第 16 列必须按 tab 切分' bench/README.md
 check "阈值选择器过滤坏样本" grep -q 'sample_usable' scripts/gate-threshold.py
+# v0.9.498：--window/--min-samples 只在 legacy relative 生效，ratio/abs 收到非默认值打 stderr NOTE。
+check "ratio/abs 窗口参数惰性有 NOTE" grep -Fq 'GATE THRESHOLD NOTE' scripts/gate-threshold.py
+check "窗口参数帮助标明仅 relative" grep -Fq '仅 --mode relative 生效' scripts/gate-threshold.py
+check "阈值选择器校验 window/min-samples" bash -c 'grep -Fq "window 必须 >=1" scripts/gate-threshold.py && grep -Fq "min-samples 必须 >=1" scripts/gate-threshold.py'
+check "阈值自测覆盖窗口参数 NOTE" bash -c 'grep -Fq "GATE THRESHOLD NOTE" scripts/test_gate_threshold.py && grep -Fq "window 必须 >=1" scripts/test_gate_threshold.py'
 check "稳定门禁诊断用 over-thr" grep -Fq 'over-thr {over_thr}/{runs}' scripts/gate-stable.sh
 check "稳定门禁尾部用 thr 标签" grep -Fq '| thr {thr:.3f}' scripts/gate-stable.sh
 check "趋势诊断用 over-thr" grep -Fq 'over-thr {fields[16]}' scripts/perf_trend.py
