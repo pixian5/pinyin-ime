@@ -666,3 +666,7 @@ timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_mo
 2026-12-18T06:43:46+00:00	0.9.499	decode-gate	1.955	2.657	0.000	0.000	ci	3.058	13.11	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-139-5	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.05	ok	ratio	host	50241694563	1
 2026-12-18T06:44:30+00:00	0.9.499	decode-gate	1.962	2.654	0.000	0.000	ci	3.057	13.20	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-139-5	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.02	ok	ratio	host	50241694563	1
 2026-12-18T06:45:13+00:00	0.9.499	decode-gate	1.957	2.643	0.000	0.000	ci	3.056	13.51	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-139-5	Intel(R) Xeon(R) 6975P-C|4|16078392 kB	1.01	ok	ratio	host	50241694563	1
+2026-12-20T16:31:47+00:00	0.9.500	decode-gate	1.988	2.702	0.000	0.000	ci	3.128	13.62	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-69	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.03	ok	ratio	host	50650328475	1
+2026-12-20T16:32:31+00:00	0.9.500	decode-gate	1.998	2.716	0.000	0.000	ci	3.107	12.58	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-69	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.02	ok	ratio	host	50650328475	1
+2026-12-20T16:33:16+00:00	0.9.500	decode-gate	2.005	2.740	0.000	0.000	ci	3.115	12.02	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-69	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.01	ok	ratio	host	50650328475	1
+2026-12-20T16:34:01+00:00	0.9.500	decode-gate	2.018	2.743	0.000	0.000	ci	3.123	12.18	Intel(R) Xeon(R) 6975P-C	4	ip-10-0-135-69	Intel(R) Xeon(R) 6975P-C|4|16078396 kB	1.00	ok	ratio	host	50650328475	1
