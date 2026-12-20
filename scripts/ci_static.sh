@@ -963,6 +963,9 @@ check "addon 上屏脚本复用日志标记" grep -q 'addon_log_lib.sh' scripts/
 check "addon 自测复用日志标记" grep -q 'addon_log_lib.sh' scripts/test_addon_retry_path.sh
 check "addon 自测不再硬编码首轮标记" bash -c '! grep -qF "⚠ 自测注入" scripts/test_addon_retry_path.sh && ! grep -qF "🧾 首轮失败证据" scripts/test_addon_retry_path.sh'
 check "addon 上屏脚本不再硬编码重试文案" bash -c '! grep -qF "↻ 长句失败" scripts/test_addon_phrases.sh'
+# v0.9.523：自测注入不再真跑首轮（0.9.522 CI 双跑抢焦点把重试自测判红），控制流用桩单测守。
+check "addon 自测注入不重复真跑首轮" grep -qF '首轮跳过真实敲键' scripts/test_addon_phrases.sh
+check "addon 注入控制流单测通过" bash scripts/test_addon_retry_inject.sh
 check "addon 首轮失败证据落盘" grep -q 'ADDON_RETRY_EVIDENCE_DIR' scripts/test_addon_phrases.sh
 # v0.9.446：D 四口径只读矩阵，供拍板；不允许它改判定。
 check "D 四口径矩阵脚本存在" test -x scripts/d_semantics_matrix.py

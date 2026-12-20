@@ -68,19 +68,24 @@ for item in "${CASES[@]}"; do
     echo "--- $input → $expect ---"
     attempt=1
     while :; do
+        # v0.9.523：自测注入改成「首轮不真实敲键」，直接宣告注入失败并进入重试。
+        # 0.9.522 CI（run 50689368980）实证：首轮真实跑通后紧接着再跑第二遍，会出现
+        # 只捕获到尾部「owgngaidongzuojichu」的抢焦点抖动，于是把「重试分支自测」本身判红。
+        # 注入的目的只是让重试分支被走到并验证第二遍能真实上屏，首轮真假跑没有信息量，
+        # 去掉它既省一半时间，也消掉这条双跑竞态。
+        if [ "$attempt" = 1 ] && [ "${ADDON_FORCE_LONG_FAIL_ONCE:-0}" = 1 ]; then
+            echo "  ${ADDON_LOG_INJECT}：首轮跳过真实敲键，直接验证重试分支"
+            echo "  ${ADDON_LOG_RETRY}（排除一次性时序抖动）"
+            ADDON_FORCE_LONG_FAIL_ONCE=0
+            attempt=2
+            continue
+        fi
         log="$(mktemp /tmp/pinyin-addon-case.XXXXXX)"
         if PINYINIME_TEST_INPUT="$input" PINYINIME_TEST_EXPECT="$expect" \
            bash scripts/test_runtime_fcitx5.sh >"$log" 2>&1; then
             if grep -q "运行时冒烟：6 通过，0 失败，0 跳过" "$log"; then
-                # v0.9.444：仅自测模式，把首次成功伪装成失败，验证重试分支本身。
-                if [ "${ADDON_FORCE_LONG_FAIL_ONCE:-0}" = 1 ] && addon_should_retry_long_sentence "${#input}" "$attempt"; then
-                    echo "  ${ADDON_LOG_INJECT}：首轮成功按失败处理，强制走重试分支"
-                    echo "  ${ADDON_LOG_RETRY}（排除一次性时序抖动）"
-                    ADDON_FORCE_LONG_FAIL_ONCE=0
-                    rm -f "$log"
-                    attempt=2
-                    continue
-                fi
+                # v0.9.523：原先「首轮跑通后伪装失败」的注入块已上移到循环入口（不再真跑首轮），
+                # 这里只负责正常判定通过。
                 echo "  ${ADDON_LOG_PASS}$input + 空格 → $expect"
                 PASS=$((PASS + 1))
                 rm -f "$log"
