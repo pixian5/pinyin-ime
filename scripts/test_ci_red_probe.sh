@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=35
+EXPECTED_CHECKS=39
 checks=0
 fails=0
 
@@ -192,6 +192,24 @@ expect "$([ "$rc_missing" = "0" ] && printf '%s' "$out_missing" | grep -q 'skip'
 printf '{"window": 0, "cap_ms": -1, "ratio_factor": 1.15}\n' > "$TMP/bad.json"
 out_bad="$(HISTORY="$HIST" CONFIG="$TMP/bad.json" bash "$SCRIPT" 2>&1)"; rc_bad=$?
 expect "$([ "$rc_bad" = "0" ] && printf '%s' "$out_bad" | grep -q 'warn' && echo 1 || echo 0)" "坏 config：warn 且退出码 0"
+
+# v0.9.504：abs 口径下不再打 ratio 旋钮的 axes 摘要（cap 4.1 / refresh k / combo 在 abs 下无意义），
+# 改为「mode + 红宿主」四行，红跑日志直接指向要修的机器。
+# 注意：夹具 CFG 只带 window/cap/ratio_factor、没有 schema，perf_thresholds 会判非法 → 口径回落 ratio，
+# 所以 abs 夹具必须以仓库真配置为底再改 ci_mode，否则测到的是「配置坏了」而不是「abs 分支」。
+CFG_ABS="$TMP/cfg_abs.json"
+python3 - "$CFG_ABS" <<'PYJSON'
+import json,sys
+d=json.load(open("bench/perf/thresholds.json"))
+d["ci_mode"]="abs"
+json.dump(d,open(sys.argv[1],"w"),ensure_ascii=False)
+PYJSON
+out_abs="$(HISTORY="$HIST" CONFIG="$CFG_ABS" bash "$SCRIPT" 2>&1)"
+expect "$(printf '%s' "$out_abs" | grep -q 'mode | abs |' && echo 1 || echo 0)" "abs 口径打 mode | abs 行"
+expect "$(printf '%s' "$out_abs" | grep -q 'axes | cap |' && echo 0 || echo 1)" "abs 口径不再打 ratio 的 axes | cap"
+expect "$(printf '%s' "$out_abs" | grep -q 'axes | rescue |' && echo 0 || echo 1)" "abs 口径不再打 ratio 的 axes | rescue"
+abs_lines="$(printf '%s\n' "$out_abs" | wc -l | tr -d ' ')"
+expect "$([ "$abs_lines" -le 25 ] && echo 1 || echo 0)" "abs 口径输出行数受控（实测 ${abs_lines} 行 <= 25）"
 
 if [ "$checks" != "$EXPECTED_CHECKS" ]; then
   echo "FAIL check 数量 $checks != 预期 $EXPECTED_CHECKS"

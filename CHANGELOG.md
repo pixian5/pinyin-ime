@@ -1,3 +1,9 @@
+## v0.9.504（2026-12-21）
+
+- 红跑探针按 CI 实际口径分流：`ci_red_probe.sh` 先解析 `PINYIN_IME_GATE_MODE` > 配置 `ci_mode` > ratio，`abs` 口径下不再打 ratio 旋钮的 axes 六行（cap 4.1 / refresh k / combo 在 abs 下无意义，会把排查带偏），改为 `mode | abs` + `abs-red-report` 的 summary/前 3 台红宿主，最多 5 行；ratio 口径输出与 0.9.503 完全一致（仍 24 行，不新增 mode 行）。
+- 自测 35 → 39 条：新增「abs 打 mode 行」「abs 不打 axes cap/rescue」「abs 行数 ≤25」四条；abs 夹具必须以仓库真配置为底改 `ci_mode`——原合成夹具缺 `schema` 会被 `perf_thresholds` 判非法并回落 ratio，测出来是「配置坏了」而非 abs 分支（已踩过）。
+- 不改读行口径/判定/阈值/门禁结论；`CI RED PROBE TEST 39/39`。docs `docs/20261221-2050-*` 三篇。
+
 ## v0.9.503（2026-12-21）
 
 - 坏行从「看得见」升级为「拦得住」：`ci_static.sh` 新增守卫 `python3 scripts/history_shape.py --history bench/perf-history.tsv --strict`——真表出现短行 / p95 非数字 / p95≤0 时 CI 直接红（此前这些行只被静默 `continue`，丢一条 `gate=fail` 等于抹掉一次红）。拼写错（`mode-typo`）仍**只报不拦**，与 abs 拍板页口径一致。

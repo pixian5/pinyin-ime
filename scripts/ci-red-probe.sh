@@ -193,6 +193,33 @@ axis_lines() { # 标签，行首正则，排除正则（空不过滤），gate-b
     say "axes | ${tag} | 取证失败，跳过（不影响 job 结论）"
   fi
 }
+# v0.9.504：CI 已切 abs（0.9.501），ratio 旋钮（cap 4.1 / refresh k / combo）在 abs 口径下没有意义，
+# 红跑日志还印这几行只会误导排查方向。这里先解析「本次 CI 到底按哪个口径判」，再分叉：
+#   abs   → 只打「红的是哪几台」（复用 abs-red-report，最多 4 行）
+#   ratio → 保留原 axes 六行摘要
+# 口径解析顺序与门禁一致：显式 PINYIN_IME_GATE_MODE > 配置 ci_mode（自测用 --config 传合成文件）> ratio。
+EFF_MODE="${PINYIN_IME_GATE_MODE:-}"
+if [ -z "$EFF_MODE" ]; then
+  MODE_SHELL="$(python3 scripts/perf_thresholds.py $([ -n "$CONFIG" ] && printf -- '--config %s' "$CONFIG") --shell 2>/dev/null || true)"
+  EFF_MODE="$(printf '%s\n' "$MODE_SHELL" | sed -n 's/^CI_MODE=//p' | head -n 1)"
+fi
+[ -z "$EFF_MODE" ] && EFF_MODE="ratio"
+if [ "$EFF_MODE" = "abs" ]; then
+  # ratio 口径不额外打 mode 行（axes 六行已隐含 ratio，且预算卡 25 行不留余量）。
+  say "mode | abs | CI 判定口径（ratio 旋钮不适用，红 = p95 > abs 4.0，下列为红宿主）"
+  # abs：红 = p95 > ci_abs_ms。这里只取 summary + 前 3 台宿主，超出预算由 emit 截断。
+  ABS_LINES="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env ci --top 3 2>/dev/null || true)"
+  if [ -n "$ABS_LINES" ]; then
+    while IFS= read -r line; do
+      [ -n "$line" ] && say "${line#ABS RED | }"
+    done <<< "$ABS_LINES"
+  else
+    say "abs | 取证失败，跳过（不影响 job 结论）"
+  fi
+  say "done"
+  exit 0
+fi
+
 # v0.9.490：补第 7 条 axes 摘要 `eff`——CAP SCAN 的「被 cap 削了多少行 / eff-factor」行。
 # cap 4.0 红数与 cap 4.1 红数只说明差几个，eff 行回答「cap 把 1.15 的余量实际削到了多少」。
 # 只取基准 cap 4 的 eff 行（被削 / 未被削两种文案都算命中）；探针实测 23→24 行（预算 25 内，超 25 由 emit 截断）。

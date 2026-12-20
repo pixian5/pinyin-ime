@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.503`（2026-12-21）
+当前源码版本：`0.9.504`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -27,6 +27,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 
 ## 【当前开发进度】【下一步待实现】
 - **坏行拦 CI（0.9.503）**：`ci_static.sh` 新增 `history_shape.py --strict` 守卫——真表出现短行 / p95 非数字 / p95≤0 时 CI 直接红（此前只静默跳过，丢一条 `gate=fail` 等于抹掉一次红）；拼写错（`mode-typo`）仍只报不拦。真表 679 行 `used 675 / bad 0 / skip-mode 4`，守卫零触发；`HISTORY SHAPE TEST 21/21`、`ci_static` 全过（`MIRROR OK 0.9.503`）。只加守卫，不改读行口径/判定/阈值。详见 [正文](docs/20261221-1750-坏行拦CI-豆包.md) · [当前开发进度](docs/20261221-1750-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1750-下一步待实现-豆包.md)。
+- **探针按口径分流（0.9.504）**：`ci_red_probe.sh` 先解析 `PINYIN_IME_GATE_MODE` > 配置 `ci_mode` > ratio；`abs` 下不再打 cap 4.1 / refresh k / combo 这些 ratio 旋钮摘要（abs 下无意义、会带偏排查），改为 `mode | abs` + 红宿主 top3，最多 5 行；ratio 路径输出与 0.9.503 逐行一致。`CI RED PROBE TEST 39/39`。详见 [正文](docs/20261221-2050-探针按口径分流-豆包.md) · [当前开发进度](docs/20261221-2050-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2050-下一步待实现-豆包.md)。
 - **abs 口径红行报表 `abs-red-report.py`（0.9.502）**：切 `ci_mode: abs` 后 ratio 旋钮（cap 4.1 / refresh k / hostcombo）失效，红跑后需要的是「红的是哪几台 / 每台 p95 离 4.0 多远 / 集中在哪几个 run」——新增只读脚本复用 `read_rows_with_stats` 与配置阈值，输出 `ABS RED | summary/host/run` 三类行。真表实测（671 行 / used 551）：`red 33 / hosts 3` —— 7763 26 条（worst 4.417，over 10.4%）· 8370C 4 条（4.258）· 9V74 3 条（4.173），run 单元 12，最新红行停在 2026-12-16；`ABS_RED_REPORT_TEST 9/9`、`ci_static` +4 守卫（`MIRROR OK 0.9.502`）。只读脚本，阈值/判定未动。详见 [正文](docs/20261221-1725-abs口径红行报表-豆包.md) · [当前开发进度](docs/20261221-1725-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1725-下一步待实现-豆包.md)。
 - **CI 门禁切绝对阈值 4.0 + 最小样本收紧到 3（0.9.501，B 方案）**：`bench/perf/thresholds.json` 的 `ci_mode` 由空（沿用 ratio）改 **`abs`**——CI 侧一律按 `ci_abs_ms`=4.0（cap 4.0）判定，不再按同宿主 p95 中位抬阈值，治的是 9V45/8370C 小样本桶「基线停旧档、机器已快仍判红」（baseline-deadlock），也堵住「整机变慢但 ratio 未超」；`host_min_samples`/`group_min_samples` 由 1 收紧到 **3**（样本<3 不当基线，只影响 ratio 路径与 `data_seed`）。真表 667 行复算：**green 零翻红**（p95 全 ≤4.0）、61 条 ratio-fail（p95 ≤4.0）回归通过、33 条 p95>4.0 仍红；`GATE_THRESHOLD_TEST 58/58`、`GATE_STATUS_TEST 55/1skip/56`、`ci_static` 全过（`MIRROR OK 0.9.501`）。详见 [正文](docs/20261221-1655-CI切绝对阈值4.0-豆包.md) · [当前开发进度](docs/20261221-1655-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1655-下一步待实现-豆包.md)。
 - **红跑探针行数预算 25 落地（0.9.500）**：`scripts/ci-red-probe.sh` 新增 `PROBE_MAX_LINES="${PROBE_MAX_LINES:-25}"`，`say` 攒进 `PROBE_LINES`、由 `emit()` 经 `trap emit EXIT` 统一出口——≤25 行原样输出，>25 行保留前 24 行 + `…(截断：探针共 N 行，预算 25…)`，不改退出码；依据是 2026-12-20 拉 4 次判红 run（`49736222036`/`49744794190`/`50176325578`/`50213532392`）的 `start`→`done` 整块**全部恰好 25 行**、绿 run `50241694563` 无探针块；同时修掉两条绕过预算的旁路（第 3 段 `printf | awk` 与审计失败分支 `sed` 改走 `say`，顺带修好 `start` 排到 TAIL 之后的顺序错位）；`CI RED PROBE TEST` 32→**35/35 OK**、`ci_static` +4 守卫（`MIRROR OK 0.9.500`、`CHANGELOG_SEQUENCE 231 versions`）；只改探针输出形态与自测，阈值/判定/`thresholds.json`/产品代码未动。详见 [正文](docs/20261221-1635-探针行数预算25落地-豆包.md) · [当前开发进度](docs/20261221-1635-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1635-下一步待实现-豆包.md)。
