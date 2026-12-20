@@ -31,7 +31,7 @@ def _load_module():
     return module
 
 # 用例总数写死并在结尾断言：加用例忘了改这里会直接失败，不会出现 "29/27" 这种没人看的告示。
-EXPECTED_CHECKS = 57
+EXPECTED_CHECKS = 58
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -101,6 +101,11 @@ def run_case(
             "--cpu", cpu, "--cores", "2", "--host", host,
             "--abs", abs_ms, "--abs-ci", "4.0", "--cap", "4.0",
             "--factor", "1.25", "--min-samples", "3",
+            # v0.9.501：默认配置已把 host/group_min_samples 收紧到 3（CI 侧还切了 abs）。
+            # 本文件绝大多数用例验的是 ratio 判定/种子/新鲜度逻辑，需要 n=1 也能当基线，
+            # 所以统一显式钉住 1；想验默认收紧的用例自己传 --host-min-samples 3。
+            *([] if any(a.endswith("--host-min-samples") for a in (extra or [])) else ["--host-min-samples", "1"]),
+            *([] if any(a.endswith("--group-min-samples") for a in (extra or [])) else ["--group-min-samples", "1"]),
             "--mode", mode,
             *(["--guard", guard_ms] if guard_ms is not None else []),
             *(extra or []),
@@ -439,11 +444,20 @@ def main() -> int:
 
         # 单条陈旧样本（CI 坏宿主的真实形态）：n=1、since == until、age 很大——这就是
         # 「拿三天前/一个月前的单条样本判今天的机器」在快照上的样子。
+        # 显式 --host-min-samples 1 保留旧行为，本用例只验新鲜度口径。
         fields = run_case(tmp, [history_row(3.1, "host-a", ts="2026-01-02T09:00:00+08:00")],
-                          extra=["--spread"], mode="ratio")
+                          extra=["--spread", "--host-min-samples", "1"], mode="ratio")
         assert fields[16] == "host" and fields[18] == "1", fields
         assert fields[24] == fields[25] == "2026-01-02T09:00", fields
         assert float(fields[26][:-1]) > 30, fields
+        checks += 1
+
+        # v0.9.501：默认配置 host_min_samples 由 1 收紧到 3 —— 单条样本不再当宿主基线，
+        # 直接 group-skip（不再拿一条三天前的样本判今天的机器）。这条守住「默认更保守」。
+        fields = run_case(tmp, [history_row(3.1, "host-a", ts="2026-01-02T09:00:00+08:00")],
+                          extra=["--spread", "--host-min-samples", "3", "--group-min-samples", "3"],
+                          mode="ratio")
+        assert fields[16] == "group-skip" and fields[18] == "0", fields
         checks += 1
 
         # 回退到 cpu-group 时，分散度统计的也是该分组样本，不是全部历史。

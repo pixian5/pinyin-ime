@@ -1,3 +1,10 @@
+## v0.9.501（2026-12-21）
+
+- CI 门禁口径按 B 方案落地（配置驱动，不改代码路径）：`bench/perf/thresholds.json` 的 `ci_mode` 由 `""`（沿用 ratio）改为 **`abs`**，CI 侧一律按绝对阈值 `ci_abs_ms`（4.0，cap 4.0）判定，不再按同宿主 p95 中位 ratio 抬阈值——9V45/8370C 这类小样本桶的基线常年停在旧档，机器已变快仍判红（baseline-deadlock），也会放过「整机变慢但 ratio 未超」。
+- 同时把 `host_min_samples` / `group_min_samples` 由 1 收紧到 **3**：样本不足 3 条的宿主/分组不再当基线（ratio 回退链更保守，只影响 ratio 路径与 `data_seed`，abs 判定不读基线）。
+- 只读复算（真表 667 行、env ci）：改 abs 4.0 后**当前所有 green 行零翻红**（p95 全部 ≤4.0），61 条 ratio-fail 行（p95 ≤4.0）回归通过，33 条 p95 >4.0 仍红；`gate-threshold.py --mode abs --env ci` 输出 `4.000	abs`，`perf_thresholds.py --shell` 导出 `CI_MODE=abs`、`GROUP_MIN_SAMPLES=3`。
+- 测试随默认值调整：`test_gate_threshold.py` 57→**58**（`GATE_THRESHOLD_TEST 58/58 OK`，新增「单条样本默认 group-skip」用例，并把验 ratio/种子/新鲜度的用例显式钉住 `--host-min-samples 1` 以保持原意）；`test_gate_status.sh` **55 pass / 1 skip / 56**（默认 group-min 断言改 3、chroot seed 夹具补第三条样本）。`ci_static` 全过（`MIRROR OK 0.9.501`、`CHANGELOG_SEQUENCE 232 versions`）。docs `docs/20261221-1655-*` 三篇。
+
 ## v0.9.500（2026-12-21）
 
 - 红跑探针行数预算落地（C 方案，预算 25）：`scripts/ci-red-probe.sh` 新增 `PROBE_MAX_LINES="${PROBE_MAX_LINES:-25}"`（依据：2026-12-20 拉 4 次判红 run 的 `build-eval` 日志，`start`→`done` 全部恰好 25 行；绿 run 无探针块），`say` 改为攒进 `PROBE_LINES`、由 `emit()` 经 `trap emit EXIT` 统一出口打印——≤25 行原样输出，>25 行保留前 24 行 + 末行 `…(截断：探针共 N 行，预算 25，已保留前 24 行)`，截断不改变退出码（探针仍只读、失败不拖 red job）。

@@ -444,8 +444,9 @@ else
     bad "THR 行缺 group-min-samples" "$(grep '^GATE STATUS THR' <<< "$G_OUT")"
 fi
 D_OUT="$(bash scripts/gate-status.sh --env local 2>&1)"
-if grep -q "| group-min-samples 1 |" <<< "$D_OUT" && grep -qE "level (cpu-group|host|global-skip|seed-host|seed-cpu-group) \|" <<< "$D_OUT"; then
-    ok "默认 group-min 1 不改变现状"
+# v0.9.501：默认 host/group_min_samples 由 1 收紧到 3（B 方案配套），状态行要如实打印。
+if grep -q "| host-min-samples 3 | group-min-samples 3 |" <<< "$D_OUT" && grep -qE "level (cpu-group|host|global-skip|seed-host|seed-cpu-group) \|" <<< "$D_OUT"; then
+    ok "默认 host/group-min 3（v0.9.501 收紧）"
 else
     bad "默认 group-min 应保持旧行为" "$(grep '^GATE STATUS THR' <<< "$D_OUT")"
 fi
@@ -653,7 +654,8 @@ fp = f"{cpu}|{cores}|{mem}"
 header = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\t"
           "margin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata")
 rows = []
-for p95 in ("3.100", "3.120"):
+# v0.9.501：默认 host_min_samples=3，两条样本已不够当宿主基线 → 补第三条。
+for p95 in ("3.100", "3.120", "3.140"):
     margin = (4.0 - float(p95)) / 4.0 * 100.0
     rows.append("\t".join(["2026-12-11T22:00:00+08:00", "0.9.999", "decode-gate", "2.500",
                            p95, "0.000", "0.000", "local", "4.000", f"{margin:.2f}",
