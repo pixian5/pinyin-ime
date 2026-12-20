@@ -236,18 +236,33 @@ def mix_text(env: str, policy: str, pt: float, runs: list, pairs: dict,
     reds = [r for r in runs if r.get("gate") == "fail"]
     tally, no_calib = mix_tally(runs, pairs, versions, cap, factor, policy=policy)
     banded = sum(tally.values())
+    # v0.9.511：全表红数与「最近 24h 红数」一起给。历史红 27 条会让每天的 REDMIX 看着像天天在红，
+    # 而实际最近 24h 往往是 0；只报总数或只报窗口数都会误导，两个数并排最省事。
+    recent = 0
+    for r in reds:
+        ts = r.get("first_ts") or ""
+        if not ts:
+            continue
+        try:
+            when = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc) - when).total_seconds() <= 24 * 3600:
+            recent += 1
     if policy == "abs":
         # abs 下没有 cap 墙/僵死这两个自伤档（thr 恒等 cap），「自伤嫌疑」是 ratio 专有指标，不硬算。
         parts = " | ".join(f"{k} {tally[k]}" for k in ("abs-noise", "abs-slow", "abs-regression", "abs-boundary"))
         return (
-            f"RED MIX | env {env} | policy {policy} thr {pt:g} | 红 {len(reds)} 次 | 可分档 {banded} | "
-            f"无标定 {no_calib} | {parts}"
+            f"RED MIX | env {env} | policy {policy} thr {pt:g} | 红 {len(reds)} 次（24h 内 {recent}）| "
+            f"可分档 {banded} | 无标定 {no_calib} | {parts}"
         )
     self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
     pct = (self_harm / banded * 100.0) if banded else 0.0
     return (
-        f"RED MIX | env {env} | policy {policy} thr {pt:g} | 红 {len(reds)} 次 | 可分档 {banded} | "
-        f"无标定 {no_calib} | 自伤嫌疑（cap 墙+僵死）{self_harm}/{banded} {pct:.0f}%"
+        f"RED MIX | env {env} | policy {policy} thr {pt:g} | 红 {len(reds)} 次（24h 内 {recent}）| "
+        f"可分档 {banded} | 无标定 {no_calib} | 自伤嫌疑（cap 墙+僵死）{self_harm}/{banded} {pct:.0f}%"
     )
 
 

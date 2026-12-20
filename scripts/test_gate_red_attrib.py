@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = Path(__file__).with_name("gate-red-attrib.py")
-EXPECTED_CHECKS = 23
+EXPECTED_CHECKS = 25
 
 
 def load_module():
@@ -156,6 +156,26 @@ def main() -> int:
                                   policy="ratio", policy_threshold=4.0)
     expect(info_ratio["bucket"] in mod.HINTS and not info_ratio["bucket"].startswith("abs-"),
            "ratio 口径仍用六档（不出现 abs-* 档）")
+
+
+    # 13. v0.9.511：全表红数与 24h 内红数并排给，避免每天看 REDMIX 以为天天在红。
+    expect("24h 内 0" in proc_mix.stdout or "24h 内 " in proc_mix.stdout,
+           "RED MIX 同时报「24h 内」红数")
+    # 用合成 runs 验计数：一条 1 小时前、一条 3 天前。
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    fake_runs = [
+        {"run": "n1", "run_attempt": "1", "gate": "fail", "p95_med": 4.2, "p95_min": 4.2,
+         "p95_max": 4.2, "thr": 4.0, "host": "h", "cpu": "c",
+         "first_ts": (now - timedelta(hours=1)).isoformat()},
+        {"run": "n0", "run_attempt": "1", "gate": "fail", "p95_med": 4.2, "p95_min": 4.2,
+         "p95_max": 4.2, "thr": 4.0, "host": "h", "cpu": "c",
+         "first_ts": (now - timedelta(days=3)).isoformat()},
+    ]
+    fake_pairs = {("n1", "1"): {"probe_ratio_pct": 0.0, "p95_ratio_pct": 0.0, "residual_pp": 0.0,
+                                "prev": "-", "prev_attempt": "-"}}
+    txt = mod.mix_text("ci", "abs", 4.0, fake_runs, fake_pairs, {}, 4.0, 1.15)
+    expect("红 2 次（24h 内 1）" in txt, "mix_text：24h 内计数只数窗口内的红")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")
