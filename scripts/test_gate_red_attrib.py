@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = Path(__file__).with_name("gate-red-attrib.py")
-EXPECTED_CHECKS = 25
+EXPECTED_CHECKS = 27
 
 
 def load_module():
@@ -176,6 +176,19 @@ def main() -> int:
                                 "prev": "-", "prev_attempt": "-"}}
     txt = mod.mix_text("ci", "abs", 4.0, fake_runs, fake_pairs, {}, 4.0, 1.15)
     expect("红 2 次（24h 内 1）" in txt, "mix_text：24h 内计数只数窗口内的红")
+
+
+    # 14. v0.9.512：sidecar 归档把已复核的 run 从归因/REDMIX 里排除，不动 history。
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        arc = Path(td) / "archive.tsv"
+        arc.write_text("run_id\tattempt\treason\tdate\n50213532392\t1\t历史红\t2026-12-22\n", encoding="utf-8")
+        out_arc = subprocess.run([sys.executable, str(SCRIPT), "--archive", str(arc), "--mix"],
+                                 text=True, capture_output=True).stdout
+        expect("红 26 次" in out_arc, "归因 --mix 排除已归档 run（27 → 26）")
+        out_keep = subprocess.run([sys.executable, str(SCRIPT), "--archive", str(arc), "--keep-archived", "--mix"],
+                                  text=True, capture_output=True).stdout
+        expect("红 27 次" in out_keep, "--keep-archived 审计时仍看全量（27）")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

@@ -70,6 +70,19 @@ def main() -> int:
         out = run_case(tmp, [row(4.1, "CPU-A"), row(4.2, "CPU-B"), row(4.3, "CPU-C")], ["--thr", "4.0", "--top", "2"])
         expect(out.count("ABS RED | host |") == 2, "--top 2 只列两台宿主")
 
+        # 6) v0.9.512：sidecar 归档——被归档的 run 默认不计红，summary 打 archived N；
+        #    --keep-archived 审计时能还原全量。history 一行都没删。
+        arc = tmp / "archive.tsv"
+        arc.write_text("run_id\tattempt\treason\tdate\n9\t1\t历史红\t2026-12-22\n", encoding="utf-8")
+        arows = [row(4.4, "CPU-A", run="9"), row(4.5, "CPU-B", run="10")]
+        out = run_case(tmp, arows, ["--thr", "4.0", "--archive", str(arc)])
+        expect("red 1" in out and "archived 1" in out, "归档的 run 默认不计红且打 archived 1")
+        expect("CPU-A" not in out, "归档宿主不进明细")
+        out_keep = run_case(tmp, arows, ["--thr", "4.0", "--archive", str(arc), "--keep-archived"])
+        expect("red 2" in out_keep and "archived" not in out_keep, "--keep-archived 还原全量且不报 archived")
+        out_none = run_case(tmp, arows, ["--thr", "4.0", "--archive", str(tmp / "missing.tsv")])
+        expect("red 2" in out_none and "archived" not in out_none, "清单不存在时等价于未归档（零影响）")
+
         # 5) v0.9.507：--since 只留口径切换后的行，被截掉的条数必须如实打出来（不许静默）。
         from datetime import datetime, timedelta
         now = datetime.now().astimezone()

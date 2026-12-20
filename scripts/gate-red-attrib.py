@@ -40,6 +40,9 @@ REPO = Path(__file__).resolve().parent.parent
 DEFAULT_HISTORY = REPO / "bench" / "perf-history.tsv"
 DEFAULT_CALIB = REPO / "bench" / "calib"
 DEFAULT_CONFIG = REPO / "bench" / "perf" / "thresholds.json"
+DEFAULT_ARCHIVE = REPO / "bench" / "perf-archive.tsv"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import perf_archive  # noqa: E402  （sidecar 归档清单，v0.9.512）
 
 
 def classify(*, p95_med: float, thr: float, cap: float, factor: float,
@@ -272,6 +275,9 @@ def main(argv=None):
     ap.add_argument("--calib-dir", default=str(DEFAULT_CALIB))
     ap.add_argument("--config", default=str(DEFAULT_CONFIG))
     ap.add_argument("--env", default="ci", choices=["ci", "local", "all"])
+    ap.add_argument("--archive", default=str(DEFAULT_ARCHIVE),
+                    help="归档清单 TSV（默认 bench/perf-archive.tsv；缺省视为空，零影响）")
+    ap.add_argument("--keep-archived", action="store_true", help="把已归档的 run 也算进红（审计用）")
     ap.add_argument("--run", default="", help="指定 run id（默认取最近一次红跑）")
     ap.add_argument("--attempt", default="", help="配合 --run 指定 attempt")
     ap.add_argument("--mix", action="store_true",
@@ -301,6 +307,11 @@ def main(argv=None):
         print(f"GATE RED ATTRIB | skipped | {exc}")
         return 0
     runs = payload.get("runs") or []
+    if not args.keep_archived:
+        archived = perf_archive.load_archived(Path(args.archive))
+        if archived:
+            # 归因与 REDMIX 都是「还没复核的红」视角；已归档的 run 不参与，否则天天报同一批旧红。
+            runs = [r for r in runs if (r.get("run"), r.get("run_attempt")) not in archived]
     if not runs:
         print("GATE RED ATTRIB | skipped | 无标定 run")
         return 0

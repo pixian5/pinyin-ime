@@ -228,6 +228,13 @@ check "红跑归因单测通过" python3 scripts/test_gate_red_attrib.py
 # v0.9.473：红跑归因要能汇总成「我们有多少红是自伤」。没有 calib pair 的红必须单列，
 # 塞进 boundary-noise 等于把「缺数据」报成「边界噪声」——那是编数。
 check "归因提供 --mix 分布" grep -Fq -- '"--mix"' scripts/gate-red-attrib.py
+# v0.9.512：红跑归档走 sidecar（bench/perf-archive.tsv），不删 history 行；缺省空清单零影响。
+check "归档清单工具存在" test -x scripts/perf_archive.py
+check "归档清单工具单测通过" python3 scripts/test_perf_archive.py
+check "归档清单文件存在（可为空表头）" test -f bench/perf-archive.tsv
+check "报表支持归档清单" grep -Fq -- '"--archive"' scripts/abs-red-report.py
+check "归因支持归档清单" grep -Fq -- '"--archive"' scripts/gate-red-attrib.py
+check "报表可关闭归档过滤（审计）" grep -Fq -- '"--keep-archived"' scripts/abs-red-report.py
 check "归因缺标定的红单列" grep -Fq 'not in pairs' scripts/gate-red-attrib.py
 check "gate-status 调红跑归因" grep -Fq 'gate-red-attrib.py --env ci' scripts/gate-status.sh
 check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh

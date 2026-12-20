@@ -1,3 +1,10 @@
+## v0.9.512（2026-12-22）
+
+- 红跑归档改为 **sidecar 清单**：新增 `bench/perf-archive.tsv`（`run_id / attempt / reason / date`）与 `scripts/perf_archive.py`（`--add / --remove / --list / --json`）。**不动 history 主表、不删任何行**：清单默认只有表头，等价于零影响；删掉文件即完全回滚。
+- 消费者接入：`abs-red-report.py` 与 `gate-red-attrib.py`（含 `--mix` / `--both` / 开工快照 REDMIX）默认排除已归档 run，`abs-red-report` summary 打 `archived N`；两边都提供 `--keep-archived` 供审计还原全量。
+- 单测：`PERF_ARCHIVE_TEST 8/8`（读写往返、缺省视为空、attempt 缺省记 `-`、remove 缺条目 exit 3、add 缺 run_id exit 2）、`ABS_RED_REPORT_TEST 17/17`（归档 3 条）、`GATE_RED_ATTRIB_TEST 27/27`（归档 2 条）；`ci_static` 新增 6 条归档守卫。
+- 只加「标记与过滤」，不改阈值/判定；清单为空时所有输出与 0.9.511 逐字一致。docs `docs/20261222-0030-*` 三篇。
+
 ## v0.9.511（2026-12-21）
 
 - `RED MIX` 行同时报「全表红数」与「24h 内红数」：`红 27 次（24h 内 0）`。只报总数会让人以为天天在红，只报窗口数又会丢掉历史构成，两个并排最省事；开工快照的 `GATE STATUS REDMIX` 同步受益。

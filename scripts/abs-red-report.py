@@ -14,12 +14,13 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-from datetime import datetime
 import sys
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+import perf_archive  # noqa: E402  （sidecar 归档清单，v0.9.512）
 I_TS, I_P95, I_ENV, I_CPU, I_CORES, I_HOST_NAME = 0, 4, 7, 10, 11, 12
 I_RUN, I_ATTEMPT = 18, 19
 
@@ -61,6 +62,10 @@ def main() -> int:
     # v0.9.507：只关心「口径切换之后」的红时，旧行会把结论带偏（27 条老红全在 abs 之前）。
     # 这里按时间戳截断，仍只读、不改判定；被截掉的行数如实打在 summary 里，不静默。
     ap.add_argument("--since", default="", help="只看该时间点之后的行（ISO 时间戳，如 2026-12-21T00:00:00+08:00）")
+    # v0.9.512：已复核归档的 run 默认不计入红（sidecar 清单，删文件即回滚；history 一行不删）。
+    ap.add_argument("--archive", default=str(HERE.parent / "bench" / "perf-archive.tsv"),
+                    help="归档清单 TSV（默认 bench/perf-archive.tsv）")
+    ap.add_argument("--keep-archived", action="store_true", help="把已归档的 run 也算进红（审计用）")
     args = ap.parse_args()
 
     thr, thr_src = pick_thr(args.thr)
@@ -73,7 +78,16 @@ def main() -> int:
             print(f"ABS RED REPORT FAIL: --since 不是合法 ISO 时间戳: {since}", file=sys.stderr)
             return 2
     rows, stats = gate.read_rows_with_stats(Path(args.history))
-    picked_all = [r for r in rows if r[I_ENV] == args.env]
+    archived = {} if args.keep_archived else perf_archive.load_archived(Path(args.archive))
+    archived_hits = 0
+    picked_all = []
+    for r in rows:
+        if r[I_ENV] != args.env:
+            continue
+        if archived and (r[I_RUN] or "-", r[I_ATTEMPT] or "-") in archived:
+            archived_hits += 1
+            continue
+        picked_all.append(r)
     red_all = [r for r in picked_all if float(r[I_P95]) > thr]
     if since_dt is None:
         picked, red = picked_all, red_all
@@ -92,8 +106,9 @@ def main() -> int:
         by_host[host_of(r)].append(r)
 
     since_txt = f" | since {since} | dropped rows {len(picked_all) - len(picked)} red {len(red_all) - len(red)}" if since_dt else ""
+    archived_txt = f" | archived {archived_hits}" if archived_hits else ""
     print(f"ABS RED | summary | env {args.env} | thr {thr:.3f} ({thr_src}) | rows {len(picked)} | "
-          f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}{since_txt}")
+          f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}{archived_txt}{since_txt}")
 
     hosts = sorted(by_host.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     for host, rs in (hosts[: args.top] if args.top else hosts):
