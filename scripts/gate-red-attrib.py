@@ -201,6 +201,20 @@ def mix_tally(runs: list, pairs: dict, versions: dict, cap: float, factor: float
     return tally, skipped
 
 
+def mix_text(env: str, policy: str, pt: float, runs: list, pairs: dict,
+             versions: dict, cap: float, factor: float) -> str:
+    """红分布一行（--mix 与 --both 共用，避免两处文案漂移）。"""
+    reds = [r for r in runs if r.get("gate") == "fail"]
+    tally, no_calib = mix_tally(runs, pairs, versions, cap, factor)
+    banded = sum(tally.values())
+    self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
+    pct = (self_harm / banded * 100.0) if banded else 0.0
+    return (
+        f"RED MIX | env {env} | policy {policy} thr {pt:g} | 红 {len(reds)} 次 | 可分档 {banded} | "
+        f"无标定 {no_calib} | 自伤嫌疑（cap 墙+僵死）{self_harm}/{banded} {pct:.0f}%"
+    )
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="最近一次红跑的一行归因（只读）")
     ap.add_argument("--history", default=str(DEFAULT_HISTORY))
@@ -211,6 +225,8 @@ def main(argv=None):
     ap.add_argument("--attempt", default="", help="配合 --run 指定 attempt")
     ap.add_argument("--mix", action="store_true",
                     help="全部红跑的归因分布（一行；没有标定对的红跑单列，不硬分类）")
+    ap.add_argument("--both", action="store_true",
+                    help="归因行 + 红分布行一起出（开工快照用；只算一次 calib join）")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -240,25 +256,23 @@ def main(argv=None):
 
     pairs = {(p.get("cur"), p.get("cur_attempt")): p for p in (payload.get("pairs") or [])}
 
-    if args.mix:
+    if args.mix or args.both:
         # 只数已经算得出来的归因：没有 calib pair 的红跑单列，不硬分类。
         versions = load_versions(history)
-        reds = [r for r in runs if r.get("gate") == "fail"]
-        tally, no_calib = mix_tally(runs, pairs, versions, cap, factor)
-        banded = sum(tally.values())
-        self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
-        pct = (self_harm / banded * 100.0) if banded else 0.0
-        if args.json:
-            print(json.dumps({"env": args.env, "red": len(reds), "banded": banded,
-                              "no_calib": no_calib, "tally": tally,
-                              "self_harm": self_harm, "self_harm_pct": round(pct, 1)},
-                             ensure_ascii=False))
+        if args.mix and not args.both:
+            if args.json:
+                reds = [r for r in runs if r.get("gate") == "fail"]
+                tally, no_calib = mix_tally(runs, pairs, versions, cap, factor)
+                banded = sum(tally.values())
+                self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
+                pct = (self_harm / banded * 100.0) if banded else 0.0
+                print(json.dumps({"env": args.env, "red": len(reds), "banded": banded,
+                                  "no_calib": no_calib, "tally": tally,
+                                  "self_harm": self_harm, "self_harm_pct": round(pct, 1)},
+                                 ensure_ascii=False))
+                return 0
+            print(mix_text(args.env, POLICY, PT, runs, pairs, versions, cap, factor))
             return 0
-        print(
-            f"RED MIX | env {args.env} | policy {POLICY} thr {PT:g} | 红 {len(reds)} 次 | 可分档 {banded} | "
-            + f"无标定 {no_calib} | 自伤嫌疑（cap 墙+僵死）{self_harm}/{banded} {pct:.0f}%"
-        )
-        return 0
 
     target = pick_target(runs, args.run.strip(), args.attempt.strip())
     if target is None:
@@ -290,6 +304,9 @@ def main(argv=None):
         f"D {info['d_state']} {info['d_margin']:+.1f}% | hint {info['bucket']}（{info['hint']}） | "
         f"policy {info['policy']} thr {PT:g} | age {age_txt} | stale {stale_txt}"
     )
+    if args.both:
+        # 一条 calib join 出两行：单条归因回答「这次为什么红」，红分布回答「我们的红有多少是自伤」。
+        print(mix_text(args.env, POLICY, PT, runs, pairs, load_versions(history), cap, factor))
     return 0
 
 

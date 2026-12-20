@@ -16,7 +16,7 @@ SKIP=0
 # 断言条数必须恒定（v0.9.461）。此前第 4 段的 READY 提示断言没有 else 分支：
 # 本机有 CLI 时 PASS+1，CI 里没有 CLI 包装就整条静默消失——日志仍打 OK，
 # 「本地 53/53、CI 52/52」差了整整一条没人发现。SKIP 让跳过显式化，总数恒定。
-EXPECTED_CHECKS=56
+EXPECTED_CHECKS=57
 
 ok() { echo "  ✅ $1"; PASS=$((PASS + 1)); }
 bad() { echo "  ❌ $1 ${2:+($2)}"; FAIL=$((FAIL + 1)); }
@@ -413,6 +413,12 @@ if grep -qE "^GATE STATUS BASE \| env ci \| mode abs \|" <<< "$C_OUT"; then
     ok "BASE 行按 abs 判定"
 else
     bad "BASE 行 mode abs" "$(grep '^GATE STATUS BASE' <<< "$C_OUT")"
+fi
+# v0.9.506：红分布（自伤嫌疑占比）必须进快照——以前只能手动敲 --mix，开工时没人记得。
+if grep -qE "^GATE STATUS REDMIX \| env ci \| policy abs thr 4 \| 红 [0-9]+ 次" <<< "$C_OUT"; then
+    ok "CI 快照带红分布（REDMIX，policy abs）"
+else
+    bad "CI 快照 REDMIX 行" "$(grep '^GATE STATUS REDMIX' <<< "$C_OUT")"
 fi
 # 同一份配置在 local 下必须仍是 ratio：ci_mode 只影响 CI。
 L_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"

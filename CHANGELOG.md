@@ -1,3 +1,10 @@
+## v0.9.506（2026-12-21）
+
+- 红分布进开工快照：`gate-status.sh` 改调 `gate-red-attrib.py --env ci --both`，一次 calib join 出两行——原有的单条归因行 + 新增 `GATE STATUS REDMIX | env ci | policy abs thr 4 | 红 27 次 | 可分档 27 | 无标定 0 | 自伤嫌疑 18/27 67%`。以前要知道「红里有多少是自伤」得手动敲 `--mix`，开工时没人记得敲。
+- `gate-red-attrib.py` 抽出 `mix_text()` 供 `--mix` / `--both` 共用，避免两处文案漂移；`--mix` 单独调用行为不变（仍一行）。
+- 测试：`GATE_RED_ATTRIB_TEST 18/18`（新增 `--both` 两行断言）、`GATE_STATUS_TEST 57 total`（新增 REDMIX 行断言，下限 56→57）。
+- 不改阈值/判定/READY；`--both` 只多一行输出，join 次数不变。docs `docs/20261221-2200-*` 三篇。
+
 ## v0.9.505（2026-12-21）
 
 - 红跑归因行补齐「口径 + 年龄」：`gate-red-attrib.py` 的输出尾部新增 `policy <abs|ratio> thr <x> | age <n>h | stale <y|n>`，`--mix` 行也带 `policy/thr`。abs 切换后最近一次红是 0.9.498 的 ratio 行（thr 3.951 vs 4.000，63h 前），旧输出看不出这一点，容易被读成「当前回归」白查半天。

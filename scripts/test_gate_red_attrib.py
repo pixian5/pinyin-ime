@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = Path(__file__).with_name("gate-red-attrib.py")
-EXPECTED_CHECKS = 17
+EXPECTED_CHECKS = 18
 
 
 def load_module():
@@ -127,6 +127,15 @@ def main() -> int:
         policy="abs", policy_threshold=4.0)
     expect(info_stale["stale"] is True and info_stale["policy"] == "abs" and info_stale["age_h"] is not None,
            "汇总行：thr 3.951 行在 abs(4.0) 口径下标 stale、带 age")
+
+
+    # 11. v0.9.506：--both 一次 calib join 出两行（归因 + 红分布），开工快照用它省一次 join。
+    proc_both = subprocess.run([sys.executable, str(SCRIPT), "--both"], text=True, capture_output=True)
+    both_lines = [ln for ln in proc_both.stdout.splitlines() if ln]
+    expect(proc_both.returncode == 0 and len(both_lines) == 2
+           and both_lines[0].startswith("GATE RED ATTRIB |")
+           and both_lines[1].startswith("RED MIX | env ci | policy "),
+           "--both：一行归因 + 一行红分布，且都带口径")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

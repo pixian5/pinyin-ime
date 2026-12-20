@@ -278,9 +278,18 @@ fi
 # v0.9.452：红跑归因接进开工快照。红之后要翻 GATE DIAG / CALIB JOIN PAIR / RUNS 三段
 # 日志才能判断是机器慢、路径抖、cap 墙还是基线僵死；这里压成一行提示。
 # 只读，不参与 READY/阈值/判定/D；可用 PINYIN_IME_RED_ATTRIB=0 关掉。
+# v0.9.506：同一份 calib join 出两行——单条归因（这次为什么红）+ 红分布（自伤嫌疑占比）。
+# 后者以前只能手动敲 `--mix`，开工时没人会记得；两行都只读，不参与 READY/阈值/判定。
 if [ "${PINYIN_IME_RED_ATTRIB:-1}" = "1" ] && [ -f scripts/gate-red-attrib.py ]; then
-    RED_ATTRIB_LINE="$(PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}" python3 scripts/gate-red-attrib.py --env ci 2>/dev/null || true)"
-    [ -n "$RED_ATTRIB_LINE" ] && echo "$RED_ATTRIB_LINE"
+    RED_ATTRIB_OUT="$(PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}" python3 scripts/gate-red-attrib.py --env ci --both 2>/dev/null || true)"
+    if [ -n "$RED_ATTRIB_OUT" ]; then
+        while IFS= read -r _line; do
+            case "$_line" in
+                "GATE RED ATTRIB"*) echo "$_line" ;;
+                "RED MIX |"*) echo "GATE STATUS REDMIX | ${_line#RED MIX | }" ;;
+            esac
+        done <<< "$RED_ATTRIB_OUT"
+    fi
 fi
 
 # v0.9.385：漂移视图接进开工快照。0.9.384 的 `--drift` 和第 0.9.380 轮之前的
