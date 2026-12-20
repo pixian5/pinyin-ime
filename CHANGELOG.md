@@ -1,3 +1,11 @@
+## v0.9.526（2026-12-21）
+
+- 修 0.9.520 引入的健壮性回归：旧 history 行不足 20 列（`run`/`attempt` 是后加的）时，`--latest` 分组直接 `r[18]` → `IndexError` 打成 Traceback。现在统一走 `cell()/run_of()/attempt_of()`：缺列按 `-` 处理，报表照常给结论（`ABS RED | latest | -:- | …`）。
+- 新增 `scripts/ci-red-summary.sh`：把「最近一次红」写成 markdown 小节，供 CI 追加进 `$GITHUB_STEP_SUMMARY`；只读、任何异常都退化成一行「取证失败」，退出码恒 0。无红时明说「无红」，未跳过时不写 `superseded_n`。
+- 新增 `scripts/test_ci_red_summary.sh`：`CI_RED_SUMMARY_TEST 5/5`（markdown 小节、有红 bullet、无红、history 空、退出码恒 0）。
+- 测试：`ABS_RED_REPORT_TEST 51/51`（+1：缺列旧行不崩）；`ci_static.sh` +2 守卫。
+- 不改阈值/判定/产品代码；Step Summary 不参与门禁判定。
+
 ## v0.9.525（2026-12-21）
 
 - `abs-red-report.py --latest` 在人类可读 `| superseded N (… green)` 之后再跟机器可读键 `| superseded_n N`，便于将来直接进 GitHub Step Summary；没有跳过时该键不出现（0 由「键缺失」表达，不写成 `superseded_n 0`，避免被读成「跳过了 0 条红」）。

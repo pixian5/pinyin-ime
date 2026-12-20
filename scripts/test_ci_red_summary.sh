@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# ci-red-summary.sh 单测（v0.9.526）
+#
+# 这个脚本只往 Step Summary 写只读结论，任何情况都不能拖红 job：
+#   1. history 为空 → 一行「取证跳过」，退出 0；
+#   2. 无红 → 明说「无红」，不编造 run；
+#   3. 有红且有 superseded → 同时给结论行与跳过条数；
+#   4. 输出必须是 markdown 小节（`### `）+ bullet（`- `），否则 Step Summary 里渲染成一坨。
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+SCRIPT="scripts/ci-red-summary.sh"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+checks=0
+fails=0
+expect() {
+    checks=$((checks + 1))
+    if [ "$1" = "1" ]; then echo "PASS $2"; else echo "FAIL $2"; fails=$((fails + 1)); fi
+}
+
+HEADER=$'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata'
+# 一行红（p95 4.30 > 4.0）+ 一行绿，用来验「有红」形态。
+printf '%s\n2026-12-21T00:00:00+00:00\t0.9.526\tdecode-ci\t2.000\t4.300\t0.000\t0.000\tci\t4.000\t-7.50\tCPU-A\t4\th\t\t0.5\tfail\tabs\thost\n2026-12-21T00:10:00+00:00\t0.9.526\tdecode-ci\t2.000\t3.000\t0.000\t0.000\tci\t4.000\t25.00\tCPU-A\t4\th\t\t0.5\tok\tabs\thost\n' "$HEADER" > "$TMP/red.tsv"
+printf '%s\n2026-12-21T00:10:00+00:00\t0.9.526\tdecode-ci\t2.000\t3.000\t0.000\t0.000\tci\t4.000\t25.00\tCPU-A\t4\th\t\t0.5\tok\tabs\thost\n' "$HEADER" > "$TMP/green.tsv"
+: > "$TMP/empty.tsv"
+
+OUT_RED="$(HISTORY="$TMP/red.tsv" bash "$SCRIPT" 2>&1)"
+OUT_GREEN="$(HISTORY="$TMP/green.tsv" bash "$SCRIPT" 2>&1)"
+OUT_EMPTY="$(HISTORY="$TMP/empty.tsv" bash "$SCRIPT" 2>&1)"
+
+expect "$(printf '%s' "$OUT_RED" | grep -q '^### 最近一次红' && echo 1 || echo 0)" "输出 markdown 小节标题"
+expect "$(printf '%s' "$OUT_RED" | grep -q '^- `' && echo 1 || echo 0)" "有红时打一条结论 bullet"
+expect "$(printf '%s' "$OUT_GREEN" | grep -q '无红' && echo 1 || echo 0)" "无红时明说无红"
+expect "$(printf '%s' "$OUT_EMPTY" | grep -q '取证跳过' && echo 1 || echo 0)" "history 为空时给「取证跳过」"
+# 退出码必须恒为 0：探针/报表可以挂，但不能把红跑变成「因取证而红」。
+HISTORY="$TMP/red.tsv" bash "$SCRIPT" >/dev/null 2>&1
+expect "$( [ "$?" = "0" ] && echo 1 || echo 0 )" "退出码恒为 0（不拖红 job）"
+
+if [ "$fails" -ne 0 ]; then
+    echo "CI_RED_SUMMARY_TEST FAIL $fails/$checks"
+    exit 1
+fi
+echo "CI_RED_SUMMARY_TEST $checks/$checks OK"

@@ -192,6 +192,17 @@ def main() -> int:
         expect("ABS RED | latest | 5071:2" in out and "superseded" not in out,
                "a2 仍红时不跳过（且不打 superseded）")
 
+        # 8d) v0.9.526：旧行可能不足 20 列（run/attempt 是后加的），不许把报表打成 Traceback。
+        short_tsv = tmp / "short.tsv"
+        short_tsv.write_text(HEADER + "\n" + "\t".join([
+            "2026-12-21T00:00:00+00:00", "0.9.526", "decode-ci", "2.000", "4.300", "0.000", "0.000",
+            "ci", "4.000", "-7.50", "CPU-A", "4", "h", "", "0.5", "fail", "abs", "host"]) + "\n",
+            encoding="utf-8")
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(short_tsv), "--env", "ci", "--latest"],
+                              text=True, capture_output=True)
+        expect(proc.returncode == 0 and "ABS RED | latest | -:-" in proc.stdout,
+               "缺 run/attempt 列的旧行不抛 IndexError（按 -:- 处理）")
+
         # 9) v0.9.515：--sync 只在 run 根本没进表时回捡，已在表里不碰网络。
         hist_s = tmp / "sync.tsv"
         hist_s.write_text(HEADER + "\n", encoding="utf-8")

@@ -25,6 +25,27 @@ HERE = Path(__file__).resolve().parent
 import perf_archive  # noqa: E402  （sidecar 归档清单，v0.9.512）
 I_TS, I_P95, I_ENV, I_CPU, I_CORES, I_HOST_NAME = 0, 4, 7, 10, 11, 12
 I_RUN, I_ATTEMPT = 18, 19
+
+
+def cell(cols: list[str], idx: int) -> str:
+    """按索引取列，越界返回空串（v0.9.526）。
+
+    旧 history 行可能不足 20 列（run/attempt 是后加的），直接 r[18] 会抛 IndexError，
+    把「最近一次红」整条报表打成 Traceback。所有可选列都走这里取值。
+    """
+    return cols[idx] if len(cols) > idx else ""
+
+
+def run_of(cols: list[str]) -> str:
+    """run 键：缺列或空值统一记 '-'，口径与历史一致。"""
+    return cell(cols, I_RUN).strip() or "-"
+
+
+def attempt_of(cols: list[str]) -> str:
+    """attempt 键：缺列或空值统一记 '-'。"""
+    return cell(cols, I_ATTEMPT).strip() or "-"
+
+
 def _stale_hours() -> float:
     """陈旧阈值：默认 24h（与探针默认窗口一致）。环境变量写坏时退回 24 并提示，不抛栈。"""
     raw = os.environ.get("PINYIN_IME_RED_STALE_H", "24")
@@ -174,7 +195,7 @@ def main() -> int:
     for r in rows:
         if r[I_ENV] != args.env:
             continue
-        if archived and (r[I_RUN] or "-", r[I_ATTEMPT] or "-") in archived:
+        if archived and (run_of(r), attempt_of(r)) in archived:
             archived_hits += 1
             continue
         picked_all.append(r)
@@ -211,13 +232,13 @@ def main() -> int:
         # 但回捡大量历史后「按窗口看这条 run 那几行」是常用动作，窗口外的行不该混进来。
         in_scope = picked if since_dt is not None else picked_all
         hits = [r for r in in_scope
-                if (r[I_RUN] or "-") == run_id
-                and (not want_attempt or (r[I_ATTEMPT] or "-") == want_attempt)]
+                if run_of(r) == run_id
+                and (not want_attempt or attempt_of(r) == want_attempt)]
         if not hits:
             # 区分「表里根本没有」与「有但被 --since 过滤掉」——后者重跑时别再去回捡。
             all_hits = [r for r in picked_all
-                        if (r[I_RUN] or "-") == run_id
-                        and (not want_attempt or (r[I_ATTEMPT] or "-") == want_attempt)]
+                        if run_of(r) == run_id
+                        and (not want_attempt or attempt_of(r) == want_attempt)]
             if all_hits:
                 print(f"ABS RED | run {want} | 表里有 {len(all_hits)} 行，但都在 --since {since} 之前"
                       f"（去掉 --since 再看，或放宽窗口）", file=sys.stderr)
@@ -231,7 +252,7 @@ def main() -> int:
             pool = pool_by_host[host_of(r)]
             pctl, tag = tag_row(p95, thr, pool)
             tags.append(tag)
-            print(f"ABS RED | row | {r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'} | {host_of(r)} | {r[I_TS]} | "
+            print(f"ABS RED | row | {run_of(r)}:{attempt_of(r)} | {host_of(r)} | {r[I_TS]} | "
                   f"p95 {p95:.3f} | thr {thr:.3f} | {(p95 - thr) / thr * 100.0:+.1f}% | "
                   f"host pctl {pctl:.0f} (n {len(pool)}) | {tag}")
         red_rows = sum(1 for t in tags if t != "green")
@@ -242,7 +263,7 @@ def main() -> int:
                 return int(str(s).strip())
             except (TypeError, ValueError):
                 return 0
-        atts = sorted({(r[I_ATTEMPT] or "-") for r in hits}, key=_att_key)
+        atts = sorted({attempt_of(r) for r in hits}, key=_att_key)
         print(f"ABS RED | verdict | {want} | {verdict_of(tags)} | red rows {red_rows} / rows {len(tags)} | "
               f"attempts {','.join(atts)}")
         return 0
@@ -267,8 +288,8 @@ def main() -> int:
 
         seen: dict[str, dict[str, bool]] = {}
         for r in picked_all:
-            run_ = r[I_RUN] or "-"
-            att_ = r[I_ATTEMPT] or "-"
+            run_ = run_of(r)
+            att_ = attempt_of(r)
             is_red = float(r[I_P95]) > thr
             slot = seen.setdefault(run_, {})
             slot[att_] = slot.get(att_, False) or is_red
@@ -281,7 +302,7 @@ def main() -> int:
 
         units: dict[str, list[list[str]]] = {}
         for r in red:
-            units.setdefault(f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}", []).append(r)
+            units.setdefault(f"{run_of(r)}:{attempt_of(r)}", []).append(r)
         ordered = sorted(units.items(), key=lambda kv: max(x[I_TS] or "" for x in kv[1]), reverse=True)
         skipped: list[str] = []
         key, unit = ordered[0]
@@ -326,7 +347,7 @@ def main() -> int:
     for host, rs in (hosts[: args.top] if args.top else hosts):
         worst = max(float(r[I_P95]) for r in rs)
         over = (worst - thr) / thr * 100.0
-        runs = Counter(f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}" for r in rs)
+        runs = Counter(f"{run_of(r)}:{attempt_of(r)}" for r in rs)
         run_txt = " · ".join(f"{k}({v})" for k, v in runs.most_common(3))
         vals = pool_all.get(host, [])
         spread = f" | med {_pct(vals, 0.5):.3f} p90 {_pct(vals, 0.9):.3f} n {len(vals)}" if vals else ""
@@ -334,7 +355,7 @@ def main() -> int:
               f"newest {max(r[I_TS] for r in rs)} | runs {run_txt}")
 
     if red:
-        runs_all = Counter(f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}" for r in red)
+        runs_all = Counter(f"{run_of(r)}:{attempt_of(r)}" for r in red)
         print("ABS RED | run | units " + str(len(runs_all)) + " | top " +
               " · ".join(f"{k}({v})" for k, v in runs_all.most_common(5)))
     return 0

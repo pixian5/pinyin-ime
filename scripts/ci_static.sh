@@ -255,6 +255,9 @@ check "最近一次红跳过已转绿 attempt" grep -Fq '_retried_green' scripts
 check "跳过已转绿红要显式说明" grep -Fq 'superseded {len(skipped)}' scripts/abs-red-report.py
 # v0.9.525：跳过条数要有机器可读键，便于 Step Summary 直接取值。
 check "跳过条数有机器可读键" grep -Fq 'superseded_n {len(skipped)}' scripts/abs-red-report.py
+# v0.9.526：缺 run/attempt 的旧行不许把报表打成 Traceback；Step Summary 脚本要能被单测守。
+check "报表越界取列有兜底" grep -Fq 'def cell(cols' scripts/abs-red-report.py
+check "Step Summary 脚本单测通过" bash scripts/test_ci_red_summary.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。
