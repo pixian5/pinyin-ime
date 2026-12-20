@@ -1,3 +1,9 @@
+## v0.9.507（2026-12-21）
+
+- `abs-red-report.py` 新增 `--since <ISO>`：只统计该时间点之后的行，被截掉的行数与红数如实打进 summary（`since … | dropped rows 547 red 33`），非法时间戳 exit 2。动机：abs 切换后「还有没有红」这个问题，旧行会把结论完全带偏。
+- 实测结论（本轮证据链）：`--env ci --since 2026-12-21T00:00:00+08:00` → **rows 12 / red 0**，全部 33 条真红都在切换前（dropped red 33）。abs 4.0 上线后 CI 侧尚未出现任何红行。
+- 单测 9 → 13（`ABS_RED_REPORT_TEST 13/13`：只留 after 行、dropped 计数、旧宿主不混入、非法 `--since` exit 2）。只加过滤与统计，不改阈值/判定。docs `docs/20261221-2230-*` 三篇。
+
 ## v0.9.506（2026-12-21）
 
 - 红分布进开工快照：`gate-status.sh` 改调 `gate-red-attrib.py --env ci --both`，一次 calib join 出两行——原有的单条归因行 + 新增 `GATE STATUS REDMIX | env ci | policy abs thr 4 | 红 27 次 | 可分档 27 | 无标定 0 | 自伤嫌疑 18/27 67%`。以前要知道「红里有多少是自伤」得手动敲 `--mix`，开工时没人记得敲。

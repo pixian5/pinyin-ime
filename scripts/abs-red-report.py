@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+from datetime import datetime
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -57,19 +58,42 @@ def main() -> int:
     ap.add_argument("--env", default="ci")
     ap.add_argument("--thr", type=float, default=None)
     ap.add_argument("--top", type=int, default=0, help="只列前 N 台宿主（0=全部）")
+    # v0.9.507：只关心「口径切换之后」的红时，旧行会把结论带偏（27 条老红全在 abs 之前）。
+    # 这里按时间戳截断，仍只读、不改判定；被截掉的行数如实打在 summary 里，不静默。
+    ap.add_argument("--since", default="", help="只看该时间点之后的行（ISO 时间戳，如 2026-12-21T00:00:00+08:00）")
     args = ap.parse_args()
 
     thr, thr_src = pick_thr(args.thr)
+    since = args.since.strip()
+    since_dt = None
+    if since:
+        try:
+            since_dt = datetime.fromisoformat(since.replace("Z", "+00:00"))
+        except ValueError:
+            print(f"ABS RED REPORT FAIL: --since 不是合法 ISO 时间戳: {since}", file=sys.stderr)
+            return 2
     rows, stats = gate.read_rows_with_stats(Path(args.history))
-    picked = [r for r in rows if r[I_ENV] == args.env]
-    red = [r for r in picked if float(r[I_P95]) > thr]
+    picked_all = [r for r in rows if r[I_ENV] == args.env]
+    red_all = [r for r in picked_all if float(r[I_P95]) > thr]
+    if since_dt is None:
+        picked, red = picked_all, red_all
+    else:
+        def _after(r):
+            try:
+                return datetime.fromisoformat((r[I_TS] or "").replace("Z", "+00:00")) >= since_dt
+            except ValueError:
+                return False  # 时间戳坏的行走 stats['bad']，这里不让它混进截断后的集合
+
+        picked = [r for r in picked_all if _after(r)]
+        red = [r for r in picked if float(r[I_P95]) > thr]
 
     by_host: dict[str, list[list[str]]] = defaultdict(list)
     for r in red:
         by_host[host_of(r)].append(r)
 
+    since_txt = f" | since {since} | dropped rows {len(picked_all) - len(picked)} red {len(red_all) - len(red)}" if since_dt else ""
     print(f"ABS RED | summary | env {args.env} | thr {thr:.3f} ({thr_src}) | rows {len(picked)} | "
-          f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}")
+          f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}{since_txt}")
 
     hosts = sorted(by_host.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     for host, rs in (hosts[: args.top] if args.top else hosts):

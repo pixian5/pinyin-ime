@@ -70,6 +70,22 @@ def main() -> int:
         out = run_case(tmp, [row(4.1, "CPU-A"), row(4.2, "CPU-B"), row(4.3, "CPU-C")], ["--thr", "4.0", "--top", "2"])
         expect(out.count("ABS RED | host |") == 2, "--top 2 只列两台宿主")
 
+        # 5) v0.9.507：--since 只留口径切换后的行，被截掉的条数必须如实打出来（不许静默）。
+        from datetime import datetime, timedelta
+        now = datetime.now().astimezone()
+        fresh = (now - timedelta(hours=1)).isoformat()
+        old = (now - timedelta(days=3)).isoformat()
+        srows = [row(4.4, "CPU-OLD"), row(4.5, "CPU-NEW")]
+        # row() 的 timestamp 固定，这里直接替换成可控时间戳。
+        srows = ["\t".join([ts] + r.split("\t")[1:]) for ts, r in zip([old, fresh], srows)]
+        out = run_case(tmp, srows, ["--thr", "4.0", "--since", (now - timedelta(hours=6)).isoformat()])
+        expect("rows 1" in out and "red 1" in out, "--since 只统计时间点之后的行")
+        expect("dropped rows 1 red 1" in out, "--since 被截掉的行数如实打出来")
+        expect("CPU-OLD" not in out, "--since 不把旧红宿主混进明细")
+        bad = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "h.tsv"), "--since", "不是时间"],
+                             text=True, capture_output=True)
+        expect(bad.returncode == 2 and "不是合法 ISO" in bad.stderr, "--since 非法时间戳 exit 2")
+
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1
 
