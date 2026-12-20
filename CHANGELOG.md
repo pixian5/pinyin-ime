@@ -1,3 +1,11 @@
+## v0.9.513（2026-12-21）
+
+- `abs-red-report.py` 新增 **`--run <run_id>[:attempt]`**：一次列出该 run 的每条 p95，并给出「这条 p95 在同一宿主历史分布里的分位」，末尾一行 `ABS RED | verdict | … | noise|boundary|regression`。
+- 判档只做参考、不改判定：`green`（未越阈值）/ `noise`（≤90 分位，该宿主常规水平，多半机器抖动）/ `boundary`（90~98）/ `regression`（≥98，该宿主最慢档）。阈值仍取 `ci_abs_ms` 并受 `cap_ms` 封顶。
+- 动机：0.9.508 的 CI 真红（`50664492995` a1，7763 p95 4.099 越 4.0）当时只能去平台点 `rerun-failed-jobs`、再看 attempt 2 变绿才敢下「flaky 实例」结论；现在命令行一行就能看出「4.099 在该宿主 70 条历史里只排到 78 分位」。
+- `--run` 找不到时 exit 3 并明说 `not found`；分位底池沿用 env / 归档 / `--since` 过滤后的同一批行。
+- 单测 `ABS_RED_REPORT_TEST 26/26`（新增 9 条：attempt 通配、noise/regression 判档、verdict 行、green 也带分位、not found exit 3）；不改阈值/判定/产品代码。
+
 ## v0.9.512（2026-12-22）
 
 - 红跑归档改为 **sidecar 清单**：新增 `bench/perf-archive.tsv`（`run_id / attempt / reason / date`）与 `scripts/perf_archive.py`（`--add / --remove / --list / --json`）。**不动 history 主表、不删任何行**：清单默认只有表头，等价于零影响；删掉文件即完全回滚。

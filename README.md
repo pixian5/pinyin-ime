@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.512`（2026-12-22）
+当前源码版本：`0.9.513`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **单 run 定位带宿主分位（0.9.513）**：`abs-red-report.py --run <run_id>[:attempt]` 一次列出该 run 每条 p95，并给 `host pctl X (n N)` 与末行 `ABS RED | verdict | … | noise|boundary|regression`——`noise` ≤90 分位（该宿主常规水平）、`regression` ≥98（该宿主最慢档）；阈值口径未动，判档只作参考。动机：0.9.508 的 `50664492995` a1（7763 p95 4.099）当时只能靠平台手动重跑 attempt 2 才敢定 flaky。`ABS_RED_REPORT_TEST 26/26`（+9 条），`ci_static` 新增 3 条守卫。详见 [正文](docs/20261221-0430-单run定位带宿主分位-豆包.md) · [当前开发进度](docs/20261221-0430-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0430-下一步待实现-豆包.md)。
 - **坏行拦 CI（0.9.503）**：`ci_static.sh` 新增 `history_shape.py --strict` 守卫——真表出现短行 / p95 非数字 / p95≤0 时 CI 直接红（此前只静默跳过，丢一条 `gate=fail` 等于抹掉一次红）；拼写错（`mode-typo`）仍只报不拦。真表 679 行 `used 675 / bad 0 / skip-mode 4`，守卫零触发；`HISTORY SHAPE TEST 21/21`、`ci_static` 全过（`MIRROR OK 0.9.503`）。只加守卫，不改读行口径/判定/阈值。详见 [正文](docs/20261221-1750-坏行拦CI-豆包.md) · [当前开发进度](docs/20261221-1750-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1750-下一步待实现-豆包.md)。
 - **探针按口径分流（0.9.504）**：`ci_red_probe.sh` 先解析 `PINYIN_IME_GATE_MODE` > 配置 `ci_mode` > ratio；`abs` 下不再打 cap 4.1 / refresh k / combo 这些 ratio 旋钮摘要（abs 下无意义、会带偏排查），改为 `mode | abs` + 红宿主 top3，最多 5 行；ratio 路径输出与 0.9.503 逐行一致。`CI RED PROBE TEST 39/39`。详见 [正文](docs/20261221-2050-探针按口径分流-豆包.md) · [当前开发进度](docs/20261221-2050-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2050-下一步待实现-豆包.md)。
 - **归因行带口径与年龄（0.9.505）**：`gate-red-attrib.py` 尾部补 `policy abs thr 4 | age 63.1h | stale y`——abs 切换后最近一次红其实是 0.9.498 的 ratio 行（thr 3.951），旧输出会被误读成当前回归；口径优先级与门禁一致（env > `ci_mode` > ratio）。`GATE_RED_ATTRIB_TEST 17/17`。详见 [正文](docs/20261221-2130-归因行带口径与年龄-豆包.md) · [当前开发进度](docs/20261221-2130-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2130-下一步待实现-豆包.md)。

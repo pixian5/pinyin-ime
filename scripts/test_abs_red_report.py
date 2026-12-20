@@ -19,10 +19,11 @@ HEADER = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_m
           "cpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id\trun_attempt")
 
 
-def row(p95: float, cpu: str, run: str = "1", mode: str = "decode-gate", env: str = "ci") -> str:
+def row(p95: float, cpu: str, run: str = "1", mode: str = "decode-gate", env: str = "ci",
+        attempt: str = "1") -> str:
     return "\t".join(["2026-12-20T00:00:00+00:00", "0.9.999", mode, "2.0", f"{p95}", "0.0", "0.0",
                       env, "4.0", "0.0", cpu, "4", "host-x", "fp", "0.5", "ok", "ratio", "host",
-                      run, "1"])
+                      run, attempt])
 
 
 def run_case(tmp: Path, rows: list[str], extra: list[str] | None = None) -> str:
@@ -98,6 +99,33 @@ def main() -> int:
         bad = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "h.tsv"), "--since", "不是时间"],
                              text=True, capture_output=True)
         expect(bad.returncode == 2 and "不是合法 ISO" in bad.stderr, "--since 非法时间戳 exit 2")
+
+        # 7) v0.9.513：--run 单 run 定位 + 同宿主历史分位（判噪声还是真回归，不用去平台手动重跑）。
+        #    CPU-N 是一台长期偏慢的机器（10 条 4.40~4.49 全红），run 20 的 4.05 在它历史里排最低档 → noise；
+        #    CPU-R 平常规矩（3.0~3.2），run 21 的 4.50 是该宿主最高值 → regression。
+        nrows = [row(4.40 + i / 100.0, "CPU-N", run=f"30{i}") for i in range(10)]
+        nrows += [row(4.05, "CPU-N", run="20", attempt="1"), row(3.5, "CPU-N", run="20", attempt="2")]
+        rrows = [row(3.0, "CPU-R", run="31"), row(3.1, "CPU-R", run="32"), row(3.2, "CPU-R", run="33"),
+                 row(4.5, "CPU-R", run="21", attempt="1")]
+        hist_rows = nrows + rrows
+
+        out = run_case(tmp, hist_rows, ["--thr", "4.0", "--run", "20"])
+        expect(out.count("ABS RED | row |") == 2, "--run 20 一次列出该 run 全部 attempt（2 行）")
+        expect("20:1" in out and "20:2" in out, "--run 不带 attempt 时各 attempt 都匹配")
+        expect("| noise" in out, "pctl 9% 的红判 noise（该宿主常规水平）")
+
+        out = run_case(tmp, hist_rows, ["--thr", "4.0", "--run", "21:1"])
+        expect("host pctl 100" in out and "| regression" in out, "该宿主历史最高档判 regression")
+        expect("ABS RED | verdict | 21:1 | regression" in out, "verdict 行给出最终结论")
+        expect("CPU-N" not in out, "--run 只列目标 run，不混别的宿主")
+
+        out = run_case(tmp, hist_rows, ["--thr", "4.0", "--run", "20:2"])
+        expect("| green" in out, "不红的行为 green，仍给分位")
+        expect("ABS RED | verdict | 20:2 | noise" in out, "全绿 run 的 verdict 不冒充 regression")
+
+        miss = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "h.tsv"), "--run", "999"],
+                              text=True, capture_output=True)
+        expect(miss.returncode == 3 and "not found" in miss.stderr, "--run 找不到时 exit 3 并明说 not found")
 
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1

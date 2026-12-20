@@ -235,6 +235,10 @@ check "归档清单文件存在（可为空表头）" test -f bench/perf-archive
 check "报表支持归档清单" grep -Fq -- '"--archive"' scripts/abs-red-report.py
 check "归因支持归档清单" grep -Fq -- '"--archive"' scripts/gate-red-attrib.py
 check "报表可关闭归档过滤（审计）" grep -Fq -- '"--keep-archived"' scripts/abs-red-report.py
+# v0.9.513：单 run 定位要带同宿主历史分位，否则又得回平台手动重跑才敢判「噪声 / 真回归」。
+check "报表支持单 run 定位" grep -Fq -- '"--run"' scripts/abs-red-report.py
+check "报表给出宿主分位" grep -Fq 'host pctl' scripts/abs-red-report.py
+check "报表给 verdict 结论行" grep -Fq 'ABS RED | verdict' scripts/abs-red-report.py
 check "归因缺标定的红单列" grep -Fq 'not in pairs' scripts/gate-red-attrib.py
 check "gate-status 调红跑归因" grep -Fq 'gate-red-attrib.py --env ci' scripts/gate-status.sh
 check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh

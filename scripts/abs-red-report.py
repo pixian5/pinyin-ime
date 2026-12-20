@@ -66,6 +66,10 @@ def main() -> int:
     ap.add_argument("--archive", default=str(HERE.parent / "bench" / "perf-archive.tsv"),
                     help="归档清单 TSV（默认 bench/perf-archive.tsv）")
     ap.add_argument("--keep-archived", action="store_true", help="把已归档的 run 也算进红（审计用）")
+    # v0.9.513：单 run 定位 + 该宿主历史分位。
+    # 0.9.508 那次 CI 红（7763 p95 4.099，重跑 attempt 2 就绿）当时只能靠手动 rerun 才敢下结论；
+    # 这里把「这条 p95 在同宿主历史里排第几」直接算出来，不用进平台点重跑。
+    ap.add_argument("--run", default="", help="只看某个 run（50664492995 或 50664492995:1），并给出同宿主历史分位")
     args = ap.parse_args()
 
     thr, thr_src = pick_thr(args.thr)
@@ -109,6 +113,49 @@ def main() -> int:
     archived_txt = f" | archived {archived_hits}" if archived_hits else ""
     print(f"ABS RED | summary | env {args.env} | thr {thr:.3f} ({thr_src}) | rows {len(picked)} | "
           f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}{archived_txt}{since_txt}")
+
+    # v0.9.513：--run 单 run 定位。判定仍只看 abs 阈值（p95 > thr 才是红），
+    # 分位只是「这次红在该宿主历史上算常态还是异常」的参考，不改判定、不写文件。
+    if args.run.strip():
+        want = args.run.strip()
+        run_id, _, want_attempt = want.partition(":")
+        # 分位底池：同一批行（env / 归档 / --since 过滤后），按宿主各自统计
+        pool_by_host: dict[str, list[float]] = defaultdict(list)
+        for r in picked_all:
+            pool_by_host[host_of(r)].append(float(r[I_P95]))
+        hits = [r for r in picked_all
+                if (r[I_RUN] or "-") == run_id
+                and (not want_attempt or (r[I_ATTEMPT] or "-") == want_attempt)]
+        if not hits:
+            print(f"ABS RED | run {want} | not found in {args.history}（env {args.env}）", file=sys.stderr)
+            return 3
+        tags = []
+        for r in sorted(hits, key=lambda x: float(x[I_P95])):
+            p95 = float(r[I_P95])
+            pool = pool_by_host[host_of(r)]
+            # 分位 = 池内不大于本值的比例（含自身）：「同宿主历史里 78% 的行都不比它慢」
+            pctl = 100.0 * sum(1 for v in pool if v <= p95) / len(pool)
+            if p95 <= thr:
+                tag = "green"          # 本来就不红，只是顺带看分位
+            elif pctl <= 90.0:
+                tag = "noise"          # 该宿主常规水平，多半是机器抖动
+            elif pctl >= 98.0:
+                tag = "regression"     # 该宿主历史最慢档，倾向真回归
+            else:
+                tag = "boundary"       # 90~98 分位，边界区，需人工看一眼
+            tags.append(tag)
+            print(f"ABS RED | row | {r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'} | {host_of(r)} | {r[I_TS]} | "
+                  f"p95 {p95:.3f} | thr {thr:.3f} | {(p95 - thr) / thr * 100.0:+.1f}% | "
+                  f"host pctl {pctl:.0f} (n {len(pool)}) | {tag}")
+        if "regression" in tags:
+            verdict = "regression"
+        elif all(t in ("noise", "green") for t in tags):
+            verdict = "noise"
+        else:
+            verdict = "boundary"
+        red_rows = sum(1 for t in tags if t != "green")
+        print(f"ABS RED | verdict | {want} | {verdict} | red rows {red_rows} / rows {len(tags)}")
+        return 0
 
     hosts = sorted(by_host.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     for host, rs in (hosts[: args.top] if args.top else hosts):
