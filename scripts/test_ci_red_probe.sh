@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=41
+EXPECTED_CHECKS=45
 checks=0
 fails=0
 
@@ -63,7 +63,7 @@ expect "$(printf '%s' "$out" | grep -q 'CI RED PROBE | TAIL SCAN |' && echo 1 ||
 # 宿主明细每台一行（40+ 行）必须被过滤掉：输出只能由白名单前缀组成，
 # 否则读红跑日志的人又要在一屏明细里找那三行关键信息。
 bad_lines="$(printf '%s\n' "$out" | grep -vcE \
-  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \||self \||axes \|)' || true)"
+  'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \||self \||squash \||axes \|)' || true)"
 expect "$([ "${bad_lines:-0}" = "0" ] && echo 1 || echo 0)" "输出只含白名单行（越界 ${bad_lines:-0} 行）"
 lines="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
 # v0.9.500：上限与脚本常量统一为 25（生产红跑实测 25 行，4/4 run），不再是写死的 24。
@@ -75,6 +75,22 @@ out_cut="$(HISTORY="$HIST" CONFIG="$CFG" PROBE_MAX_LINES=8 bash "$SCRIPT" 2>&1)"
 cut_lines="$(printf '%s\n' "$out_cut" | wc -l | tr -d ' ')"
 expect "$([ "$cut_lines" = "8" ] && printf '%s' "$out_cut" | tail -n 1 | grep -q '…(截断：探针共' && echo 1 || echo 0)" \
   "超预算截断到 8 行且末行说明总行数（实测 ${cut_lines} 行）"
+
+# v0.9.519：越预算的第一手段是「压 k 切片」——宿主行一条不少，每组只留最宽 k，
+# 并补一行 squash 说明；只有压完仍超预算才走截断。
+# 这里把预算设成「满额行数 - 1」，保证必然越界但压完一定回得来，专门验压缩本身。
+out_sq="$(HISTORY="$HIST" CONFIG="$CFG" PROBE_MAX_LINES=$((lines - 1)) bash "$SCRIPT" 2>&1)"
+sq_scan="$(printf '%s\n' "$out_sq" | grep -c '| TAIL SCAN |')"
+sq_k="$(printf '%s\n' "$out_sq" | grep -c '|   k ')"
+full_scan="$(printf '%s\n' "$out" | grep -c '| TAIL SCAN |')"
+expect "$(printf '%s' "$out_sq" | grep -q '| squash | k 切片压缩' && echo 1 || echo 0)" \
+  "越预算时打 squash 压缩说明行"
+expect "$([ "$sq_scan" = "$full_scan" ] && echo 1 || echo 0)" \
+  "压缩后宿主尾扫段一条不少（${sq_scan}/${full_scan}）"
+expect "$([ "$sq_k" = "$sq_scan" ] && echo 1 || echo 0)" \
+  "压缩后每组只剩 1 条 k（k ${sq_k} 条 / 宿主 ${sq_scan} 台）"
+expect "$(printf '%s' "$out_sq" | grep -Fq '|   k  5 |' && echo 1 || echo 0)" \
+  "压缩保留的是最宽 k（k5 未丢）"
 
 # v0.9.488：第 6 段 axes 摘要（cap / combo / host / rescue 各一行）。
 # 夹具是 unknown 旧行，四件工具都会回「无 judge=ratio 家族样本」——只要摘要行本身在场即可。

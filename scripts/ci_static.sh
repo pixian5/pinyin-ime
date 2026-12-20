@@ -289,6 +289,10 @@ check "探针打本次红的宿主" grep -Fq -- '--focus-line' scripts/ci-red-pr
 check "探针连红段识别本 run 已落盘" grep -Fq 'THIS_RUN_IN_HISTORY' scripts/ci-red-probe.sh
 check "探针连红段按 run_id+attempt 查 fail 行" grep -Fq '$19 == rid && (att == "" || $20 == att) && $16 == "fail"' scripts/ci-red-probe.sh
 check "探针连红段已含本次不加 1" grep -Fq '本次即第 ${STREAK_CUR:--} 次红' scripts/ci-red-probe.sh
+# v0.9.519：多宿主 × 多 k 切片会撞 25 行预算。越预算的第一手段是压 k 切片（保宿主、保最宽 k），
+# 不是直接截尾巴——截尾巴会把「第二台机器也越线」这件事截掉，正好丢掉最该看的证据。
+check "探针越预算先压 k 切片" grep -Fq 'squash_k()' scripts/ci-red-probe.sh
+check "探针压缩保留最宽 k" grep -Fq '每宿主保留最宽一档' scripts/ci-red-probe.sh
 
 # v0.9.488：红跑探针第 6 段 axes 摘要——cap 4.1 / combo / 按宿主 / refresh k4 的全表总表
 # 此前只在事后手敲 gate-backtest 时看得到，现在红跑当场各打首行（4 行，预算 25 内）。

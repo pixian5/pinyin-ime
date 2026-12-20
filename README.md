@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.518`（2026-12-21）
+当前源码版本：`0.9.519`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **探针越预算先压 k 切片（0.9.519）**：多宿主 × 多 k 切片（真实日志 28 行）撞 25 行预算时，`ci-red-probe.sh` 先压同宿主 k 切片——每组只留最宽一档并补 `squash` 说明行，宿主维度一条不删，压完仍超才截断。夹具实证：满额 25 行、预算压到 20 → 20 行且 3 台宿主全在、只剩 `k 5`；`CI RED PROBE TEST 45/45`。详见 [正文](docs/20261221-0616-探针k切片压缩-豆包.md) · [当前开发进度](docs/20261221-0616-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0616-下一步待实现-豆包.md)。
 - **0.9.518 CI 红定论（8370C 实例偏慢）**：head `8c932f9` 的 `build-eval` a1 红在 8370C / `runnervmdxvd2`——10 次采样 `over-thr 10/10`、`median 4.046/4.050`、`cv 0.57%/0.88%`，同实例近 5.7 天历史 `med 3.498`、CPU 探针反而 `−4.7%`，定性「实例当天慢约 15%」而非产品回归；`rerun-failed-jobs` 后 a2 全绿、run success。阈值 4.0 不动。另记：探针实际 28 行被预算 25 截断（回捡后宿主变多）。详见 [正文](docs/20261221-0650-0.9.518-CI红定论-豆包.md) · [当前开发进度](docs/20261221-0620-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0620-下一步待实现-豆包.md)。
 - **报表健壮性（0.9.518）**：`PINYIN_IME_RED_STALE_H` 写坏（非数字/≤0）退回 24h 并提示、不再抛栈；`--history` 不存在时 `exit 2` + 说明「`--sync` 只写默认表」，不打 Traceback。`ABS_RED_REPORT_TEST 42/42`。详见 [正文](docs/20261221-0620-报表健壮性-豆包.md) · [当前开发进度](docs/20261221-0620-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0620-下一步待实现-豆包.md)。
 - **宿主行带 med/p90（0.9.517）**：`abs-red-report.py` 宿主行补 `med … p90 … n …`（该宿主全部样本、最近秩分位不插值）——abs 下判「机器噪声」要先知道「这台平时多快」。真数据：`7763` med 3.649/p90 4.171(n 72)、`9V74` med 3.126/p90 3.823(n 122)、`8370C` med 3.516/p90 4.258(n 8)。`ABS_RED_REPORT_TEST 39/39`。详见 [正文](docs/20261221-0600-宿主行带分布-豆包.md) · [当前开发进度](docs/20261221-0600-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0600-下一步待实现-豆包.md)。

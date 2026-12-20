@@ -40,11 +40,50 @@ PROBE_MAX_LINES="${PROBE_MAX_LINES:-25}"
 PROBE_LINES=()
 say() { PROBE_LINES+=("$(printf '%s | %s' "$PREFIX" "$*")"); }
 
-# 统一出口：未超预算原样打印；超预算保留前 MAX-1 行，末行明说「共几行 / 预算几行」。
+# v0.9.519：超预算时先把「同一宿主的多条 k 切片」压成 1 条（保留最宽窗口）。
+# 理由：k 切片是同一台机器、同一窗口的不同尾部宽度，越窄的 k 越容易被单点抖动带偏，
+# 红跑当场最该看的是最宽窗口那条；宿主维度不能压（换机器才是真换环境），否则等于
+# 用截断把「多宿主都越线」这件事藏掉。压缩只在越预算时发生，未越预算输出一字不变。
+# 参数：无；副作用：就地改写 PROBE_LINES，并返回丢弃条数（0 表示没压）。
+squash_k() {
+  local line out=() dropped=0 pending=""
+  for line in "${PROBE_LINES[@]}"; do
+    case "$line" in
+      # k 切片：先挂起，同组再来一条就覆盖（k 由小到大，覆盖后留下的就是最宽那条），
+      # 被覆盖的计入丢弃数。等本组结束时才真正落盘，保证顺序不乱。
+      *"|   k "*)
+        if [ -n "$pending" ]; then dropped=$((dropped + 1)); fi
+        pending="$line"
+        ;;
+      *)
+        # 任何非 k 行都意味着「上一组已结束」，先落盘挂起的那条最宽 k。
+        if [ -n "$pending" ]; then out+=("$pending"); pending=""; fi
+        out+=("$line")
+        ;;
+    esac
+  done
+  if [ -n "$pending" ]; then out+=("$pending"); fi
+  PROBE_LINES=("${out[@]}")
+  # 丢弃发生在中间，不能只在末行说「截断」了事：补一行压缩说明，放在 done 之前。
+  if [ "$dropped" -gt 0 ]; then
+    local n2="${#PROBE_LINES[@]}"
+    PROBE_LINES=("${PROBE_LINES[@]:0:$((n2 - 1))}" \
+      "$(printf '%s | squash | k 切片压缩：丢弃 %d 条较窄 k，每宿主保留最宽一档' "$PREFIX" "$dropped")" \
+      "${PROBE_LINES[$((n2 - 1))]}")
+  fi
+  printf '%s' "$dropped"
+}
+
+# 统一出口：未超预算原样打印；超预算先压 k 切片，仍超预算再保留前 MAX-1 行并说明。
 # 不改变退出码——探针失败永远不拖红 job（同全脚本约定）。
 emit() {
   local n="${#PROBE_LINES[@]}" body i
   if [ "$n" -eq 0 ]; then return 0; fi
+  # 越预算的第一手段：压 k 切片（保宿主、保最宽 k），压完再判断一次。
+  if [ "$n" -gt "$PROBE_MAX_LINES" ]; then
+    squash_k >/dev/null
+    n="${#PROBE_LINES[@]}"
+  fi
   if [ "$n" -le "$PROBE_MAX_LINES" ]; then
     printf '%s\n' "${PROBE_LINES[@]}"
     return 0
