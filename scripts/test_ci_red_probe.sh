@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=39
+EXPECTED_CHECKS=40
 checks=0
 fails=0
 
@@ -210,6 +210,9 @@ expect "$(printf '%s' "$out_abs" | grep -q 'axes | cap |' && echo 0 || echo 1)" 
 expect "$(printf '%s' "$out_abs" | grep -q 'axes | rescue |' && echo 0 || echo 1)" "abs 口径不再打 ratio 的 axes | rescue"
 abs_lines="$(printf '%s\n' "$out_abs" | wc -l | tr -d ' ')"
 expect "$([ "$abs_lines" -le 25 ] && echo 1 || echo 0)" "abs 口径输出行数受控（实测 ${abs_lines} 行 <= 25）"
+# v0.9.508：abs 分支默认只看最近 24h，被截掉的旧红数必须在 summary 里看得见（不许静默）。
+expect "$(printf '%s' "$out_abs" | grep -q 'since .*| dropped rows [0-9]* red [0-9]*' && echo 1 || echo 0)" \
+  "abs 分支按 24h 窗口截断且在 summary 打出 dropped 计数"
 
 if [ "$checks" != "$EXPECTED_CHECKS" ]; then
   echo "FAIL check 数量 $checks != 预期 $EXPECTED_CHECKS"

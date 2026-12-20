@@ -1,3 +1,9 @@
+## v0.9.508（2026-12-21）
+
+- 红跑探针的 abs 分支默认只看最近 24h（`PINYIN_IME_PROBE_SINCE_H` 可调）：此前全量报红，会把口径切换前的 33 条旧红一起印出来，红跑日志读到 `red 33` 会误判成本次崩了。summary 的 `since … | dropped rows N red M` 如实写出被截掉的量，窗口内 0 红一眼可见（实测 `rows 12 | red 0 | dropped rows 547 red 33`）。
+- 探针自测 39 → 40（新增「按 24h 窗口截断且 summary 有 dropped 计数」）；`CI RED PROBE TEST 40/40`。ratio 分支与预算（25 行）均未变。
+- 只改展示窗口，不改阈值/判定；`set -u` 下 say 行用 `${VAR:-24}` 先取默认值，避免未绑定变量（本轮踩过一次）。docs `docs/20261221-2300-*` 三篇。
+
 ## v0.9.507（2026-12-21）
 
 - `abs-red-report.py` 新增 `--since <ISO>`：只统计该时间点之后的行，被截掉的行数与红数如实打进 summary（`since … | dropped rows 547 red 33`），非法时间戳 exit 2。动机：abs 切换后「还有没有红」这个问题，旧行会把结论完全带偏。
