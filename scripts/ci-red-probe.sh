@@ -220,7 +220,14 @@ PYTS
   ABS_LINES="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env ci --top 3 --since "$SINCE_TS" 2>/dev/null || true)"
   if [ -n "$ABS_LINES" ]; then
     while IFS= read -r line; do
-      [ -n "$line" ] && say "${line#ABS RED | }"
+      [ -z "$line" ] && continue
+      # v0.9.509：窗口内 0 红是「好结论」，别让人再从 `red 0 | dropped rows … red 33` 里自己推。
+      # 不改行数（预算卡 25 行），只在 summary 的 red 0 后面加一句结论。
+      case "$line" in
+        "ABS RED | summary | "*"| red 0 |"*)
+          line="$(printf '%s' "$line" | sed 's/| red 0 |/| red 0（窗口内无红，被截掉的旧红见 dropped）|/')" ;;
+      esac
+      say "${line#ABS RED | }"
     done <<< "$ABS_LINES"
   else
     say "abs | 取证失败，跳过（不影响 job 结论）"

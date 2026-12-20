@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=40
+EXPECTED_CHECKS=41
 checks=0
 fails=0
 
@@ -213,6 +213,9 @@ expect "$([ "$abs_lines" -le 25 ] && echo 1 || echo 0)" "abs 口径输出行数�
 # v0.9.508：abs 分支默认只看最近 24h，被截掉的旧红数必须在 summary 里看得见（不许静默）。
 expect "$(printf '%s' "$out_abs" | grep -q 'since .*| dropped rows [0-9]* red [0-9]*' && echo 1 || echo 0)" \
   "abs 分支按 24h 窗口截断且在 summary 打出 dropped 计数"
+# v0.9.509：窗口内 0 红直接给结论，不额外加行（预算仍 25）。
+expect "$(printf '%s' "$out_abs" | grep -q 'red 0（窗口内无红' && echo 1 || echo 0)" \
+  "abs 分支 red 0 时 summary 直接写「窗口内无红」"
 
 if [ "$checks" != "$EXPECTED_CHECKS" ]; then
   echo "FAIL check 数量 $checks != 预期 $EXPECTED_CHECKS"
