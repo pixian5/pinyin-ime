@@ -127,6 +127,26 @@ def main() -> int:
                               text=True, capture_output=True)
         expect(miss.returncode == 3 and "not found" in miss.stderr, "--run 找不到时 exit 3 并明说 not found")
 
+        # 8) v0.9.514：--latest 压一行「最近一次红」给开工快照用：按时间取最新的红，绿行不算。
+        newest = "2026-12-21T09:00:00+00:00"
+        older = "2026-12-20T09:00:00+00:00"
+        lrows = ["\t".join([older] + row(4.60, "CPU-L", run="40").split("\t")[1:]),
+                 "\t".join([newest] + row(4.10, "CPU-L", run="41").split("\t")[1:]),
+                 "\t".join(["2026-12-21T10:00:00+00:00"] + row(3.20, "CPU-L", run="42").split("\t")[1:])]
+        hist_l = tmp / "latest.tsv"
+        hist_l.write_text(HEADER + "\n" + "\n".join(lrows) + "\n", encoding="utf-8")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_l), "--thr", "4.0", "--latest"],
+                             text=True, capture_output=True, check=True).stdout
+        expect("ABS RED | latest | 41:1" in out, "--latest 取最新时间的红（不是最慢的那条）")
+        expect("host pctl" in out and "verdict " in out, "--latest 带宿主分位与 verdict")
+        expect(out.count("ABS RED | latest |") == 1 and out.rstrip().splitlines()[-1].startswith("ABS RED | latest |"),
+               "--latest 只输出一行（且是末行）")
+        allgreen = tmp / "green.tsv"
+        allgreen.write_text(HEADER + "\n" + row(3.0, "CPU-A") + "\n", encoding="utf-8")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(allgreen), "--thr", "4.0", "--latest"],
+                             text=True, capture_output=True, check=True).stdout
+        expect("ABS RED | latest | none" in out, "无红时 --latest 明说 none（不编一行假结论）")
+
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1
 

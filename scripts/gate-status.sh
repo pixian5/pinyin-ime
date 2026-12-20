@@ -292,6 +292,19 @@ if [ "${PINYIN_IME_RED_ATTRIB:-1}" = "1" ] && [ -f scripts/gate-red-attrib.py ];
     fi
 fi
 
+# v0.9.514：最近一次红的「结论」也进开工快照。REDMIX 报分布、ATTRIB 报单条原因，
+# 但「最近这次红在哪台、多重、是不是该机器常规水平」仍需先知道 run_id 再敲报表；
+# 这里用 abs-red-report --latest 压成一行（pctl + noise/boundary/regression）。
+# 只读遥测，不参与 READY/阈值/判定；PINYIN_IME_RED_RUN=0 可关。
+if [ "${PINYIN_IME_RED_RUN:-1}" = "1" ] && [ -f scripts/abs-red-report.py ]; then
+    RED_RUN_LINE="$(python3 scripts/abs-red-report.py --env ci --latest 2>/dev/null | grep '^ABS RED | latest |' || true)"
+    if [ -n "$RED_RUN_LINE" ]; then
+        echo "GATE STATUS RED RUN | ${RED_RUN_LINE#ABS RED | latest | }"
+    else
+        echo "GATE STATUS RED RUN | latest unavailable"
+    fi
+fi
+
 # v0.9.385：漂移视图接进开工快照。0.9.384 的 `--drift` 和第 0.9.380 轮之前的
 # `--status` 是同一个病：命令写好了、README 也写了，但没人会在开工时记得手动敲。
 # 快照里没有这一行，「最近的样本是不是比之前慢」就仍然要翻文档才知道。

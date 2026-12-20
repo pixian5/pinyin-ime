@@ -239,6 +239,10 @@ check "报表可关闭归档过滤（审计）" grep -Fq -- '"--keep-archived"' 
 check "报表支持单 run 定位" grep -Fq -- '"--run"' scripts/abs-red-report.py
 check "报表给出宿主分位" grep -Fq 'host pctl' scripts/abs-red-report.py
 check "报表给 verdict 结论行" grep -Fq 'ABS RED | verdict' scripts/abs-red-report.py
+# v0.9.514：最近一次红的结论要进开工快照，且可关；否则又得先查 run_id 再敲报表。
+check "报表支持最近一次红" grep -Fq -- '"--latest"' scripts/abs-red-report.py
+check "快照带最近一次红结论" grep -Fq 'GATE STATUS RED RUN' scripts/gate-status.sh
+check "最近一次红行可关" grep -Fq 'PINYIN_IME_RED_RUN' scripts/gate-status.sh
 check "归因缺标定的红单列" grep -Fq 'not in pairs' scripts/gate-red-attrib.py
 check "gate-status 调红跑归因" grep -Fq 'gate-red-attrib.py --env ci' scripts/gate-status.sh
 check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh

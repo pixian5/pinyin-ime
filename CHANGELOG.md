@@ -1,3 +1,11 @@
+## v0.9.514（2026-12-21）
+
+- `abs-red-report.py` 新增 **`--latest`**：只输出一行「最近一次红」的结论——`run:attempt / 宿主 / 时间 / p95 worst / thr / host pctl X (n N) / 分档 / rows / verdict`；无红时明说 `latest | none | red 0`，不编假结论。
+- 分位与分档抽成 `host_pools()` / `tag_row()` / `verdict_of()` 三个共用函数，`--run` 与 `--latest` 同一份口径（v0.9.513 的内联实现等价，输出逐字不变）。
+- `gate-status.sh` 新增 **`GATE STATUS RED RUN`** 行：开工快照直接给「最近这次红在哪台、多重、是不是该机器常规水平」，不用先查 run_id 再敲报表；`PINYIN_IME_RED_RUN=0` 可关，只读遥测，不参与 READY/阈值/判定。
+- 单测：`ABS_RED_REPORT_TEST 30/30`（+4：取最新时间的红而非最慢、带分位与 verdict、只输出一行且是末行、无红报 none）、`GATE_STATUS_TEST 59 pass / 1 skip / 60 total`（+3：RED RUN 格式、只打一行、可关）；`ci_static` 新增 3 条守卫。
+- 不改阈值/判定/产品代码；未回捡进 history 的 run 仍然 `not found`（exit 3）。
+
 ## v0.9.513（2026-12-21）
 
 - `abs-red-report.py` 新增 **`--run <run_id>[:attempt]`**：一次列出该 run 的每条 p95，并给出「这条 p95 在同一宿主历史分布里的分位」，末尾一行 `ABS RED | verdict | … | noise|boundary|regression`。

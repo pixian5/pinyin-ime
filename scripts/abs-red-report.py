@@ -53,6 +53,35 @@ def host_of(cols: list[str]) -> str:
     return f"{cpu} / {cores}c / {name}"
 
 
+def host_pools(rows: list[list[str]]) -> dict[str, list[float]]:
+    """按宿主收集 p95 底池：分位是「同宿主历史」内的位置，不能跨机器混算。"""
+    pool: dict[str, list[float]] = defaultdict(list)
+    for r in rows:
+        pool[host_of(r)].append(float(r[I_P95]))
+    return pool
+
+
+def tag_row(p95: float, thr: float, pool: list[float]) -> tuple[float, str]:
+    """分位 + 分档。分位 = 池内不大于本值的比例（含自身），分母只有 1 条时恒 100。"""
+    pctl = 100.0 * sum(1 for v in pool if v <= p95) / len(pool) if pool else 100.0
+    if p95 <= thr:
+        return pctl, "green"        # 未越阈值，只是顺带看分位
+    if pctl <= 90.0:
+        return pctl, "noise"        # 该宿主常规水平，多半是机器抖动
+    if pctl >= 98.0:
+        return pctl, "regression"   # 该宿主历史最慢档，倾向真回归
+    return pctl, "boundary"         # 90~98 边界区，需人工看一眼
+
+
+def verdict_of(tags: list[str]) -> str:
+    """一次运行的结论：有 regression 就是 regression；全是 green/noise 才算 noise。"""
+    if "regression" in tags:
+        return "regression"
+    if all(t in ("noise", "green") for t in tags):
+        return "noise"
+    return "boundary"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--history", default="bench/perf-history.tsv")
@@ -70,6 +99,8 @@ def main() -> int:
     # 0.9.508 那次 CI 红（7763 p95 4.099，重跑 attempt 2 就绿）当时只能靠手动 rerun 才敢下结论；
     # 这里把「这条 p95 在同宿主历史里排第几」直接算出来，不用进平台点重跑。
     ap.add_argument("--run", default="", help="只看某个 run（50664492995 或 50664492995:1），并给出同宿主历史分位")
+    # v0.9.514：开工快照只要一行「最近一次红」的结论，不想先查 run_id。
+    ap.add_argument("--latest", action="store_true", help="只输出最近一次红的一行结论（run / 宿主 / 分位 / verdict）")
     args = ap.parse_args()
 
     thr, thr_src = pick_thr(args.thr)
@@ -120,9 +151,7 @@ def main() -> int:
         want = args.run.strip()
         run_id, _, want_attempt = want.partition(":")
         # 分位底池：同一批行（env / 归档 / --since 过滤后），按宿主各自统计
-        pool_by_host: dict[str, list[float]] = defaultdict(list)
-        for r in picked_all:
-            pool_by_host[host_of(r)].append(float(r[I_P95]))
+        pool_by_host = host_pools(picked_all)
         hits = [r for r in picked_all
                 if (r[I_RUN] or "-") == run_id
                 and (not want_attempt or (r[I_ATTEMPT] or "-") == want_attempt)]
@@ -133,28 +162,31 @@ def main() -> int:
         for r in sorted(hits, key=lambda x: float(x[I_P95])):
             p95 = float(r[I_P95])
             pool = pool_by_host[host_of(r)]
-            # 分位 = 池内不大于本值的比例（含自身）：「同宿主历史里 78% 的行都不比它慢」
-            pctl = 100.0 * sum(1 for v in pool if v <= p95) / len(pool)
-            if p95 <= thr:
-                tag = "green"          # 本来就不红，只是顺带看分位
-            elif pctl <= 90.0:
-                tag = "noise"          # 该宿主常规水平，多半是机器抖动
-            elif pctl >= 98.0:
-                tag = "regression"     # 该宿主历史最慢档，倾向真回归
-            else:
-                tag = "boundary"       # 90~98 分位，边界区，需人工看一眼
+            pctl, tag = tag_row(p95, thr, pool)
             tags.append(tag)
             print(f"ABS RED | row | {r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'} | {host_of(r)} | {r[I_TS]} | "
                   f"p95 {p95:.3f} | thr {thr:.3f} | {(p95 - thr) / thr * 100.0:+.1f}% | "
                   f"host pctl {pctl:.0f} (n {len(pool)}) | {tag}")
-        if "regression" in tags:
-            verdict = "regression"
-        elif all(t in ("noise", "green") for t in tags):
-            verdict = "noise"
-        else:
-            verdict = "boundary"
         red_rows = sum(1 for t in tags if t != "green")
-        print(f"ABS RED | verdict | {want} | {verdict} | red rows {red_rows} / rows {len(tags)}")
+        print(f"ABS RED | verdict | {want} | {verdict_of(tags)} | red rows {red_rows} / rows {len(tags)}")
+        return 0
+
+    # v0.9.514：--latest 只压一行「最近一次红在哪台、多重、什么结论」。
+    # 给 gate-status 开工快照用：红之后不用先知道 run_id，也不用回平台翻日志。
+    if args.latest:
+        if not red:
+            print("ABS RED | latest | none | red 0")
+            return 0
+        newest = max(red, key=lambda r: r[I_TS] or "")
+        key = f"{newest[I_RUN] or '-'}:{newest[I_ATTEMPT] or '-'}"
+        unit = [r for r in red if f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}" == key]
+        pool_by_host = host_pools(picked_all)
+        worst = max(unit, key=lambda r: float(r[I_P95]))
+        tags = [tag_row(float(r[I_P95]), thr, pool_by_host[host_of(r)])[1] for r in unit]
+        pctl, tag = tag_row(float(worst[I_P95]), thr, pool_by_host[host_of(worst)])
+        print(f"ABS RED | latest | {key} | {host_of(worst)} | {worst[I_TS]} | "
+              f"p95 {float(worst[I_P95]):.3f} worst | thr {thr:.3f} | host pctl {pctl:.0f} "
+              f"(n {len(pool_by_host[host_of(worst)])}) | {tag} | rows {len(unit)} | verdict {verdict_of(tags)}")
         return 0
 
     hosts = sorted(by_host.items(), key=lambda kv: (-len(kv[1]), kv[0]))

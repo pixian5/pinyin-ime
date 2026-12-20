@@ -16,7 +16,7 @@ SKIP=0
 # 断言条数必须恒定（v0.9.461）。此前第 4 段的 READY 提示断言没有 else 分支：
 # 本机有 CLI 时 PASS+1，CI 里没有 CLI 包装就整条静默消失——日志仍打 OK，
 # 「本地 53/53、CI 52/52」差了整整一条没人发现。SKIP 让跳过显式化，总数恒定。
-EXPECTED_CHECKS=57
+EXPECTED_CHECKS=60
 
 ok() { echo "  ✅ $1"; PASS=$((PASS + 1)); }
 bad() { echo "  ❌ $1 ${2:+($2)}"; FAIL=$((FAIL + 1)); }
@@ -420,6 +420,24 @@ if grep -qE "^GATE STATUS REDMIX \| env ci \| policy abs thr 4 \| 红 [0-9]+ 次
 else
     bad "CI 快照 REDMIX 行" "$(grep '^GATE STATUS REDMIX' <<< "$C_OUT")"
 fi
+# v0.9.514：最近一次红的结论要进快照——行里必须带宿主分位与 verdict，否则又得先查 run_id 再敲报表。
+if grep -qE "^GATE STATUS RED RUN \| .+ \| p95 [0-9.]+ worst \| thr [0-9.]+ \| host pctl [0-9]+ \(n [0-9]+\) \| (noise|boundary|regression|green) \| rows [0-9]+ \| verdict (noise|boundary|regression)$" <<< "$C_OUT"; then
+    ok "CI 快照带最近一次红的结论（RED RUN，含分位与 verdict）"
+else
+    bad "CI 快照 RED RUN 行" "$(grep '^GATE STATUS RED RUN' <<< "$C_OUT")"
+fi
+if [ "$(grep -c '^GATE STATUS RED RUN' <<< "$C_OUT")" = "1" ]; then
+    ok "RED RUN 只打一行（不刷屏）"
+else
+    bad "RED RUN 行数" "$(grep -c '^GATE STATUS RED RUN' <<< "$C_OUT")"
+fi
+OFF_OUT="$(PINYIN_IME_RED_RUN=0 PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env ci 2>&1)"
+if [ "$(grep -c '^GATE STATUS RED RUN' <<< "$OFF_OUT")" = "0" ]; then
+    ok "PINYIN_IME_RED_RUN=0 可关掉 RED RUN 行"
+else
+    bad "RED RUN 关不掉" "$(grep '^GATE STATUS RED RUN' <<< "$OFF_OUT")"
+fi
+
 # 同一份配置在 local 下必须仍是 ratio：ci_mode 只影响 CI。
 L_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"
 if grep -qE "^GATE STATUS THR \| mode ratio \|.*\| ci-mode abs$" <<< "$L_OUT"; then
