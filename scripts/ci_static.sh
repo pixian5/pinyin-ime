@@ -255,6 +255,8 @@ check "最近一次红跳过已转绿 attempt" grep -Fq '_retried_green' scripts
 check "跳过已转绿红要显式说明" grep -Fq 'superseded {len(skipped)}' scripts/abs-red-report.py
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
+# v0.9.522：abs 摘要宿主上限 5——整批换 runner 时要能一眼看到「5 台都红」。
+check "探针abs摘要取5台宿主" grep -Fq -- '--top 5' scripts/ci-red-probe.sh
 # v0.9.517：宿主行要带该宿主的 med/p90，否则「这台平时多快」只能靠翻 history 手算。
 check "宿主行带 med/p90" grep -Fq 'med {_pct' scripts/abs-red-report.py
 check "归因缺标定的红单列" grep -Fq 'not in pairs' scripts/gate-red-attrib.py

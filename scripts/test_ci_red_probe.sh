@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=45
+EXPECTED_CHECKS=47
 checks=0
 fails=0
 
@@ -232,6 +232,35 @@ expect "$(printf '%s' "$out_abs" | grep -q 'since .*| dropped rows [0-9]* red [0
 # v0.9.509：窗口内 0 红直接给结论，不额外加行（预算仍 25）。
 expect "$(printf '%s' "$out_abs" | grep -q 'red 0（窗口内无红' && echo 1 || echo 0)" \
   "abs 分支 red 0 时 summary 直接写「窗口内无红」"
+
+# v0.9.522：abs 分支宿主上限 3 → 5。压 k 切片后真实红跑只 21 行，预算还有余量；
+# 整批换 runner 时「5 台全红」与「3 台全红」的结论完全不同，多看到两台很关键。
+# 夹具：5 台合成宿主，各 8 条可用户样本（进宿主分组）+ 1 条 24h 内红行（进 abs 摘要）。
+HIST5="$TMP/hist5.tsv"
+python3 - "$HIST5" <<'PYFIVE'
+import datetime, sys
+hdr = open("bench/perf-history.tsv", encoding="utf-8").readline().rstrip("\n")
+now = datetime.datetime.now(datetime.timezone.utc)
+lines = [hdr]
+for h in range(5):
+    for i in range(8):
+        p95, thr = 3.48 + 0.01 * i, 4.0
+        ts = (now - datetime.timedelta(minutes=60 - i * 2)).isoformat(timespec="seconds")
+        lines.append("\t".join([ts, "0.9.522", "decode-ci", "2.000", f"{p95:.3f}", "0.000", "0.000",
+                               "ci", "4.000", f"{(thr - p95) / thr * 100:.2f}", f"FIX5-CPU-{h}", "4",
+                               "host-band", "", "0.5", "ok", "abs", "host", f"95000{h}", "1"]))
+    p95, thr = 4.2, 4.0
+    ts = (now - datetime.timedelta(minutes=3 + h)).isoformat(timespec="seconds")
+    lines.append("\t".join([ts, "0.9.522", "decode-ci", "2.000", f"{p95:.3f}", "0.000", "0.000",
+                           "ci", "4.000", f"{(thr - p95) / thr * 100:.2f}", f"FIX5-CPU-{h}", "4",
+                           "host-band", "", "0.5", "fail", "abs", "host", f"95000{h}", "1"]))
+open(sys.argv[1], "w", encoding="utf-8").write("\n".join(lines) + "\n")
+PYFIVE
+out_abs5="$(HISTORY="$HIST5" CONFIG="$CFG_ABS" bash "$SCRIPT" 2>&1)"
+host5="$(printf '%s\n' "$out_abs5" | grep -c '| host | FIX5-CPU-' || true)"
+abs5_lines="$(printf '%s\n' "$out_abs5" | wc -l | tr -d ' ')"
+expect "$([ "${host5:-0}" = "5" ] && echo 1 || echo 0)" "abs 摘要打满 5 台红宿主（实测 ${host5:-0} 台）"
+expect "$([ "$abs5_lines" -le 25 ] && echo 1 || echo 0)" "5 宿主场景压 k 切片后仍 <= 25 行（实测 ${abs5_lines} 行）"
 
 if [ "$checks" != "$EXPECTED_CHECKS" ]; then
   echo "FAIL check 数量 $checks != 预期 $EXPECTED_CHECKS"

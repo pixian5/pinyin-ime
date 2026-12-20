@@ -246,7 +246,9 @@ fi
 if [ "$EFF_MODE" = "abs" ]; then
   # ratio 口径不额外打 mode 行（axes 六行已隐含 ratio，且预算卡 25 行不留余量）。
   say "mode | abs | CI 判定口径（ratio 旋钮不适用，红 = p95 > abs 4.0；下列红宿主只取最近 ${PROBE_SINCE_H:-24}h）"
-  # abs：红 = p95 > ci_abs_ms。这里只取 summary + 前 3 台宿主，超出预算由 emit 截断。
+  # abs：红 = p95 > ci_abs_ms。这里取 summary + 前 5 台宿主（v0.9.522：压 k 切片后真实红跑只 21 行，
+  # 预算有余量；多宿主红跑——比如整批换 runner——多看到两台就能立刻分辨「单机」还是「整批」）。
+  # 真超预算由 emit 先压 k 切片、再截断。
   # v0.9.508：默认只看最近 24h。全量会把口径切换前的旧红一起报（0.9.507 实测 33 条全在切换前），
   # 红跑日志里读到「red 33」会以为是本次崩了；窗口内 0 红时 summary 的 dropped 字段已如实写出被截掉的量。
   PROBE_SINCE_H="${PINYIN_IME_PROBE_SINCE_H:-24}"
@@ -256,7 +258,7 @@ from datetime import datetime, timedelta, timezone
 print((datetime.now(timezone.utc) - timedelta(hours=float(sys.argv[1]))).isoformat(timespec="seconds"))
 PYTS
 )"
-  ABS_LINES="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env ci --top 3 --since "$SINCE_TS" 2>/dev/null || true)"
+  ABS_LINES="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env ci --top 5 --since "$SINCE_TS" 2>/dev/null || true)"
   if [ -n "$ABS_LINES" ]; then
     while IFS= read -r line; do
       [ -z "$line" ] && continue
