@@ -89,7 +89,6 @@ pinyin-ime-s3/zh_CN.lm
 # S3 downloaded artifacts (use rclone to download)
 pinyin-ime-s3/v0.9.83/
 pinyin-ime-s3/v0.9.84/
-tools/xim_test_client
 *.bak
 pinyin-ime-s3/desktop-v0.9.83/
 
@@ -112,10 +111,7 @@ pinyin-ime-s3/pinyin-ime_0.9.103_arm64.deb
 rpm_extracted/
 pinyin-ime-s3/v0.9.116/
 rpm/
-.secrets.env
 pinyin-ime-s3/v0.9.118/
-pinyin-ime-s3/v0.9.116/
-pinyin-ime-s3/v0.9.83/
 
 # 发布产物通过 GitCode Release / S3 分发，不入库
 # （历史版本的 rpm/deb 已在库中，保持不动）
@@ -161,9 +157,7 @@ tools/xterm_ime_test
 pinyin-ime/
 
 # 评测运行产出（本地生成，不入库；基线 JSON 需要冻结时手工 bench/baseline.json）
-bench/results/
 bench/holdout/leakage_report.json
-__pycache__/
 
 # S3 下载产物（用 rclone 获取，不入库）
 pinyin-ime-s3/
