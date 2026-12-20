@@ -1,3 +1,10 @@
+## v0.9.510（2026-12-21）
+
+- 归因分档按口径分流：abs 下 `thr` 恒等于 cap（4.0），ratio 的 `classify()` 会把**每条** abs 红都判成 `cap-wall`——等于让人去调一个在 abs 下不存在的旋钮。新增 `classify_abs()` 四档：`abs-noise`（探针更快仍越限＝实例噪声，先重跑）/ `abs-slow`（探针同向变慢＝宿主侧）/ `abs-regression`（残差 ≥12pp）/ `abs-boundary`（贴线越限）。
+- `--mix` 与开工快照的 `REDMIX` 行同步改口径：abs 下输出 `abs-noise 3 | abs-slow 18 | abs-regression 0 | abs-boundary 6`，不再算 ratio 专有的「自伤嫌疑（cap 墙+僵死）」；`--mix --json` 在 abs 下把 `self_harm` 置 `null`，不编 0。
+- 单测 18 → 23（四档判定 + ratio 六档不被污染 + 真实 history 的 abs 混合行），`GATE_RED_ATTRIB_TEST 23/23`、`GATE_STATUS_TEST 57 total`。
+- 只改归因文案与分档，不改阈值/判定/门禁结论。docs `docs/20261221-2350-*` 三篇。
+
 ## v0.9.509（2026-12-21）
 
 - 探针 abs 分支窗口内 0 红时，summary 直接写结论：`red 0（窗口内无红，被截掉的旧红见 dropped）`。不改行数（仍受 25 行预算），只是把「red 0 | dropped rows 547 red 33」这条需要人自己推出的结论点明。

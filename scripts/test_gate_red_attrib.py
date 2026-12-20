@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = Path(__file__).with_name("gate-red-attrib.py")
-EXPECTED_CHECKS = 18
+EXPECTED_CHECKS = 23
 
 
 def load_module():
@@ -105,14 +105,16 @@ def main() -> int:
            "无 --run 时标 last（不是本次）")
 
     proc_mix = subprocess.run([sys.executable, str(SCRIPT), "--mix"], text=True, capture_output=True)
+    # v0.9.510：仓库配置已是 abs，--mix 必须按 abs 四档输出，不许再算 ratio 的「自伤嫌疑」。
     expect(proc_mix.returncode == 0 and proc_mix.stdout.startswith("RED MIX |")
-           and "自伤嫌疑（cap 墙+僵死）" in proc_mix.stdout,
-           "真实 history：--mix 一行且带自伤嫌疑占比")
+           and "abs-noise" in proc_mix.stdout and "自伤嫌疑" not in proc_mix.stdout,
+           "真实 history：abs 下 --mix 走四档、不出现自伤嫌疑")
     payload_mix = json.loads(subprocess.run([sys.executable, str(SCRIPT), "--mix", "--json"],
                                             text=True, capture_output=True).stdout)
     expect(payload_mix["banded"] + payload_mix["no_calib"] == payload_mix["red"]
-           and 0 <= payload_mix["self_harm_pct"] <= 100,
-           "--mix --json：可分档 + 无标定 == 红总数，占比在 0~100")
+           and payload_mix["policy"] == "abs" and payload_mix["self_harm"] is None
+           and "abs-noise" in payload_mix["tally"],
+           "--mix --json：可分档 + 无标定 == 红总数；abs 下 self_harm 为 null、tally 走 abs 四档")
 
 
     # 10. v0.9.505：归因行要带「按哪个口径判」+「这条红有多旧」，否则 abs 切换前的旧红会被读成当前回归。
@@ -136,6 +138,24 @@ def main() -> int:
            and both_lines[0].startswith("GATE RED ATTRIB |")
            and both_lines[1].startswith("RED MIX | env ci | policy "),
            "--both：一行归因 + 一行红分布，且都带口径")
+
+
+    # 12. v0.9.510：abs 专用四档——ratio 的 cap-wall 在 abs 下恒成立，会误导去调不存在旋钮。
+    expect(mod.classify_abs(p95_med=4.106, thr=4.0, probe_ratio=-8.6, residual_pp=2.3) == "abs-noise",
+           "classify_abs：探针更快仍越限 → abs-noise")
+    expect(mod.classify_abs(p95_med=4.106, thr=4.0, probe_ratio=8.0, residual_pp=1.0) == "abs-slow",
+           "classify_abs：探针变慢 → abs-slow")
+    expect(mod.classify_abs(p95_med=4.106, thr=4.0, probe_ratio=1.0, residual_pp=15.0) == "abs-regression",
+           "classify_abs：残差 >=12pp → abs-regression")
+    expect(mod.classify_abs(p95_med=4.01, thr=4.0, probe_ratio=0.0, residual_pp=0.0) == "abs-boundary",
+           "classify_abs：贴线越限 → abs-boundary")
+    # ratio 口径必须仍走原六档（不能被 abs 分支污染）
+    info_ratio = mod.summary_line(run, {("1", "1"): ("0.9.999", "fail", "-")},
+                                  4.0, 1.15, {("1", "1"): {"probe_ratio_pct": 0.0, "p95_ratio_pct": 0.0,
+                                                          "residual_pp": 0.0, "prev": "0", "prev_attempt": "1"}},
+                                  policy="ratio", policy_threshold=4.0)
+    expect(info_ratio["bucket"] in mod.HINTS and not info_ratio["bucket"].startswith("abs-"),
+           "ratio 口径仍用六档（不出现 abs-* 档）")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

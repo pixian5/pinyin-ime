@@ -59,7 +59,29 @@ def classify(*, p95_med: float, thr: float, cap: float, factor: float,
     return "boundary-noise"
 
 
+def classify_abs(*, p95_med: float, thr: float,
+                 probe_ratio: float, residual_pp: float) -> str:
+    """abs 口径专用的四档（v0.9.510）。
+
+    ratio 的六档里 `cap-wall` / `baseline-deadlock` 讲的是「相对阈值被 cap 钉住、红样本进不了基线」，
+    在 abs 下 `thr` 恒等于 cap（4.0），每条红都会被算成 cap-wall —— 这等于告诉人「去调 cap 旋钮」，
+    而 abs 口径下根本没有那个旋钮。abs 只有一种病：p95 绝对值越限；要看的是「越限来自机器还是来自代码」。
+    """
+    if probe_ratio <= -5.0:
+        return "abs-noise"
+    if probe_ratio >= 5.0:
+        return "abs-slow"
+    if residual_pp >= 12.0:
+        return "abs-regression"
+    return "abs-boundary"
+
+
 HINTS = {
+    # abs 四档
+    "abs-noise": "实例噪声：CPU 探针更快而 p95 仍越 4.0，多为邻居干扰，先重跑",
+    "abs-slow": "机器变慢：探针同向变慢，属宿主侧，重跑前先看是不是换了一批实例",
+    "abs-regression": "疑似回归：探针没变慢而 p95 较上次抬升 >=12pp",
+    "abs-boundary": "贴线越限：p95 刚过 4.0 且探针平稳，看重复分布再决定重跑还是修",
     "cap-wall": "cap 墙：阈值被 cap 钉住，慢机没有相对余量",
     "baseline-deadlock": "基线僵死：红样本不进基线，同机连红无法自愈",
     "path-jitter": "路径抖动：CPU 更快但 p95 更高，疑似邻居干扰进程启动",
@@ -165,8 +187,13 @@ def summary_line(run: dict, versions: dict, cap: float, factor: float, pairs: di
     prev = pair.get("prev", "-")
     prev_att = pair.get("prev_attempt", "-")
     prev_gate = versions.get((prev, prev_att), ("-", "-", "-"))[1]
-    bucket = classify(p95_med=run["p95_med"], thr=run["thr"], cap=cap, factor=factor,
-                      probe_ratio=probe_ratio, residual_pp=residual, prev_gate=prev_gate)
+    # abs 口径用专用四档（cap-wall/baseline-deadlock 在 abs 下恒成立，会误导去调 ratio 旋钮）。
+    if (policy or "") == "abs":
+        bucket = classify_abs(p95_med=run["p95_med"], thr=run["thr"],
+                              probe_ratio=probe_ratio, residual_pp=residual)
+    else:
+        bucket = classify(p95_med=run["p95_med"], thr=run["thr"], cap=cap, factor=factor,
+                          probe_ratio=probe_ratio, residual_pp=residual, prev_gate=prev_gate)
     return {
         "run": rid, "attempt": att, "version": ver, "host": run.get("host", "-"),
         "cpu": run.get("cpu", "-"), "p95_med": run["p95_med"], "p95_min": run["p95_min"],
@@ -187,7 +214,8 @@ def summary_line(run: dict, versions: dict, cap: float, factor: float, pairs: di
     }
 
 
-def mix_tally(runs: list, pairs: dict, versions: dict, cap: float, factor: float):
+def mix_tally(runs: list, pairs: dict, versions: dict, cap: float, factor: float,
+              policy: str = ""):
     """把所有红 attempt 数进六档；没有标定对的单列 skipped（不硬分类，不编数）。"""
     tally = {key: 0 for key in HINTS}
     skipped = 0
@@ -197,7 +225,8 @@ def mix_tally(runs: list, pairs: dict, versions: dict, cap: float, factor: float
         if (run["run"], run["run_attempt"]) not in pairs:
             skipped += 1
             continue
-        tally[summary_line(run, versions, cap, factor, pairs)["bucket"]] += 1
+        tally[summary_line(run, versions, cap, factor, pairs, policy=policy,
+                           policy_threshold=None)["bucket"]] += 1
     return tally, skipped
 
 
@@ -205,8 +234,15 @@ def mix_text(env: str, policy: str, pt: float, runs: list, pairs: dict,
              versions: dict, cap: float, factor: float) -> str:
     """红分布一行（--mix 与 --both 共用，避免两处文案漂移）。"""
     reds = [r for r in runs if r.get("gate") == "fail"]
-    tally, no_calib = mix_tally(runs, pairs, versions, cap, factor)
+    tally, no_calib = mix_tally(runs, pairs, versions, cap, factor, policy=policy)
     banded = sum(tally.values())
+    if policy == "abs":
+        # abs 下没有 cap 墙/僵死这两个自伤档（thr 恒等 cap），「自伤嫌疑」是 ratio 专有指标，不硬算。
+        parts = " | ".join(f"{k} {tally[k]}" for k in ("abs-noise", "abs-slow", "abs-regression", "abs-boundary"))
+        return (
+            f"RED MIX | env {env} | policy {policy} thr {pt:g} | 红 {len(reds)} 次 | 可分档 {banded} | "
+            f"无标定 {no_calib} | {parts}"
+        )
     self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
     pct = (self_harm / banded * 100.0) if banded else 0.0
     return (
@@ -266,10 +302,16 @@ def main(argv=None):
                 banded = sum(tally.values())
                 self_harm = tally["cap-wall"] + tally["baseline-deadlock"]
                 pct = (self_harm / banded * 100.0) if banded else 0.0
-                print(json.dumps({"env": args.env, "red": len(reds), "banded": banded,
-                                  "no_calib": no_calib, "tally": tally,
-                                  "self_harm": self_harm, "self_harm_pct": round(pct, 1)},
-                                 ensure_ascii=False))
+                payload = {"env": args.env, "policy": POLICY, "thr": PT, "red": len(reds),
+                           "banded": banded, "no_calib": no_calib, "tally": tally}
+                if POLICY == "abs":
+                    # abs 下没有 cap 墙/僵死，自伤嫌疑不适用：给 null 而不是编一个 0。
+                    payload["self_harm"] = None
+                    payload["self_harm_pct"] = None
+                else:
+                    payload["self_harm"] = self_harm
+                    payload["self_harm_pct"] = round(pct, 1)
+                print(json.dumps(payload, ensure_ascii=False))
                 return 0
             print(mix_text(args.env, POLICY, PT, runs, pairs, versions, cap, factor))
             return 0
