@@ -117,6 +117,7 @@ def main() -> int:
         out = run_case(tmp, hist_rows, ["--thr", "4.0", "--run", "21:1"])
         expect("host pctl 100" in out and "| regression" in out, "该宿主历史最高档判 regression")
         expect("ABS RED | verdict | 21:1 | regression" in out, "verdict 行给出最终结论")
+        expect("| attempts 1" in out, "verdict 行列出该 run 跑过哪些 attempt")
         expect("CPU-N" not in out, "--run 只列目标 run，不混别的宿主")
 
         out = run_case(tmp, hist_rows, ["--thr", "4.0", "--run", "20:2"])

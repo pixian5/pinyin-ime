@@ -1,3 +1,10 @@
+## v0.9.521（2026-12-21）
+
+- `abs-red-report.py --run <id>` 的 `verdict` 行补 `| attempts 1,2`：`--run` 会把 a1 红行和 a2 绿行一起列出（逐行证据，这是对的），但读者得自己数「这条 run 跑了几次、红的是哪一次」；现在结论行直接给 attempt 清单（数字排序，`-`/空按 0 排在前面）。
+- 真表：`--run 50664492995` → `verdict | 50664492995 | noise | red rows 2 / rows 6 | attempts 1,2`。
+- 测试 `ABS_RED_REPORT_TEST 46/46`（+1）；`ci_static.sh` +1 守卫。
+- 不改阈值/判定/产品代码。
+
 ## v0.9.520（2026-12-21）
 
 - `abs-red-report.py --latest` 修「红已被后续 attempt 转绿却仍报最近一次红」：同一 run 的 a1 红、`rerun-failed-jobs` 后 a2 全绿时，a1 的红行永远留在 history 里，旧逻辑按时间取最新红就一直在报「还红着」。现在按 run 分组，若存在更晚且**所有行都不红**的 attempt，则跳过该红并在行尾显式写 `| superseded N (5070:1→2 green)`（不静默丢红）；a2 仍红则不跳过。

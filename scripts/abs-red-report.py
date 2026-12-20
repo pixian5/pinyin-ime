@@ -224,7 +224,16 @@ def main() -> int:
                   f"p95 {p95:.3f} | thr {thr:.3f} | {(p95 - thr) / thr * 100.0:+.1f}% | "
                   f"host pctl {pctl:.0f} (n {len(pool)}) | {tag}")
         red_rows = sum(1 for t in tags if t != "green")
-        print(f"ABS RED | verdict | {want} | {verdict_of(tags)} | red rows {red_rows} / rows {len(tags)}")
+        # v0.9.521：verdict 行补 attempts 列表——`--run <id>` 会把 a1 红行与 a2 绿行一起列出（逐行证据），
+        # 但读者要自己数「这条 run 到底跑了几次」。attempt 按数字排序，'-'/空统一按 0 排在前面。
+        def _att_key(s: str) -> int:
+            try:
+                return int(str(s).strip())
+            except (TypeError, ValueError):
+                return 0
+        atts = sorted({(r[I_ATTEMPT] or "-") for r in hits}, key=_att_key)
+        print(f"ABS RED | verdict | {want} | {verdict_of(tags)} | red rows {red_rows} / rows {len(tags)} | "
+              f"attempts {','.join(atts)}")
         return 0
 
     # v0.9.514：--latest 只压一行「最近一次红在哪台、多重、什么结论」。
