@@ -231,13 +231,25 @@ def main() -> int:
               f"rows {len(unit)} | verdict {verdict_of(tags)}")
         return 0
 
+    # v0.9.517：宿主行补 med / p90（该宿主全部样本，不只是红行）。
+    # 「这台一台机器常年 4.1」这类结论此前只能靠翻 history 手算；abs 阈值下它是判断噪声的地基。
+    pool_all = host_pools(picked)
+
+    def _pct(vals: list[float], q: float) -> float:
+        """最近秩分位：取排序后第 ceil(q*n) 个（q=0.5 即中位数），不插值，和门禁统一用实测值。"""
+        vs = sorted(vals)
+        k = max(1, min(len(vs), int(-(-len(vs) * q // 1))))  # ceil(n*q)，纯整数运算避免浮点误差
+        return vs[k - 1]
+
     hosts = sorted(by_host.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     for host, rs in (hosts[: args.top] if args.top else hosts):
         worst = max(float(r[I_P95]) for r in rs)
         over = (worst - thr) / thr * 100.0
         runs = Counter(f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}" for r in rs)
         run_txt = " · ".join(f"{k}({v})" for k, v in runs.most_common(3))
-        print(f"ABS RED | host | {host} | red {len(rs)} | worst {worst:.3f} | over-thr {over:.1f}% | "
+        vals = pool_all.get(host, [])
+        spread = f" | med {_pct(vals, 0.5):.3f} p90 {_pct(vals, 0.9):.3f} n {len(vals)}" if vals else ""
+        print(f"ABS RED | host | {host} | red {len(rs)} | worst {worst:.3f} | over-thr {over:.1f}%{spread} | "
               f"newest {max(r[I_TS] for r in rs)} | runs {run_txt}")
 
     if red:

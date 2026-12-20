@@ -250,6 +250,8 @@ check "not found 给出回捡命令" grep -Fq 'history-sync.sh --run' scripts/ab
 # v0.9.516：「最近一次红」必须标年龄与陈旧性，否则几天前的红会被读成刚刚。
 check "最近一次红标年龄" grep -Fq '| age ' scripts/abs-red-report.py
 check "最近一次红标陈旧性且阈值可调" grep -Fq 'PINYIN_IME_RED_STALE_H' scripts/abs-red-report.py
+# v0.9.517：宿主行要带该宿主的 med/p90，否则「这台平时多快」只能靠翻 history 手算。
+check "宿主行带 med/p90" grep -Fq 'med {_pct' scripts/abs-red-report.py
 check "归因缺标定的红单列" grep -Fq 'not in pairs' scripts/gate-red-attrib.py
 check "gate-status 调红跑归因" grep -Fq 'gate-red-attrib.py --env ci' scripts/gate-status.sh
 check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh

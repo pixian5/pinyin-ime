@@ -184,6 +184,13 @@ def main() -> int:
                              text=True, capture_output=True, check=True, env=env_old).stdout
         expect("stale n" in out, "PINYIN_IME_RED_STALE_H 可调陈旧阈值")
 
+        # 11) v0.9.517：宿主行补 med / p90（该宿主全部样本），abs 下判噪声要看到「这台平时多快」。
+        vals_rows = [row(3.0, "CPU-M"), row(4.0, "CPU-M"), row(4.001, "CPU-M")]
+        out = run_case(tmp, vals_rows, ["--thr", "4.0"])
+        expect("med 4.000 p90 4.001 n 3" in out, "宿主行给 med/p90 与样本数（最近秩，不插值）")
+        out = run_case(tmp, [row(4.5, "CPU-Z")], ["--thr", "4.0"])
+        expect("med 4.500 p90 4.500 n 1" in out, "单样本宿主 med=p90=该值（不编分布）")
+
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1
 
