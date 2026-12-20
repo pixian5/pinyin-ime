@@ -292,6 +292,11 @@ check "探针摘要来源 REFRESH RESCUE" grep -Fq 'REFRESH RESCUE |' scripts/ga
 # 口径单份：统计必须来自 read_rows_with_stats，不许在诊断脚本里再写一套过滤。
 check "history 读行带统计" grep -Fq 'def read_rows_with_stats' scripts/gate-threshold.py
 check "读行老接口保留" grep -Fq 'return read_rows_with_stats(path)[0]' scripts/gate-threshold.py
+# v0.9.502：abs 口径红行报表（切 abs 后拍板页要用它出数，ratio 旋钮已失效）。
+check "abs 红行报表存在" test -x scripts/abs-red-report.py
+check "abs 红行报表自测通过" python3 scripts/test_abs_red_report.py
+check "abs 红行报表复用读行口径" grep -Fq 'read_rows_with_stats' scripts/abs-red-report.py
+check "abs 红行报表按配置取阈值" grep -Fq 'ci_abs_ms' scripts/abs-red-report.py
 check "坏行工具存在" test -f scripts/history_shape.py
 check "坏行工具走同一份读行" grep -Fq 'read_rows_with_stats' scripts/history_shape.py
 check "坏行工具单测通过" python3 scripts/test_history_shape.py

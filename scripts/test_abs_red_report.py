@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""abs-red-report.py 自测（v0.9.502）。
+
+契约三条：
+  1. 阈值只按 abs 口径：p95 > thr 才算红，等于阈值不算（与门禁 `>` 一致）；
+  2. 红行按宿主聚合，worst 取该宿主最大 p95，over-thr 是「离阈值多远」；
+  3. 坏行/非门禁 mode 不参与统计，且 summary 里如实报 bad / skip-mode（不许静默）。
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "abs-red-report.py"
+HEADER = ("timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\t"
+          "cpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id\trun_attempt")
+
+
+def row(p95: float, cpu: str, run: str = "1", mode: str = "decode-gate", env: str = "ci") -> str:
+    return "\t".join(["2026-12-20T00:00:00+00:00", "0.9.999", mode, "2.0", f"{p95}", "0.0", "0.0",
+                      env, "4.0", "0.0", cpu, "4", "host-x", "fp", "0.5", "ok", "ratio", "host",
+                      run, "1"])
+
+
+def run_case(tmp: Path, rows: list[str], extra: list[str] | None = None) -> str:
+    hist = tmp / "h.tsv"
+    hist.write_text(HEADER + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist), *([] if extra is None else extra)],
+                          text=True, capture_output=True, check=True)
+    return proc.stdout
+
+
+def main() -> int:
+    checks = fails = 0
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+
+        def expect(cond: bool, msg: str) -> None:
+            nonlocal checks, fails
+            checks += 1
+            if not cond:
+                fails += 1
+                print(f"FAIL {msg}")
+            else:
+                print(f"PASS {msg}")
+
+        # 1) 阈值边界：4.0 不算红、4.001 才算；local 行不进 ci 统计；mode 拼错行只计 skip-mode。
+        out = run_case(tmp, [
+            row(4.0, "CPU-A"), row(4.001, "CPU-A"), row(4.5, "CPU-B"),
+            row(9.9, "CPU-A", mode="decode_ci"), row(9.9, "CPU-A", env="local"),
+        ], ["--thr", "4.0"])
+        expect("rows 3" in out, "只统计 env=ci 且 mode 合规的行（rows 3）")
+        expect("red 2" in out, "4.0 不算红、4.001 与 4.5 算红（red 2）")
+        expect("skip-mode 1" in out and "bad 0" in out, "拼错 mode 记为 skip-mode 而非 bad")
+
+        # 2) 宿主聚合：CPU-A 1 条 worst 4.001，CPU-B 1 条 worst 4.500；over-thr 百分比按阈值算。
+        expect("CPU-A" in out and "red 1" in out, "按宿主聚合")
+        expect("worst 4.001" in out and "worst 4.500" in out, "worst 取该宿主最大 p95")
+        expect("over-thr 0.0%" in out, "over-thr 计算 = (worst-thr)/thr")
+
+        # 3) 全绿：没有 host/run 明细行，只留 summary。
+        out = run_case(tmp, [row(3.0, "CPU-A")], ["--thr", "4.0"])
+        expect("red 0" in out and "ABS RED | host |" not in out, "无红行时不打宿主明细")
+        expect("ABS RED | run |" not in out, "无红行时不打 run 汇总")
+
+        # 4) --top 限制宿主行数。
+        out = run_case(tmp, [row(4.1, "CPU-A"), row(4.2, "CPU-B"), row(4.3, "CPU-C")], ["--thr", "4.0", "--top", "2"])
+        expect(out.count("ABS RED | host |") == 2, "--top 2 只列两台宿主")
+
+    print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
+    return 0 if fails == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

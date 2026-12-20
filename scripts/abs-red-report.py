@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""abs 口径红行报表（v0.9.502，只读）。
+
+为什么要它：0.9.501 起 CI 门禁一律按绝对阈值判定（`ci_mode: "abs"`，ci_abs_ms=4.0，cap 封顶），
+原来那套拍板旋钮（cap 4.1 / refresh k / hostcombo）都是 ratio 语义，切 abs 后不再适用。
+红跑之后最想知道的三件事——「红的是哪几台」「每台 p95 离阈值多远」「集中在哪几个 run」，
+本脚本直接从 history 算出来，不重跑、不改判定、不写仓库。
+
+列位沿用 gate-threshold 的读行口径（同一份 read_rows_with_stats）：
+  0 timestamp / 1 version / 2 mode / 4 p95 / 7 env / 10 cpu_model / 11 cores / 12 host_name /
+  13 host 指纹 / 15 gate / 18 run_id / 19 run_attempt
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+I_TS, I_P95, I_ENV, I_CPU, I_CORES, I_HOST_NAME = 0, 4, 7, 10, 11, 12
+I_RUN, I_ATTEMPT = 18, 19
+
+
+def _load_gate():
+    """按路径加载 gate-threshold.py（文件名带连字符，不能直接 import）。"""
+    spec = importlib.util.spec_from_file_location("gate_threshold", HERE / "gate-threshold.py")
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    return mod
+
+
+gate = _load_gate()
+
+
+def pick_thr(thr: float | None) -> tuple[float, str]:
+    """阈值：显式 --thr 优先；否则配置 ci_abs_ms 再被 cap_ms 封顶（与门禁同口径）。"""
+    cap = float(gate._CFG.get("cap_ms", 4.0))
+    if thr is not None:
+        return float(thr), "arg"
+    return min(float(gate._CFG.get("ci_abs_ms", 4.0)), cap), "config"
+
+
+def host_of(cols: list[str]) -> str:
+    """宿主标签取 cpu_model / cores / host_name；指纹列为空时也不丢台数。"""
+    cpu = cols[I_CPU] or "?"
+    cores = cols[I_CORES] or "?"
+    name = cols[I_HOST_NAME] or "-"
+    return f"{cpu} / {cores}c / {name}"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--history", default="bench/perf-history.tsv")
+    ap.add_argument("--env", default="ci")
+    ap.add_argument("--thr", type=float, default=None)
+    ap.add_argument("--top", type=int, default=0, help="只列前 N 台宿主（0=全部）")
+    args = ap.parse_args()
+
+    thr, thr_src = pick_thr(args.thr)
+    rows, stats = gate.read_rows_with_stats(Path(args.history))
+    picked = [r for r in rows if r[I_ENV] == args.env]
+    red = [r for r in picked if float(r[I_P95]) > thr]
+
+    by_host: dict[str, list[list[str]]] = defaultdict(list)
+    for r in red:
+        by_host[host_of(r)].append(r)
+
+    print(f"ABS RED | summary | env {args.env} | thr {thr:.3f} ({thr_src}) | rows {len(picked)} | "
+          f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}")
+
+    hosts = sorted(by_host.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+    for host, rs in (hosts[: args.top] if args.top else hosts):
+        worst = max(float(r[I_P95]) for r in rs)
+        over = (worst - thr) / thr * 100.0
+        runs = Counter(f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}" for r in rs)
+        run_txt = " · ".join(f"{k}({v})" for k, v in runs.most_common(3))
+        print(f"ABS RED | host | {host} | red {len(rs)} | worst {worst:.3f} | over-thr {over:.1f}% | "
+              f"newest {max(r[I_TS] for r in rs)} | runs {run_txt}")
+
+    if red:
+        runs_all = Counter(f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}" for r in red)
+        print("ABS RED | run | units " + str(len(runs_all)) + " | top " +
+              " · ".join(f"{k}({v})" for k, v in runs_all.most_common(5)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

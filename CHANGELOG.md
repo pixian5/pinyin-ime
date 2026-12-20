@@ -1,3 +1,9 @@
+## v0.9.502（2026-12-21）
+
+- 新增只读 `scripts/abs-red-report.py`：切 `ci_mode: abs` 后，原来的 cap 4.1 / refresh k / hostcombo 拍板旋钮都是 ratio 语义、已失效，红跑后需要的是「红的是哪几台 / 每台 p95 离 4.0 多远 / 集中在哪几个 run」。脚本复用 `gate-threshold.read_rows_with_stats`（坏行/跳行同一份口径）与配置阈值（`ci_abs_ms` 被 `cap_ms` 封顶，可用 `--thr` 覆盖），输出 `ABS RED | summary / host / run` 三类行，便于 grep。
+- 真表实测（env ci，671 行 / used 551）：`red 33 / hosts 3 / bad 0 / skip-mode 4` —— **AMD EPYC 7763 26 条（worst 4.417，over 10.4%）· 8370C 4 条（worst 4.258）· 9V74 3 条（worst 4.173）**，run 单元 12 个，最新红行停在 2026-12-16（近期宿主全绿）——这就是切 abs 后「剩余真红」的完整分布，可直接替代旧拍板页的 ratio 候选表。
+- 新增 `scripts/test_abs_red_report.py`（9/9 OK）：阈值 `>` 边界（4.0 不算红）、按宿主聚合与 over-thr 计算、全绿不打明细、`--top` 限行数、拼错 mode 记 `skip-mode` 不记 `bad`。`ci_static` +4 守卫；只读脚本，阈值/判定/`thresholds.json` 未动。docs `docs/20261221-1725-*` 三篇。
+
 ## v0.9.501（2026-12-21）
 
 - CI 门禁口径按 B 方案落地（配置驱动，不改代码路径）：`bench/perf/thresholds.json` 的 `ci_mode` 由 `""`（沿用 ratio）改为 **`abs`**，CI 侧一律按绝对阈值 `ci_abs_ms`（4.0，cap 4.0）判定，不再按同宿主 p95 中位 ratio 抬阈值——9V45/8370C 这类小样本桶的基线常年停在旧档，机器已变快仍判红（baseline-deadlock），也会放过「整机变慢但 ratio 未超」。
