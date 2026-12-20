@@ -191,6 +191,20 @@ def main() -> int:
         out = run_case(tmp, [row(4.5, "CPU-Z")], ["--thr", "4.0"])
         expect("med 4.500 p90 4.500 n 1" in out, "单样本宿主 med=p90=该值（不编分布）")
 
+        # 12) v0.9.518：环境变量写坏不许抛栈；history 不存在要明确 exit 2（含 --sync 也救不回自定义路径）。
+        env_bad = dict(__import__("os").environ, PINYIN_IME_RED_STALE_H="abc")
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_a), "--thr", "4.0", "--latest"],
+                              text=True, capture_output=True, env=env_bad)
+        expect(proc.returncode == 0 and "不是数字，按 24h 处理" in proc.stderr, "坏 STALE_H 退回 24h 并提示，不抛栈")
+        env_zero = dict(__import__("os").environ, PINYIN_IME_RED_STALE_H="0")
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_a), "--thr", "4.0", "--latest"],
+                              text=True, capture_output=True, env=env_zero)
+        expect(proc.returncode == 0 and "必须为正" in proc.stderr, "STALE_H<=0 也退回 24h")
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "nope.tsv"), "--latest"],
+                              text=True, capture_output=True)
+        expect(proc.returncode == 2 and "history 不存在" in proc.stderr and "Traceback" not in proc.stderr,
+               "history 不存在 exit 2 且不打栈")
+
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1
 

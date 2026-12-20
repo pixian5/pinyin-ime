@@ -1,3 +1,9 @@
+## v0.9.518（2026-12-21）
+
+- `abs-red-report.py` 健壮性两处：`PINYIN_IME_RED_STALE_H` 写坏（非数字 / ≤0）时退回 24h 并在 stderr 提示，**不再抛栈**；`--history` 路径不存在时明确 `exit 2` + 「--sync 只写默认表」，不打 `Traceback`。
+- 单测 `ABS_RED_REPORT_TEST 42/42`（+3：坏阈值不抛栈、≤0 退回、history 缺失 exit 2）。
+- 不改阈值/判定/产品代码。
+
 ## v0.9.517（2026-12-21）
 
 - `abs-red-report.py` 宿主行补 **`med … p90 … n …`**（该宿主全部样本，不只红行；最近秩分位、不插值、与门禁同样用实测值）。abs 阈值下判「机器噪声」要看到「这台平时多快」，此前只能翻 history 手算。

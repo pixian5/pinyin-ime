@@ -25,8 +25,22 @@ HERE = Path(__file__).resolve().parent
 import perf_archive  # noqa: E402  （sidecar 归档清单，v0.9.512）
 I_TS, I_P95, I_ENV, I_CPU, I_CORES, I_HOST_NAME = 0, 4, 7, 10, 11, 12
 I_RUN, I_ATTEMPT = 18, 19
-# 红行超过这个小时数算「陈旧」：默认 24h，与探针默认窗口一致（PINYIN_IME_RED_STALE_H 可调）。
-STALE_H = float(__import__("os").environ.get("PINYIN_IME_RED_STALE_H", "24") or 24)
+def _stale_hours() -> float:
+    """陈旧阈值：默认 24h（与探针默认窗口一致）。环境变量写坏时退回 24 并提示，不抛栈。"""
+    raw = os.environ.get("PINYIN_IME_RED_STALE_H", "24")
+    try:
+        val = float(raw)
+    except ValueError:
+        print(f"abs-red-report: PINYIN_IME_RED_STALE_H={raw!r} 不是数字，按 24h 处理", file=sys.stderr)
+        return 24.0
+    if val <= 0:
+        print(f"abs-red-report: PINYIN_IME_RED_STALE_H={raw!r} 必须为正，按 24h 处理", file=sys.stderr)
+        return 24.0
+    return val
+
+
+# 红行超过这个小时数算「陈旧」（PINYIN_IME_RED_STALE_H 可调）。
+STALE_H = _stale_hours()
 
 
 def _load_gate():
@@ -146,6 +160,12 @@ def main() -> int:
                 subprocess.run([str(_sync), "--run", _rid], cwd=str(HERE.parent), check=False)
             else:
                 print(f"abs-red-report: 找不到回捡脚本 {_sync}，只能报 not found", file=sys.stderr)
+
+    # v0.9.518：history 不存在要明确报错退出，不能等回捡写完默认表后抛栈（--sync 也可能救不回自定义路径）。
+    if not Path(args.history).exists():
+        print(f"ABS RED REPORT FAIL: history 不存在: {args.history}"
+              f"（--sync 只会写默认表，自定义路径请先自行生成）", file=sys.stderr)
+        return 2
 
     rows, stats = gate.read_rows_with_stats(Path(args.history))
     archived = {} if args.keep_archived else perf_archive.load_archived(Path(args.archive))
