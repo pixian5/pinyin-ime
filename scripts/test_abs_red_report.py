@@ -153,6 +153,11 @@ def main() -> int:
         expect("host pctl" in out and "verdict " in out, "--latest 带宿主分位与 verdict")
         expect(out.count("ABS RED | latest |") == 1 and out.rstrip().splitlines()[-1].startswith("ABS RED | latest |"),
                "--latest 只输出一行（且是末行）")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_l), "--thr", "4.0",
+                              "--latest", "--since", "2099-01-01T00:00:00+00:00"],
+                             text=True, capture_output=True, check=True).stdout
+        expect("ABS RED | latest | none" in out,
+               "--latest 与 --run 同口径遵守 --since（窗口内无红就 none）")
         allgreen = tmp / "green.tsv"
         allgreen.write_text(HEADER + "\n" + row(3.0, "CPU-A") + "\n", encoding="utf-8")
         out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(allgreen), "--thr", "4.0", "--latest"],
@@ -173,6 +178,7 @@ def main() -> int:
                              text=True, capture_output=True, check=True).stdout
         expect("ABS RED | latest | 5069:1" in out, "被 a2 转绿的红被跳过，改报仍站得住的红")
         expect("superseded 1 (5070:1→2 green)" in out, "跳过事件必须显式写出（不静默丢红）")
+        expect("superseded_n 1" in out, "跳过条数有机器可读键 superseded_n")
 
         # 8c) 反过来：同一 run 的 a2 仍然红，就不能跳过——那是真站不住的红。
         still_rows = [

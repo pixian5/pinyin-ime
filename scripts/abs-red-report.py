@@ -303,7 +303,9 @@ def main() -> int:
         age_txt = "unknown" if age is None else f"{age:.1f}h"
         stale_txt = "unknown" if age is None else ("y" if age > STALE_H else "n")
         # v0.9.520：被后续全绿 attempt 覆盖的红要显式报出来，否则「跳过了几条」这件事本身被藏住。
-        sup_txt = f" | superseded {len(skipped)} ({skipped[0]} green)" if skipped else ""
+        # v0.9.525：人类可读文案之后再跟一个机器可读键，便于 GitHub Step Summary 直接取值；
+        # 没有任何跳过的行，键也不打（0 由「键缺失」表达，避免读的人误会成「跳过了 0 条红」）。
+        sup_txt = f" | superseded {len(skipped)} ({skipped[0]} green) | superseded_n {len(skipped)}" if skipped else ""
         print(f"ABS RED | latest | {key} | {host_of(worst)} | {worst[I_TS]} | "
               f"p95 {float(worst[I_P95]):.3f} worst | thr {thr:.3f} | host pctl {pctl:.0f} "
               f"(n {len(pool_by_host[host_of(worst)])}) | {tag} | age {age_txt} | stale {stale_txt} | "

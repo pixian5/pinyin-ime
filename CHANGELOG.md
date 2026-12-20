@@ -1,3 +1,11 @@
+## v0.9.525（2026-12-21）
+
+- `abs-red-report.py --latest` 在人类可读 `| superseded N (… green)` 之后再跟机器可读键 `| superseded_n N`，便于将来直接进 GitHub Step Summary；没有跳过时该键不出现（0 由「键缺失」表达，不写成 `superseded_n 0`，避免被读成「跳过了 0 条红」）。
+- 顺带钉死语义：`--latest` 与 `--run` 同口径遵守 `--since`（窗口内无红即 `none`），并补一条测试，防止以后被顺手改成「忽略窗口」。
+- `GATE STATUS RED RUN` 行随之带 `superseded_n`；快照行仍是单行。
+- 测试 `ABS_RED_REPORT_TEST 50/50`（+2：`superseded_n 1`、`--latest --since` 为 none）；`GATE_STATUS_TEST 59 pass / 1 skip / 60 total`（正则放开尾部字段）；`ci_static.sh` +1 守卫。
+- 不改阈值/判定/产品代码。
+
 ## v0.9.524（2026-12-21）
 
 - `abs-red-report.py --run <id>` 现在遵守 `--since`（此前忽略时间窗）：回捡大量历史后「按窗口看这条 run 那几行」是常用动作，窗口外的行不该混进来。

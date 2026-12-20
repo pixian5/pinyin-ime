@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.524`（2026-12-21）
+当前源码版本：`0.9.525`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **「最近一次红」补机器可读键（0.9.525）**：`--latest` 在人读的 `superseded N (… green)` 之后跟固定键 `superseded_n N`（无跳过则不打键），便于 Step Summary 直接取值；顺带钉死 `--latest` 与 `--run` 同口径遵守 `--since`。`ABS_RED_REPORT_TEST 50/50`、`GATE_STATUS_TEST 59 pass / 1 skip / 60`。详见 [正文](docs/20261221-0735-最近一次红补充机器可读键-豆包.md) · [当前开发进度](docs/20261221-0735-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0735-下一步待实现-豆包.md)。
 - **`--run` 遵守 `--since`（0.9.524）**：`abs-red-report.py --run <id>` 此前忽略时间窗；现在给了 `--since` 就只在窗口内找，找不到时区分「表里根本没有」（提示回捡）与「表里有但全在窗口前」（提示放宽窗口），宿主分位仍按全量历史算。`ABS_RED_REPORT_TEST 48/48`。详见 [正文](docs/20261221-0730-单run定位遵守时间窗-豆包.md) · [当前开发进度](docs/20261221-0730-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0730-下一步待实现-豆包.md)。
 - **addon 重试自测去掉双跑竞态（0.9.523）**：0.9.522 CI `50689368980` 的 `addon-acceptance` 判红——正式验收 22/22 全绿，但自测注入要求「首轮真跑成功后再真跑一遍」，第二遍抢焦点只敲进尾部 `owgngaidongzuojichu`。改成首轮不真跑、直接宣告注入失败，只保留一遍真实上屏；新增离线单测 `ADDON_RETRY_INJECT_TEST 6/6`。详见 [正文](docs/20261221-0653-addon重试自测去双跑竞态-豆包.md) · [当前开发进度](docs/20261221-0653-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0653-下一步待实现-豆包.md)。
 - **探针 abs 摘要宿主上限提到 5（0.9.522）**：0.9.519 压 k 切片后真实红跑只有 21 行、预算空出 4 行，整批换 runner 时「5 台全红」与「3 台全红」结论不同。5 台合成宿主实测 abs 摘要打满 5 台、压掉 6 条窄 k、整块恰好 25 行不截断；`CI RED PROBE TEST 47/47`。详见 [正文](docs/20261221-0632-探针宿主上限提到5-豆包.md) · [当前开发进度](docs/20261221-0632-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0632-下一步待实现-豆包.md)。
