@@ -28,7 +28,35 @@ KS="${TAIL_SCAN_KS:-3,4,5,10}"
 CONFIG="${CONFIG:-}"
 PREFIX="CI RED PROBE"
 
-say() { printf '%s | %s\n' "$PREFIX" "$*"; }
+# v0.9.500：行数预算常量化（C 方案，预算 25 行）。
+# 依据：2026-12-20 拉 4 次判红 run 的 build-eval 日志（49736222036 / 49744794190 /
+# 50176325578 / 50213532392），`start`→`done` 整块**全部恰好 25 行**；绿 run 50241694563
+# 没有探针块（探针只在判红路径打印）。所以 25 是固定实际长度，预算就定 25：
+# 多一行算越界（说明新加了打印却没算预算），少一行允许（依赖探针自身失败跳过）。
+# 此前「预算 24」只活在注释里，没有任何兜底；现在统一出口做截断，越界时保留前 24 行 + 一行说明。
+PROBE_MAX_LINES="${PROBE_MAX_LINES:-25}"
+
+# 所有输出先攒进数组，由 emit 统一出口打印（trap EXIT 覆盖所有提前 return 的分支）。
+PROBE_LINES=()
+say() { PROBE_LINES+=("$(printf '%s | %s' "$PREFIX" "$*")"); }
+
+# 统一出口：未超预算原样打印；超预算保留前 MAX-1 行，末行明说「共几行 / 预算几行」。
+# 不改变退出码——探针失败永远不拖红 job（同全脚本约定）。
+emit() {
+  local n="${#PROBE_LINES[@]}" body i
+  if [ "$n" -eq 0 ]; then return 0; fi
+  if [ "$n" -le "$PROBE_MAX_LINES" ]; then
+    printf '%s\n' "${PROBE_LINES[@]}"
+    return 0
+  fi
+  body=$((PROBE_MAX_LINES - 1))
+  for ((i = 0; i < body; i++)); do
+    printf '%s\n' "${PROBE_LINES[$i]}"
+  done
+  printf '%s | …(截断：探针共 %d 行，预算 %d，已保留前 %d 行)\n' \
+    "$PREFIX" "$n" "$PROBE_MAX_LINES" "$body"
+}
+trap emit EXIT
 
 say "start | history ${HISTORY} | tail-scan ${KS}"
 
@@ -43,21 +71,26 @@ out="$(PYTHONPATH=scripts python3 scripts/gate-baseline-audit.py "${ARGS[@]}" 2>
 rc=$?
 if [ "$rc" -ne 0 ]; then
   say "warn | 审计退出码 ${rc}，跳过（不影响 job 结论）"
-  printf '%s\n' "$out" | sed "s/^/${PREFIX} | stderr | /"
-  exit 0
+  # v0.9.500：stderr 也走 say（只留前 3 行），否则它绕过预算直接打到 stdout。
+  while IFS= read -r line; do
+    say "stderr | ${line}"
+  done <<< "$(printf '%s\n' "$out" | head -n 3)"
 fi
 
 # 只留三类行：总表头、档位档案、尾扫切片。
 # 宿主机明细有 40+ 行（每台一行），全打会把红跑日志淹掉——那批数字本地随时能重算，
 # 红跑当场真正缺的是「这台机器窗口里有几档」和「墙对窗口宽度有多敏感」。
-printf '%s\n' "$out" | awk -v p="$PREFIX" '
-  /^BASELINE AUDIT \|/ { print p " | " $0; next }
-  /^BANDS \|/         { print p " | " $0; next }
-  /^TAIL SCAN \|/     { print p " | " $0; next }
-  /^  k /             { print p " | " $0; next }
+# v0.9.500：这类行也走 say（此前直接 printf 到 stdout，既绕过预算也让 25 行的顺序错乱）。
+while IFS= read -r line; do
+  say "$line"
+done <<< "$(printf '%s\n' "$out" | awk '
+  /^BASELINE AUDIT \|/ { print; next }
+  /^BANDS \|/         { print; next }
+  /^TAIL SCAN \|/     { print; next }
+  /^  k /             { print; next }
   # CAP-BOUND 是 cap 拍板的直接对象，明细行里只保留这一种。
-  /CAP-BOUND/         { print p " | host | " $0; next }
-'
+  /CAP-BOUND/         { print "host | " $0; next }
+')"
 # 4) 本机连红（v0.9.470）。
 # 红跑最需要的一句话是「这台机器已经是第几次红了」：第 2 次起多半不是又变慢，
 # 而是基线还停在旧档（green-only 不自愈）——那就不该重跑，该刷新基线或换宿主。
@@ -124,7 +157,7 @@ fi
 
 # v0.9.488：第 6 段「拍板旋钮摘要（axes）」。红跑当场只有本机 self 与全表 BANDS/TAIL；
 # 待拍板的 cap 4.1 / refresh k4 / combo / 按宿主分布这些全表数字此前都得事后手敲
-# gate-backtest.py。这里每件工具只取**首行总表**各打一行（4 行，行数预算 24 内）：
+# gate-backtest.py。这里每件工具只取**首行总表**各打一行（4 行，行数预算 25 内）：
 #   axes | cap | CAP SCAN 首行（基准 cap vs cap 4.1 各剩几次红）
 #   axes | combo | COMBO SCAN 首行（cap 4.1 + refresh k 4）
 #   axes | host | BY HOST 首行（红/硬红摊在几台 CPU）→ v0.9.489 起换成 --host-axes 候选逐宿主 3 行
@@ -144,7 +177,7 @@ axis_line() { # 标签，行首正则，gate-backtest 参数…
 # v0.9.489：第 6 段把 `axes | host` 从「BY HOST 首行」换成 `--host-axes` 的候选逐宿主并排
 # （cap 4.1 / k 4 / cap 4.1 + k 4 各一行，跳过基准行——基准数字 cap/combo 行已有）。
 # 回答红跑当场最想知道的：「这几套旋钮拍下去，每台宿主各剩几次红」。
-# 只打候选行 3 行，探针实测 21→23 行（预算 24 内）。
+# 只打候选行 3 行，探针实测 21→23 行（预算 25 内）。
 axis_lines() { # 标签，行首正则，排除正则（空不过滤），gate-backtest 参数…
   local tag="$1"; shift
   local pat="$1"; shift
@@ -162,7 +195,7 @@ axis_lines() { # 标签，行首正则，排除正则（空不过滤），gate-b
 }
 # v0.9.490：补第 7 条 axes 摘要 `eff`——CAP SCAN 的「被 cap 削了多少行 / eff-factor」行。
 # cap 4.0 红数与 cap 4.1 红数只说明差几个，eff 行回答「cap 把 1.15 的余量实际削到了多少」。
-# 只取基准 cap 4 的 eff 行（被削 / 未被削两种文案都算命中）；探针实测 23→24 行（预算 24 内）。
+# 只取基准 cap 4 的 eff 行（被削 / 未被削两种文案都算命中）；探针实测 23→24 行（预算 25 内，超 25 由 emit 截断）。
 axis_line eff '^CAP SCAN \| env ci \| (cap 4 (被|未被) cap 削|无 judge=ratio)' --cap-scan 4.0,4.1
 axis_line cap '^CAP SCAN \|' --cap-scan 4.0,4.1
 axis_line combo '^COMBO SCAN \|' --combo-scan 4.1:4

@@ -267,7 +267,7 @@ check "探针连红段按 run_id+attempt 查 fail 行" grep -Fq '$19 == rid && (
 check "探针连红段已含本次不加 1" grep -Fq '本次即第 ${STREAK_CUR:--} 次红' scripts/ci-red-probe.sh
 
 # v0.9.488：红跑探针第 6 段 axes 摘要——cap 4.1 / combo / 按宿主 / refresh k4 的全表总表
-# 此前只在事后手敲 gate-backtest 时看得到，现在红跑当场各打首行（4 行，预算 24 内）。
+# 此前只在事后手敲 gate-backtest 时看得到，现在红跑当场各打首行（4 行，预算 25 内）。
 check "探针打旋钮摘要段" grep -Fq 'axes | ${tag} | ${line}' scripts/ci-red-probe.sh
 check "探针摘要调 cap eff 行" grep -Fq 'axis_line eff' scripts/ci-red-probe.sh
 check "探针摘要来源 cap eff 行" grep -Fq '未被 cap 削任何行' scripts/gate-backtest.py
@@ -279,6 +279,12 @@ check "探针摘要来源 CAP SCAN" grep -Fq 'CAP SCAN |' scripts/gate-backtest.
 check "探针摘要来源 COMBO SCAN" grep -Fq 'COMBO SCAN |' scripts/gate-backtest.py
 check "探针摘要来源 HOST AXIS" grep -Fq 'HOST AXIS |' scripts/gate-backtest.py
 check "探针摘要按宿主跳过基准行" grep -Fq "'基准 green@4'" scripts/ci-red-probe.sh
+# v0.9.500：探针行数预算（C 方案 25 行）。此前「预算 24」只在注释里，夹具 15 行永远碰不到，
+# 生产实测却是 25 行——上限既拦不住生产多打行，也拦不住夹具失真。现在常量单一真源 + 真截断。
+check "探针预算常量默认 25" grep -Fq 'PROBE_MAX_LINES:-25' scripts/ci-red-probe.sh
+check "探针超预算有截断兜底" grep -Fq '…(截断：探针共' scripts/ci-red-probe.sh
+check "探针输出统一走 emit" grep -Fq 'trap emit EXIT' scripts/ci-red-probe.sh
+check "探针自测覆盖截断" grep -Fq 'PROBE_MAX_LINES=8' scripts/test_ci_red_probe.sh
 check "探针多行摘要函数 axis_lines" grep -Fq 'axis_lines()' scripts/ci-red-probe.sh
 check "探针摘要来源 REFRESH RESCUE" grep -Fq 'REFRESH RESCUE |' scripts/gate-backtest.py
 # v0.9.471：history 丢行必须显形。read_rows 曾对四种情况静默 continue，

@@ -1,3 +1,10 @@
+## v0.9.500（2026-12-21）
+
+- 红跑探针行数预算落地（C 方案，预算 25）：`scripts/ci-red-probe.sh` 新增 `PROBE_MAX_LINES="${PROBE_MAX_LINES:-25}"`（依据：2026-12-20 拉 4 次判红 run 的 `build-eval` 日志，`start`→`done` 全部恰好 25 行；绿 run 无探针块），`say` 改为攒进 `PROBE_LINES`、由 `emit()` 经 `trap emit EXIT` 统一出口打印——≤25 行原样输出，>25 行保留前 24 行 + 末行 `…(截断：探针共 N 行，预算 25，已保留前 24 行)`，截断不改变退出码（探针仍只读、失败不拖 red job）。
+- 修掉两条绕过预算的旁路：第 3 段（BASELINE AUDIT / BANDS / TAIL SCAN / k / CAP-BOUND）此前 `printf | awk` 直接打 stdout，审计失败分支又 `sed` 直接打 stderr——既绕过预算也让顺序错位（`start` 排到 TAIL 之后）；现改为 `while read` + `say`（stderr 只留前 3 行）。
+- `scripts/test_ci_red_probe.sh` 32→35（`CI RED PROBE TEST 35/35 OK`）：上限改 25、默认常量校验、25 行内不触发截断、`PROBE_MAX_LINES=8` 时正好 8 行且末行为截断说明；`ci_static.sh` +4 守卫（常量 25 / 截断文案 / `trap emit EXIT` / 自测覆盖截断），注释「预算 24」一并改 25。
+- 只改探针输出形态与自测：阈值 / 判定 / `bench/perf/thresholds.json` / 产品代码未动。`ci_static` 全过（`MIRROR OK 0.9.500`、`CHANGELOG_SEQUENCE 231 versions`）；手工复核 `PROBE_MAX_LINES=100` → 12 行且 `start` 首行、`PROBE_MAX_LINES=8` → 8 行含截断说明。docs `docs/20261221-1635-*` 三篇。
+
 ## v0.9.499（2026-12-18）
 
 - 诊断链 host 指纹口径对齐：`gate-calib-join.py` 与 `gate-run-audit.py` 读 history 后统一按 `gate.host_key_matches(row)` 剔除 host 指纹与 `cpu`/`cores` 矛盾的坏行（与生产 `gate-threshold.py` / `gate-baseline-audit.py` / `gate-backtest.py` / `filter_perf_history.py` 同口径）；此前两处漏筛，坏行会进入 calib 配对（进而污染 `d_semantics_matrix.py` D 四口径）与 run 审计的 attempts/samples/红 run/连红统计。

@@ -9,7 +9,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.." || exit 1
 SCRIPT="scripts/ci-red-probe.sh"
-EXPECTED_CHECKS=32
+EXPECTED_CHECKS=35
 checks=0
 fails=0
 
@@ -66,7 +66,15 @@ bad_lines="$(printf '%s\n' "$out" | grep -vcE \
   'CI RED PROBE \| (start|done|BASELINE AUDIT \||BANDS \||TAIL SCAN \||  k |host \||streak \||self \||axes \|)' || true)"
 expect "$([ "${bad_lines:-0}" = "0" ] && echo 1 || echo 0)" "输出只含白名单行（越界 ${bad_lines:-0} 行）"
 lines="$(printf '%s\n' "$out" | wc -l | tr -d ' ')"
-expect "$([ "$lines" -le 24 ] && echo 1 || echo 0)" "输出行数受控（实测 ${lines} 行 <= 24）"
+# v0.9.500：上限与脚本常量统一为 25（生产红跑实测 25 行，4/4 run），不再是写死的 24。
+expect "$([ "$lines" -le 25 ] && echo 1 || echo 0)" "输出行数受控（实测 ${lines} 行 <= 25）"
+expect "$(grep -Fq 'PROBE_MAX_LINES:-25' "$SCRIPT" && echo 1 || echo 0)" "默认预算常量为 25（与生产实测一致）"
+expect "$(printf '%s' "$out" | grep -q '截断' && echo 0 || echo 1)" "25 行以内不触发截断"
+# 截断兜底必须真的生效：把预算压到 8，输出正好 8 行且末行是截断说明（行内容不再按白名单校验）。
+out_cut="$(HISTORY="$HIST" CONFIG="$CFG" PROBE_MAX_LINES=8 bash "$SCRIPT" 2>&1)"
+cut_lines="$(printf '%s\n' "$out_cut" | wc -l | tr -d ' ')"
+expect "$([ "$cut_lines" = "8" ] && printf '%s' "$out_cut" | tail -n 1 | grep -q '…(截断：探针共' && echo 1 || echo 0)" \
+  "超预算截断到 8 行且末行说明总行数（实测 ${cut_lines} 行）"
 
 # v0.9.488：第 6 段 axes 摘要（cap / combo / host / rescue 各一行）。
 # 夹具是 unknown 旧行，四件工具都会回「无 judge=ratio 家族样本」——只要摘要行本身在场即可。
@@ -105,7 +113,7 @@ expect "$(printf '%s' "$out_axes" | grep -q 'axes | eff | CAP SCAN | env ci | ca
 expect "$(printf '%s' "$out_axes" | grep -q 'axes | rescue | REFRESH RESCUE | env ci | k 4 | 红 2 次 run-unit' && echo 1 || echo 0)" \
   "axes | rescue 给 REFRESH RESCUE 真实首行"
 axes_lines="$(printf '%s\n' "$out_axes" | wc -l | tr -d ' ')"
-expect "$([ "$axes_lines" -le 24 ] && echo 1 || echo 0)" "axes 夹具输出行数受控（实测 ${axes_lines} 行 <= 24）"
+expect "$([ "$axes_lines" -le 25 ] && echo 1 || echo 0)" "axes 夹具输出行数受控（实测 ${axes_lines} 行 <= 25）"
 
 # v0.9.470：本机连红必须出现在红跑日志里——「第几次红」决定该重跑还是该刷基线。
 # 夹具的 cpu/host 必须是本机真值，否则 --streak-line 按 (cpu,host) 双键挑不到记录。
