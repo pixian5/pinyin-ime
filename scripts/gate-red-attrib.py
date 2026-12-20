@@ -30,8 +30,10 @@ v0.9.473：`--mix` 把「所有红跑各自归到哪一档」数成一行。
 """
 import argparse
 import json
+import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -65,6 +67,39 @@ HINTS = {
     "suspected-regression": "疑似回归：探针未变慢而 p95 明显升高",
     "boundary-noise": "边界噪声：各指标都在阈值附近，建议看重复分布",
 }
+
+
+def effective_policy(cfg: dict) -> str:
+    """当前 CI 判定的实际口径：显式 PINYIN_IME_GATE_MODE > 配置 ci_mode > ratio。
+
+    与 scripts/lib_gate_mode.sh（门禁侧）同一优先级；这里只用于给归因行标注口径。
+    """
+    env_mode = (os.environ.get("PINYIN_IME_GATE_MODE") or "").strip()
+    if env_mode:
+        return env_mode
+    mode = str(cfg.get("ci_mode") or "").strip()
+    return mode or "ratio"
+
+
+def policy_thr(cfg: dict, policy: str) -> float:
+    """当前口径下 CI 的判定阈值（abs 取 ci_abs_ms 再被 cap 封顶；其余仍看 cap）。"""
+    cap = float(cfg.get("cap_ms", 4.0))
+    if policy == "abs":
+        return min(float(cfg.get("ci_abs_ms", 4.0)), cap)
+    return cap
+
+
+def red_age_hours(ts: str) -> float | None:
+    """红跑时间戳到现在的年龄（小时，1 位小数）；解析失败返回 None，不编数字。"""
+    if not ts or ts in ("-", ""):
+        return None
+    try:
+        when = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - when).total_seconds() / 3600.0
 
 
 def load_versions(history: Path) -> dict:
@@ -118,10 +153,11 @@ def pick_target(runs: list, run_id: str, attempt: str):
     return max(reds, key=lambda r: r.get("first_ts") or "")
 
 
-def summary_line(run: dict, versions: dict, cap: float, factor: float, pairs: dict) -> dict:
+def summary_line(run: dict, versions: dict, cap: float, factor: float, pairs: dict,
+                 policy: str = "", policy_threshold: float | None = None) -> dict:
     rid = run["run"]
     att = run["run_attempt"]
-    ver, gate, _ = versions.get((rid, att), ("-", run.get("gate", "-"), "-"))
+    ver, gate, ts = versions.get((rid, att), ("-", run.get("gate", "-"), "-"))
     pair = pairs.get((rid, att), {})
     probe_ratio = float(pair.get("probe_ratio_pct", 0.0) or 0.0)
     p95_ratio = float(pair.get("p95_ratio_pct", 0.0) or 0.0)
@@ -141,6 +177,13 @@ def summary_line(run: dict, versions: dict, cap: float, factor: float, pairs: di
         "residual_pp": residual, "prev_run": prev, "prev_gate": prev_gate,
         "d_state": run.get("d_state", "-"), "d_margin": run.get("d_margin", 0.0),
         "bucket": bucket, "hint": HINTS[bucket],
+        # v0.9.505：把「这条红是按哪个口径判出来的」和「它有多旧」一起印出来。
+        # abs 切换后最近一次红往往是切换前的 ratio 行（thr 3.951 vs 4.000），
+        # 不带这两项就会被读成「当前回归」，白查半天。
+        "policy": policy or "",
+        "policy_thr": policy_threshold,
+        "age_h": red_age_hours(ts),
+        "stale": (abs(run["thr"] - policy_threshold) > 1e-6) if policy_threshold is not None else False,
     }
 
 
@@ -178,6 +221,8 @@ def main(argv=None):
         return 2
     cap = float(cfg.get("cap_ms", 4.0))
     factor = float(cfg.get("ratio_factor", 1.15))
+    POLICY = effective_policy(cfg)
+    PT = policy_thr(cfg, POLICY)
 
     history = Path(args.history)
     if not history.is_file():
@@ -210,9 +255,8 @@ def main(argv=None):
                              ensure_ascii=False))
             return 0
         print(
-            f"RED MIX | env {args.env} | 红 {len(reds)} 次 | 可分档 {banded} | "
-            + " | ".join(f"{key} {tally[key]}" for key in HINTS)
-            + f" | 无标定 {no_calib} | 自伤嫌疑（cap 墙+僵死）{self_harm}/{banded} {pct:.0f}%"
+            f"RED MIX | env {args.env} | policy {POLICY} thr {PT:g} | 红 {len(reds)} 次 | 可分档 {banded} | "
+            + f"无标定 {no_calib} | 自伤嫌疑（cap 墙+僵死）{self_harm}/{banded} {pct:.0f}%"
         )
         return 0
 
@@ -224,7 +268,8 @@ def main(argv=None):
         print("GATE RED ATTRIB | skipped | 无红跑")
         return 0
 
-    info = summary_line(target, load_versions(history), cap, factor, pairs)
+    info = summary_line(target, load_versions(history), cap, factor, pairs,
+                        policy=POLICY, policy_threshold=PT)
     # 未指定 --run 时目标不是「本次」，而是「最近一次红跑」。必须在行里标出来：
     # 否则 CI 红跑日志 / 本地开工快照里这行会被读成「本次归因」（v0.9.459 修过同一误读的退化分支）。
     is_last = not args.run.strip()
@@ -233,6 +278,8 @@ def main(argv=None):
         print(json.dumps(info, ensure_ascii=False))
         return 0
 
+    age_txt = "-" if info["age_h"] is None else f"{info['age_h']:.1f}h"
+    stale_txt = "y（该红在旧口径下判出，不代表当前回归）" if info["stale"] else "n"
     print(
         f"GATE RED ATTRIB | {'last | ' if is_last else ''}run {info['run']} a{info['attempt']} ver {info['version']} | "
         f"host {info['host']} | p95 {info['p95_med']:.3f} ({info['p95_min']:.3f}-{info['p95_max']:.3f}) "
@@ -240,7 +287,8 @@ def main(argv=None):
         f"cap {info['cap']:g} bind {'y' if info['cap_bind'] else 'n'} | "
         f"probe {info['probe']:.3f} ({info['probe_ratio']:+.1f}%) p95 {info['p95_ratio']:+.1f}% "
         f"residual {info['residual_pp']:+.1f}pp prev {info['prev_run']} {info['prev_gate']} | "
-        f"D {info['d_state']} {info['d_margin']:+.1f}% | hint {info['bucket']}（{info['hint']}）"
+        f"D {info['d_state']} {info['d_margin']:+.1f}% | hint {info['bucket']}（{info['hint']}） | "
+        f"policy {info['policy']} thr {PT:g} | age {age_txt} | stale {stale_txt}"
     )
     return 0
 

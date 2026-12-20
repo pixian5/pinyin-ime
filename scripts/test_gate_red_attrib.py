@@ -10,7 +10,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = Path(__file__).with_name("gate-red-attrib.py")
-EXPECTED_CHECKS = 13
+EXPECTED_CHECKS = 17
 
 
 def load_module():
@@ -113,6 +113,20 @@ def main() -> int:
     expect(payload_mix["banded"] + payload_mix["no_calib"] == payload_mix["red"]
            and 0 <= payload_mix["self_harm_pct"] <= 100,
            "--mix --json：可分档 + 无标定 == 红总数，占比在 0~100")
+
+
+    # 10. v0.9.505：归因行要带「按哪个口径判」+「这条红有多旧」，否则 abs 切换前的旧红会被读成当前回归。
+    expect(mod.effective_policy({"ci_mode": "abs"}) == "abs", "effective_policy：配置 ci_mode=abs 生效")
+    expect(mod.effective_policy({}) == "ratio", "effective_policy：未配 ci_mode 回落 ratio")
+    expect(abs(mod.policy_thr({"ci_mode": "abs", "ci_abs_ms": 4.5, "cap_ms": 4.0}, "abs") - 4.0) < 1e-9,
+           "policy_thr：abs 阈值被 cap 封顶（4.5 → 4.0）")
+    info_stale = mod.summary_line(
+        run, {("1", "1"): ("0.9.999", "fail", "2026-12-21T01:00:00+08:00")},
+        4.0, 1.15, {("1", "1"): {"probe_ratio_pct": 0.0, "p95_ratio_pct": 0.0,
+                                   "residual_pp": 0.0, "prev": "0", "prev_attempt": "1"}},
+        policy="abs", policy_threshold=4.0)
+    expect(info_stale["stale"] is True and info_stale["policy"] == "abs" and info_stale["age_h"] is not None,
+           "汇总行：thr 3.951 行在 abs(4.0) 口径下标 stale、带 age")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

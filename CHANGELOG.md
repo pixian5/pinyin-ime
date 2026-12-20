@@ -1,3 +1,9 @@
+## v0.9.505（2026-12-21）
+
+- 红跑归因行补齐「口径 + 年龄」：`gate-red-attrib.py` 的输出尾部新增 `policy <abs|ratio> thr <x> | age <n>h | stale <y|n>`，`--mix` 行也带 `policy/thr`。abs 切换后最近一次红是 0.9.498 的 ratio 行（thr 3.951 vs 4.000，63h 前），旧输出看不出这一点，容易被读成「当前回归」白查半天。
+- 口径取值与门禁同优先级：`PINYIN_IME_GATE_MODE` > 配置 `ci_mode` > ratio；abs 阈值取 `ci_abs_ms` 再被 `cap_ms` 封顶。`stale` 判定 = 红行记录的 thr 与当前口径 thr 不等（1e-6 容差），纯标注不参与判定。
+- 单测 13 → 17（`GATE_RED_ATTRIB_TEST 17/17`）；不改阈值/判定/D/归因六档。docs `docs/20261221-2130-*` 三篇。
+
 ## v0.9.504（2026-12-21）
 
 - 红跑探针按 CI 实际口径分流：`ci_red_probe.sh` 先解析 `PINYIN_IME_GATE_MODE` > 配置 `ci_mode` > ratio，`abs` 口径下不再打 ratio 旋钮的 axes 六行（cap 4.1 / refresh k / combo 在 abs 下无意义，会把排查带偏），改为 `mode | abs` + `abs-red-report` 的 summary/前 3 台红宿主，最多 5 行；ratio 口径输出与 0.9.503 完全一致（仍 24 行，不新增 mode 行）。
