@@ -25,6 +25,8 @@ HERE = Path(__file__).resolve().parent
 import perf_archive  # noqa: E402  （sidecar 归档清单，v0.9.512）
 I_TS, I_P95, I_ENV, I_CPU, I_CORES, I_HOST_NAME = 0, 4, 7, 10, 11, 12
 I_RUN, I_ATTEMPT = 18, 19
+# 红行超过这个小时数算「陈旧」：默认 24h，与探针默认窗口一致（PINYIN_IME_RED_STALE_H 可调）。
+STALE_H = float(__import__("os").environ.get("PINYIN_IME_RED_STALE_H", "24") or 24)
 
 
 def _load_gate():
@@ -82,6 +84,22 @@ def verdict_of(tags: list[str]) -> str:
     if all(t in ("noise", "green") for t in tags):
         return "noise"
     return "boundary"
+
+
+def parse_ts(ts: str) -> datetime | None:
+    """容错解析时间戳；坏值返回 None（坏行另有 stats['bad'] 记，不在这里猜）。"""
+    try:
+        return datetime.fromisoformat((ts or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def age_hours(ts: str) -> float | None:
+    """距现在多少小时；时间戳缺失/坏返回 None，调用方必须按「未知」展示，不许当 0。"""
+    dt = parse_ts(ts)
+    if dt is None:
+        return None
+    return (datetime.now(dt.tzinfo) - dt).total_seconds() / 3600.0
 
 
 def main() -> int:
@@ -202,9 +220,15 @@ def main() -> int:
         worst = max(unit, key=lambda r: float(r[I_P95]))
         tags = [tag_row(float(r[I_P95]), thr, pool_by_host[host_of(r)])[1] for r in unit]
         pctl, tag = tag_row(float(worst[I_P95]), thr, pool_by_host[host_of(worst)])
+        # v0.9.516：红可能是几天前的，「最近一次红」若不标年龄会被读成「刚刚又红了」。
+        # 与 0.9.505 归因行同口径：age 未知就写 unknown，不写 0.0h 冒充刚刚。
+        age = age_hours(worst[I_TS])
+        age_txt = "unknown" if age is None else f"{age:.1f}h"
+        stale_txt = "unknown" if age is None else ("y" if age > STALE_H else "n")
         print(f"ABS RED | latest | {key} | {host_of(worst)} | {worst[I_TS]} | "
               f"p95 {float(worst[I_P95]):.3f} worst | thr {thr:.3f} | host pctl {pctl:.0f} "
-              f"(n {len(pool_by_host[host_of(worst)])}) | {tag} | rows {len(unit)} | verdict {verdict_of(tags)}")
+              f"(n {len(pool_by_host[host_of(worst)])}) | {tag} | age {age_txt} | stale {stale_txt} | "
+              f"rows {len(unit)} | verdict {verdict_of(tags)}")
         return 0
 
     hosts = sorted(by_host.items(), key=lambda kv: (-len(kv[1]), kv[0]))

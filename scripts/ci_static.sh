@@ -247,6 +247,9 @@ check "最近一次红行可关" grep -Fq 'PINYIN_IME_RED_RUN' scripts/gate-stat
 check "报表支持回捡红 run" grep -Fq -- '"--sync"' scripts/abs-red-report.py
 check "报表回捡可换实现（可测）" grep -Fq 'PINYIN_IME_HISTORY_SYNC' scripts/abs-red-report.py
 check "not found 给出回捡命令" grep -Fq 'history-sync.sh --run' scripts/abs-red-report.py
+# v0.9.516：「最近一次红」必须标年龄与陈旧性，否则几天前的红会被读成刚刚。
+check "最近一次红标年龄" grep -Fq '| age ' scripts/abs-red-report.py
+check "最近一次红标陈旧性且阈值可调" grep -Fq 'PINYIN_IME_RED_STALE_H' scripts/abs-red-report.py
 check "归因缺标定的红单列" grep -Fq 'not in pairs' scripts/gate-red-attrib.py
 check "gate-status 调红跑归因" grep -Fq 'gate-red-attrib.py --env ci' scripts/gate-status.sh
 check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh

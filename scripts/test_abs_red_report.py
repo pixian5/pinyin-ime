@@ -170,6 +170,20 @@ def main() -> int:
                               text=True, capture_output=True)
         expect("history-sync.sh --run 999" in miss.stderr, "not found 时直接给出回捡命令（不用查文档）")
 
+        # 10) v0.9.516：--latest 必须标出红行的年龄与陈旧性——几天前的红不能被读成「刚刚又红了」。
+        oldts = "2026-12-01T00:00:00+00:00"
+        arows = ["\t".join([oldts] + row(4.30, "CPU-A", run="50").split("\t")[1:])]
+        hist_a = tmp / "age.tsv"
+        hist_a.write_text(HEADER + "\n" + "\n".join(arows) + "\n", encoding="utf-8")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_a), "--thr", "4.0", "--latest"],
+                             text=True, capture_output=True, check=True).stdout
+        expect("age " in out and "h |" in out, "--latest 带 age（小时）")
+        expect("stale y" in out, "超过 24h 的红标 stale y")
+        env_old = dict(__import__("os").environ, PINYIN_IME_RED_STALE_H="1000")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_a), "--thr", "4.0", "--latest"],
+                             text=True, capture_output=True, check=True, env=env_old).stdout
+        expect("stale n" in out, "PINYIN_IME_RED_STALE_H 可调陈旧阈值")
+
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1
 

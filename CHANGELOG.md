@@ -1,3 +1,10 @@
+## v0.9.516（2026-12-21）
+
+- `abs-red-report.py --latest`（及快照 `GATE STATUS RED RUN`）补 **`age Xh | stale y/n`**：红可能是几天前的，不标年龄会被读成「刚刚又红了」。默认阈值 24h（`PINYIN_IME_RED_STALE_H` 可调），时间戳缺失写 `unknown`，不写 `0.0h` 冒充刚刚。
+- 新增 `parse_ts()` / `age_hours()` 小工具：坏时间戳返回 `None` 而不是抛异常或当 0。
+- 单测 `ABS_RED_REPORT_TEST 37/37`（+3：带 age、24h 外 stale y、阈值可调）；`GATE_STATUS_TEST 59 pass / 1 skip / 60 total`（RED RUN 断言收紧为必须含 age/stale）。
+- 不改阈值/判定/产品代码。
+
 ## v0.9.515（2026-12-21）
 
 - `abs-red-report.py` 新增 **`--sync`**：`--run` 的目标 run 不在 history 时，先调 `scripts/history-sync.sh --run <id>` 回捡（`PINYIN_IME_HISTORY_SYNC` 可换实现），再按同一份口径读表；run 已在表里时**不碰网络**（history-sync 本身幂等）。

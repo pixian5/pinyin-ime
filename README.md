@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.515`（2026-12-21）
+当前源码版本：`0.9.516`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **最近一次红标年龄（0.9.516）**：`--latest` 与快照 `GATE STATUS RED RUN` 补 `age Xh | stale y/n`（默认 24h，`PINYIN_IME_RED_STALE_H` 可调；时间戳缺失写 `unknown` 不写 `0.0h`）——几天前的红不再被读成「刚刚又红了」。新增 `parse_ts()`/`age_hours()`。`ABS_RED_REPORT_TEST 37/37`、`GATE_STATUS_TEST 59 pass / 1 skip / 60 total`。详见 [正文](docs/20261221-0540-最近一次红标年龄-豆包.md) · [当前开发进度](docs/20261221-0540-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0540-下一步待实现-豆包.md)。
 - **红 run 一条命令出结论（0.9.515）**：`abs-red-report.py --run <id> --sync`——目标 run 不在 history 时先调 `history-sync.sh --run <id>` 回捡（已在表里则零网络），再给逐行 `host pctl` 与 `verdict`；`not found` 直接给出回捡命令。真网实证：`50664492995` → a1 7763 `4.099/4.106` pctl 83/86 **noise**、a2 8573C 全 green，与 0.9.508 手动 rerun 结论一致；history 559→565 行。`ABS_RED_REPORT_TEST 34/34`。详见 [正文](docs/20261221-0520-红run一条命令出结论-豆包.md) · [当前开发进度](docs/20261221-0520-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0520-下一步待实现-豆包.md)。
 - **最近一次红进快照（0.9.514）**：`abs-red-report.py --latest` 只出一行「最近一次红」——run:attempt / 宿主 / p95 worst / thr / `host pctl X (n N)` / 分档 / `verdict`，无红明说 `latest | none`；`gate-status.sh` 把它接成 `GATE STATUS RED RUN`（`PINYIN_IME_RED_RUN=0` 可关，只读、不参与 READY/阈值/判定）。分位与分档抽 `host_pools()`/`tag_row()`/`verdict_of()` 与 `--run` 共用。`ABS_RED_REPORT_TEST 30/30`、`GATE_STATUS_TEST 59 pass / 1 skip / 60 total`。详见 [正文](docs/20261221-0500-最近一次红进快照-豆包.md) · [当前开发进度](docs/20261221-0500-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0500-下一步待实现-豆包.md)。
 - **单 run 定位带宿主分位（0.9.513）**：`abs-red-report.py --run <run_id>[:attempt]` 一次列出该 run 每条 p95，并给 `host pctl X (n N)` 与末行 `ABS RED | verdict | … | noise|boundary|regression`——`noise` ≤90 分位（该宿主常规水平）、`regression` ≥98（该宿主最慢档）；阈值口径未动，判档只作参考。动机：0.9.508 的 `50664492995` a1（7763 p95 4.099）当时只能靠平台手动重跑 attempt 2 才敢定 flaky。`ABS_RED_REPORT_TEST 26/26`（+9 条），`ci_static` 新增 3 条守卫。详见 [正文](docs/20261221-0430-单run定位带宿主分位-豆包.md) · [当前开发进度](docs/20261221-0430-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0430-下一步待实现-豆包.md)。
