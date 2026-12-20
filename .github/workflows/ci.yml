@@ -151,13 +151,6 @@ jobs:
         continue-on-error: true
         run: bash scripts/ci-red-probe.sh
 
-      # v0.9.526：把「最近一次红」写进 Step Summary（只读报表，不参与 READY/阈值/判定）。
-      # 与探针同样只在失败时跑；脚本自身异常也只写一行「取证失败」，退出码恒 0。
-      - name: Write latest red to step summary
-        if: failure()
-        continue-on-error: true
-        run: bash scripts/ci-red-summary.sh >> "$GITHUB_STEP_SUMMARY"
-
       # 只读降级：不向仓库/缓存写，导出“表头 + 本 run 全部同宿行”供本地 merge-history.sh 合并。
       - name: Export perf history snapshot
         if: always()
