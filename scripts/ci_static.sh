@@ -300,6 +300,11 @@ check "abs 红行报表按配置取阈值" grep -Fq 'ci_abs_ms' scripts/abs-red-
 check "坏行工具存在" test -f scripts/history_shape.py
 check "坏行工具走同一份读行" grep -Fq 'read_rows_with_stats' scripts/history_shape.py
 check "坏行工具单测通过" python3 scripts/test_history_shape.py
+# v0.9.503：坏行从「看得见」升级为「拦得住」。此前 history_shape 只在 gate-status 显示，
+# 真表混进 short/p95 非正/非正数行也只是少一条样本、CI 照绿；而丢一行 fail 等于抹掉一次红。
+# 这里在 CI 上跑严格模式：bad>0 直接红；拼写错（mode-typo）仍只报不拦（属拍板项，见 abs 拍板页）。
+# 真表当前 679 行：used 675 / bad 0 / skip-mode 4（4 条 legacy relative 行），零触发。
+check "真表无坏行（严格模式拦 CI）" python3 scripts/history_shape.py --history bench/perf-history.tsv --strict
 check "gate-status 打坏行行" grep -Fq 'history_shape.py --history' scripts/gate-status.sh
 check "gate-status 坏行行可关" grep -Fq 'GATE_STATUS_SHAPE' scripts/gate-status.sh
 check "gate-status 只在有坏行时打" grep -Fq -- '--only-bad' scripts/gate-status.sh

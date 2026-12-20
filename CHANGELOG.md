@@ -1,3 +1,9 @@
+## v0.9.503（2026-12-21）
+
+- 坏行从「看得见」升级为「拦得住」：`ci_static.sh` 新增守卫 `python3 scripts/history_shape.py --history bench/perf-history.tsv --strict`——真表出现短行 / p95 非数字 / p95≤0 时 CI 直接红（此前这些行只被静默 `continue`，丢一条 `gate=fail` 等于抹掉一次红）。拼写错（`mode-typo`）仍**只报不拦**，与 abs 拍板页口径一致。
+- 真表当前 679 行：`used 675 / bad 0 / skip-mode 4`（4 条 legacy relative 行），守卫零触发；`HISTORY SHAPE TEST 21/21`（`--strict` 坏行 exit 3、拼写错exit 0 已有用例覆盖）。
+- 只加 CI 守卫，不改读行口径/判定/阈值；`ci_static` 全过（`MIRROR OK 0.9.503`、`CHANGELOG_SEQUENCE 234 versions`）。docs `docs/20261221-1750-*` 三篇。
+
 ## v0.9.502（2026-12-21）
 
 - 新增只读 `scripts/abs-red-report.py`：切 `ci_mode: abs` 后，原来的 cap 4.1 / refresh k / hostcombo 拍板旋钮都是 ratio 语义、已失效，红跑后需要的是「红的是哪几台 / 每台 p95 离 4.0 多远 / 集中在哪几个 run」。脚本复用 `gate-threshold.read_rows_with_stats`（坏行/跳行同一份口径）与配置阈值（`ci_abs_ms` 被 `cap_ms` 封顶，可用 `--thr` 覆盖），输出 `ABS RED | summary / host / run` 三类行，便于 grep。
