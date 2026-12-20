@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.519`（2026-12-21）
+当前源码版本：`0.9.520`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **已转绿的红不再冒充最近一次红（0.9.520）**：`abs-red-report.py --latest` 按 `(run, attempt)` 分组，若同一 run 有更晚且全绿的 attempt，则跳过该红并在行尾显式写 `superseded N (…:1→2 green)`；a2 仍红则不跳过。真表从报 `50664492995:1`（已被 a2 推翻）改为报 `49736222036:1`（4.417 / pctl 100 / regression / 111.7h stale），`ABS_RED_REPORT_TEST 45/45`、`GATE_STATUS_TEST 59 pass / 1 skip / 60`。详见 [正文](docs/20261221-0623-已转绿红不再冒充最近红-豆包.md) · [当前开发进度](docs/20261221-0623-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0623-下一步待实现-豆包.md)。
 - **探针越预算先压 k 切片（0.9.519）**：多宿主 × 多 k 切片（真实日志 28 行）撞 25 行预算时，`ci-red-probe.sh` 先压同宿主 k 切片——每组只留最宽一档并补 `squash` 说明行，宿主维度一条不删，压完仍超才截断。夹具实证：满额 25 行、预算压到 20 → 20 行且 3 台宿主全在、只剩 `k 5`；`CI RED PROBE TEST 45/45`。详见 [正文](docs/20261221-0616-探针k切片压缩-豆包.md) · [当前开发进度](docs/20261221-0616-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0616-下一步待实现-豆包.md)。
 - **0.9.518 CI 红定论（8370C 实例偏慢）**：head `8c932f9` 的 `build-eval` a1 红在 8370C / `runnervmdxvd2`——10 次采样 `over-thr 10/10`、`median 4.046/4.050`、`cv 0.57%/0.88%`，同实例近 5.7 天历史 `med 3.498`、CPU 探针反而 `−4.7%`，定性「实例当天慢约 15%」而非产品回归；`rerun-failed-jobs` 后 a2 全绿、run success。阈值 4.0 不动。另记：探针实际 28 行被预算 25 截断（回捡后宿主变多）。详见 [正文](docs/20261221-0650-0.9.518-CI红定论-豆包.md) · [当前开发进度](docs/20261221-0620-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0620-下一步待实现-豆包.md)。
 - **报表健壮性（0.9.518）**：`PINYIN_IME_RED_STALE_H` 写坏（非数字/≤0）退回 24h 并提示、不再抛栈；`--history` 不存在时 `exit 2` + 说明「`--sync` 只写默认表」，不打 Traceback。`ABS_RED_REPORT_TEST 42/42`。详见 [正文](docs/20261221-0620-报表健壮性-豆包.md) · [当前开发进度](docs/20261221-0620-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0620-下一步待实现-豆包.md)。

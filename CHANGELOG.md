@@ -1,3 +1,10 @@
+## v0.9.520（2026-12-21）
+
+- `abs-red-report.py --latest` 修「红已被后续 attempt 转绿却仍报最近一次红」：同一 run 的 a1 红、`rerun-failed-jobs` 后 a2 全绿时，a1 的红行永远留在 history 里，旧逻辑按时间取最新红就一直在报「还红着」。现在按 run 分组，若存在更晚且**所有行都不红**的 attempt，则跳过该红并在行尾显式写 `| superseded N (5070:1→2 green)`（不静默丢红）；a2 仍红则不跳过。
+- 真表实测：`--latest` 从报 `50664492995:1` 改为报仍站得住的 `49736222036:1`（p95 4.417、host pctl 100、regression、age 111.6h stale y、rows 4），并带 `superseded 1 (50664492995:1→2 green)`。
+- 测试：`ABS_RED_REPORT_TEST 45/45`（+3：跳过已转绿、显式 superseded、a2 仍红不跳过）；`GATE_STATUS_TEST 59 pass / 1 skip / 60 total`（RED RUN 正则允许尾部 superseded 字段）；`ci_static.sh` +2 守卫。
+- 不改阈值/判定/产品代码；快照行仍是单行。
+
 ## v0.9.519（2026-12-21）
 
 - `ci-red-probe.sh` 越 25 行预算时**先压 k 切片**：同一宿主的多条 k 切片只留最宽一档（k 最大那条），并补一行 `squash | k 切片压缩：丢弃 N 条较窄 k，每宿主保留最宽一档`；宿主维度一条不删，压完仍超预算才走原来的「保留前 MAX-1 行 + 截断说明」。

@@ -147,6 +147,33 @@ def main() -> int:
                              text=True, capture_output=True, check=True).stdout
         expect("ABS RED | latest | none" in out, "无红时 --latest 明说 none（不编一行假结论）")
 
+        # 8b) v0.9.520：被后续全绿 attempt 覆盖的红不算「最近一次红」。
+        # 真实形态：5070:1 红 → rerun 后 5070:2 全绿，但 5070:1 的红行永远留在表里；
+        # 若按时间取最新红就会一直报「5070 还红着」。这里造 5070:1 红 + 5070:2 绿 + 更早的 5069:1 红。
+        sup_rows = [
+            "\t".join(["2026-12-21T08:00:00+00:00"] + row(4.60, "CPU-L", run="5069", attempt="1").split("\t")[1:]),
+            "\t".join(["2026-12-21T09:00:00+00:00"] + row(4.40, "CPU-L", run="5070", attempt="1").split("\t")[1:]),
+            "\t".join(["2026-12-21T09:30:00+00:00"] + row(3.10, "CPU-L", run="5070", attempt="2").split("\t")[1:]),
+        ]
+        hist_sup = tmp / "latest-superseded.tsv"
+        hist_sup.write_text(HEADER + "\n" + "\n".join(sup_rows) + "\n", encoding="utf-8")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--thr", "4.0", "--latest"],
+                             text=True, capture_output=True, check=True).stdout
+        expect("ABS RED | latest | 5069:1" in out, "被 a2 转绿的红被跳过，改报仍站得住的红")
+        expect("superseded 1 (5070:1→2 green)" in out, "跳过事件必须显式写出（不静默丢红）")
+
+        # 8c) 反过来：同一 run 的 a2 仍然红，就不能跳过——那是真站不住的红。
+        still_rows = [
+            "\t".join(["2026-12-21T09:00:00+00:00"] + row(4.40, "CPU-L", run="5071", attempt="1").split("\t")[1:]),
+            "\t".join(["2026-12-21T09:40:00+00:00"] + row(4.20, "CPU-L", run="5071", attempt="2").split("\t")[1:]),
+        ]
+        hist_still = tmp / "latest-still-red.tsv"
+        hist_still.write_text(HEADER + "\n" + "\n".join(still_rows) + "\n", encoding="utf-8")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_still), "--thr", "4.0", "--latest"],
+                             text=True, capture_output=True, check=True).stdout
+        expect("ABS RED | latest | 5071:2" in out and "superseded" not in out,
+               "a2 仍红时不跳过（且不打 superseded）")
+
         # 9) v0.9.515：--sync 只在 run 根本没进表时回捡，已在表里不碰网络。
         hist_s = tmp / "sync.tsv"
         hist_s.write_text(HEADER + "\n", encoding="utf-8")

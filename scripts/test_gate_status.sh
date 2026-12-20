@@ -421,7 +421,7 @@ else
     bad "CI 快照 REDMIX 行" "$(grep '^GATE STATUS REDMIX' <<< "$C_OUT")"
 fi
 # v0.9.514：最近一次红的结论要进快照——行里必须带宿主分位与 verdict，否则又得先查 run_id 再敲报表。
-if grep -qE "^GATE STATUS RED RUN \| .+ \| p95 [0-9.]+ worst \| thr [0-9.]+ \| host pctl [0-9]+ \(n [0-9]+\) \| (noise|boundary|regression|green) \| age ([0-9.]+h|unknown) \| stale (y|n|unknown) \| rows [0-9]+ \| verdict (noise|boundary|regression)$" <<< "$C_OUT"; then
+if grep -qE "^GATE STATUS RED RUN \| .+ \| p95 [0-9.]+ worst \| thr [0-9.]+ \| host pctl [0-9]+ \(n [0-9]+\) \| (noise|boundary|regression|green) \| age ([0-9.]+h|unknown) \| stale (y|n|unknown) \| rows [0-9]+ \| verdict (noise|boundary|regression)( \\| superseded [0-9]+ \\([^)]+\\))?$" <<< "$C_OUT"; then
     ok "CI 快照带最近一次红的结论（RED RUN，含分位与 verdict）"
 else
     bad "CI 快照 RED RUN 行" "$(grep '^GATE STATUS RED RUN' <<< "$C_OUT")"

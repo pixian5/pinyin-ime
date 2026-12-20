@@ -233,9 +233,46 @@ def main() -> int:
         if not red:
             print("ABS RED | latest | none | red 0")
             return 0
-        newest = max(red, key=lambda r: r[I_TS] or "")
-        key = f"{newest[I_RUN] or '-'}:{newest[I_ATTEMPT] or '-'}"
-        unit = [r for r in red if f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}" == key]
+        # v0.9.520：同一 run 后续 attempt 已转绿的，不算「最近一次红」。
+        # 真实案例：50680328971 a1 在 8370C 红 → rerun-failed-jobs 后 a2 六个 job 全绿、run success；
+        # 而 a1 的红行仍留在 history 里，按时间取最新的红会一直把它当成「现在还有红」。
+        # 口径：p95 > thr 即红（与门禁一致），不看 gate 列；某 attempt 在该 run 内还有更晚的
+        # attempt 且其所有行都不红 → 这个红已被后续 attempt 覆盖，跳过并计数。
+        def _att_num(s: str) -> int:
+            """attempt 列可能是 '-' 或空，排序时统一按 0 处理，绝不因脏值抛栈。"""
+            try:
+                return int(str(s).strip())
+            except (TypeError, ValueError):
+                return 0
+
+        seen: dict[str, dict[str, bool]] = {}
+        for r in picked_all:
+            run_ = r[I_RUN] or "-"
+            att_ = r[I_ATTEMPT] or "-"
+            is_red = float(r[I_P95]) > thr
+            slot = seen.setdefault(run_, {})
+            slot[att_] = slot.get(att_, False) or is_red
+
+        def _retried_green(run_: str, att_: str) -> str | None:
+            """返回覆盖它的更晚且全绿的 attempt 号；没有则 None。"""
+            later = [a for a, is_red in seen.get(run_, {}).items()
+                     if _att_num(a) > _att_num(att_) and not is_red]
+            return max(later, key=_att_num) if later else None
+
+        units: dict[str, list[list[str]]] = {}
+        for r in red:
+            units.setdefault(f"{r[I_RUN] or '-'}:{r[I_ATTEMPT] or '-'}", []).append(r)
+        ordered = sorted(units.items(), key=lambda kv: max(x[I_TS] or "" for x in kv[1]), reverse=True)
+        skipped: list[str] = []
+        key, unit = ordered[0]
+        for k_, u_ in ordered:
+            run_, _, att_ = k_.partition(":")
+            cover = _retried_green(run_, att_)
+            if cover:
+                skipped.append(f"{k_}→{cover}")
+                continue
+            key, unit = k_, u_
+            break
         pool_by_host = host_pools(picked_all)
         worst = max(unit, key=lambda r: float(r[I_P95]))
         tags = [tag_row(float(r[I_P95]), thr, pool_by_host[host_of(r)])[1] for r in unit]
@@ -245,10 +282,12 @@ def main() -> int:
         age = age_hours(worst[I_TS])
         age_txt = "unknown" if age is None else f"{age:.1f}h"
         stale_txt = "unknown" if age is None else ("y" if age > STALE_H else "n")
+        # v0.9.520：被后续全绿 attempt 覆盖的红要显式报出来，否则「跳过了几条」这件事本身被藏住。
+        sup_txt = f" | superseded {len(skipped)} ({skipped[0]} green)" if skipped else ""
         print(f"ABS RED | latest | {key} | {host_of(worst)} | {worst[I_TS]} | "
               f"p95 {float(worst[I_P95]):.3f} worst | thr {thr:.3f} | host pctl {pctl:.0f} "
               f"(n {len(pool_by_host[host_of(worst)])}) | {tag} | age {age_txt} | stale {stale_txt} | "
-              f"rows {len(unit)} | verdict {verdict_of(tags)}")
+              f"rows {len(unit)} | verdict {verdict_of(tags)}{sup_txt}")
         return 0
 
     # v0.9.517：宿主行补 med / p90（该宿主全部样本，不只是红行）。
