@@ -147,6 +147,29 @@ def main() -> int:
                              text=True, capture_output=True, check=True).stdout
         expect("ABS RED | latest | none" in out, "无红时 --latest 明说 none（不编一行假结论）")
 
+        # 9) v0.9.515：--sync 只在 run 根本没进表时回捡，已在表里不碰网络。
+        hist_s = tmp / "sync.tsv"
+        hist_s.write_text(HEADER + "\n", encoding="utf-8")
+        marker = tmp / "synced.txt"
+        fake = tmp / "fake-sync.sh"
+        fake.write_text("#!/bin/bash\nprintf '%s\\n' '--run '$2 >> " + str(marker) + "\n"
+                        "printf '%s\\n' \"$FAKE_ROW\" >> \"$FAKE_HIST\"\n", encoding="utf-8")
+        fake.chmod(0o755)
+        fake_row = row(4.5, "CPU-S", run="77")
+        env_s = dict(__import__("os").environ, PINYIN_IME_HISTORY_SYNC=str(fake),
+                     FAKE_HIST=str(hist_s), FAKE_ROW=fake_row)
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_s), "--thr", "4.0",
+                               "--run", "77", "--sync"], text=True, capture_output=True, env=env_s)
+        expect(proc.returncode == 0 and "77:1" in proc.stdout, "--sync 回捡后同一命令给出结论")
+        expect(marker.exists() and "--run 77" in marker.read_text(encoding="utf-8"), "--sync 用 run_id 调回捡脚本")
+        marker.unlink()
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_s), "--thr", "4.0",
+                               "--run", "77", "--sync"], text=True, capture_output=True, env=env_s)
+        expect(proc.returncode == 0 and not marker.exists(), "run 已在表里时 --sync 不再回捡（零网络）")
+        miss = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_s), "--thr", "4.0", "--run", "999"],
+                              text=True, capture_output=True)
+        expect("history-sync.sh --run 999" in miss.stderr, "not found 时直接给出回捡命令（不用查文档）")
+
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1
 

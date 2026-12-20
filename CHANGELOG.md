@@ -1,3 +1,11 @@
+## v0.9.515（2026-12-21）
+
+- `abs-red-report.py` 新增 **`--sync`**：`--run` 的目标 run 不在 history 时，先调 `scripts/history-sync.sh --run <id>` 回捡（`PINYIN_IME_HISTORY_SYNC` 可换实现），再按同一份口径读表；run 已在表里时**不碰网络**（history-sync 本身幂等）。
+- `not found` 的报错直接给出可执行命令 `scripts/history-sync.sh --run <id>`，不再只报「找不到」。
+- 真网验证：`abs-red-report.py --run 50664492995 --sync` 回捡 0.9.508 那次失败 run → **a1 7763 `p95 4.099/4.106`，host pctl 83/86 → noise；a2 8573C `3.501~3.515` 全 green，verdict noise**——与当时「手动 rerun attempt 2 变绿才敢定 flaky」的结论一致，现在一条命令给出。history 559→565 行、repeat sidecar 新增 a1/a2。
+- 单测 `ABS_RED_REPORT_TEST 34/34`（+4：回捡后同命令出结论、按 run_id 调回捡、已在表零网络、not found 带命令）。
+- 不改阈值/判定/产品代码。
+
 ## v0.9.514（2026-12-21）
 
 - `abs-red-report.py` 新增 **`--latest`**：只输出一行「最近一次红」的结论——`run:attempt / 宿主 / 时间 / p95 worst / thr / host pctl X (n N) / 分档 / rows / verdict`；无红时明说 `latest | none | red 0`，不编假结论。

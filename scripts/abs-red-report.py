@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -101,6 +103,8 @@ def main() -> int:
     ap.add_argument("--run", default="", help="只看某个 run（50664492995 或 50664492995:1），并给出同宿主历史分位")
     # v0.9.514：开工快照只要一行「最近一次红」的结论，不想先查 run_id。
     ap.add_argument("--latest", action="store_true", help="只输出最近一次红的一行结论（run / 宿主 / 分位 / verdict）")
+    # v0.9.515：run 不在 history 时先回捡再报——否则「红 run 一条命令出结论」永远差最后一步。
+    ap.add_argument("--sync", action="store_true", help="run 不在 history 时先调 history-sync.sh 回捡（需要 token）")
     args = ap.parse_args()
 
     thr, thr_src = pick_thr(args.thr)
@@ -112,6 +116,19 @@ def main() -> int:
         except ValueError:
             print(f"ABS RED REPORT FAIL: --since 不是合法 ISO 时间戳: {since}", file=sys.stderr)
             return 2
+    # v0.9.515：--sync 只在「这个 run 根本没进表」时才回捡，已在表里不碰网络（history-sync 本身幂等）。
+    if args.run.strip() and args.sync:
+        _rid = args.run.strip().partition(":")[0]
+        _hist_path = Path(args.history)
+        _has = _hist_path.exists() and (_rid in _hist_path.read_text(encoding="utf-8", errors="ignore"))
+        if not _has:
+            _sync = Path(os.environ.get("PINYIN_IME_HISTORY_SYNC", str(HERE / "history-sync.sh")))
+            if _sync.exists():
+                print(f"abs-red-report: run {_rid} 不在 history，先回捡（{_sync.name} --run {_rid}）", file=sys.stderr)
+                subprocess.run([str(_sync), "--run", _rid], cwd=str(HERE.parent), check=False)
+            else:
+                print(f"abs-red-report: 找不到回捡脚本 {_sync}，只能报 not found", file=sys.stderr)
+
     rows, stats = gate.read_rows_with_stats(Path(args.history))
     archived = {} if args.keep_archived else perf_archive.load_archived(Path(args.archive))
     archived_hits = 0
@@ -156,7 +173,8 @@ def main() -> int:
                 if (r[I_RUN] or "-") == run_id
                 and (not want_attempt or (r[I_ATTEMPT] or "-") == want_attempt)]
         if not hits:
-            print(f"ABS RED | run {want} | not found in {args.history}（env {args.env}）", file=sys.stderr)
+            print(f"ABS RED | run {want} | not found in {args.history}（env {args.env}）"
+                  f"；未回捡的 run 先跑 scripts/history-sync.sh --run {run_id}，或加 --sync", file=sys.stderr)
             return 3
         tags = []
         for r in sorted(hits, key=lambda x: float(x[I_P95])):
