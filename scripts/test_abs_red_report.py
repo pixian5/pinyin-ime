@@ -124,6 +124,17 @@ def main() -> int:
         expect("| green" in out, "不红的行为 green，仍给分位")
         expect("ABS RED | verdict | 20:2 | noise" in out, "全绿 run 的 verdict 不冒充 regression")
 
+        # v0.9.524：--run 也要遵守 --since（回捡大量历史后按窗口看某条 run 是常用动作）。
+        out_since = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "h.tsv"),
+                                    "--thr", "4.0", "--run", "20", "--since", "2099-01-01T00:00:00+00:00"],
+                                   text=True, capture_output=True)
+        expect(out_since.returncode == 3 and "--since" in out_since.stderr,
+               "行都在窗口外时 exit 3 且明说被 --since 挡掉（不误导去回捡）")
+        out_ok = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "h.tsv"),
+                                 "--thr", "4.0", "--run", "20", "--since", "2000-01-01T00:00:00+00:00"],
+                                text=True, capture_output=True, check=True).stdout
+        expect("ABS RED | verdict | 20 |" in out_ok, "窗口含该 run 时照常出结论")
+
         miss = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "h.tsv"), "--run", "999"],
                               text=True, capture_output=True)
         expect(miss.returncode == 3 and "not found" in miss.stderr, "--run 找不到时 exit 3 并明说 not found")

@@ -205,12 +205,23 @@ def main() -> int:
     if args.run.strip():
         want = args.run.strip()
         run_id, _, want_attempt = want.partition(":")
-        # 分位底池：同一批行（env / 归档 / --since 过滤后），按宿主各自统计
+        # 分位底池：同一批行（env / 归档 过滤后），按宿主各自统计
         pool_by_host = host_pools(picked_all)
-        hits = [r for r in picked_all
+        # v0.9.524：--run 也遵守 --since（此前忽略时间窗）。单 run 场景下无害，
+        # 但回捡大量历史后「按窗口看这条 run 那几行」是常用动作，窗口外的行不该混进来。
+        in_scope = picked if since_dt is not None else picked_all
+        hits = [r for r in in_scope
                 if (r[I_RUN] or "-") == run_id
                 and (not want_attempt or (r[I_ATTEMPT] or "-") == want_attempt)]
         if not hits:
+            # 区分「表里根本没有」与「有但被 --since 过滤掉」——后者重跑时别再去回捡。
+            all_hits = [r for r in picked_all
+                        if (r[I_RUN] or "-") == run_id
+                        and (not want_attempt or (r[I_ATTEMPT] or "-") == want_attempt)]
+            if all_hits:
+                print(f"ABS RED | run {want} | 表里有 {len(all_hits)} 行，但都在 --since {since} 之前"
+                      f"（去掉 --since 再看，或放宽窗口）", file=sys.stderr)
+                return 3
             print(f"ABS RED | run {want} | not found in {args.history}（env {args.env}）"
                   f"；未回捡的 run 先跑 scripts/history-sync.sh --run {run_id}，或加 --sync", file=sys.stderr)
             return 3
