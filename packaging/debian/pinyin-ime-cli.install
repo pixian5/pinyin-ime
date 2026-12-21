@@ -1,0 +1,4 @@
+# v0.9.571：此前没有任何 .install 文件，dh 把 usr/bin/* 全部分给主包，
+# pinyin-ime-cli 变成只有 changelog/copyright 的**空包**（用户 apt install 后什么都没有）。
+# 这里让 cli 包真正持有命令行程序。
+usr/bin/pinyin_ime_cli

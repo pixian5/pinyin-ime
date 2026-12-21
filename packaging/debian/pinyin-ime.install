@@ -1,0 +1,7 @@
+# v0.9.571：显式白名单。此前 usr/bin 下的测试/基准二进制（quick_input_test、libime_bench、
+# cloud_pinyin_test、pinyin_corrector_test）也被打进主包，装到用户 /usr/bin 里。
+# CLI 本体归 pinyin-ime-cli 包，主包只放 addon + 数据 + 脚本。
+usr/lib/*/fcitx5/libpinyinime.so
+usr/share/fcitx5/addon/pinyinime.conf
+usr/share/fcitx5/inputmethod/pinyinime.inputmethod
+usr/share/pinyin-ime

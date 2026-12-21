@@ -32,8 +32,10 @@ addon:
 	@cd fcitx5-addon && mkdir -p build && cd build && \
 		cmake .. -DCMAKE_BUILD_TYPE=Release && cmake --build .
 
+# v0.9.571：原来传 --prefix $(PREFIX)，但 scripts/install.sh 只接受 {install|uninstall|check}
+# 三个子命令，`make install` 在任何机器上都会打 usage 后失败。这里改成正确子命令。
 install: build
-	@bash scripts/install.sh --prefix $(PREFIX)
+	@bash scripts/install.sh install
 
 test: build
 	@bash scripts/smoke_test.sh

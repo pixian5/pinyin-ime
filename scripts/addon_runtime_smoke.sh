@@ -54,7 +54,11 @@ restore_addon() {
     fi
 }
 trap restore_addon EXIT
-if $SUDO test -f "$CHROOT$BUILT_SO"; then
+if [ "$BUILT_SO" = "$ADDON_SO" ]; then
+    # v0.9.571：SMOKE_SO 指向的就是已装 addon（例如验 deb 包内文件）时不必自我复制，
+    # 否则 cp 会报 "are the same file" 并留下无意义的 .smoke.bak。
+    echo "ADDON SMOKE | SMOKE_SO 即已装 addon（$ADDON_SO），直接冒烟，不替换"
+elif $SUDO test -f "$CHROOT$BUILT_SO"; then
     if $SUDO test -f "$CHROOT$ADDON_SO"; then
         $SUDO cp -f "$CHROOT$ADDON_SO" "$CHROOT$ADDON_SO.smoke.bak"
     fi

@@ -15,26 +15,38 @@ override_dh_auto_configure:
 		-DLIBIME_LIBRARY=/usr/lib/$(DEB_HOST_MULTIARCH)/libime.so
 
 override_dh_auto_build:
-	dh_auto_build -- -j$$(nproc)
+	# v0.9.571：不再调 dh_auto_build —— 上游 Makefile 的 build 目标会跑它自己的 install.sh 逻辑，
+	# 与 deb 的 DESTDIR 不兼容（见 override_dh_auto_install 注释）。这里显式编 CLI 与 addon。
 	# Build CLI
 	cd cpp && cmake -B build -DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_INSTALL_PREFIX=/usr && \
-		cmake --build build
+		cmake --build build -j$$(nproc)
+	# Build fcitx5 addon（v0.9.571：此前 deb 包里根本没有 addon，用户装完 fcitx5 里没有 pinyin-ime 输入法）
+	cmake -S fcitx5-addon -B fcitx5-addon/build -DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX=/usr && \
+		cmake --build fcitx5-addon/build -j$$(nproc)
 
 override_dh_auto_install:
-	dh_auto_install
-	# Install CLI
-	cd cpp && cmake --install build --prefix $(CURDIR)/debian/pinyin-ime/usr
+	# v0.9.571：去掉 dh_auto_install。它执行上游 `make install`，而上游 install 目标调
+	# `scripts/install.sh --prefix /usr`，该脚本只接受 install/uninstall/check 三个子命令、
+	# 且把路径写死成 /usr/lib64 与 /root/... 下的私有 bundle；在 deb 构建里必然报 usage 失败，
+	# 若侥幸跑通还会越过 DESTDIR 直接污染构建机。改为逐项显式安装。
+	# 必须用 DESTDIR 而不是 --prefix：addon 的安装目标 FCITX_INSTALL_ADDONDIR /
+	# FCITX_INSTALL_PKGDATADIR 来自 Fcitx5CoreConfig.cmake，是**绝对路径**
+	# （/usr/lib/<triplet>/fcitx5 等），--prefix 对绝对路径无效 —— 实测会直接写进构建机的 /usr，
+	# deb 包里反而一个 addon 文件都没有。DESTDIR 对绝对路径同样生效。
+	cd cpp && DESTDIR=$(CURDIR)/debian/tmp cmake --install build
+	# Install addon（.so → fcitx5 addondir，conf → share/fcitx5/addon + inputmethod）
+	DESTDIR=$(CURDIR)/debian/tmp cmake --install fcitx5-addon/build
 	# Install scripts
-	install -Dm755 scripts/benchmark.py $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/scripts/benchmark.py
-	install -Dm755 scripts/user_dict.py $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/scripts/user_dict.py
-	install -Dm755 scripts/user_dict_import.py $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/scripts/user_dict_import.py
+	install -Dm755 scripts/benchmark.py $(CURDIR)/debian/tmp/usr/share/pinyin-ime/scripts/benchmark.py
+	install -Dm755 scripts/user_dict.py $(CURDIR)/debian/tmp/usr/share/pinyin-ime/scripts/user_dict.py
+	install -Dm755 scripts/user_dict_import.py $(CURDIR)/debian/tmp/usr/share/pinyin-ime/scripts/user_dict_import.py
 	# v0.9.563：数据文件此前漏装（rpm 与 tar 包都有，只有 deb 缺），
 	# 导致 deb 用户没有补充词典（addon 的 bundled lexicon 不加载）
 	# 也没有字符 trigram 重排模型（启动日志 char_trigram.bin not found, rerank disabled）。
-	install -Dm644 data/lexicon.txt $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/lexicon.txt
-# 注：曾用于负路径测试，勿删
-	install -Dm644 data/char_trigram.bin $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/char_trigram.bin
+	install -Dm644 data/lexicon.txt $(CURDIR)/debian/tmp/usr/share/pinyin-ime/lexicon.txt
+	install -Dm644 data/char_trigram.bin $(CURDIR)/debian/tmp/usr/share/pinyin-ime/char_trigram.bin
 	# Install docs
 	install -Dm644 docs/QUICKSTART.md $(CURDIR)/debian/pinyin-ime/usr/share/doc/pinyin-ime/QUICKSTART.md
 	install -Dm644 docs/FEATURES.md $(CURDIR)/debian/pinyin-ime/usr/share/doc/pinyin-ime/FEATURES.md

@@ -1,0 +1,5 @@
+# v0.9.571：这些是开发期自测/基准程序，不进发行包（否则 `dpkg -c` 里会出现在 /usr/bin）
+usr/bin/cloud_pinyin_test
+usr/bin/libime_bench
+usr/bin/pinyin_corrector_test
+usr/bin/quick_input_test

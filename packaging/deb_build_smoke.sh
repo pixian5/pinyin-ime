@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# packaging/deb_build_smoke.sh —— 真编 .deb 并核对包内容（v0.9.571）
+#
+# 为什么单独成脚本：deb 构建 3-5 分钟，不适合放进默认 12 步 preflight；
+# 但它能发现静态检查完全看不见的问题（本仓库已因此挖出 6 个真 bug）：
+#   - debian/compat 内容写成了 rules 开头            （dh: compat must contain a positive number）
+#   - control 缺 debhelper 依赖                      （干净环境直接失败）
+#   - dh_auto_install 调上游 make install            （install.sh 只接受子命令，且绕过 DESTDIR）
+#   - CMake 生成器冲突（Ninja vs Unix Makefiles）
+#   - addon 用 --prefix 装不进包（绝对路径，实测写进构建机 /usr）
+#   - pinyin-ime-cli 是空包 + 测试二进制被打进主包   （缺 .install 白名单）
+#
+# 用法：
+#   bash packaging/deb_build_smoke.sh              # 只构建 + 核对包内容
+#   bash packaging/deb_build_smoke.sh --install    # 额外在 chroot 内真装，并跑 --check-install + addon 冒烟
+#
+# 环境：CHROOT（默认 /home/user/chroots/noble24）、WORK（chroot 内构建目录，默认 /tmp/debbuild/src）
+# 退出码：0 通过；2 环境缺失（chroot / debhelper / rsync）；3 构建或断言失败。
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CHROOT=${CHROOT:-/home/user/chroots/noble24}
+WORK=${WORK:-/tmp/debbuild/src}
+OUT=${OUT:-/tmp/debbuild}
+DO_INSTALL=0
+REUSE=0
+for a in "$@"; do
+    case "$a" in
+        --install) DO_INSTALL=1 ;;
+        --reuse)   REUSE=1 ;;   # 复用 $OUT 里已构建的 deb，只重跑核对（调试断言本身时用）
+    esac
+done
+
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+
+[ -d "$CHROOT" ] || { echo "DEB SMOKE | 缺 chroot $CHROOT" >&2; exit 2; }
+command -v rsync >/dev/null 2>&1 || { echo "DEB SMOKE | 宿主缺 rsync" >&2; exit 2; }
+for b in dpkg-buildpackage dh; do
+    $SUDO chroot "$CHROOT" which "$b" >/dev/null 2>&1 || {
+        echo "DEB SMOKE | chroot 内无 $b（apt-get update && apt-get install -y debhelper）" >&2
+        exit 2
+    }
+done
+
+VER=$(tr -d '[:space:]' < "$ROOT/VERSION")
+ARCH=$($SUDO chroot "$CHROOT" dpkg --print-architecture)
+echo "DEB SMOKE | 版本 $VER | chroot $CHROOT | 架构 $ARCH"
+
+if [ "$REUSE" -eq 0 ]; then
+# 1) 同步源码（不含 .git 与构建缓存），debian/ 以 symlink 指向 packaging/debian
+$SUDO rm -rf "$CHROOT$WORK" "$CHROOT$OUT"
+$SUDO mkdir -p "$CHROOT$WORK" "$CHROOT$OUT"
+$SUDO rsync -a --exclude='.git' --exclude='cpp/build' --exclude='fcitx5-addon/build' \
+    "$ROOT/" "$CHROOT$WORK/"
+$SUDO bash -c "cd '$CHROOT$WORK' && ln -sfn packaging/debian debian && chmod +x debian/rules"
+
+# 2) 构建
+echo "DEB SMOKE | 构建中（首次约 3-5 分钟）…"
+$SUDO timeout 1800 chroot "$CHROOT" bash -lc \
+    "cd $WORK && DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -us -uc -d > /tmp/deb_smoke_build.log 2>&1"
+BUILD_RC=$?
+if [ "$BUILD_RC" -ne 0 ]; then
+    echo "DEB SMOKE | 构建失败（rc=$BUILD_RC），末尾日志：" >&2
+    $SUDO tail -15 "$CHROOT/tmp/deb_smoke_build.log" >&2
+    exit 3
+fi
+
+fi
+
+MAIN_DEB="$CHROOT$OUT/pinyin-ime_${VER}-1_${ARCH}.deb"
+CLI_DEB="$CHROOT$OUT/pinyin-ime-cli_${VER}-1_${ARCH}.deb"
+for d in "$MAIN_DEB" "$CLI_DEB"; do
+    [ -f "$d" ] || { echo "DEB SMOKE | 缺产物 $d" >&2; exit 3; }
+done
+
+fail=0
+$SUDO chroot "$CHROOT" dpkg-deb -c "${MAIN_DEB#$CHROOT}" > "$CHROOT/tmp/deb_main.list" 2>/dev/null
+$SUDO chroot "$CHROOT" dpkg-deb -c "${CLI_DEB#$CHROOT}"  > "$CHROOT/tmp/deb_cli.list" 2>/dev/null
+$SUDO cp "$CHROOT/tmp/deb_main.list" /tmp/deb_main.list 2>/dev/null
+$SUDO cp "$CHROOT/tmp/deb_cli.list"  /tmp/deb_cli.list  2>/dev/null
+want_main=(
+    "usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so"
+    "usr/share/fcitx5/addon/pinyinime.conf"
+    "usr/share/fcitx5/inputmethod/pinyinime.inputmethod"
+    "usr/share/pinyin-ime/lexicon.txt"
+    "usr/share/pinyin-ime/char_trigram.bin"
+)
+for f in "${want_main[@]}"; do
+    if grep -qF "./$f" /tmp/deb_main.list; then
+        echo "  ok   主包含 $f"
+    else
+        echo "  FAIL 主包缺 $f" >&2
+        fail=1
+    fi
+done
+if grep -qF "./usr/bin/pinyin_ime_cli" /tmp/deb_cli.list; then
+    echo "  ok   cli 包含 usr/bin/pinyin_ime_cli"
+else
+    echo "  FAIL cli 包缺 usr/bin/pinyin_ime_cli（空包）" >&2
+    fail=1
+fi
+# 测试/基准二进制不应进发行包
+for bad in quick_input_test libime_bench cloud_pinyin_test pinyin_corrector_test; do
+    if grep -qE "usr/bin/$bad\$" /tmp/deb_main.list; then
+        echo "  FAIL 主包混入开发期二进制 $bad" >&2
+        fail=1
+    fi
+done
+[ "$fail" -eq 0 ] && echo "  ok   主包不含开发期测试二进制"
+
+# addon 版本号必须与 VERSION 一致（0.9.571 前 conf 一直停在 0.9.332）
+$SUDO chroot "$CHROOT" bash -lc "rm -rf /tmp/debsmoke_x && mkdir -p /tmp/debsmoke_x && \
+    dpkg -x ${MAIN_DEB#$CHROOT} /tmp/debsmoke_x" >/dev/null 2>&1
+CONF_VER=$($SUDO grep -m1 '^Version=' "$CHROOT/tmp/debsmoke_x/usr/share/fcitx5/addon/pinyinime.conf" 2>/dev/null | cut -d= -f2)
+if [ "$CONF_VER" = "$VER" ]; then
+    echo "  ok   addon conf 版本 $CONF_VER 与 VERSION 一致"
+else
+    echo "  FAIL addon conf 版本 '${CONF_VER:-空}' != VERSION $VER" >&2
+    fail=1
+fi
+# 依赖必须可解析（缺库会在用户机器上表现为「装完不能跑」）
+MISSING=$($SUDO chroot "$CHROOT" ldd /tmp/debsmoke_x/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so 2>/dev/null | grep -c "not found")
+if [ "${MISSING:-1}" -eq 0 ]; then
+    echo "  ok   addon 依赖全部可解析"
+else
+    echo "  FAIL addon 有 $MISSING 个依赖未满足" >&2
+    fail=1
+fi
+
+if [ "$DO_INSTALL" -eq 1 ]; then
+    echo "DEB SMOKE | 在 chroot 内真装…"
+    $SUDO chroot "$CHROOT" bash -lc \
+        "dpkg -i ${CLI_DEB#$CHROOT} ${MAIN_DEB#$CHROOT} > /tmp/deb_smoke_install.log 2>&1"
+    if [ $? -ne 0 ]; then
+        echo "  FAIL dpkg -i 失败：" >&2
+        $SUDO tail -8 "$CHROOT/tmp/deb_smoke_install.log" >&2
+        fail=1
+    else
+        echo "  ok   dpkg -i 成功（含 pinyin-ime-cli 接管 /usr/bin/pinyin_ime_cli）"
+        RES=$($SUDO chroot "$CHROOT" /usr/bin/pinyin_ime_cli --check-install 2>&1 | grep '^DOCTOR | RESULT' | tail -1)
+        case "$RES" in
+            *"RESULT ok"*) echo "  ok   装完 --check-install: $RES" ;;
+            *) echo "  FAIL 装完自检未 ok: ${RES:-无输出}" >&2; fail=1 ;;
+        esac
+        if bash "$ROOT/scripts/addon_runtime_smoke.sh" >/tmp/deb_smoke_addon.log 2>&1; then
+            echo "  ok   装完 addon 冒烟通过（fcitx5 真加载）"
+        else
+            echo "  FAIL 装完 addon 冒烟失败，见 /tmp/deb_smoke_addon.log" >&2
+            fail=1
+        fi
+    fi
+fi
+
+if [ "$fail" -ne 0 ]; then
+    echo "DEB SMOKE | FAIL（产物在 $CHROOT$OUT）" >&2
+    exit 3
+fi
+echo "DEB SMOKE | OK（$MAIN_DEB / $CLI_DEB）"
+exit 0

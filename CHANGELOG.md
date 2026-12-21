@@ -1,3 +1,15 @@
+## v0.9.571（2026-12-21）
+
+**deb 真编通过并真装验证：又修掉 4 个打包 bug，新增 `packaging/deb_build_smoke.sh`。**
+
+- `dh_auto_install` 调上游 `make install`（`scripts/install.sh --prefix`）在 deb 构建里必然 usage 失败、侥幸跑通越 DESTDIR 污染构建机；rules 改为逐项显式安装，`Makefile install:` 目标同步改为 `bash scripts/install.sh install`（此前在任何机器上都 100% 失败）。
+- `packaging/debian/rules` 此前完全不构建/安装 addon → deb 里没有 `libpinyinime.so`，装完 fcitx5 里没有输入法；补 CLI+addon 两条 `cmake --install`。
+- addon 安装目录来自 `Fcitx5CoreConfig.cmake` 的**绝对路径**，`--prefix` 无效（实测写进构建机 `/usr`）→ 全部改用 `DESTDIR=$(CURDIR)/debian/tmp`。
+- 缺 `.install` 白名单 → `pinyin-ime-cli` 是空包、主包混进 4 个开发期二进制；新增 `pinyin-ime.install`/`pinyin-ime-cli.install`/`not-installed`。
+- 升级路径：`pinyin-ime-cli` 加 `Replaces/Breaks: pinyin-ime (<< 0.9.570)`，避免老用户装 cli 包撞 `/usr/bin/pinyin_ime_cli` 冲突。
+- 新增 `packaging/deb_build_smoke.sh`（构建+核对清单+`--install` 真装+自检+addon 冒烟；`--reuse` 复用产物），ci_static 加 9 条打包守卫。
+- 实测：两包 `dpkg -i` rc=0，`--check-install` 五行 DOCTOR `RESULT ok`，包内 addon 冒烟 9 项 ok。
+
 ## v0.9.570（2026-12-21）
 
 **真编 deb 暴露并修掉三个打包 bug。**

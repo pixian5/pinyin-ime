@@ -1164,6 +1164,24 @@ else
     echo "  [SKIP] 当前目录不是 git 仓库，跳过 git diff --check"
 fi
 
+echo "=== deb 打包守卫（v0.9.571）==="
+# 这些断言来自真编 deb（packaging/deb_build_smoke.sh）挖出的 6 个 bug，
+# 每一条都曾在「静态检查全绿」的情况下让发行包不可用，所以必须钉在静态门禁里。
+check "packaging/deb_build_smoke.sh 存在且可执行" test -x packaging/deb_build_smoke.sh
+# debhelper/compat 时代遗留文件写错内容会让 dh 直接拒跑（历史内容竟是 rules 开头的三行）
+check "debian/compat 已删（改用 debhelper-compat (= 13)）" test ! -e packaging/debian/compat
+check "control 声明 debhelper-compat 与 debhelper 依赖"     bash -c 'grep -q "debhelper-compat (= 13)" packaging/debian/control && grep -q "Build-Depends:" packaging/debian/control'
+# dh_auto_install 会调上游 make install → scripts/install.sh 只认子命令且绕开 DESTDIR
+check "rules 不再用 dh_auto_install（会调坏掉的上游 make install）"     bash -c '! grep -qE "^[[:space:]]*dh_auto_install" packaging/debian/rules'
+# addon 的安装目录是 CMake 里的绝对路径，--prefix 无效，必须 DESTDIR
+check "rules 用 DESTDIR 且安装 addon"     bash -c 'grep -q "DESTDIR=" packaging/debian/rules && grep -q "cmake --install fcitx5-addon/build" packaging/debian/rules'
+# 没有 .install 白名单时 dh 会把 usr/bin/* 全塞主包，cli 包变空包
+check "pinyin-ime.install 收 addon 与数据"     bash -c 'grep -q "libpinyinime.so" packaging/debian/pinyin-ime.install && grep -q "usr/share/pinyin-ime" packaging/debian/pinyin-ime.install'
+check "pinyin-ime-cli.install 收 CLI 二进制"     grep -q "usr/bin/pinyin_ime_cli" packaging/debian/pinyin-ime-cli.install
+check "not-installed 排除开发期测试二进制"     bash -c 'for b in quick_input_test libime_bench cloud_pinyin_test pinyin_corrector_test; do grep -q "usr/bin/$b$" packaging/debian/not-installed || exit 1; done'
+# 老用户升级路径：0.9.332 及更早主包带 /usr/bin/pinyin_ime_cli
+check "cli 包声明 Replaces/Breaks 接管旧主包文件"     bash -c 'grep -qE "^Replaces: pinyin-ime \(<<" packaging/debian/control && grep -qE "^Breaks: pinyin-ime \(<<" packaging/debian/control'
+
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then
     fail=1

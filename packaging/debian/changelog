@@ -1,3 +1,11 @@
+pinyin-ime (0.9.571-1) unstable; urgency=medium
+
+  * 0.9.571: deb 真编真装通过；修 4 个打包 bug（dh_auto_install 调坏掉的
+    make install、rules 不建 addon、addon 绝对路径需 DESTDIR、缺 .install 白名单
+    导致 cli 空包 + 主包混入测试二进制）
+  * 0.9.571: 新增 packaging/deb_build_smoke.sh（构建+清单核对+真装+自检+addon 冒烟）
+  * 0.9.571: pinyin-ime-cli 加 Replaces/Breaks: pinyin-ime (<< 0.9.570) 修升级覆盖冲突
+
 pinyin-ime (0.9.570-1) unstable; urgency=medium
 
   * 0.9.570: 修 deb 打包链（compat 内容错、缺 debhelper 依赖、changelog 停留 0.9.332）

@@ -26,6 +26,11 @@ Description: Linux pinyin input method based on libime
 
 Package: pinyin-ime-cli
 Architecture: any
+# v0.9.571：0.9.332 及更早的主包把 /usr/bin/pinyin_ime_cli 放在 pinyin-ime 里，
+# CLI 迁到独立包后，老用户升级会撞 "trying to overwrite /usr/bin/pinyin_ime_cli"。
+# Replaces/Breaks 让 cli 包接管该文件。
+Replaces: pinyin-ime (<< 0.9.570)
+Breaks: pinyin-ime (<< 0.9.570)
 Depends: libimecore0, libimepinyin0, ${shlibs:Depends}
 Description: Command-line pinyin input method (standalone CLI)
  Standalone command-line interface for pinyin-ime, without fcitx5 dependency.
