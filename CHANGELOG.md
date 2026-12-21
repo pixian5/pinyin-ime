@@ -1,3 +1,12 @@
+## v0.9.562（2026-12-21）
+
+**架构路径收口（第三处）+ 回归脚本支持自编译 addon。**
+
+- `bench/perf/gate-decode.js`：LM/dict 候选补 aarch64 / `/usr/lib` / `/usr/lib64` / `/usr/share/libime/sc.lm`，顺序保持历史优先；aarch64 机器不再因 `pick()==undefined` 直接 fail。
+- `scripts/run_input_regression_252.sh`：自动探测 `fcitx5-addon/build`、`cpp/build` 下的 `libpinyinime.so` 并 export `PINYIN_ADDON_DIR`（显式设置时以用户为准），避免自编译 addon 被探针静默漏 hook。
+- 对比验证：改前 `p95 3.279` / 改后 `3.126`，均 `gate ok`、均能取到数据 → 选中文件未变。
+- `ci_static` +3 守卫。
+
 ## v0.9.561（2026-12-21）
 
 **质量门数据路径多架构化：不再硬编码 x86_64（修「静默 unknown」）。**

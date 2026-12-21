@@ -13,6 +13,18 @@ if [ ! -x "$PROBE" ]; then
 fi
 export PINYIN_GATE_PROBE="$PROBE"
 export PINYIN_PROFILE=0
+# v0.9.562：addon 若自编译在仓库内（未装到系统目录），探针默认只在
+# /usr/lib/*/fcitx5 下找 libpinyinime.so，会静默 hook 不到。这里自动探测本地 build 目录，
+# 显式给了 PINYIN_ADDON_DIR 时以用户为准（不改任何已有行为）。
+if [ -z "${PINYIN_ADDON_DIR:-}" ]; then
+    for d in "$ROOT/fcitx5-addon/build" "$ROOT/cpp/build"; do
+        if [ -f "$d/libpinyinime.so" ]; then
+            export PINYIN_ADDON_DIR="$d"
+            echo "REGRESSION | addon dir=$d（自编译产物）"
+            break
+        fi
+    done
+fi
 MAIN_CASES="L01,L02,L03,L04,L05,L06,M01,M02,M03,M04,E01,E02,E03,X01,X02,L07,M05"
 rm -rf "$OUT"; mkdir -p "$OUT"
 run_one() {

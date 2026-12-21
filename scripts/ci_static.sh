@@ -527,6 +527,9 @@ check "quality_check 数据路径走候选" grep -q 'LIBIME_LM_CANDIDATES' scrip
 check "quality_check 不再硬编码 x86_64 单路径" bash -c '! grep -q "sudo_md5(chroot, \"/usr/lib/x86_64" scripts/quality_check.py'
 check "quality_check 缺数据时说明原因" grep -q '没找到 libime 数据' scripts/quality_check.py
 check "libime 路径单测存在" test -f tests/test_quality_libime_paths.py
+check "gate-decode LM 候选含 aarch64" grep -q "aarch64-linux-gnu/libime/zh_CN.lm" bench/perf/gate-decode.js
+check "gate-decode dict 候选含 aarch64" grep -q "aarch64-linux-gnu/libime/sc.dict" bench/perf/gate-decode.js
+check "回归脚本传 PINYIN_ADDON_DIR" grep -q 'export PINYIN_ADDON_DIR=' scripts/run_input_regression_252.sh
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh

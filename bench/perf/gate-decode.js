@@ -37,15 +37,25 @@ const dataMode = (() => {
   return 'host';
 })();
 const cli = process.env.PINYIN_IME_CLI || path.join(root, 'cpp/build/pinyin_ime_cli');
+// v0.9.562：与 scripts/quality_check.py、scripts/latency_probe.cpp 用同一组候选，
+// 覆盖 aarch64 / openEuler(/usr/lib64) / 数据只在 /usr/share 的发行版。
+// 顺序保持「历史路径优先」，现有机器选到的文件逐字不变。
 const candidates = [
   process.env.PINYIN_IME_LM,
   '/usr/share/libime/zh_CN.lm',
   '/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm',
+  '/usr/lib/aarch64-linux-gnu/libime/zh_CN.lm',
+  '/usr/lib/libime/zh_CN.lm',
+  '/usr/lib64/libime/zh_CN.lm',
+  '/usr/share/libime/sc.lm',
 ].filter(Boolean);
 const dicts = [
   process.env.PINYIN_IME_DICT,
   '/usr/share/libime/sc.dict',
   '/usr/lib/x86_64-linux-gnu/libime/sc.dict',
+  '/usr/lib/aarch64-linux-gnu/libime/sc.dict',
+  '/usr/lib/libime/sc.dict',
+  '/usr/lib64/libime/sc.dict',
 ].filter(Boolean);
 const pick = (list) => list.find((p) => fs.existsSync(p));
 const lm = pick(candidates);
