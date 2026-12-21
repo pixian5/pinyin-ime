@@ -438,6 +438,28 @@ else
     bad "RED RUN 关不掉" "$(grep '^GATE STATUS RED RUN' <<< "$OFF_OUT")"
 fi
 
+echo "=== 7b. v0.9.530：RED RUN / REDMIX 必须跟着 \$HISTORY 走 ==="
+# 此前 RED RUN 与 REDMIX 调子脚本时忘了传 --history：用 HISTORY=夹具 跑快照，
+# 其它行统计夹具、这两行却报全量表 —— 同一份快照自相矛盾，最容易把夹具里的假结论当真。
+HIST_FIXTURE="$TMPC/h.tsv"
+printf 'timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\tthr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata\trun_id\trun_attempt\n2026-12-21T09:00:00+00:00\t0.9.530\tdecode-ci\t2.000\t4.400\t0.000\t0.000\tci\t4.000\t-10.00\tCPU-B\t4\th\t\t0.5\tfail\tabs\thost\t5090\t1\n2026-12-21T09:30:00+00:00\t0.9.530\tdecode-ci\t2.000\t3.100\t0.000\t0.000\tci\t4.000\t22.50\tCPU-B\t4\th\t\t0.5\tok\tabs\thost\t5090\t2\n' > "$HIST_FIXTURE"
+FIX_OUT="$(HISTORY="$HIST_FIXTURE" PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env ci 2>&1)"
+if grep -qE '^GATE STATUS RED RUN \| none \| 窗口内无红 \| superseded_n 1$' <<< "$FIX_OUT"; then
+    ok "夹具里红全被覆盖 → RED RUN 明说「窗口内无红」"
+else
+    bad "夹具 RED RUN none 形态" "$(grep '^GATE STATUS RED RUN' <<< "$FIX_OUT")"
+fi
+if grep -q '49736222036' <<< "$FIX_OUT"; then
+    bad "RED RUN 跟随 HISTORY" "仍报默认表里的 49736222036，说明 --history 没传下去"
+else
+    ok "RED RUN 跟随 HISTORY（不再报默认表的红）"
+fi
+if grep -q '红 27 次' <<< "$FIX_OUT"; then
+    bad "REDMIX 跟随 HISTORY" "仍报默认表的「红 27 次」，说明 --history 没传下去"
+else
+    ok "REDMIX 跟随 HISTORY（不再报默认表的 27 次）"
+fi
+
 # 同一份配置在 local 下必须仍是 ratio：ci_mode 只影响 CI。
 L_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"
 if grep -qE "^GATE STATUS THR \| mode ratio \|.*\| ci-mode abs$" <<< "$L_OUT"; then

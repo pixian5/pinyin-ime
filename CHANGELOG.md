@@ -1,3 +1,10 @@
+## v0.9.530（2026-12-21）
+
+- **修开工快照里的数据源不一致（真 bug）**：`gate-status.sh` 调 `abs-red-report.py --latest` 与 `gate-red-attrib.py --both` 时都忘了传 `--history`，于是 `HISTORY=夹具 bash scripts/gate-status.sh` 时，其它行统计夹具、RED RUN / REDMIX 两行却报全量表——同一份快照自相矛盾，最容易把夹具里的假结论当成真红。现在两处都显式 `--history "$HISTORY"`。
+- `GATE STATUS RED RUN` 改读 `--latest --json`（不再 grep 文本裁前缀）：红情形文本逐字不变（`GATE_STATUS_TEST` 正则原样通过）；判 `none` 时不再裁出 `none | red 0 | superseded …` 这种读起来像「红着」的行，改写成 `none | 窗口内无红 [| superseded_n N]`。
+- 测试：`GATE_STATUS_TEST 62 pass / 1 skip / 63 total`（+3：夹具红全被覆盖时 none 形态、RED RUN 跟随 HISTORY、REDMIX 跟随 HISTORY）。真表输出与 0.9.529 逐字一致。
+- `ci_static.sh` +4 守卫；不改阈值/判定/产品代码。
+
 ## v0.9.529（2026-12-21）
 
 - `--run <id>[:attempt]` 支持 `--json`：一次给出 `run/attempt/attempts/verdict/red_rows/rows_n/thr/since` 与逐行证据 `rows[]`（`key/host/ts/p95/thr/margin_pct/host_pctl/host_n/tag`，按 p95 升序），贴工单/PR 评论不必再截图。

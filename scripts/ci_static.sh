@@ -269,6 +269,11 @@ check "无红且被覆盖仍明说无红" grep -Fq '窗口内曾有' scripts/ci-
 check "--run 有 JSON 输出" grep -Fq '"rows": row_dicts' scripts/abs-red-report.py
 check "run 找不到给 error 键" grep -Fq '"error": "not_found"' scripts/abs-red-report.py
 check "窗口外与没回捡分开（JSON）" grep -Fq '"error": "out_of_window"' scripts/abs-red-report.py
+# v0.9.530：开工快照里的红两行必须读同一份 $HISTORY；RED RUN 走 JSON，none 要写成人话。
+check "RED RUN 吃 JSON" grep -Fq -- '--latest --json' scripts/gate-status.sh
+check "RED RUN 跟随 HISTORY" grep -Fq -- '--history "$HISTORY" --env ci \' scripts/gate-status.sh
+check "REDMIX 跟随 HISTORY" grep -Fq -- '--history "$HISTORY" --env ci --both' scripts/gate-status.sh
+check "无红写成一句话" grep -Fq '窗口内无红' scripts/gate-status.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。
@@ -279,7 +284,9 @@ check "探针abs摘要取5台宿主" grep -Fq -- '--top 5' scripts/ci-red-probe.
 # v0.9.517：宿主行要带该宿主的 med/p90，否则「这台平时多快」只能靠翻 history 手算。
 check "宿主行带 med/p90" grep -Fq 'med {_pct' scripts/abs-red-report.py
 check "归因缺标定的红单列" grep -Fq 'not in pairs' scripts/gate-red-attrib.py
-check "gate-status 调红跑归因" grep -Fq 'gate-red-attrib.py --env ci' scripts/gate-status.sh
+# v0.9.530：调归因必须显式透传 --history（否则 HISTORY=夹具 时快照里两种数据源并存）。
+check "gate-status 调红跑归因" grep -Fq -- 'gate-red-attrib.py \' scripts/gate-status.sh
+check "归因调用透传 history" grep -Fq -- '--history "$HISTORY" --env ci --both' scripts/gate-status.sh
 check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh
 check "CI 红跑归因脚本存在" test -x scripts/ci-red-attrib.sh
 check "CI 红跑归因单测通过" bash scripts/test_ci_red_attrib.sh

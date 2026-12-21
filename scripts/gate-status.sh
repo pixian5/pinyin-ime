@@ -281,7 +281,10 @@ fi
 # v0.9.506：同一份 calib join 出两行——单条归因（这次为什么红）+ 红分布（自伤嫌疑占比）。
 # 后者以前只能手动敲 `--mix`，开工时没人会记得；两行都只读，不参与 READY/阈值/判定。
 if [ "${PINYIN_IME_RED_ATTRIB:-1}" = "1" ] && [ -f scripts/gate-red-attrib.py ]; then
-    RED_ATTRIB_OUT="$(PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}" python3 scripts/gate-red-attrib.py --env ci --both 2>/dev/null || true)"
+    # v0.9.530：同样要把 $HISTORY 传下去——否则 HISTORY=夹具 时 REDMIX/ATTRIB 仍报全量表，
+    # 与同一份快照里其它行（按 $HISTORY 统计）自相矛盾。
+    RED_ATTRIB_OUT="$(PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}" python3 scripts/gate-red-attrib.py \
+        --history "$HISTORY" --env ci --both 2>/dev/null || true)"
     if [ -n "$RED_ATTRIB_OUT" ]; then
         while IFS= read -r _line; do
             case "$_line" in
@@ -297,9 +300,41 @@ fi
 # 这里用 abs-red-report --latest 压成一行（pctl + noise/boundary/regression）。
 # 只读遥测，不参与 READY/阈值/判定；PINYIN_IME_RED_RUN=0 可关。
 if [ "${PINYIN_IME_RED_RUN:-1}" = "1" ] && [ -f scripts/abs-red-report.py ]; then
-    RED_RUN_LINE="$(python3 scripts/abs-red-report.py --env ci --latest 2>/dev/null | grep '^ABS RED | latest |' || true)"
-    if [ -n "$RED_RUN_LINE" ]; then
-        echo "GATE STATUS RED RUN | ${RED_RUN_LINE#ABS RED | latest | }"
+    # v0.9.530：改读 --latest --json。此前是 grep 文本行再裁前缀，两个毛病：
+    #   ① 忘记把 $HISTORY 传下去 —— 用 HISTORY=… 跑快照时，其余行统计的是夹具，RED RUN 却读默认表；
+    #   ② 判 none 的形态（`none | red 0 | superseded …`）裁成前缀后读起来像「红着」，语义不清。
+    RED_RUN_JSON="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env ci \
+        --latest --json 2>/dev/null | grep -m1 '^{' || true)"
+    RED_RUN_TEXT="$(printf '%s' "$RED_RUN_JSON" | python3 -c '
+import json, sys
+
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(1)
+
+
+def supers(items):
+    """复刻 0.9.520 的人读片段：`key→attempt green`，只取第一条做摘要（与 --latest 文本行一致）。"""
+    return "、".join("%s→%s green" % (i["key"], i["green_attempt"]) for i in items)
+
+
+sup = d.get("superseded") or []
+sup_txt = " | superseded %d (%s) | superseded_n %d" % (len(sup), supers(sup), len(sup)) if sup else ""
+if d.get("verdict") == "none":
+    # 「无红」要写成一句话，而不是把 none 塞进 RED RUN 行里让人猜。
+    print("none | 窗口内无红" + (" | superseded_n %d" % len(sup) if sup else ""))
+else:
+    age = d.get("age_h")
+    stale = d.get("stale")
+    print("%s | %s | %s | p95 %.3f worst | thr %.3f | host pctl %.0f (n %d) | %s | age %s | stale %s | rows %d | verdict %s%s" % (
+        d["key"], d["host"], d["ts"], d["p95"], d["thr"], d["host_pctl"], d["host_n"], d["tag"],
+        "unknown" if age is None else "%.1fh" % age,
+        "unknown" if stale is None else ("y" if stale else "n"),
+        d["rows"], d["verdict"], sup_txt))
+' || true)"
+    if [ -n "$RED_RUN_TEXT" ]; then
+        echo "GATE STATUS RED RUN | $RED_RUN_TEXT"
     else
         echo "GATE STATUS RED RUN | latest unavailable"
     fi
