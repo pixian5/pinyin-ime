@@ -1,3 +1,12 @@
+## v0.9.561（2026-12-21）
+
+**质量门数据路径多架构化：不再硬编码 x86_64（修「静默 unknown」）。**
+
+- `scripts/quality_check.py`：`LIBIME_LM_CANDIDATES` / `LIBIME_DICT_CANDIDATES` 候选表 + `pick_existing()`，覆盖 x86_64 / aarch64 / `/usr/lib` / `/usr/lib64` / `/usr/share`；顺序以 x86_64 优先，现有机器读数逐字不变。
+- 一个候选都找不到时不再静默降级为 `unknown`，改为 stderr 明说试过几个路径、选中哪个。
+- 新增 `tests/test_quality_libime_paths.py`（5 条，进 preflight Python 单测）；`ci_static` +4 守卫。
+- 实跑：`QUALITY | n 55 pass 55 fail 0 | data reference | state ok`。
+
 ## v0.9.560（2026-12-21）
 
 **探针 C 方案落地（+19 行，预算 25 行）：常量统一 + 生产形状夹具 + 截断兜底。**

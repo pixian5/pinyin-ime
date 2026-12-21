@@ -57,6 +57,34 @@ def md5_host(path: Path) -> str:
         return ""
 
 
+# v0.9.561：libime 数据路径候选集中一处。原实现硬编码 /usr/lib/x86_64-linux-gnu/libime，
+# 在 aarch64 / openEuler（/usr/lib64）/ 非 multiarch 环境下 md5 直接取空 → data_state=unknown，
+# 门禁静默「不校验口径」，结论看似通过实际没比对过参考数据。
+LIBIME_LM_CANDIDATES = (
+    "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm",
+    "/usr/lib/aarch64-linux-gnu/libime/zh_CN.lm",
+    "/usr/lib/libime/zh_CN.lm",
+    "/usr/lib64/libime/zh_CN.lm",
+    "/usr/share/libime/zh_CN.lm",
+    "/usr/share/libime/sc.lm",
+)
+LIBIME_DICT_CANDIDATES = (
+    "/usr/share/libime/sc.dict",
+    "/usr/lib/x86_64-linux-gnu/libime/sc.dict",
+    "/usr/lib/aarch64-linux-gnu/libime/sc.dict",
+    "/usr/lib/libime/sc.dict",
+    "/usr/lib64/libime/sc.dict",
+)
+
+
+def pick_existing(root: Path, candidates) -> str:
+    """按候选顺序返回 root 下第一个存在的文件（root 为宿主视角的 chroot 根）。"""
+    for rel in candidates:
+        if (root / rel.lstrip("/")).is_file():
+            return rel
+    return ""
+
+
 def sudo_md5(chroot: Path, in_path: str) -> str:
     """在 chroot 内取 md5（宿主看不到 chroot 的挂载视角差异，必须进去算）。"""
     try:
@@ -229,8 +257,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     # 3) 数据口径：宿主机与 chroot 的 libime 版本不同，指纹不符时结论不可与 CI/生产相比
-    lm_md5 = sudo_md5(chroot, "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm")
-    dict_md5 = sudo_md5(chroot, "/usr/share/libime/sc.dict")
+    lm_rel = pick_existing(chroot, LIBIME_LM_CANDIDATES)
+    dict_rel = pick_existing(chroot, LIBIME_DICT_CANDIDATES)
+    if not lm_rel or not dict_rel:
+        print(f"!! chroot 内没找到 libime 数据（已试 {len(LIBIME_LM_CANDIDATES)} 个 lm 路径 / "
+              f"{len(LIBIME_DICT_CANDIDATES)} 个 dict 路径），数据口径无法校验："
+              f"lm={lm_rel or '-'} dict={dict_rel or '-'}", file=sys.stderr)
+    lm_md5 = sudo_md5(chroot, lm_rel) if lm_rel else ""
+    dict_md5 = sudo_md5(chroot, dict_rel) if dict_rel else ""
     if not want_lm or not want_dict or not lm_md5 or not dict_md5:
         data_state = "unknown"
     elif lm_md5 == want_lm and dict_md5 == want_dict:

@@ -523,6 +523,10 @@ check "探针夹具已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*probe_fi
 check "探针夹具脚本存在可执行" test -x scripts/test_latency_probe.sh
 check "探针路径候选集中一处" grep -q 'kAddonDirs' scripts/latency_probe.cpp
 check "探针缺 addon 也建 gate 日志" bash -c 'grep -q "addon 未加载" scripts/latency_probe.cpp'
+check "quality_check 数据路径走候选" grep -q 'LIBIME_LM_CANDIDATES' scripts/quality_check.py
+check "quality_check 不再硬编码 x86_64 单路径" bash -c '! grep -q "sudo_md5(chroot, \"/usr/lib/x86_64" scripts/quality_check.py'
+check "quality_check 缺数据时说明原因" grep -q '没找到 libime 数据' scripts/quality_check.py
+check "libime 路径单测存在" test -f tests/test_quality_libime_paths.py
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh
