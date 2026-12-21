@@ -556,7 +556,10 @@ check "path consistency 脚本可执行" test -x scripts/path_consistency_test.s
 check "path consistency 断言 CLI 版本" grep -q 'PATH CONSISTENCY FAIL | cli version' scripts/path_consistency_test.sh
 check "path consistency 打印数据指纹" grep -q 'PATH CONSISTENCY DATA' scripts/path_consistency_test.sh
 check "path consistency 逐行比对" grep -q 'DIFF {inp}' scripts/path_consistency_test.sh
-check "path consistency 已接入 preflight" grep -q 'bench_snapshot peak30 path_consistency)' scripts/preflight.sh
+check "path consistency 已接入 preflight" grep -q 'bench_snapshot peak30 path_consistency' scripts/preflight.sh
+# v0.9.582：第 13 步——四通道矩阵自测（假包负对照，防「永远 OK」）
+check "file matrix self test 已接入 preflight" grep -q 'file_matrix_self_test' scripts/preflight.sh
+check "矩阵自测脚本存在" test -x scripts/test_file_matrix.sh
 check "preflight 支持 consistency 别名" grep -q 'path_consistency|consistency|paths' scripts/preflight.sh
 
 check "preflight 支持 phrases 别名" grep -q 'peak30|peak_30|phrases' scripts/preflight.sh
@@ -1255,6 +1258,17 @@ check "classicui.conf 与字体在 A 通道同时安装"     bash -c 'grep -q "c
 check "classicui.conf 与字体在 B 通道同时安装"     bash -c 'grep -q "classicui.conf" scripts/build_packages.sh && grep -q "wqy-microhei.ttc" scripts/build_packages.sh'
 # addon_build_test 的 rsync --delete 不许删 dist/（rpm 升级起点旧包就放在那）
 check "addon_build_test 同步时保留 dist/（否则删掉 rpm 升级起点旧包）"     bash -c 'grep -q -- "--exclude dist" scripts/addon_build_test.sh'
+# v0.9.582：同一类问题另外两处也有——preflight 里 cpp_unit_tests 与 rebuild_gate_cli
+# 各跑一次 rsync --delete，把 /src347/dist 里的 rpm/tar 产物全清掉（实测 0.9.581 的 rpm
+# 在跑完 preflight 后就凭空消失）。三处必须一致。
+check "cpp_unit_test 同步时保留 dist/"     bash -c 'grep -qE -- "--exclude .*dist" scripts/cpp_unit_test.sh'
+check "rebuild_gate_cli 同步时保留 dist/"     bash -c 'grep -qE -- "--exclude .*dist" scripts/rebuild_gate_cli.sh'
+check "rebuild_gate_cli 同步时保留 build/packages"     bash -c 'grep -qE -- "--exclude .*build/packages" scripts/rebuild_gate_cli.sh'
+# v0.9.582：四通道文件集合矩阵（deb A / deb B / rpm / tar）
+check "四通道文件矩阵脚本存在且可执行"     test -x packaging/file_matrix.sh
+check "矩阵脚本比 tar 通道（rpm 与 tar 曾长期在线外）"     bash -c 'grep -q "list_tar" packaging/file_matrix.sh && grep -q "list_rpm" packaging/file_matrix.sh'
+check "矩阵的差异必须带理由（EXEMPT 表）"     bash -c 'grep -q "EXEMPT=" packaging/file_matrix.sh && grep -q "|" packaging/file_matrix.sh'
+check "矩阵支持 --strict（差异不豁免即失败）"     bash -c 'grep -q -- "--strict" packaging/file_matrix.sh'
 
 echo "=== 字体生效链路守卫（v0.9.578）==="
 # 包里有字体、classicui 也写了字体名，但 fontconfig 缓存没刷新 → 候选窗静默回退到系统字体。

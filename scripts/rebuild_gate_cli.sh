@@ -112,6 +112,7 @@ if [ "$SKIP_SYNC" -eq 0 ]; then
     sudo rsync -a --delete \
         --exclude '.git' --exclude 'bench/perf-runs' --exclude 'bench/results' \
         --exclude 'cpp/build' --exclude '__pycache__' \
+        --exclude 'dist' --exclude 'build/packages' \
         "$REPO_DIR/" "$SRC/" || rc=$?
     if [ "$rc" -ne 0 ] && [ "$rc" -ne 23 ]; then
         echo "REBUILD CLI | fail rsync rc=$rc" >&2

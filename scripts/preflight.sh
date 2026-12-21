@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -60,6 +60,9 @@ normalize_step() {
             ;;
         path_consistency|consistency|paths)
             printf '%s\n' path_consistency
+            ;;
+        file_matrix_self_test|file_matrix|matrix)
+            printf '%s\n' file_matrix_self_test
             ;;
         *)
             return 1
@@ -518,6 +521,13 @@ if should_run path_consistency; then
             run_step "path consistency" "path_consistency" "${PC_CMD[@]}"
         fi
     fi
+fi
+
+# v0.9.582：第 13 步——四通道文件集合矩阵的**自测**（不依赖真实产物）。
+# 矩阵脚本的默认结局是 OK，一个永远 OK 的比较器比没有更糟；
+# 这一步用假包做负对照，确保它在真缺文件时确实会 FAIL。
+if should_run file_matrix_self_test; then
+    run_step "file matrix self test" "file_matrix_self_test" bash scripts/test_file_matrix.sh
 fi
 
 finish

@@ -1,3 +1,12 @@
+pinyin-ime (0.9.582-1) unstable; urgency=medium
+
+  * 新增 packaging/file_matrix.sh：deb A / deb B / rpm / tar 四通道文件集合矩阵
+  * 修 preflight 中两处 rsync --delete 会清空 chroot /src347/dist 的 bug
+    （cpp_unit_tests / rebuild_gate_cli 未排除 dist，0.9.581 的 rpm 跑完 preflight 就消失）
+  * preflight 增加第 13 步：矩阵脚本自测（假包负对照，防止「永远 OK」）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Mon, 22 Dec 2026 03:15:00 +0800
+
 pinyin-ime (0.9.581-1) unstable; urgency=medium
 
   * rpm_smoke 增加卸载残留段：rpm -e 后逐项核对包内文件零残留、

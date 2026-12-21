@@ -1,3 +1,25 @@
+## v0.9.582（2026-12-22）
+
+四通道文件集合矩阵 + 修「preflight 把打包产物删了」。
+
+- 新增 `packaging/file_matrix.sh`：deb A / deb B / rpm / tar 四方清单归一化后打成一张表。
+  此前只比过 deb A/B（0.9.577），rpm 与 tar 一直在线外——所以「tar 少 3 个用户词典工具」
+  这类问题只能靠人肉发现。矩阵逐项标 ✅/❌，任何「某通道少了文件」一眼可见；
+  `--strict` 下未豁免的缺失直接 exit 1。
+  * 差异必须写进 `EXEMPT` 表并带理由，没理由的差异一律算失败；
+  * `*:` 通配通道仅用于发行版路径惯例（`/usr/lib64` vs multiarch）与便携包专有文件。
+- **修真 bug**：`scripts/cpp_unit_test.sh` 与 `scripts/rebuild_gate_cli.sh` 的
+  `rsync --delete` 没排除 `dist/`，preflight 每跑一次就把 chroot 里的 rpm/tar 产物清空
+  （0.9.581 的 rpm 在跑完 preflight 后凭空消失，rpm 升级起点旧包也一并没了）。
+  三处 rsync（含 0.9.577 已修的 `addon_build_test.sh`）现在一致排除 `dist` 与 `build/packages`，
+  ci_static 加三条守卫防回退。
+- 新增 `scripts/test_file_matrix.sh` 并进 preflight 第 13 步：用只含 1 个文件的假 tar
+  做负对照，断言矩阵在真缺文件时确实 FAIL（一个永远 OK 的比较器比没有更糟）。
+  顺带修矩阵读宿主任意路径的缺陷——早期版本直接去掉 `$CHROOT` 前缀，
+  宿主的文件在 chroot 里看不到，清单为空会被当成「通道不存在」而静默跳过。
+
+实测：矩阵 `--strict` 四通道 31 个文件、未豁免缺失 0、已豁免差异 47；自测 3/3。
+
 ## v0.9.581（2026-12-22）
 
 把 rpm 通道的「卸载」也接进冒烟（此前只验装与升级）。
