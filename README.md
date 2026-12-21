@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.589`
+当前源码版本：`0.9.590`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **便携场景不再逼用户手工 export（0.9.590）**：`--check-install` 的共享数据目录改为三级解析——`PINYIN_IME_SHARE_DIR` → **从 lm 路径反推** `<prefix>/share/pinyin-ime` → 默认 `/usr/share/pinyin-ime`；常规安装反推结果与旧默认完全相同（不算行为变更），DESTDIR/便携下则不再混用系统那套。反推目录**必须真含** `lexicon.txt`/`char_trigram.bin` 才采用；addon 兜底也改成同 prefix 优先。`tar_smoke` 新增「完全不设 env」三条断言（tar **31/31**）。踩坑：第一版写成「默认优先」，被 chroot 里已装的那套抢走、两条断言立刻红——**命令行传入的 lm 比编译期默认更权威**。详见 [正文](docs/20261222-0700-sharedir从lm路径反推-豆包.md) · [当前开发进度](docs/20261222-0700-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0700-下一步待实现-豆包.md)。
 - **tar 通道补上「覆盖升级」（0.9.589）**：deb 有 `deb_upgrade_smoke`、rpm 有 `--replacepkgs`，tar 却只验过「装一次卸一次」——而便携包的真实用法正是**同一台机器再解一版盖上去**。新增第 3.5 段：装旧包（断言 CLI 自报旧版本）→ 同 DEST 覆盖装新包 → 断言 CLI 变新、addon 原位、清单被重写 18 条 → 覆盖后再卸载按**升级后清单**逐项零残留；**28/28**。顺带修两处「检查自身」的假红/假绿：`addon_dir` 是相对路径少拼一个 `/`；残留核对用了未赋值变量导致循环 0 次恒绿。`dist/` 只留最近两版（升级验证需要上一版当输入）。详见 [正文](docs/20261222-0625-tar覆盖升级验证-豆包.md) · [当前开发进度](docs/20261222-0625-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0625-下一步待实现-豆包.md)。
 - **发布积压清零 + 产物陈旧不再沉默（0.9.588）**：陈旧告警从「只看 runtime tar」推广到 deb/rpm——一查才发现 deb 与 rpm 停在 **0.9.581**，落后 7 版，而它们对应的冒烟步骤同样在 SKIP 谱系里。现在 preflight 开跑前一次 chroot 调用取三族最新版本，不符就 WARN 给重打命令。据此把 **deb A/B、rpm、tar 的 0.9.588 全部重打并冒烟**：deb `OK`（lifecycle 12/12）、rpm **62/62**、tar **20/20**；addon 探测脚本加 `--selftest` 负对照（错形状必须回落，否则断言是恒绿）5/5。详见 [正文](docs/20261222-0555-发布积压清零与陈旧告警-豆包.md) · [当前开发进度](docs/20261222-0555-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0555-下一步待实现-豆包.md)。
 - **让挣到的验证不许静默失效（0.9.587）**：0.9.585 修的 addon 前缀 bug 当时只被 `tar_smoke` 间接覆盖，而 tar_smoke 没产物时是 SKIP——叠加起来等于「随时能退回原样而没人知道」。新增 `test_addon_prefix_probe.sh` 用两个假前缀钉 4 条语义（命中自己 / 跟着 env 变 / 空前缀回落系统不能假缺 / env 未设行为不变），负对照实测「share 目录形状写错 → 第 1 条变红」；`preflight.sh` 开跑前比对 dist 里 runtime tar 版本与 `VERSION`，不符就 WARN 并给重打命令（不改退出码）。步骤 14→15。详见 [正文](docs/20261222-0510-验证不许静默失效-豆包.md) · [当前开发进度](docs/20261222-0510-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0510-下一步待实现-豆包.md)。

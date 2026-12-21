@@ -1,3 +1,10 @@
+pinyin-ime (0.9.590-1) unstable; urgency=medium
+
+  * --check-install 未设 env 时从 lm 路径反推 share dir（便携/DESTDIR 少两个手工 env；
+    默认路径可用时行为不变），addon 同 prefix 优先
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 06:55:00 +0800
+
 pinyin-ime (0.9.589-1) unstable; urgency=medium
 
   * tar 冒烟补「覆盖升级」段（旧版装上→新版盖上去→CLI 版本/ addon / 清单 / 卸载零残留）

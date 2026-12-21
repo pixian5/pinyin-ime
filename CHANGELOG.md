@@ -1,3 +1,27 @@
+## v0.9.590（2026-12-22）
+
+`--check-install` 不再逼便携用户手工 export 两个变量。
+
+- 共享数据目录改为三级解析（`shareprobe::resolve_share_dir`）：
+  1. `PINYIN_IME_SHARE_DIR` 有值 → 用它（最高优先，行为不变）；
+  2. **从 lm 路径反推** `<prefix>/share/libime/zh_CN.lm` → `<prefix>/share/pinyin-ime`；
+  3. 都不成立才回落 `/usr/share/pinyin-ime`。
+  常规安装下反推结果与旧默认**完全相同**（`/usr/share/libime/...` → `/usr/share/pinyin-ime`），
+  所以这不是行为变更；而 DESTDIR / 便携 / 自定义 prefix 下不会再混用系统那一套。
+- 反推目录**必须真的含** `lexicon.txt` 或 `char_trigram.bin` 才采用，否则回落默认——
+  不让「其实什么都没装」变成一串看着正常的 ok（0.9.585 修的就是这类假 ok）。
+- addon 兜底同样接上：当 share dir 是反推来的，**先在同 prefix 下找 addon**，
+  再走系统常见路径（否则系统里装的旧包会冒充自己）。
+- `tar_smoke` 新增 3.1 段（3 条断言）：**完全不设 SHARE/ADDON env**，只给 lm/词典路径，
+  必须 `RESULT ok`、`lexicon.txt` 指到 DEST 内、`addon` 也在 DEST 内。
+  tar 通道 31/31（原 28 + 3）。
+
+### 为什么顺序是「lm 路径优先于默认」
+
+第一版写的是「默认优先」，tar_smoke 立刻打红：chroot 里系统装着一份 `/usr/share/pinyin-ime`，
+于是判定总是落到系统那份，DEST 里那套被无视——**用户既然把某个 lm 传给 CLI，
+配套 share 就该是同一套安装**。这个顺序同时满足「常规安装结果不变」和「便携不混装」。
+
 ## v0.9.589（2026-12-22）
 
 tar 通道补上最后一块空白：**覆盖升级**。

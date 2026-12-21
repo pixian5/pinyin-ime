@@ -286,7 +286,7 @@ void usage(const char *prog) {
         << "  --stats         打印引擎统计（词典/LM/内存）后退出\n"
         << "  --version       显示版本号后退出\n"
         << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"        << "  --check-install 安装自检：数据新旧/词典/addon/补充词库/重排模型/字体/用户工具，一条命令看装齐没\n"
-        << "                   （非默认前缀可用 PINYIN_IME_SHARE_DIR / PINYIN_ADDON_DIR 覆盖目录）\n"
+        << "                   （非默认前缀可用 PINYIN_IME_SHARE_DIR / PINYIN_ADDON_DIR 覆盖目录；\n                   v0.9.590 起未设置时会从 <lm 路径> 反推 <prefix>/share/pinyin-ime）\n"
         << "                   配合 --json 输出机器可读结果（jq .result）\n"
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
         << "  --dump-user     导出用户学习历史（人类可读）后退出\n"
@@ -1148,6 +1148,52 @@ bool probe_font_match(const std::string &fcMatch, const std::string &family,
 }
 
 }  // namespace fontprobe
+
+
+// v0.9.590：便携 / DESTDIR 场景不该逼用户手工设 PINYIN_IME_SHARE_DIR。
+// 三条规则，且**不改变任何「默认路径可用」时的行为**：
+//   1) env 有值 → 用它（最高优先，行为不变）；
+//   2) **先**从 lm 路径反推 <prefix>/share/libime/<x>.lm → <prefix>/share/pinyin-ime。
+//      理由：用户既然把这个 lm 传给 CLI，配套的 share 就应该是同一套安装。
+//      常规安装下 /usr/share/libime/zh_CN.lm 反推出来就是 /usr/share/pinyin-ime，
+//      结果与旧默认完全一致（行为不变）；而 DESTDIR/便携下不会再去混用系统那一套。
+//   3) 都没有才回落默认 /usr/share/pinyin-ime。
+//   反推目录**必须真的含数据文件**才采用 —— 否则会把「其实什么都没装」变成一串
+//   看起来正常的 ok（正是 0.9.585 修掉的那类假 ok）。
+namespace shareprobe {
+
+inline bool has_share_data(const std::string &dir) {
+    return pinyin_ime::probe_data_file(dir + "/lexicon.txt").exists ||
+           pinyin_ime::probe_data_file(dir + "/char_trigram.bin").exists;
+}
+
+// how 出参：env / default / lm-path，便于调用方在日志里说清「这个目录是怎么来的」。
+inline std::string resolve_share_dir(const std::string &lmPath, std::string &how) {
+    const char *env = std::getenv("PINYIN_IME_SHARE_DIR");
+    if (env && *env) {
+        how = "env";
+        return env;
+    }
+    // <prefix>/share/libime/zh_CN.lm → <prefix>/share → <prefix>/share/pinyin-ime
+    const auto slash = lmPath.find_last_of('/');
+    if (slash != std::string::npos) {
+        const std::string lmDir = lmPath.substr(0, slash);
+        const auto slash2 = lmDir.find_last_of('/');
+        if (slash2 != std::string::npos) {
+            const std::string share = lmDir.substr(0, slash2);
+            const std::string cand = share + "/pinyin-ime";
+            if (has_share_data(cand)) {
+                how = "lm-path";
+                return cand;
+            }
+        }
+    }
+    const std::string def = "/usr/share/pinyin-ime";
+    how = "default";
+    return def;
+}
+
+}  // namespace shareprobe
 
 // v0.9.584：addon 目录不能再硬编码那 4 条。
 // 0.9.582 的四通道矩阵实测：rpm 把 addon 装到 /usr/lib64/fcitx5，
@@ -2025,6 +2071,11 @@ int main(int argc, char **argv) {
         push_item("dict", dictPath, dictDesc, dictOk, "");
         if (!lmOk || !dictOk) warns.push_back("data-missing");
 
+        // v0.9.590：先定共享数据目录（env → 默认 → 从 lm 路径反推），
+        // addon 兜底也复用这个 prefix，省掉便携场景的两个手工 env。
+        std::string shareHow;
+        const std::string dataDir = shareprobe::resolve_share_dir(lmPath, shareHow);
+
         // v0.9.584：改由 addonprobe 探测（7 条常见路径 + 任意架构兜底遍历一层），
         // 不再写死 4 条目录 —— rpm 的 /usr/lib64/fcitx5 与 armhf/riscv64 的
         // multiarch 目录以前都会假报 addon-missing（0.9.582 矩阵实测到路径差异）。
@@ -2033,6 +2084,18 @@ int main(int argc, char **argv) {
         if (addonEnv && *addonEnv) {
             const std::string cand = std::string(addonEnv) + "/libpinyinime.so";
             if (pinyin_ime::probe_data_file(cand).exists) addonPath = cand;
+        }
+        if (addonPath.empty() && shareHow == "lm-path") {
+            // 数据目录是从 lm 路径反推来的，说明这套东西装在非默认 prefix：
+            // **先**在同 prefix 下找 addon，再走系统常见路径 —— 否则系统里那份会冒充自己
+            // （0.9.585 修的是同一个病，只是当时只在 env 档生效）。
+            const auto cut = dataDir.find_last_of('/');
+            if (cut != std::string::npos) {
+                const auto cut2 = dataDir.substr(0, cut).find_last_of('/');
+                if (cut2 != std::string::npos) {
+                    addonPath = addonprobe::find_addon_in_prefix(dataDir.substr(0, cut2));
+                }
+            }
         }
         if (addonPath.empty()) addonPath = addonprobe::find_addon_so();
         if (addonPath.empty()) {
@@ -2045,8 +2108,7 @@ int main(int argc, char **argv) {
 
         // v0.9.566：允许覆盖共享数据目录与 addon 目录，否则装在非默认前缀（/usr/local、chroot、自编译）
         // 的用户会看到一堆 miss 型假警告，把真实问题埋掉。
-        const char *shareEnv = std::getenv("PINYIN_IME_SHARE_DIR");
-        const std::string dataDir = (shareEnv && *shareEnv) ? shareEnv : "/usr/share/pinyin-ime";
+        // v0.9.590：dataDir 已在上方统一解析（env → 默认 → lm 路径反推），这里不再重复取 env。
         const std::pair<const char *, const char *> extras[] = {
             {"lexicon.txt", "lexicon-missing"},
             {"char_trigram.bin", "charlm-missing"}};

@@ -117,6 +117,35 @@ else
     bad "addon 没解析到 DEST 内（PINYIN_ADDON_DIR 未生效或被系统包抢走）"
 fi
 
+# ---------- 3.1 不设 env，靠 lm 路径反推（v0.9.590） ----------
+# 便携/DESTDIR 的真实用法是「解包、装到某处、直接跑」，没人会先 export 两个变量。
+# 这里只给 lm/词典位置，其余全靠反推：share dir 必须是 DEST 内那份、addon 也必须是 DEST 内那份
+# （系统里装着旧包，抢走就说明反推没生效）。
+log "DEST 内 --check-install（不给 SHARE/ADDON env，只给 lm 路径）"
+COUT2=$(env -u PINYIN_IME_SHARE_DIR -u PINYIN_ADDON_DIR \
+    PINYIN_IME_FONT_FILE="$DEST/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc" \
+    PINYIN_IME_CLASSICUI_CONF="$DEST/etc/xdg/fcitx5/conf/classicui.conf" \
+    "$DEST/usr/bin/pinyin_ime_cli" \
+    "$DEST/usr/share/libime/zh_CN.lm" "$DEST/usr/share/libime/sc.dict" \
+    --check-install 2>&1)
+C2RC=$?
+if [ "$C2RC" -eq 0 ] && printf '%s\n' "$COUT2" | grep -q 'RESULT ok'; then
+    ok "不设 env 也能 RESULT ok（share dir 从 lm 路径反推成功）"
+else
+    bad "不设 env 时 --check-install exit $C2RC（反推没生效）"
+    printf '%s\n' "$COUT2" | sed 's/^/      /'
+fi
+if printf '%s\n' "$COUT2" | grep -q "^DOCTOR | lexicon.txt $DEST/"; then
+    ok "lexicon.txt 在 DEST 内被找到（没去读系统 /usr/share/pinyin-ime）"
+else
+    bad "lexicon.txt 没指到 DEST 内（反推出的 share dir 不对）"
+fi
+if printf '%s\n' "$COUT2" | grep -q "^DOCTOR | addon $DEST/"; then
+    ok "addon 也在 DEST 内（同 prefix 优先，系统旧包没抢走）"
+else
+    bad "addon 被系统已装包抢走（同 prefix 优先没生效）"
+fi
+
 # ---------- 3.5 覆盖升级：旧包装上，再覆盖装新包（v0.9.589） ----------
 # 三通道里 deb 有 deb_upgrade_smoke、rpm 有 --replacepkgs，tar 从来没验过「原地覆盖装」。
 # 便携包的真实用法恰恰是「解到同一台机器、再解一版盖上去」，这条路不验就是空白。
