@@ -1,3 +1,12 @@
+## v0.9.566（2026-12-21）
+
+**自检提示可执行化 + 目录覆盖。**
+
+- `install_hint(reason)`（`cpp/data_fingerprint.h`）：`data-old` / `data-missing` / `addon-missing` / `lexicon-missing` / `charlm-missing` 各自给出「装哪个包 / 复制到哪 / 重启 fcitx5」。
+- `--check-install` 在 `RESULT` 行后打印 `HINT | <code>: <动作>`；退出码 0/1/2 不变。
+- 新增 `PINYIN_IME_SHARE_DIR` / `PINYIN_ADDON_DIR` 覆盖，消除非默认前缀（`/usr/local`、chroot、自编译）下的假 `miss`；`--help` 注明。
+- 新增 `tests/test_check_install_hints.py`（3 条，防新增 warn 忘写文案）。
+
 ## v0.9.565（2026-12-21）
 
 **安装自检纳入门禁（第 8 步）+ 写进安装文档。**

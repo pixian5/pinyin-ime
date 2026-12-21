@@ -103,4 +103,24 @@ inline std::string data_old_hint() {
            "建议升级 libime-data 或在 conf 中把 DataDir 指向较新数据。";
 }
 
+// v0.9.566：安装自检的 warn 原因 → 用户该做的事。只用于 README/CLI 提示文案，不改任何行为。
+// 原因词与 cpp/pinyin_ime_cli.cpp 的 --check-install 输出保持一致（tests/test_check_install_hints.py 守着）。
+inline std::string install_hint(const std::string &reason) {
+    if (reason == "data-old")
+        return "libime 语言模型早于 2023 年（旧数据句级低约 11pp）："
+               "sudo apt install --reinstall libime-data（dnf 用 dnf reinstall libime-data）；"
+               "或把 conf 中 DataDir 指向较新数据";
+    if (reason == "data-missing")
+        return "语言模型/词典缺失，输入法无法工作：安装 libime-data，或用 pinyin-ime --data-info 确认路径";
+    if (reason == "addon-missing")
+        return "addon 不在 fcitx5 addondir：确认装了 pinyin-ime 的 fcitx5 包；"
+               "自编译用户把 libpinyinime.so 复制到 /usr/lib/<triplet>/fcitx5/ 后 fcitx5 -r";
+    if (reason == "lexicon-missing")
+        return "补充词库缺失：0.9.563 之前的 deb 会漏装，升级包即可；"
+               "手工装请把仓库 data/lexicon.txt 复制到 /usr/share/pinyin-ime/";
+    if (reason == "charlm-missing")
+        return "字符重排模型缺失（同 deb 漏装问题）：升级包，或把 data/char_trigram.bin 复制到 /usr/share/pinyin-ime/";
+    return "";
+}
+
 }  // namespace pinyin_ime

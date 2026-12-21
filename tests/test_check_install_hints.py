@@ -1,0 +1,58 @@
+"""守 --check-install 的「原因词 ↔ 修法提示」一致性（v0.9.566）。
+
+背景：0.9.564 的自检只会输出 `RESULT warn data-old,addon-missing`，用户不知道下一步做什么；
+0.9.566 给每个原因词补一行 `HINT | <code>: <该做什么>`。这里防止以后新增 warn 却忘了写文案。
+"""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+H = ROOT / "cpp" / "data_fingerprint.h"
+CLI = ROOT / "cpp" / "pinyin_ime_cli.cpp"
+
+
+class CheckInstallHintsTest(unittest.TestCase):
+    def setUp(self):
+        self.h = H.read_text(encoding="utf-8")
+        self.cli = CLI.read_text(encoding="utf-8")
+
+    def _hint_branches(self):
+        """install_hint() 里 `reason == "xxx"` 的分支名。"""
+        m = re.search(r"inline std::string install_hint\(.*?\n\}\n", self.h, re.S)
+        self.assertIsNotNone(m, "data_fingerprint.h 里找不到 install_hint()")
+        return set(re.findall(r'reason == "([a-z-]+)"', m.group(0)))
+
+    def _cli_reasons(self):
+        """--check-install 块里 emplace_back 的原因词。"""
+        start = self.cli.index("if (checkInstallMode)")
+        end = self.cli.index("return warns.empty() ? 0 : 1;", start)
+        return set(re.findall(r'emplace_back\("([a-z-]+)"\)', self.cli[start:end]))
+
+    def test_every_reason_has_hint(self):
+        reasons = self._cli_reasons()
+        self.assertTrue(reasons, "--check-install 里没解析到任何原因词（正则失效？）")
+        missing = sorted(reasons - self._hint_branches())
+        self.assertEqual(missing, [], f"这些原因词没有修法提示：{missing}")
+
+    def test_hints_are_actionable(self):
+        for code in self._hint_branches():
+            self.assertGreaterEqual(code.count("-") + 1, 1)
+        # 每条提示都要给出具体动作，而不是「请检查」这种空话
+        # 多行 C++ 字符串字面量会被拆成多段，这里把 `return "…" "…";` 整段拼起来再判断
+        for m in re.finditer(r'reason == "([a-z-]+)"\)\n\s*return ((?:"(?:[^"\\]|\\.)*"\s*)+);', self.h):
+            code = m.group(1)
+            text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2)))
+            self.assertGreater(len(text), 20, f"{code} 的提示过短：{text!r}")
+            self.assertTrue(
+                any(k in text for k in ("安装", "复制", "升级", "reinstall", "复制到", "指向")),
+                f"{code} 的提示没有给动作：{text!r}",
+            )
+
+    def test_cli_prints_hint_lines(self):
+        self.assertIn('std::cout << "HINT | "', self.cli)
+        self.assertIn("pinyin_ime::install_hint(", self.cli)
+
+
+if __name__ == "__main__":
+    unittest.main()

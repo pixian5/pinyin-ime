@@ -286,6 +286,7 @@ void usage(const char *prog) {
         << "  --stats         打印引擎统计（词典/LM/内存）后退出\n"
         << "  --version       显示版本号后退出\n"
         << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"        << "  --check-install 安装自检：数据新旧/词典/addon/补充词库/重排模型，一条命令看装齐没\n"
+        << "                   （非默认前缀可用 PINYIN_IME_SHARE_DIR / PINYIN_ADDON_DIR 覆盖目录）\n"
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
         << "  --dump-user     导出用户学习历史（人类可读）后退出\n"
         << "  --batch F       从文件批量处理（每行一段拼音，输出候选）\n"
@@ -1784,7 +1785,13 @@ int main(int argc, char **argv) {
                                     "/usr/lib/aarch64-linux-gnu/fcitx5",
                                     "/usr/lib/fcitx5", "/usr/local/lib/fcitx5"};
         std::string addonPath;
+        const char *addonEnv = std::getenv("PINYIN_ADDON_DIR");
+        if (addonEnv && *addonEnv) {
+            const std::string cand = std::string(addonEnv) + "/libpinyinime.so";
+            if (pinyin_ime::probe_data_file(cand).exists) addonPath = cand;
+        }
         for (const char *dir : kAddonDirs) {
+            if (!addonPath.empty()) break;
             const std::string cand = std::string(dir) + "/libpinyinime.so";
             if (pinyin_ime::probe_data_file(cand).exists) {
                 addonPath = cand;
@@ -1799,7 +1806,10 @@ int main(int argc, char **argv) {
                       << pinyin_ime::describe_data_file(addonPath) << "\n";
         }
 
-        const std::string dataDir = "/usr/share/pinyin-ime";
+        // v0.9.566：允许覆盖共享数据目录与 addon 目录，否则装在非默认前缀（/usr/local、chroot、自编译）
+        // 的用户会看到一堆 miss 型假警告，把真实问题埋掉。
+        const char *shareEnv = std::getenv("PINYIN_IME_SHARE_DIR");
+        const std::string dataDir = (shareEnv && *shareEnv) ? shareEnv : "/usr/share/pinyin-ime";
         const std::pair<const char *, const char *> extras[] = {
             {"lexicon.txt", "lexicon-missing"},
             {"char_trigram.bin", "charlm-missing"}};
@@ -1824,6 +1834,11 @@ int main(int argc, char **argv) {
         }
         std::cout << "DOCTOR | RESULT " << (warns.empty() ? "ok" : "warn") << " " << joined
                   << "\n";
+        // v0.9.566：每个原因词后面跟一行「该做什么」，让用户不必翻文档就知道怎么修。
+        for (const auto &w : warns) {
+            const std::string hint = pinyin_ime::install_hint(w);
+            if (!hint.empty()) std::cout << "HINT | " << w << ": " << hint << "\n";
+        }
         if (!lmOk || !dictOk) return 2;
         return warns.empty() ? 0 : 1;
     }
