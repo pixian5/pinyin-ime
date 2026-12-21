@@ -36,11 +36,16 @@ class CheckInstallHintsTest(unittest.TestCase):
         只按形状匹配：整串为 ASCII 小写单词加连字符。`not-found（…）` 因含中文不会误命中。
         """
         block = self._cli_block()
+        # v0.9.594：0.9.590 把 share dir 三级解析内联进了 --check-install 块，
+        # 于是块里多了 how = "lm-path" / "env" / "default" 这类**目录来源标注**。
+        # 它们不是 warn 原因词，不该要求配修法提示（此前误判成「lm-path 没写提示」）。
+        # 两种形态都要排掉：`how = "lm-path"`（赋值）与 `shareHow == "lm-path"`（比较）
+        how_vals = set(re.findall(r'(?:share)?[Hh]ow\s*={1,2}\s*"([a-z-]+)"', block))
         found = set()
         for lit in re.findall(r'"([^"\\]*)"', block):
             if re.fullmatch(r"[a-z]+(?:-[a-z]+)+", lit):
                 found.add(lit)
-        return found
+        return found - how_vals
 
     def test_every_reason_has_hint(self):
         reasons = self._cli_reasons()

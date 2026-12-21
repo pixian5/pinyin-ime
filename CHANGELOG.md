@@ -1,3 +1,19 @@
+## v0.9.593（2026-12-22）
+
+两件事：给 tar 通道补上「装出来的二进制真的会打字」，并修掉生命周期冒烟在本机上的假红。
+
+- **tar 冒烟 3.05 段：DEST 内的 CLI 出字核对**。此前 3.6/3.7 只验「`--check-install` 通过」，
+  而自检只看文件在不在——**包里打进去一个错的二进制（旧版残留、编到一半、数据路径写死），自检照样全绿**，
+  用户一打字就发现问题。现在拿 `bench/snapshots/cli_expected.tsv` 的前 3 例喂给 DEST 内的 CLI
+  （batch 模式，与 `bench/eval.py` 同一入口），断言 Top1 一致；tar `39/39`。
+  负路径演练过：把 CLI 换成「每行都吐错字」的假二进制 → 3 例全红，结论判红。
+- **`deb_lifecycle_smoke.sh` 改用独占临时目录**。原来日志/中间文件写死 `/tmp/lifecycle_*.log`、`/tmp/lc_*.norm`，
+  本机出现 root 覆盖非 root 属主的 `/tmp` 文件被拒（overlay 环境），于是新日志写不进去、`tail` 读到的是**上一次**的旧内容，
+  十来条断言一起假红。现在 `mktemp -d` 一次性目录 + `trap` 清理。deb `OK`，lifecycle **12/12**。
+- **`test_check_install_hints` 的误判**：0.9.590 把 share dir 三级解析内联进 `--check-install` 块后，块里多了 `shareHow == "lm-path"` 这类**目录来源标注**，而该测试把块内所有「小写+连字符」字面量都当成 warn 原因词，于是报「lm-path 没有修法提示」；preflight 因此红。改为排掉 `how = …` / `shareHow == …` 的值，并做了负对照（注入假原因词 `fake-warn` 仍判红 → 断言没被削弱）。
+- `packaging/debian/control` 的 `Replaces: pinyin-ime (<= …)` 与版本同步到 0.9.593（ci_static 有此守卫）。
+- 三通道 0.9.593：tar **39/39**、rpm **62/62**、deb `OK`（lifecycle 12/12）；preflight **16/16**（420s）；快照 55 例重生成（只有版本行变化，行为未改）。
+
 ## v0.9.592（2026-12-22）
 
 便携包升级会留下「旧版独有文件」——真 bug，本轮修掉。

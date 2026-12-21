@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.592`
+当前源码版本：`0.9.593`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **装出来的二进制真的会打字吗（0.9.593）**：tar 通道原有核对（落地清单、`--check-install` 两条）**只看文件在不在**——包里打进去一个错的二进制，自检照样全绿，用户一打字就知道坏。新增 3.05 段：拿 `bench/snapshots/cli_expected.tsv` 前 3 例，用 **batch 模式**（与 `bench/eval.py` 同入口）喂 DEST 内的 CLI，断言 Top1 一致；负路径演练过（假 CLI 每行吐错字 → 3 例全红）。另修 `deb_lifecycle_smoke.sh`：原来日志写死 `/tmp/lifecycle_*.log`，本机 root 覆盖非 root 属主文件被拒 → 读到**上一次**的旧日志，十来条断言一起假红；改成 `mktemp -d` 独占目录。tar **39/39**、rpm **62/62**、deb `OK`（lifecycle 12/12）。详见 [正文](docs/20261222-0830-装出来的CLI出字核对-豆包.md) · [当前开发进度](docs/20261222-0830-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0830-下一步待实现-豆包.md)。
 - **修「升级后旧版独有文件永不删除」（0.9.592）**：`uninstall.sh` 只按**当前**清单删，而清单在升级时已被覆盖——旧版有、新版没有的文件会永久残留，**而所有验证都绿**（残留核对的依据正是那份新清单）。`install.sh` 改为覆盖前读旧清单删「旧有今无」，白名单只留 `/usr/share/libime/*`（共享数据）与 `/etc/*`（用户可改）。`tar_smoke` 用**合成旧包**（当前包 + 多一个 legacy 文件）验证，含「前提成立」断言与负对照（旧 install.sh 走过必留下）；tar **38/38**。详见 [正文](docs/20261222-0755-升级清理旧版遗留文件-豆包.md) · [当前开发进度](docs/20261222-0755-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0755-下一步待实现-豆包.md)。
 - **share dir 反推补上语义单测（0.9.591）**：0.9.590 的反推逻辑此前只被 `tar_smoke` 间接覆盖（要先真打 tar），这和 0.9.587 吃过的亏同一类。新增 `test_share_dir_probe.sh` 4 条断言（4 秒）：env 即使指向**没数据**的目录也必须按 env 判（不许“好心”换到有数据的地方——那才是难查的假 ok）；不设 env 且同 prefix 有数据必须用反推的；反推目录**没数据**必须回落默认；lm 路径多一层必须回落、不做猜测。preflight 15→16 步。详见 [正文](docs/20261222-0725-sharedir语义单测-豆包.md) · [当前开发进度](docs/20261222-0725-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0725-下一步待实现-豆包.md)。
 - **便携场景不再逼用户手工 export（0.9.590）**：`--check-install` 的共享数据目录改为三级解析——`PINYIN_IME_SHARE_DIR` → **从 lm 路径反推** `<prefix>/share/pinyin-ime` → 默认 `/usr/share/pinyin-ime`；常规安装反推结果与旧默认完全相同（不算行为变更），DESTDIR/便携下则不再混用系统那套。反推目录**必须真含** `lexicon.txt`/`char_trigram.bin` 才采用；addon 兜底也改成同 prefix 优先。`tar_smoke` 新增「完全不设 env」三条断言（tar **31/31**）。踩坑：第一版写成「默认优先」，被 chroot 里已装的那套抢走、两条断言立刻红——**命令行传入的 lm 比编译期默认更权威**。详见 [正文](docs/20261222-0700-sharedir从lm路径反推-豆包.md) · [当前开发进度](docs/20261222-0700-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0700-下一步待实现-豆包.md)。

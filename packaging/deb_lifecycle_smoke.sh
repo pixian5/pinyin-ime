@@ -53,6 +53,18 @@ SUDO=""
 [ "$(id -u)" -ne 0 ] && SUDO="sudo -n"
 in_chroot() { $SUDO chroot "$CHROOT" bash -lc "$1"; }
 
+# v0.9.594：日志/中间文件改用本次独占的临时目录。
+# 以前写死 /tmp/lifecycle_*.log、/tmp/lc_*.norm，在「上一次以别的用户跑过」的机器上
+# 会因文件属主不同而 Permission denied（本机实测：root 覆盖 user 的 /tmp 文件被拒），
+# 于是日志写不进去、读到的还是上一次的旧内容，断言全红/全绿都可能，且极难定位。
+LCM_TMP="$(mktemp -d /tmp/lifecycle-smoke.XXXXXX)" || { echo "!! mktemp 失败"; exit 2; }
+trap 'rm -rf "$LCM_TMP"' EXIT
+L_INSTALL="$LCM_TMP/install.log"; L_REINSTALL="$LCM_TMP/reinstall.log"
+L_PURGE="$LCM_TMP/purge.log"; L_ADDON="$LCM_TMP/addon.log"; L_BBUILD="$LCM_TMP/b_build.log"
+F_A_LIST="$LCM_TMP/a.list"; F_B_LIST="$LCM_TMP/b.list"
+F_A_NORM="$LCM_TMP/a.norm"; F_B_NORM="$LCM_TMP/b.norm"
+F_A_BEH="$LCM_TMP/a.beh";   F_B_BEH="$LCM_TMP/b.beh"
+
 [ -d "$CHROOT" ] || { echo "!! 缺 chroot $CHROOT"; exit 2; }
 for f in "$CHROOT$MAIN" "$CHROOT$CLI"; do
     [ -f "$f" ] || { echo "!! 缺 A 通道包 $f（先跑 packaging/deb_build_smoke.sh）"; exit 2; }
@@ -60,8 +72,8 @@ done
 
 # ---------- A) conffile 语义 ----------
 log "A) conffile：升级/重装保留用户修改"
-in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >/tmp/lifecycle_install.log 2>&1 \
-    && ok "A 包安装成功" || { bad "A 包安装失败（/tmp/lifecycle_install.log）"; tail -5 /tmp/lifecycle_install.log; }
+in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >$L_INSTALL 2>&1 \
+    && ok "A 包安装成功" || { bad "A 包安装失败（$L_INSTALL）"; tail -5 $L_INSTALL; }
 
 CONFFILES=$(in_chroot "dpkg-query -W -f '\${Conffiles}' pinyin-ime 2>/dev/null")
 if printf '%s\n' "$CONFFILES" | grep -q "$CONF"; then
@@ -72,7 +84,7 @@ fi
 
 # 造一个「用户改过」的配置，重装同版本，看是否保留
 in_chroot "printf '# smoke-user-edit\n' >> $CONF" >/dev/null 2>&1
-in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >/tmp/lifecycle_reinstall.log 2>&1
+in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >$L_REINSTALL 2>&1
 if in_chroot "grep -q '# smoke-user-edit' $CONF" >/dev/null 2>&1; then
     ok "重装后用户修改仍在（conffile 语义正确）"
 else
@@ -104,8 +116,8 @@ fi
 log "C) purge：不残留包文件"
 # 用户数据不属于包，purge 后必须还在（否则就是动了用户数据）
 in_chroot "mkdir -p /root/.local/share/pinyin-ime && echo smoke > /root/.local/share/pinyin-ime/user_dict.txt" >/dev/null 2>&1
-in_chroot "dpkg --purge pinyin-ime-cli pinyin-ime" >/tmp/lifecycle_purge.log 2>&1 \
-    && ok "purge 成功" || { bad "purge 失败"; tail -5 /tmp/lifecycle_purge.log; }
+in_chroot "dpkg --purge pinyin-ime-cli pinyin-ime" >$L_PURGE 2>&1 \
+    && ok "purge 成功" || { bad "purge 失败"; tail -5 $L_PURGE; }
 
 LEFTOVER=0
 for p in \
@@ -143,10 +155,10 @@ if [ "$QUICK" -eq 1 ]; then
     skip "--quick：跳过双通道集合对比（需 B 通道包与 addon 重编）"
 elif [ "$DO_BUILD_B" -eq 1 ]; then
     echo "  重编 addon（B 包要用当前源码的 so/conf，不能拿旧版本）…"
-    if bash scripts/addon_build_test.sh >/tmp/lifecycle_addon.log 2>&1; then
+    if bash scripts/addon_build_test.sh >$L_ADDON 2>&1; then
         ok "addon 重编通过"
     else
-        bad "addon 重编失败（/tmp/lifecycle_addon.log）"
+        bad "addon 重编失败（$L_ADDON）"
     fi
     echo "  构建 B 通道包…"
     $SUDO rsync -a --exclude .git --exclude 'cpp/build' --exclude '/build/' \
@@ -155,24 +167,24 @@ elif [ "$DO_BUILD_B" -eq 1 ]; then
         ADDON_CONF=/tmp/addon_build_ci/pinyinime.conf \
         CLI=/src347/cpp/build/pinyin_ime_cli ARCH_DEB=$ARCH \
         FCITX5_LIBDIR=/usr/lib/x86_64-linux-gnu/fcitx5 \
-        bash scripts/build_packages.sh deb" >/tmp/lifecycle_b_build.log 2>&1 \
-        && ok "B 通道包构建成功" || { bad "B 通道包构建失败（/tmp/lifecycle_b_build.log）"; tail -8 /tmp/lifecycle_b_build.log; }
+        bash scripts/build_packages.sh deb" >$L_BBUILD 2>&1 \
+        && ok "B 通道包构建成功" || { bad "B 通道包构建失败（$L_BBUILD）"; tail -8 $L_BBUILD; }
 fi
 B_DEB="/src347/dist/pinyin-ime_${VER}_${ARCH}.deb"
 if in_chroot "[ -f $B_DEB ]" ; then
-    in_chroot "dpkg-deb -c $MAIN"    > /tmp/lc_a.list 2>/dev/null
-    in_chroot "dpkg-deb -c $B_DEB"   > /tmp/lc_b.list 2>/dev/null
+    in_chroot "dpkg-deb -c $MAIN"    > $F_A_LIST 2>/dev/null
+    in_chroot "dpkg-deb -c $B_DEB"   > $F_B_LIST 2>/dev/null
     norm() { awk '{print $6}' "$1" | sed 's#^\./##' | grep -v '^$' | grep -v '/$' | sort; }
-    norm /tmp/lc_a.list > /tmp/lc_a.norm
-    norm /tmp/lc_b.list > /tmp/lc_b.norm
+    norm $F_A_LIST > $F_A_NORM
+    norm $F_B_LIST > $F_B_NORM
     # doc 与 man 允许差异（两条通道的文档取舍不同），只比对「行为文件」
     filt() { grep -vE '^usr/share/(doc|man)/' "$1"; }
-    filt /tmp/lc_a.norm > /tmp/lc_a.beh
-    filt /tmp/lc_b.norm > /tmp/lc_b.beh
-    ONLY_A=$(comm -23 /tmp/lc_a.beh /tmp/lc_b.beh)
-    ONLY_B=$(comm -13 /tmp/lc_a.beh /tmp/lc_b.beh)
+    filt $F_A_NORM > $F_A_BEH
+    filt $F_B_NORM > $F_B_BEH
+    ONLY_A=$(comm -23 $F_A_BEH $F_B_BEH)
+    ONLY_B=$(comm -13 $F_A_BEH $F_B_BEH)
     if [ -z "$ONLY_A" ] && [ -z "$ONLY_B" ]; then
-        ok "A/B 行为文件集合一致（$(wc -l < /tmp/lc_a.beh) 项，doc 差异不计）"
+        ok "A/B 行为文件集合一致（$(wc -l < $F_A_BEH) 项，doc 差异不计）"
     else
         [ -n "$ONLY_A" ] && bad "仅 A 通道有：$(echo "$ONLY_A" | tr '\n' ' ')"
         [ -n "$ONLY_B" ] && bad "仅 B 通道有：$(echo "$ONLY_B" | tr '\n' ' ')"

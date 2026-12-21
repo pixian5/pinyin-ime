@@ -1,3 +1,10 @@
+pinyin-ime (0.9.593-1) unstable; urgency=medium
+
+  * tar 冒烟加 3.05 段：拿 bench 快照用例直接喂 DEST 内的 CLI，断言 Top1 一致
+    （此前只证明「自检通过」，包里打进错二进制也能全绿）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 14:20:00 +0800
+
 pinyin-ime (0.9.592-1) unstable; urgency=medium
 
   * 便携包覆盖升级时清掉「旧版有、新版没有」的文件（否则卸载永远删不掉，越用越脏；
