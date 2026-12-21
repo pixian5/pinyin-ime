@@ -899,6 +899,64 @@ PY
     else
         bad "legacy 老行被当成最新样本" "$S_LEG"
     fi
+
+    # v0.9.540：DATASTOP 默认阈值必须与 TREND 的 stale 线一致，否则落进 48~72h 的中间地带会
+    # 出现「TREND 说 ok、DATASTOP 说停更」的同屏矛盾。夹具两源都 60h 前：默认 72h 都不该响。
+    python3 - "$DSP" <<'PY'
+import datetime, pathlib, sys
+
+d = pathlib.Path(sys.argv[1])
+hdr = pathlib.Path("bench/perf-history.tsv").read_text(encoding="utf-8").splitlines()[0]
+ts = datetime.datetime.now().astimezone() - datetime.timedelta(hours=60)
+
+
+def row(env):
+    cols = [ts.isoformat(timespec="seconds"), "0.9.540", "decode-gate", "2.000", "2.500",
+            "0.000", "0.000", env, "3.300", "0.00", "fake-cpu", "4", "fake-host",
+            "fake-cpu|4|fake-host", "0.10", "ok", "abs", "chroot", "x", "1"]
+    return "\t".join(cols)
+
+
+(d / "age60.tsv").write_text(hdr + "\n" + row("ci") + "\n" + row("local") + "\n",
+                             encoding="utf-8")
+PY
+    # TREND 读的是趋势表（PINYIN_IME_TREND_LOCAL），不是 history；两处都要造 60h 前的夹具。
+    python3 - "$DSP" <<'PY'
+import datetime, pathlib, sys
+
+d = pathlib.Path(sys.argv[1])
+# 复制真表最后一行再改时间戳：趋势行有严格自洽校验（margin/thr/p95 等），手搓字段
+# 容易被 validate_row 拒掉，拒掉后快照只剩 `state unknown`，测试会误判成行为不对。
+lines = pathlib.Path("bench/perf-trend.tsv").read_text(encoding="utf-8").splitlines()
+cols = lines[-1].split("\t")
+cols[1] = (datetime.datetime.now().astimezone()
+           - datetime.timedelta(hours=60)).isoformat(timespec="seconds")
+(d / "trend60.tsv").write_text(lines[0] + "\n" + "\t".join(cols) + "\n", encoding="utf-8")
+PY
+    S_60="$(HISTORY="$DSP/age60.tsv" PINYIN_IME_TREND_LOCAL="$DSP/trend60.tsv" \
+        PINYIN_IME_TREND_CI="$DSP/trend60.tsv" bash scripts/gate-status.sh --env ci 2>/dev/null \
+        | grep -E '^GATE STATUS (DATASTOP|TREND) \|')"
+    if ! grep -q '^GATE STATUS DATASTOP |' <<< "$S_60" && grep -q 'state ok' <<< "$S_60"; then
+        ok "60h 样本：TREND ok 时 DATASTOP 不喊停更（口径一致）"
+    else
+        bad "60h 样本上两道口径打架" "$S_60"
+    fi
+    S_TREND24="$(HISTORY="$DSP/age60.tsv" PINYIN_IME_TREND_LOCAL="$DSP/trend60.tsv" \
+        PINYIN_IME_TREND_CI="$DSP/trend60.tsv" PINYIN_IME_TREND_STALE_H=24 \
+        bash scripts/gate-status.sh --env ci 2>/dev/null \
+        | grep -E '^GATE STATUS (DATASTOP|TREND) \|')"
+    if grep -q '^GATE STATUS DATASTOP |' <<< "$S_TREND24" && grep -q 'stale' <<< "$S_TREND24"; then
+        ok "TREND 阈值收紧到 24h 时 DATASTOP 跟随（不落后）"
+    else
+        bad "DATASTOP 未跟随 TREND 阈值" "$S_TREND24"
+    fi
+    S_OVR="$(HISTORY="$DSP/age60.tsv" PINYIN_IME_DATASTOP_H=100 PINYIN_IME_TREND_STALE_H=24 \
+        bash scripts/gate-status.sh --env ci 2>/dev/null | grep -c '^GATE STATUS DATASTOP |')"
+    if [ "$S_OVR" = "0" ]; then
+        ok "显式 DATASTOP_H 优先于 TREND 阈值"
+    else
+        bad "显式 DATASTOP_H 未生效" "count=$S_OVR"
+    fi
 fi
 
 

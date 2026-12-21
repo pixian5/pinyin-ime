@@ -1,3 +1,11 @@
+## v0.9.540（2026-12-21）
+
+- `GATE STATUS DATASTOP` 的默认阈值改为跟随 TREND 的 stale 线（同一 `PINYIN_IME_TREND_STALE_H`，默认 72h）；显式 `PINYIN_IME_DATASTOP_H` 仍优先。
+- 动因：0.9.539 把默认值写在 48h，落进 48~72h 的中间地带会出现同屏两种口径——`TREND … age 60h warn-after 72h state ok` 与 `DATASTOP | local 停更 60h | 别把没有新数据读成一直很稳`。两句话都对，合起来让人不知道该信哪句。
+- 测试：`GATE_STATUS_TEST 82/82`（+3：60h 样本默认口径一致、`PINYIN_IME_TREND_STALE_H=24` 时 DATASTOP 跟随、显式 `DATASTOP_H` 优先）；`ci_static` +1 守卫。
+- 测试夹具注意：趋势行有自洽校验（`margin` vs `thr/p95`），手搓字段会被 `validate_row` 拒掉、快照退化 `state unknown`；改用「复制真表末行 + 只改 timestamp」。
+- 不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.539（2026-12-21）
 
 - `GATE STATUS DATASTOP` 改看**两个数据源**并分源叙述：`ci 停更 X.Xh（无托管 CI，不再增长）` 与 `local 停更 X.Xh` 分开写，行尾给可执行补数命令 `bash scripts/gate-stable.sh（默认落 env=local 行）`。触发条件：任一源最新样本超过 `PINYIN_IME_DATASTOP_H`（默认 48h）或无样本；两源都新鲜时零噪音。

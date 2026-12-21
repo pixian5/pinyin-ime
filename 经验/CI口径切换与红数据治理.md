@@ -360,3 +360,18 @@ bash -c '! grep -rq "grep -m1 .^{." scripts/gate-status.sh scripts/ci-red-summar
 `gate-run-audit --env local --status` 会把 96 行没有 `run_id` 的 legacy 行并成一个伪 run，
 `last.age_h` 返回那批老行的年龄；刚写进新行后仍报 232.9h，与同屏 `TREND … age 0.0h` 直接矛盾。
 判据：**聚合口径回答「这批数据整体怎样」，按行口径回答「最新一条什么时候」**，两者不能互借。
+
+## 三十七、两套新鲜度阈值 = 一句话也不许说
+
+同一条事实（样本多久没更新）由两处报出、阈值却不同，就必然出现中间地带：48~72h 时
+`TREND` 说 `state ok`、`DATASTOP` 说「停更」。**两句都对，合起来让读者无法决定动作。**
+
+修法不是改文案，是**让默认值只有一条线**：后出现的那条（`DATASTOP`）默认继承先出现的（`PINYIN_IME_TREND_STALE_H`），
+显式覆盖才拆开。语义上也更准——补充提示的职责是「解释 TREND 为什么 stale 并给补数命令」，
+不是另立标准。
+
+配套测试三向：默认一致、上游收紧后跟随、显式覆盖优先。少任何一条，改默认值就会悄悄破坏另一处。
+
+夹具侧一条实操：本仓趋势行有数值自洽校验（`margin_pct` 与 `thr_ms`/`p95_median_ms`），
+手搓一行必被拒，`--status` 只往 stderr 报错，快照退化成 `state unknown`，测试会误以为「新逻辑没生效」。
+最稳的夹具是**读真表末行、只改 timestamp**。

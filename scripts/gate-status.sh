@@ -319,7 +319,10 @@ fi
 # last.age_h——审计按 run 聚合，local 里没有 run_id 的 legacy 行会并成一个伪 run，
 # 取到的 age 是那批老行的时间（实测 bot：表里 0.0h 前刚写过 local 行，审计仍报 232.9h）。
 if [ "${PINYIN_IME_DATASTOP:-1}" = "1" ]; then
-    STOP_H="${PINYIN_IME_DATASTOP_H:-48}"
+    # v0.9.540：默认阈值跟随 TREND 的 stale 线（同一 PINYIN_IME_TREND_STALE_H，默认 72h）。
+    # 此前写死 48h，会落在 48~72h 的中间地带：TREND 说 `state ok`（未到 72h），DATASTOP 说
+    # 「停更，别读成一直很稳」——同一屏两种口径，读者不知道该信哪句。显式给 DATASTOP_H 仍可覆盖。
+    STOP_H="${PINYIN_IME_DATASTOP_H:-${PINYIN_IME_TREND_STALE_H:-72}}"
     HAS_YML=1; [ -f .github/workflows/ci.yml ] || HAS_YML=0
     STOP_LINE="$(python3 - "$HISTORY" "$STOP_H" "$HAS_YML" <<'PY'
 import datetime

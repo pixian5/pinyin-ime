@@ -316,6 +316,8 @@ check "停更行给补数命令" grep -Fq 'gate-stable.sh（默认落 env=local 
 # v0.9.539 回归：age 只能取表内该 env 最新一行；用 run 审计的 last.age_h 会被 legacy 伪 run 带偏。
 check "停更 age 读表内最新行" grep -Fq 'gate-run-audit --status 的' scripts/gate-status.sh
 check "停更 age 不再调 run 审计" bash -c '! grep -q "LOCAL_STATUS_JSON" scripts/gate-status.sh'
+# v0.9.540：停更阈值必须跟 TREND 的 stale 线走，否则 48~72h 会出现「TREND ok / DATASTOP 停更」同屏打架。
+check "停更阈值跟随 TREND" grep -Fq '${PINYIN_IME_TREND_STALE_H:-72}' scripts/gate-status.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。
