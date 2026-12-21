@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.583`
+当前源码版本：`0.9.584`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **addon 路径探测兼容任意架构（0.9.584）**：旧候选表硬编码 4 条，而 0.9.582 的矩阵实测 rpm 把 addon 装到 `/usr/lib64/fcitx5`——**rpm 用户跑 `--check-install` 会拿到 `addon-missing` 假警、退出码 1**，armhf/riscv64 同样漏。改为 7 条快路径 + `/usr/lib*/` 下一层遍历兜底；实测「只留 loongarch64 目录」也能找到。详见 [正文](docs/20261222-0337-addon路径探测兼容任意架构-豆包.md) · [当前开发进度](docs/20261222-0337-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0337-下一步待实现-豆包.md)。
 - **字体探测真问 fontconfig（0.9.583）**：0.9.579 的 `font` 项只判「字体文件在不在」，而 0.9.578 修的病恰恰是「文件在、`fc-match` 静默回退」——那种状态在自检里永远显示 ok。新增第 8 项 `font_match`：从 `classicui.conf` 现取字体名（剥引号、切掉字号）→ `fc-match -f '%{file}'` → 输出必须指向随包文件，否则 detail 明写「候选窗会回退系统字体，跑 fc-cache -f」。仍不进 warns（不改退出码），但 `install_selftest` 加硬断言，门禁机器上必须命中。详见 [正文](docs/20261222-0323-字体探测真问fontconfig-豆包.md) · [当前开发进度](docs/20261222-0323-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0323-下一步待实现-豆包.md)。
 - **四通道文件集合矩阵（0.9.582）**：deb A / deb B / rpm / tar 四方清单第一次摆成一张表（此前 rpm 与 tar 一直在验证线外，「tar 少 3 个用户词典工具」只能靠人肉发现）。差异必须写进 `EXEMPT` 表带理由，`--strict` 下未豁免缺失即 exit 1；矩阵自测进 preflight 第 13 步（只含 1 个文件的假包必须让它 FAIL）。顺带修真 bug：`cpp_unit_test.sh` / `rebuild_gate_cli.sh` 的 `rsync --delete` 未排除 `dist/`，**preflight 每跑一次就把 chroot 里的 rpm 产物与升级起点旧包清空**。实测 31 文件 0 未豁免缺失、自测 3/3、13/13。详见 [正文](docs/20261222-0313-四通道文件集合矩阵-豆包.md) · [当前开发进度](docs/20261222-0313-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0313-下一步待实现-豆包.md)。
 - **rpm 卸载残留验证（0.9.581）**：rpm 通道此前只验装与升级，`rpm -e` 之后删没删干净从来没验过。新增第 7 段：独立隔离 root 装包 → 改 conffile → `rpm -e` → 四断言（rpmdb 无记录 / 20 个包内路径逐项零残留 / 原 conffile 不在 / `.rpmsave` 是用户版）。关键认知：**rpm 卸载不是 deb purge**——改过的 `%config(noreplace)` 会改名 `.rpmsave` 保留，断言不能一律要求文件消失。62/62 ok。详见 [正文](docs/20261222-0250-rpm卸载残留验证-豆包.md) · [当前开发进度](docs/20261222-0250-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0250-下一步待实现-豆包.md)。

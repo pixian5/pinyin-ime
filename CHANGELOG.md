@@ -1,3 +1,20 @@
+## v0.9.584（2026-12-22）
+
+`--check-install` 的 addon 探测：从「硬编码 4 条目录」改为「7 条快查 + 任意架构兜底」。
+
+- 旧候选表：`/usr/lib/x86_64-linux-gnu/fcitx5`、`/usr/lib/aarch64-linux-gnu/fcitx5`、
+  `/usr/lib/fcitx5`、`/usr/local/lib/fcitx5`。
+- 0.9.582 的四通道矩阵实测：**rpm 把 addon 装到 `/usr/lib64/fcitx5`** —— 不在表里。
+  也就是说 rpm 用户跑 `--check-install` 会拿到 `addon-missing` 假警（退出码 1），
+  而 addon 其实好好的。同理 armhf（`arm-linux-gnueabihf`）与 riscv64 也漏。
+- 修法：
+  * 快路径加 `/usr/lib64/fcitx5`、`arm-linux-gnueabihf`、`riscv64-linux-gnu`（共 7 条）；
+  * 快路径全 miss 时，在 `/usr/lib`、`/usr/lib64`、`/usr/local/lib`、`/usr/local/lib64`
+    下遍历一层，找 `<子目录>/fcitx5/libpinyinime.so` —— 任意架构名都能命中；
+  * 全都没找到时 detail 改成「试过常见 7 条路径 + /usr/lib*/ 下一层遍历」，
+    不再是「试过 4 个」。
+- `PINYIN_ADDON_DIR` 仍优先，未被削弱。
+
 ## v0.9.583（2026-12-22）
 
 `--check-install` 补第 8 项 `font_match`：字体文件在 ≠ fontconfig 认。

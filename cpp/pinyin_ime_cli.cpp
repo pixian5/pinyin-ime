@@ -1149,6 +1149,55 @@ bool probe_font_match(const std::string &fcMatch, const std::string &family,
 
 }  // namespace fontprobe
 
+// v0.9.584：addon 目录不能再硬编码那 4 条。
+// 0.9.582 的四通道矩阵实测：rpm 把 addon 装到 /usr/lib64/fcitx5，
+// 而旧候选表只有 /usr/lib/x86_64-linux-gnu、/usr/lib/aarch64-linux-gnu、
+// /usr/lib、/usr/local/lib —— rpm 用户和 armhf/riscv64 用户会拿到 addon-missing 假警。
+namespace addonprobe {
+
+bool has_addon_so(const std::string &dir, std::string &out) {
+    if (dir.empty()) return false;
+    const std::string cand = dir + "/libpinyinime.so";
+    std::error_code ec;
+    if (std::filesystem::exists(cand, ec) && !ec) {
+        out = cand;
+        return true;
+    }
+    return false;
+}
+
+// 先按常见前缀顺序找（快），miss 了再在 lib 根下遍历一层（慢但兼容任意架构）。
+std::string find_addon_so() {
+    const char *kPreferred[] = {"/usr/lib/x86_64-linux-gnu/fcitx5",
+                                "/usr/lib/aarch64-linux-gnu/fcitx5",
+                                "/usr/lib/arm-linux-gnueabihf/fcitx5",
+                                "/usr/lib/riscv64-linux-gnu/fcitx5",
+                                "/usr/lib64/fcitx5",
+                                "/usr/lib/fcitx5",
+                                "/usr/local/lib/fcitx5"};
+    for (const char *d : kPreferred) {
+        std::string out;
+        if (has_addon_so(d, out)) return out;
+    }
+    // 兜底：扫 /usr/lib/*/fcitx5（multiarch 目录名随架构变）。只遍历一层，深度可控。
+    const char *kLibRoots[] = {"/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/local/lib64"};
+    for (const char *root : kLibRoots) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(root, ec) || ec) continue;
+        for (auto it = std::filesystem::directory_iterator(root, ec);
+             !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
+            std::error_code ec2;
+            if (!it->is_directory(ec2) || ec2) continue;
+            std::string out;
+            if (has_addon_so(it->path().string() + "/fcitx5", out)) return out;
+        }
+    }
+    return "";
+}
+
+}  // namespace addonprobe
+
+
 // 检查字符串是否含 ASCII 拉丁字母
 bool has_latin(const std::string &s) {
     for (char c : s) {
@@ -1935,25 +1984,19 @@ int main(int argc, char **argv) {
         push_item("dict", dictPath, dictDesc, dictOk, "");
         if (!lmOk || !dictOk) warns.push_back("data-missing");
 
-        const char *kAddonDirs[] = {"/usr/lib/x86_64-linux-gnu/fcitx5",
-                                    "/usr/lib/aarch64-linux-gnu/fcitx5",
-                                    "/usr/lib/fcitx5", "/usr/local/lib/fcitx5"};
+        // v0.9.584：改由 addonprobe 探测（7 条常见路径 + 任意架构兜底遍历一层），
+        // 不再写死 4 条目录 —— rpm 的 /usr/lib64/fcitx5 与 armhf/riscv64 的
+        // multiarch 目录以前都会假报 addon-missing（0.9.582 矩阵实测到路径差异）。
         std::string addonPath;
         const char *addonEnv = std::getenv("PINYIN_ADDON_DIR");
         if (addonEnv && *addonEnv) {
             const std::string cand = std::string(addonEnv) + "/libpinyinime.so";
             if (pinyin_ime::probe_data_file(cand).exists) addonPath = cand;
         }
-        for (const char *dir : kAddonDirs) {
-            if (!addonPath.empty()) break;
-            const std::string cand = std::string(dir) + "/libpinyinime.so";
-            if (pinyin_ime::probe_data_file(cand).exists) {
-                addonPath = cand;
-                break;
-            }
-        }
+        if (addonPath.empty()) addonPath = addonprobe::find_addon_so();
         if (addonPath.empty()) {
-            push_item("addon", "", "not-found（试过 4 个 fcitx5 addondir）", false,
+            push_item("addon", "",
+                      "not-found（试过常见 7 条路径 + /usr/lib*/ 下一层遍历）", false,
                       "addon-missing");
         } else {
             push_item("addon", addonPath, pinyin_ime::describe_data_file(addonPath), true, "");

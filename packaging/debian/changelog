@@ -1,3 +1,11 @@
+pinyin-ime (0.9.584-1) unstable; urgency=medium
+
+  * --check-install 的 addon 探测不再硬编码 4 条目录：rpm 的 /usr/lib64/fcitx5
+    与 armhf/riscv64 的 multiarch 目录以前都会假报 addon-missing；
+    改为 7 条常见路径 + /usr/lib*/ 下一层遍历兜底
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Mon, 22 Dec 2026 03:45:00 +0800
+
 pinyin-ime (0.9.583-1) unstable; urgency=medium
 
   * --check-install 新增 font_match 探针：真问 fontconfig「这个字体名解析到哪个文件」，
