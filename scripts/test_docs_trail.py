@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """check_docs_trail.py 的自测：轨迹不全必须报，齐全必须静默通过。
 
-锁六件事：
+锁十件事（v0.9.541 起加后四件）：
   1. 三篇齐全 + README/索引都登记 → verdict ok、exit 0；
   2. 缺任何一篇 → verdict missing:<篇名>、exit 3（--warn-only 时仍 exit 0）；
   3. README 少一条链接 / 索引少一行登记 → 分别报 readme / index；
   4. VERSION 与 CHANGELOG 不一致 → exit 2（只改一边是最常见的漏改）；
   5. 版本号必须整段匹配：`0.9.47` 不能命中 `0.9.471` 的文档；
-  6. 正文篇不能拿「进度/下一步」顶替。
+  6. 正文篇不能拿「进度/下一步」顶替；
+  7. 索引摘要列不能为空（空串看起来不像漏填，必须显式报）；
+  8. 同一篇文档不许在索引登记两行（会让「有几批文档」直接数错）；
+  9. 索引链接目标必须真实存在（写 docs/不存在.md 也是假登记）；
+ 10. README 只写文件名、不写成 markdown 链接 → 不算登记（子串匹配会误过）。
 """
 from __future__ import annotations
 
@@ -18,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("check_docs_trail.py")
-EXPECTED_CHECKS = 10
+EXPECTED_CHECKS = 15
 VERSION = "0.9.999"
 
 
@@ -110,6 +114,48 @@ def main() -> int:
         expect(payload["complete"] is True and payload["readme_hits"] == 3
                and payload["index_hits"] == 3,
                "--json 字段一致（complete/readme_hits/index_hits）")
+
+        # v0.9.541：索引行本身要真。以前只做 `名字 in 全文` 子串匹配，四种坏行都能过。
+        body_name = f"20261215-1300-正文-豆包.md"
+        empty_sum = build(tmp / "empty_sum")
+        idx = empty_sum / "文档索引.md"
+        idx.write_text(idx.read_text(encoding="utf-8").replace(
+            f"| [{body_name}](docs/{body_name}) | x |",
+            f"| [{body_name}](docs/{body_name}) |  |"), encoding="utf-8")
+        out = run(empty_sum)
+        expect(out.returncode == 3 and "verdict index-empty-summary" in out.stdout,
+               "索引摘要为空 → index-empty-summary 且 exit 3")
+
+        dup = build(tmp / "dup")
+        dup_idx = dup / "文档索引.md"
+        dup_idx.write_text(dup_idx.read_text(encoding="utf-8")
+                           + f"| [{body_name}](docs/{body_name}) | x |\n", encoding="utf-8")
+        out = run(dup)
+        expect(out.returncode == 3 and "verdict index-dup" in out.stdout,
+               "同一篇登记两行 → index-dup 且 exit 3")
+
+        no_target = build(tmp / "no_target")
+        nt_idx = no_target / "文档索引.md"
+        nt_idx.write_text(nt_idx.read_text(encoding="utf-8").replace(
+            f"[{body_name}](docs/{body_name})", "[正文](docs/20260101-0000-不存在-豆包.md)"),
+            encoding="utf-8")
+        out = run(no_target)
+        # 目标被换成别的文件，等于这篇没登记：按 index 报；断链清点交给 --audit-index。
+        expect(out.returncode == 3 and "verdict index" in out.stdout,
+               "索引指向别的文件 → 当作未登记（verdict index）")
+
+        plain = build(tmp / "plain")
+        (plain / "README.md").write_text(
+            (plain / "README.md").read_text(encoding="utf-8").replace(
+                f"- 详见 [{body_name}](docs/{body_name})", f"- 详见 {body_name}"),
+            encoding="utf-8")
+        out = run(plain)
+        expect(out.returncode == 3 and "readme 2/3" in out.stdout,
+               "README 只写文件名不算链接（子串匹配会误过）")
+
+        audit = run(no_target, "--audit-index")
+        expect(audit.returncode == 0 and "broken 1" in audit.stdout,
+               "--audit-index 报断链条数且 exit 0（历史批次不判死）")
 
         # 只改 VERSION、CHANGELOG 没跟上这一种的另一种形态：CHANGELOG 缺条目。
         empty_changelog = build(tmp / "empty_cl")

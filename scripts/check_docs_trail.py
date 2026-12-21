@@ -85,13 +85,46 @@ def pick_doc(repo: Path, version: str, tag: str | None) -> str:
     return max(cands) if cands else "-"
 
 
-def linked(name: str, path: Path) -> bool:
-    if name == "-" or not path.exists():
-        return False
+MARKDOWN_LINK = re.compile(r"\]\(([^)\s]+)\)")
+INDEX_ROW = re.compile(r"^\|\s*\[([^\]]+)\]\((docs/[^)]+)\)\s*\|\s*([^|]*)\|")
+
+
+def link_targets(path: Path) -> set[str]:
+    """文件里所有 markdown 链接的目标路径（原样字符串）。
+
+    v0.9.541：以前是 `name in text` 子串匹配——只要文件名在正文任意位置出现过就算登记，
+    写成纯文本、写进注释、甚至写两次都能过。这里只认真正的 `](docs/xxx.md)`。
+    """
+    if not path.exists():
+        return set()
     try:
-        return name in path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8")
     except OSError:
+        return set()
+    return set(MARKDOWN_LINK.findall(text))
+
+
+def index_rows(repo: Path) -> list[tuple[str, str, str]]:
+    """`文档索引.md` 的表格行 → (显示名, 目标, 摘要)。摘要空串保留，交给调用方判。"""
+    path = repo / "文档索引.md"
+    if not path.exists():
+        return []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    rows = []
+    for line in text.splitlines():
+        m = INDEX_ROW.match(line)
+        if m:
+            rows.append((m.group(1).strip(), m.group(2).strip(), m.group(3).strip()))
+    return rows
+
+
+def linked(name: str, path: Path) -> bool:
+    if name == "-":
         return False
+    return f"docs/{name}" in link_targets(path)
 
 
 def main(argv=None) -> int:
@@ -99,9 +132,19 @@ def main(argv=None) -> int:
     ap.add_argument("--warn-only", action="store_true", help="轨迹不全也只报不判（exit 0）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repo", default=str(REPO), help="仓库根（自测用；默认本仓库）")
+    ap.add_argument("--audit-index", action="store_true",
+                    help="只读：扫全表索引，报「链接目标不存在 / 摘要为空」的条数（exit 0）")
     args = ap.parse_args(argv)
 
     repo = Path(args.repo).resolve()
+    if args.audit_index:
+        rows = index_rows(repo)
+        broken = [r for r in rows if not (repo / r[1]).is_file()]
+        empty = [r for r in rows if not r[2]]
+        print(f"DOCS INDEX AUDIT | rows {len(rows)} | broken {len(broken)} | empty-summary {len(empty)}"
+              + (f" | first-broken {broken[0][1]}" if broken else "")
+              + (f" | first-empty {empty[0][1]}" if empty else ""))
+        return 0
     version = read_version(repo)
     changelog = changelog_version(repo)
     if not version:
@@ -120,19 +163,40 @@ def main(argv=None) -> int:
     index = repo / "文档索引.md"
     docs_list = [body, progress, nxt]
     readme_hits = sum(1 for name in docs_list if linked(name, readme))
-    index_hits = sum(1 for name in docs_list if linked(name, index))
+    rows = index_rows(repo)
+    # 当前版本三篇在索引里的行：目标精确匹配 docs/<name>。0 行=没登记，2 行=重复登记。
+    per_doc_rows = {name: [r for r in rows if r[1] == f"docs/{name}"] for name in docs_list}
+    index_hits = sum(1 for name in docs_list if per_doc_rows[name])
+    # v0.9.541：摘要列不能空、不能重复登记、目标文件必须真的存在。
+    # 这三件事此前一律静默通过：空摘要读起来不像「漏填」，重复行会让「有几批文档」直接数错。
+    empty_summary = [name for name in docs_list
+                     if per_doc_rows[name] and not per_doc_rows[name][0][2]]
+    dup_index = [name for name in docs_list if len(per_doc_rows[name]) > 1]
 
     missing = [label for label, name in
                (("body", body), ("progress", progress), ("next", nxt)) if name == "-"]
-    complete = not missing and readme_hits == 3 and index_hits == 3
-    verdict = "ok" if complete else ("missing:" + ",".join(missing) if missing
-                                     else ("readme" if readme_hits < 3 else "index"))
+    complete = (not missing and readme_hits == 3 and index_hits == 3
+                and not empty_summary and not dup_index)
+    if complete:
+        verdict = "ok"
+    elif missing:
+        verdict = "missing:" + ",".join(missing)
+    elif readme_hits < 3:
+        verdict = "readme"
+    elif index_hits < 3:
+        verdict = "index"
+    elif empty_summary:
+        verdict = "index-empty-summary"
+    else:
+        verdict = "index-dup"
 
     if args.json:
         print(json.dumps({"version": version, "changelog": changelog, "body": body,
                           "progress": progress, "next": nxt, "readme_hits": readme_hits,
                           "index_hits": index_hits, "verdict": verdict,
-                          "complete": complete}, ensure_ascii=False))
+                          "complete": complete, "empty_summary": empty_summary,
+                          "dup_index": dup_index},
+                         ensure_ascii=False))
     else:
         print(f"DOCS TRAIL | version {version} | body {body} | progress {progress} | "
               f"next {nxt} | readme {readme_hits}/3 | index {index_hits}/3 | verdict {verdict}")

@@ -428,6 +428,10 @@ check "门禁 mode 名单未变" grep -Fq 'GATE_MODES = ("decode-gate", "decode-
 check "文档轨迹工具存在" test -f scripts/check_docs_trail.py
 check "文档轨迹工具单测通过" python3 scripts/test_docs_trail.py
 check "文档轨迹齐全" python3 scripts/check_docs_trail.py
+# v0.9.541：索引行本身要真——全表无断链、无空摘要；登记必须是 markdown 链接（子串匹配会误过）。
+check "索引全表无断链" bash -c 'python3 scripts/check_docs_trail.py --audit-index | grep -q "broken 0 "'
+check "索引全表无空摘要" bash -c 'python3 scripts/check_docs_trail.py --audit-index | grep -q "empty-summary 0"'
+check "索引重复登记会被抓" grep -Fq 'index-dup' scripts/check_docs_trail.py
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh

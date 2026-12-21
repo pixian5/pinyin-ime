@@ -1,3 +1,11 @@
+## v0.9.541（2026-12-21）
+
+- `check_docs_trail.py` 从「文件名出现在全文里」升级为「必须是 markdown 链接 `](docs/xxx.md)`」——纯文本、注释、写两遍都能骗过旧的子串匹配。
+- 新增三条硬判定：索引摘要列为空 → `index-empty-summary`；同一篇在索引登记两行 → `index-dup`；README 只写文件名不写链接 → 计 `readme 2/3`。
+- 新增只读 `--audit-index`：扫全表报 `rows / broken / empty-summary`，历史批次只报不判死（exit 0）。本仓当前 `rows 966 | broken 0 | empty-summary 0`。
+- 测试：`DOCS TRAIL TEST 15/15`（+5：空摘要、重复登记、指向别的文件、纯文本不算链接、audit 断链计数）；`ci_static` +3 守卫。
+- 不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.540（2026-12-21）
 
 - `GATE STATUS DATASTOP` 的默认阈值改为跟随 TREND 的 stale 线（同一 `PINYIN_IME_TREND_STALE_H`，默认 72h）；显式 `PINYIN_IME_DATASTOP_H` 仍优先。
