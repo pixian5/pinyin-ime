@@ -1,3 +1,10 @@
+## v0.9.538（2026-12-21）
+
+- 快照新增条件行 `GATE STATUS DATASTOP | 无托管 CI（.github/workflows/ci.yml 已删）| ci 历史最新 X.Xh 前 | 阈值 Nh | 判定口径不变（abs 4.0），但样本不再增长：回归只能靠本地 local 数据，别把「没有新数据」读成「一直很稳」`。触发条件：仓库无 `.github/workflows/ci.yml` 且最新一条 ci 样本超过阈值（默认 48h）；样本新鲜时零噪音。`PINYIN_IME_DATASTOP=0` 关闭、`PINYIN_IME_DATASTOP_H` 调阈值。
+- 动因：`3581e28` 移除托管 CI 后，`bench/perf-history.tsv` 的 ci 样本停在 0.9.536（697 行），几小时后所有 `age` 都会变成「几天前」，而 `RUNS` / `RED RUN` 仍会照常输出「没有红」——那句话本身没错，但会被读成「在持续监测」。
+- 测试：`GATE_STATUS_TEST 75/75`（+4：超阈值触发且只打一行、文案说清后果、开关可关、样本新鲜不打）；`ci_static` +2 守卫。
+- 不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.537（2026-12-21）
 
 - `--run --json` 三条出口（成功 / `not_found` / `out_of_window`）都带 `samples`，与 `--latest` 同口径：0 表示表里没有样本，此时 `not_found` 的真实含义是「没回捡」而不是「这条 run 不存在」——两者的下一步动作不同（先 `--sync` vs 先确认 run id）。

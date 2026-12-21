@@ -309,6 +309,34 @@ else
     echo "GATE STATUS RUNS | ci audit unavailable"
 fi
 
+# v0.9.538：托管 CI 已移除（3581e28 删除 .github/workflows/ci.yml）。ci 口径的样本不会再有
+# 新增，快照迟早会拿着几天前的数据说「门禁正常」——那句话本身没错，但读者会以为在持续监测。
+# 这里在「无托管 CI 且最新一条 ci 样本超过阈值（默认 48h）」时明说一句；样本新鲜时零噪音。
+# 只读提示，不改判定；PINYIN_IME_DATASTOP=0 关闭，PINYIN_IME_DATASTOP_H 可调阈值。
+if [ "${PINYIN_IME_DATASTOP:-1}" = "1" ] && [ ! -f .github/workflows/ci.yml ]; then
+    STOP_H="${PINYIN_IME_DATASTOP_H:-48}"
+    STOP_AGE="$(printf '%s' "$RUN_STATUS_JSON" | python3 -c '
+import json, sys
+
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("unknown")
+    raise SystemExit(0)
+last = d.get("last") or {}
+age = last.get("age_h")
+print("unknown" if age is None else "%.1f" % age)
+' || echo unknown)"
+    STOP_FIRE="$(python3 -c '
+import sys
+raw, thr = sys.argv[1], float(sys.argv[2])
+print("y" if raw == "unknown" or float(raw) > thr else "n")
+' "$STOP_AGE" "$STOP_H" 2>/dev/null || echo n)"
+    if [ "$STOP_FIRE" = "y" ]; then
+        echo "GATE STATUS DATASTOP | 无托管 CI（.github/workflows/ci.yml 已删）| ci 历史最新 ${STOP_AGE}h 前 | 阈值 ${STOP_H}h | 判定口径不变（abs 4.0），但样本不再增长：回归只能靠本地 local 数据，别把「没有新数据」读成「一直很稳」"
+    fi
+fi
+
 # v0.9.452：红跑归因接进开工快照。红之后要翻 GATE DIAG / CALIB JOIN PAIR / RUNS 三段
 # 日志才能判断是机器慢、路径抖、cap 墙还是基线僵死；这里压成一行提示。
 # 只读，不参与 READY/阈值/判定/D；可用 PINYIN_IME_RED_ATTRIB=0 关掉。

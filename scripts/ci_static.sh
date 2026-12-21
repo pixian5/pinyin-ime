@@ -307,6 +307,9 @@ check "调用方不再 grep JSON 行" bash -c '! grep -rq "grep -m1 .^{." script
 # v0.9.536：--latest --json 带 samples（0 = 表里没样本），空表与「窗口内无红」在快照里必须分开说。
 check "latest 带样本数" grep -Fq '"samples": len(picked_all)' scripts/abs-red-report.py
 check "空表与无红分开说" grep -Fq '表内无样本' scripts/gate-status.sh
+# v0.9.538：无托管 CI 后样本不再增长，快照要能说「没有新数据」，而不是让人读成「一直很稳」。
+check "数据停更显式提示" grep -Fq 'GATE STATUS DATASTOP' scripts/gate-status.sh
+check "停更提示可关可调" grep -Fq 'PINYIN_IME_DATASTOP_H' scripts/gate-status.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

@@ -788,6 +788,42 @@ else
 fi
 rm -rf "$TMPE"
 
+echo "=== 数据停更提示（v0.9.538）==="
+# 托管 CI 已移除（3581e28）：ci 样本不再增长。无 yml 时若最新样本超过阈值，快照必须明说
+# 「没有新数据」而不是让人读成「一直很稳」；样本新鲜时不打（零噪音），也可整行关掉。
+if [ -f .github/workflows/ci.yml ]; then
+    skip "有托管 CI，数据停更提示不适用"
+else
+    S_FIRE="$(PINYIN_IME_DATASTOP_H=0.001 bash scripts/gate-status.sh --env ci 2>/dev/null \
+        | grep -c '^GATE STATUS DATASTOP |')"
+    if [ "$S_FIRE" = "1" ]; then
+        ok "样本超阈值时打 DATASTOP（且只打一行）"
+    else
+        bad "样本超阈值应打 DATASTOP" "count=$S_FIRE"
+    fi
+    S_TEXT="$(PINYIN_IME_DATASTOP_H=0.001 bash scripts/gate-status.sh --env ci 2>/dev/null \
+        | grep '^GATE STATUS DATASTOP |' | head -1)"
+    if grep -q '样本不再增长' <<< "$S_TEXT" && grep -q '别把「没有新数据」读成「一直很稳」' <<< "$S_TEXT"; then
+        ok "DATASTOP 说清后果（样本不再增长 / 不等于稳定）"
+    else
+        bad "DATASTOP 缺后果说明" "$S_TEXT"
+    fi
+    S_OFFC="$(PINYIN_IME_DATASTOP=0 PINYIN_IME_DATASTOP_H=0.001 bash scripts/gate-status.sh --env ci 2>/dev/null \
+        | grep -c '^GATE STATUS DATASTOP |')"
+    if [ "$S_OFFC" = "0" ]; then
+        ok "PINYIN_IME_DATASTOP=0 可关掉该行"
+    else
+        bad "PINYIN_IME_DATASTOP=0 应关掉该行" "count=$S_OFFC"
+    fi
+    S_FRESH="$(PINYIN_IME_DATASTOP_H=100000 bash scripts/gate-status.sh --env ci 2>/dev/null \
+        | grep -c '^GATE STATUS DATASTOP |')"
+    if [ "$S_FRESH" = "0" ]; then
+        ok "样本新鲜时不打 DATASTOP（零噪音）"
+    else
+        bad "样本新鲜时不该打 DATASTOP" "count=$S_FRESH"
+    fi
+fi
+
 
 echo ""
 TOTAL=$((PASS + FAIL + SKIP))
