@@ -53,5 +53,12 @@ case "$RESULT" in
         exit 3
         ;;
 esac
-echo "INSTALL SELFTEST | OK（chroot 内数据/词典/addon/补充词库/重排模型齐全）"
+# v0.9.567：机器可读路径（--check-install --json）与文本路径共用同一份探测，但输出分支不同，
+# 这里一并验，避免 JSON 分支回归（装机脚本依赖它）。
+JOUT=$($SUDO chroot "$CHROOT" "$CLI" "$LM" "$DICT" --check-install --json 2>&1)
+if ! printf '%s' "$JOUT" | grep -q '"result":"ok"'; then
+    echo "INSTALL SELFTEST | --json 分支未给出 result=ok：$JOUT" >&2
+    exit 3
+fi
+echo "INSTALL SELFTEST | OK（chroot 内数据/词典/addon/补充词库/重排模型齐全；json result=ok）"
 exit 0

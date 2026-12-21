@@ -23,11 +23,24 @@ class CheckInstallHintsTest(unittest.TestCase):
         self.assertIsNotNone(m, "data_fingerprint.h 里找不到 install_hint()")
         return set(re.findall(r'reason == "([a-z-]+)"', m.group(0)))
 
-    def _cli_reasons(self):
-        """--check-install 块里 emplace_back 的原因词。"""
+    def _cli_block(self):
         start = self.cli.index("if (checkInstallMode)")
-        end = self.cli.index("return warns.empty() ? 0 : 1;", start)
-        return set(re.findall(r'emplace_back\("([a-z-]+)"\)', self.cli[start:end]))
+        # 0.9.567 起块尾是 JSON/文本两分支后统一 return exitCode;
+        end = self.cli.index("const int exitCode", start)
+        return self.cli[start:end]
+
+    def _cli_reasons(self):
+        """--check-install 块里出现的「原因词」字面量（形如 data-old / addon-missing）。
+
+        不绑定具体调用形式（0.9.564 是 emplace_back，0.9.567 是 push_item / push_back），
+        只按形状匹配：整串为 ASCII 小写单词加连字符。`not-found（…）` 因含中文不会误命中。
+        """
+        block = self._cli_block()
+        found = set()
+        for lit in re.findall(r'"([^"\\]*)"', block):
+            if re.fullmatch(r"[a-z]+(?:-[a-z]+)+", lit):
+                found.add(lit)
+        return found
 
     def test_every_reason_has_hint(self):
         reasons = self._cli_reasons()

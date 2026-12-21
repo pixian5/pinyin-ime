@@ -287,6 +287,7 @@ void usage(const char *prog) {
         << "  --version       显示版本号后退出\n"
         << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"        << "  --check-install 安装自检：数据新旧/词典/addon/补充词库/重排模型，一条命令看装齐没\n"
         << "                   （非默认前缀可用 PINYIN_IME_SHARE_DIR / PINYIN_ADDON_DIR 覆盖目录）\n"
+        << "                   配合 --json 输出机器可读结果（jq .result）\n"
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
         << "  --dump-user     导出用户学习历史（人类可读）后退出\n"
         << "  --batch F       从文件批量处理（每行一段拼音，输出候选）\n"
@@ -1771,15 +1772,39 @@ int main(int argc, char **argv) {
     //   3) 补充词典 / 字符重排模型缺失（deb 包曾漏装，只有一条 WARN）。
     // 不改任何输入行为，只读文件并打印结论；退出码 0=全好，1=有警告，2=致命（数据缺失）。
     if (checkInstallMode) {
+        // v0.9.567：先收集条目再输出，让 `--check-install --json` 与文本模式共用同一份探测结果。
+        // 文本输出与 0.9.566 逐字一致（text_line 直接存整行），保证既有文档/脚本不受影响。
+        struct ChkItem {
+            std::string item;    // lm / dict / addon / lexicon.txt / char_trigram.bin
+            std::string path;    // 实际探测到的路径；未找到时为空
+            std::string detail;  // describe_data_file 结果，或 "not-found（试过 N 处）"
+            bool exists = false;
+            std::string reason;  // 关联警告原因词，空表示正常
+            std::string text_line;  // 文本模式 "DOCTOR | " 之后的部分
+        };
+        std::vector<ChkItem> items;
         std::vector<std::string> warns;
+        auto push_item = [&](const std::string &item, const std::string &path,
+                             const std::string &detail, bool exists, const std::string &reason) {
+            ChkItem it;
+            it.item = item;
+            it.path = path;
+            it.detail = detail;
+            it.exists = exists;
+            it.reason = reason;
+            it.text_line = exists ? (path + " " + detail) : detail;
+            items.push_back(it);
+            if (!reason.empty()) warns.push_back(reason);
+        };
+
         const std::string lmDesc = pinyin_ime::describe_data_file(lmPath);
         const std::string dictDesc = pinyin_ime::describe_data_file(dictPath);
         const bool lmOk = lmDesc.find("state=missing") == std::string::npos;
         const bool dictOk = dictDesc.find("state=missing") == std::string::npos;
-        std::cout << "DOCTOR | lm " << lmPath << " " << lmDesc << "\n";
-        std::cout << "DOCTOR | dict " << dictPath << " " << dictDesc << "\n";
-        if (lmDesc.find("AGE=old") != std::string::npos) warns.emplace_back("data-old");
-        if (!lmOk || !dictOk) warns.emplace_back("data-missing");
+        push_item("lm", lmPath, lmDesc, lmOk,
+                  lmDesc.find("AGE=old") != std::string::npos ? "data-old" : "");
+        push_item("dict", dictPath, dictDesc, dictOk, "");
+        if (!lmOk || !dictOk) warns.push_back("data-missing");
 
         const char *kAddonDirs[] = {"/usr/lib/x86_64-linux-gnu/fcitx5",
                                     "/usr/lib/aarch64-linux-gnu/fcitx5",
@@ -1799,11 +1824,10 @@ int main(int argc, char **argv) {
             }
         }
         if (addonPath.empty()) {
-            std::cout << "DOCTOR | addon not-found（试过 4 个 fcitx5 addondir）\n";
-            warns.emplace_back("addon-missing");
+            push_item("addon", "", "not-found（试过 4 个 fcitx5 addondir）", false,
+                      "addon-missing");
         } else {
-            std::cout << "DOCTOR | addon " << addonPath << " "
-                      << pinyin_ime::describe_data_file(addonPath) << "\n";
+            push_item("addon", addonPath, pinyin_ime::describe_data_file(addonPath), true, "");
         }
 
         // v0.9.566：允许覆盖共享数据目录与 addon 目录，否则装在非默认前缀（/usr/local、chroot、自编译）
@@ -1816,11 +1840,9 @@ int main(int argc, char **argv) {
         for (const auto &e : extras) {
             const std::string path = dataDir + "/" + e.first;
             if (pinyin_ime::probe_data_file(path).exists) {
-                std::cout << "DOCTOR | " << e.first << " " << path << " "
-                          << pinyin_ime::describe_data_file(path) << "\n";
+                push_item(e.first, path, pinyin_ime::describe_data_file(path), true, "");
             } else {
-                std::cout << "DOCTOR | " << e.first << " missing " << path << "\n";
-                warns.emplace_back(e.second);
+                push_item(e.first, path, "missing " + path, false, e.second);
             }
         }
 
@@ -1832,6 +1854,39 @@ int main(int argc, char **argv) {
                 joined += warns[i];
             }
         }
+        const int exitCode = (!lmOk || !dictOk) ? 2 : (warns.empty() ? 0 : 1);
+
+        if (jsonOutput) {
+            // 单行 JSON，便于 `--check-install --json | jq .result` 与装机脚本判定。
+            auto esc = [](const std::string &s) {
+                std::string o;
+                for (char c : s) {
+                    if (c == '"' || c == '\\') { o += '\\'; o += c; }
+                    else if (c == '\n') o += "\\n";
+                    else o += c;
+                }
+                return o;
+            };
+            std::cout << "{\"result\":\"" << (warns.empty() ? "ok" : "warn")
+                      << "\",\"exit\":" << exitCode << ",\"reasons\":[";
+            for (size_t i = 0; i < warns.size(); ++i)
+                std::cout << (i ? "," : "") << "\"" << esc(warns[i]) << "\"";
+            std::cout << "],\"items\":[";
+            for (size_t i = 0; i < items.size(); ++i) {
+                const ChkItem &it = items[i];
+                std::cout << (i ? "," : "") << "{\"item\":\"" << esc(it.item)
+                          << "\",\"path\":\"" << esc(it.path)
+                          << "\",\"exists\":" << (it.exists ? "true" : "false")
+                          << ",\"reason\":\"" << esc(it.reason)
+                          << "\",\"hint\":\"" << esc(pinyin_ime::install_hint(it.reason))
+                          << "\",\"detail\":\"" << esc(it.detail) << "\"}";
+            }
+            std::cout << "]}\n";
+            return exitCode;
+        }
+
+        for (const auto &it : items)
+            std::cout << "DOCTOR | " << it.item << " " << it.text_line << "\n";
         std::cout << "DOCTOR | RESULT " << (warns.empty() ? "ok" : "warn") << " " << joined
                   << "\n";
         // v0.9.566：每个原因词后面跟一行「该做什么」，让用户不必翻文档就知道怎么修。

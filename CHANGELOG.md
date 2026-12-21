@@ -1,3 +1,11 @@
+## v0.9.567（2026-12-21）
+
+**自检补机器可读出口 `--check-install --json`。**
+
+- 新增 `--check-install --json`：单行 JSON `{result, exit, reasons[], items[{item,path,exists,reason,hint,detail}]}`；`exit` 与真实退出码一致。
+- 自检块改为「先收集 `ChkItem` 再渲染」，文本输出与 0.9.566 逐字一致（`text_line` 保存整行）。
+- `scripts/install_selftest.sh` 同时守文本与 JSON 两条路径；`--help` 注明；新增 `tests/test_check_install_json.py`（4 条）；`ci_static` +3 守卫。
+
 ## v0.9.566（2026-12-21）
 
 **自检提示可执行化 + 目录覆盖。**
