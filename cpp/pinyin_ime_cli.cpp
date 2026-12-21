@@ -284,6 +284,7 @@ void usage(const char *prog) {
         << "  --json          行模式输出 JSON 数组（方便程序化调用）\n"
         << "  --stats         打印引擎统计（词典/LM/内存）后退出\n"
         << "  --version       显示版本号后退出\n"
+        << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
         << "  --dump-user     导出用户学习历史（人类可读）后退出\n"
         << "  --batch F       从文件批量处理（每行一段拼音，输出候选）\n"
@@ -1305,6 +1306,7 @@ int main(int argc, char **argv) {
     bool correctPinyin = false;  // --correct：先经 M3 纠错再解码
     bool shuangpin = false;
     bool jsonOutput = false;     // --json：行模式输出 JSON 数组
+    bool dataInfo = false;       // --data-info：打印实际加载的数据路径后退出（v0.9.554）
     bool configWizard = false;    // --config：配置向导
     bool dictList = false;        // --dict-list
     bool statsReport = false;     // --stats-report
@@ -1429,6 +1431,8 @@ int main(int argc, char **argv) {
             numUpper = true;
         } else if (a == "--json") {
             jsonOutput = true;
+        } else if (a == "--data-info") {
+            dataInfo = true;
         } else if (a == "--version") {
             std::cout << "pinyin_ime_cli " << PINYINIME_VERSION << "\n";
             return 0;
@@ -1726,6 +1730,34 @@ int main(int argc, char **argv) {
             "/usr/lib/aarch64-linux-gnu/libime/sc.dict",
             "/usr/lib/x86_64-linux-gnu/libime/sc.dict",
         }, "系统词典（sc.dict）");
+    }
+
+    // v0.9.554：--data-info 打印「这次到底加载了哪份数据」。
+    // 起因：0.9.550 发现门禁脚本拿旧二进制跑了若干轮，0.9.552 又发现评测脚本
+    // 无法自证口径。路径+大小+mtime 足以让任何调用方核对，且不引入 md5 依赖。
+    if (dataInfo) {
+        auto describe = [](const char *tag, const std::string &path) {
+            struct stat st{};
+            if (::stat(path.c_str(), &st) != 0) {
+                std::cout << "DATA | " << tag << " " << path << " state=missing\n";
+                return false;
+            }
+            char ts[32] = {0};
+            std::tm tmv{};
+            if (::localtime_r(&st.st_mtime, &tmv))
+                std::strftime(ts, sizeof(ts), "%Y-%m-%dT%H:%M", &tmv);
+            std::cout << "DATA | " << tag << " " << path
+                      << " size=" << static_cast<long long>(st.st_size)
+                      << " mtime=" << ts << " state=ok\n";
+            return true;
+        };
+        const bool lmOk = describe("lm", lmPath);
+        const bool dictOk = describe("dict", dictPath);
+        std::cout << "DATA | nbest=" << nbest
+                  << " fuzzy=" << (fuzzy ? 1 : 0)
+                  << " user_data=" << userDataDir
+                  << " source=" << (positional.empty() ? "default" : "argv") << "\n";
+        return (lmOk && dictOk) ? 0 : 2;
     }
 
     // 与 libime_bench.cpp 一致：UserLanguageModel 加载系统 LM 作为打分模型（静态 base）。

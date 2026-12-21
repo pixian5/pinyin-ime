@@ -958,6 +958,10 @@ check "CLI 使用生成的 PINYINIME_VERSION" grep -q 'PINYINIME_VERSION' cpp/pi
 # 额外文本词典入口（v0.9.181）：选项、帮助、加载点都要在
 check "CLI 提供 --extra-dict" grep -q '"--extra-dict"' cpp/pinyin_ime_cli.cpp
 check "CLI 帮助列出 --extra-dict" grep -q 'extra-dict F' cpp/pinyin_ime_cli.cpp
+check "CLI 提供 --data-info" grep -q '"--data-info"' cpp/pinyin_ime_cli.cpp
+check "CLI 帮助列出 --data-info" grep -q 'data-info     打印' cpp/pinyin_ime_cli.cpp
+check "data-info 打印 lm/dict/state" grep -q "state=" cpp/pinyin_ime_cli.cpp
+check "quick_eval 用 CLI 自述数据" grep -q 'report_cli_data' scripts/quick_eval.py
 check "extra-dict 加载进 UserDict" grep -q 'PinyinDictionary::UserDict, extraDictFile' cpp/pinyin_ime_cli.cpp
 check "CLI 补充词候选回归脚本" test -x scripts/cli_extra_dict_test.sh
 check "CMake 无写死 project 版本" bash -c "! grep -qE 'project\\(\\S+ VERSION 0\\.' fcitx5-addon/CMakeLists.txt"

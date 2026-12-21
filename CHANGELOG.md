@@ -1,3 +1,12 @@
+## v0.9.554（2026-12-21）
+
+**把「数据口径自证」从脚本搬进程序：CLI 新增 `--data-info`。**
+
+- `pinyin_ime_cli --data-info [lm] [dict]`：打印 `DATA | lm <路径> size=<字节> mtime=<ISO> state=ok|missing`、`DATA | dict …`，以及 `nbest/fuzzy/user_data/source=default|argv`；任一数据缺失退出码 2。不引入 md5 依赖，路径+大小+mtime 足以唯一识别。
+- `scripts/quick_eval.py` 改用 `report_cli_data()`：先让 CLI 自述并原样打进报告头，CLI 报 missing 即 `exit 2`，仅在老二进制不支持该开关时退回脚本端 md5。
+- `scripts/ci_static.sh` 新增 4 条守卫（提供开关 / 帮助列出 / 实现含 `state=` / quick_eval 用 `report_cli_data`）。
+- 读数不变：157 句 91.7%/98.0%、守卫 44/44、快照 55/55、PEAK30 30/30、`quick_input_test 751`。
+
 ## v0.9.553（2026-12-21）
 
 **给短预设门槛加一个 A/B 开关，量出它的收益，并抓出一条 LM 侧的真缺陷。**

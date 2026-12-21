@@ -36,6 +36,23 @@ def md5_of(path):
     return h.hexdigest()
 
 
+def report_cli_data(cli, lm, dict_path):
+    """让 CLI 自己报它加载了哪份数据（v0.9.554 起的 --data-info）。
+    CLI 不支持该开关时退回脚本端指纹，不阻断老二进制。"""
+    r = subprocess.run([cli, "--data-info", lm, dict_path],
+                       capture_output=True, text=True)
+    if r.returncode == 0 and "DATA |" in r.stdout:
+        for line in r.stdout.strip().split("\n"):
+            print(line)
+        return True
+    if r.returncode == 2 and "state=missing" in r.stdout:
+        for line in r.stdout.strip().split("\n"):
+            print(line, file=sys.stderr)
+        print("[DATA FAIL] CLI 报数据缺失，本轮结果不可用。", file=sys.stderr)
+        sys.exit(2)
+    return False
+
+
 def print_data_header(lm, dict_path):
     """打印实际使用的语言模型/词典，口径与 PEAK30 的 DATA 行对齐（md5 前 8 位）。"""
     for label, path in (("lm", lm), ("dict", dict_path)):
@@ -51,7 +68,8 @@ def main():
         print("用法：quick_eval.py <语料> <用户词典|空串> <CLI> <lm> <dict>", file=sys.stderr)
         sys.exit(2)
     corpus, user_data, cli, lm, dict_path = sys.argv[1:6]
-    print_data_header(lm, dict_path)
+    if not report_cli_data(cli, lm, dict_path):
+        print_data_header(lm, dict_path)
     sentences = []
     with open(corpus) as f:
         for line in f:
