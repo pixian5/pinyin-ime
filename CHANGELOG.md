@@ -1,3 +1,11 @@
+## v0.9.528（2026-12-21）
+
+- `scripts/ci-red-summary.sh` 改吃 `abs-red-report.py --latest --json`：不再用 sed 正则去啃 `host pctl 100 (n 72)`、`superseded 1 (…→2 green)` 这类带括号/空格的文案（字段顺序一变就静默取错值）。
+- 顺带修 0.9.527 引入的真实退化：判 `none` 但带 `superseded` 尾巴时，旧脚本的 `[ "$LINE" = "ABS RED | latest | none | red 0" ]` 精确比对失效，「无红」这句话从 Step Summary 里消失。现在按 `verdict` 字段判断，「无红」必出，并单列「窗口内曾有 N 次红被更晚全绿 attempt 覆盖」。
+- 渲染搬到内嵌 python：`age_h` 未知写 `unknown`（不写 0.0h）、`stale` 同理；python 侧任何异常只落一行「取证失败」，退出码仍恒 0。
+- 测试：`CI_RED_SUMMARY_TEST 7/7`（+2：全被覆盖仍明说无红、说清跳过条数）；`ci_static.sh` +5 守卫。
+- 不改阈值/判定/产品代码。
+
 ## v0.9.527（2026-12-21）
 
 - 修 0.9.520 的漏判：`--latest` 先 `key = ordered[0]` 兜底再循环覆盖，导致「窗口内每条红都被同 run 更晚的全绿 attempt 覆盖」时，仍把那条已转绿的红当成「最近一次红」。真表复现：`--latest --since 2026-12-21T00:00:00+08:00` 输出 `50664492995:1`（a2 全绿）且 `verdict noise`。现在一条都没剩就落 `none`，并保留 `superseded N (… green)` / `superseded_n N`。

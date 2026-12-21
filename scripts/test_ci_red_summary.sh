@@ -5,7 +5,8 @@
 #   1. history 为空 → 一行「取证跳过」，退出 0；
 #   2. 无红 → 明说「无红」，不编造 run；
 #   3. 有红且有 superseded → 同时给结论行与跳过条数；
-#   4. 输出必须是 markdown 小节（`### `）+ bullet（`- `），否则 Step Summary 里渲染成一坨。
+#   4. 输出必须是 markdown 小节（`### `）+ bullet（`- `），否则 Step Summary 里渲染成一坨；
+#   5. v0.9.528：窗口内每条红都被同 run 更晚的全绿 attempt 覆盖 → 仍要明说「无红」，并说清跳过了几条。
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -29,11 +30,17 @@ printf '%s\n2026-12-21T00:10:00+00:00\t0.9.526\tdecode-ci\t2.000\t3.000\t0.000\t
 OUT_RED="$(HISTORY="$TMP/red.tsv" bash "$SCRIPT" 2>&1)"
 OUT_GREEN="$(HISTORY="$TMP/green.tsv" bash "$SCRIPT" 2>&1)"
 OUT_EMPTY="$(HISTORY="$TMP/empty.tsv" bash "$SCRIPT" 2>&1)"
+# 全被覆盖：5080:1 红 → 5080:2 全绿。旧脚本此时精确比对 `none | red 0` 失败，「无红」这句话会消失。
+HEADER20="${HEADER}"$'\trun_id\trun_attempt'
+printf '%s\n2026-12-21T09:00:00+00:00\t0.9.528\tdecode-ci\t2.000\t4.400\t0.000\t0.000\tci\t4.000\t-10.00\tCPU-B\t4\th\t\t0.5\tfail\tabs\thost\t5080\t1\n2026-12-21T09:30:00+00:00\t0.9.528\tdecode-ci\t2.000\t3.100\t0.000\t0.000\tci\t4.000\t22.50\tCPU-B\t4\th\t\t0.5\tok\tabs\thost\t5080\t2\n' "$HEADER20" > "$TMP/superseded.tsv"
+OUT_SUP="$(HISTORY="$TMP/superseded.tsv" bash "$SCRIPT" 2>&1)"
 
 expect "$(printf '%s' "$OUT_RED" | grep -q '^### 最近一次红' && echo 1 || echo 0)" "输出 markdown 小节标题"
 expect "$(printf '%s' "$OUT_RED" | grep -q '^- `' && echo 1 || echo 0)" "有红时打一条结论 bullet"
 expect "$(printf '%s' "$OUT_GREEN" | grep -q '无红' && echo 1 || echo 0)" "无红时明说无红"
 expect "$(printf '%s' "$OUT_EMPTY" | grep -q '取证跳过' && echo 1 || echo 0)" "history 为空时给「取证跳过」"
+expect "$(printf '%s' "$OUT_SUP" | grep -q '无红' && echo 1 || echo 0)" "全被覆盖时仍明说无红（不因带 superseded 尾巴而丢）"
+expect "$(printf '%s' "$OUT_SUP" | grep -q '窗口内曾有 1 次红' && echo 1 || echo 0)" "全被覆盖时说清跳过了几条"
 # 退出码必须恒为 0：探针/报表可以挂，但不能把红跑变成「因取证而红」。
 HISTORY="$TMP/red.tsv" bash "$SCRIPT" >/dev/null 2>&1
 expect "$( [ "$?" = "0" ] && echo 1 || echo 0 )" "退出码恒为 0（不拖红 job）"

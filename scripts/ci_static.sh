@@ -258,6 +258,13 @@ check "跳过条数有机器可读键" grep -Fq 'superseded_n {len(skipped)}' sc
 # v0.9.526：缺 run/attempt 的旧行不许把报表打成 Traceback；Step Summary 脚本要能被单测守。
 check "报表越界取列有兜底" grep -Fq 'def cell(cols' scripts/abs-red-report.py
 check "Step Summary 脚本单测通过" bash scripts/test_ci_red_summary.sh
+# v0.9.527：--latest 要有 JSON 形态（下游不再正则解析带括号的文案）；全被覆盖时不许冒充「最近一次红」。
+check "--latest 有 JSON 输出" grep -Fq '"superseded_n": len(skipped)' scripts/abs-red-report.py
+check "全覆盖时不冒充最近一次红" grep -Fq 'if chosen is None:' scripts/abs-red-report.py
+check "--json 只配 --latest" grep -Fq -- '--json 目前只支持配 --latest' scripts/abs-red-report.py
+# v0.9.528：Step Summary 改吃 JSON，且「无红 + 有跳过」时仍要明说无红。
+check "Step Summary 改吃 JSON" grep -Fq -- '--latest --json' scripts/ci-red-summary.sh
+check "无红且被覆盖仍明说无红" grep -Fq '窗口内曾有' scripts/ci-red-summary.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

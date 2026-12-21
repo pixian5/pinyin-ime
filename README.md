@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.527`（2026-12-21）
+当前源码版本：`0.9.528`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **Step Summary 改吃 JSON（0.9.528）**：`scripts/ci-red-summary.sh` 不再用 sed 从人读文案里抠字段（`host pctl 100 (n 72)`、`superseded 1 (…→2 green)` 这类带括号的片段字段一挪就静默取错），改读 `abs-red-report.py --latest --json` 按 `verdict` 分流；顺带修「判 none 但带 superseded 尾巴时『无红』文案消失」。`CI_RED_SUMMARY_TEST 7/7`、`ABS_RED_REPORT_TEST 57/57`。详见 [正文](docs/20261221-0834-StepSummary改吃JSON-豆包.md) · [当前开发进度](docs/20261221-0834-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0834-下一步待实现-豆包.md)。
 - **`--latest --json` + 全被覆盖判 none（0.9.527）**：`abs-red-report.py --latest` 可加 `--json` 输出单行 JSON（`verdict/run/attempt/host/p95/thr/host_pctl/age_h/stale/superseded_n/superseded`，`age_h` 未知给 `null`）；并修 0.9.520 漏判——窗口内每条红都被同 run 更晚的全绿 attempt 覆盖时，不再把已转绿的红当「最近一次红」，改判 `none` 且保留 `superseded` 计数。`ABS_RED_REPORT_TEST 57/57`。详见 [正文](docs/20261221-0812-latest的JSON输出与全覆盖漏判修复-豆包.md) · [当前开发进度](docs/20261221-0812-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0812-下一步待实现-豆包.md)。
 - **「最近一次红」进 Step Summary（0.9.526）**：新增 `scripts/ci-red-summary.sh`，红跑时把 `--latest` 结论写成 run 页面顶部的 markdown 小节（只读、异常也只写一行「取证失败」、退出码恒 0；`ci.yml` 接线因令牌缺 `workflow` scope 暂缓）；顺带修掉旧行不足 20 列时 `--latest` 抛 `IndexError` 的回归。`CI_RED_SUMMARY_TEST 5/5`、`ABS_RED_REPORT_TEST 51/51`。详见 [正文](docs/20261221-0739-最近一次红进StepSummary-豆包.md) · [当前开发进度](docs/20261221-0739-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0739-下一步待实现-豆包.md)。
 - **「最近一次红」补机器可读键（0.9.525）**：`--latest` 在人读的 `superseded N (… green)` 之后跟固定键 `superseded_n N`（无跳过则不打键），便于 Step Summary 直接取值；顺带钉死 `--latest` 与 `--run` 同口径遵守 `--since`。`ABS_RED_REPORT_TEST 50/50`、`GATE_STATUS_TEST 59 pass / 1 skip / 60`。详见 [正文](docs/20261221-0735-最近一次红补充机器可读键-豆包.md) · [当前开发进度](docs/20261221-0735-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0735-下一步待实现-豆包.md)。

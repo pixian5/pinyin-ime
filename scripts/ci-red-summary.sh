@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# 把「最近一次红」的结论写进 GitHub Step Summary（v0.9.526）
+# 把「最近一次红」的结论写进 GitHub Step Summary（v0.9.526 / 0.9.528 改吃 JSON）
 #
-# 只读报表：不参与 READY / 判定 / 阈值，任何失败都退化成一行「无结论」，绝不拖红 job。
+# 只读报表：不参与 READY / 判定 / 阈值，任何失败都退化成一行「取证失败」，绝不拖红 job。
 # 用法（CI）：
 #   bash scripts/ci-red-summary.sh >> "$GITHUB_STEP_SUMMARY"
 # 本机自测：
 #   HISTORY=/tmp/fixture.tsv bash scripts/ci-red-summary.sh
+#
+# v0.9.528：不再对文本行做 sed 解析（`host pctl 100 (n 72)`、`superseded 1 (…→2 green)`
+# 这类带括号/空格的字段一旦顺序变动就会静默取错值），改成读 `abs-red-report.py --latest --json`。
+# 顺带修掉一个真实退化：`--latest` 判 none 但仍带 superseded 时，旧脚本的
+# `[ "$LINE" = "ABS RED | latest | none | red 0" ]` 精确比对失效，于是「无红」这句话消失。
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -21,23 +26,51 @@ if [ ! -s "$HISTORY" ]; then
   exit 0
 fi
 
-LINE="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env "$ENV_NAME" --latest 2>/dev/null \
-  | grep -m1 '^ABS RED | latest |' || true)"
+# --json 输出严格是一行，取第一条 `{` 开头的即可（前面的 summary 行给人看）。
+JSON="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env "$ENV_NAME" \
+  --latest --json 2>/dev/null | grep -m1 '^{' || true)"
 
-if [ -z "$LINE" ]; then
+if [ -z "$JSON" ]; then
   echo "- 取证失败：报表未给出结论（不影响 job 判定）"
   exit 0
 fi
 
-# 机器可读键单独取一份：`superseded_n N` 只在真发生跳过时出现。
-SUP_N="$(printf '%s' "$LINE" | sed -n 's/.*| superseded_n \([0-9][0-9]*\).*/\1/p')"
-if [ "$LINE" = "ABS RED | latest | none | red 0" ]; then
-  echo "- 无红：history 里没有任何 p95 > 阈值的行"
-else
-  echo "- \`${LINE#ABS RED | latest | }\`"
-fi
-if [ -n "${SUP_N:-}" ]; then
-  echo "- 已跳过 $SUP_N 条被后续全绿 attempt 覆盖的红（\`superseded_n\`）"
-fi
+# 渲染失败也不能拖红 job：python 侧任何异常都落成一行「取证失败」，再用 || 兜一层。
+printf '%s' "$JSON" | python3 -c '
+import json, sys
+
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    print("- 取证失败：JSON 解析失败（不影响 job 判定）")
+    raise SystemExit(0)
+
+
+def supers(items):
+    """被后续全绿 attempt 覆盖的红：一看就知道「今天曾红过、重跑救回了」。"""
+    return "、".join("%s→a%s 绿" % (i["key"], i["green_attempt"]) for i in items)
+
+
+def human_age(v):
+    """age 未知写 unknown，不写 0.0h —— 0 会被读成「刚刚又红了」。"""
+    return "unknown" if v is None else "%.1fh" % v
+
+
+n = d.get("verdict")
+sup = d.get("superseded") or []
+if n == "none":
+    print("- 无红：history 里没有任何 p95 > 阈值的行")
+    if sup:
+        print("- 窗口内曾有 %d 次红被同 run 更晚的全绿 attempt 覆盖：`%s`" % (len(sup), supers(sup)))
+else:
+    stale = d.get("stale")
+    stale_txt = "unknown" if stale is None else ("y" if stale else "n")
+    print("- `%s | %s | p95 %.3f | thr %.3f | pctl %.0f (n %d) | %s | age %s | stale %s | rows %d | verdict %s`" % (
+        d["key"], d["host"], d["p95"], d["thr"], d["host_pctl"], d["host_n"],
+        d["tag"], human_age(d.get("age_h")), stale_txt, d["rows"], d["verdict"]))
+    if sup:
+        print("- 已跳过 %d 条被后续全绿 attempt 覆盖的红：`%s`" % (len(sup), supers(sup)))
+' || echo "- 取证失败：结论渲染失败（不影响 job 判定）"
+
 echo ""
-echo "<sub>数据源 \`$HISTORY\`；只读报表，不参与门禁判定。命令：\`scripts/abs-red-report.py --latest\`</sub>"
+echo "<sub>数据源 \`$HISTORY\`；只读报表，不参与门禁判定。命令：\`scripts/abs-red-report.py --latest --json\`</sub>"
