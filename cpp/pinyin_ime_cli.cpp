@@ -1246,6 +1246,58 @@ std::vector<MixedSegment> split_mixed_number_input(const std::string &input) {
     return segments;
 }
 
+// v0.9.550：批处理路径与 stdin 行模式共用的「整串候选收集 + boost 链」。
+// 0.9.547 的教训：同一段 boost 链在两条路径各写一份，只在其中一份加 promote 就会
+// 出现「PEAK30 全绿、用户路径不生效」。抽成函数后两处都调这一份，配合
+// scripts/path_consistency_test.sh 的逐行比对，从结构上堵住这类漏改。
+std::vector<std::string> build_line_candidates(PinyinContext &ctx, const std::string &line,
+                                               size_t nbest) {
+    type_pinyin_whole(ctx, line);
+    auto cands = collect_candidates(ctx, nbest);
+    boost_abbreviation(line, cands);
+    // 尾部预设词纯重排：只把已有候选提首位，不造 LM 不认的句子
+    pinyin_ime::promote_aligned_preset(line, cands);
+    boost_v11(line, cands);
+    return cands;
+}
+
+// v0.9.550：「数字+量词」段转换（woxiangmai3gepingguo → 我想买三个苹果）。
+// 命中一个以上「数字+量词」段时返回 true 并把结果写入 cands（单条候选）；
+// 返回 false 表示没有可转换的量词段，调用方继续走整串拼音解码。
+// 注意：拼接进来的拼音段只做 boost_abbreviation + boost_v11，不加 promote——
+// 这是 stdin 段 0.9.548 之前就有的口径，统一抽函数时保持不变。
+bool build_digit_unit_candidates(PinyinContext &ctx, const std::string &line, size_t nbest,
+                                 std::vector<std::string> &cands) {
+    bool hasDigit = false;
+    for (char c : line) {
+        if (c >= '0' && c <= '9') { hasDigit = true; break; }
+    }
+    if (!hasDigit) return false;
+    auto mixedSegs = split_mixed_number_input(line);
+    bool hasNumberUnit = false;
+    for (auto &ms : mixedSegs) {
+        if (ms.is_number_unit && ms.converted != ms.text) { hasNumberUnit = true; break; }
+    }
+    if (!hasNumberUnit) return false;
+    std::string joined;
+    for (auto &ms : mixedSegs) {
+        if (ms.is_number_unit) {
+            joined += ms.converted;
+        } else {
+            ctx.clear();
+            for (char ch : ms.text) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+            auto sc = collect_candidates(ctx, nbest);
+            boost_abbreviation(ms.text, sc);
+            boost_v11(ms.text, sc);
+            if (!sc.empty()) joined += sc[0];
+            else joined += ms.text;
+        }
+    }
+    cands.clear();
+    cands.push_back(joined);
+    return true;
+}
+
 
 int main(int argc, char **argv) {
     // 解析参数：支持 -h/--help、-f/--fuzzy、--user-data DIR；位置参数为 [lm][dict][nbest]。
@@ -2714,57 +2766,12 @@ int main(int argc, char **argv) {
                 }
                 if (hasAlt && joined2 != joined) cands.push_back(joined2);
             } else {
-                // v0.9.549：批处理路径与 stdin 行模式对齐——含「数字+量词」的输入
-                // （woxiangmai3gepingguo → 我想买三个苹果）此前只有 stdin 段会转，
-                // batch 段直接把数字吃掉（输出「我想买个苹果」）。两条路径必须给出
-                // 相同的 top1，否则 PEAK30/快照这类走 batch 的回归测的不是产品行为。
-                bool handledDigits = false;
-                {
-                    bool hasDigit = false;
-                    for (char c : line) {
-                        if (c >= '0' && c <= '9') { hasDigit = true; break; }
-                    }
-                    if (hasDigit) {
-                        auto mixedSegs = split_mixed_number_input(line);
-                        bool hasNumberUnit = false;
-                        for (auto &ms : mixedSegs) {
-                            if (ms.is_number_unit && ms.converted != ms.text) {
-                                hasNumberUnit = true;
-                                break;
-                            }
-                        }
-                        if (hasNumberUnit) {
-                            std::string joined;
-                            for (auto &ms : mixedSegs) {
-                                if (ms.is_number_unit) {
-                                    joined += ms.converted;
-                                } else {
-                                    ctx.clear();
-                                    for (char ch : ms.text)
-                                        if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                                    auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
-                                    boost_abbreviation(ms.text, sc);
-                                    boost_v11(ms.text, sc);
-                                    if (!sc.empty()) joined += sc[0];
-                                    else joined += ms.text;
-                                }
-                            }
-                            cands.clear();
-                            cands.push_back(joined);
-                            handledDigits = true;
-                        }
-                    }
-                }
-                if (!handledDigits) {
-                    // v0.9.300：--incremental 也走整串一次重解码；逐键累积只保留在
-                    // --inject-ab 的 legacy 对照里，不再进入真实行模式路径。
-                    type_pinyin_whole(ctx, line);
-                    cands = collect_candidates(ctx, static_cast<size_t>(nbest));
-                    boost_abbreviation(line, cands);
-                    // v0.9.547：候选已给出「…编程」时别被「…变成」压着（纯重排，不造候选）
-                    // v0.9.548：stdin 行模式同步加同一调用（此前只在批处理路径生效）
-                    pinyin_ime::promote_aligned_preset(line, cands);
-                    boost_v11(line, cands);
+                // v0.9.550：批处理路径与 stdin 行模式共用同一份候选链。
+                // 0.9.547 只在 batch 段加 promote 导致用户路径失效；0.9.549 又出现
+                // 「数字+量词」只在 stdin 段转换。现在两段都调 build_* 函数，
+                // 并由 scripts/path_consistency_test.sh 逐行比对兜底。
+                if (!build_digit_unit_candidates(ctx, line, static_cast<size_t>(nbest), cands)) {
+                    cands = build_line_candidates(ctx, line, static_cast<size_t>(nbest));
                 }
                 if (extraDictIndex.valid())
                     extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));
@@ -3856,63 +3863,15 @@ int main(int argc, char **argv) {
                         // 全部是有效拼音，去除空格整体解码
                         std::string nospaces;
                         for (char c : line) if (c != ' ') nospaces.push_back(c);
-                        ctx.clear();
-                        for (char ch : nospaces) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                        cands = collect_candidates(ctx, static_cast<size_t>(nbest));
-                        boost_abbreviation(nospaces, cands);
-
-                        boost_v11(nospaces, cands);
+                        // v0.9.550：与批处理路径共用候选链（batch 面对带空格输入会先拼段，
+                        // 这里保持「去空格整体解码」的既有语义，只统一 boost 顺序）
+                        cands = build_line_candidates(ctx, nospaces, static_cast<size_t>(nbest));
                     }
                 }
             } else {
-                // v0.9.171: 嵌入式数字处理
-                bool hasDigit = false;
-                for (char c : line) if (c >= '0' && c <= '9') { hasDigit = true; break; }
-                
-                if (hasDigit) {
-                    // 分割为拼音段和数字+量词段
-                    auto mixedSegs = split_mixed_number_input(line);
-                    bool hasNumberUnit = false;
-                    for (auto &ms : mixedSegs) {
-                        if (ms.is_number_unit && ms.converted != ms.text) {
-                            hasNumberUnit = true;
-                            break;
-                        }
-                    }
-                    
-                    if (hasNumberUnit) {
-                        // 拼接各段结果
-                        std::string joined;
-                        for (auto &ms : mixedSegs) {
-                            if (ms.is_number_unit) {
-                                joined += ms.converted;
-                            } else {
-                                // 拼音段用 LM 解码
-                                ctx.clear();
-                                for (char ch : ms.text) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                                auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
-                                boost_abbreviation(ms.text, sc);
-                                boost_v11(ms.text, sc);
-                                if (!sc.empty()) joined += sc[0];
-                                else joined += ms.text;
-                            }
-                        }
-                        cands.clear();
-                        cands.push_back(joined);
-                    } else {
-                        // 有数字但无量词匹配，跳过数字只处理拼音
-                        type_pinyin_whole(ctx, line);
-                        cands = collect_candidates(ctx, static_cast<size_t>(nbest));
-                        boost_abbreviation(line, cands);
-                        pinyin_ime::promote_aligned_preset(line, cands);
-                        boost_v11(line, cands);
-                    }
-                } else {
-                    type_pinyin_whole(ctx, line);
-                    cands = collect_candidates(ctx, static_cast<size_t>(nbest));
-                    boost_abbreviation(line, cands);
-                    pinyin_ime::promote_aligned_preset(line, cands);
-                    boost_v11(line, cands);
+                // v0.9.550：改调共用函数（与批处理路径同一份实现）
+                if (!build_digit_unit_candidates(ctx, line, static_cast<size_t>(nbest), cands)) {
+                    cands = build_line_candidates(ctx, line, static_cast<size_t>(nbest));
                 }
             }
             if (extraDictIndex.valid())

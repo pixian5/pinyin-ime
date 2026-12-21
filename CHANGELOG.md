@@ -1,3 +1,12 @@
+## v0.9.550（2026-12-21）
+
+**抽公共候选链（净减 114 行），并挖出「1200 句门禁一直在测旧二进制」的口径错误。**
+
+- **重构**：`cpp/pinyin_ime_cli.cpp` 新增 `build_line_candidates()`（`type_pinyin_whole` → `collect_candidates` → `boost_abbreviation` → `promote_aligned_preset` → `boost_v11`）与 `build_digit_unit_candidates()`（数字+量词转换），`--batch` 与 stdin 行模式三处调用点全部改为调用这两份。两条路径物理共用一份 boost 链，从结构上堵住 0.9.547→0.9.548 那类「只改一边」的漏改。产品行为不变。
+- **口径修复（重大）**：`scripts/eval_chroot.sh` 原先默认 `$CHROOT/src` + `/tmp/build`，而 `/tmp/build/pinyin_ime_cli` 实测停在 **0.9.338（2026-12-07）**，落后 212 个版本 —— 最近所有「1200 句门禁通过」都是旧代码读数，数字恒定不变正因如此。现统一到 `$CHROOT/src347` + `/src347/cpp/build`（与 `rebuild_gate_cli.sh`/preflight/peak30/快照同一份产物），rsync 排除项对齐，并新增**版本断言**：被测 CLI 版本 != `VERSION` 即 `exit 3`，`--skip-build` 不再静默测旧代码。
+- **首次测到当前代码的真实读数**：1200 句 **31.75% / 86.22%**（冻结基线 30.00%/86.05%，门禁通过），旧二进制口径为 32.17%/86.34% —— 差 0.42pp 说明中间某版有退化被掩盖，已列入下一步二分定位。
+- **其余指标不变**：`PATH CONSISTENCY 44/44 一致`、快照 55 例 0 差异、`PEAK30 30/30`、157 句 91.7%/98.0%、`quick_input_test 747 passed`。
+
 ## v0.9.549（2026-12-21）
 
 **把「两条路径必须一致」变成可执行守卫，顺手用它抓出 batch 丢数字的真 bug。**
