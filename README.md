@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.554`
+当前源码版本：`0.9.555`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **`henwen` 首选「很文」（0.9.555）**：`henwen` 三个候选「很文/很问/很稳」里只有「很稳」是合法搭配，LM 靠单字频率排错。补 6 字母预设 `henwen→很稳` 后整串与长句同时生效。**157 句 91.7%→92.4%**、字级 98.0%→98.1%；1200 句 32.17%/86.31% 不变。剩余 12 条错句全部是人造评测词 + `xiangjiao`（真多义）。详见 [正文](docs/20261221-1854-很问修成很稳-豆包.md) · [当前开发进度](docs/20261221-1854-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1854-下一步待实现-豆包.md)。
 - **CLI 自述数据指纹（0.9.554）**：新增 `pinyin_ime_cli --data-info`，打印实际加载的 lm/dict 路径、字节数、mtime、`state=ok|missing` 与 `source=default|argv`，缺失即退出码 2。`quick_eval.py` 改为优先用 CLI 自述，`ci_static` 加 4 条守卫盯住。这样任何调用方都能自证「用的是哪份数据」，不必各写一套指纹逻辑。读数不变。详见 [正文](docs/20261221-1843-CLI自述数据指纹-豆包.md) · [当前开发进度](docs/20261221-1843-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1843-下一步待实现-豆包.md)。
 - **短预设门槛 A/B 体检（0.9.553）**：新开关 `PINYIN_IME_SHORT_PRESET=1`（默认关）关掉 0.9.551 的长度门槛做对照。holdout 里「以 4–5 字母预设结尾」的 60 句：有门槛 **15** 句首位对、无门槛 **14** 句 → 门槛净 +1、方向正确，白名单保持仅 `hene`。顺带抓出一条 LM 侧真缺陷：`…最迫切的人物`（gold 任务）。读数不变。详见 [正文](docs/20261221-1823-短预设门槛A-B体检-豆包.md) · [当前开发进度](docs/20261221-1823-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1823-下一步待实现-豆包.md)。
 - **评测数据口径可见（0.9.552）**：`quick_eval.py` 现在文件不可读直接 `exit 2`（不再静默回退默认数据），并在开跑前打印 `DATA | lm/dict <路径> md5=<前8位>`。同时更正一条错误结论：157 句读数**不是** host 口径，`/tmp/pinyin_ime_cli.sh` 用 chroot 的 ld-linux 在宿主跑、传 chroot 宿主路径即 chroot 数据（md5 `14a15a0c`），与 PEAK30/1200 句可直接横比。读数不变。详见 [正文](docs/20261221-1811-评测数据口径可见-豆包.md) · [当前开发进度](docs/20261221-1811-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1811-下一步待实现-豆包.md)。

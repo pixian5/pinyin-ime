@@ -368,6 +368,7 @@ inline const std::unordered_map<std::string, std::string>& full_pinyin_preset_ma
         {"qingwenyixiazaochenjidian", "请问一下早晨几点"}, //
         {"yidianshi", "一点事"},     // 一点是→一点事
         {"henhao",   "很好"},        // 很薄→很好
+        {"henwen",   "很稳"},        // 很文/很问都不是词（157 句：我觉得这个系统很稳）
         {"tianqihenhao", "天气很好"}, //
         {"jintiantianqihenhao", "今天天气很好"}, //
         {"yiqian",   "以前"},        // 一千→以前
