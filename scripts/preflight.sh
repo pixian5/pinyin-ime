@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test tar_smoke)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -20,7 +20,7 @@ usage() {
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency\n'
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, tar -> tar_smoke\n'
 }
 
 normalize_step() {
@@ -64,6 +64,9 @@ normalize_step() {
         file_matrix_self_test|file_matrix|matrix)
             printf '%s\n' file_matrix_self_test
             ;;
+        tar_smoke|tar|portable)
+            printf '%s\n' tar_smoke
+            ;;
         *)
             return 1
             ;;
@@ -72,7 +75,7 @@ normalize_step() {
 
 show_steps() {
     printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency\n' >&2
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, tar -> tar_smoke\n' >&2
 }
 
 unknown_step() {
@@ -528,6 +531,31 @@ fi
 # 这一步用假包做负对照，确保它在真缺文件时确实会 FAIL。
 if should_run file_matrix_self_test; then
     run_step "file matrix self test" "file_matrix_self_test" bash scripts/test_file_matrix.sh
+fi
+
+# v0.9.585：第 14 步——便携 runtime tar 的「解 → 装 → 能用 → 卸」闭环。
+# 四通道里 tar 以前只被矩阵核了文件清单；install.sh 写错、装完 --check-install 报红、
+# uninstall.sh 误删 libime 共享数据，这三种都测不出来。产物不存在就 SKIP（不是 FAIL）：
+# 打包本身是另一条线（build_packages.sh runtime），不该让「没打包」把门禁染红。
+if should_run tar_smoke; then
+    TAR_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    TAR_CHROOT_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    TAR_VER=$(tr -d '[:space:]' < "$ROOT/VERSION")
+    TAR_HAVE=""
+    if [ -f "$TAR_CHROOT$TAR_CHROOT_REPO/VERSION" ] \
+        && sudo -n chroot "$TAR_CHROOT" test -f "$TAR_CHROOT_REPO/dist/pinyin-ime-runtime-$TAR_VER-x86_64.tar.gz" 2>/dev/null; then
+        TAR_HAVE="$TAR_CHROOT:$TAR_CHROOT_REPO/dist/pinyin-ime-runtime-$TAR_VER-x86_64.tar.gz"
+    fi
+    if [ -z "$TAR_HAVE" ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] tar smoke ===\n' "$step" "$TOTAL"
+        logf 'SKIP: chroot 内没有 %s 版 runtime tar（先 bash scripts/build_packages.sh runtime）\n' "$TAR_VER"
+        record_step "tar_smoke" 1 0 1
+        logf '=== [%d/%d] tar smoke SKIP (no artifact, 0s) ===\n' "$step" "$TOTAL"
+    else
+        run_step "tar_smoke.sh (便携包 解->装->能用->卸)" "tar_smoke" \
+            sudo -n chroot "$TAR_CHROOT" /bin/bash -lc "cd $TAR_CHROOT_REPO && exec bash packaging/tar_smoke.sh"
+    fi
 fi
 
 finish

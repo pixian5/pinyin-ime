@@ -1,3 +1,17 @@
+## v0.9.586（2026-12-22）
+
+tar 通道的闭环进常规门禁。
+
+- `scripts/preflight.sh` 新增第 14 步 `tar_smoke`（别名 `tar` / `portable`）：
+  **chroot 内有 `dist/pinyin-ime-runtime-<VERSION>-x86_64.tar.gz` 才跑，没有就 SKIP 而非 FAIL**
+  ——打包是另一条线，不该让「没打包」把门禁染红；但产物版本必须等于 `VERSION`，
+  过期的 tar 不跑（0.9.387 修过的「preflight 测旧代码」是同一个病）。
+  实测 6 秒跑完 20 条断言。
+- 踩坑记一笔：判定写成 `[ -x VERSION ]`（普通文件 `-x` 恒假）导致静默 SKIP，
+  结果是「步骤绿着、其实一条断言没跑」。改 `-f` 后真跑起来；SKIP 分支也补了原因。
+- 遗留（见 docs/20261222-0347-下一步待实现-豆包.md）：门禁不自己打包，
+  `VERSION` 一升就得手工重打 runtime tar，否则这步长期 SKIP。
+
 ## v0.9.585（2026-12-22）
 
 便携 runtime 包：从「只核文件清单」升级到「解出来真能用」。

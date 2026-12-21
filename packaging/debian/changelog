@@ -1,3 +1,10 @@
+pinyin-ime (0.9.586-1) unstable; urgency=medium
+
+  * tar 冒烟接进 preflight 第 14 步（tar_smoke）：chroot 内有本版 runtime tar
+    就跑，没有则 SKIP 而非 FAIL；过期产物不跑（等于测旧代码）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 04:20:00 +0800
+
 pinyin-ime (0.9.585-1) unstable; urgency=medium
 
   * runtime 便携包的 install.sh / uninstall.sh 支持 DESTDIR（标准做法，
