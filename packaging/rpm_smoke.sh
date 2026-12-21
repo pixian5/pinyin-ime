@@ -115,6 +115,14 @@ for f in quick_input_test libime_bench cloud_pinyin_test pinyin_corrector_test; 
     if printf '%s\n' "$LIST" | grep -q "/usr/bin/$f"; then bad "混入开发期二进制 $f"; else ok "不含 $f"; fi
 done
 
+# %post 必须刷新 fontconfig 缓存（与 deb postinst 对齐）
+SCRIPTS="$(rpm -qp --scripts "$NEW_RPM" 2>/dev/null)"
+if printf '%s' "$SCRIPTS" | grep -q "fc-cache"; then
+    ok "%post/%postun 含 fc-cache（字体装完立即生效）"
+else
+    bad "%post 缺 fc-cache（随包字体可能被 fontconfig 静默回退）"
+fi
+
 # 包元数据版本
 PKG_VER="$(rpm -qp --qf '%{VERSION}-%{RELEASE}\n' "$NEW_RPM" 2>/dev/null)"
 [ "$PKG_VER" = "${VERSION}-1" ] && ok "包元数据版本 $PKG_VER" || bad "包元数据版本 $PKG_VER != ${VERSION}-1"

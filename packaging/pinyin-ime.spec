@@ -48,6 +48,18 @@ addon 默认从 /usr/share/libime 加载数据；也可在
 %prep
 %setup -q
 
+%post
+# 与 deb 的 postinst 同理：字体装进 /usr/share/fonts 后必须刷新 fontconfig 缓存，
+# 否则 classicui.conf 里的 "WenQuanYi Micro Hei" 在缓存刷新前被静默回退。
+if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f >/dev/null 2>&1 || :
+fi
+
+%postun
+if command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f >/dev/null 2>&1 || :
+fi
+
 %install
 rm -rf %{buildroot}
 mkdir -p %{buildroot}

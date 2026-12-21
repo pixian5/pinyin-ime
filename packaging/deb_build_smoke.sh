@@ -126,6 +126,24 @@ else
     echo "  FAIL addon conf 版本 '${CONF_VER:-空}' != VERSION $VER" >&2
     fail=1
 fi
+# 控制脚本必须进包：postinst 负责装完立刻 fc-cache -f，
+# 否则随包字体在 fontconfig 缓存刷新前被静默回退（v0.9.578）
+$SUDO chroot "$CHROOT" bash -lc "rm -rf /tmp/debsmoke_ctrl && mkdir -p /tmp/debsmoke_ctrl && \
+    dpkg-deb -e ${MAIN_DEB#$CHROOT} /tmp/debsmoke_ctrl" >/dev/null 2>&1
+for ctrl in postinst postrm; do
+    if $SUDO test -f "$CHROOT/tmp/debsmoke_ctrl/$ctrl"; then
+        if $SUDO grep -q "fc-cache -f" "$CHROOT/tmp/debsmoke_ctrl/$ctrl" 2>/dev/null; then
+            echo "  ok   控制脚本 $ctrl 含 fc-cache -f"
+        else
+            echo "  FAIL 控制脚本 $ctrl 缺 fc-cache -f" >&2
+            fail=1
+        fi
+    else
+        echo "  FAIL 主包缺控制脚本 $ctrl" >&2
+        fail=1
+    fi
+done
+
 # 依赖必须可解析（缺库会在用户机器上表现为「装完不能跑」）
 MISSING=$($SUDO chroot "$CHROOT" ldd /tmp/debsmoke_x/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so 2>/dev/null | grep -c "not found")
 if [ "${MISSING:-1}" -eq 0 ]; then

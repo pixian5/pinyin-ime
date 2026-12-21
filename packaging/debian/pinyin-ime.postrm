@@ -1,0 +1,16 @@
+#!/bin/sh
+# pinyin-ime postrm（v0.9.578）：卸载后字体目录已消失，刷一次缓存，
+# 免得 fontconfig 缓存里继续指向已删除的 wqy-microhei.ttc。
+set -e
+
+case "$1" in
+    remove|purge)
+        if command -v fc-cache >/dev/null 2>&1; then
+            fc-cache -f >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

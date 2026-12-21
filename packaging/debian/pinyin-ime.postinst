@@ -1,0 +1,24 @@
+#!/bin/sh
+# pinyin-ime postinst（v0.9.578）
+#
+# 为什么需要：0.9.577 起随包提供 wqy-microhei.ttc，并靠
+# /etc/xdg/fcitx5/conf/classicui.conf 把候选窗字体设成 "WenQuanYi Micro Hei"。
+# 字体文件装进 /usr/share/fonts/truetype/pinyin-ime/ 之后，fontconfig 的缓存里
+# 还没有它；在缓存刷新之前，fc-match 会静默回退到系统字体——现象就是
+# 「包里有字体、配置也写了、候选窗却还是别的字体」，用户与排查者都看不出来。
+# 因此装完立刻刷一次缓存（失败不阻塞安装：只是延后生效，不该让 dpkg 红）。
+set -e
+
+case "$1" in
+    configure)
+        if command -v fc-cache >/dev/null 2>&1; then
+            fc-cache -f >/dev/null 2>&1 || true
+        fi
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

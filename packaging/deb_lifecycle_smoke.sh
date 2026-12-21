@@ -75,8 +75,23 @@ else
     bad "classicui.conf 未指向随包字体（配置与字体可能不匹配）"
 fi
 
-# ---------- B) purge 干净度 ----------
-log "B) purge：不残留包文件"
+# ---------- B) 字体可见性（classicui 指向的字体必须真被 fontconfig 认识） ----------
+log "B) 字体可见性：classicui 的字体名必须解析到随包文件"
+FAMILY=$(in_chroot "grep -m1 '^Font=' $CONF 2>/dev/null" | sed 's/^Font=//; s/^"//; s/".*$//; s/[[:space:]]*[0-9]*$//')
+if [ -n "$FAMILY" ]; then
+    MATCH=$(in_chroot "fc-match '$FAMILY' 2>/dev/null")
+    case "$MATCH" in
+        *wqy-microhei*) ok "fc-match \"$FAMILY\" → $(printf '%s' "$MATCH" | cut -d: -f1)" ;;
+        *) bad "fc-match \"$FAMILY\" 未命中随包字体（得到：${MATCH:-空}）——可能 fc-cache 未刷新" ;;
+    esac
+    N=$(in_chroot "fc-list 2>/dev/null | grep -ci wqy-microhei" | tr -d '[:space:]')
+    [ "${N:-0}" -ge 1 ] && ok "fc-list 能看到随包字体（$N 条）" || bad "fc-list 看不到 wqy-microhei（fontconfig 未收录）"
+else
+    bad "classicui.conf 里没有 Font= 行，无法验证字体链路"
+fi
+
+# ---------- C) purge 干净度 ----------
+log "C) purge：不残留包文件"
 # 用户数据不属于包，purge 后必须还在（否则就是动了用户数据）
 in_chroot "mkdir -p /root/.local/share/pinyin-ime && echo smoke > /root/.local/share/pinyin-ime/user_dict.txt" >/dev/null 2>&1
 in_chroot "dpkg --purge pinyin-ime-cli pinyin-ime" >/tmp/lifecycle_purge.log 2>&1 \
@@ -112,8 +127,8 @@ else
     bad "purge 连用户数据一起删了（严重：用户词库丢失）"
 fi
 
-# ---------- C) 双通道文件集合对齐 ----------
-log "C) 双通道文件集合对齐"
+# ---------- D) 双通道文件集合对齐 ----------
+log "D) 双通道文件集合对齐"
 if [ "$DO_BUILD_B" -eq 1 ]; then
     echo "  重编 addon（B 包要用当前源码的 so/conf，不能拿旧版本）…"
     if bash scripts/addon_build_test.sh >/tmp/lifecycle_addon.log 2>&1; then

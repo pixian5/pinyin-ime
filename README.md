@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.577`
+当前源码版本：`0.9.578`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **随包字体生效链路闭环（0.9.578）**：字体装进 `/usr/share/fonts` 后 fontconfig 缓存不更新，`classicui.conf` 指定的 `WenQuanYi Micro Hei` 会被静默回退到系统字体——等于白带 5.2MB 字体、RSS 优化不生效。deb `postinst`/`postrm` 与 rpm `%post`/`%postun` 补 `fc-cache -f`；`deb_lifecycle_smoke.sh` 新增「字体可见性」段（字体名从 `classicui.conf` 现取、`fc-match` 必须命中随包文件），14/14 ok。另核对：deb 成品 3.0MB，体积无需优化。详见 [正文](docs/20261222-0159-随包字体生效链路闭环-豆包.md) · [当前开发进度](docs/20261222-0159-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0159-下一步待实现-豆包.md)。
 - **deb 安装生命周期真验 + 双通道内容对齐（0.9.577）**：新增 `packaging/deb_lifecycle_smoke.sh`（conffile 升级保留用户修改 / `purge` 不残留也不删用户词库 / 两条 deb 通道行为文件集合必须一致），12/12 ok。顺带修：A 通道缺配置模板·classicui·随包字体·许可证（deb 用户候选窗字体静默回退），B 通道缺 README 宣传的 `scripts/user_dict.py` 等 3 个工具（rpm/tar 用户根本没有）。详见 [正文](docs/20261222-0137-deb安装生命周期与双通道对齐-豆包.md) · [当前开发进度](docs/20261222-0137-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0137-下一步待实现-豆包.md)。
 - **RPM 通道首次真装与升级验证（0.9.576）**：rpm 侧此前只校验 md5、从不真装也从不验升级；新增 `packaging/rpm_smoke.sh`（spec `%files` 14 项清单核对 + `rpm --root` 隔离真装 + 0.9.233→当前版本升级 + 同版本重装幂等断言），48/48 ok。同时修 spec `%changelog` 十几条同版本记录、addon `pinyinime.conf` 改 VERSION 后不更新（`CMAKE_CONFIGURE_DEPENDS`）、`package.json` 版本字段长期漂移。详见 [正文](docs/20261222-0103-RPM通道首次真装与升级验证-豆包.md) · [当前开发进度](docs/20261222-0103-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0103-下一步待实现-豆包.md)。
 - **CLI wrapper 持久化（0.9.575）**：门禁 wrapper 原只在 `/tmp/pinyin_ime_cli.sh`，被系统清理后四个入口同时取不到 CLI、所有 chroot 口径检查整片假红；`rebuild_gate_cli.sh` 改为双写 `/tmp` + `<repo>/build/`，`gate-status.sh`/`gate-calib.py`/`gate_data_ab.py` 默认先找 `build/` 再回落；删 `/tmp` wrapper 实测 chroot 口径 `state ok`、`test_gate_status` 84/84。详见 [正文](docs/20261222-0025-CLI-wrapper持久化-豆包.md) · [当前开发进度](docs/20261222-0025-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0025-下一步待实现-豆包.md)。

@@ -1,3 +1,12 @@
+pinyin-ime (0.9.578-1) unstable; urgency=medium
+
+  * 随包字体装完立即 fc-cache -f（postinst/postrm），否则 classicui 指定的
+    "WenQuanYi Micro Hei" 在缓存刷新前被 fontconfig 静默回退
+  * rpm %post/%postun 同样刷新 fontconfig 缓存
+  * deb_lifecycle_smoke 新增 C 段字体可见性：classicui 的字体名必须解析到随包文件
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 02:00:00 +0800
+
 pinyin-ime (0.9.577-1) unstable; urgency=medium
 
   * A 通道与 B 通道对齐：补 usr/share/fcitx5/conf/pinyinime.conf、classicui.conf、

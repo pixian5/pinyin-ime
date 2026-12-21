@@ -1256,6 +1256,14 @@ check "classicui.conf 与字体在 B 通道同时安装"     bash -c 'grep -q "c
 # addon_build_test 的 rsync --delete 不许删 dist/（rpm 升级起点旧包就放在那）
 check "addon_build_test 同步时保留 dist/（否则删掉 rpm 升级起点旧包）"     bash -c 'grep -q -- "--exclude dist" scripts/addon_build_test.sh'
 
+echo "=== 字体生效链路守卫（v0.9.578）==="
+# 包里有字体、classicui 也写了字体名，但 fontconfig 缓存没刷新 → 候选窗静默回退到系统字体。
+check "deb postinst 存在且刷新 fontconfig 缓存"     bash -c 'test -x packaging/debian/pinyin-ime.postinst && grep -q "fc-cache -f" packaging/debian/pinyin-ime.postinst && grep -q "#DEBHELPER#" packaging/debian/pinyin-ime.postinst'
+check "deb postrm 卸载后也刷缓存"     grep -q "fc-cache -f" packaging/debian/pinyin-ime.postrm
+check "rpm %post 刷新 fontconfig 缓存"     bash -c 'grep -q "^%post$" packaging/pinyin-ime.spec && grep -q "fc-cache -f" packaging/pinyin-ime.spec'
+check "lifecycle 冒烟验字体可见性（fc-match 命中随包文件）"     bash -c 'grep -q "fc-match" packaging/deb_lifecycle_smoke.sh && grep -q "wqy-microhei" packaging/deb_lifecycle_smoke.sh'
+check "classicui 的字体名与随包字体 family 一致"     bash -c 'grep -q "WenQuanYi Micro Hei" packaging/classicui.conf'
+
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then
     fail=1

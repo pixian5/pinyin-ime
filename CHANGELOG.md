@@ -1,3 +1,19 @@
+## v0.9.578（2026-12-22）
+
+随包字体「装了但不生效」的闭环。
+
+- 0.9.577 起包内带 `wqy-microhei.ttc`，并由 `classicui.conf` 指定 `WenQuanYi Micro Hei`。
+  但字体装进 `/usr/share/fonts/truetype/pinyin-ime/` 后，fontconfig 缓存里还没有它；
+  缓存刷新之前 `fc-match` 会静默回退到系统字体——现象是「包里有字体、配置也写了、
+  候选窗却还是别的字体」，用户和排查者都看不出来。
+- 修：deb `postinst` / `postrm` 与 rpm `%post` / `%postun` 都执行 `fc-cache -f`
+  （失败不阻塞安装：延后生效可以接受，让包管理器红掉不行）。
+- `packaging/deb_lifecycle_smoke.sh` 新增 C 段：从 `classicui.conf` 取出字体名，
+  `fc-match` 必须命中 `wqy-microhei`，且 `fc-list` 能看到该字体。
+  这样「配置写的字体名」与「实际可解析的字体」被绑在一起，任一侧漂移都会红。
+- 顺带核对：deb 包实际体积 **3.0MB**（字体 5.2MB + char_trigram 3.2MB + so 1.2MB 压缩而来），
+  此前担心的「涨到 6MB」不成立，不做体积优化。
+
 ## v0.9.577（2026-12-22）
 
 两条 deb 通道内容对齐——同版本装出来效果不同，用户可感知。
