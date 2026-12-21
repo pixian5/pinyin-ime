@@ -221,24 +221,45 @@ logf() {
 }
 
 # v0.9.587：产物陈旧必须显式说出来。
+# v0.9.588：把口径从「只看 runtime tar」推广到 deb / rpm —— 三条产物都会过期，
+# 而对应验证（tar_smoke、deb_build_smoke）都在 SKIP 谱系里：没产物就跳过，
+# 跳过时日志只有一行，看着还挺正常。
+#
 # tar_smoke 在「chroot 里没有本版 runtime tar」时是 SKIP 而非 FAIL——这是刻意的
-# （打包属另一条线），但连续几版都 SKIP，就等于这步悄悄消失了，而且日志里只有一行
-# 「SKIP」很容易被当成正常。这里在开跑前把「dist 是旧版」喊出来。
+# （打包属另一条线，不该染红门禁），但要让人看得见「dist 落后了」。
 warn_stale_packages() {
     local chroot="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
     local repo="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
     [ -d "$chroot" ] || return 0
-    local want latest
+    local want stale=0
     want=$(tr -d '[:space:]' < "$ROOT/VERSION")
-    latest=$(sudo -n chroot "$chroot" /bin/sh -c \
-        "ls $repo/dist/pinyin-ime-runtime-*.tar.gz 2>/dev/null | sed 's/.*runtime-\(.*\)-[^-]*\\.tar\\.gz/\1/' | sort -V | tail -1" \
-        2>/dev/null)
-    [ -n "$latest" ] || return 0
-    if [ "$latest" != "$want" ]; then
-        logf 'WARN: chroot dist 里最新 runtime tar 是 %s，VERSION 是 %s → tar_smoke 会 SKIP\n' \
-            "$latest" "$want"
-        logf 'WARN: 需要重新打包：bash scripts/build_packages.sh runtime\n'
-    fi
+    # 一次 chroot 调用拿三族产物各自的最新版本；没有该族就输出空。
+    local listing
+    listing=$(sudo -n chroot "$chroot" /bin/sh -c "
+        cd $repo/dist 2>/dev/null || exit 0
+        for f in tar deb rpm; do
+            case \$f in
+                tar) pat='pinyin-ime-runtime-*.tar.gz' ;;
+                deb) pat='pinyin-ime_*_amd64.deb' ;;
+                rpm) pat='pinyin-ime-*-1.*.rpm' ;;
+            esac
+            v=\$(ls \$pat 2>/dev/null | sed -e 's/^pinyin-ime-runtime-//' -e 's/^pinyin-ime_//' -e 's/^pinyin-ime-//' | sed -e 's/-.*//' -e 's/_.*//' | sort -V | tail -1)
+            echo \$f \$v
+        done" 2>/dev/null) || return 0
+    local fam ver
+    while read -r fam ver; do
+        [ -n "$fam" ] || continue
+        [ -n "$ver" ] || continue
+        if [ "$ver" != "$want" ]; then
+            stale=1
+            logf 'WARN: dist 里最新 %s 产物是 %s，VERSION 是 %s\n' "$fam" "$ver" "$want"
+            case "$fam" in
+                tar) [ "$ver" != "$want" ] && logf 'WARN: tar_smoke 会 SKIP；重打：bash scripts/build_packages.sh runtime\n' ;;
+                *) logf 'WARN: 对应打包/冒烟步骤会用到旧包；重打：bash scripts/build_packages.sh %s\n' "$fam" ;;
+            esac
+        fi
+    done <<< "$listing"
+    [ "$stale" -eq 1 ] || return 0
 }
 warn_stale_packages
 
@@ -598,8 +619,8 @@ if should_run addon_prefix; then
         record_step "addon_prefix" 1 0 1
         logf '=== [%d/%d] addon prefix probe SKIP (no CLI, 0s) ===\n' "$step" "$TOTAL"
     else
-        run_step "test_addon_prefix_probe.sh (addon 探测语义)" "addon_prefix" \
-            sudo -n chroot "$AP_CHROOT" /bin/bash -lc "cd $AP_REPO && exec bash scripts/test_addon_prefix_probe.sh"
+        run_step "test_addon_prefix_probe.sh (addon 探测语义 + 负对照)" "addon_prefix" \
+            sudo -n chroot "$AP_CHROOT" /bin/bash -lc "cd $AP_REPO && exec bash scripts/test_addon_prefix_probe.sh --selftest"
     fi
 fi
 

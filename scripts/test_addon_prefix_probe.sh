@@ -10,8 +10,13 @@
 #   3) 指一个没有 addon 的空前缀 → 回落系统路径（不能报 addon-missing 假警）
 #   4) env 完全不设 → 与 0.9.584 行为一致（走固定前缀表）
 #
+# --selftest：先跑一条「负对照」，证明第 1 条断言真有判别力——
+#   把 share 目录形状写错（多套一层），share_prefix() 解析不出 prefix，必须回落系统路径。
+#   如果错形状仍命中前缀内，说明断言 1 恒绿，整个脚本没有意义 → 直接 FAIL。
+#   （v0.9.588：这条负对照以前是手工跑的，容易被遗忘。）
+#
 # 用法（须在 chroot 内跑，因为要执行 x86_64 CLI）：
-#   sudo chroot /home/user/chroots/noble24 bash -lc 'cd /src347 && bash scripts/test_addon_prefix_probe.sh'
+#   sudo chroot /home/user/chroots/noble24 bash -lc 'cd /src347 && bash scripts/test_addon_prefix_probe.sh [--selftest]'
 # 退出码：0 全绿；1 有失败项；2 环境缺失
 set -uo pipefail
 
@@ -69,7 +74,23 @@ print("NO-ADDON-ITEM")
 '
 }
 
+SELFTEST=0
+[ "${1:-}" = "--selftest" ] && SELFTEST=1
+
 printf '[ADDON PREFIX PROBE] 语义核对\n'
+
+if [ "$SELFTEST" -eq 1 ]; then
+    # 负对照：形状错 → 不该命中 A。命中就说明断言 1 没有判别力。
+    got=$(addon_path "$BASE/a/share/pinyin-ime/extra-layer")
+    case "$got" in
+        "$BASE/a/"*)
+            bad "负对照失效：share 目录形状写错仍命中前缀内（$got），断言 1 可能是恒绿"
+            ;;
+        *)
+            pass "负对照：share 目录形状写错 → 回落系统（断言 1 有判别力）"
+            ;;
+    esac
+fi
 
 got=$(addon_path "$BASE/a/share/pinyin-ime")
 if [ "$got" = "$BASE/a/lib/$MULTIARCH/fcitx5/libpinyinime.so" ]; then
