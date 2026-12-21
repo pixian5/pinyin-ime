@@ -282,8 +282,27 @@ mkdir -p "$DEST"
 tar cf - usr etc | tar xf - -C "${DEST:-/}"
 # 记录本次安装的文件（相对路径，不带 DEST 前缀），供 uninstall.sh 精确删除。
 # 记相对路径的好处：同一个包换个 DESTDIR 也能卸载，不用改清单。
+LIST="$DEST/usr/share/doc/pinyin-ime/installed-files.txt"
 mkdir -p "$DEST/usr/share/doc/pinyin-ime"
-find usr -type f | sed 's#^#/#' > "$DEST/usr/share/doc/pinyin-ime/installed-files.txt"
+NEWLIST=$(mktemp)
+find usr -type f | sed 's#^#/#' > "$NEWLIST"
+# v0.9.592：覆盖升级时清掉「旧版有、新版没有」的文件。
+# 不做的话这些文件永远留着：uninstall 只按**当前**清单删，旧清单早被覆盖，
+# 于是升级过的机器越用越脏（deb/rpm 由包管理器处理，tar 只能自己来）。
+# 白名单：libime 共享数据（0.9.197 既定行为）、etc/ 下的配置文件（用户可能改过）。
+if [ -s "$LIST" ]; then
+    while IFS= read -r rel; do
+        [ -n "$rel" ] || continue
+        case "$rel" in
+            /usr/share/libime/*) continue ;;
+            /etc/*) continue ;;
+        esac
+        if ! grep -qxF "$rel" "$NEWLIST"; then
+            rm -f "$DEST$rel" 2>/dev/null || true
+        fi
+    done < "$LIST"
+fi
+mv "$NEWLIST" "$LIST"
 if [ -z "$DEST" ]; then
     # v0.9.194：headless（容器/CI）里没有 DISPLAY 时 fcitx5 -r 会挂住，不能无条件调用
     if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then

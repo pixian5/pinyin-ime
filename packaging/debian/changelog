@@ -1,3 +1,11 @@
+pinyin-ime (0.9.592-1) unstable; urgency=medium
+
+  * 便携包覆盖升级时清掉「旧版有、新版没有」的文件（否则卸载永远删不掉，越用越脏；
+    libime 共享数据与 etc 配置入白名单不删）
+  * tar 冒烟加 3.6 段用合成旧包验证这条（含「没误删共享数据/配置」）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 07:50:00 +0800
+
 pinyin-ime (0.9.591-1) unstable; urgency=medium
 
   * 新增 test_share_dir_probe.sh（share dir 三级解析 4 条断言），进 preflight

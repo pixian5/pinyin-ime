@@ -232,6 +232,61 @@ else
     fi
 fi
 
+# ---------- 3.6 升级清掉旧版遗留文件（v0.9.592） ----------
+# uninstall 只按**当前**清单删，旧清单在升级时就被覆盖了。于是「旧版有、新版没有」的文件
+# 会永远留着：升级过的机器越用越脏，而任何一次卸载核对都发现不了（它不在清单里）。
+# 这里用合成旧包（当前包 + 一个多余文件）把这条路走一遍。
+log "升级清理旧版遗留文件（合成旧包：多一个 legacy 文件）"
+SYN="$WORK/synpkg"
+rm -rf "$SYN" "$WORK/root-syn"
+mkdir -p "$SYN" "$WORK/root-syn"
+if cp -a "$TOPDIR" "$SYN/pkgtop" 2>/dev/null; then
+    printf 'legacy\n' > "$SYN/pkgtop/usr/share/pinyin-ime/legacy-removed.txt"
+    [ -f "$SYN/pkgtop/BUILD-INFO.txt" ] && \
+        sed -i 's/^version=.*/version=0.0.1-synthetic/' "$SYN/pkgtop/BUILD-INFO.txt"
+    SDEST="$WORK/root-syn"
+    if DESTDIR="$SDEST" sh "$SYN/pkgtop/install.sh" >"$WORK/syn-old.log" 2>&1; then
+        ok "合成旧包装上"
+        if [ -e "$SDEST/usr/share/pinyin-ime/legacy-removed.txt" ]; then
+            ok "旧版多出的文件确实在位（前提成立，否则后面的断言是空转）"
+        else
+            bad "合成旧包没带上 legacy 文件，本条验证无效"
+        fi
+        if DESTDIR="$SDEST" sh "$TOPDIR/install.sh" >"$WORK/syn-new.log" 2>&1; then
+            ok "新版覆盖装上"
+        else
+            bad "新版覆盖装失败"; tail -5 "$WORK/syn-new.log"
+        fi
+        if [ -e "$SDEST/usr/share/pinyin-ime/legacy-removed.txt" ]; then
+            bad "升级后旧版遗留文件仍在（卸载永远删不掉它）"
+        else
+            ok "升级后旧版遗留文件被清掉"
+        fi
+        if [ -s "$SDEST/usr/share/libime/zh_CN.lm" ] && [ -s "$SDEST/usr/share/libime/sc.dict" ]; then
+            ok "清理没误删 libime 共享数据"
+        else
+            bad "清理误删了 libime 共享数据"
+        fi
+        if [ -e "$SDEST/etc/xdg/fcitx5/conf/classicui.conf" ]; then
+            ok "清理没误删 etc 配置（用户可能改过字体）"
+        else
+            bad "清理误删了 etc 配置"
+        fi
+        ver=$("$SDEST/usr/bin/pinyin_ime_cli" --version 2>/dev/null \
+              | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' | head -1)
+        if [ "$ver" = "$VER" ]; then
+            ok "清理后 CLI 仍是新版 $VER"
+        else
+            bad "清理后 CLI 版本异常：${ver:-未知}"
+        fi
+        DESTDIR="$SDEST" sh "$TOPDIR/uninstall.sh" >/dev/null 2>&1 || true
+    else
+        bad "合成旧包装不上"; tail -5 "$WORK/syn-old.log"
+    fi
+else
+    bad "无法复制包内容做合成旧包"
+fi
+
 # ---------- 4. 卸载 ----------
 log "DESTDIR 卸载（libime 共享数据必须保留）"
 if DESTDIR="$DEST" sh "$TOPDIR/uninstall.sh" >"$WORK/uninstall.log" 2>&1; then
