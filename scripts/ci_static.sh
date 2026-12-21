@@ -1264,6 +1264,16 @@ check "rpm %post 刷新 fontconfig 缓存"     bash -c 'grep -q "^%post$" packag
 check "lifecycle 冒烟验字体可见性（fc-match 命中随包文件）"     bash -c 'grep -q "fc-match" packaging/deb_lifecycle_smoke.sh && grep -q "wqy-microhei" packaging/deb_lifecycle_smoke.sh'
 check "classicui 的字体名与随包字体 family 一致"     bash -c 'grep -q "WenQuanYi Micro Hei" packaging/classicui.conf'
 
+echo "=== 安装自检覆盖守卫（v0.9.579）==="
+# --check-install 漏了「字体」「用户词典工具」两样 0.9.577 才补进包的东西；
+# 现在放进 items 但刻意不进 warns（不改变退出码语义，自编译用户不该变 warn）。
+check "check-install 探测随包字体（含 PINYIN_IME_FONT_FILE 覆盖）"     bash -c 'grep -q "PINYIN_IME_FONT_FILE" cpp/pinyin_ime_cli.cpp && grep -q "wqy-microhei.ttc" cpp/pinyin_ime_cli.cpp'
+check "check-install 探测 scripts/user_dict.py"     grep -q "scripts/user_dict.py" cpp/pinyin_ime_cli.cpp
+# reason 一旦非空就会进 warns、把退出码从 0 抬到 1；这两项必须始终传空。
+check "两项可选件不引入 warn 原因词（reason 传空）"     bash -c '! grep -qE "font-missing|tools-missing" cpp/pinyin_ime_cli.cpp'
+check "install_selftest 断言字体与工具在装好后真的在"     bash -c 'grep -q "可选件" scripts/install_selftest.sh'
+check "json 单测覆盖 7 项"     bash -c 'grep -q "user_dict.py" tests/test_check_install_json.py && grep -q "\"font\"" tests/test_check_install_json.py'
+
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then
     fail=1

@@ -34,8 +34,8 @@ Architecture: any
 # 实测报 `trying to overwrite '/usr/bin/pinyin_ime_cli', which is also in package pinyin-ime 0.9.573`。
 # 因此放宽到 `<< 0.9.574`，覆盖所有历史单包；0.9.574 起 build_packages.sh 的 deb 不再装 CLI。
 # Replaces 用 `<=`（连同版单包也能接管），Breaks 只能用 `<<`（同版主包不能和自己互斥）。
-Replaces: pinyin-ime (<= 0.9.578)
-Breaks: pinyin-ime (<< 0.9.578)
+Replaces: pinyin-ime (<= 0.9.579)
+Breaks: pinyin-ime (<< 0.9.579)
 Depends: libimecore0, libimepinyin0, ${shlibs:Depends}
 Description: Command-line pinyin input method (standalone CLI)
  Standalone command-line interface for pinyin-ime, without fcitx5 dependency.

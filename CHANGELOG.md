@@ -1,3 +1,17 @@
+## v0.9.579（2026-12-22）
+
+`--check-install` 补两项可选件探测：字体与用户词典工具。
+
+- 背景：0.9.577 把随包字体、`scripts/user_dict.py` 补进两个后端，0.9.578 让字体真正生效，
+  但 `--check-install` 原文只查 5 项（lm/dict/addon/lexicon/char_trigram），
+  用户装完没有任何入口确认「字体和工具到底到没到位」。
+- 新增 items：`font`（`/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc`，
+  可用 `PINYIN_IME_FONT_FILE` 覆盖）、`user_dict.py`（`$shareDir/scripts/user_dict.py`）。
+- **刻意不设 reason、不进 warns、不改退出码**：自编译/自装用户本来没有这两样，
+  让他们从 `ok` 变 `warn` 是行为回归。缺的时候 `detail` 直接写明
+  「可选件：缺失时候选窗会回退系统字体」「可选件：README 宣传的用户词典管理工具」。
+- 测试 `test_check_install_json.py::test_items_cover_core_probes` 由 5 项扩到 7 项。
+
 ## v0.9.578（2026-12-22）
 
 随包字体「装了但不生效」的闭环。

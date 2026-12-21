@@ -44,10 +44,13 @@ class CheckInstallJsonTest(unittest.TestCase):
         self.assertIn(doc["result"], ("ok", "warn"))
         self.assertEqual(doc["exit"], p.returncode, "JSON 里的 exit 必须等于真实退出码")
 
-    def test_items_cover_five_probes(self):
+    def test_items_cover_core_probes(self):
+        # v0.9.579：核心 5 项 + 2 项可选件（font / user_dict.py）。
+        # 可选件不进 warns、不影响退出码，但必须出现在 items 里，否则装机后无从确认。
         doc = json.loads(self._run("--json").stdout)
         names = [it["item"] for it in doc["items"]]
-        for want in ("lm", "dict", "addon", "lexicon.txt", "char_trigram.bin"):
+        for want in ("lm", "dict", "addon", "lexicon.txt", "char_trigram.bin",
+                     "font", "user_dict.py"):
             self.assertIn(want, names)
         for it in doc["items"]:
             self.assertIn("path", it)

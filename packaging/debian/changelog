@@ -1,3 +1,11 @@
+pinyin-ime (0.9.579-1) unstable; urgency=medium
+
+  * --check-install 增加两项可选件探测：随包字体（font）与用户词典工具（scripts/user_dict.py）
+    刻意不进 warns、不影响退出码，避免自编译用户从 ok 变 warn
+  * 支持 PINYIN_IME_FONT_FILE 覆盖字体路径（与 PINYIN_IME_SHARE_DIR 同风格）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 02:25:00 +0800
+
 pinyin-ime (0.9.578-1) unstable; urgency=medium
 
   * 随包字体装完立即 fc-cache -f（postinst/postrm），否则 classicui 指定的

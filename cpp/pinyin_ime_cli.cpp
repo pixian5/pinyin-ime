@@ -285,7 +285,7 @@ void usage(const char *prog) {
         << "  --json          行模式输出 JSON 数组（方便程序化调用）\n"
         << "  --stats         打印引擎统计（词典/LM/内存）后退出\n"
         << "  --version       显示版本号后退出\n"
-        << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"        << "  --check-install 安装自检：数据新旧/词典/addon/补充词库/重排模型，一条命令看装齐没\n"
+        << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"        << "  --check-install 安装自检：数据新旧/词典/addon/补充词库/重排模型/字体/用户工具，一条命令看装齐没\n"
         << "                   （非默认前缀可用 PINYIN_IME_SHARE_DIR / PINYIN_ADDON_DIR 覆盖目录）\n"
         << "                   配合 --json 输出机器可读结果（jq .result）\n"
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
@@ -1332,7 +1332,7 @@ int main(int argc, char **argv) {
     std::string dictExportFile;   // --dict-export F
     std::string dictSearchKey;    // --dict-search K
     bool doctorMode = false;      // --doctor：一键诊断
-    bool checkInstallMode = false; // --check-install：安装自检（数据新旧/addon/补充词库/重排模型，v0.9.564）
+    bool checkInstallMode = false; // --check-install：安装自检（数据新旧/addon/补充词库/重排模型/字体/用户工具，v0.9.564 起，v0.9.579 加后两项）
     bool numConvert = false;     // --num：数字转中文（逐位）
     bool numAmount = false;      // --num-amount：数字转中文金额
     bool numUpper = false;       // --num-upper：大写数字
@@ -1844,6 +1844,27 @@ int main(int argc, char **argv) {
             } else {
                 push_item(e.first, path, "missing " + path, false, e.second);
             }
+        }
+
+        // v0.9.579：再探两项「可选件」——随包字体与 README 宣传的用户词典工具。
+        // 刻意让 reason 保持为空（不进 warns、不影响退出码）：自编译/自装用户本来就没有这两样，
+        // 把他们从 ok 变成 warn 属于行为回归。但 0.9.577/0.9.578 刚把这两样补进发行包，
+        // 用户装完没有任何入口能确认「字体和工具到底到没到位」，所以放进 items 供人看。
+        const char *fontEnv = std::getenv("PINYIN_IME_FONT_FILE");
+        const std::string fontFile = (fontEnv && *fontEnv)
+            ? fontEnv : "/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc";
+        if (pinyin_ime::probe_data_file(fontFile).exists) {
+            push_item("font", fontFile, pinyin_ime::describe_data_file(fontFile), true, "");
+        } else {
+            push_item("font", fontFile,
+                      "missing（可选件：缺失时候选窗会回退系统字体）", false, "");
+        }
+        const std::string toolFile = dataDir + "/scripts/user_dict.py";
+        if (pinyin_ime::probe_data_file(toolFile).exists) {
+            push_item("user_dict.py", toolFile, pinyin_ime::describe_data_file(toolFile), true, "");
+        } else {
+            push_item("user_dict.py", toolFile,
+                      "missing（可选件：README 宣传的用户词典管理工具）", false, "");
         }
 
         std::string joined = "ok";

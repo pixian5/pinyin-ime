@@ -53,6 +53,18 @@ case "$RESULT" in
         exit 3
         ;;
 esac
+# v0.9.579：字体与用户词典工具是「可选件」，不进 warns、不影响退出码，
+# 所以 RESULT ok 并不代表它们在。门禁场景是「装了当前 deb 的机器」，这两样必须真的在，
+# 否则就是包内容又漂了（0.9.577 之前 A 通道就一直缺它们）。
+for opt in font user_dict.py; do
+    if printf '%s\n' "$OUT" | grep -qE "^DOCTOR \| $opt .*size=[0-9]+"; then
+        echo "  ok   可选件 $opt 已就位"
+    else
+        echo "INSTALL SELFTEST | 可选件 $opt 缺失（$OUT 里没有 size= 行）" >&2
+        exit 3
+    fi
+done
+
 # v0.9.567：机器可读路径（--check-install --json）与文本路径共用同一份探测，但输出分支不同，
 # 这里一并验，避免 JSON 分支回归（装机脚本依赖它）。
 JOUT=$($SUDO chroot "$CHROOT" "$CLI" "$LM" "$DICT" --check-install --json 2>&1)
