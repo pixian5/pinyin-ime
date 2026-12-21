@@ -1,3 +1,9 @@
+pinyin-ime (0.9.591-1) unstable; urgency=medium
+
+  * 新增 test_share_dir_probe.sh（share dir 三级解析 4 条断言），进 preflight
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 07:20:00 +0800
+
 pinyin-ime (0.9.590-1) unstable; urgency=medium
 
   * --check-install 未设 env 时从 lm 路径反推 share dir（便携/DESTDIR 少两个手工 env；

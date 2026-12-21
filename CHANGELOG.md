@@ -1,3 +1,15 @@
+## v0.9.591（2026-12-22）
+
+给上一轮的「从 lm 路径反推」补无条件的单测（此前只被 tar_smoke 间接覆盖）。
+
+- 新增 `scripts/test_share_dir_probe.sh`，4 条断言（进 preflight 第 15 步，4 秒）：
+  1. **env 最高优先**：即使 env 指的目录没有数据文件，也照 env 判，不偷偷换成别处
+     （用户明确指了地方，判定就该落在那儿，缺数据就报缺）；
+  2. 不设 env + `<prefix>/share/libime/x.lm` + `<prefix>/share/pinyin-ime` 有数据 → 用反推的；
+  3. 反推出的目录**没有数据文件** → 回落默认（空目录不能当成「就是这里」）；
+  4. lm 路径形状不符（多一层目录）→ 回落默认，不做多层猜测。
+- preflight 16 步：`… file_matrix_self_test · addon_prefix · share_dir · tar_smoke`。
+
 ## v0.9.590（2026-12-22）
 
 `--check-install` 不再逼便携用户手工 export 两个变量。

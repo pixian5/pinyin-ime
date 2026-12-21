@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix tar_smoke)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -20,7 +20,7 @@ usage() {
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, tar -> tar_smoke\n'
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
 }
 
 normalize_step() {
@@ -67,6 +67,9 @@ normalize_step() {
         addon_prefix|addonprefix|addon_probe)
             printf '%s\n' addon_prefix
             ;;
+        share_dir|sharedir|share_probe)
+            printf '%s\n' share_dir
+            ;;
         tar_smoke|tar|portable)
             printf '%s\n' tar_smoke
             ;;
@@ -78,7 +81,7 @@ normalize_step() {
 
 show_steps() {
     printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, tar -> tar_smoke\n' >&2
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n' >&2
 }
 
 unknown_step() {
@@ -579,7 +582,7 @@ if should_run file_matrix_self_test; then
     run_step "file matrix self test" "file_matrix_self_test" bash scripts/test_file_matrix.sh
 fi
 
-# v0.9.585：第 14 步——便携 runtime tar 的「解 → 装 → 能用 → 卸」闭环。
+# v0.9.585：第 16 步——便携 runtime tar 的「解 → 装 → 能用 → 卸」闭环。
 # 四通道里 tar 以前只被矩阵核了文件清单；install.sh 写错、装完 --check-install 报红、
 # uninstall.sh 误删 libime 共享数据，这三种都测不出来。产物不存在就 SKIP（不是 FAIL）：
 # 打包本身是另一条线（build_packages.sh runtime），不该让「没打包」把门禁染红。
@@ -604,7 +607,27 @@ if should_run tar_smoke; then
     fi
 fi
 
-# v0.9.587：第 15 步——addon 探测「先认自己这一套，再认系统」的语义核对。
+# v0.9.591：第 15 步——share dir 三级解析（env → lm 路径反推 → 默认）的语义核对。
+# 0.9.590 引入的反推逻辑此前只被 tar_smoke 间接覆盖（要先真打一个 tar），
+# 而它决定「多套安装并存时判定落到谁身上」，值得用假前缀直测四条。
+if should_run share_dir; then
+    SD_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    SD_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    SD_OK=0
+    [ -x "$SD_CHROOT$SD_REPO/cpp/build/pinyin_ime_cli" ] && SD_OK=1
+    if [ "$SD_OK" -eq 0 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] share dir probe ===\n' "$step" "$TOTAL"
+        logf 'SKIP: chroot 内没有可执行 CLI（先 bash scripts/rebuild_gate_cli.sh）\n'
+        record_step "share_dir" 1 0 1
+        logf '=== [%d/%d] share dir probe SKIP (no CLI, 0s) ===\n' "$step" "$TOTAL"
+    else
+        run_step "test_share_dir_probe.sh (share dir 三级解析)" "share_dir" \
+            sudo -n chroot "$SD_CHROOT" /bin/bash -lc "cd $SD_REPO && exec bash scripts/test_share_dir_probe.sh"
+    fi
+fi
+
+# v0.9.587：第 14 步——addon 探测「先认自己这一套，再认系统」的语义核对。
 # 0.9.585 修的是真 bug（非默认前缀时拿系统那份冒充自己、给出假 ok），
 # 但那段逻辑此前只被 tar_smoke 间接覆盖（必须先真打一个 tar）。这里用假前缀直接钉住。
 if should_run addon_prefix; then
