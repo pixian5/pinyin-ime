@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build install_selftest probe_fixture bench_snapshot peak30 path_consistency)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -45,6 +45,9 @@ normalize_step() {
             ;;
         probe_fixture|probe|latency_probe)
             printf '%s\n' probe_fixture
+            ;;
+        addon_smoke|smoke|addon_runtime)
+            printf '%s\n' addon_smoke
             ;;
         install_selftest|selftest|check_install)
             printf '%s\n' install_selftest
@@ -335,6 +338,13 @@ if should_run addon_build; then
 fi
 
 # v0.9.565：chroot 内跑 --check-install，断言「装齐」（数据/词典/addon/补充词库/重排模型）。
+# v0.9.568：addon_build 只证明「编得出」，这里真的把 fcitx5 起起来验「加载得上」。
+# 依赖 addon_build 刚产出的 /tmp/addon_build_ci/libpinyinime.so，所以排在它后面。
+if should_run addon_smoke; then
+    run_step "addon_runtime_smoke.sh (fcitx5 loads addon)" "addon_smoke" \
+        bash scripts/addon_runtime_smoke.sh
+fi
+
 if should_run install_selftest; then
     run_step "install_selftest.sh (--check-install)" "install_selftest" \
         bash scripts/install_selftest.sh

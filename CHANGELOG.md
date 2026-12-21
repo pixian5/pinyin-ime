@@ -1,3 +1,12 @@
+## v0.9.568（2026-12-21）
+
+**addon 运行期冒烟：真的把 fcitx5 起起来验加载。**
+
+- 新增 `scripts/addon_runtime_smoke.sh`：Xvfb + `dbus-run-session` 起无头 fcitx5，断言 `loadAddon() with pinyinime` / `Loaded addon pinyinime` / `pinyinime: loaded lm=` / `pinyinime: DATA | lm` / `Found 1 input method(s)`。
+- 默认用 `addon_build_test.sh` 产物替换 chroot 内 addon（`*.smoke.bak` 备份、`trap EXIT` 恢复），验当前源码；`SMOKE_SO` 可做负路径。
+- 接入 preflight **第 9 步**（11 → 12 步，12s）。
+- 修复两类挂死：`xvfb-run + fcitx5 -d` 的 daemon 看护进程使 bus 不释放；宿主 `pkill -f` 匹配到执行脚本自身命令行（实测两次把 shell 杀掉）。改为前台 fcitx5 + `timeout -k`、`pkill -x`；`ci_static` +5 守卫。
+
 ## v0.9.567（2026-12-21）
 
 **自检补机器可读出口 `--check-install --json`。**

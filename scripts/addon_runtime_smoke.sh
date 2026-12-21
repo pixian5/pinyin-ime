@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# scripts/addon_runtime_smoke.sh —— 在 chroot 里真的把 fcitx5 起起来，验 addon 能加载（v0.9.568）
+#
+# 为什么：addon_build_test.sh 只证明「编得出」。用户最常见的失败是「编出来了但 fcitx5 加载失败」
+# （GLIBC/libime ABI 不匹配、Library 名写错、addon 目录放错、依赖 core: 版本不满足），
+# 这类问题静态检查一律看不见。这里起一个无头 fcitx5（Xvfb + dbus），用日志断言：
+#   1) `loadAddon() with pinyinime ... returns 0`   —— 依赖检查通过
+#   2) `Loaded addon pinyinime`                     —— dlopen + 注册成功
+#   3) `pinyinime: loaded lm=... dict=...`          —— 我们的 addon 代码真的跑起来了
+#   4) `pinyinime: DATA | lm ... size=... mtime=...` —— 数据指纹日志（0.9.557+ 才有）
+#   5) `Found 1 input method(s) in addon pinyinime` —— 输入法注册进 fcitx5
+#
+# 默认用「当前源码刚编出的 .so」（/tmp/addon_build_ci/libpinyinime.so）临时替换 chroot 内的 addon，
+# 跑完恢复；否则验的是 chroot 里几个月前的旧二进制。SMOKE_SO 可指向别的 chroot 内路径做负路径。
+#
+# 环境：CHROOT（默认 /home/user/chroots/noble24）、BOOT_SECS（默认 9）、SMOKE_SO（chroot 内路径）
+# 缺 Xvfb / dbus-run-session / fcitx5 时输出 SKIP 并 rc=0（不阻断别的机器）。
+# 退出码：0 通过或跳过；2 环境问题；3 日志断言不满足。
+#
+# 踩过的坑（改动前务必看）：
+#   - 不要用 xvfb-run + `fcitx5 -d`：daemon 化的 fcitx5 会 fork 出 `fcitx5 --replace` 看护进程，
+#     pkill 后立刻重生，dbus-run-session 永远等不到 bus 释放；addon 坏掉时整个脚本会挂死（实测）。
+#     本脚本改为自己起 Xvfb + 前台跑 fcitx5，由 timeout 收尸。
+#   - 不要在宿主用 `pkill -f <模式>`：模式会匹配到执行本脚本的那条命令行，把 shell 一起杀掉（实测两次）。
+set -uo pipefail
+
+CHROOT=${CHROOT:-/home/user/chroots/noble24}
+BOOT_SECS=${BOOT_SECS:-9}
+LOG=/tmp/addon_smoke.log
+ADDON_DIR=/usr/lib/x86_64-linux-gnu/fcitx5
+ADDON_SO=$ADDON_DIR/libpinyinime.so
+BUILT_SO=${SMOKE_SO:-/tmp/addon_build_ci/libpinyinime.so}
+
+if [ ! -d "$CHROOT" ]; then
+    echo "ADDON SMOKE | 缺 chroot $CHROOT" >&2
+    exit 2
+fi
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+
+for b in Xvfb dbus-run-session fcitx5; do
+    if ! $SUDO chroot "$CHROOT" which "$b" >/dev/null 2>&1; then
+        echo "ADDON SMOKE | SKIP（chroot 内无 $b）"
+        exit 0
+    fi
+done
+
+# 用当前源码产物替换 chroot 内 addon；备份 *.smoke.bak，退出时恢复
+SWAPPED=0
+restore_addon() {
+    if [ "$SWAPPED" -eq 1 ] && $SUDO test -f "$CHROOT$ADDON_SO.smoke.bak"; then
+        $SUDO mv -f "$CHROOT$ADDON_SO.smoke.bak" "$CHROOT$ADDON_SO" 2>/dev/null || true
+        SWAPPED=0
+    fi
+}
+trap restore_addon EXIT
+if $SUDO test -f "$CHROOT$BUILT_SO"; then
+    if $SUDO test -f "$CHROOT$ADDON_SO"; then
+        $SUDO cp -f "$CHROOT$ADDON_SO" "$CHROOT$ADDON_SO.smoke.bak"
+    fi
+    $SUDO cp -f "$CHROOT$BUILT_SO" "$CHROOT$ADDON_SO"
+    SWAPPED=1
+    echo "ADDON SMOKE | 已用 $BUILT_SO 替换 chroot 内 addon（跑完恢复）"
+else
+    echo "ADDON SMOKE | 未找到 $BUILT_SO，用 chroot 现有 addon（先跑 addon_build_test.sh 才是当前源码）"
+fi
+
+# 干净起点（-x 精确匹配进程名，避免 pkill -f 匹配到本脚本命令行把自己杀掉）
+$SUDO chroot "$CHROOT" pkill -9 -x fcitx5 >/dev/null 2>&1 || true
+$SUDO chroot "$CHROOT" pkill -9 -x Xvfb >/dev/null 2>&1 || true
+sleep 1
+
+DISP=":9$((RANDOM % 9))"
+$SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
+    ulimit -c 0 2>/dev/null || true
+    export LC_ALL=C.UTF-8
+    export XDG_RUNTIME_DIR=/tmp/xdg_addon_smoke
+    mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+    Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
+    XPID=$!
+    sleep 2
+    DISPLAY='"$DISP"' timeout -k 3 '"$BOOT_SECS"' dbus-run-session -- \
+        fcitx5 --verbose "*=5" > '"$LOG"' 2>&1 || true
+    kill -9 $XPID 2>/dev/null || true
+    pkill -9 -x fcitx5 2>/dev/null || true
+' >/dev/null 2>&1
+
+line() { $SUDO grep -i -- "$1" "$CHROOT$LOG" 2>/dev/null | head -1; }
+
+fail=0
+chk() {
+    local pat="$1" name="$2" got
+    got=$(line "$pat")
+    if [ -n "$got" ]; then
+        echo "  ok   $name"
+        echo "       $(printf '%s' "$got" | cut -c1-160)"
+    else
+        echo "  FAIL $name（日志里没有 /$pat/）" >&2
+        fail=1
+    fi
+}
+
+echo "ADDON SMOKE | fcitx5 无头启动 ${BOOT_SECS}s（$($SUDO wc -l < "$CHROOT$LOG" 2>/dev/null || echo 0) 行日志）"
+chk "loadAddon() with pinyinime" "依赖检查通过（addonmanager 尝试加载 pinyinime）"
+chk "Loaded addon pinyinime" "addon dlopen 成功"
+chk "pinyinime: loaded lm=" "addon 代码跑起来且解析到数据"
+if [ "$SWAPPED" -eq 1 ]; then
+    chk "pinyinime: DATA | lm" "数据指纹日志（当前源码必须打这行）"
+else
+    if [ -n "$(line 'pinyinime: DATA | lm')" ]; then
+        echo "  ok   数据指纹日志（chroot 旧 addon 也有）"
+    else
+        echo "  --   数据指纹日志：chroot 旧 addon 无此行（非失败）"
+    fi
+fi
+chk "input method(s) in addon pinyinime" "输入法注册成功"
+
+# 清理：残留进程会污染下次冒烟
+$SUDO chroot "$CHROOT" pkill -9 -x fcitx5 >/dev/null 2>&1 || true
+$SUDO chroot "$CHROOT" pkill -9 -x Xvfb >/dev/null 2>&1 || true
+$SUDO rm -rf "$CHROOT/tmp/xdg_addon_smoke" 2>/dev/null || true
+restore_addon
+
+if [ "$fail" -ne 0 ]; then
+    echo "ADDON SMOKE | 未通过，完整日志：$CHROOT$LOG" >&2
+    exit 3
+fi
+echo "ADDON SMOKE | OK（fcitx5 真加载了 pinyinime addon）"
+exit 0

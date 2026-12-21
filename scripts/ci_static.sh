@@ -539,6 +539,10 @@ check "CLI 提供 --check-install" grep -q 'a == "--check-install"' cpp/pinyin_i
 check "help 列出 --check-install" grep -q '\-\-check-install 安装自检' cpp/pinyin_ime_cli.cpp
 check "自检输出 RESULT 行" grep -q 'DOCTOR | RESULT' cpp/pinyin_ime_cli.cpp
 check "旧 --doctor 仍在" bash -c 'test "$(grep -c "a == \"--doctor\"" cpp/pinyin_ime_cli.cpp)" = 1'
+check "addon 运行期冒烟已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*addon_smoke" scripts/preflight.sh'
+check "addon 冒烟脚本可执行" test -x scripts/addon_runtime_smoke.sh
+check "addon 冒烟断言 Loaded addon" grep -q 'Loaded addon pinyinime' scripts/addon_runtime_smoke.sh
+check "addon 冒烟不用 pkill -f（会自杀）" bash -c '! grep -q "^[^#]*pkill -f" scripts/addon_runtime_smoke.sh'
 check "安装自检已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*install_selftest" scripts/preflight.sh'
 check "安装自检脚本存在可执行" test -x scripts/install_selftest.sh
 check "安装自检断言 RESULT ok" grep -q 'RESULT ok' scripts/install_selftest.sh
