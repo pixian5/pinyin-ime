@@ -17,7 +17,7 @@ override_dh_auto_configure:
 override_dh_auto_build:
 	dh_auto_build -- -j$$(nproc)
 	# Build CLI
-	cd cpp && cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+	cd cpp && cmake -B build -DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_INSTALL_PREFIX=/usr && \
 		cmake --build build
 
@@ -33,7 +33,7 @@ override_dh_auto_install:
 	# 导致 deb 用户没有补充词典（addon 的 bundled lexicon 不加载）
 	# 也没有字符 trigram 重排模型（启动日志 char_trigram.bin not found, rerank disabled）。
 	install -Dm644 data/lexicon.txt $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/lexicon.txt
-# (负路径测试用)
+# 注：曾用于负路径测试，勿删
 	install -Dm644 data/char_trigram.bin $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/char_trigram.bin
 	# Install docs
 	install -Dm644 docs/QUICKSTART.md $(CURDIR)/debian/pinyin-ime/usr/share/doc/pinyin-ime/QUICKSTART.md

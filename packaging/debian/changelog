@@ -1,3 +1,15 @@
+pinyin-ime (0.9.570-1) unstable; urgency=medium
+
+  * 0.9.570: 修 deb 打包链（compat 内容错、缺 debhelper 依赖、changelog 停留 0.9.332）
+  * 0.9.569: 补齐安装自检链路（--check-install 文本/JSON、门禁第 8/9 步）
+  * 0.9.569: addon 运行期冒烟验 bundled lexicon / char_trigram 真读入
+  * 0.9.569: deb 版本号与仓库 VERSION 对齐（此前一直停在 0.9.332-1）
+  * 0.9.563: 随包安装 data/lexicon.txt 与 data/char_trigram.bin（此前 deb 漏装）
+  * 0.9.560/0.9.557: 探针 addon 路径候选、DATA 指纹启动日志
+  * 0.9.546-0.9.555: 全拼预设词表扩至 92.4%（157 句句级）
+
+ -- laotongtian <laotongtian@gitcode.com>  Mon, 21 Dec 2026 21:50:00 +0800
+
 pinyin-ime (0.9.332-1) unstable; urgency=medium
 
   * v0.9.332: 随包补充词典 data/lexicon.txt 安装到 /usr/share/pinyin-ime/lexicon.txt

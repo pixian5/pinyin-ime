@@ -1,3 +1,0 @@
-#!/usr/bin/make -f
-# compat file for debhelper
-# use debhelper-compat in control instead

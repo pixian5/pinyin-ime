@@ -2,7 +2,7 @@ Source: pinyin-ime
 Section: utils
 Priority: optional
 Maintainer: laotongtian <laotongtian@gitcode.com>
-Build-Depends: cmake, ninja-build, g++, pkg-config,
+Build-Depends: debhelper-compat (= 13), cmake, ninja-build, g++, pkg-config,
  libimecore-dev, libimepinyin-dev,
  libfcitx5core-dev, libfcitx5config-dev, libfcitx5utils-dev
 Standards-Version: 4.6.0

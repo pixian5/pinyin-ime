@@ -1,3 +1,12 @@
+## v0.9.570（2026-12-21）
+
+**真编 deb 暴露并修掉三个打包 bug。**
+
+- `packaging/debian/compat` 内容自 v0.9.139 起是 `rules` 开头三行（`dh: compat must contain a positive number`）；删除该文件，`control` 改用 `debhelper-compat (= 13)`。
+- `Build-Depends` 补 `debhelper`；`override_dh_auto_build` 去掉 `-G Ninja`（与 configure 阶段 Unix Makefiles 冲突）。
+- `debian/changelog` 由 `0.9.332-1` 更新到 `0.9.570-1`。
+- 未完成：`dpkg-deb -c` 文件核对待下一轮。
+
 ## v0.9.569（2026-12-21）
 
 **addon 冒烟补「补充词库 / 字符重排模型」真读入断言。**
