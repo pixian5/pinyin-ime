@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("check_docs_trail.py")
-EXPECTED_CHECKS = 17
+EXPECTED_CHECKS = 19
 VERSION = "0.9.999"
 
 
@@ -167,6 +167,16 @@ def main() -> int:
                "--audit-orphan 报孤儿文档（含文件名）且 exit 0")
         out = run(ok_repo, "--audit-orphan")
         expect("orphan 0" in out.stdout, "--audit-orphan 齐全时为 0")
+        # v0.9.544：--audit 一次给两行，正向在前（断链/空摘要）、反向在后（孤儿）。
+        out = run(ok_repo, "--audit")
+        lines = [l for l in out.stdout.splitlines() if l.strip()]
+        expect(out.returncode == 0 and len(lines) == 2
+               and lines[0].startswith("DOCS ORPHAN AUDIT") and "orphan 0" in lines[0]
+               and lines[1].startswith("DOCS INDEX AUDIT") and "broken 0" in lines[1],
+               "--audit 输出两行（孤儿 + 索引），齐全时均为 0")
+        out = run(orphan, "--audit")
+        expect("orphan 1" in out.stdout and out.returncode == 0,
+               "--audit 也报孤儿，仍 exit 0")
 
         # 只改 VERSION、CHANGELOG 没跟上这一种的另一种形态：CHANGELOG 缺条目。
         empty_changelog = build(tmp / "empty_cl")

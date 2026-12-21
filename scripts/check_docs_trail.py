@@ -136,10 +136,12 @@ def main(argv=None) -> int:
                     help="只读：扫全表索引，报「链接目标不存在 / 摘要为空」的条数（exit 0）")
     ap.add_argument("--audit-orphan", action="store_true",
                     help="只读：报 docs/ 里未被索引收录的正式文档数（exit 0）")
+    ap.add_argument("--audit", action="store_true",
+                    help="只读：一次跑正向（断链/空摘要）+ 反向（孤儿）两行（exit 0）")
     args = ap.parse_args(argv)
 
     repo = Path(args.repo).resolve()
-    if args.audit_orphan:
+    if args.audit_orphan or args.audit:
         # v0.9.543：索引完备性的另一面——文件在 docs/ 里但没人能从索引找到它。
         # 只数正式文档（`YYYYMMDD-HHMM-` 前缀），杂项 md 不算；历史无规矩，所以只报不判死。
         # 这里用「全文所有 markdown 链接」而不是表格行解析：索引里存在少量非标准表格行
@@ -152,8 +154,10 @@ def main(argv=None) -> int:
         print(f"DOCS ORPHAN AUDIT | docs {len(docs)} | indexed {len(docs) - len(orphan)}"
               f" | orphan {len(orphan)}"
               + (f" | first-orphan {orphan[0]}" if orphan else ""))
-        return 0
-    if args.audit_index:
+        # --audit 继续往下走正向那段；单独 --audit-orphan 到此为止。
+        if not args.audit:
+            return 0
+    if args.audit_index or args.audit:
         rows = index_rows(repo)
         broken = [r for r in rows if not (repo / r[1]).is_file()]
         empty = [r for r in rows if not r[2]]

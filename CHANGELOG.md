@@ -1,3 +1,10 @@
+## v0.9.544（2026-12-21）
+
+- `check_docs_trail.py` 新增 `--audit`：一次输出正向（断链/空摘要）+ 反向（孤儿）两行；`--audit-index` / `--audit-orphan` 保留为单查别名。
+- `ci_static` 的孤儿守卫升级为「索引完备」一条断言，用排除非 0 判据（`broken|empty-summary|orphan` 任一项 >0 即红），少跑一次脚本、也不再怕输出加字段。
+- 首次把正向审计纳入 `preflight`：此前 `--audit-index` 只在自测里跑，真仓库断链无人守。
+- 测试：`DOCS TRAIL TEST 19/19`（+2）；`ci_static` 守卫 1→1（措辞与判据变化）。不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.543（2026-12-21）
 
 - `check_docs_trail.py` 新增只读 `--audit-orphan`：数 `docs/` 里符合 `YYYYMMDD-HHMM-` 前缀、但索引里没有链接的正式文档。本仓实测 `docs 952 | indexed 952 | orphan 0`。

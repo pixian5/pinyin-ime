@@ -435,8 +435,9 @@ check "索引重复登记会被抓" grep -Fq 'index-dup' scripts/check_docs_trai
 # v0.9.542：无托管 CI 后，Step Summary 里的 run 全是历史记录，必须自己说出来。
 check "summary 明说 run 是历史记录" grep -Fq '不会再有新样本' scripts/ci-red-summary.sh
 check "summary 历史说明可关" grep -Fq 'PINYIN_IME_NO_CI_NOTE' scripts/ci-red-summary.sh
-# v0.9.543：索引完备性另一面——docs/ 里有、索引里找不到的正式文档（实测 952/952 全收录）。
-check "索引无孤儿文档" bash -c 'python3 scripts/check_docs_trail.py --audit-orphan | grep -q "orphan 0"'
+# v0.9.544：一条断言覆盖索引两个方向——正向（断链/空摘要）+ 反向（孤儿）。
+# 用「排除非 0」而不是「必须等于 0」：审计输出以后可能加字段，精确匹配容易假红。
+check "索引完备（无断链/空摘要/孤儿）" bash -c 'out=$(python3 scripts/check_docs_trail.py --audit); ! echo "$out" | grep -Eq "broken [1-9]|empty-summary [1-9]|orphan [1-9]"'
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh
