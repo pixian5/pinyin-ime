@@ -1305,10 +1305,16 @@ inline void boost_v10(const std::string& input, std::vector<std::string>& cands,
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // v0.9.173: 日期时间智能输入 — 搜狗式 date/time/week/now 快捷输入
+// v0.9.546：`xianzai / shijian / riqi / xingqi` 四个词从这里摘掉。
+// 0.9.182 只在 CLI 的 `v11_shortcut_allowed()` 里挡了「预解码捷径」那一条路，
+// 本函数是更底层的共享入口（CLI 行模式、quick_candidates_v11、addon 都走它），
+// 结果 `echo xianzai | pinyin_ime_cli --top1` 直接打印「2026年12月21日 15:45」，
+// 一条中文候选都没有——用户打「现在」得到的是时间戳。
+// 纯缩写（now/xz/date/rq/time/sj/week/xq）仍直接出时间，不受影响。
 inline std::vector<std::string> smart_datetime_v173(const std::string& input) {
     std::vector<std::string> result;
     if (input.empty()) return result;
-    if (input == "date" || input == "rq" || input == "riqi") {
+    if (input == "date" || input == "rq") {
         time_t now = time(nullptr);
         struct tm* t = localtime(&now);
         char buf[64];
@@ -1320,7 +1326,7 @@ inline std::vector<std::string> smart_datetime_v173(const std::string& input) {
         result.push_back(buf);
         return result;
     }
-    if (input == "time" || input == "sj" || input == "shijian") {
+    if (input == "time" || input == "sj") {
         time_t now = time(nullptr);
         struct tm* t = localtime(&now);
         char buf[64];
@@ -1330,7 +1336,7 @@ inline std::vector<std::string> smart_datetime_v173(const std::string& input) {
         result.push_back(buf);
         return result;
     }
-    if (input == "week" || input == "xq" || input == "xingqi") {
+    if (input == "week" || input == "xq") {
         time_t now = time(nullptr);
         struct tm* t = localtime(&now);
         const char* weeks[] = {"星期日","星期一","星期二","星期三","星期四","星期五","星期六"};
@@ -1339,7 +1345,7 @@ inline std::vector<std::string> smart_datetime_v173(const std::string& input) {
         result.push_back(ws[t->tm_wday]);
         return result;
     }
-    if (input == "now" || input == "xz" || input == "xianzai") {
+    if (input == "now" || input == "xz") {
         time_t now = time(nullptr);
         struct tm* t = localtime(&now);
         char buf[128];

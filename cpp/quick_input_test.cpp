@@ -2258,6 +2258,16 @@ int main() {
 
         auto xq = smart_datetime_v173("xq");
         check("v173 xq not empty", !xq.empty());
+
+        // v0.9.546：这四个词本身是常用中文词，不能再被时间戳捷径吞掉。
+        // 0.9.182 只挡了 CLI 的预解码捷径，底层本函数仍命中，`--top1` 直接出时间戳。
+        check("v546 xianzai 不出时间戳", smart_datetime_v173("xianzai").empty());
+        check("v546 shijian 不出时间戳", smart_datetime_v173("shijian").empty());
+        check("v546 riqi 不出时间戳", smart_datetime_v173("riqi").empty());
+        check("v546 xingqi 不出时间戳", smart_datetime_v173("xingqi").empty());
+        // 纯缩写必须仍然出时间，否则修一个坏两个。
+        check("v546 xz 仍出时间戳", !smart_datetime_v173("xz").empty());
+        check("v546 now 仍出时间戳", !smart_datetime_v173("now").empty());
     }
 
     // 计算器
@@ -2397,11 +2407,14 @@ int main() {
         boost_abbreviation("bjdx", b);
         check("v182 简拼 boost 仍生效", b[0] == "北京大学");
 
-        // v11 时间结果：全拼输入下让位给中文首选，只排第二位
+        // v11 时间结果：全拼输入下让位给中文首选
+        // v0.9.546：`xianzai` 这类常用词不再附带时间戳（0.9.182 是排第二位；
+        // 实测 `--top1` 仍然输出时间戳，因为底层的 smart_datetime_v173 没被挡住）。
+        // 要时间请用显式缩写 now/xz/time/sj/date/rq/week/xq。
         std::vector<std::string> c = {"现在", "西安"};
         boost_v11("xianzai", c);
-        check("v182 xianzai 首位仍是现在", c[0] == "现在" && c.size() >= 2);
-        check("v182 xianzai 时间结果排第二位", c[1].find("年") != std::string::npos);
+        check("v546 xianzai 首位是现在", c[0] == "现在");
+        check("v546 xianzai 不附时间戳", c.size() == 2);
 
         // 非全拼的显式缩写仍可置顶
         std::vector<std::string> d = {"时间"};

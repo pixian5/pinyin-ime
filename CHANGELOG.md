@@ -1,3 +1,13 @@
+## v0.9.546（2026-12-21）
+
+**真实用户缺陷：输入 `xianzai` 得到时间戳而不是「现在」。**
+
+- 根因：`quick_input_boost.h` 的 `smart_datetime_v173()` 把 `xianzai / shijian / riqi / xingqi` 直接映射成日期时间串。0.9.182 只在 CLI 的 `v11_shortcut_allowed()` 里挡了「预解码捷径」，底层共享入口没挡，`echo xianzai | pinyin_ime_cli --top1` 输出「2026年12月21日 15:45」+ 星期串，一条中文候选都没有。
+- 修法：四个词从 `smart_datetime_v173()` 摘掉，纯缩写（`now/xz/time/sj/date/rq/week/xq`）不受影响。
+- 实测（参考数据 chroot）：`xianzai→现在`、`shijian→时间`、`riqi→日期`；`now/xz/date/rq/time/sj/week/xq` 仍出时间。
+- 157 句评测：句级 **85.4% → 89.8%（+4.4pp）**，字级 96.1% → 97.5%（+1.4pp），主要来自 7 句含「现在」的样本。
+- 测试：`quick_input_test` 734 → **740 passed / 0 failed**（+6：四词不出时间戳、`xz`/`now` 仍出）；v0.9.182 那句「时间排第二位」断言按新语义改写。
+
 ## v0.9.545（2026-12-21）
 
 - `gate-status.sh` 的 `GATE STATUS DATA` 行末尾标出复测口径 `mode host|chroot`。
