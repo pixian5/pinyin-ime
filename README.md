@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.531`（2026-12-21）
+当前源码版本：`0.9.532`（2026-12-21）
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **run 审计进 Step Summary（0.9.532）**：`gate-run-audit.py --status --json` 给 `attempts/attempt-red/runs/run-red/superseded` 与 `last`/`last_red`（含 `age_h` 数值）；`ci-red-summary.sh` 增补一行「run 审计 + 最近 run + 最近红」，远程看 run 页面即可判断「偶发一红还是连着红」。`GATE_RUN_AUDIT_TEST 36/36`、`CI_RED_SUMMARY_TEST 9/9`。详见 [正文](docs/20261221-1043-run审计进StepSummary-豆包.md) · [当前开发进度](docs/20261221-1043-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1043-下一步待实现-豆包.md)。
 - **快照红三行全部跟随 `$HISTORY`（0.9.531）**：0.9.530 修了 `RED RUN` / `REDMIX`，本轮补最后一处 `GATE STATUS RUNS`（`gate-run-audit.py --history "$HISTORY"`）；`HISTORY=夹具` 时三行不再报全量表。`GATE_STATUS_TEST 64 pass / 1 skip / 65`。详见 [正文](docs/20261221-1021-快照RUNS行也跟随HISTORY-豆包.md) · [当前开发进度](docs/20261221-1021-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1021-下一步待实现-豆包.md)。
 - **快照红两行跟随 `$HISTORY`（0.9.530）**：`gate-status.sh` 调 `abs-red-report`/`gate-red-attrib` 时忘传 `--history`，`HISTORY=夹具` 跑快照会出现「其它行统计夹具、RED RUN/REDMIX 报全量表」的自相矛盾；已补齐，并把 RED RUN 改成读 `--latest --json`、判 none 时写「窗口内无红」。`GATE_STATUS_TEST 62 pass / 1 skip / 63`。详见 [正文](docs/20261221-0943-快照红两行跟随HISTORY-豆包.md) · [当前开发进度](docs/20261221-0943-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0943-下一步待实现-豆包.md)。
 - **`--run` 出 JSON 证据（0.9.529）**：`abs-red-report.py --run <id>[:attempt] --json` 一次给出 `run/attempts/verdict/red_rows/rows_n` 与逐行 `p95/margin/host_pctl/tag`，贴工单不必截图；错误分支字段化 `not_found`（该回捡）与 `out_of_window`（该放宽窗口），均 `exit 3`。`ABS_RED_REPORT_TEST 62/62`。详见 [正文](docs/20261221-0856-单run定位的JSON证据-豆包.md) · [当前开发进度](docs/20261221-0856-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-0856-下一步待实现-豆包.md)。

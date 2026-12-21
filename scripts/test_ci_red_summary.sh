@@ -6,7 +6,8 @@
 #   2. 无红 → 明说「无红」，不编造 run；
 #   3. 有红且有 superseded → 同时给结论行与跳过条数；
 #   4. 输出必须是 markdown 小节（`### `）+ bullet（`- `），否则 Step Summary 里渲染成一坨；
-#   5. v0.9.528：窗口内每条红都被同 run 更晚的全绿 attempt 覆盖 → 仍要明说「无红」，并说清跳过了几条。
+#   5. v0.9.528：窗口内每条红都被同 run 更晚的全绿 attempt 覆盖 → 仍要明说「无红」，并说清跳过了几条；
+#   6. v0.9.532：run 审计（attempts / run-red / superseded / 最近 run）也进 summary，且跟着 HISTORY 走。
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -41,6 +42,10 @@ expect "$(printf '%s' "$OUT_GREEN" | grep -q '无红' && echo 1 || echo 0)" "无
 expect "$(printf '%s' "$OUT_EMPTY" | grep -q '取证跳过' && echo 1 || echo 0)" "history 为空时给「取证跳过」"
 expect "$(printf '%s' "$OUT_SUP" | grep -q '无红' && echo 1 || echo 0)" "全被覆盖时仍明说无红（不因带 superseded 尾巴而丢）"
 expect "$(printf '%s' "$OUT_SUP" | grep -q '窗口内曾有 1 次红' && echo 1 || echo 0)" "全被覆盖时说清跳过了几条"
+expect "$(printf '%s' "$OUT_RED" | grep -q '^- run 审计：`attempts 1 / attempt-red 1 / runs 1 / run-red 1 / superseded 0`' && echo 1 || echo 0)" \
+    "有红时带 run 审计一行（attempts/run-red/superseded）"
+expect "$(printf '%s' "$OUT_SUP" | grep -q 'run-red 0 / superseded 1' && echo 1 || echo 0)" \
+    "run 审计跟随 HISTORY（夹具里 a1 红被 a2 覆盖 → run-red 0 / superseded 1）"
 # 退出码必须恒为 0：探针/报表可以挂，但不能把红跑变成「因取证而红」。
 HISTORY="$TMP/red.tsv" bash "$SCRIPT" >/dev/null 2>&1
 expect "$( [ "$?" = "0" ] && echo 1 || echo 0 )" "退出码恒为 0（不拖红 job）"

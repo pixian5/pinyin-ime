@@ -276,6 +276,10 @@ check "RED RUN 跟随 HISTORY" grep -Fq -- '--history "$HISTORY" --env ci \' scr
 check "REDMIX 跟随 HISTORY" grep -Fq -- '--history "$HISTORY" --env ci --both' scripts/gate-status.sh
 check "无红写成一句话" grep -Fq '窗口内无红' scripts/gate-status.sh
 check "RUNS 跟随 HISTORY" grep -Fq -- 'gate-run-audit.py --history "$HISTORY" --env ci --status' scripts/gate-status.sh
+# v0.9.532：run 审计要有 --status --json（下游不再正则切人读行）；summary 要把 run 审计也写上。
+check "run 审计支持 status+json" grep -Fq '"last_red": _brief(last_red)' scripts/gate-run-audit.py
+check "summary 带 run 审计" grep -Fq -- '--status --json' scripts/ci-red-summary.sh
+check "run 审计跟随 HISTORY（summary）" grep -Fq -- '--history "$HISTORY" --env "$ENV_NAME"' scripts/ci-red-summary.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

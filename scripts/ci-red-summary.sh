@@ -22,7 +22,7 @@ echo "### 最近一次红（abs 口径）"
 echo ""
 
 if [ ! -s "$HISTORY" ]; then
-  echo "- 取证跳过：history 为空或不存在（\`$HISTORY\`）"
+  echo "- 取证跳过：history 为空或不存在（`$HISTORY`）"
   exit 0
 fi
 
@@ -72,5 +72,33 @@ else:
         print("- 已跳过 %d 条被后续全绿 attempt 覆盖的红：`%s`" % (len(sup), supers(sup)))
 ' || echo "- 取证失败：结论渲染失败（不影响 job 判定）"
 
+# v0.9.532：run 审计（attempts / run-red / superseded / 最近 run）也进 summary。
+# 只读；拿不到就整行不打，绝不影响退出码。
+RUN_JSON="$(PYTHONPATH=scripts python3 scripts/gate-run-audit.py --history "$HISTORY" --env "$ENV_NAME" \
+  --status --json 2>/dev/null | grep -m1 '^{' || true)"
+if [ -n "$RUN_JSON" ]; then
+  printf '%s' "$RUN_JSON" | python3 -c '
+import json, sys
+
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(0)
+
+
+def brief(tag, obj):
+    """`50664492995 a2 ok` + 年龄；缺就用 tag 占位，不编造。"""
+    if not obj:
+        return "%s -" % tag
+    age = obj.get("age_h")
+    return "%s `%s`（%s）" % (tag, obj.get("tag") or "-", "未知" if age is None else "%.1fh 前" % age)
+
+
+print("- run 审计：`attempts %d / attempt-red %d / runs %d / run-red %d / superseded %d`；%s，%s" % (
+    d["attempts"], d["attempt_red"], d["runs"], d["run_red"], d["superseded"],
+    brief("最近 run", d.get("last")), brief("最近红", d.get("last_red"))))
+' || true
+fi
+
 echo ""
-echo "<sub>数据源 \`$HISTORY\`；只读报表，不参与门禁判定。命令：\`scripts/abs-red-report.py --latest --json\`</sub>"
+echo "<sub>数据源 `$HISTORY`；只读报表，不参与门禁判定。命令：`scripts/abs-red-report.py --latest --json`、`scripts/gate-run-audit.py --status --json`</sub>"

@@ -1,3 +1,10 @@
+## v0.9.532（2026-12-21）
+
+- `gate-run-audit.py` 放开 `--status --json`（此前互斥）：输出 `env/data/gap/attempts/attempt_red/runs/run_red/superseded` 与 `last` / `last_red`（`tag/run_id/attempt/verdict/version/end/age_h`，无 run 时 `null`）。人读 `RUN AUDIT STATUS` 行逐字不变（测试新增「仍是单行、格式不变」断言）。
+- `ci-red-summary.sh` 增补 run 审计一行：`attempts / attempt-red / runs / run-red / superseded` + 最近 run 与最近红的标签与年龄；读 JSON，取不到就整行不打，退出码仍恒 0。
+- 测试：`GATE_RUN_AUDIT_TEST 36/36`（+4，`EXPECTED_CHECKS` 32→36）、`CI_RED_SUMMARY_TEST 9/9`（+2）；两条新断言都用「夹具值」而非真表值。
+- `ci_static.sh` +3 守卫；不改判定/阈值/产品代码。
+
 ## v0.9.531（2026-12-21）
 
 - 补 0.9.530 的同一类漏洞最后一处：`gate-status.sh` 调 `gate-run-audit.py --status` 时同样没传 `--history`，`HISTORY=夹具` 跑快照时 `GATE STATUS RUNS` 行会报全量表（`attempts 156`、`last 50664492995 …`），与同一份快照里其它行对不上。现在显式 `--history "$HISTORY"`。

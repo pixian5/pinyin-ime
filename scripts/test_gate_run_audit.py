@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 32
+EXPECTED_CHECKS = 36
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -188,6 +188,30 @@ def main() -> int:
                and "last 101 a1 ok ver 0.9.403 age " in proc_status_ok.stdout
                and "| last-red - ver - age -" in proc_status_ok.stdout,
                "--status 全绿时 last 取最新 run 带 ver/age，last-red 全为 -")
+
+        # v0.9.532：--status 也要有 JSON 形态（此前与 --json 互斥），字段与人读行一一对应。
+        proc_status_json = run(tmp, attempt_rows, "--status", "--json",
+                               header=HEADER + "\trun_id\trun_attempt")
+        payload_status = json.loads(proc_status_json.stdout.strip().splitlines()[-1])
+        expect(payload_status["attempts"] == 4 and payload_status["attempt_red"] == 3
+               and payload_status["runs"] == 2 and payload_status["run_red"] == 1
+               and payload_status["superseded"] == 1,
+               "--status --json 给 attempts/attempt-red/runs/run-red/superseded")
+        expect(payload_status["last"]["run_id"] == "201" and payload_status["last"]["attempt"] == "2"
+               and payload_status["last"]["verdict"] == "red"
+               and isinstance(payload_status["last"]["age_h"], float),
+               "--status --json 的 last 带 run_id/attempt/verdict/age_h（数值不是字符串）")
+
+        proc_status_json_ok = run(tmp, run_id_rows, "--status", "--json",
+                                  header=HEADER + "\trun_id\trun_attempt")
+        payload_ok = json.loads(proc_status_json_ok.stdout.strip().splitlines()[-1])
+        expect(payload_ok["last_red"] is None and payload_ok["run_red"] == 0,
+               "--status --json 全绿时 last_red 为 null（人读行仍写 -）")
+
+        # 人读行不许因为加了 JSON 形态而变化
+        expect("RUN AUDIT STATUS | env ci" in proc_status.stdout
+               and proc_status.stdout.strip().count("\n") == 0,
+               "--status 人读行仍是单行、格式不变")
 
         # v0.9.467：连红统计。host-s 时间线上是 R G R R R —— 最长连红 3、当前连红 3、重复红 2；
         # 注意「绿」必须 p95 < thr（2.50 < 3.0）：verdict 是按 over 算的，不是按 gate 列算的，

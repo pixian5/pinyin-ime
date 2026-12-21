@@ -416,9 +416,6 @@ def main(argv=None):
                     help="当前连红达到几次才打印（默认 2；单次红是常态，不该占开工快照一行）")
     args = ap.parse_args(argv)
 
-    if args.json and args.status:
-        print("RUN AUDIT FAIL: --json 与 --status 不能同时使用", file=sys.stderr)
-        return 2
     if args.status and args.host_streaks:
         # --status 是给 gate-status.sh 按位置解析的单行；多打一行会把下游读串。
         print("RUN AUDIT FAIL: --status 与 --host-streaks 不能同时使用", file=sys.stderr)
@@ -503,6 +500,31 @@ def main(argv=None):
     if args.status:
         last = max(final_runs, key=lambda run: run["end"], default=None)
         last_red = max((run for run in red), key=lambda run: run["end"], default=None)
+        # v0.9.532：--status 也给 JSON。此前 --json 与 --status 互斥，于是 Step Summary / 工单
+        # 想拿「attempts 156 / run-red 27 / last 谁」只能正则切那行文本，字段一挪就静默取错。
+        # 人读行（下面那个 print）逐字不变，JSON 只是多一种形态。
+        if args.json:
+            def _brief(run: dict | None) -> dict | None:
+                """与 status_tag()/status_age() 同口径，但保留可判定的原始字段。"""
+                if run is None:
+                    return None
+                return {
+                    "tag": status_tag(run),
+                    "run_id": run["run_id"],
+                    "attempt": run.get("run_attempt", "-") or "-",
+                    "verdict": run["verdict"],
+                    "version": run["version"],
+                    "end": run["end"],
+                    "age_h": None if status_age(run) == "-" else round(float(status_age(run)[:-1]), 1),
+                }
+
+            print(json.dumps({
+                "env": args.env, "data": args.data, "gap": args.gap, "since": args.since,
+                "attempts": len(attempts), "attempt_red": len(attempt_red),
+                "runs": len(final_runs), "run_red": len(red), "superseded": superseded,
+                "last": _brief(last), "last_red": _brief(last_red),
+            }, ensure_ascii=False, sort_keys=True))
+            return 0
         print(
             f"RUN AUDIT STATUS | env {args.env} | data {args.data} | "
             f"attempts {len(attempts)} | attempt-red {len(attempt_red)} | "
