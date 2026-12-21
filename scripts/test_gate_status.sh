@@ -432,6 +432,21 @@ else
     bad "RED RUN 行数" "$(grep -c '^GATE STATUS RED RUN' <<< "$C_OUT")"
 fi
 OFF_OUT="$(PINYIN_IME_RED_RUN=0 PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env ci 2>&1)"
+# v0.9.533：坏行要写出「这意味着什么」——坏行不进判定，等于可能漏掉一次红。
+SHAPE_BAD="$TMPC/bad.tsv"
+printf 'timestamp\tversion\tmode\tp50_ms\tp95_ms\n2026-12-21T09:00:00+00:00\t0.9.533\tdecode-ci\t2.000\t4.400\n2026-12-21T09:10:00+00:00\t0.9.533\tdecode-ci\t2.000\n' > "$SHAPE_BAD"
+BAD_OUT="$(HISTORY="$SHAPE_BAD" PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env ci 2>&1)"
+if grep -qE '^GATE STATUS SHAPE WARN \| bad 2 行不计入红统计与判定' <<< "$BAD_OUT"; then
+    ok "坏行补一句影响面（bad 2 会漏红）"
+else
+    bad "坏行影响面提示" "$(grep 'SHAPE' <<< "$BAD_OUT")"
+fi
+if grep -q 'SHAPE WARN' <<< "$C_OUT"; then
+    bad "真表无坏行时不打 WARN" "$(grep 'SHAPE WARN' <<< "$C_OUT")"
+else
+    ok "真表无坏行时不打 WARN（不加噪音）"
+fi
+
 if [ "$(grep -c '^GATE STATUS RED RUN' <<< "$OFF_OUT")" = "0" ]; then
     ok "PINYIN_IME_RED_RUN=0 可关掉 RED RUN 行"
 else
@@ -463,6 +478,12 @@ if grep -q 'attempts 156' <<< "$FIX_OUT"; then
     bad "RUNS 跟随 HISTORY" "仍报默认表的「attempts 156」，说明 --history 没传下去"
 else
     ok "RUNS 跟随 HISTORY（不再报默认表的 attempts 156）"
+fi
+# v0.9.533：RUNS 行改读 --status --json 后，文本必须逐字复刻（字段顺序、`ver`/`age` 写法都不许漂）。
+if grep -qE '^GATE STATUS RUNS \| env ci \| data host \| attempts 2 \| attempt-red 1 \| runs 1 \| run-red 0 \| superseded 1 \| last 5090 a2 ok ver 0\.9\.[0-9]+ age [0-9.]+h \| last-red - ver - age -$' <<< "$FIX_OUT"; then
+    ok "RUNS 文本逐字复刻（last 带 ver/age，无红时 last-red 三个 -）"
+else
+    bad "RUNS 文本复刻" "$(grep '^GATE STATUS RUNS' <<< "$FIX_OUT")"
 fi
 if grep -qE '^GATE STATUS RUNS \| env ci \| data host \| attempts 2 \| attempt-red 1 \| runs 1 \| run-red 0 \| superseded 1 \|' <<< "$FIX_OUT"; then
     ok "RUNS 按夹具统计（a1 红被 a2 覆盖 → run-red 0 / superseded 1）"

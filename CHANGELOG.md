@@ -1,3 +1,10 @@
+## v0.9.533（2026-12-21）
+
+- `GATE STATUS RUNS` 改读 `gate-run-audit.py --status --json`（0.9.532 起可用），不再靠 `RUN AUDIT STATUS | ` 前缀裁剪：加字段/改分隔符/多打一行都会静默截错。文本逐字复刻（`last <tag> ver <ver> age <X.Xh>`、无红 `last-red - ver - age -`），真表输出与 0.9.532 完全一致。
+- 快照新增条件行 `GATE STATUS SHAPE WARN | bad N 行不计入红统计与判定（可能漏掉红），先修表再解读红数`：只在 `bad > 0` 时出现，真表（bad 0）零噪音。0.9.503 起 CI 里 bad>0 会直接红，但快照此前只报计数、没说「这意味着一次红被丢掉」。
+- 测试：`GATE_STATUS_TEST 67 pass / 1 skip / 68 total`（+3：RUNS 文本逐字复刻正则、坏行 WARN 出现、真表不打 WARN）。
+- `ci_static.sh` +2 守卫；不改判定/阈值/产品代码。
+
 ## v0.9.532（2026-12-21）
 
 - `gate-run-audit.py` 放开 `--status --json`（此前互斥）：输出 `env/data/gap/attempts/attempt_red/runs/run_red/superseded` 与 `last` / `last_red`（`tag/run_id/attempt/verdict/version/end/age_h`，无 run 时 `null`）。人读 `RUN AUDIT STATUS` 行逐字不变（测试新增「仍是单行、格式不变」断言）。

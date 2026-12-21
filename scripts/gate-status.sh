@@ -174,6 +174,12 @@ echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept 
 if [ "${GATE_STATUS_SHAPE:-1}" = "1" ] && [ -f scripts/history_shape.py ]; then
     SHAPE_LINE="$(python3 scripts/history_shape.py --history "$HISTORY" --only-bad 2>/dev/null || true)"
     [ -n "$SHAPE_LINE" ] && echo "$SHAPE_LINE"
+    # v0.9.533：坏行会静默丢一次红（gate=fail 的行读不出来就等于那次红不存在）。
+    # 0.9.503 起 CI 里 bad>0 会直接红，但快照只报计数、没说「这意味着什么」；这里补一句影响面。
+    _bad="$(printf '%s' "$SHAPE_LINE" | sed -n 's/.*| bad \([0-9][0-9]*\) |.*/\1/p')"
+    if [ -n "${_bad:-}" ] && [ "${_bad:-0}" != "0" ]; then
+        echo "GATE STATUS SHAPE WARN | bad ${_bad} 行不计入红统计与判定（可能漏掉红），先修表再解读红数"
+    fi
 fi
 
 # v0.9.426：repeat sidecar 已自动落盘，但开工快照看不到——证据在目录里，人还得手敲 ls。
@@ -270,9 +276,34 @@ echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | 
 # run-red 不会多算。它是遥测，不参与 READY 判定。
 # v0.9.531：与红两行同一处漏洞——这里也没传 $HISTORY，HISTORY=夹具 时 RUNS 行会报全量表
 # （attempts 156 / last 50664492995 …），与同一份快照的其它行对不上。
-RUN_STATUS_LINE="$(python3 scripts/gate-run-audit.py --history "$HISTORY" --env ci --status 2>/dev/null || true)"
+# v0.9.533：改读 --status --json（0.9.532 起可用），不再靠 `RUN AUDIT STATUS | ` 前缀裁剪。
+# 前缀裁剪在「加字段 / 改分隔符 / 多打一行」时会静默截错；这里逐字复刻人读行，快照对外不变。
+RUN_STATUS_JSON="$(python3 scripts/gate-run-audit.py --history "$HISTORY" --env ci --status --json \
+    2>/dev/null | grep -m1 '^{' || true)"
+RUN_STATUS_LINE="$(printf '%s' "$RUN_STATUS_JSON" | python3 -c '
+import json, sys
+
+try:
+    d = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(1)
+
+
+def side(name, obj):
+    """复刻人读行：`<tag> ver <version> age <X.Xh>`；没有 run 时写 `- ver - age -`。"""
+    if not obj:
+        return "%s - ver - age -" % name
+    age = obj.get("age_h")
+    return "%s %s ver %s age %s" % (name, obj.get("tag") or "-", obj.get("version") or "-",
+                                    "-" if age is None else "%.1fh" % age)
+
+
+print("env %s | data %s | attempts %d | attempt-red %d | runs %d | run-red %d | superseded %d | %s | %s" % (
+    d["env"], d["data"], d["attempts"], d["attempt_red"], d["runs"], d["run_red"], d["superseded"],
+    side("last", d.get("last")), side("last-red", d.get("last_red"))))
+' || true)"
 if [ -n "$RUN_STATUS_LINE" ]; then
-    echo "GATE STATUS RUNS | ${RUN_STATUS_LINE#RUN AUDIT STATUS | }"
+    echo "GATE STATUS RUNS | $RUN_STATUS_LINE"
 else
     echo "GATE STATUS RUNS | ci audit unavailable"
 fi

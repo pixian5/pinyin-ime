@@ -280,6 +280,9 @@ check "RUNS 跟随 HISTORY" grep -Fq -- 'gate-run-audit.py --history "$HISTORY" 
 check "run 审计支持 status+json" grep -Fq '"last_red": _brief(last_red)' scripts/gate-run-audit.py
 check "summary 带 run 审计" grep -Fq -- '--status --json' scripts/ci-red-summary.sh
 check "run 审计跟随 HISTORY（summary）" grep -Fq -- '--history "$HISTORY" --env "$ENV_NAME"' scripts/ci-red-summary.sh
+# v0.9.533：RUNS 行改读 --status --json（不再裁前缀）；坏行在快照里要说清「会漏红」。
+check "RUNS 吃 status+json" grep -Fq -- 'gate-run-audit.py --history "$HISTORY" --env ci --status --json' scripts/gate-status.sh
+check "坏行说明影响面" grep -Fq 'GATE STATUS SHAPE WARN' scripts/gate-status.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。
