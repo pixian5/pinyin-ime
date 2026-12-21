@@ -309,31 +309,73 @@ else
     echo "GATE STATUS RUNS | ci audit unavailable"
 fi
 
-# v0.9.538：托管 CI 已移除（3581e28 删除 .github/workflows/ci.yml）。ci 口径的样本不会再有
-# 新增，快照迟早会拿着几天前的数据说「门禁正常」——那句话本身没错，但读者会以为在持续监测。
-# 这里在「无托管 CI 且最新一条 ci 样本超过阈值（默认 48h）」时明说一句；样本新鲜时零噪音。
-# 只读提示，不改判定；PINYIN_IME_DATASTOP=0 关闭，PINYIN_IME_DATASTOP_H 可调阈值。
-if [ "${PINYIN_IME_DATASTOP:-1}" = "1" ] && [ ! -f .github/workflows/ci.yml ]; then
+# v0.9.539：两个数据源都看。
+# ci 源随托管 CI 移除（3581e28）冻结，local 源则是「本地没人跑性能门禁」——两条链断的原因
+# 完全不同，说错会让人往错误方向修。这里把两源 age 并列，并给出唯一可执行的补数命令。
+# 只在任一源超阈值（默认 48h，PINYIN_IME_DATASTOP_H 可调）或该源无样本时打一行；
+# 全都新鲜时零噪音。只读提示，不改判定；PINYIN_IME_DATASTOP=0 关闭。
+#
+# v0.9.539 修：age 直接取「该 env 在表里的最新一行」，不能用 gate-run-audit --status 的
+# last.age_h——审计按 run 聚合，local 里没有 run_id 的 legacy 行会并成一个伪 run，
+# 取到的 age 是那批老行的时间（实测 bot：表里 0.0h 前刚写过 local 行，审计仍报 232.9h）。
+if [ "${PINYIN_IME_DATASTOP:-1}" = "1" ]; then
     STOP_H="${PINYIN_IME_DATASTOP_H:-48}"
-    STOP_AGE="$(printf '%s' "$RUN_STATUS_JSON" | python3 -c '
-import json, sys
-
-try:
-    d = json.load(sys.stdin)
-except Exception:
-    print("unknown")
-    raise SystemExit(0)
-last = d.get("last") or {}
-age = last.get("age_h")
-print("unknown" if age is None else "%.1f" % age)
-' || echo unknown)"
-    STOP_FIRE="$(python3 -c '
+    HAS_YML=1; [ -f .github/workflows/ci.yml ] || HAS_YML=0
+    STOP_LINE="$(python3 - "$HISTORY" "$STOP_H" "$HAS_YML" <<'PY'
+import datetime
+import pathlib
 import sys
-raw, thr = sys.argv[1], float(sys.argv[2])
-print("y" if raw == "unknown" or float(raw) > thr else "n")
-' "$STOP_AGE" "$STOP_H" 2>/dev/null || echo n)"
-    if [ "$STOP_FIRE" = "y" ]; then
-        echo "GATE STATUS DATASTOP | 无托管 CI（.github/workflows/ci.yml 已删）| ci 历史最新 ${STOP_AGE}h 前 | 阈值 ${STOP_H}h | 判定口径不变（abs 4.0），但样本不再增长：回归只能靠本地 local 数据，别把「没有新数据」读成「一直很稳」"
+
+path, thr_s, has_yml = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+try:
+    thr = float(thr_s)
+except ValueError:
+    thr = 48.0
+
+now = datetime.datetime.now().astimezone()
+best = {}
+try:
+    lines = path.read_text(encoding="utf-8").splitlines()[1:]
+except OSError:
+    lines = []
+for line in lines:
+    cols = line.split("\t")
+    if len(cols) < 8:
+        continue
+    env = cols[7].strip()
+    if env not in ("ci", "local"):
+        continue
+    try:
+        ts = datetime.datetime.fromisoformat(cols[0].strip())
+    except ValueError:
+        continue
+    if ts.tzinfo is None:
+        ts = ts.astimezone()
+    if env not in best or ts > best[env]:
+        best[env] = ts
+
+parts = []
+for env in ("ci", "local"):
+    if env not in best:
+        parts.append("%s 无样本" % env)
+        continue
+    age_h = (now - best[env]).total_seconds() / 3600.0
+    if age_h <= thr:
+        continue
+    if env == "ci":
+        why = "无托管 CI，不再增长" if has_yml == "0" else "有 CI 但久未产出"
+        parts.append("ci 停更 %.1fh（%s）" % (age_h, why))
+    else:
+        parts.append("local 停更 %.1fh" % age_h)
+
+if not parts:
+    raise SystemExit(0)
+print(" | ".join(parts) + " | 补数 bash scripts/gate-stable.sh（默认落 env=local 行）"
+      " | 判定口径不变（abs 4.0）；样本不再增长，别把「没有新数据」读成「一直很稳」")
+PY
+)"
+    if [ -n "$STOP_LINE" ]; then
+        echo "GATE STATUS DATASTOP | $STOP_LINE"
     fi
 fi
 

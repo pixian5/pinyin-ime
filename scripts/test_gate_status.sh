@@ -822,6 +822,83 @@ else
     else
         bad "样本新鲜时不该打 DATASTOP" "count=$S_FRESH"
     fi
+
+    # v0.9.539：两源（ci / local）分别判定。两条链断的原因不同（ci 无托管 CI，local 没人跑
+    # 性能门禁），说成同一条会把人往错误方向推。夹具里只让一源变老，看是否只提那一源。
+    DSP="$TMPE/datastop"; mkdir -p "$DSP"
+    python3 - "$DSP" <<'PY'
+import datetime, pathlib, sys
+
+d = pathlib.Path(sys.argv[1])
+hdr = pathlib.Path("bench/perf-history.tsv").read_text(encoding="utf-8").splitlines()[0]
+now = datetime.datetime.now().astimezone()
+old = now - datetime.timedelta(hours=100)
+new = now - datetime.timedelta(minutes=5)
+
+
+def row(env, ts):
+    cols = [ts.isoformat(timespec="seconds"), "0.9.539", "decode-gate", "2.000", "2.500",
+            "0.000", "0.000", env, "3.300", "0.00", "fake-cpu", "4", "fake-host",
+            "fake-cpu|4|fake-host", "0.10", "ok", "abs", "host", "-", "-"]
+    return "\t".join(cols)
+
+
+(d / "ci_old.tsv").write_text(hdr + "\n" + row("ci", old) + "\n" + row("local", new) + "\n",
+                              encoding="utf-8")
+(d / "local_old.tsv").write_text(hdr + "\n" + row("ci", new) + "\n" + row("local", old) + "\n",
+                                 encoding="utf-8")
+PY
+    S_CI="$(HISTORY="$DSP/ci_old.tsv" PINYIN_IME_DATASTOP_H=24 bash scripts/gate-status.sh --env ci \
+        2>/dev/null | grep '^GATE STATUS DATASTOP |')"
+    if grep -q 'ci 停更' <<< "$S_CI" && ! grep -q 'local 停更' <<< "$S_CI"; then
+        ok "只有 ci 老时只提 ci（不误报 local）"
+    else
+        bad "ci 老、local 新 时叙述不对" "$S_CI"
+    fi
+    S_LOC="$(HISTORY="$DSP/local_old.tsv" PINYIN_IME_DATASTOP_H=24 bash scripts/gate-status.sh --env ci \
+        2>/dev/null | grep '^GATE STATUS DATASTOP |')"
+    if grep -q 'local 停更' <<< "$S_LOC" && ! grep -q 'ci 停更' <<< "$S_LOC"; then
+        ok "只有 local 老时只提 local（不误报 ci）"
+    else
+        bad "ci 新、local 老 时叙述不对" "$S_LOC"
+    fi
+    if grep -q 'gate-stable.sh' <<< "$S_LOC"; then
+        ok "停更行给出可执行的补数命令"
+    else
+        bad "停更行应给出补数命令" "$S_LOC"
+    fi
+
+    # v0.9.539 回归：age 必须取「该 env 表内最新一行」。曾经用 gate-run-audit --status 的
+    # last.age_h，审计按 run 聚合，把没有 run_id 的 legacy 老行并成一个伪 run——表里 0.0h 前
+    # 刚写过 local 行，快照仍报「local 停更 232.9h」，与本行上方的 TREND age 0.0h 自相矛盾。
+    python3 - "$DSP" <<'PY'
+import datetime, pathlib, sys
+
+d = pathlib.Path(sys.argv[1])
+hdr = pathlib.Path("bench/perf-history.tsv").read_text(encoding="utf-8").splitlines()[0]
+now = datetime.datetime.now().astimezone()
+
+
+def row(env, ts, run_id, attempt):
+    cols = [ts.isoformat(timespec="seconds"), "0.9.539", "decode-gate", "2.000", "2.500",
+            "0.000", "0.000", env, "3.300", "0.00", "fake-cpu", "4", "fake-host",
+            "fake-cpu|4|fake-host", "0.10", "ok", "abs", "chroot", run_id, attempt]
+    return "\t".join(cols)
+
+
+legacy = now - datetime.timedelta(hours=232)
+fresh = now - datetime.timedelta(minutes=3)
+(d / "legacy_plus_fresh.tsv").write_text(
+    hdr + "\n" + row("ci", fresh, "50734106024", "1") + "\n" + row("local", legacy, "-", "-")
+    + "\n" + row("local", fresh, "local-test", "1") + "\n", encoding="utf-8")
+PY
+    S_LEG="$(HISTORY="$DSP/legacy_plus_fresh.tsv" PINYIN_IME_DATASTOP_H=24 \
+        bash scripts/gate-status.sh --env ci 2>/dev/null | grep '^GATE STATUS DATASTOP |')"
+    if [ -z "$S_LEG" ]; then
+        ok "legacy 老行不掩盖刚写的 local 行（age 取表内最新）"
+    else
+        bad "legacy 老行被当成最新样本" "$S_LEG"
+    fi
 fi
 
 

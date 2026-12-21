@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.538`
+当前源码版本：`0.9.539`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **两条链断的原因不同（0.9.539）**：`DATASTOP` 改为 ci / local 双源分别判定，只列停更源并给补数命令 `bash scripts/gate-stable.sh`；补数前 `local 停更 232.7h`（12-11 起没人跑性能门禁），本轮已补 1 条（697→698 行，p95 3.229 / cv 3.95% / gate ok），快照自愈。同版修「age 用 run 审计被 legacy 伪 run 带偏」的自捕 bug。`GATE_STATUS_TEST 79/79`。详见 [正文](docs/20261221-1422-两条链断的原因不同-豆包.md) · [当前开发进度](docs/20261221-1422-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1422-下一步待实现-豆包.md)。
 - **没有新数据要说明白（0.9.538）**：托管 CI 移除后 ci 样本停在 0.9.536（697 行），快照新增条件行 `GATE STATUS DATASTOP`——无 yml 且最新样本超过 48h 时明说「样本不再增长，别把没新数据读成一直很稳」；样本新鲜时零噪音。`GATE_STATUS_TEST 75/75`。详见 [正文](docs/20261221-1407-没有新数据要说明白-豆包.md) · [当前开发进度](docs/20261221-1407-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1407-下一步待实现-豆包.md)。
 - **单 run 证据也报样本数（0.9.537）**：`--run --json` 三条出口都带 `samples`，`samples 0` + `not_found` = 表空/路径错，`samples > 0` = 这条 run 真没回捡；与 `--latest` 同口径。`ABS_RED_REPORT_TEST 72/72`。详见 [正文](docs/20261221-1338-单run证据也要报样本数-豆包.md) · [当前开发进度](docs/20261221-1338-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1338-下一步待实现-豆包.md)。
 - **空表与「无红」分开说（0.9.536）**：`--latest --json` 新增 `samples`（0 = 表里没样本），`GATE STATUS RED RUN` 判 none 时按它分两句——空表写 `表内无样本`、有样本写 `窗口内无红`，不再把「没有样本」说成「检查过都是绿的」。`ABS_RED_REPORT_TEST 70/70`、`GATE_STATUS_TEST 71/71`。详见 [正文](docs/20261221-1313-空表与无红要分开说-豆包.md) · [当前开发进度](docs/20261221-1313-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1313-下一步待实现-豆包.md)。

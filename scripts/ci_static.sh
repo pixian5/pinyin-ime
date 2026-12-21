@@ -310,6 +310,12 @@ check "空表与无红分开说" grep -Fq '表内无样本' scripts/gate-status.
 # v0.9.538：无托管 CI 后样本不再增长，快照要能说「没有新数据」，而不是让人读成「一直很稳」。
 check "数据停更显式提示" grep -Fq 'GATE STATUS DATASTOP' scripts/gate-status.sh
 check "停更提示可关可调" grep -Fq 'PINYIN_IME_DATASTOP_H' scripts/gate-status.sh
+# v0.9.539：断链原因不同（ci 无托管 CI / local 没人跑门禁），两源要分开说并给补数命令。
+check "停更行分源叙述" grep -Fq 'local 停更' scripts/gate-status.sh
+check "停更行给补数命令" grep -Fq 'gate-stable.sh（默认落 env=local 行）' scripts/gate-status.sh
+# v0.9.539 回归：age 只能取表内该 env 最新一行；用 run 审计的 last.age_h 会被 legacy 伪 run 带偏。
+check "停更 age 读表内最新行" grep -Fq 'gate-run-audit --status 的' scripts/gate-status.sh
+check "停更 age 不再调 run 审计" bash -c '! grep -q "LOCAL_STATUS_JSON" scripts/gate-status.sh'
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

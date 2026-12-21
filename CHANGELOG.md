@@ -1,3 +1,12 @@
+## v0.9.539（2026-12-21）
+
+- `GATE STATUS DATASTOP` 改看**两个数据源**并分源叙述：`ci 停更 X.Xh（无托管 CI，不再增长）` 与 `local 停更 X.Xh` 分开写，行尾给可执行补数命令 `bash scripts/gate-stable.sh（默认落 env=local 行）`。触发条件：任一源最新样本超过 `PINYIN_IME_DATASTOP_H`（默认 48h）或无样本；两源都新鲜时零噪音。
+- 动因：0.9.538 只说 ci，而 `local` 样本停在 2026-12-11（232.7h）——日常自检跑的是 `preflight`（不产生 decode 样本），只有 `gate-stable.sh` 才落 `env=local` 行。文案一边承诺「回归只能靠 local」，一边对 local 已断只字不提，属自相矛盾。
+- 修同版自捕 bug：age 首版取 `gate-run-audit --status` 的 `last.age_h`，而审计按 run 聚合，`local` 的 96 行 legacy（无 `run_id`）被并成伪 run → 刚补完数仍报「local 停更 232.9h」，与同屏 `TREND … age 0.0h` 矛盾。改为直接取「该 env 表内 timestamp 最新一行」。
+- 实测补数：`gate-stable.sh` runs 10、p95 中位 3.229、cv 3.95%、`gate ok`、`data chroot`；history 697 → 698 行，快照 `TREND local age 0.0h state ok`、DATASTOP 消失。
+- 测试：`GATE_STATUS_TEST 79/79`（+4：分源 ci/local、补数命令、legacy 行不掩盖新行）；`ci_static` +4 守卫（含反向断言：不许再用 `LOCAL_STATUS_JSON`）。
+- 不改判定/阈值/探针预算/产品行为；不自动跑门禁（补数仍需人显式执行）。
+
 ## v0.9.538（2026-12-21）
 
 - 快照新增条件行 `GATE STATUS DATASTOP | 无托管 CI（.github/workflows/ci.yml 已删）| ci 历史最新 X.Xh 前 | 阈值 Nh | 判定口径不变（abs 4.0），但样本不再增长：回归只能靠本地 local 数据，别把「没有新数据」读成「一直很稳」`。触发条件：仓库无 `.github/workflows/ci.yml` 且最新一条 ci 样本超过阈值（默认 48h）；样本新鲜时零噪音。`PINYIN_IME_DATASTOP=0` 关闭、`PINYIN_IME_DATASTOP_H` 调阈值。
