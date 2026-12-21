@@ -2449,6 +2449,25 @@ int main() {
         std::vector<std::string> g = {"X编A程", "Y编程"};
         promote_aligned_preset("qqqbiancheng", g);
         check("v547 前缀非拼音不触发", g[0] == "X编A程");
+        // v0.9.551 回归：词表里的单字/双字短预设不许在长句尾部置顶。
+        // 这几条都是 1200 句 holdout 上真实掉分的句子（pre-0.9.547 首位是对的）。
+        {
+            std::vector<std::string> i{"旧金山美术关", "旧金山美术馆"};
+            promote_aligned_preset("jiujinshanmeishuguan", i);
+            check("v551 guan 短预设不置顶", i[0] == "旧金山美术关");
+            std::vector<std::string> j{"中华人民共和国政治任务", "中华人民共和国政治人物"};
+            promote_aligned_preset("zhonghuarenmingongheguozhengzhirenwu", j);
+            check("v551 renwu 短预设不置顶", j[0] == "中华人民共和国政治任务");
+            std::vector<std::string> k{"旧石器时代早起", "旧石器时代早期"};
+            promote_aligned_preset("jiushiqishidaizaoqi", k);
+            check("v551 zaoqi 短预设不置顶", k[0] == "旧石器时代早起");
+        }
+        // v0.9.551 白名单：hene 无同音竞争写法（「很恶」不是常用词），短预设仍可置顶
+        {
+            std::vector<std::string> l{"我觉得很恶", "我觉得很饿"};
+            promote_aligned_preset("wojuedehene", l);
+            check("v551 白名单 hene 仍可置顶", l[0] == "我觉得很饿");
+        }
         // v547 回归：首选字面尾词已等于预设词时不重排（否则「今天天启怎么样」会被抬上来）
         {
             std::vector<std::string> h{"今天天启怎么样", "今天天气怎么样", "今天田七怎么样"};

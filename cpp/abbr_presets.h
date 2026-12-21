@@ -1010,6 +1010,19 @@ inline bool preset_promote_enabled() {
     return !off;
 }
 
+// v0.9.551：4–5 字母的短预设默认不参与长句重排。
+// 判据：这类词在长句尾部一命中也照样置顶，把 LM 本来排对的常用词压到第 2 位。
+// 实测（1200 句 holdout，2024 参考数据）：guan→关、jiao→叫、tang→糖、renwu→任务、
+// zaoqi→早起 五条各错一句，句级 32.17%→31.75%，退回 0.9.338 之前的水平。
+// 只有在「同音竞争写法明显不是常用词」时才逐个登记放行：
+//   hene→很饿：竞争写法「很恶」不是常用搭配（wojuedehene → 我觉得很恶 是 LM 的错）。
+inline bool short_preset_safe_in_line(const std::string &k) {
+    static const char *kSafe[] = {"hene"};
+    for (const char *s : kSafe)
+        if (k == s) return true;
+    return false;
+}
+
 inline void promote_aligned_preset(const std::string &line, std::vector<std::string> &cands) {
     if (!preset_promote_enabled()) return;
     if (line.size() < 6 || cands.size() < 2) return;
@@ -1018,7 +1031,14 @@ inline void promote_aligned_preset(const std::string &line, std::vector<std::str
     std::string best_key, best_val;
     for (const auto &kv : fmap) {
         const std::string &k = kv.first;
-        if (k.size() < 4 || k.size() >= line.size()) continue;
+        // v0.9.551：只让「够长的整词预设」参与长句重排。
+        // 词表里混着给整串输入用的单字/双字高频词（guan→关、jiao→叫、tang→糖、
+        // renwu→任务、zaoqi→早起），它们在长句尾部一命中也照样置顶，就把 LM 本来
+        // 排对的「美术馆/行动号角/专属食堂/政治人物/时代早期」压到第 2 位——
+        // 1200 句上实测掉 5 句（0.9.338 32.17% → 0.9.550 31.75%），全是这个原因。
+        // 6 字母起才是用户明确打出的整词（biancheng→编程、bukeqi→不客气）。
+        if (k.size() >= line.size()) continue;
+        if (k.size() < 6 && !short_preset_safe_in_line(k)) continue;
         if (k.size() <= best_key.size()) continue;
         if (line.compare(line.size() - k.size(), k.size(), k) != 0) continue;
         best_key = k;
