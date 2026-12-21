@@ -1,3 +1,10 @@
+## v0.9.537（2026-12-21）
+
+- `--run --json` 三条出口（成功 / `not_found` / `out_of_window`）都带 `samples`，与 `--latest` 同口径：0 表示表里没有样本，此时 `not_found` 的真实含义是「没回捡」而不是「这条 run 不存在」——两者的下一步动作不同（先 `--sync` vs 先确认 run id）。
+- 配套：`3581e28` 已删除 `.github/workflows/ci.yml` 与 `.gitlab-ci.yml`（改为仅云电脑本地 preflight）。`ci_static.sh` 里 33 条读 yml 的守卫统一改走 `check_ci()`：yml 在就逐条校验（恢复 CI 时自动生效），不在就整体跳过并在末尾打一行 `[SKIP] 无托管 CI … 跳过 N 条`；同时新增反向守卫「无托管 CI 时 README 必须写明」。`test_ci_red_attrib.sh` 的接线用例同理跳过，`CI_RED_ATTRIB_TEST 9/9`。
+- 测试：`ABS_RED_REPORT_TEST 72/72`（+2：成功分支 `samples 2`、空表查 run 给 `samples 0` 且仍 exit 3）；`ci_static` 全过。
+- 不改判定/阈值/探针预算/产品行为；`--latest` 的 18 键与文案不变。
+
 ## v0.9.536（2026-12-21）
 
 - `abs-red-report.py --latest --json` 新增 `samples`（判定所依据的可用样本行数）：0 表示表里没有样本，与「窗口内确实没有红」区分开——两者的下一步动作完全不同（去回捡 vs 什么都不用做）。三条出口（有红 / 全被覆盖 / 空表）都带该键，键集 18 个。

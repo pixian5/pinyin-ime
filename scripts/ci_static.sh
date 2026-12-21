@@ -16,6 +16,20 @@ check() {
     fi
 }
 
+# v0.9.537：托管 CI 已移除（commit 3581e28，改为仅云电脑本地 preflight）。
+# 所有「读 .github/workflows/ci.yml」的守卫统一走这里：yml 在就逐条校验（恢复 CI 时自动生效），
+# 不在就整体跳过并计数，最后打一行说明——否则删掉 workflow 后 preflight 永远红。
+CI_YML=".github/workflows/ci.yml"
+CI_SKIPPED=0
+check_ci() {
+    local name="$1"; shift
+    if [ ! -f "$CI_YML" ]; then
+        CI_SKIPPED=$((CI_SKIPPED + 1))
+        return 0
+    fi
+    check "$name" "$@"
+}
+
 # 版本镜像检查（v0.9.278）：VERSION 是唯一来源，README/CHANGELOG/快照必须同步。
 # 用法：check_version_mirrors [root]
 check_version_mirrors() {
@@ -309,14 +323,14 @@ check "归因调用透传 history" grep -Fq -- '--history "$HISTORY" --env ci --
 check "gate-status 可关红跑归因" grep -Fq 'PINYIN_IME_RED_ATTRIB' scripts/gate-status.sh
 check "CI 红跑归因脚本存在" test -x scripts/ci-red-attrib.sh
 check "CI 红跑归因单测通过" bash scripts/test_ci_red_attrib.sh
-check "CI 失败步骤调红跑归因" grep -Fq 'bash scripts/ci-red-attrib.sh' .github/workflows/ci.yml
+check_ci "CI 失败步骤调红跑归因" grep -Fq 'bash scripts/ci-red-attrib.sh' .github/workflows/ci.yml
 # 注意 set -o pipefail：这里不能用 `grep -B2 | grep -q`，上游 grep 会被 SIGPIPE 打成 141。
-check "CI 归因步骤只在失败时跑" awk '/if: failure\(\)/ { seen = 1 } /ci-red-attrib\.sh/ { if (seen) hit = 1 } END { exit !hit }' .github/workflows/ci.yml
+check_ci "CI 归因步骤只在失败时跑" awk '/if: failure\(\)/ { seen = 1 } /ci-red-attrib\.sh/ { if (seen) hit = 1 } END { exit !hit }' .github/workflows/ci.yml
 # v0.9.466：红跑当场取证（尾扫 + 档位）必须接进失败分支，且只读、不许影响 job 结论。
 check "红跑探针脚本存在" test -x scripts/ci-red-probe.sh
 check "红跑探针单测通过" bash scripts/test_ci_red_probe.sh
-check "CI 失败步骤调红跑探针" grep -Fq 'bash scripts/ci-red-probe.sh' .github/workflows/ci.yml
-check "CI 探针步骤只在失败时跑" awk '/if: failure\(\)/ { seen = 1 } /ci-red-probe\.sh/ { if (seen) hit = 1 } END { exit !hit }' .github/workflows/ci.yml
+check_ci "CI 失败步骤调红跑探针" grep -Fq 'bash scripts/ci-red-probe.sh' .github/workflows/ci.yml
+check_ci "CI 探针步骤只在失败时跑" awk '/if: failure\(\)/ { seen = 1 } /ci-red-probe\.sh/ { if (seen) hit = 1 } END { exit !hit }' .github/workflows/ci.yml
 check "红跑探针跳过空 history" grep -Fq 'history 不存在或为空' scripts/ci-red-probe.sh
 check "红跑探针失败不改结论" grep -Fq 'exit 0' scripts/ci-red-probe.sh
 # v0.9.470：红跑探针要报「本机第几次红」——归因只判 baseline-deadlock，给不出连红长度，
@@ -414,12 +428,12 @@ check "CI 历史追赶支持显式 run 列表" grep -q -- '--runs' scripts/pull-
 check "CI 历史追赶打印汇总行" grep -q 'CI PULL | runs' scripts/pull-ci-history.sh
 check "合并脚本先去重后校验" grep -q 'if line in existing or line in added:' scripts/merge-history.sh
 check "CI 历史追赶自测" bash scripts/test_pull_ci_history.sh
-check "CI history artifact 带 attempt" grep -Fq 'name: perf-history-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check_ci "CI history artifact 带 attempt" grep -Fq 'name: perf-history-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "history-sync 列出多 attempt" grep -q 'list_history_artifacts' scripts/history-sync.sh
 check "history-sync 多 attempt 自测" bash scripts/test_history_sync_attempts.sh
 # v0.9.423：失败 job 的绿色趋势不得回捡。
 check "history-sync 失败趋势守卫自测" bash scripts/test_history_sync_trend_guard.sh
-check "CI trend artifact 带 attempt" grep -Fq 'name: perf-trend-ci-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check_ci "CI trend artifact 带 attempt" grep -Fq 'name: perf-trend-ci-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
 check "gate-stable 趋势 source 带 attempt" grep -Fq 'attempt_suffix' scripts/gate-stable.sh
 check "history-sync 列出 trend attempt" grep -Fq 'list_trend_artifacts' scripts/history-sync.sh
 check "合并脚本自测" bash scripts/test_merge_history.sh
@@ -616,9 +630,9 @@ check "pull 坏sidecar替换失败保留证据" grep -q 'KEEP-EVIDENCE' scripts/
 check "history 下载用统一契约校验" grep -q -- '--infer-version' scripts/history-sync.sh
 check "pull 下载用统一契约校验" grep -q -- '--infer-version' scripts/pull-ci-repeat.sh
 check "坏 timestamp sidecar 不落盘" grep -q '坏 timestamp sidecar 被落盘' scripts/test_pull_ci_repeat.sh
-check "CI 重复门禁写 sidecar" grep -Fq 'PINYIN_IME_REPEAT_OUT: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
-check "CI 上传重复 sidecar" grep -Fq 'name: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
-check "CI 上传前校验 sidecar" grep -Fq 'check_repeat_sidecar.py' .github/workflows/ci.yml
+check_ci "CI 重复门禁写 sidecar" grep -Fq 'PINYIN_IME_REPEAT_OUT: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check_ci "CI 上传重复 sidecar" grep -Fq 'name: perf-repeat-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check_ci "CI 上传前校验 sidecar" grep -Fq 'check_repeat_sidecar.py' .github/workflows/ci.yml
 check "history-sync 已存在 sidecar 先复验" grep -q 'repeat_sidecar_ok' scripts/history-sync.sh
 check "pull-ci-repeat 已存在 sidecar 先复验" grep -q 'existing_sidecar_ok' scripts/pull-ci-repeat.sh
 check "两入口坏 sidecar 自愈" bash -c 'grep -q "replace bad exists" scripts/history-sync.sh && grep -q "replace bad exists" scripts/pull-ci-repeat.sh'
@@ -880,24 +894,25 @@ check "趋势表路径可覆盖" grep -Fq 'PINYIN_IME_TREND_LOCAL' scripts/gate-
 check "稳定门禁诊断不再用 over-cap" bash -c '! grep -q "over-cap" scripts/gate-stable.sh'
 check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_perf_history.py
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
-check "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'
-check "CI apt 源防护自测" python3 scripts/test_check_ci_apt_sources.py
-check "CI apt 源防护覆盖所有 job" python3 scripts/check_ci_apt_sources.py
+check_ci "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'
+# 这两条也读 yml（脚本内部），同样走 check_ci。
+check_ci "CI apt 源防护自测" python3 scripts/test_check_ci_apt_sources.py
+check_ci "CI apt 源防护覆盖所有 job" python3 scripts/check_ci_apt_sources.py
 check "门禁标定探针自测" python3 scripts/test_gate_calib.py
 check "history off 不判失败（只测不写）" grep -Fq 'history_write and not history_ok' scripts/gate-stable.sh
-check "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
-check "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml
-check "CI 趋势分组开关变量" grep -q 'PINYIN_IME_TREND_GROUP:.*vars.PINYIN_IME_TREND_GROUP' .github/workflows/ci.yml
-check "CI 同宿重复入口" grep -q 'gate:repeat' .github/workflows/ci.yml
-check "CI 同宿重复次数变量" grep -q 'GATE_REPEATS:.*vars.PINYIN_IME_GATE_REPEATS' .github/workflows/ci.yml
-check "CI 历史导出基线" grep -q 'perf-history-before.txt' .github/workflows/ci.yml
-check "CI 标定探针前置" grep -q 'Calibration probe before gate' .github/workflows/ci.yml
-check "CI 标定探针后置" grep -q 'Calibration probe after gate' .github/workflows/ci.yml
-check "CI 标定探针不拖红 job" grep -q 'continue-on-error: true' .github/workflows/ci.yml
-check "CI 标定 PRE 落盘" grep -q -- '--phase pre --run-attempt "${GITHUB_RUN_ATTEMPT}"' .github/workflows/ci.yml
-check "CI 标定 POST 落盘" grep -q -- '--phase post --run-attempt "${GITHUB_RUN_ATTEMPT}"' .github/workflows/ci.yml
-check "CI 标定 artifact 带 attempt" grep -q 'name: perf-calib-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
-check "CI 标定 artifact 上传" grep -q 'Upload calibration snapshot' .github/workflows/ci.yml
+check_ci "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
+check_ci "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml
+check_ci "CI 趋势分组开关变量" grep -q 'PINYIN_IME_TREND_GROUP:.*vars.PINYIN_IME_TREND_GROUP' .github/workflows/ci.yml
+check_ci "CI 同宿重复入口" grep -q 'gate:repeat' .github/workflows/ci.yml
+check_ci "CI 同宿重复次数变量" grep -q 'GATE_REPEATS:.*vars.PINYIN_IME_GATE_REPEATS' .github/workflows/ci.yml
+check_ci "CI 历史导出基线" grep -q 'perf-history-before.txt' .github/workflows/ci.yml
+check_ci "CI 标定探针前置" grep -q 'Calibration probe before gate' .github/workflows/ci.yml
+check_ci "CI 标定探针后置" grep -q 'Calibration probe after gate' .github/workflows/ci.yml
+check_ci "CI 标定探针不拖红 job" grep -q 'continue-on-error: true' .github/workflows/ci.yml
+check_ci "CI 标定 PRE 落盘" grep -q -- '--phase pre --run-attempt "${GITHUB_RUN_ATTEMPT}"' .github/workflows/ci.yml
+check_ci "CI 标定 POST 落盘" grep -q -- '--phase post --run-attempt "${GITHUB_RUN_ATTEMPT}"' .github/workflows/ci.yml
+check_ci "CI 标定 artifact 带 attempt" grep -q 'name: perf-calib-${{ github.run_id }}-a${{ github.run_attempt }}.tsv' .github/workflows/ci.yml
+check_ci "CI 标定 artifact 上传" grep -q 'Upload calibration snapshot' .github/workflows/ci.yml
 
 echo "=== 版本一致性 ==="
 version="$(cat VERSION)"
@@ -944,9 +959,9 @@ check "ip.txt 未入库" bash -c '! git ls-files --error-unmatch ip.txt >/dev/nu
 check "dist 无入库产物" bash scripts/check_dist_clean.sh
 check "dist 清理门禁负例" bash scripts/test_dist_clean.sh
 check ".gitignore 忽略 dist 校验文件" grep -q '^dist/SHA256SUMS_v\*$' .gitignore
-check "CI 上传校验单只取当前版本" grep -Fq 'dist/SHA256SUMS_v${{ steps.version.outputs.version }}' .github/workflows/ci.yml
-check "CI 不再宽 glob 上传 dist 校验单" bash -c '! grep -q "dist/SHA256SUMS_v\*" .github/workflows/ci.yml'
-check "CI 读取 VERSION 作为上传版本" grep -q 'id: version' .github/workflows/ci.yml
+check_ci "CI 上传校验单只取当前版本" grep -Fq 'dist/SHA256SUMS_v${{ steps.version.outputs.version }}' .github/workflows/ci.yml
+check_ci "CI 不再宽 glob 上传 dist 校验单" bash -c '! grep -q "dist/SHA256SUMS_v\*" .github/workflows/ci.yml'
+check_ci "CI 读取 VERSION 作为上传版本" grep -q 'id: version' .github/workflows/ci.yml
 
 echo "=== 打包配置 ==="
 check "spec 包含 inputmethod" grep -q 'pinyinime.inputmethod' packaging/pinyin-ime.spec
@@ -1000,7 +1015,7 @@ check "addon 重试判定库存在" test -f scripts/addon_retry_lib.sh
 check "addon 重试判定单测通过" bash scripts/test_addon_retry_lib.sh
 check "addon 上屏复用重试判定库" grep -q 'addon_should_retry_long_sentence' scripts/test_addon_phrases.sh
 check "addon 重试分支自测脚本存在" test -x scripts/test_addon_retry_path.sh
-check "CI 跑 addon 重试分支自测" grep -q 'test_addon_retry_path.sh' .github/workflows/ci.yml
+check_ci "CI 跑 addon 重试分支自测" grep -q 'test_addon_retry_path.sh' .github/workflows/ci.yml
 check "addon 自测只跑长句" grep -q 'ADDON_RETRY_SELFTEST' scripts/test_addon_phrases.sh
 check "addon 日志标记库存在" test -f scripts/addon_log_lib.sh
 check "addon 日志标记单测通过" bash scripts/test_addon_log_lib.sh
@@ -1016,14 +1031,17 @@ check "addon 首轮失败证据落盘" grep -q 'ADDON_RETRY_EVIDENCE_DIR' script
 check "D 四口径矩阵脚本存在" test -x scripts/d_semantics_matrix.py
 check "D 四口径矩阵单测通过" bash scripts/test_d_semantics_matrix.sh
 check "D 矩阵只读（无写文件）" bash -c '! grep -qE "write_text|open\(.*w| > " scripts/d_semantics_matrix.py'
-check "CI 保留 addon 重试证据 artifact" grep -q 'addon-retry-evidence' .github/workflows/ci.yml
+# 这四条与上面同源：都读 ci.yml，统一走 check_ci。
+check_ci "CI 保留 addon 重试证据 artifact" grep -q 'addon-retry-evidence' "$CI_YML"
+check_ci "CI 有 addon 真实上屏 job" grep -q 'addon-acceptance:' "$CI_YML"
+check_ci "CI 有 proot ptrace 独立 job" grep -q 'proot-ptrace-smoke:' "$CI_YML"
+check_ci "CI 有失败注入可选 job" grep -q 'fault-injection-optional:' "$CI_YML"
+# 反向守卫：yml 不在时，仓库里必须留一句「托管 CI 已移除」，避免「为什么没有 CI」变成考古问题。
+check "无托管 CI 时有书面说明" grep -Fq '托管 CI 已移除' README.md
 check "运行时冒烟支持短语参数化" grep -q 'PINYINIME_TEST_INPUT' scripts/test_runtime_fcitx5.sh
 # v0.9.422：输入 dump 超时按长度放大，85 字母长句不能在半截时提前 dump。
 check "运行时输入超时按长度放大" grep -Fq 'TYPE_TIMEOUT_MS=$(( 30000 + ${#TYPE_INPUT} * 100 ))' scripts/test_runtime_fcitx5.sh
 check "运行时输入超时传入 Python" grep -Fq 'PINYINIME_TEST_TYPE_TIMEOUT' scripts/test_runtime_fcitx5.sh
-check "CI 有 addon 真实上屏 job" grep -q 'addon-acceptance:' .github/workflows/ci.yml
-check "CI 有 proot ptrace 独立 job" grep -q 'proot-ptrace-smoke:' .github/workflows/ci.yml
-check "CI 有失败注入可选 job" grep -q 'fault-injection-optional:' .github/workflows/ci.yml
 check "模糊测试脚本存在" test -x scripts/fuzz_test.sh
 check "模糊测试源存在" test -s cpp/fuzz_segment_test.cpp
 # v0.9.194：运行时冒烟 + 升级矩阵
@@ -1076,6 +1094,10 @@ fi
 echo "=== CHANGELOG 连续性 ==="
 if ! check_changelog_sequence "$ROOT"; then
     fail=1
+fi
+
+if [ "$CI_SKIPPED" -gt 0 ]; then
+    echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
 fi
 
 if [ "$fail" != 0 ]; then

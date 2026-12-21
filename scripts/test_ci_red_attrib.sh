@@ -66,8 +66,12 @@ else
 fi
 
 # CI 接线：build-eval 失败时必须调它。
+# v0.9.537：托管 CI 已移除（3581e28），yml 不在时这条没有校验对象，跳过一次而不是判红——
+# 判红会让「本地唯一门禁」永远显示红，把真正的失败藏起来。yml 恢复后自动重新校验。
 TOTAL=$((TOTAL + 1))
-if grep -q 'name: Attribute red run' .github/workflows/ci.yml \
+if [ ! -f .github/workflows/ci.yml ]; then
+    ok "CI：无托管 CI（跳过接线校验）"
+elif grep -q 'name: Attribute red run' .github/workflows/ci.yml \
    && grep -q 'bash scripts/ci-red-attrib.sh' .github/workflows/ci.yml; then
     ok "CI：失败步骤已接线"
 else

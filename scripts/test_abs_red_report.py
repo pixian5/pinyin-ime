@@ -353,6 +353,13 @@ def main() -> int:
         # 池只有这两行，4.40 是该宿主最高档 → regression（与 --run 文本行同一套 tag_row）
         expect(payload["attempts"] == ["1"] and payload["verdict"] == "regression",
                "--run --json 带 attempts 与 verdict")
+        # v0.9.537：与 --latest 同口径给出 samples，读者不用另跑一次就知道证据基于多少行。
+        expect(payload["samples"] == 2, "--run --json 带 samples（与 --latest 同口径）")
+        proc_empty_run = subprocess.run([sys.executable, str(SCRIPT), "--history", str(empty_hist), "--thr", "4.0",
+                                         "--run", "5090", "--json"], text=True, capture_output=True)
+        payload = json.loads([ln for ln in proc_empty_run.stdout.splitlines() if ln.startswith("{")][-1])
+        expect(proc_empty_run.returncode == 3 and payload["error"] == "not_found" and payload["samples"] == 0,
+               "空表查 run 给 samples 0（能分清「表空」与「这条 run 没回捡」）")
 
         proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_run), "--thr", "4.0",
                                "--run", "9999", "--json"], text=True, capture_output=True)

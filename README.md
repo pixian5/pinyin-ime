@@ -1,9 +1,11 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.536`
+当前源码版本：`0.9.537`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
+
+> **托管 CI 已移除**（commit `3581e28`，2026-12-21）：`.github/workflows/ci.yml` 与 `.gitlab-ci.yml` 已删，门禁改为**仅在云电脑本地跑** `bash scripts/preflight.sh`（六步）。历史花销与结论留在 `bench/perf-history.tsv` 与 docs 里，不再有新 run；`ci_static` 的 workflow 守卫已改为「yml 在才校验」。
 >
 > 交接入口：**[docs/HANDOFF.md](docs/HANDOFF.md)**（当前版本、未完成项、已否决方案、关键路径、环境依赖、验证命令）。
 > 决策入口（当前有效）：**[abs 口径拍板页](docs/20261221-1740-abs口径拍板页-豆包.md)**（0.9.501 起 CI 一律 abs 4.0；真红 33 条全在 3 台历史机器，近两天样本最高 p95 2.982，阈值不动）。
@@ -26,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **单 run 证据也报样本数（0.9.537）**：`--run --json` 三条出口都带 `samples`，`samples 0` + `not_found` = 表空/路径错，`samples > 0` = 这条 run 真没回捡；与 `--latest` 同口径。`ABS_RED_REPORT_TEST 72/72`。详见 [正文](docs/20261221-1338-单run证据也要报样本数-豆包.md) · [当前开发进度](docs/20261221-1338-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1338-下一步待实现-豆包.md)。
 - **空表与「无红」分开说（0.9.536）**：`--latest --json` 新增 `samples`（0 = 表里没样本），`GATE STATUS RED RUN` 判 none 时按它分两句——空表写 `表内无样本`、有样本写 `窗口内无红`，不再把「没有样本」说成「检查过都是绿的」。`ABS_RED_REPORT_TEST 70/70`、`GATE_STATUS_TEST 71/71`。详见 [正文](docs/20261221-1313-空表与无红要分开说-豆包.md) · [当前开发进度](docs/20261221-1313-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1313-下一步待实现-豆包.md)。
 - **`--json` 的 stdout 只留一行（0.9.535）**：`ABS RED | summary` 在 `--json` 时改走 stderr，`gate-status.sh` / `ci-red-summary.sh` 四个消费点不再靠 `grep -m1 '^{'` 兜着；`ci_static` 加反向守卫，谁抄回这套 grep 立刻红。`ABS_RED_REPORT_TEST 69/69`、`GATE_RUN_AUDIT_TEST 40/40`、`GATE_STATUS_TEST 70/70`。详见 [正文](docs/20261221-1243-JSON输出只留一行-豆包.md) · [当前开发进度](docs/20261221-1243-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1243-下一步待实现-豆包.md)。
 - **空表不再当坏文件 + 无红 JSON 键集恒定（0.9.534）**：`gate-run-audit.py` 把「只有表头的空表」误判为不可读（rc=2），`gate-status.sh` 只好打 `ci audit unavailable`；现在空表给 `attempts 0 | runs 0 | last -`，只有不存在/0 字节才 rc=2。同时 `abs-red-report.py --latest --json` 三条出口统一 17 键（此前无红只打 3~5 键，按 key 取值会 KeyError）。`ABS_RED_REPORT_TEST 66/66`、`GATE_RUN_AUDIT_TEST 39/39`、`GATE_STATUS_TEST 69 pass / 1 skip / 70`。详见 [正文](docs/20261221-1214-空表误判与无红JSON键集-豆包.md) · [当前开发进度](docs/20261221-1214-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1214-下一步待实现-豆包.md)。

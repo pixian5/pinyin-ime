@@ -261,14 +261,16 @@ def main() -> int:
                     # 机器消费方靠 exit 3 + error 键区分「窗口外」与「没回捡」，不必去啃中英文提示。
                     print(json.dumps({"run": run_id, "attempt": want_attempt or None, "error": "out_of_window",
                                       "rows_in_table": len(all_hits), "since": since,
-                                      "thr": round(thr, 3)}, ensure_ascii=False, sort_keys=True))
+                                      "thr": round(thr, 3), "samples": len(picked_all)},
+                                     ensure_ascii=False, sort_keys=True))
                 return 3
             print(f"ABS RED | run {want} | not found in {args.history}（env {args.env}）"
                   f"；未回捡的 run 先跑 scripts/history-sync.sh --run {run_id}，或加 --sync", file=sys.stderr)
             if args.json:
                 print(json.dumps({"run": run_id, "attempt": want_attempt or None, "error": "not_found",
                                   "history": args.history, "env": args.env,
-                                  "thr": round(thr, 3)}, ensure_ascii=False, sort_keys=True))
+                                  "thr": round(thr, 3), "samples": len(picked_all)},
+                                 ensure_ascii=False, sort_keys=True))
             return 3
         tags = []
         row_dicts: list[dict] = []   # v0.9.529：--json 时逐行证据也带结构，贴工单/PR 不必截图
@@ -301,7 +303,9 @@ def main() -> int:
             print(json.dumps({"run": run_id, "attempt": want_attempt or None,
                               "verdict": verdict_of(tags), "red_rows": red_rows, "rows_n": len(tags),
                               "attempts": atts, "thr": round(thr, 3),
-                              "since": since or None, "rows": row_dicts},
+                              # v0.9.537：与 --latest 同口径给出「这份证据基于多少行」；
+                              # 0 表示表里没样本（not_found 多半是没回捡，而不是这个 run 不存在）。
+                              "since": since or None, "samples": len(picked_all), "rows": row_dicts},
                              ensure_ascii=False, sort_keys=True))
             return 0
         print(f"ABS RED | verdict | {want} | {verdict_of(tags)} | red rows {red_rows} / rows {len(tags)} | "
