@@ -1017,6 +1017,11 @@ inline bool preset_promote_enabled() {
 // 只有在「同音竞争写法明显不是常用词」时才逐个登记放行：
 //   hene→很饿：竞争写法「很恶」不是常用搭配（wojuedehene → 我觉得很恶 是 LM 的错）。
 inline bool short_preset_safe_in_line(const std::string &k) {
+    // A/B 调试开关（v0.9.553）：PINYIN_IME_SHORT_PRESET=1 时关掉长度门槛，
+    // 让 4–5 字母短预设也能进长句，用来量化门槛的收益与代价。
+    // 默认关闭，产品行为不因此改变。
+    const char *ab = getenv("PINYIN_IME_SHORT_PRESET");
+    if (ab && ab[0] == '1') return true;
     static const char *kSafe[] = {"hene"};
     for (const char *s : kSafe)
         if (k == s) return true;
