@@ -1,3 +1,10 @@
+pinyin-ime (0.9.574-1) unstable; urgency=medium
+
+  * 0.9.574: 修双 deb 通道冲突——cli 包 Replaces/Breaks 放宽到 pinyin-ime (<< 0.9.574)，
+    覆盖 build_packages.sh（make_deb.py 单包）产出的 0.9.570~0.9.573 单包
+  * 0.9.574: build_packages.sh 的 deb 不再装 /usr/bin/pinyin_ime_cli（CLI 统一由 pinyin-ime-cli 提供，rpm 保留）
+  * 0.9.574: scripts/package.sh 停用（写死私有路径、缺 lexicon/char_trigram），README 打包节改指 build_packages.sh
+
 pinyin-ime (0.9.573-1) unstable; urgency=medium
 
   * 0.9.573: deb_upgrade_smoke.sh 增加 apt install 本地 deb 场景（文档推荐命令）

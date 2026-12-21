@@ -22,6 +22,25 @@
 
 set -euo pipefail
 
+# v0.9.574：本脚本已停用。
+# 它写死了本机私有路径（/root/.local/pinyin-ime/opt/...、/root/workspace/native-build/...、
+# pinyin-ime-s3/pinyin_ime_cli_v0.9.83），且只打 addon + libIME 库 + lm/dict，
+# **不含 data/lexicon.txt 与 data/char_trigram.bin**（deb 0.9.563 就是漏了这两个文件）。
+# 在任何一台正常机器上它都会在第一步 cp 就失败。
+# 正确通道：bash scripts/build_packages.sh all|rpm|deb|runtime（产物在 dist/）。
+case "${1:-}" in
+    -h|--help)
+        echo "scripts/package.sh 已停用。请用："
+        echo "  bash scripts/build_packages.sh all      # rpm + deb + runtime tar.gz"
+        echo "  bash scripts/build_packages.sh runtime  # 只打便携运行时 tar.gz"
+        echo "  bash scripts/deb_build_smoke.sh         # 真编并核对双包 deb（packaging/debian 通道）"
+        exit 0 ;;
+esac
+echo "!! scripts/package.sh 已停用（写死私有路径、缺 lexicon/char_trigram）。" >&2
+echo "!! 请改用：bash scripts/build_packages.sh all" >&2
+exit 2
+
+# ---- 以下为历史实现，仅作参考，不再执行 ----
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PROJECT_ROOT"
 

@@ -226,6 +226,13 @@ build_deb() {
     log "构建 DEB v$VERSION ..."
     local stage="$WORK/stage-deb"
     stage_rootfs "$stage" "$FCITX5_LIBDIR" "$BUNDLE_RPM_DEB"
+    # v0.9.574：deb 不再装 /usr/bin/pinyin_ime_cli。
+    # 仓库里有两条 deb 通道：本脚本（make_deb.py 纯 Python 单包）与 packaging/debian
+    # （dpkg-buildpackage 双包，CLI 在独立的 pinyin-ime-cli 包）。两条通道都在装同一个
+    # /usr/bin/pinyin_ime_cli，跨通道升级实测会报
+    # `trying to overwrite '/usr/bin/pinyin_ime_cli', which is also in package pinyin-ime 0.9.573`。
+    # CLI 统一由 pinyin-ime-cli 提供；rpm 仍是单包，保留 CLI。
+    rm -f "$stage/usr/bin/pinyin_ime_cli"
     python3 scripts/make_deb.py \
         --rootfs "$stage" \
         --output "$DIST/pinyin-ime_${VERSION}_${ARCH_DEB}.deb" \
@@ -235,7 +242,8 @@ build_deb() {
         --short-desc "Pinyin input method for Linux based on libime (fcitx5 addon)" \
         --long-desc "pinyin-ime 是基于 libime 引擎的 Linux 拼音输入法（fcitx5 addon）。
  功能：全拼/简拼/整句解码、拼写纠错、模糊音按对开关、双拼、用户词典与自学习。
- 语言模型与词典由依赖 libime-data 提供（不随包重复安装，避免文件冲突）。"
+ 语言模型与词典由依赖 libime-data 提供（不随包重复安装，避免文件冲突）。
+ CLI 由独立包 pinyin-ime-cli 提供（本包只装 fcitx5 addon 与数据）。"
 }
 
 # v0.9.189：便携运行时包。给「不能装 rpm/deb，但能解压到 /usr 或 $prefix」的场景

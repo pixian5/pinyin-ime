@@ -1181,7 +1181,27 @@ check "pinyin-ime.install 收 addon 与数据"     bash -c 'grep -q "libpinyinim
 check "pinyin-ime-cli.install 收 CLI 二进制"     grep -q "usr/bin/pinyin_ime_cli" packaging/debian/pinyin-ime-cli.install
 check "not-installed 排除开发期测试二进制"     bash -c 'for b in quick_input_test libime_bench cloud_pinyin_test pinyin_corrector_test; do grep -q "usr/bin/$b$" packaging/debian/not-installed || exit 1; done'
 # 老用户升级路径：0.9.332 及更早主包带 /usr/bin/pinyin_ime_cli
-check "cli 包声明 Replaces/Breaks 接管旧主包文件"     bash -c 'grep -qE "^Replaces: pinyin-ime \(<<" packaging/debian/control && grep -qE "^Breaks: pinyin-ime \(<<" packaging/debian/control'
+check "cli 包声明 Replaces/Breaks 接管旧主包文件"     bash -c 'grep -qE "^Replaces: pinyin-ime \(<<=|<=|<<\)" packaging/debian/control && grep -qE "^Breaks: pinyin-ime \(<<" packaging/debian/control'
+
+echo "=== 双 deb 通道守卫（v0.9.574）==="
+# 仓库有两条 deb 通道：packaging/debian（dpkg-buildpackage 双包）与
+# scripts/build_packages.sh（make_deb.py 单包）。两条都曾装 /usr/bin/pinyin_ime_cli，
+# 跨通道升级实测报 `trying to overwrite`。以下断言钉死修复不被回退。
+check "packaging/deb_cross_channel_smoke.sh 存在且可执行" test -x packaging/deb_cross_channel_smoke.sh
+check "cli 包 Replaces 用 <= 且覆盖当前版本" bash -c '
+    line=$(grep -m1 "^Replaces: pinyin-ime" packaging/debian/control || true)
+    [ -n "$line" ] || exit 1
+    echo "$line" | grep -q "(<= " || exit 1
+    v=$(sed -E "s/.*<= ([0-9.]+).*/\1/" <<<"$line")
+    dpkg --compare-versions "$v" ge "$(tr -d "[:space:]" < VERSION)"'
+check "cli 包 Breaks 用 << 且不涉及同版主包" bash -c '
+    line=$(grep -m1 "^Breaks: pinyin-ime" packaging/debian/control || true)
+    [ -n "$line" ] || exit 1
+    echo "$line" | grep -q "(<< " || exit 1
+    v=$(sed -E "s/.*<< ([0-9.]+).*/\1/" <<<"$line")
+    ! dpkg --compare-versions "$v" gt "$(tr -d "[:space:]" < VERSION)"'
+check "build_packages.sh 的 deb 分支不装 CLI（消除通道争用）"     grep -q 'rm -f "$stage/usr/bin/pinyin_ime_cli"' scripts/build_packages.sh
+check "scripts/package.sh 已停用（写死私有路径、缺数据文件）"     grep -q "scripts/package.sh 已停用" scripts/package.sh
 
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then

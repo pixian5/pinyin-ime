@@ -106,7 +106,9 @@ def main() -> int:
 
     if not stats:
         state = "unknown"
-        note = "note 取不到 --stats（CLI 不可执行或输出无法解析）"
+        # v0.9.574：CLI 路径常是 /tmp/pinyin_ime_cli.sh（rebuild_gate_cli.sh 生成的 wrapper）。
+        # /tmp 被系统清理后这里会整片假红，且原文案看不出该做什么——补一句可执行出路。
+        note = "note 取不到 --stats（CLI 不可执行或输出无法解析；wrapper 缺失时先跑 bash scripts/rebuild_gate_cli.sh）"
     elif not want:
         state = "unknown"
         note = "note 期望文件没有 lm/dict 指纹"

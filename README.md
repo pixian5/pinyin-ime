@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.573`
+当前源码版本：`0.9.574`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **双 deb 通道跨通道升级冲突（0.9.574）**：仓库两条 deb 通道（`packaging/debian` 双包 / `build_packages.sh` 单包）都装 `/usr/bin/pinyin_ime_cli`，实测复现「装 B 通道 0.9.573 单包后再装 cli 包 → `trying to overwrite`」；cli 包 `Replaces` 放宽到 `<= 0.9.574`、B 通道 deb 不再装 CLI、`--install` 改 `--auto-deconfigure`；新增 `packaging/deb_cross_channel_smoke.sh`；顺带停用必然失败的 `scripts/package.sh` 并修正 README 打包命令。详见 [正文](docs/20261222-0015-deb双通道冲突-豆包.md) · [当前开发进度](docs/20261222-0015-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0015-下一步待实现-豆包.md)。
 - **老用户升级路径真验（0.9.573）**：新增 `packaging/deb_upgrade_smoke.sh`——造 0.9.332 形态假包（CLI 归主包），断言四条路径：`apt install <cli> <main>` ✅、`dpkg -i --auto-deconfigure` ✅、先主后 cli ✅、裸 `dpkg -i <cli> <main>` 按预期被 Breaks 拦住（负对照）；`deb_build_smoke.sh` 加 `--clean` 验证全新机器首装；`INSTALL.md` 补三种升级命令与失败原文。详见 [正文](docs/20261221-2326-deb升级路径真验-豆包.md) · [当前开发进度](docs/20261221-2326-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2326-下一步待实现-豆包.md)。
 - **deb 真编真装通过（0.9.571）**：又修 4 个打包 bug —— `dh_auto_install` 调坏掉的 `make install`、`rules` 完全不建 addon（装完 fcitx5 里没有输入法）、addon 安装目录是 CMake 绝对路径需 `DESTDIR`、缺 `.install` 白名单导致 cli 空包+主包混入测试二进制；新增 `packaging/deb_build_smoke.sh`（构建+9 项清单核对+`--install` 真装+自检+addon 冒烟），静态门禁 +9 条打包守卫。实测两包 `dpkg -i` rc=0、`--check-install` `RESULT ok`、包内 addon 冒烟 9 项 ok。详见 [正文](docs/20261221-2251-deb真编真装通过-豆包.md) · [当前开发进度](docs/20261221-2251-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2251-下一步待实现-豆包.md)。
 - **deb 打包链真 bug（0.9.570）**：真跑 `dpkg-buildpackage` 发现 `debian/compat` 内容错（自 v0.9.139）、`control` 缺 `debhelper`、CMake 生成器冲突，均已修；`changelog` 从 0.9.332 追到 0.9.570。详见 [正文](docs/20261221-2200-deb打包链真bug-豆包.md) · [当前开发进度](docs/20261221-2200-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2200-下一步待实现-豆包.md)。
@@ -8095,19 +8096,21 @@ Loaded addon pinyinime
 Found 1 input method(s) in addon pinyinime
 ```
 
-### 打包（scripts/package.sh）
+### 打包（`scripts/build_packages.sh`）
 
 ```bash
-bash scripts/package.sh --all     # tarball + RPM + DEB
-bash scripts/package.sh --tarball # 仅 tarball（4.4MB）
-bash scripts/package.sh --rpm     # RPM spec
-bash scripts/package.sh --deb     # DEB 目录
+bash scripts/build_packages.sh all      # rpm + deb + runtime tar.gz（产物在 dist/）
+bash scripts/build_packages.sh deb      # 只出单包 deb（纯 Python 组装，无 CLI）
+bash scripts/build_packages.sh runtime  # 只出便携运行时 tar.gz
+bash packaging/deb_build_smoke.sh --install   # 真编并核对双包 deb（packaging/debian 通道）
 ```
 
-产物：
-- `packaging/build/pinyin-ime-0.8.7.tar.gz`（4.4MB）
-- `packaging/pinyin-ime.spec`（RPM spec，需目标系统完整依赖）
-- `packaging/debian/control`（DEB control）
+> v0.9.574：`scripts/package.sh` 已停用（写死私有路径、缺 `lexicon.txt`/`char_trigram.bin`），执行会直接报错并指向本脚本。两条 deb 通道的分工见 `docs/` 内对应文章：`build_packages.sh` 出单包（不含 CLI），`packaging/debian` 出主包 + `pinyin-ime-cli` 双包。
+
+产物（`dist/`）：
+- `pinyin-ime-<ver>-1.<arch>.rpm`（单包，含 CLI + addon + 数据）
+- `pinyin-ime_<ver>_<arch>.deb`（单包，v0.9.574 起**不含 CLI**，CLI 归 `pinyin-ime-cli` 包）
+- `pinyin-ime-runtime-<ver>-<arch>.tar.gz`（自包含运行时，含 lm/dict）
 
 ### 未来优化方向（下一轮按优先级聚焦）
 

@@ -1,3 +1,19 @@
+## v0.9.574（2026-12-21）
+
+**两条 deb 通道的跨通道升级冲突：实测复现并修掉。**
+
+- 仓库同时存在两条 deb 通道：①`packaging/debian` + `dpkg-buildpackage`（主包 + `pinyin-ime-cli` 双包）；
+  ②`scripts/build_packages.sh` → `make_deb.py`（纯 Python 单包，`build_release.sh` 走这条）。
+  两条都装 `/usr/bin/pinyin_ime_cli`。
+- 实测复现：装 ②产出的 **0.9.573 单包**后再装 ①的 cli 包 →
+  `trying to overwrite '/usr/bin/pinyin_ime_cli', which is also in package pinyin-ime 0.9.573`。
+  原因：cli 包只写 `Replaces: pinyin-ime (<< 0.9.570)`，而 ②的 0.9.570~0.9.573 单包版本更高、不在范围内。
+- 修法：①cli 包 `Replaces/Breaks` 放宽到 `pinyin-ime (<< 0.9.574)`，覆盖全部历史单包；
+  ②`build_packages.sh` 的 deb 不再装 CLI（rpm 仍单包保留），从源头消除争用；long-desc 说明 CLI 由独立包提供。
+- 新增 `packaging/deb_cross_channel_smoke.sh`：造 B 通道单包 → 装 → 装 A 双包 → 断言成功，并断言新 B 包不含 CLI。
+- 顺带停用 `scripts/package.sh`（写死 `/root/...` 私有路径、缺 `lexicon.txt`/`char_trigram.bin`，
+  在任何机器上第一步 `cp` 就失败），README 打包节改指 `build_packages.sh` 并清理过期产物列表。
+
 ## v0.9.573（2026-12-21）
 
 **apt 路径也纳入升级冒烟：0.9.332 → 新版，`apt install <cli> <main>` rc=0。**

@@ -26,11 +26,16 @@ Description: Linux pinyin input method based on libime
 
 Package: pinyin-ime-cli
 Architecture: any
-# v0.9.571：0.9.332 及更早的主包把 /usr/bin/pinyin_ime_cli 放在 pinyin-ime 里，
-# CLI 迁到独立包后，老用户升级会撞 "trying to overwrite /usr/bin/pinyin_ime_cli"。
-# Replaces/Breaks 让 cli 包接管该文件。
-Replaces: pinyin-ime (<< 0.9.570)
-Breaks: pinyin-ime (<< 0.9.570)
+# v0.9.574：历史上有两类主包都把 /usr/bin/pinyin_ime_cli 放在 pinyin-ime 里：
+#   ①0.9.332 及更早的 dpkg-buildpackage 单包；
+#   ②scripts/build_packages.sh + make_deb.py 产出的「单包 deb」（build_release.sh 走的就是它，
+#     一直到 0.9.573 仍在装 CLI）。
+# 只写 `<< 0.9.570` 时，②的 0.9.570~0.9.573 单包不在范围内 →
+# 实测报 `trying to overwrite '/usr/bin/pinyin_ime_cli', which is also in package pinyin-ime 0.9.573`。
+# 因此放宽到 `<< 0.9.574`，覆盖所有历史单包；0.9.574 起 build_packages.sh 的 deb 不再装 CLI。
+# Replaces 用 `<=`（连同版单包也能接管），Breaks 只能用 `<<`（同版主包不能和自己互斥）。
+Replaces: pinyin-ime (<= 0.9.574)
+Breaks: pinyin-ime (<< 0.9.574)
 Depends: libimecore0, libimepinyin0, ${shlibs:Depends}
 Description: Command-line pinyin input method (standalone CLI)
  Standalone command-line interface for pinyin-ime, without fcitx5 dependency.

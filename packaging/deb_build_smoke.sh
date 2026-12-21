@@ -146,8 +146,11 @@ if [ "$DO_INSTALL" -eq 1 ]; then
         fi
     fi
     echo "DEB SMOKE | 在 chroot 内真装…"
+    # v0.9.574：必须带 --auto-deconfigure。若机器上装的是旧主包（如 build_packages.sh 产出的
+    # 单包 pinyin-ime 0.9.573），cli 包的 `Breaks: pinyin-ime (<< <VERSION>)` 会命中它，
+    # 裸 dpkg -i 报 `deconfiguration is not permitted`。apt 会自动做这一步，裸 dpkg 需要显式给。
     $SUDO chroot "$CHROOT" bash -lc \
-        "dpkg -i ${CLI_DEB#$CHROOT} ${MAIN_DEB#$CHROOT} > /tmp/deb_smoke_install.log 2>&1"
+        "dpkg -i --auto-deconfigure ${CLI_DEB#$CHROOT} ${MAIN_DEB#$CHROOT} > /tmp/deb_smoke_install.log 2>&1"
     if [ $? -ne 0 ]; then
         echo "  FAIL dpkg -i 失败：" >&2
         $SUDO tail -8 "$CHROOT/tmp/deb_smoke_install.log" >&2
