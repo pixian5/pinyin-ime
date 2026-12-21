@@ -3,7 +3,7 @@
 # 任一失败立即退出，并打印失败步骤名与退出码；全过打印 PREFLIGHT OK 与总耗时。
 # 用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]
 #   --json        stdout 只输出 JSON；人类日志全部走 stderr
-#   --skip-bench  跳过 bench_snapshot 与 peak30（CLI 未构建或只需快速检查时）
+#   --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）
 #   --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行
 #   --from        从指定步骤跑到尾
 set -uo pipefail
@@ -11,16 +11,16 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests bench_snapshot peak30)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests bench_snapshot peak30 path_consistency)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
     printf '  --json        stdout 只输出 JSON；人类日志全部走 stderr\n'
-    printf '  --skip-bench  跳过 bench_snapshot 与 peak30（CLI 未构建或只需快速检查时）\n'
+    printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30\n'
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency\n'
 }
 
 normalize_step() {
@@ -43,6 +43,9 @@ normalize_step() {
         peak30|peak_30|phrases)
             printf '%s\n' peak30
             ;;
+        path_consistency|consistency|paths)
+            printf '%s\n' path_consistency
+            ;;
         *)
             return 1
             ;;
@@ -51,7 +54,7 @@ normalize_step() {
 
 show_steps() {
     printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30\n' >&2
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency\n' >&2
 }
 
 unknown_step() {
@@ -430,6 +433,41 @@ if should_run peak30; then
         fi
         if [ "$PEAK_SKIP" -eq 0 ]; then
             run_step "peak30" "peak30" "${PEAK_CMD[@]}"
+        fi
+    fi
+fi
+
+# v0.9.549：第 7 步——批处理路径与 stdin 路径 top1 一致性。
+# 0.9.547 把重排只加进 batch 块，PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；
+# 本轮脚本又抓出「数字+量词」在 batch 段被吃掉。这条守卫就是防同类漏洞。
+if should_run path_consistency; then
+    if [ "$SKIP_BENCH" -eq 1 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] path consistency ===\n' "$step" "$TOTAL"
+        logf 'SKIP: --skip-bench\n'
+        record_step "path_consistency" 1 0 1
+        logf '=== [%d/%d] path consistency SKIP (--skip-bench, 0s) ===\n' "$step" "$TOTAL"
+    else
+        PC_NATIVE="${PINYIN_IME_BENCH_CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
+        PC_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+        PC_CHROOT_CLI="${PINYIN_IME_BENCH_CHROOT_CLI:-/src347/cpp/build/pinyin_ime_cli}"
+        PC_CMD=()
+        PC_SKIP=0
+        if [ -x "$PC_NATIVE" ] && "$PC_NATIVE" --version >/dev/null 2>&1; then
+            PC_CMD=(env CLI="$PC_NATIVE" bash scripts/path_consistency_test.sh)
+        elif [ -x "$PC_CHROOT$PC_CHROOT_CLI" ]; then
+            logf 'INFO: 宿主 CLI 不可执行，path consistency 走 chroot 真实产物 %s:%s\n' \
+                "$PC_CHROOT" "$PC_CHROOT_CLI"
+            PC_CMD=(env PINYIN_IME_BENCH_CHROOT="$PC_CHROOT" \
+                PINYIN_IME_BENCH_CHROOT_CLI="$PC_CHROOT_CLI" \
+                bash scripts/path_consistency_test.sh)
+        else
+            logf '!! path consistency 需要可执行的 CLI（%s），先构建或加 --skip-bench\n' "$PC_NATIVE"
+            PC_SKIP=1
+            record_step "path_consistency" 1 0 1
+        fi
+        if [ "$PC_SKIP" -eq 0 ]; then
+            run_step "path consistency" "path_consistency" "${PC_CMD[@]}"
         fi
     fi
 fi

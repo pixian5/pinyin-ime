@@ -1,3 +1,13 @@
+## v0.9.549（2026-12-21）
+
+**把「两条路径必须一致」变成可执行守卫，顺手用它抓出 batch 丢数字的真 bug。**
+
+- **新守卫** `scripts/path_consistency_test.sh`：同一批输入（peak30 30 条 + 14 条内置样本）分别用 `--batch` 与 stdin 跑 top1，逐行必须相同；配套 `scripts/test_path_consistency.sh` 8 条自测（一致/不一致/版本不符/CLI 缺失），接进 preflight 第 7 步与 `ci_static` 6 条断言。
+- **守卫第一次跑就抓到 bug**：`woxiangmai3gepingguo` 在 batch 段输出「我想买个苹果」，stdin 段输出「我想买三个苹果」。根因是「数字+量词」转换（`split_mixed_number_input` + `is_number_unit`）只写在 stdin 段，batch 段直接把数字吃掉。
+- **修法**：batch 段无空格分支补同一段数字处理，`handledDigits` 时不再走整串拼音；`extraDict` 仍然生效。
+- **结果**：`PATH CONSISTENCY | 44/44 一致 | diff 0`；`8 passed / 0 failed`（自测）；55 例快照 0 差异、`PEAK30 30/30`、157 句 91.7%/98.0% 不变、1200 句 32.17%/86.34% 门禁通过、`quick_input_test 747 passed`、`PREFLIGHT OK`。
+- 方法论：新增 boost / 后处理逻辑后，必须用「同批输入两路径 diff」验证，而不是只看走 batch 的 PEAK30/快照有没有变绿。
+
 ## v0.9.548（2026-12-21）
 
 **两件事：补上产品路径漏掉的重排调用，并更正 0.9.547 里一条写错的结论。**

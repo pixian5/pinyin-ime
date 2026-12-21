@@ -511,7 +511,17 @@ check "peak30 默认用 /src347" grep -q 'CHROOT_CLI:-/src347/cpp/build/pinyin_i
 check "peak30 不再用 /tmp 旧产物" bash -c '! grep -q "/tmp/build/pinyin_ime_cli" scripts/peak30.sh'
 check "peak30 断言二进制版本" grep -q 'PEAK30 FAIL | cli version' scripts/peak30.sh
 check "peak30 打印数据指纹" grep -q 'PEAK30 DATA' scripts/peak30.sh
-check "peak30 已接入 preflight" grep -q 'classifier_unit_tests bench_snapshot peak30)' scripts/preflight.sh
+check "peak30 已接入 preflight" grep -q 'classifier_unit_tests bench_snapshot peak30 path_consistency)' scripts/preflight.sh
+# v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
+# PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
+check "path consistency 自测" bash scripts/test_path_consistency.sh
+check "path consistency 脚本可执行" test -x scripts/path_consistency_test.sh
+check "path consistency 断言 CLI 版本" grep -q 'PATH CONSISTENCY FAIL | cli version' scripts/path_consistency_test.sh
+check "path consistency 打印数据指纹" grep -q 'PATH CONSISTENCY DATA' scripts/path_consistency_test.sh
+check "path consistency 逐行比对" grep -q 'DIFF {inp}' scripts/path_consistency_test.sh
+check "path consistency 已接入 preflight" grep -q 'bench_snapshot peak30 path_consistency)' scripts/preflight.sh
+check "preflight 支持 consistency 别名" grep -q 'path_consistency|consistency|paths' scripts/preflight.sh
+
 check "preflight 支持 phrases 别名" grep -q 'peak30|peak_30|phrases' scripts/preflight.sh
 check "peak30 数据不符严格失败" grep -q 'PEAK30 FAIL | data mismatch' scripts/peak30.sh
 check "门禁 CLI 重建脚本存在" test -x scripts/rebuild_gate_cli.sh
