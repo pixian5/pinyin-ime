@@ -278,8 +278,9 @@ echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | 
 # （attempts 156 / last 50664492995 …），与同一份快照的其它行对不上。
 # v0.9.533：改读 --status --json（0.9.532 起可用），不再靠 `RUN AUDIT STATUS | ` 前缀裁剪。
 # 前缀裁剪在「加字段 / 改分隔符 / 多打一行」时会静默截错；这里逐字复刻人读行，快照对外不变。
+# v0.9.535：--json 时 stdout 只有那一行 JSON（summary 已改走 stderr），这里不必再 grep 兜着。
 RUN_STATUS_JSON="$(python3 scripts/gate-run-audit.py --history "$HISTORY" --env ci --status --json \
-    2>/dev/null | grep -m1 '^{' || true)"
+    2>/dev/null || true)"
 RUN_STATUS_LINE="$(printf '%s' "$RUN_STATUS_JSON" | python3 -c '
 import json, sys
 
@@ -337,7 +338,7 @@ if [ "${PINYIN_IME_RED_RUN:-1}" = "1" ] && [ -f scripts/abs-red-report.py ]; the
     #   ① 忘记把 $HISTORY 传下去 —— 用 HISTORY=… 跑快照时，其余行统计的是夹具，RED RUN 却读默认表；
     #   ② 判 none 的形态（`none | red 0 | superseded …`）裁成前缀后读起来像「红着」，语义不清。
     RED_RUN_JSON="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env ci \
-        --latest --json 2>/dev/null | grep -m1 '^{' || true)"
+        --latest --json 2>/dev/null || true)"
     RED_RUN_TEXT="$(printf '%s' "$RED_RUN_JSON" | python3 -c '
 import json, sys
 

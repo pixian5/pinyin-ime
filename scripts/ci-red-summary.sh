@@ -26,9 +26,9 @@ if [ ! -s "$HISTORY" ]; then
   exit 0
 fi
 
-# --json 输出严格是一行，取第一条 `{` 开头的即可（前面的 summary 行给人看）。
+# v0.9.535：--json 时 stdout 只有那一行 JSON（summary 已改走 stderr），不必再 grep 兜着。
 JSON="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env "$ENV_NAME" \
-  --latest --json 2>/dev/null | grep -m1 '^{' || true)"
+  --latest --json 2>/dev/null || true)"
 
 if [ -z "$JSON" ]; then
   echo "- 取证失败：报表未给出结论（不影响 job 判定）"
@@ -75,7 +75,7 @@ else:
 # v0.9.532：run 审计（attempts / run-red / superseded / 最近 run）也进 summary。
 # 只读；拿不到就整行不打，绝不影响退出码。
 RUN_JSON="$(PYTHONPATH=scripts python3 scripts/gate-run-audit.py --history "$HISTORY" --env "$ENV_NAME" \
-  --status --json 2>/dev/null | grep -m1 '^{' || true)"
+  --status --json 2>/dev/null || true)"
 if [ -n "$RUN_JSON" ]; then
   printf '%s' "$RUN_JSON" | python3 -c '
 import json, sys

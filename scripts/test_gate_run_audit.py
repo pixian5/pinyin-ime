@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 39
+EXPECTED_CHECKS = 40
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -109,6 +109,13 @@ def main() -> int:
                and payload["attempt_red"] == 2 and payload["red"] == 2
                and payload["hidden_median"] == 1 and len(payload["groups"]) == 2,
                "json 汇总区分 attempts/runs 并与文本口径一致")
+
+        # v0.9.535：--status --json 的 stdout 必须只有那一行 JSON（人读行不进 stdout）。
+        proc_sjson = run(tmp, rows, "--status", "--json")
+        s_lines = [ln for ln in proc_sjson.stdout.splitlines() if ln.strip()]
+        expect(proc_sjson.returncode == 0 and len(s_lines) == 1 and s_lines[0].startswith("{")
+               and "RUN AUDIT STATUS |" not in proc_sjson.stdout,
+               "--status --json 的 stdout 只有一行 JSON（消费方不必再 grep 兜着）")
 
         empty = tmp / "empty.tsv"
         empty.write_text(HEADER + "\n", encoding="utf-8")

@@ -287,6 +287,9 @@ check "坏行说明影响面" grep -Fq 'GATE STATUS SHAPE WARN' scripts/gate-sta
 # 空表不再是「不可读」，0 字节文件才算坏。
 check "无红 JSON 走统一构造器" grep -Fq 'def _none_payload' scripts/abs-red-report.py
 check "空表与坏文件分开" grep -Fq 'history 为空文件' scripts/gate-run-audit.py
+# v0.9.535：--json 时 stdout 只许有一行 JSON（summary 走 stderr），调用方不必再 grep '^{' 兜底。
+check "JSON 时 summary 走 stderr" grep -Fq 'out = sys.stderr if args.json else sys.stdout' scripts/abs-red-report.py
+check "调用方不再 grep JSON 行" bash -c '! grep -rq "grep -m1 .^{." scripts/gate-status.sh scripts/ci-red-summary.sh'
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

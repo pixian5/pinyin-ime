@@ -1,3 +1,10 @@
+## v0.9.535（2026-12-21）
+
+- `abs-red-report.py --json` 时 stdout 只留那一行 JSON：`ABS RED | summary` 改走 stderr。此前 stdout 是「summary + JSON」两行，四个消费点（`gate-status.sh` 的 `RUNS`/`RED RUN`、`ci-red-summary.sh` 的两处）都得靠 `grep -m1 '^{'` 兜着——只要哪天 summary 改成 JSON 风格或以 `{` 开头，就会静默抓到错误的那行。
+- 四个消费点去掉 `| grep -m1 '^{'`，直接读整份 stdout（`2>/dev/null` 保留）。
+- 测试：`ABS_RED_REPORT_TEST 69/69`（+3：`--latest`/`--run` 的 stdout 各只有一行 JSON、summary 确实进了 stderr）、`GATE_RUN_AUDIT_TEST 40/40`（+1，`EXPECTED_CHECKS` 39→40）；`GATE_STATUS_TEST 70/70`（原 1 skip 转正）、`CI_RED_SUMMARY_TEST 9/9`。
+- `ci_static.sh` +2 守卫（summary 走 stderr 的写法存在、调用方不再 grep `^{`）；不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.534（2026-12-21）
 
 - 修契约违约：`abs-red-report.py --latest --json` 的两条「无红」出口只打了 3~5 个键（空表那条连 `superseded_n` 都没有），与 0.9.527 的「键集固定、`superseded_n` 恒在」冲突，消费方按 key 取值会 KeyError。现在三个出口（有红 / 全部被覆盖 / 空表）统一由 `_none_payload()` 构造同一套 17 键，无红时位置类字段给 `null`、计数给 `0`。

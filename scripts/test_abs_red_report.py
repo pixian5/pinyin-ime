@@ -313,6 +313,18 @@ def main() -> int:
         expect(payload["verdict"] == "none" and payload["superseded_n"] == 0 and payload["run"] is None,
                "空表给 none + superseded_n 0 + run null（不冒充有样本）")
 
+        # 14c) v0.9.535：--json 时 stdout 必须只有那一行 JSON，summary 走 stderr。
+        # 此前 stdout 是「summary + JSON」两行，消费方只能靠 `grep -m1 '^{'` 兜着，属于隐患。
+        for label, extra in (("--latest", ["--latest", "--json"]), ("--run", ["--run", "5069:1", "--json"])):
+            proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--thr", "4.0", *extra],
+                                  text=True, capture_output=True, check=True)
+            lines = [ln for ln in proc.stdout.splitlines() if ln.strip()]
+            expect(len(lines) == 1 and lines[0].startswith("{") and "ABS RED | summary" not in proc.stdout,
+                   f"{label} --json 的 stdout 只有一行 JSON（summary 不混进 stdout）")
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--thr", "4.0",
+                               "--latest", "--json"], text=True, capture_output=True, check=True)
+        expect("ABS RED | summary" in proc.stderr, "--json 的 summary 改走 stderr（人读信息不丢）")
+
         # 15) --json 目前只配 --latest；其它模式必须明确拒绝，不许静默忽略。
         proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--json"],
                               text=True, capture_output=True)

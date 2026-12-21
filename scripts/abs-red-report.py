@@ -228,8 +228,13 @@ def main() -> int:
 
     since_txt = f" | since {since} | dropped rows {len(picked_all) - len(picked)} red {len(red_all) - len(red)}" if since_dt else ""
     archived_txt = f" | archived {archived_hits}" if archived_hits else ""
+    # v0.9.535：--json 时 stdout 只留那一行 JSON，summary 也走 stderr。
+    # 此前 stdout 是「summary + JSON」两行，消费方只能靠 `grep -m1 '^{'` 兜着——
+    # 只要哪天有人把 summary 改成 JSON 风格或让它以 `{` 开头，就会静默抓到错误的那行。
+    out = sys.stderr if args.json else sys.stdout
     print(f"ABS RED | summary | env {args.env} | thr {thr:.3f} ({thr_src}) | rows {len(picked)} | "
-          f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}{archived_txt}{since_txt}")
+          f"red {len(red)} | hosts {len(by_host)} | bad {stats['bad']} | skip-mode {stats['skip_mode']}{archived_txt}{since_txt}",
+          file=out)
 
     # v0.9.513：--run 单 run 定位。判定仍只看 abs 阈值（p95 > thr 才是红），
     # 分位只是「这次红在该宿主历史上算常态还是异常」的参考，不改判定、不写文件。
