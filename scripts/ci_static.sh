@@ -519,6 +519,10 @@ check "cpp 单测有通过数下限" grep -q 'MIN_PASSED' scripts/cpp_unit_test.
 check "addon 编译已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*addon_build" scripts/preflight.sh'
 check "addon 编译门禁存在可执行" test -x scripts/addon_build_test.sh
 check "addon 编译门禁断言产物" grep -q 'libpinyinime.so' scripts/addon_build_test.sh
+check "探针夹具已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*probe_fixture" scripts/preflight.sh'
+check "探针夹具脚本存在可执行" test -x scripts/test_latency_probe.sh
+check "探针路径候选集中一处" grep -q 'kAddonDirs' scripts/latency_probe.cpp
+check "探针缺 addon 也建 gate 日志" bash -c 'grep -q "addon 未加载" scripts/latency_probe.cpp'
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh

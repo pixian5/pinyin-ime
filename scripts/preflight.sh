@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build bench_snapshot peak30 path_consistency)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build probe_fixture bench_snapshot peak30 path_consistency)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -42,6 +42,9 @@ normalize_step() {
             ;;
         addon_build|addon|addon_build_test)
             printf '%s\n' addon_build
+            ;;
+        probe_fixture|probe|latency_probe)
+            printf '%s\n' probe_fixture
             ;;
         bench_snapshot|bench)
             printf '%s\n' bench_snapshot
@@ -326,6 +329,13 @@ fi
 if should_run addon_build; then
     run_step "addon_build_test.sh (fcitx5 addon)" "addon_build" \
         bash scripts/addon_build_test.sh
+fi
+
+# v0.9.560：探针夹具（C 方案）。符号名/路径/dlopn 任一环错了，探针只会「静默不写 gate」，
+# 以前门禁看到的是「无数据」，分不清是谁坏。
+if should_run probe_fixture; then
+    run_step "test_latency_probe.sh (probe fixture)" "probe_fixture" \
+        bash scripts/test_latency_probe.sh
 fi
 
 # v0.9.387：chroot 快照分支此前默认用 /src + /tmp/build/pinyin_ime_cli，那份实测停在 0.9.343（12-07），

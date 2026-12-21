@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.559`
+当前源码版本：`0.9.560`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **探针 C 方案（0.9.560）**：路径候选 `kAddonDirs[]` + `PINYIN_ADDON_DIR`；新增假 addon 夹具（同名 mangled + 调用计数）端到端验「hook 真的通了」，preflight 9 → **10 步**；`writeGate()` 补截断与短写兜底；修「addon 未加载时连 gate 日志都不建」的静默失败。探针 +19 行（预算 25）。详见 [正文](docs/20261221-1953-探针C方案常量夹具截断兜底-豆包.md) · [当前开发进度](docs/20261221-1953-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1953-下一步待实现-豆包.md)。
 - **addon 编译进 preflight（0.9.559）**：新增 `scripts/addon_build_test.sh`（chroot 内 out-of-tree `cmake+make`，断言 `libpinyinime.so` 非空，首次 51s），preflight 8 → **9 步**；负路径注入语法错误实测 rc=3。此前 addon 改动只能靠 grep 守卫「看起来验证过」。详见 [正文](docs/20261221-1942-addon编译纳入preflight第9步-豆包.md) · [当前开发进度](docs/20261221-1942-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1942-下一步待实现-豆包.md)。
 - **C++ 单测进 preflight（0.9.558）**：新增 `scripts/cpp_unit_test.sh`（chroot 内 rsync→增量编译→跑 `quick_input_test`→`0 failed` + 通过数下限 750），preflight 7 步 → **8 步**。此前 preflight 只跑 Python 单测，改 `cpp/` 后可能一条 C++ 断言都没跑过。详见 [正文](docs/20261221-1927-C++单测纳入preflight门禁-豆包.md) · [当前开发进度](docs/20261221-1927-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1927-下一步待实现-豆包.md)。
 - **addon 日志自述数据指纹（0.9.557）**：新增 `cpp/data_fingerprint.h`，addon 启动打 `pinyinime: DATA | lm … size=… mtime=YYYY-MM-DD[ AGE=old]`，LM 早于 2023 年额外一条 WARN（不改候选行为）。单测 757 passed；addon 在 chroot 内编译通过。详见 [正文](docs/20261221-1907-addon数据指纹自述与旧数据告警-豆包.md) · [当前开发进度](docs/20261221-1907-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1907-下一步待实现-豆包.md)。

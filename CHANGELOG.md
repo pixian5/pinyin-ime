@@ -1,3 +1,14 @@
+## v0.9.560（2026-12-21）
+
+**探针 C 方案落地（+19 行，预算 25 行）：常量统一 + 生产形状夹具 + 截断兜底。**
+
+- 路径候选集中为 `kAddonDirs[]`（x86_64 / aarch64 / `/usr/lib/fcitx5` / local）+ `PINYIN_ADDON_DIR` 覆盖；原实现只认一条 x86_64 硬编码路径，arm 上静默不写 gate。
+- 新增 `tests/latency_probe_fake_addon.cpp`（同名 mangled 符号 + `fake_addon_calls` 计数）、`tests/latency_probe_fixture.cpp`（断言 gate.tsv 1 行 4 列、耗时区间、计数=1001）、`scripts/test_latency_probe.sh`；接入 preflight 第 7 步。
+- `writeGate()`：`snprintf` 截断补 `
+`、`write()` 短写循环；gate.tsv 第 4 列单位（微秒）写进注释。
+- **修真实缺陷**：`initProbe()` 先把 GATE_LOG 打开再探测 addon（原来 addon 未加载时连日志都不建，门禁只能看到「无数据」），并在缺失时打 stderr 提示。
+- 负路径：addon 库名不匹配 → rc=3；探针缺失 → rc=2。
+
 ## v0.9.559（2026-12-21）
 
 **addon 编译纳入 preflight 第 6 步（9 步门禁）。**
