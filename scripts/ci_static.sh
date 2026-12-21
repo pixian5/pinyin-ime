@@ -534,6 +534,11 @@ check "打包一致性脚本存在可执行" test -x packaging/check_install_par
 check "debian 装 lexicon.txt" grep -q 'data/lexicon.txt .*pinyin-ime/lexicon.txt' packaging/debian/rules
 check "debian 装 char_trigram.bin" grep -q 'data/char_trigram.bin .*pinyin-ime/char_trigram.bin' packaging/debian/rules
 check "打包一致性三后端通过" bash packaging/check_install_parity.sh
+# v0.9.564：安装自检入口（与旧 --doctor「一键诊断」并存，不改变既有行为）
+check "CLI 提供 --check-install" grep -q 'a == "--check-install"' cpp/pinyin_ime_cli.cpp
+check "help 列出 --check-install" grep -q '\-\-check-install 安装自检' cpp/pinyin_ime_cli.cpp
+check "自检输出 RESULT 行" grep -q 'DOCTOR | RESULT' cpp/pinyin_ime_cli.cpp
+check "旧 --doctor 仍在" bash -c 'test "$(grep -c "a == \"--doctor\"" cpp/pinyin_ime_cli.cpp)" = 1'
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh

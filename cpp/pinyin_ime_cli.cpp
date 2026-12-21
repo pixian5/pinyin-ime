@@ -80,6 +80,7 @@
 
 #include "emoji_list.h"
 #include "abbr_presets.h"
+#include "data_fingerprint.h"
 #include "char_lm.h"
 #include "pinyin_corrector.h"
 #include "mmap_text_dict.h"
@@ -284,7 +285,7 @@ void usage(const char *prog) {
         << "  --json          行模式输出 JSON 数组（方便程序化调用）\n"
         << "  --stats         打印引擎统计（词典/LM/内存）后退出\n"
         << "  --version       显示版本号后退出\n"
-        << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"
+        << "  --data-info     打印实际加载的语言模型/词典路径、大小与状态后退出\n"        << "  --check-install 安装自检：数据新旧/词典/addon/补充词库/重排模型，一条命令看装齐没\n"
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
         << "  --dump-user     导出用户学习历史（人类可读）后退出\n"
         << "  --batch F       从文件批量处理（每行一段拼音，输出候选）\n"
@@ -1329,6 +1330,7 @@ int main(int argc, char **argv) {
     std::string dictExportFile;   // --dict-export F
     std::string dictSearchKey;    // --dict-search K
     bool doctorMode = false;      // --doctor：一键诊断
+    bool checkInstallMode = false; // --check-install：安装自检（数据新旧/addon/补充词库/重排模型，v0.9.564）
     bool numConvert = false;     // --num：数字转中文（逐位）
     bool numAmount = false;      // --num-amount：数字转中文金额
     bool numUpper = false;       // --num-upper：大写数字
@@ -1433,6 +1435,8 @@ int main(int argc, char **argv) {
             jsonOutput = true;
         } else if (a == "--data-info") {
             dataInfo = true;
+        } else if (a == "--check-install") {
+            checkInstallMode = true;
         } else if (a == "--version") {
             std::cout << "pinyin_ime_cli " << PINYINIME_VERSION << "\n";
             return 0;
@@ -1758,6 +1762,70 @@ int main(int argc, char **argv) {
                   << " user_data=" << userDataDir
                   << " source=" << (positional.empty() ? "default" : "argv") << "\n";
         return (lmOk && dictOk) ? 0 : 2;
+    }
+
+    // v0.9.564：--check-install 安装自检（与旧 --doctor「一键诊断」并存，避免改变既有行为）。把三类「装了但没生效」的坑合成一个入口：
+    //   1) 数据过旧（2022 系统数据 holdout 比 2024 低 11.75pp，只写日志没人看）；
+    //   2) addon 没装进 fcitx5 addondir（自编译用户常见）；
+    //   3) 补充词典 / 字符重排模型缺失（deb 包曾漏装，只有一条 WARN）。
+    // 不改任何输入行为，只读文件并打印结论；退出码 0=全好，1=有警告，2=致命（数据缺失）。
+    if (checkInstallMode) {
+        std::vector<std::string> warns;
+        const std::string lmDesc = pinyin_ime::describe_data_file(lmPath);
+        const std::string dictDesc = pinyin_ime::describe_data_file(dictPath);
+        const bool lmOk = lmDesc.find("state=missing") == std::string::npos;
+        const bool dictOk = dictDesc.find("state=missing") == std::string::npos;
+        std::cout << "DOCTOR | lm " << lmPath << " " << lmDesc << "\n";
+        std::cout << "DOCTOR | dict " << dictPath << " " << dictDesc << "\n";
+        if (lmDesc.find("AGE=old") != std::string::npos) warns.emplace_back("data-old");
+        if (!lmOk || !dictOk) warns.emplace_back("data-missing");
+
+        const char *kAddonDirs[] = {"/usr/lib/x86_64-linux-gnu/fcitx5",
+                                    "/usr/lib/aarch64-linux-gnu/fcitx5",
+                                    "/usr/lib/fcitx5", "/usr/local/lib/fcitx5"};
+        std::string addonPath;
+        for (const char *dir : kAddonDirs) {
+            const std::string cand = std::string(dir) + "/libpinyinime.so";
+            if (pinyin_ime::probe_data_file(cand).exists) {
+                addonPath = cand;
+                break;
+            }
+        }
+        if (addonPath.empty()) {
+            std::cout << "DOCTOR | addon not-found（试过 4 个 fcitx5 addondir）\n";
+            warns.emplace_back("addon-missing");
+        } else {
+            std::cout << "DOCTOR | addon " << addonPath << " "
+                      << pinyin_ime::describe_data_file(addonPath) << "\n";
+        }
+
+        const std::string dataDir = "/usr/share/pinyin-ime";
+        const std::pair<const char *, const char *> extras[] = {
+            {"lexicon.txt", "lexicon-missing"},
+            {"char_trigram.bin", "charlm-missing"}};
+        for (const auto &e : extras) {
+            const std::string path = dataDir + "/" + e.first;
+            if (pinyin_ime::probe_data_file(path).exists) {
+                std::cout << "DOCTOR | " << e.first << " " << path << " "
+                          << pinyin_ime::describe_data_file(path) << "\n";
+            } else {
+                std::cout << "DOCTOR | " << e.first << " missing " << path << "\n";
+                warns.emplace_back(e.second);
+            }
+        }
+
+        std::string joined = "ok";
+        if (!warns.empty()) {
+            joined.clear();
+            for (size_t i = 0; i < warns.size(); ++i) {
+                if (i) joined += ",";
+                joined += warns[i];
+            }
+        }
+        std::cout << "DOCTOR | RESULT " << (warns.empty() ? "ok" : "warn") << " " << joined
+                  << "\n";
+        if (!lmOk || !dictOk) return 2;
+        return warns.empty() ? 0 : 1;
     }
 
     // 与 libime_bench.cpp 一致：UserLanguageModel 加载系统 LM 作为打分模型（静态 base）。

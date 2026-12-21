@@ -1,3 +1,12 @@
+## v0.9.564（2026-12-21）
+
+**新增 `--check-install` 安装自检（只读，一条命令看装齐没）。**
+
+- 检查五项：LM / 词典（size、mtime、`AGE=old`）、addon（4 处 fcitx5 addondir）、`lexicon.txt`、`char_trigram.bin`；输出 `DOCTOR | …` 与 `DOCTOR | RESULT ok|warn <reasons>`。
+- 退出码：`0` 全好 / `1` 有警告 / `2` 数据缺失。复用 `cpp/data_fingerprint.h`，字段名与 `--data-info`、addon 启动日志一致。
+- 与已有 `--doctor`（v0.9.90 一键诊断）并存，零行为变化。
+- 三环境实测：宿主 4 警告 rc=1；chroot 齐备 `RESULT ok` rc=0；`/nope` rc=2。`ci_static` +4 守卫。
+
 ## v0.9.563（2026-12-21）
 
 **修 deb 包漏装数据文件（lexicon.txt / char_trigram.bin）。**

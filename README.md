@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.563`
+当前源码版本：`0.9.564`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **安装自检 `--check-install`（0.9.564）**：一条只读命令检查「数据新旧 / 词典 / addon / 补充词库 / 字符重排」五项，`RESULT` 行汇总 + 退出码 0/1/2。装完先跑这条，能把「打字不准」直接归因到旧数据或缺文件。与旧 `--doctor` 并存。详见 [正文](docs/20261221-2027-CLI安装自检check-install-豆包.md) · [当前开发进度](docs/20261221-2027-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2027-下一步待实现-豆包.md)。
 - **修 deb 包漏装数据文件（0.9.563）**：`packaging/debian/rules` 补 `lexicon.txt` 与 `char_trigram.bin`（rpm/tar 一直有、只有 deb 缺），此前 deb 用户补充词典不生效、字符重排不加载且只报一条 WARN。新增 `packaging/check_install_parity.sh` 做三后端矩阵检查。详见 [正文](docs/20261221-2016-deb包漏装数据文件-豆包.md) · [当前开发进度](docs/20261221-2016-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2016-下一步待实现-豆包.md)。
 - **架构路径收口 + 回归自编译 addon（0.9.562）**：`gate-decode.js` 候选补 aarch64/`lib`/`lib64`；`run_input_regression_252.sh` 自动探测 `fcitx5-addon/build` 并传 `PINYIN_ADDON_DIR`（自编译 addon 不再被探针漏 hook）。对比：改前 p95 3.279 / 改后 3.126，均 `gate ok`。详见 [正文](docs/20261221-2007-架构路径收口与回归自编译addon-豆包.md) · [当前开发进度](docs/20261221-2007-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2007-下一步待实现-豆包.md)。
 - **质量门数据路径多架构（0.9.561）**：`quality_check.py` 改用 `LIBIME_LM_CANDIDATES`/`LIBIME_DICT_CANDIDATES` + `pick_existing()`，覆盖 x86_64/aarch64/`lib64`/`share`；原先硬编码 x86_64 在 arm 上取不到 md5 会**静默降级成 `unknown`**（门禁看似通过、实则没校验口径）。新增 5 条路径单测。详见 [正文](docs/20261221-2001-质量门数据路径多架构-豆包.md) · [当前开发进度](docs/20261221-2001-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2001-下一步待实现-豆包.md)。
