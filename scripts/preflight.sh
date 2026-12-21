@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests bench_snapshot peak30 path_consistency)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests bench_snapshot peak30 path_consistency)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -36,6 +36,9 @@ normalize_step() {
             ;;
         classifier_unit_tests|classifier)
             printf '%s\n' classifier_unit_tests
+            ;;
+        cpp_unit_tests|cpp_unit|cppunit)
+            printf '%s\n' cpp_unit_tests
             ;;
         bench_snapshot|bench)
             printf '%s\n' bench_snapshot
@@ -307,6 +310,13 @@ fi
 if should_run classifier_unit_tests; then
     run_step "classifier unit tests" "classifier_unit_tests" \
         python3 -m unittest discover -s tests -p 'test_*.py' -v
+fi
+
+# v0.9.558：C++ 单测此前不在门禁里（第 4 步只跑 Python unittest），
+# 改 cpp/ 后「PREFLIGHT OK」可能一条 C++ 断言都没跑过。补一步：chroot 内编译+运行 quick_input_test。
+if should_run cpp_unit_tests; then
+    run_step "cpp_unit_test.sh (quick_input_test)" "cpp_unit_tests" \
+        bash scripts/cpp_unit_test.sh
 fi
 
 # v0.9.387：chroot 快照分支此前默认用 /src + /tmp/build/pinyin_ime_cli，那份实测停在 0.9.343（12-07），

@@ -1,3 +1,11 @@
+## v0.9.558（2026-12-21）
+
+**C++ 单测纳入 preflight 门禁（此前只跑 Python 单测）。**
+
+- 新增 `scripts/cpp_unit_test.sh`：chroot 内 rsync（保留 build 缓存）→ 增量编译 → 运行 `quick_input_test` → 三重断言（`0 failed`、`passed >= MIN_PASSED=750`、必须有 Results 汇总行）；负路径 `MIN_PASSED=9999` 实测 rc=3。
+- preflight 新增第 5 步 `cpp_unit_tests`（7 步 → **8 步**）。此前改 `cpp/` 后 `PREFLIGHT OK` 可能一条 C++ 断言都没跑过。
+- 修 `ci_static` 中「`STEP_NAMES` 尾部四名连串」脆守卫（插一步即误报），改按步骤名逐个匹配，并 +3 条守卫。
+
 ## v0.9.557（2026-12-21）
 
 **addon 启动日志自述数据指纹，旧数据单独告警（不改候选行为）。**

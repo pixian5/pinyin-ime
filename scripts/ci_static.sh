@@ -511,7 +511,11 @@ check "peak30 默认用 /src347" grep -q 'CHROOT_CLI:-/src347/cpp/build/pinyin_i
 check "peak30 不再用 /tmp 旧产物" bash -c '! grep -q "/tmp/build/pinyin_ime_cli" scripts/peak30.sh'
 check "peak30 断言二进制版本" grep -q 'PEAK30 FAIL | cli version' scripts/peak30.sh
 check "peak30 打印数据指纹" grep -q 'PEAK30 DATA' scripts/peak30.sh
-check "peak30 已接入 preflight" grep -q 'classifier_unit_tests bench_snapshot peak30 path_consistency)' scripts/preflight.sh
+# v0.9.558：改成逐个步骤名匹配。此前硬编码「尾部一串」，插入新步骤就会误报失败。
+check "peak30 已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*peak30" scripts/preflight.sh'
+check "cpp 单测已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*cpp_unit_tests" scripts/preflight.sh'
+check "cpp 单测门禁存在可执行" test -x scripts/cpp_unit_test.sh
+check "cpp 单测有通过数下限" grep -q 'MIN_PASSED' scripts/cpp_unit_test.sh
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh
