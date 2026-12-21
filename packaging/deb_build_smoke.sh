@@ -24,10 +24,12 @@ WORK=${WORK:-/tmp/debbuild/src}
 OUT=${OUT:-/tmp/debbuild}
 DO_INSTALL=0
 REUSE=0
+CLEAN=0
 for a in "$@"; do
     case "$a" in
         --install) DO_INSTALL=1 ;;
         --reuse)   REUSE=1 ;;   # 复用 $OUT 里已构建的 deb，只重跑核对（调试断言本身时用）
+        --clean)   CLEAN=1; DO_INSTALL=1 ;;  # 先 purge 已装包，验证「全新机器首次安装」   # 复用 $OUT 里已构建的 deb，只重跑核对（调试断言本身时用）
     esac
 done
 
@@ -129,6 +131,20 @@ else
 fi
 
 if [ "$DO_INSTALL" -eq 1 ]; then
+    if [ "$CLEAN" -eq 1 ]; then
+        # 全新机器场景：先彻底卸掉已装包（含残留文件），否则永远在验「升级」而不是「首装」
+        echo "DEB SMOKE | --clean：先 purge 已装的 pinyin-ime / pinyin-ime-cli…"
+        $SUDO chroot "$CHROOT" bash -lc \
+            "dpkg --purge --force-all pinyin-ime-cli pinyin-ime >/dev/null 2>&1; \
+             rm -rf /usr/share/pinyin-ime /usr/lib/*/fcitx5/libpinyinime.so \
+                    /usr/share/fcitx5/addon/pinyinime.conf \
+                    /usr/share/fcitx5/inputmethod/pinyinime.inputmethod; true"
+        if $SUDO chroot "$CHROOT" dpkg -l pinyin-ime 2>/dev/null | grep -q '^ii'; then
+            echo "  FAIL purge 后 pinyin-ime 仍是 installed" >&2; fail=1
+        else
+            echo "  ok   已清空（验证的是首次安装而非升级）"
+        fi
+    fi
     echo "DEB SMOKE | 在 chroot 内真装…"
     $SUDO chroot "$CHROOT" bash -lc \
         "dpkg -i ${CLI_DEB#$CHROOT} ${MAIN_DEB#$CHROOT} > /tmp/deb_smoke_install.log 2>&1"

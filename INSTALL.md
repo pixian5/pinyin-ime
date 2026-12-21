@@ -15,6 +15,41 @@ pinyin-ime --check-install
 - `RESULT warn lexicon-missing / charlm-missing` → 包不完整（deb 曾漏装这两个文件，见 CHANGELOG 0.9.563）；
 - 退出码 2 → 数据文件缺失，输入法无法工作。
 
+## 从 deb 安装（Debian / Ubuntu）
+
+主包 `pinyin-ime` 含 fcitx5 addon 与数据，`pinyin-ime-cli` 只含命令行程序（无 fcitx5 依赖，服务器/脚本可用）。
+
+```bash
+sudo apt install ./pinyin-ime_<ver>-1_amd64.deb ./pinyin-ime-cli_<ver>-1_amd64.deb
+pinyin_ime_cli --check-install     # 应输出 RESULT ok
+fcitx5 -r                          # 重载，然后在输入法列表里加 pinyin-ime
+```
+
+用 `apt` 而不是裸 `dpkg -i`，apt 会自己处理两包之间的 breaks 顺序。
+
+### 老用户升级（0.9.332 及更早）
+
+那些版本把 `/usr/bin/pinyin_ime_cli` 放在主包里。CLI 拆成独立包后靠
+`Replaces` + `Breaks: pinyin-ime (<< 0.9.570)` 让 cli 包接管该文件。**三条路径只有两条能一次成功**：
+
+```bash
+# ✅ 推荐：apt 自己算顺序
+sudo apt install ./pinyin-ime_<ver>-1_amd64.deb ./pinyin-ime-cli_<ver>-1_amd64.deb
+
+# ✅ 裸 dpkg：加 --auto-deconfigure，或先主包后 cli
+sudo dpkg -i --auto-deconfigure ./pinyin-ime-cli_<ver>-1_amd64.deb ./pinyin-ime_<ver>-1_amd64.deb
+sudo dpkg -i ./pinyin-ime_<ver>-1_amd64.deb && sudo dpkg -i ./pinyin-ime-cli_<ver>-1_amd64.deb
+
+# ❌ 会失败（dpkg 不做 deconfigure）
+# sudo dpkg -i ./pinyin-ime-cli_<ver>-1_amd64.deb ./pinyin-ime_<ver>-1_amd64.deb
+#   → installing pinyin-ime-cli would break pinyin-ime, and deconfiguration is not permitted
+```
+
+升级已装 0.9.570 及更新版本的用户不受影响（新主包不再含 CLI）。
+
+三条路径可用 `bash packaging/deb_upgrade_smoke.sh` 在任何 chroot 里复跑（脚本会造一个 0.9.332 形态的假包，
+并断言「无 `--auto-deconfigure` 时必须被 Breaks 拦住」）。
+
 ## 快速安装（从 S3 下载预构建产物）
 
 > 适用于 openEuler 22.03 aarch64，已预构建好的二进制可直接下载使用。

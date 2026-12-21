@@ -1168,6 +1168,7 @@ echo "=== deb 打包守卫（v0.9.571）==="
 # 这些断言来自真编 deb（packaging/deb_build_smoke.sh）挖出的 6 个 bug，
 # 每一条都曾在「静态检查全绿」的情况下让发行包不可用，所以必须钉在静态门禁里。
 check "packaging/deb_build_smoke.sh 存在且可执行" test -x packaging/deb_build_smoke.sh
+check "packaging/deb_upgrade_smoke.sh 存在且可执行" test -x packaging/deb_upgrade_smoke.sh
 # debhelper/compat 时代遗留文件写错内容会让 dh 直接拒跑（历史内容竟是 rules 开头的三行）
 check "debian/compat 已删（改用 debhelper-compat (= 13)）" test ! -e packaging/debian/compat
 check "control 声明 debhelper-compat 与 debhelper 依赖"     bash -c 'grep -q "debhelper-compat (= 13)" packaging/debian/control && grep -q "Build-Depends:" packaging/debian/control'

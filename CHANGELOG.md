@@ -1,3 +1,15 @@
+## v0.9.572（2026-12-21）
+
+**老用户升级路径真验：造 0.9.332 形态假包，三条路径逐条断言。**
+
+- 新增 `packaging/deb_upgrade_smoke.sh`：先 purge 现行包 → 装一个「CLI 归主包」的 0.9.332 形态假包 →
+  分别验证 ①`dpkg -i --auto-deconfigure <cli> <main>` ②先主包后 cli ③裸 `dpkg -i <cli> <main>` 必须被 Breaks 拦住。
+- 实测：①② rc=0、CLI 版本 0.9.571、`dpkg -S` 归属 `pinyin-ime-cli`、`--check-install` `RESULT ok`；
+  ③ 按预期报 `would break pinyin-ime`（负对照证明 Breaks 真的在生效）。
+- `INSTALL.md` 新增「从 deb 安装」与「老用户升级（0.9.332 及更早）」两节，三种命令标清 ✅/❌ 及失败原文。
+- `packaging/deb_build_smoke.sh` 加 `--clean`（先 purge 再装，验证全新机器首装，不再只在验升级）。
+- ci_static 打包守卫 9 → 10 条。
+
 ## v0.9.571（2026-12-21）
 
 **deb 真编通过并真装验证：又修掉 4 个打包 bug，新增 `packaging/deb_build_smoke.sh`。**
