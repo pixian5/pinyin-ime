@@ -19,6 +19,13 @@ if(NOT PINYINIME_VERSION)
 endif()
 project(pinyinime VERSION ${PINYINIME_VERSION} LANGUAGES CXX)
 
+# v0.9.576：让 cmake 把仓库根 VERSION 当作 configure 依赖。
+# 否则改了 VERSION 之后增量 build 不会重跑 configure，
+# pinyinime.conf 里的 Version= 就停在旧版本（打包时被 validate_addon_conf 拒掉，
+# 报「conf 的 Version 与 VERSION 不一致」却看不出是缓存问题）。
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../VERSION")
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 

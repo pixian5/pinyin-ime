@@ -1210,6 +1210,41 @@ check "rebuild_gate_cli.sh 双写 wrapper（/tmp + build/）"     bash -c 'grep 
 check "gate-status.sh 默认先找 build/ 再回落 /tmp"     bash -c 'grep -q "build/pinyin_ime_cli.sh" scripts/gate-status.sh'
 check "gate-calib.py / gate_data_ab.py 默认先找 build/"     bash -c 'grep -q "_default_cli" scripts/gate-calib.py && grep -q "_default_cli" scripts/gate_data_ab.py'
 
+echo "=== rpm 打包守卫（v0.9.576）==="
+# deb 侧三条冒烟齐了，rpm 侧此前只有 build_packages.sh 的内联 md5 校验：
+# 从不真装、从不验升级。rpm 的升级语义（-U 先装新再删旧）与 deb 的
+# deconfigure 完全不同，deb 结论不能套用，必须有自己的冒烟。
+check "packaging/rpm_smoke.sh 存在且可执行"     test -x packaging/rpm_smoke.sh
+check "rpm_smoke.sh 用 --root 隔离安装（不污染宿主 /usr）"     grep -q -- '--root "\$ROOT"' packaging/rpm_smoke.sh
+check "rpm_smoke.sh 断言同版本重装被拒（already installed）"     grep -q "already installed" packaging/rpm_smoke.sh
+# rpm -q 默认输出带 .x86_64 后缀，版本比较必须走 --qf（本脚本首版就踩了这坑，两处断言假红）
+check "rpm_smoke.sh 版本比较用 --qf（不受 .x86_64 后缀影响）"     grep -q "'%{VERSION}-%{RELEASE}'" packaging/rpm_smoke.sh
+# 此前 %changelog 堆了十几条历史条目，而每条都写 @VERSION@，替换后全变成同一个版本号
+check "spec %changelog 只保留一条当前版本记录"     bash -c 'n=$(grep -cE "^\* .*@VERSION@-1$" packaging/pinyin-ime.spec); [ "$n" -eq 1 ]'
+check "spec %files 每项都被 rpm_smoke.sh 清单覆盖" python3 -c '
+import pathlib, sys
+spec = pathlib.Path("packaging/pinyin-ime.spec").read_text()
+seg = spec.split("%files", 1)[1].split("%changelog", 1)[0]
+paths = []
+for line in seg.splitlines():
+    line = line.strip()
+    if not line or line.startswith("#"):
+        continue
+    tok = line.split()[-1]
+    if tok.startswith("/") or (line.startswith("%dir ") and "/" in line):
+        paths.append(tok)
+smoke = pathlib.Path("packaging/rpm_smoke.sh").read_text()
+missing = [p for p in paths if p not in smoke]
+if missing:
+    print("  rpm_smoke 未覆盖:", missing)
+    sys.exit(1)'
+
+# 改 VERSION 后增量 cmake 不会重跑 configure，pinyinime.conf 的 Version= 会停在旧值，
+# 打包被 validate_addon_conf 拒掉却看不出是缓存问题（v0.9.576 实测踩到）
+check "addon CMakeLists 把 VERSION 声明为 configure 依赖"     grep -q "CMAKE_CONFIGURE_DEPENDS" fcitx5-addon/CMakeLists.txt
+check "rpm_smoke 优先用源码编出的 addon 产物"     grep -q "addon_build_ci" packaging/rpm_smoke.sh
+check "package.json 不带漂移的 version 字段（版本唯一来源=VERSION）"     python3 -c 'import json,pathlib,sys; d=json.loads(pathlib.Path("package.json").read_text()); sys.exit(0 if "version" not in d else 1)'
+
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then
     fail=1

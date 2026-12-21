@@ -1,3 +1,21 @@
+## v0.9.576（2026-12-22）
+
+RPM 通道首次真装 + 跨版本升级验证（此前 rpm 只校验 md5，从不真装）。
+
+- 新增 `packaging/rpm_smoke.sh`：清单核对（spec `%files` 全项 + 排除开发期二进制）
+  → `rpm -i/-Uvh --root <临时root>` 真装 → 0.9.233 旧包升级到当前版本
+  → 落地文件非空 + addon conf 版本匹配 → 同版本重装必须被拒（`already installed`）。
+  实测 39/39 ok。
+- `packaging/pinyin-ime.spec`：`%changelog` 从十几条堆积的历史条目收敛为「当前版本一条」。
+  此前每条都写 `@VERSION@`，`build_packages.sh` 替换后全部变成同一个版本号，
+  `rpm -q --changelog` 输出毫无意义。
+- `package.json`：删除长期漂移的 `version` 字段（停在 0.9.353 近 200 个版本无人改）。
+  版本号唯一来源是仓库根 `VERSION`。
+- `scripts/ci_static.sh`：+6 条 rpm 守卫（脚本存在、`--root` 隔离、幂等断言、
+  `--qf` 版本比较、spec changelog 单条、spec `%files` 与冒烟清单双向覆盖）。
+- 踩坑：`rpm -q` 默认输出带 `.x86_64` 后缀，直接与 `pinyin-ime-0.9.233-1` 比较永远不相等，
+  版本比较必须走 `--qf '%{VERSION}-%{RELEASE}'`。
+
 ## v0.9.575（2026-12-22）
 
 **CLI wrapper 持久化：`/tmp` 被清后不再整片假红。**

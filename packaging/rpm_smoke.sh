@@ -1,0 +1,220 @@
+#!/usr/bin/env bash
+# rpm_smoke.sh — RPM 产物清单核对 + 跨版本升级真验（v0.9.576）
+#
+# 背景：deb 侧已有三条冒烟（构建 / 升级 / 跨通道），rpm 侧此前只有
+# build_packages.sh 里的内联 md5 校验，从不真装、从不验升级路径。
+# RPM 与 DEB 的升级语义不同（rpm -U 自带「先装新再删旧」，没有 Debian 的
+# deconfigure 过程），所以 deb 的结论不能直接套用，必须单独跑一遍。
+#
+# 用法（必须在装有 rpm/rpmbuild 的环境里跑；本机在 chroot 内）：
+#   bash packaging/rpm_smoke.sh                 # 构建 + 真装 + 升级
+#   bash packaging/rpm_smoke.sh --skip-build    # 复用 dist/ 里已有产物
+#   OLD_RPM=/path/old.rpm bash packaging/rpm_smoke.sh   # 指定旧版本包
+#
+# 退出码：0 全通过；非 0 有断言失败。
+set -uo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$REPO_DIR" || exit 1
+
+VERSION="$(tr -d '[:space:]' < VERSION)"
+ARCH_RPM="${ARCH_RPM:-x86_64}"
+ROOT="${RPM_SMOKE_ROOT:-/tmp/rpm-smoke-root}"
+DO_BUILD=1
+[ "${1:-}" = "--skip-build" ] && DO_BUILD=0
+
+# 打包用的 addon 产物：优先「当前源码刚编出来的」（addon_build_test.sh 的输出），
+# 再回落 chroot 里已装的那份。回落时必须校验版本，否则会把旧版本的 so/conf
+# 打进新版本的包（validate_addon_conf 会拦，但报错看不出是「没重编 addon」）。
+pick_addon() {
+    local what="$1" built
+    if [ -n "${ADDON_BUILD_DIR:-}" ]; then
+        built="${ADDON_BUILD_DIR}/$([ "$what" = so ] && echo libpinyinime.so || echo pinyinime.conf)"
+    else
+        built="/tmp/addon_build_ci/$([ "$what" = so ] && echo libpinyinime.so || echo pinyinime.conf)"
+    fi
+    if [ -s "$built" ]; then
+        printf '%s\n' "$built"
+    elif [ "$what" = so ]; then
+        printf '%s\n' /usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so
+    else
+        printf '%s\n' /usr/share/fcitx5/addon/pinyinime.conf
+    fi
+}
+
+ok_n=0
+fail_n=0
+ok()   { ok_n=$((ok_n + 1));   printf '  ok   %s\n' "$1"; }
+bad()  { fail_n=$((fail_n + 1)); printf '  FAIL %s\n' "$1"; }
+log()  { printf '\n[RPM SMOKE] %s\n' "$1"; }
+
+# ---------- 0. 环境 ----------
+log "环境检查"
+command -v rpm >/dev/null || { echo "!! 找不到 rpm，请在装有 rpm 的环境（chroot）里跑"; exit 2; }
+if [ "$DO_BUILD" = 1 ]; then
+    command -v rpmbuild >/dev/null || { echo "!! 找不到 rpmbuild，请先装 rpm 包或 --skip-build"; exit 2; }
+fi
+echo "  version=$VERSION arch=$ARCH_RPM repo=$REPO_DIR"
+
+# 产物名：pinyin-ime-<ver>-1.<arch>.rpm
+NEW_RPM="$REPO_DIR/dist/pinyin-ime-${VERSION}-1.${ARCH_RPM}.rpm"
+
+# ---------- 1. 构建 ----------
+if [ "$DO_BUILD" = 1 ]; then
+    log "构建 RPM（scripts/build_packages.sh rpm）"
+    ADDON_SO="${ADDON_SO:-$(pick_addon so)}" \
+    ADDON_CONF="${ADDON_CONF:-$(pick_addon conf)}" \
+    CLI="${CLI:-$REPO_DIR/cpp/build/pinyin_ime_cli}" \
+    ARCH_RPM="$ARCH_RPM" \
+    bash scripts/build_packages.sh rpm || { echo "!! 构建失败"; exit 1; }
+fi
+
+# 构建前先确认 addon 产物是当前源码编的（否则包里的 so/conf 会是旧版本）
+log "addon 产物版本核对"
+_conf="$(pick_addon conf)"
+if grep -qx "Version=${VERSION}" "$_conf" 2>/dev/null; then
+    ok "addon conf 来自当前源码（$_conf，Version=$VERSION）"
+else
+    bad "addon conf 版本不是 $VERSION（$_conf）——先在 chroot 内跑 scripts/addon_build_test.sh 重编 addon"
+    echo "     提示：改 VERSION 后增量 cmake 不会自动重跑 configure（v0.9.576 已让 VERSION 成为 configure 依赖）"
+fi
+
+[ -f "$NEW_RPM" ] && ok "产物存在 $(basename "$NEW_RPM")" || { bad "缺产物 $NEW_RPM"; exit 1; }
+
+# ---------- 2. 清单核对 ----------
+log "清单核对（rpm -qlp）"
+LIST="$(rpm -qlp "$NEW_RPM" 2>/dev/null)"
+[ -n "$LIST" ] && ok "rpm -qlp 可读" || bad "rpm -qlp 读不出清单"
+
+# 与 packaging/pinyin-ime.spec 的 %files 保持一致
+REQUIRED_FILES=(
+    /usr/bin/pinyin_ime_cli
+    /usr/lib64/fcitx5/libpinyinime.so
+    /usr/share/fcitx5/addon/pinyinime.conf
+    /usr/share/fcitx5/conf/pinyinime.conf
+    /usr/share/fcitx5/inputmethod/pinyinime.inputmethod
+    /usr/share/pinyin-ime/char_trigram.bin
+    /usr/share/pinyin-ime/lexicon.txt
+    /usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
+    /usr/share/doc/pinyin-ime/README.md
+    /usr/share/doc/pinyin-ime/copyright
+    /usr/share/doc/pinyin-ime/LICENSE
+    /usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt
+    /usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt
+    /etc/xdg/fcitx5/conf/classicui.conf
+)
+for f in "${REQUIRED_FILES[@]}"; do
+    if printf '%s\n' "$LIST" | grep -qx "$f"; then ok "含 $f"; else bad "缺 $f"; fi
+done
+
+# 不应出现的开发期产物（与 deb 主包白名单同一思路）
+for f in quick_input_test libime_bench cloud_pinyin_test pinyin_corrector_test; do
+    if printf '%s\n' "$LIST" | grep -q "/usr/bin/$f"; then bad "混入开发期二进制 $f"; else ok "不含 $f"; fi
+done
+
+# 包元数据版本
+PKG_VER="$(rpm -qp --qf '%{VERSION}-%{RELEASE}\n' "$NEW_RPM" 2>/dev/null)"
+[ "$PKG_VER" = "${VERSION}-1" ] && ok "包元数据版本 $PKG_VER" || bad "包元数据版本 $PKG_VER != ${VERSION}-1"
+
+# addon conf 里的 Version 必须与 VERSION 一致
+CONF_VER="$(rpm2cpio "$NEW_RPM" 2>/dev/null | cpio -i --to-stdout './usr/share/fcitx5/addon/pinyinime.conf' 2>/dev/null \
+            | grep -m1 '^Version=' | cut -d= -f2- | tr -d '[:space:]')"
+[ "$CONF_VER" = "$VERSION" ] && ok "addon conf 版本 $CONF_VER" || bad "addon conf 版本 '$CONF_VER' != $VERSION"
+
+# ---------- 3. 找旧包（升级起点） ----------
+log "选择升级起点（旧版本包）"
+OLD_RPM="${OLD_RPM:-}"
+if [ -z "$OLD_RPM" ]; then
+    OLD_RPM="$(ls -1 "$REPO_DIR"/dist/pinyin-ime-*.rpm 2>/dev/null \
+        | grep -v -- "-${VERSION}-1\." | sort | tail -1)"
+fi
+if [ -n "$OLD_RPM" ] && [ -f "$OLD_RPM" ]; then
+    OLD_VER="$(rpm -qp --qf '%{VERSION}' "$OLD_RPM" 2>/dev/null)"
+    ok "旧包 $(basename "$OLD_RPM")（$OLD_VER）"
+else
+    OLD_RPM=""
+    OLD_VER=""
+    echo "  SKIP 没有可用的旧版本包（dist/ 里只有当前版本），本次只验证首装"
+fi
+
+# ---------- 4. 隔离 root 真装 ----------
+# 用 --root 装到临时目录：既不污染 chroot 的 /usr，也能验证符号链接/权限。
+# --nodeps：隔离 root 里没有 fcitx5/libime 依赖，依赖断言交给 spec 的 Requires。
+log "隔离 root 首装（rpm --root $ROOT）"
+rm -rf "$ROOT"
+mkdir -p "$ROOT"
+rpm --root "$ROOT" --initdb || { echo "!! rpm --initdb 失败"; exit 1; }
+
+if [ -n "$OLD_RPM" ]; then
+    if rpm -ivh --nodeps --root "$ROOT" "$OLD_RPM" >/tmp/rpm_smoke_old.log 2>&1; then
+        ok "旧包 $OLD_VER 首装成功"
+    else
+        bad "旧包 $OLD_VER 首装失败（/tmp/rpm_smoke_old.log）"
+    fi
+    # 注意：rpm -q 默认输出带 .x86_64 后缀，版本比较必须用 --qf，否则永远不等
+    GOT="$(rpm -q --root "$ROOT" --qf '%{VERSION}-%{RELEASE}' pinyin-ime 2>/dev/null)"
+    [ "$GOT" = "$OLD_VER-1" ] && ok "rpmdb 版本 $GOT" || bad "rpmdb 版本 '$GOT' != $OLD_VER-1"
+
+    log "升级到 $VERSION（rpm -Uvh）"
+    if rpm -Uvh --nodeps --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_upgrade.log 2>&1; then
+        ok "rpm -Uvh 升级成功"
+    else
+        bad "rpm -Uvh 升级失败（/tmp/rpm_smoke_upgrade.log）"
+        tail -5 /tmp/rpm_smoke_upgrade.log
+    fi
+else
+    log "首装当前版本"
+    if rpm -ivh --nodeps --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_new.log 2>&1; then
+        ok "首装成功"
+    else
+        bad "首装失败（/tmp/rpm_smoke_new.log）"
+    fi
+fi
+
+GOT="$(rpm -q --root "$ROOT" --qf '%{VERSION}-%{RELEASE}' pinyin-ime 2>/dev/null)"
+[ "$GOT" = "${VERSION}-1" ] && ok "升级后 rpmdb 版本 $GOT" || bad "升级后 rpmdb 版本 '$GOT' != ${VERSION}-1"
+
+# 旧版本记录不能残留（-U 应已清掉）
+if [ -n "${OLD_VER:-}" ]; then
+    if rpm -qa --root "$ROOT" 2>/dev/null | grep -q "pinyin-ime-${OLD_VER}-"; then
+        bad "旧版本 ${OLD_VER} 的 rpmdb 记录残留"
+    else
+        ok "旧版本 ${OLD_VER} 的 rpmdb 记录已清除"
+    fi
+fi
+
+# ---------- 5. 落地文件核对 ----------
+log "落地文件核对"
+for f in "${REQUIRED_FILES[@]}"; do
+    if [ -e "$ROOT$f" ]; then ok "落地 $f"; else bad "缺文件 $f"; fi
+done
+# 关键文件非空（防止 0 字节占位）
+for f in /usr/bin/pinyin_ime_cli /usr/lib64/fcitx5/libpinyinime.so /usr/share/pinyin-ime/char_trigram.bin; do
+    if [ -s "$ROOT$f" ]; then ok "非空 $f（$(stat -c%s "$ROOT$f") 字节）"; else bad "空文件 $f"; fi
+done
+# 升级后 addon conf 必须是新版本
+GOTV="$(grep -m1 '^Version=' "$ROOT/usr/share/fcitx5/addon/pinyinime.conf" 2>/dev/null | cut -d= -f2)"
+[ "$GOTV" = "$VERSION" ] && ok "落地 addon conf 版本 $GOTV" || bad "落地 addon conf 版本 '$GOTV' != $VERSION"
+
+# ---------- 6. 幂等性 ----------
+log "同版本重装（应被 rpm 拒绝）"
+if rpm -ivh --nodeps --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_dup.log 2>&1; then
+    bad "同版本重装竟成功（rpm 应拒绝 already installed）"
+else
+    if grep -qi 'already installed' /tmp/rpm_smoke_dup.log; then
+        ok "同版本重装被拒绝（already installed）"
+    else
+        bad "同版本重装失败但原因不是 already installed"
+        tail -3 /tmp/rpm_smoke_dup.log
+    fi
+fi
+
+# ---------- 汇总 ----------
+log "汇总：ok=$ok_n fail=$fail_n"
+if [ "$fail_n" -ne 0 ]; then
+
+    echo "RPM SMOKE | FAIL"
+    exit 1
+fi
+echo "RPM SMOKE | OK（$NEW_RPM）"
+exit 0

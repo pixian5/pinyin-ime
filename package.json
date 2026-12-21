@@ -1,8 +1,7 @@
 {
   "name": "pinyin-ime",
-  "version": "0.9.353",
   "private": true,
-  "description": "pinyin-ime 开发辅助脚本（不参与打包）",
+  "description": "pinyin-ime 开发辅助脚本（不参与打包；刻意不留 version 字段，版本号唯一来源是仓库根 VERSION）",
   "scripts": {
     "bench:perf": "node bench/perf/bench-perf.js",
     "gate:decode": "bash scripts/gate-decode.sh",

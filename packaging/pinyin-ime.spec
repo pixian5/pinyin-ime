@@ -73,43 +73,11 @@ cp -a usr %{buildroot}/usr
 /usr/share/pinyin-ime/char_trigram.bin
 /usr/share/pinyin-ime/lexicon.txt
 
+# v0.9.576：%changelog 只保留「当前版本」一条。此前堆了十几条历史条目，
+# 而 build_packages.sh 会把每条的 @VERSION@ 都替换成同一个版本号，
+# 导致 `rpm -q --changelog` 输出十几条同版本记录、完全无意义。
+# 逐版本变更看仓库根 CHANGELOG.md（deb 侧对应 packaging/debian/changelog）。
+# 注意：%changelog 段内不能出现 # 注释行，注释只能写在它前面。
 %changelog
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.353：门禁默认改 ratio：同宿主 history p95 中位 ×1.15，无同宿主回退同 CPU+核数分组、再回退全局；4.0ms cap 兜底
-- v0.9.352：门禁诊断区分 over-thr 与 4.0ms cap，趋势列保留 over_cap
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.351：gate fail 样本不写 history，重复门禁失败回滚
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.350：relative 阈值加 3.9ms 软护栏，保留 4.0ms 硬 cap
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.349：decode 门禁阈值 key 加入 host_name，宿主样本不足回退 abs，禁止跨宿主借样本
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.348：decode 门禁阈值收敛到 bench/perf/thresholds.json，CI 5.1 改为 4.0 cap
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.347：门禁采样前机型校验，拒绝静态 /proc 与机型指纹矛盾样本
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.346：新增样本过滤脚本，按 0<thr<=4.0、margin>=0、host 完整等条件过滤 history
-* Tue Dec 08 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.345：新增文档索引完整性校验脚本，检查 docs 覆盖率/断链/重复并接入 ci_static
-* Mon Dec 07 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
-- v0.9.344：CI Decode gate 同 job 重复 4 次补同宿样本，artifact 导出全部新增 history 行
-- v0.9.343：CI 趋势加分组开关 PINYIN_IME_TREND_GROUP=0 时只记 thr=4.0
-- v0.9.340：门禁加 GATE TAIL 与趋势表 over_cap 列，尾部计数随本机/CI 行归档
-- v0.9.341：门禁宿主匹配区分 same 与 same-key，host_name 参与同宿优先选样，避免同类宿主冒充同机
-- v0.9.342：CI 趋势不再只收 thr=4.0，任意 thr 行写入 CI 表，比较按 thr_ms 分组
-- v0.9.339：CI 趋势单独导出并通过 history-sync 合并，本机表不混 CI 3 次采样
-- v0.9.338：门禁稳定中位自动追加 perf-trend.tsv，含去重/校验与自测
-- v0.9.337：CLI 快照新增 #8 少糖的冰美式 top1（54→55），锁随包 lexicon
-- v0.9.336：事件名词 + 改期动词相邻搭配分，修复 #6 会议/回忆
-- v0.9.335：门禁去掉 3 样本 early-fail，改 10 次中位稳定判定
-- v0.9.334：时间词 + jidian 语境加分，修复 #3 积淀/几点排序
-- v0.9.333：长句相邻单字词对轻罚，修复 #10 菜和/才喝排序
-- v0.9.332：随包补充词典 lexicon.txt，addon 逐条合并进 UserDict
-- 冰美式 bing'mei'shi 代价 0→1，bingmeishi 首选由第4升到第1
-- v0.9.331：单音节 NBest45 只重排前20条，修复 zhong→狆 等生僻字首选
-- v0.9.330：纠错前移到统一候选预览，空格/数字/点击共享纠错结果
-- v0.9.329：纠错线程内前缀缓存，21 字母增量扩展 0.593ms
-- v0.9.328：纠错过滤英文单词/技术缩写，cpu/test/github 恢复原样
-- v0.9.327：纠错跳过数字输入，123/2026 恢复空输出，u1s1 恢复“有一说一”
-- 打包 fcitx5 addon + CLI + 配置模板 + 输入法描述（数据依赖 libime-data）
-- 修复 addon 配置：Library=libpinyinime、依赖 core 版本与运行时一致
+* Mon Dec 22 2026 pinyin-ime team <pinyin-ime@gitcode.com> - @VERSION@-1
+- 详见仓库 CHANGELOG.md（当前版本 @VERSION@）

@@ -1,3 +1,12 @@
+pinyin-ime (0.9.576-1) unstable; urgency=medium
+
+  * RPM 通道首次真装 + 跨版本升级验证：新增 packaging/rpm_smoke.sh（39/39 ok）
+  * pinyin-ime.spec: %changelog 收敛为当前版本单条（此前十几条同版本记录）
+  * package.json: 删除长期漂移的 version 字段
+  * ci_static: +6 条 rpm 守卫
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 01:00:00 +0800
+
 pinyin-ime (0.9.575-1) unstable; urgency=medium
 
   * 0.9.575: 门禁 CLI wrapper 双写（/tmp + build/），/tmp 被清不再导致 chroot 口径检查假红
