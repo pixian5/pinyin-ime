@@ -1,3 +1,10 @@
+## v0.9.534（2026-12-21）
+
+- 修契约违约：`abs-red-report.py --latest --json` 的两条「无红」出口只打了 3~5 个键（空表那条连 `superseded_n` 都没有），与 0.9.527 的「键集固定、`superseded_n` 恒在」冲突，消费方按 key 取值会 KeyError。现在三个出口（有红 / 全部被覆盖 / 空表）统一由 `_none_payload()` 构造同一套 17 键，无红时位置类字段给 `null`、计数给 `0`。
+- 修误判：`gate-run-audit.py` 把「只有表头的空表」当成坏文件（`RUN AUDIT FAIL` rc=2），`gate-status.sh` 只好退化成 `GATE STATUS RUNS | ci audit unavailable`，读的人会以为脚本挂了。现在空表照常给 `attempts 0 | runs 0 | last - ver - age -`，只把「可用样本 0 行（表内 N 行）」写到 stderr；文件不存在 / 0 字节（截断）仍 rc=2。
+- 测试：`ABS_RED_REPORT_TEST 66/66`（+4：三出口键集恒定、空表红 0 + `superseded_n 0` + `run null`）、`GATE_RUN_AUDIT_TEST 39/39`（+3，`EXPECTED_CHECKS` 36→39）、`GATE_STATUS_TEST 69 pass / 1 skip / 70`（+2：空表 RUNS 不退化成 unavailable、空表不吐 `None/nan/null` 字面量）。
+- `ci_static.sh` +2 守卫；不改判定/阈值/探针预算/产品代码。
+
 ## v0.9.533（2026-12-21）
 
 - `GATE STATUS RUNS` 改读 `gate-run-audit.py --status --json`（0.9.532 起可用），不再靠 `RUN AUDIT STATUS | ` 前缀裁剪：加字段/改分隔符/多打一行都会静默截错。文本逐字复刻（`last <tag> ver <ver> age <X.Xh>`、无红 `last-red - ver - age -`），真表输出与 0.9.532 完全一致。

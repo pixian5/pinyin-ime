@@ -761,6 +761,26 @@ else
 fi
 rm -rf "$TMPC"
 
+echo "=== 空表快照（v0.9.534）==="
+# 只有表头的空表以前会让 gate-run-audit 报 FAIL、快照退化成 `ci audit unavailable`，
+# 读的人会以为脚本挂了；现在必须给 0 值状态，且不许吐 None/nan 这类空值字面量。
+TMPE="$(mktemp -d)"
+head -1 bench/perf-history.tsv > "$TMPE/empty.tsv"
+E_OUT="$(HISTORY="$TMPE/empty.tsv" bash scripts/gate-status.sh --env ci 2>&1)"
+if grep -q '^GATE STATUS RUNS | env ci | data host | attempts 0 |' <<< "$E_OUT" \
+   && ! grep -q 'audit unavailable' <<< "$E_OUT"; then
+    ok "空表 RUNS 给 0 值状态（不退化成 unavailable）"
+else
+    bad "空表 RUNS 应给 0 值状态" "$(grep '^GATE STATUS RUNS' <<< "$E_OUT")"
+fi
+if grep -q '^GATE STATUS RED RUN | none |' <<< "$E_OUT" \
+   && ! grep -qE '(^| )(None|nan|null)( |$)' <<< "$E_OUT"; then
+    ok "空表不吐 None/nan/null 字面量"
+else
+    bad "空表吐了空值字面量" "$(grep -E 'None|nan|null' <<< "$E_OUT" | head -1)"
+fi
+rm -rf "$TMPE"
+
 
 echo ""
 TOTAL=$((PASS + FAIL + SKIP))

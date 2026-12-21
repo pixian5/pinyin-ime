@@ -446,10 +446,26 @@ def main(argv=None):
     gate = load_gate_module()
     # v0.9.499：与生产基线同口径跳过 host 指纹矛盾行（filter_perf_history 判 host_key_mismatch/
     # invalid）；此前这里漏筛，会把基线丢弃的坏样本算进 attempts/samples 与红 run 统计。
-    rows = [row for row in gate.read_rows(Path(args.history)) if gate.host_key_matches(row)]
-    if not rows:
-        print(f"RUN AUDIT FAIL: history 为空或不可读 {args.history}", file=sys.stderr)
+    path = Path(args.history)
+    if not path.is_file():
+        print(f"RUN AUDIT FAIL: history 不存在 {args.history}", file=sys.stderr)
         return 2
+    if path.stat().st_size == 0:
+        # 0 字节多半是被截断/写坏的表，不能当「还没有样本」放过去。
+        print(f"RUN AUDIT FAIL: history 为空文件 {args.history}", file=sys.stderr)
+        return 2
+    try:
+        raw_rows = gate.read_rows(path)
+    except (OSError, ValueError) as exc:
+        print(f"RUN AUDIT FAIL: history 不可读 {args.history} ({exc})", file=sys.stderr)
+        return 2
+    rows = [row for row in raw_rows if gate.host_key_matches(row)]
+    # v0.9.534：0 行不等于「文件坏了」。空表（只有表头）或整表被 host 指纹过滤掉时，
+    # 真实含义是「这批数据还没有可用样本」，应照常输出 attempts 0 / runs 0，
+    # 而不是让 gate-status 退化成 `ci audit unavailable`（读的人会以为脚本挂了）。
+    if not rows:
+        print(f"RUN AUDIT NOTE: 可用样本 0 行（表内 {len(raw_rows)} 行，host 指纹过滤后为 0）"
+              f" {args.history}", file=sys.stderr)
 
     items = collect(rows, args.env, args.data, since)
     groups = group_runs(items, args.gap)

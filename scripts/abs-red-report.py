@@ -306,11 +306,29 @@ def main() -> int:
     # v0.9.514：--latest 只压一行「最近一次红在哪台、多重、什么结论」。
     # 给 gate-status 开工快照用：红之后不用先知道 run_id，也不用回平台翻日志。
     if args.latest:
+        def _none_payload(skipped_: list[str]) -> dict:
+            """v0.9.534：无红分支也必须给全键。
+
+            v0.9.527 承诺 `--latest --json` 键集固定，但两条「无红」出口只打了 3~5 个键
+            （空表那条连 `superseded_n` 都没有），消费方按 key 取值会直接 KeyError，
+            与「superseded_n 恒在」的契约冲突。这里统一构造：无红时位置类字段一律 null / 0，
+            形状与有红时完全一致，消费方不用写两套解析。
+            """
+            return {
+                "verdict": "none", "red": 0, "rows": 0,
+                "run": None, "attempt": None, "key": None,
+                "host": None, "ts": None, "p95": None, "thr": round(thr, 3),
+                "host_pctl": None, "host_n": 0, "tag": None,
+                "age_h": None, "stale": None,
+                "superseded_n": len(skipped_),
+                "superseded": [{"key": x.split("→")[0], "green_attempt": x.split("→")[1]}
+                               for x in skipped_],
+            }
+
         if not red:
             if args.json:
-                # 无红也要给结构，消费方不必先判断「这一行是不是 JSON」。
-                print(json.dumps({"verdict": "none", "red": 0, "thr": round(thr, 3)},
-                                 ensure_ascii=False, sort_keys=True))
+                # 无红也要给完整结构，消费方不必先判断「这一行是不是 JSON」、也不必判键在不在。
+                print(json.dumps(_none_payload([]), ensure_ascii=False, sort_keys=True))
                 return 0
             print("ABS RED | latest | none | red 0")
             return 0
@@ -363,11 +381,7 @@ def main() -> int:
             # 全部红都被覆盖：结论是「现在没有红」，但「跳过了几条」这个事实仍要说出来。
             sup_n = len(skipped)
             if args.json:
-                print(json.dumps({
-                    "verdict": "none", "red": 0, "thr": round(thr, 3),
-                    "superseded_n": sup_n,
-                    "superseded": [{"key": x.split("→")[0], "green_attempt": x.split("→")[1]} for x in skipped],
-                }, ensure_ascii=False, sort_keys=True))
+                print(json.dumps(_none_payload(skipped), ensure_ascii=False, sort_keys=True))
                 return 0
             sup_txt = f" | superseded {sup_n} ({skipped[0]} green) | superseded_n {sup_n}"
             print(f"ABS RED | latest | none | red 0{sup_txt}")

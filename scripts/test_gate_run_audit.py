@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("gate-run-audit.py")
-EXPECTED_CHECKS = 36
+EXPECTED_CHECKS = 39
 HEADER = (
     "timestamp\tversion\tmode\tp50_ms\tp95_ms\tp99_ms\tmean_ms\tenv\t"
     "thr_ms\tmargin_pct\tcpu_model\tcpu_cores\thost_name\thost\tload1\tgate\tjudge\tdata"
@@ -116,8 +116,18 @@ def main() -> int:
             [sys.executable, str(SCRIPT), "--history", str(empty)],
             text=True, capture_output=True,
         )
-        expect(proc_empty.returncode == 2 and "history 为空" in proc_empty.stderr,
-               "空 history 退出 2")
+        # v0.9.534：只有表头的空表不再算坏文件（下方 0.9.534 一组有专门断言）；
+        # 0 字节文件仍必须报错——被截断的表不能冒充「还没样本」。
+        expect(proc_empty.returncode == 0 and "attempts 0" in proc_empty.stdout,
+               "只有表头的空 history 给 0 值状态，不报错")
+        blank = tmp / "blank.tsv"
+        blank.write_text("", encoding="utf-8")
+        proc_blank = subprocess.run(
+            [sys.executable, str(SCRIPT), "--history", str(blank)],
+            text=True, capture_output=True,
+        )
+        expect(proc_blank.returncode == 2 and "history 为空文件" in proc_blank.stderr,
+               "0 字节 history 仍退出 2（截断文件不能当空表）")
 
         # v0.9.403：有 run_id 时按 id 精确聚 run，gap 不再切分；不同 id 即使相邻也分开。
         run_id_rows = [
@@ -311,6 +321,26 @@ def main() -> int:
                and "attempts 1 | samples 2 | attempt-red 0 | runs 1 | run-red 0" in proc_bad_fp.stdout
                and "901" not in proc_bad_fp.stdout,
                "host 指纹矛盾行被剔除，不污染 run 计数/红统计")
+
+        # v0.9.534：0 行 ≠ 文件坏了。空表（只有表头）以前直接 RUN AUDIT FAIL rc=2，
+        # gate-status 只好退化成 `ci audit unavailable`，读的人会以为脚本挂了；
+        # 现在照常给 attempts 0 / runs 0，只把「没有可用样本」这件事写在 stderr 备注里。
+        empty_hist = tmp / "empty.tsv"
+        empty_hist.write_text(HEADER + "\n", encoding="utf-8")
+        proc_empty = subprocess.run([sys.executable, str(SCRIPT), "--history", str(empty_hist),
+                                     "--env", "ci", "--status"],
+                                    text=True, capture_output=True)
+        expect(proc_empty.returncode == 0
+               and "attempts 0 | attempt-red 0 | runs 0 | run-red 0 | superseded 0" in proc_empty.stdout
+               and "last - ver - age -" in proc_empty.stdout
+               and "可用样本 0 行" in proc_empty.stderr,
+               "空表给 0 值状态 rc=0，并在 stderr 说明可用样本 0 行")
+        proc_gone = subprocess.run([sys.executable, str(SCRIPT), "--history", str(tmp / "nope.tsv"),
+                                    "--env", "ci", "--status"],
+                                   text=True, capture_output=True)
+        expect(proc_gone.returncode == 2 and "history 不存在" in proc_gone.stderr
+               and "Traceback" not in proc_gone.stderr,
+               "文件不存在仍 exit 2（空表与坏文件不混为一谈）")
 
     if checks != EXPECTED_CHECKS:
         print(f"FAIL check 数量 {checks} != 预期 {EXPECTED_CHECKS}")

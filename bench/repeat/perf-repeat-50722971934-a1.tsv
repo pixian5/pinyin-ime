@@ -1,0 +1,5 @@
+timestamp	version	mode	p50_ms	p95_ms	p99_ms	mean_ms	env	thr_ms	margin_pct	cpu_model	cpu_cores	host_name	host	load1	gate	judge	data	run_id	run_attempt
+2026-12-21T03:47:09+00:00	0.9.533	decode-gate	2.986	4.035	0.000	0.000	ci	4.000	-0.88	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz|4|16366484 kB	1.10	fail	abs	host	50722971934	1
+2026-12-21T03:48:14+00:00	0.9.533	decode-gate	2.984	4.035	0.000	0.000	ci	4.000	-0.89	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz|4|16366484 kB	1.10	fail	abs	host	50722971934	1
+2026-12-21T03:49:19+00:00	0.9.533	decode-gate	2.986	4.037	0.000	0.000	ci	4.000	-0.94	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz|4|16366484 kB	1.19	fail	abs	host	50722971934	1
+2026-12-21T03:50:24+00:00	0.9.533	decode-gate	2.984	4.026	0.000	0.000	ci	4.000	-0.65	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz	4	runnervmdxvd2	Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz|4|16366484 kB	1.06	fail	abs	host	50722971934	1

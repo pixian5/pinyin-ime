@@ -292,6 +292,27 @@ def main() -> int:
         expect(payload["verdict"] == "none" and payload["red"] == 0 and payload["superseded_n"] == 1,
                "--json 全被覆盖时 verdict none 且 red 0（结构不缺席）")
 
+        # 14b) v0.9.534：键集必须恒定。0.9.527 只承诺「superseded_n 恒在」，可两条无红出口
+        # 实际只打 3~5 个键（空表那条连 superseded_n 都没有），消费方按 key 取值会 KeyError。
+        # 三个出口（有红 / 全部被覆盖 / 空表）必须给出同一套键。
+        LATEST_KEYS = {"verdict", "red", "rows", "run", "attempt", "key", "host", "ts", "p95",
+                       "thr", "host_pctl", "host_n", "tag", "age_h", "stale",
+                       "superseded_n", "superseded"}
+        empty_hist = tmp / "latest-empty.tsv"
+        empty_hist.write_text(HEADER + "\n", encoding="utf-8")
+        for label, hist in (("有红", hist_sup), ("全被覆盖", hist_cov), ("空表", empty_hist)):
+            out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist), "--thr", "4.0",
+                                  "--latest", "--json"], text=True, capture_output=True, check=True).stdout
+            payload = json.loads([ln for ln in out.splitlines() if ln.startswith("{")][-1])
+            missing, extra = LATEST_KEYS - set(payload), set(payload) - LATEST_KEYS
+            expect(not missing and not extra,
+                   f"{label}分支键集恒定（缺 {sorted(missing)} 多 {sorted(extra)}）")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(empty_hist), "--thr", "4.0",
+                              "--latest", "--json"], text=True, capture_output=True, check=True).stdout
+        payload = json.loads([ln for ln in out.splitlines() if ln.startswith("{")][-1])
+        expect(payload["verdict"] == "none" and payload["superseded_n"] == 0 and payload["run"] is None,
+               "空表给 none + superseded_n 0 + run null（不冒充有样本）")
+
         # 15) --json 目前只配 --latest；其它模式必须明确拒绝，不许静默忽略。
         proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--json"],
                               text=True, capture_output=True)
