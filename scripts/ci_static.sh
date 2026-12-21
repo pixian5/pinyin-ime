@@ -221,7 +221,8 @@ check "gate-status 调用连红行" grep -Fq -- '--streak-line' scripts/gate-sta
 check "gate-status 连红行可关" grep -Fq 'GATE_STATUS_STREAK' scripts/gate-status.sh
 # v0.9.419：审计单行接进开工快照，避免「工具有了但没人敲」。
 check "run 审计提供 --status 单行" grep -Fq 'RUN AUDIT STATUS | env' scripts/gate-run-audit.py
-check "gate-status 调 run 审计" grep -Fq 'gate-run-audit.py --env ci --status' scripts/gate-status.sh
+# v0.9.531：调 run 审计必须透传 --history（否则 HISTORY=夹具 时 RUNS 行报全量表）。
+check "gate-status 调 run 审计" grep -Fq -- 'gate-run-audit.py --history "$HISTORY" --env ci --status' scripts/gate-status.sh
 check "gate-status 打 RUNS 行" grep -Fq 'GATE STATUS RUNS |' scripts/gate-status.sh
 check "红跑归因脚本存在" test -x scripts/gate-red-attrib.py
 check "红跑归因单测通过" python3 scripts/test_gate_red_attrib.py
@@ -274,6 +275,7 @@ check "RED RUN 吃 JSON" grep -Fq -- '--latest --json' scripts/gate-status.sh
 check "RED RUN 跟随 HISTORY" grep -Fq -- '--history "$HISTORY" --env ci \' scripts/gate-status.sh
 check "REDMIX 跟随 HISTORY" grep -Fq -- '--history "$HISTORY" --env ci --both' scripts/gate-status.sh
 check "无红写成一句话" grep -Fq '窗口内无红' scripts/gate-status.sh
+check "RUNS 跟随 HISTORY" grep -Fq -- 'gate-run-audit.py --history "$HISTORY" --env ci --status' scripts/gate-status.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

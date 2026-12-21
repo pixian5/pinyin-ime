@@ -459,6 +459,16 @@ if grep -q '红 27 次' <<< "$FIX_OUT"; then
 else
     ok "REDMIX 跟随 HISTORY（不再报默认表的 27 次）"
 fi
+if grep -q 'attempts 156' <<< "$FIX_OUT"; then
+    bad "RUNS 跟随 HISTORY" "仍报默认表的「attempts 156」，说明 --history 没传下去"
+else
+    ok "RUNS 跟随 HISTORY（不再报默认表的 attempts 156）"
+fi
+if grep -qE '^GATE STATUS RUNS \| env ci \| data host \| attempts 2 \| attempt-red 1 \| runs 1 \| run-red 0 \| superseded 1 \|' <<< "$FIX_OUT"; then
+    ok "RUNS 按夹具统计（a1 红被 a2 覆盖 → run-red 0 / superseded 1）"
+else
+    bad "RUNS 按夹具统计" "$(grep '^GATE STATUS RUNS' <<< "$FIX_OUT")"
+fi
 
 # 同一份配置在 local 下必须仍是 ratio：ci_mode 只影响 CI。
 L_OUT="$(PINYIN_IME_THRESHOLD_CONFIG="$TMPC/thresholds.json" bash scripts/gate-status.sh --env local 2>&1)"

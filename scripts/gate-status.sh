@@ -268,7 +268,9 @@ echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | 
 # v0.9.419：CI run 的最终结论也进开工快照。0.9.418 已把 attempt-red 与 run-red 拆开，
 # 但没人会每天手敲 gate-run-audit；这里固定打一行 ci 口径，a1 红/a2 绿只在 attempt 侧留证据，
 # run-red 不会多算。它是遥测，不参与 READY 判定。
-RUN_STATUS_LINE="$(python3 scripts/gate-run-audit.py --env ci --status 2>/dev/null || true)"
+# v0.9.531：与红两行同一处漏洞——这里也没传 $HISTORY，HISTORY=夹具 时 RUNS 行会报全量表
+# （attempts 156 / last 50664492995 …），与同一份快照的其它行对不上。
+RUN_STATUS_LINE="$(python3 scripts/gate-run-audit.py --history "$HISTORY" --env ci --status 2>/dev/null || true)"
 if [ -n "$RUN_STATUS_LINE" ]; then
     echo "GATE STATUS RUNS | ${RUN_STATUS_LINE#RUN AUDIT STATUS | }"
 else

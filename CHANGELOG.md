@@ -1,3 +1,10 @@
+## v0.9.531（2026-12-21）
+
+- 补 0.9.530 的同一类漏洞最后一处：`gate-status.sh` 调 `gate-run-audit.py --status` 时同样没传 `--history`，`HISTORY=夹具` 跑快照时 `GATE STATUS RUNS` 行会报全量表（`attempts 156`、`last 50664492995 …`），与同一份快照里其它行对不上。现在显式 `--history "$HISTORY"`。
+- 至此快照里的红三行（`RUNS` / `REDMIX` / `RED RUN`）全部跟随 `$HISTORY`；`PERF_TREND` / `DRIFT` / `BASE` / `SWEEP` 原本已正确透传（审计确认）。
+- 测试：`GATE_STATUS_TEST 64 pass / 1 skip / 65 total`（+2：RUNS 不报默认表 `attempts 156`、RUNS 按夹具统计 `attempts 2 / run-red 0 / superseded 1`）。
+- `ci_static.sh` +1 守卫；不改阈值/判定/产品代码。
+
 ## v0.9.530（2026-12-21）
 
 - **修开工快照里的数据源不一致（真 bug）**：`gate-status.sh` 调 `abs-red-report.py --latest` 与 `gate-red-attrib.py --both` 时都忘了传 `--history`，于是 `HISTORY=夹具 bash scripts/gate-status.sh` 时，其它行统计夹具、RED RUN / REDMIX 两行却报全量表——同一份快照自相矛盾，最容易把夹具里的假结论当成真红。现在两处都显式 `--history "$HISTORY"`。
