@@ -1,3 +1,10 @@
+## v0.9.536（2026-12-21）
+
+- `abs-red-report.py --latest --json` 新增 `samples`（判定所依据的可用样本行数）：0 表示表里没有样本，与「窗口内确实没有红」区分开——两者的下一步动作完全不同（去回捡 vs 什么都不用做）。三条出口（有红 / 全被覆盖 / 空表）都带该键，键集 18 个。
+- `gate-status.sh` 的 `RED RUN` 判 `none` 时按 `samples` 分两句：空表写 `none | 表内无样本`，有样本写 `none | 窗口内无红`；`superseded_n` 片段照旧。
+- 测试：`ABS_RED_REPORT_TEST 70/70`（+1：空表 `samples 0`、有样本 `samples > 0`）、`GATE_STATUS_TEST 71/71`（+1：空表 RED RUN 说「表内无样本」且不出现「窗口内无红」）。
+- `ci_static.sh` +2 守卫；不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.535（2026-12-21）
 
 - `abs-red-report.py --json` 时 stdout 只留那一行 JSON：`ABS RED | summary` 改走 stderr。此前 stdout 是「summary + JSON」两行，四个消费点（`gate-status.sh` 的 `RUNS`/`RED RUN`、`ci-red-summary.sh` 的两处）都得靠 `grep -m1 '^{'` 兜着——只要哪天 summary 改成 JSON 风格或以 `{` 开头，就会静默抓到错误的那行。

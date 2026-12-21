@@ -297,7 +297,7 @@ def main() -> int:
         # 三个出口（有红 / 全部被覆盖 / 空表）必须给出同一套键。
         LATEST_KEYS = {"verdict", "red", "rows", "run", "attempt", "key", "host", "ts", "p95",
                        "thr", "host_pctl", "host_n", "tag", "age_h", "stale",
-                       "superseded_n", "superseded"}
+                       "superseded_n", "superseded", "samples"}
         empty_hist = tmp / "latest-empty.tsv"
         empty_hist.write_text(HEADER + "\n", encoding="utf-8")
         for label, hist in (("有红", hist_sup), ("全被覆盖", hist_cov), ("空表", empty_hist)):
@@ -310,8 +310,13 @@ def main() -> int:
         out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(empty_hist), "--thr", "4.0",
                               "--latest", "--json"], text=True, capture_output=True, check=True).stdout
         payload = json.loads([ln for ln in out.splitlines() if ln.startswith("{")][-1])
-        expect(payload["verdict"] == "none" and payload["superseded_n"] == 0 and payload["run"] is None,
-               "空表给 none + superseded_n 0 + run null（不冒充有样本）")
+        expect(payload["verdict"] == "none" and payload["superseded_n"] == 0 and payload["run"] is None
+               and payload["samples"] == 0,
+               "空表给 none + superseded_n 0 + run null + samples 0（不冒充有样本）")
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--thr", "4.0",
+                               "--latest", "--json"], text=True, capture_output=True, check=True)
+        payload = json.loads([ln for ln in proc.stdout.splitlines() if ln.startswith("{")][-1])
+        expect(payload["samples"] > 0, "有样本时 samples > 0（消费方可据 0 判空表）")
 
         # 14c) v0.9.535：--json 时 stdout 必须只有那一行 JSON，summary 走 stderr。
         # 此前 stdout 是「summary + JSON」两行，消费方只能靠 `grep -m1 '^{'` 兜着，属于隐患。

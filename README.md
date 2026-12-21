@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.535`
+当前源码版本：`0.9.536`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 >
@@ -26,6 +26,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **空表与「无红」分开说（0.9.536）**：`--latest --json` 新增 `samples`（0 = 表里没样本），`GATE STATUS RED RUN` 判 none 时按它分两句——空表写 `表内无样本`、有样本写 `窗口内无红`，不再把「没有样本」说成「检查过都是绿的」。`ABS_RED_REPORT_TEST 70/70`、`GATE_STATUS_TEST 71/71`。详见 [正文](docs/20261221-1313-空表与无红要分开说-豆包.md) · [当前开发进度](docs/20261221-1313-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1313-下一步待实现-豆包.md)。
 - **`--json` 的 stdout 只留一行（0.9.535）**：`ABS RED | summary` 在 `--json` 时改走 stderr，`gate-status.sh` / `ci-red-summary.sh` 四个消费点不再靠 `grep -m1 '^{'` 兜着；`ci_static` 加反向守卫，谁抄回这套 grep 立刻红。`ABS_RED_REPORT_TEST 69/69`、`GATE_RUN_AUDIT_TEST 40/40`、`GATE_STATUS_TEST 70/70`。详见 [正文](docs/20261221-1243-JSON输出只留一行-豆包.md) · [当前开发进度](docs/20261221-1243-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1243-下一步待实现-豆包.md)。
 - **空表不再当坏文件 + 无红 JSON 键集恒定（0.9.534）**：`gate-run-audit.py` 把「只有表头的空表」误判为不可读（rc=2），`gate-status.sh` 只好打 `ci audit unavailable`；现在空表给 `attempts 0 | runs 0 | last -`，只有不存在/0 字节才 rc=2。同时 `abs-red-report.py --latest --json` 三条出口统一 17 键（此前无红只打 3~5 键，按 key 取值会 KeyError）。`ABS_RED_REPORT_TEST 66/66`、`GATE_RUN_AUDIT_TEST 39/39`、`GATE_STATUS_TEST 69 pass / 1 skip / 70`。详见 [正文](docs/20261221-1214-空表误判与无红JSON键集-豆包.md) · [当前开发进度](docs/20261221-1214-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1214-下一步待实现-豆包.md)。
 - **RUNS 行改读 JSON + 坏行提示（0.9.533）**：`GATE STATUS RUNS` 不再裁 `RUN AUDIT STATUS | ` 前缀（改字段/多一行都会静默截错），改读 `--status --json` 后逐字复刻人读行；另加条件行 `GATE STATUS SHAPE WARN | bad N 行不计入红统计与判定（可能漏掉红）`，仅 `bad > 0` 时出现。`GATE_STATUS_TEST 67 pass / 1 skip / 68`。详见 [正文](docs/20261221-1135-RUNS读JSON与坏行提示-豆包.md) · [当前开发进度](docs/20261221-1135-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1135-下一步待实现-豆包.md)。

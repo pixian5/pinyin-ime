@@ -290,6 +290,9 @@ check "空表与坏文件分开" grep -Fq 'history 为空文件' scripts/gate-ru
 # v0.9.535：--json 时 stdout 只许有一行 JSON（summary 走 stderr），调用方不必再 grep '^{' 兜底。
 check "JSON 时 summary 走 stderr" grep -Fq 'out = sys.stderr if args.json else sys.stdout' scripts/abs-red-report.py
 check "调用方不再 grep JSON 行" bash -c '! grep -rq "grep -m1 .^{." scripts/gate-status.sh scripts/ci-red-summary.sh'
+# v0.9.536：--latest --json 带 samples（0 = 表里没样本），空表与「窗口内无红」在快照里必须分开说。
+check "latest 带样本数" grep -Fq '"samples": len(picked_all)' scripts/abs-red-report.py
+check "空表与无红分开说" grep -Fq '表内无样本' scripts/gate-status.sh
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

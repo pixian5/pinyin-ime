@@ -325,6 +325,9 @@ def main() -> int:
                 "host": None, "ts": None, "p95": None, "thr": round(thr, 3),
                 "host_pctl": None, "host_n": 0, "tag": None,
                 "age_h": None, "stale": None,
+                # v0.9.536：判定所依据的可用样本行数。0 表示「表里没样本」，
+                # 与「窗口内确实没有红」必须能分开——两者的下一步动作完全不同。
+                "samples": len(picked_all),
                 "superseded_n": len(skipped_),
                 "superseded": [{"key": x.split("→")[0], "green_attempt": x.split("→")[1]}
                                for x in skipped_],
@@ -417,6 +420,7 @@ def main() -> int:
                 "host_pctl": round(pctl, 1), "host_n": len(pool_by_host[host_of(worst)]),
                 "tag": tag, "age_h": None if age is None else round(age, 1),
                 "stale": None if age is None else (age > STALE_H),
+                "samples": len(picked_all),
                 "superseded_n": len(skipped),
                 "superseded": [{"key": x.split("→")[0], "green_attempt": x.split("→")[1]} for x in skipped],
             }, ensure_ascii=False, sort_keys=True))

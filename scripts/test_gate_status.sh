@@ -779,6 +779,13 @@ if grep -q '^GATE STATUS RED RUN | none |' <<< "$E_OUT" \
 else
     bad "空表吐了空值字面量" "$(grep -E 'None|nan|null' <<< "$E_OUT" | head -1)"
 fi
+# v0.9.536：空表要说「表内无样本」——「窗口内无红」会让人以为表里有样本、只是都不红。
+if grep -q '^GATE STATUS RED RUN | none | 表内无样本$' <<< "$E_OUT" \
+   && ! grep -q '窗口内无红' <<< "$E_OUT"; then
+    ok "空表 RED RUN 说「表内无样本」而非「窗口内无红」"
+else
+    bad "空表 RED RUN 措辞" "$(grep '^GATE STATUS RED RUN' <<< "$E_OUT")"
+fi
 rm -rf "$TMPE"
 
 

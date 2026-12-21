@@ -357,7 +357,10 @@ sup = d.get("superseded") or []
 sup_txt = " | superseded %d (%s) | superseded_n %d" % (len(sup), supers(sup), len(sup)) if sup else ""
 if d.get("verdict") == "none":
     # 「无红」要写成一句话，而不是把 none 塞进 RED RUN 行里让人猜。
-    print("none | 窗口内无红" + (" | superseded_n %d" % len(sup) if sup else ""))
+    # v0.9.536：空表（samples 0）与「窗口内确实没有红」必须分开说——
+    # 前者的下一步是去回捡/查表，后者什么都不用做。
+    head = "表内无样本" if d.get("samples") == 0 else "窗口内无红"
+    print("none | " + head + (" | superseded_n %d" % len(sup) if sup else ""))
 else:
     age = d.get("age_h")
     stale = d.get("stale")
