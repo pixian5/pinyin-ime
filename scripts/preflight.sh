@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests bench_snapshot peak30 path_consistency)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build bench_snapshot peak30 path_consistency)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -39,6 +39,9 @@ normalize_step() {
             ;;
         cpp_unit_tests|cpp_unit|cppunit)
             printf '%s\n' cpp_unit_tests
+            ;;
+        addon_build|addon|addon_build_test)
+            printf '%s\n' addon_build
             ;;
         bench_snapshot|bench)
             printf '%s\n' bench_snapshot
@@ -317,6 +320,12 @@ fi
 if should_run cpp_unit_tests; then
     run_step "cpp_unit_test.sh (quick_input_test)" "cpp_unit_tests" \
         bash scripts/cpp_unit_test.sh
+fi
+
+# v0.9.559：addon 编译此前不在门禁内（宿主无 fcitx5 头，改 addon 只能靠 grep 守卫）。
+if should_run addon_build; then
+    run_step "addon_build_test.sh (fcitx5 addon)" "addon_build" \
+        bash scripts/addon_build_test.sh
 fi
 
 # v0.9.387：chroot 快照分支此前默认用 /src + /tmp/build/pinyin_ime_cli，那份实测停在 0.9.343（12-07），

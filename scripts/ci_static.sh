@@ -516,6 +516,9 @@ check "peak30 已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*peak30" scrip
 check "cpp 单测已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*cpp_unit_tests" scripts/preflight.sh'
 check "cpp 单测门禁存在可执行" test -x scripts/cpp_unit_test.sh
 check "cpp 单测有通过数下限" grep -q 'MIN_PASSED' scripts/cpp_unit_test.sh
+check "addon 编译已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*addon_build" scripts/preflight.sh'
+check "addon 编译门禁存在可执行" test -x scripts/addon_build_test.sh
+check "addon 编译门禁断言产物" grep -q 'libpinyinime.so' scripts/addon_build_test.sh
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh

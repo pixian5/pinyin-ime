@@ -1,3 +1,12 @@
+## v0.9.559（2026-12-21）
+
+**addon 编译纳入 preflight 第 6 步（9 步门禁）。**
+
+- 新增 `scripts/addon_build_test.sh`：chroot 内 rsync → out-of-tree `cmake+make`（build 目录 `/tmp/addon_build_ci`，走增量）→ 断言 `libpinyinime.so` 存在且非空；首次 51s。
+- preflight 8 步 → **9 步**。此前 addon 改动只能靠 `ci_static` 的 grep 守卫「看起来验证过」，且宿主无 fcitx5 头，只能手工在 chroot 编。
+- 负路径实测：向 `pinyinime.cpp` 注入语法错误 → `rc=3`，恢复后工作区干净。
+- `ci_static` +3 守卫（addon_build 在 STEP_NAMES、脚本可执行、脚本断言 `.so`）。
+
 ## v0.9.558（2026-12-21）
 
 **C++ 单测纳入 preflight 门禁（此前只跑 Python 单测）。**
