@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test tar_smoke)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix tar_smoke)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -20,7 +20,7 @@ usage() {
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, tar -> tar_smoke\n'
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, tar -> tar_smoke\n'
 }
 
 normalize_step() {
@@ -64,6 +64,9 @@ normalize_step() {
         file_matrix_self_test|file_matrix|matrix)
             printf '%s\n' file_matrix_self_test
             ;;
+        addon_prefix|addonprefix|addon_probe)
+            printf '%s\n' addon_prefix
+            ;;
         tar_smoke|tar|portable)
             printf '%s\n' tar_smoke
             ;;
@@ -75,7 +78,7 @@ normalize_step() {
 
 show_steps() {
     printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, tar -> tar_smoke\n' >&2
+    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, tar -> tar_smoke\n' >&2
 }
 
 unknown_step() {
@@ -216,6 +219,28 @@ logf() {
         printf "$@"
     fi
 }
+
+# v0.9.587：产物陈旧必须显式说出来。
+# tar_smoke 在「chroot 里没有本版 runtime tar」时是 SKIP 而非 FAIL——这是刻意的
+# （打包属另一条线），但连续几版都 SKIP，就等于这步悄悄消失了，而且日志里只有一行
+# 「SKIP」很容易被当成正常。这里在开跑前把「dist 是旧版」喊出来。
+warn_stale_packages() {
+    local chroot="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    local repo="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    [ -d "$chroot" ] || return 0
+    local want latest
+    want=$(tr -d '[:space:]' < "$ROOT/VERSION")
+    latest=$(sudo -n chroot "$chroot" /bin/sh -c \
+        "ls $repo/dist/pinyin-ime-runtime-*.tar.gz 2>/dev/null | sed 's/.*runtime-\(.*\)-[^-]*\\.tar\\.gz/\1/' | sort -V | tail -1" \
+        2>/dev/null)
+    [ -n "$latest" ] || return 0
+    if [ "$latest" != "$want" ]; then
+        logf 'WARN: chroot dist 里最新 runtime tar 是 %s，VERSION 是 %s → tar_smoke 会 SKIP\n' \
+            "$latest" "$want"
+        logf 'WARN: 需要重新打包：bash scripts/build_packages.sh runtime\n'
+    fi
+}
+warn_stale_packages
 
 # 记录步骤结果：name, ok(0/1), seconds, skipped(0/1)。
 record_step() {
@@ -555,6 +580,26 @@ if should_run tar_smoke; then
     else
         run_step "tar_smoke.sh (便携包 解->装->能用->卸)" "tar_smoke" \
             sudo -n chroot "$TAR_CHROOT" /bin/bash -lc "cd $TAR_CHROOT_REPO && exec bash packaging/tar_smoke.sh"
+    fi
+fi
+
+# v0.9.587：第 15 步——addon 探测「先认自己这一套，再认系统」的语义核对。
+# 0.9.585 修的是真 bug（非默认前缀时拿系统那份冒充自己、给出假 ok），
+# 但那段逻辑此前只被 tar_smoke 间接覆盖（必须先真打一个 tar）。这里用假前缀直接钉住。
+if should_run addon_prefix; then
+    AP_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    AP_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    AP_OK=0
+    [ -x "$AP_CHROOT$AP_REPO/cpp/build/pinyin_ime_cli" ] && AP_OK=1
+    if [ "$AP_OK" -eq 0 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] addon prefix probe ===\n' "$step" "$TOTAL"
+        logf 'SKIP: chroot 内没有可执行 CLI（先 bash scripts/rebuild_gate_cli.sh）\n'
+        record_step "addon_prefix" 1 0 1
+        logf '=== [%d/%d] addon prefix probe SKIP (no CLI, 0s) ===\n' "$step" "$TOTAL"
+    else
+        run_step "test_addon_prefix_probe.sh (addon 探测语义)" "addon_prefix" \
+            sudo -n chroot "$AP_CHROOT" /bin/bash -lc "cd $AP_REPO && exec bash scripts/test_addon_prefix_probe.sh"
     fi
 fi
 

@@ -1,3 +1,10 @@
+pinyin-ime (0.9.587-1) unstable; urgency=medium
+
+  * addon 探测语义加单测（test_addon_prefix_probe.sh，4 条，进 preflight 第 14 步）
+  * preflight 开跑前告警「dist 里 runtime tar 与 VERSION 不符」，避免 tar_smoke 长期静默 SKIP
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 05:10:00 +0800
+
 pinyin-ime (0.9.586-1) unstable; urgency=medium
 
   * tar 冒烟接进 preflight 第 14 步（tar_smoke）：chroot 内有本版 runtime tar
