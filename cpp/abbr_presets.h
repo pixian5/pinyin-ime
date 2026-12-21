@@ -262,6 +262,9 @@ inline const std::unordered_map<std::string, std::string>& full_pinyin_preset_ma
         // v0.9.316：候选词抽检补词典缺词（只加词条，不改排序/切分）
         {"lianjie",  "链接"},       // 连接→链接
         {"pingti",   "平替"},       // 平体→平替（网络新词）
+        // v0.9.548：高频客套/口语整串（候选池里有、但被同音词压着）
+        {"bukeqi",   "不客气"},     // 不可期→不客气（157 句第 3 错句）
+        {"hene",     "很饿"},       // 很恶→很饿（157 句第 6 错句）
         {"qiugelianjie", "求个链接"},
         {"youmeiyoupingtituijian", "有没有平替推荐"},
         {"youjianyijingfasong", "邮件已经发送"}, // 有间→邮件（短语级覆盖）
@@ -998,7 +1001,17 @@ inline std::string disambiguate_if_needed(const std::string &input) {
 // 只有当候选列表里已经存在「以该预设词结尾」的候选时，把它提到首位。
 // 候选是语言模型给的，重排只改顺序，不会凭空造出一个 LM 认为不存在的句子。
 namespace pinyin_ime {
+// PINYIN_IME_NO_PROMOTE=1 关闭本函数（A/B 排查用，默认开启）
+inline bool preset_promote_enabled() {
+    static const bool off = [] {
+        const char *v = getenv("PINYIN_IME_NO_PROMOTE");
+        return v && *v == '1';
+    }();
+    return !off;
+}
+
 inline void promote_aligned_preset(const std::string &line, std::vector<std::string> &cands) {
+    if (!preset_promote_enabled()) return;
     if (line.size() < 6 || cands.size() < 2) return;
     const auto &fmap = full_pinyin_preset_map();
     // 1) 找「输入末尾」最长的一条预设拼音

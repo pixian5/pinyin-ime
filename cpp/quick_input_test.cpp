@@ -2402,6 +2402,20 @@ int main() {
         boost_abbreviation("ershilishiyoushi", a);
         check("v182 全拼不被启发式 boost 劫持", a[0] == "而是历史又是");
 
+        // v0.9.548：高频客套/口语整串预设（157 句第 3、6 错句）
+        {
+            std::vector<std::string> c = {"不可期", "不客气"};
+            boost_abbreviation("bukeqi", c);
+            check("v548 不客气 整串预设出首位", c[0] == "不客气");
+            std::vector<std::string> d = {"和呢", "很饿"};
+            boost_abbreviation("hene", d);
+            check("v548 很饿 整串预设出首位", d[0] == "很饿");
+            // 单字预设不能被新条目带坏
+            std::vector<std::string> e2 = {"和"};
+            boost_abbreviation("he", e2);
+            check("v548 单字 he 仍出「喝」", e2[0] == "喝");
+        }
+
         // 简拼仍然要能 boost 到预设词
         std::vector<std::string> b = {"比较典型", "北京大学"};
         boost_abbreviation("bjdx", b);
