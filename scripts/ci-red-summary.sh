@@ -21,6 +21,15 @@ ENV_NAME="${PINYIN_IME_SUMMARY_ENV:-ci}"
 echo "### 最近一次红（abs 口径）"
 echo ""
 
+# v0.9.542：托管 CI 已移除（3581e28）。这张表读的是 history 里的历史 run，再也不会有新 run。
+# 不写这句，一天后读者会把「30.0h 前的 run」当成「刚刚跑的」——和 DATASTOP 是同一类问题：
+# 数字没错，但读者会默认它还在被更新。PINYIN_IME_NO_CI_NOTE=0 可关，PINYIN_IME_CI_YML 可指别处。
+CI_YML="${PINYIN_IME_CI_YML:-.github/workflows/ci.yml}"
+if [ "${PINYIN_IME_NO_CI_NOTE:-1}" = "1" ] && [ ! -f "$CI_YML" ]; then
+  echo "> 无托管 CI（\`${CI_YML}\` 不存在）：下列 run 均为**历史记录**，不会再有新样本；本地补数走 \`bash scripts/gate-stable.sh\`。"
+  echo ""
+fi
+
 if [ ! -s "$HISTORY" ]; then
   echo "- 取证跳过：history 为空或不存在（`$HISTORY`）"
   exit 0

@@ -389,3 +389,17 @@ bash -c '! grep -rq "grep -m1 .^{." scripts/gate-status.sh scripts/ci-red-summar
 顺带一条：写完想到了 `index-missing-target` 判定，测试一跑发现恒为空——目标被写成 `docs/<name>`
 时文件必然存在（`name` 就是从 `docs/` glob 出来的）。删掉。**死代码比缺代码更坏**，
 它让人误以为「这条已经查过了」。
+
+## 三十九、同一个「数据还会不会更新」要在每个出口都回答
+
+托管 CI 移除后，`DATASTOP`（快照）、`GATE STATUS RUNS`（age 字段）、`ci-red-summary`（Step Summary）
+三处都在展示「最近 run」。前两处已经明说到底，唯独 Step Summary 没说话——它是别人看 PR/日志时最先看到的东西，
+也是唯一不给读者第二处对照的出口。
+
+规则：**同一条「源已冻结」的事实，要在每个展示它的出口各说一遍**，不能指望读者去别处看。
+每处的说法可以不同（快照给行内提示、summary 给 blockquote），但都必须包含两句：① 这些是历史记录；
+② 想要新数据该跑什么命令。
+
+判断清单：`grep -rn "最近 run\|age_h\|last" scripts/` 一处处过，凡是会被人当「当前状态」读的地方都要有。
+
+测试注意：模拟「有 CI」不要往仓库造 workflow（用户已禁），用环境变量覆盖检测路径指向临时文件即可。

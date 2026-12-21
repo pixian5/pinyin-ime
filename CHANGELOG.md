@@ -1,3 +1,11 @@
+## v0.9.542（2026-12-21）
+
+- `ci-red-summary.sh` 在无 `.github/workflows/ci.yml` 时，摘要头部加一条 blockquote：`下列 run 均为历史记录，不会再有新样本；本地补数走 bash scripts/gate-stable.sh`。
+- 动因：托管 CI 移除后这张表仍会打印 `age 1.1h` 的 run，一天后变成 `age 30h`，读者会当成「刚刚跑过」。与 `DATASTOP` 同一类问题——数字没错，但默认已被更新。
+- 开关：`PINYIN_IME_NO_CI_NOTE=0` 关闭；`PINYIN_IME_CI_YML` 可指定其它工作流路径（测试用）。
+- 测试：`CI_RED_SUMMARY_TEST 12/12`（+3：无 CI 打说明、有 CI 不打、可关）；`ci_static` +2 守卫。
+- 不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.541（2026-12-21）
 
 - `check_docs_trail.py` 从「文件名出现在全文里」升级为「必须是 markdown 链接 `](docs/xxx.md)`」——纯文本、注释、写两遍都能骗过旧的子串匹配。

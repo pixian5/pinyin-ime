@@ -46,6 +46,17 @@ expect "$(printf '%s' "$OUT_RED" | grep -q '^- run 审计：`attempts 1 / attemp
     "有红时带 run 审计一行（attempts/run-red/superseded）"
 expect "$(printf '%s' "$OUT_SUP" | grep -q 'run-red 0 / superseded 1' && echo 1 || echo 0)" \
     "run 审计跟随 HISTORY（夹具里 a1 红被 a2 覆盖 → run-red 0 / superseded 1）"
+# v0.9.542：无托管 CI 时必须明说「这些是历史记录」，否则 reader 会把旧 run 当新 run 读。
+expect "$(printf '%s' "$OUT_RED" | grep -q '不会再有新样本' && echo 1 || echo 0)" \
+    "无托管 CI 时头部说明 run 是历史记录"
+touch "$TMP/fake-ci.yml"
+OUT_WITH_CI="$(HISTORY="$TMP/red.tsv" PINYIN_IME_CI_YML="$TMP/fake-ci.yml" bash "$SCRIPT" 2>&1)"
+expect "$(printf '%s' "$OUT_WITH_CI" | grep -q '不会再有新样本' && echo 0 || echo 1)" \
+    "有 CI 工作流文件时不打「历史记录」说明"
+OUT_NOTE_OFF="$(HISTORY="$TMP/red.tsv" PINYIN_IME_NO_CI_NOTE=0 bash "$SCRIPT" 2>&1)"
+expect "$(printf '%s' "$OUT_NOTE_OFF" | grep -q '不会再有新样本' && echo 0 || echo 1)" \
+    "PINYIN_IME_NO_CI_NOTE=0 可关掉该说明"
+
 # 退出码必须恒为 0：探针/报表可以挂，但不能把红跑变成「因取证而红」。
 HISTORY="$TMP/red.tsv" bash "$SCRIPT" >/dev/null 2>&1
 expect "$( [ "$?" = "0" ] && echo 1 || echo 0 )" "退出码恒为 0（不拖红 job）"
