@@ -1020,6 +1020,135 @@ int read_key() {
 // 4. 取不含拉丁字母的最佳结果
 namespace {
 
+// v0.9.583：字体「装上了」不等于「fontconfig 认到了」。
+// 0.9.578 修的病正是这个：字体文件在 /usr/share/fonts，但 fontconfig 缓存没刷新，
+// fc-match 会静默回退到系统字体——等于白带 5.2MB，用户还以为配好了。
+// 这里真问一次 fontconfig：把 classicui.conf 里的字体名解析成实际文件路径。
+namespace fontprobe {
+
+// 从 classicui.conf 读 Font=；读不到返回空（调用方回退到内置默认名）。
+// 路径可用 PINYIN_IME_CLASSICUI_CONF 覆盖（chroot / 自编译场景）。
+std::string classicui_font_family() {
+    const char *env = std::getenv("PINYIN_IME_CLASSICUI_CONF");
+    const std::string path = (env && *env) ? env : "/etc/xdg/fcitx5/conf/classicui.conf";
+    std::ifstream f(path);
+    if (!f) return "";
+    std::string line;
+    while (std::getline(f, line)) {
+        const std::size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = line.substr(0, eq);
+        key.erase(std::remove_if(key.begin(), key.end(),
+                                 [](unsigned char c) { return std::isspace(c) != 0; }),
+                  key.end());
+        if (key != "Font") continue;
+        std::string val = line.substr(eq + 1);
+        const std::size_t b = val.find_first_not_of(" \t\r\n");
+        if (b == std::string::npos) return "";
+        val = val.substr(b);
+        const std::size_t e = val.find_last_not_of(" \t\r\n");
+        val = val.substr(0, e + 1);
+        // 实测 /etc/xdg/fcitx5/conf/classicui.conf 里的形如 Font="WenQuanYi Micro Hei 10"，
+        // 带成对引号、且尾部是字号。fc-match 要的是家族名，必须剥引号再切掉字号，
+        // 否则白名单会把引号判成非法字符、或 fc-match 把 "10" 当家族名一部分而匹配不到。
+        if (val.size() >= 2 && ((val.front() == '"' && val.back() == '"') ||
+                                (val.front() == '\'' && val.back() == '\''))) {
+            val = val.substr(1, val.size() - 2);
+        }
+        // 取第一个「尺寸型 token」（纯数字，或 数字+px/pt/em）之前的家族名
+        std::istringstream iss(val);
+        std::string tok, family;
+        while (iss >> tok) {
+            bool size_token = !tok.empty();
+            for (char c : tok) {
+                if (std::isdigit(static_cast<unsigned char>(c)) != 0) continue;
+                if (c == '.' || c == 'p' || c == 'x' || c == 't' || c == 'e' || c == 'm') continue;
+                size_token = false;
+                break;
+            }
+            // 纯字母 token（如 "Hei"）不能被当成尺寸：要求至少含一个数字
+            if (size_token &&
+                std::none_of(tok.begin(), tok.end(),
+                             [](char c) { return std::isdigit(static_cast<unsigned char>(c)) != 0; })) {
+                size_token = false;
+            }
+            if (size_token) break;
+            if (!family.empty()) family += " ";
+            family += tok;
+        }
+        return family.empty() ? val : family;
+    }
+    return "";
+}
+
+// 字体家族名只允许这些字符：popen 走 /bin/sh，必须挡住命令注入。
+// 真实字体名不会含引号/分号/反引号，白名单比转义更安全也更简单。
+bool font_name_is_safe(const std::string &s) {
+    if (s.empty() || s.size() > 128) return false;
+    for (unsigned char c : s) {
+        if (!(std::isalnum(c) != 0 || c == ' ' || c == '.' || c == '-' || c == '_')) return false;
+    }
+    return true;
+}
+
+// 在 PATH 里找可执行文件（不用 system()，少起一个 shell）
+bool find_in_path(const char *name, std::string &out) {
+    const char *envp = std::getenv("PATH");
+    if (!envp || !*envp) return false;
+    std::string path = envp;
+    std::size_t start = 0;
+    while (start <= path.size()) {
+        const std::size_t colon = path.find(':', start);
+        const std::string dir = path.substr(
+            start, colon == std::string::npos ? std::string::npos : colon - start);
+        if (!dir.empty()) {
+            const std::string cand = dir + "/" + name;
+            if (access(cand.c_str(), X_OK) == 0) {
+                out = cand;
+                return true;
+            }
+        }
+        if (colon == std::string::npos) break;
+        start = colon + 1;
+    }
+    return false;
+}
+
+// 「命中随包字体」的标记子串。**必须放在这里**，不能写成 check-install 块内的字面量：
+// tests/test_check_install_hints.py 会把块内所有 `aaa-bbb` 形状的字符串当成「原因词」，
+// 要求每条都有对应修法提示——检测标记不是原因词，放块内会被误判。
+constexpr const char *kPackFontMarkers[] = {"wqy-microhei", "pinyin-ime"};
+
+bool is_pack_font_path(const std::string &path) {
+    for (const char *m : kPackFontMarkers) {
+        if (path.find(m) != std::string::npos) return true;
+    }
+    return false;
+}
+
+// fc-match 的可执行名也藏在这里，理由同上。
+bool find_fc_match(std::string &out) { return find_in_path("fc-match", out); }
+
+// 返回 true 表示拿到了结果（匹配到什么写 matched）；false 表示没法判断。
+bool probe_font_match(const std::string &fcMatch, const std::string &family,
+                      std::string &matched) {
+    const std::string cmd = "'" + fcMatch + "' -f '%{file}' \"" + family + "\" 2>/dev/null";
+    FILE *p = popen(cmd.c_str(), "r");
+    if (!p) return false;
+    char buf[1024];
+    std::string out;
+    while (std::fgets(buf, sizeof(buf), p) != nullptr) out += buf;
+    const int rc = pclose(p);
+    if (rc != 0) return false;
+    const std::size_t b = out.find_first_not_of(" \t\r\n");
+    if (b == std::string::npos) return false;
+    const std::size_t e = out.find_last_not_of(" \t\r\n");
+    matched = out.substr(b, e - b + 1);
+    return true;
+}
+
+}  // namespace fontprobe
+
 // 检查字符串是否含 ASCII 拉丁字母
 bool has_latin(const std::string &s) {
     for (char c : s) {
@@ -1858,6 +1987,34 @@ int main(int argc, char **argv) {
         } else {
             push_item("font", fontFile,
                       "missing（可选件：缺失时候选窗会回退系统字体）", false, "");
+        }
+        // v0.9.583：文件在 ≠ fontconfig 认。只判文件存在的话，0.9.578 那种
+        // 「装了字体但缓存没刷、fc-match 静默回退」在自检里永远显示 ok。
+        // 这一项同样不进 warns（延续 0.9.579：自编译用户不该从 ok 变 warn），
+        // 但 detail 会写明实际解析到哪个文件、要不要 fc-cache -f。
+        {
+            std::string family = fontprobe::classicui_font_family();
+            const bool fromConf = !family.empty();
+            if (!fromConf) family = "WenQuanYi Micro Hei";  // 与 packaging/classicui.conf 一致
+            std::string fcPath, matched;
+            if (!fontprobe::find_fc_match(fcPath)) {
+                push_item("font_match", family,
+                          "跳过（本机无 fc-match，无法确认 fontconfig 是否识别）", true, "");
+            } else if (!fontprobe::font_name_is_safe(family)) {
+                push_item("font_match", family,
+                          "跳过（classicui 里的字体名含非白名单字符，不拼进命令）", true, "");
+            } else if (!fontprobe::probe_font_match(fcPath, family, matched)) {
+                push_item("font_match", family, "跳过（fc-match 执行失败）", true, "");
+            } else {
+                const bool ours = fontprobe::is_pack_font_path(matched);
+                std::string detail = "\u21d2 " + matched;
+                if (!ours) {
+                    detail += "（未命中随包字体：候选窗会回退系统字体，跑 fc-cache -f 后重试）";
+                } else if (!fromConf) {
+                    detail += "（classicui.conf 未配 Font，用内置默认名）";
+                }
+                push_item("font_match", family, detail, ours, "");
+            }
         }
         const std::string toolFile = dataDir + "/scripts/user_dict.py";
         if (pinyin_ime::probe_data_file(toolFile).exists) {

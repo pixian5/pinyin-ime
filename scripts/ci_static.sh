@@ -1286,7 +1286,13 @@ check "check-install 探测 scripts/user_dict.py"     grep -q "scripts/user_dict
 # reason 一旦非空就会进 warns、把退出码从 0 抬到 1；这两项必须始终传空。
 check "两项可选件不引入 warn 原因词（reason 传空）"     bash -c '! grep -qE "font-missing|tools-missing" cpp/pinyin_ime_cli.cpp'
 check "install_selftest 断言字体与工具在装好后真的在"     bash -c 'grep -q "可选件" scripts/install_selftest.sh'
-check "json 单测覆盖 7 项"     bash -c 'grep -q "user_dict.py" tests/test_check_install_json.py && grep -q "\"font\"" tests/test_check_install_json.py'
+check "json 单测覆盖 8 项（含 font_match）"     bash -c 'grep -q "user_dict.py" tests/test_check_install_json.py && grep -q "\"font\"" tests/test_check_install_json.py && grep -q "\"font_match\"" tests/test_check_install_json.py'
+# v0.9.583：字体探测从「文件在」升级到「fontconfig 认」。0.9.578 的病就是
+# 文件在、fc-match 静默回退——只判存在的话这类状态在自检里永远 ok。
+check "--check-install 探测 font_match（真问 fontconfig）"     bash -c 'grep -q "font_match" cpp/pinyin_ime_cli.cpp && grep -q "fc-match" cpp/pinyin_ime_cli.cpp'
+check "font_match 的字体名过白名单（popen 防注入）"     bash -c 'grep -q "font_name_is_safe" cpp/pinyin_ime_cli.cpp'
+check "classicui 的 Font= 剥引号与字号"     bash -c 'grep -q "classicui_font_family" cpp/pinyin_ime_cli.cpp'
+check "install_selftest 断言 fontconfig 真认到随包字体"     bash -c 'grep -q "fontconfig 真认到随包字体" scripts/install_selftest.sh'
 
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then

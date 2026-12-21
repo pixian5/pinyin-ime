@@ -1,3 +1,25 @@
+## v0.9.583（2026-12-22）
+
+`--check-install` 补第 8 项 `font_match`：字体文件在 ≠ fontconfig 认。
+
+- 0.9.578 修的病正是这一层：字体装进 `/usr/share/fonts` 但 fontconfig 缓存没刷，
+  `fc-match` 静默回退到系统字体——5.2MB 白带，用户还以为配好了。
+  而 0.9.579 加的 `font` 项只判文件存在，这种状态在自检里永远显示 ok。
+- 新探测真问一次 fontconfig：
+  * 字体家族名从 `classicui.conf` 的 `Font=` 现取（可用 `PINYIN_IME_CLASSICUI_CONF` 覆盖路径），
+    读不到才回退内置默认 `WenQuanYi Micro Hei`；
+  * 在 `PATH` 里找 `fc-match`（不 `system()`，少起一个 shell），`popen` 执行
+    `fc-match -f '%{file}' "<family>"`；
+  * 输出含 `wqy-microhei` / `pinyin-ime` 才算命中，否则 detail 明写
+    「未命中随包字体：候选窗会回退系统字体，跑 fc-cache -f 后重试」。
+- **仍不进 warns**（延续 0.9.579）：自编译/自装用户不该从 `ok` 变 `warn`。
+  但 `install_selftest.sh` 加了硬断言——门禁机器是「装了当前 deb 的机器」，
+  `font_match` 必须命中随包字体，否则就是包内容或缓存链路又漂了。
+- 安全：`popen` 走 `/bin/sh`，字体名来自配置文件，因此只接受
+  `[A-Za-z0-9 ._-]` 白名单；含其它字符时该项写「跳过」而不拼进命令。
+
+实测：`--check-install` 8 项、JSON 单测覆盖 8 项、chroot 自检 `font_match ⇒ .../wqy-microhei.ttc`。
+
 ## v0.9.582（2026-12-22）
 
 四通道文件集合矩阵 + 修「preflight 把打包产物删了」。

@@ -46,11 +46,12 @@ class CheckInstallJsonTest(unittest.TestCase):
 
     def test_items_cover_core_probes(self):
         # v0.9.579：核心 5 项 + 2 项可选件（font / user_dict.py）。
+        # v0.9.583：再加 font_match（fontconfig 是否真认出随包字体）。
         # 可选件不进 warns、不影响退出码，但必须出现在 items 里，否则装机后无从确认。
         doc = json.loads(self._run("--json").stdout)
         names = [it["item"] for it in doc["items"]]
         for want in ("lm", "dict", "addon", "lexicon.txt", "char_trigram.bin",
-                     "font", "user_dict.py"):
+                     "font", "font_match", "user_dict.py"):
             self.assertIn(want, names)
         for it in doc["items"]:
             self.assertIn("path", it)

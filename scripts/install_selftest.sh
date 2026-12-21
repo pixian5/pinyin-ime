@@ -64,6 +64,16 @@ for opt in font user_dict.py; do
         exit 3
     fi
 done
+# v0.9.583：字体文件在 ≠ fontconfig 认。门禁机器上这两样都必须成立：
+#   font_match 行存在，且解析到的路径里含 wqy-microhei（或 pinyin-ime）。
+# 若该行写「跳过（本机无 fc-match）」，说明 chroot 里 fontconfig 被卸了 —— 也算失败。
+if printf '%s\n' "$OUT" | grep -qE "^DOCTOR \| font_match .*(wqy-microhei|pinyin-ime)"; then
+    echo "  ok   fontconfig 真认到随包字体"
+else
+    echo "INSTALL SELFTEST | font_match 未命中随包字体（字体装了但 fontconfig 没认）" >&2
+    printf '%s\n' "$OUT" | grep -E "^DOCTOR \| font_match" >&2 || true
+    exit 3
+fi
 
 # v0.9.567：机器可读路径（--check-install --json）与文本路径共用同一份探测，但输出分支不同，
 # 这里一并验，避免 JSON 分支回归（装机脚本依赖它）。

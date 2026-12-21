@@ -1,3 +1,11 @@
+pinyin-ime (0.9.583-1) unstable; urgency=medium
+
+  * --check-install 新增 font_match 探针：真问 fontconfig「这个字体名解析到哪个文件」，
+    而不是只判字体文件存在（0.9.578 的病就是文件在、缓存没刷、静默回退）
+  * install_selftest 加硬断言：门禁机器上 font_match 必须命中随包字体
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Mon, 22 Dec 2026 03:30:00 +0800
+
 pinyin-ime (0.9.582-1) unstable; urgency=medium
 
   * 新增 packaging/file_matrix.sh：deb A / deb B / rpm / tar 四通道文件集合矩阵
