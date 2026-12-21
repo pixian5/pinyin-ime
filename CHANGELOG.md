@@ -1,3 +1,10 @@
+## v0.9.543（2026-12-21）
+
+- `check_docs_trail.py` 新增只读 `--audit-orphan`：数 `docs/` 里符合 `YYYYMMDD-HHMM-` 前缀、但索引里没有链接的正式文档。本仓实测 `docs 952 | indexed 952 | orphan 0`。
+- 口径用「全文所有 markdown 链接」（与 `linked()` 同源），不用表格行解析：索引里有早期手工补的非标准行，按行解析会误报 18 个孤儿（实际 0）。
+- 测试：`DOCS TRAIL TEST 17/17`（+2：孤儿计数含文件名、齐全时为 0）；`ci_static` +1 守卫（必须 `orphan 0`）。
+- 不改判定/阈值/探针预算/产品行为。
+
 ## v0.9.542（2026-12-21）
 
 - `ci-red-summary.sh` 在无 `.github/workflows/ci.yml` 时，摘要头部加一条 blockquote：`下列 run 均为历史记录，不会再有新样本；本地补数走 bash scripts/gate-stable.sh`。

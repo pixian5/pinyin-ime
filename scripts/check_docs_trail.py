@@ -134,9 +134,25 @@ def main(argv=None) -> int:
     ap.add_argument("--repo", default=str(REPO), help="仓库根（自测用；默认本仓库）")
     ap.add_argument("--audit-index", action="store_true",
                     help="只读：扫全表索引，报「链接目标不存在 / 摘要为空」的条数（exit 0）")
+    ap.add_argument("--audit-orphan", action="store_true",
+                    help="只读：报 docs/ 里未被索引收录的正式文档数（exit 0）")
     args = ap.parse_args(argv)
 
     repo = Path(args.repo).resolve()
+    if args.audit_orphan:
+        # v0.9.543：索引完备性的另一面——文件在 docs/ 里但没人能从索引找到它。
+        # 只数正式文档（`YYYYMMDD-HHMM-` 前缀），杂项 md 不算；历史无规矩，所以只报不判死。
+        # 这里用「全文所有 markdown 链接」而不是表格行解析：索引里存在少量非标准表格行
+        # （早期手工补的），按行解析会把它们漏成孤儿——实测误报 18 个，实际一个都没有。
+        indexed = {t for t in link_targets(repo / "文档索引.md") if t.startswith("docs/")}
+        docs_dir = repo / "docs"
+        docs = sorted(p.name for p in docs_dir.glob("*.md")
+                      if re.match(r"^\d{8}-\d{4}-", p.name)) if docs_dir.is_dir() else []
+        orphan = [n for n in docs if f"docs/{n}" not in indexed]
+        print(f"DOCS ORPHAN AUDIT | docs {len(docs)} | indexed {len(docs) - len(orphan)}"
+              f" | orphan {len(orphan)}"
+              + (f" | first-orphan {orphan[0]}" if orphan else ""))
+        return 0
     if args.audit_index:
         rows = index_rows(repo)
         broken = [r for r in rows if not (repo / r[1]).is_file()]

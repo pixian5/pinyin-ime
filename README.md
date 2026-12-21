@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.542`
+当前源码版本：`0.9.543`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **索引完备性的另一半（0.9.543）**：新增 `--audit-orphan` 数「docs/ 里有、索引里没有」的正式文档，本仓 `docs 952 / indexed 952 / orphan 0`，并成为 `ci_static` 断言。`DOCS TRAIL TEST 17/17`。详见 [正文](docs/20261221-1516-索引完备性的另一半-豆包.md) · [当前开发进度](docs/20261221-1516-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1516-下一步待实现-豆包.md)。
 - **摘要里的 run 也要标历史（0.9.542）**：`ci-red-summary.sh` 在无 yml 时头部声明「run 均为历史记录，不会再有新样本」，避免 `age` 变老被读成「刚跑过」；`CI_RED_SUMMARY_TEST 12/12`。详见 [正文](docs/20261221-1505-摘要里的run也要标历史-豆包.md) · [当前开发进度](docs/20261221-1505-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1505-下一步待实现-豆包.md)。
 - **文件名出现不等于登记了（0.9.541）**：`check_docs_trail` 的登记判定升级为 markdown 链接目标，新增 `index-empty-summary` / `index-dup` 硬判定；`--audit-index` 全表读数 `rows 966 / broken 0 / empty-summary 0`。`DOCS TRAIL TEST 15/15`。详见 [正文](docs/20261221-1456-文件名出现不等于登记了-豆包.md) · [当前开发进度](docs/20261221-1456-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1456-下一步待实现-豆包.md)。
 - **两句话都对但合起来没法信（0.9.540）**：`DATASTOP` 默认阈值从 48h 改为跟随 `PINYIN_IME_TREND_STALE_H`（72h），消掉 48~72h 区间「TREND ok / DATASTOP 停更」同屏矛盾；显式 `DATASTOP_H` 仍优先。`GATE_STATUS_TEST 82/82`。详见 [正文](docs/20261221-1448-两句话都对但合起来没法信-豆包.md) · [当前开发进度](docs/20261221-1448-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1448-下一步待实现-豆包.md)。

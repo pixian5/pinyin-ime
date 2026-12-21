@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("check_docs_trail.py")
-EXPECTED_CHECKS = 15
+EXPECTED_CHECKS = 17
 VERSION = "0.9.999"
 
 
@@ -156,6 +156,17 @@ def main() -> int:
         audit = run(no_target, "--audit-index")
         expect(audit.returncode == 0 and "broken 1" in audit.stdout,
                "--audit-index 报断链条数且 exit 0（历史批次不判死）")
+
+        # v0.9.543：docs/ 里有、索引里没有的正式文档 = 孤儿，谁也找不到它。
+        orphan = build(tmp / "orphan")
+        (orphan / "docs" / "20261215-1400-没登记-豆包.md").write_text(
+            "# 没人登记\n\n- 版本：0.9.999\n", encoding="utf-8")
+        out = run(orphan, "--audit-orphan")
+        expect(out.returncode == 0 and "orphan 1" in out.stdout
+               and "20261215-1400-没登记-豆包.md" in out.stdout,
+               "--audit-orphan 报孤儿文档（含文件名）且 exit 0")
+        out = run(ok_repo, "--audit-orphan")
+        expect("orphan 0" in out.stdout, "--audit-orphan 齐全时为 0")
 
         # 只改 VERSION、CHANGELOG 没跟上这一种的另一种形态：CHANGELOG 缺条目。
         empty_changelog = build(tmp / "empty_cl")
