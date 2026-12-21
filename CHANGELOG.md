@@ -1,3 +1,11 @@
+## v0.9.569（2026-12-21）
+
+**addon 冒烟补「补充词库 / 字符重排模型」真读入断言。**
+
+- 断言 `pinyinime: bundled lexicon loaded words=` 且 `words>=1`；`pinyinime: char rerank model=` 且 `vocab>=1000`（当前 3929）。
+- `startup warmup type(z)` 只打印 info，不做阈值判定（容器抖动会变噪声）。
+- 负路径：chroot 内 `lexicon.txt` 截空 → `FAIL` rc=3，跑完恢复（md5 一致）。
+
 ## v0.9.568（2026-12-21）
 
 **addon 运行期冒烟：真的把 fcitx5 起起来验加载。**

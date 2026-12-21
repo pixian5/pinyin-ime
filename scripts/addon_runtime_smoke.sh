@@ -113,7 +113,39 @@ else
         echo "  --   数据指纹日志：chroot 旧 addon 无此行（非失败）"
     fi
 fi
+# v0.9.569：这两条把「装了但没生效」再往下压一层——
+# install_selftest 只能证明 lexicon.txt / char_trigram.bin「在磁盘上」，不能证明 addon 真读了它们。
+chk "bundled lexicon loaded words=" "补充词库真的被 addon 读入"
+chk "char rerank model=" "字符重排模型真的被 addon 读入"
 chk "input method(s) in addon pinyinime" "输入法注册成功"
+
+# 数值合理性：词表规模为 0 说明读到的是空文件/坏文件（文件存在但内容无效，静态检查看不见）
+lex_line=$(line "bundled lexicon loaded words=")
+if [ -n "$lex_line" ]; then
+    lex_words=$(printf '%s' "$lex_line" | sed -n 's/.*words=\([0-9]*\).*/\1/p')
+    if [ -z "$lex_words" ] || [ "$lex_words" -lt 1 ]; then
+        echo "  FAIL 补充词库词数非法：${lex_words:-空}" >&2
+        fail=1
+    else
+        echo "  ok   补充词库词数=$lex_words（>=1）"
+    fi
+fi
+rer_line=$(line "char rerank model=")
+if [ -n "$rer_line" ]; then
+    rer_vocab=$(printf '%s' "$rer_line" | sed -n 's/.*vocab=\([0-9]*\).*/\1/p')
+    if [ -z "$rer_vocab" ] || [ "$rer_vocab" -lt 1000 ]; then
+        echo "  FAIL 字符重排词表过小：${rer_vocab:-空}（期望 >=1000）" >&2
+        fail=1
+    else
+        echo "  ok   字符重排词表=$rer_vocab（>=1000）"
+    fi
+fi
+
+# 启动预热耗时只做实打实的观测（不做阈值判定：container 抖动大，判定会变噪声）
+warm_line=$(line "startup warmup type(z)")
+if [ -n "$warm_line" ]; then
+    echo "  info $(printf '%s' "$warm_line" | sed -n 's/.*startup warmup \(.*\)$/启动预热 \1/p')"
+fi
 
 # 清理：残留进程会污染下次冒烟
 $SUDO chroot "$CHROOT" pkill -9 -x fcitx5 >/dev/null 2>&1 || true
