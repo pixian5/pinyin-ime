@@ -48,7 +48,12 @@ REPEAT_DIR="${PINYIN_IME_REPEAT_DIR:-$ROOT/bench/repeat}"
 # v0.9.385：两张趋势表的路径做成可覆盖，自测才能造一张「明确在变慢」的表来验 DRIFT 行。
 TREND_LOCAL_PATH="${PINYIN_IME_TREND_LOCAL:-$ROOT/bench/perf-trend.tsv}"
 TREND_CI_PATH="${PINYIN_IME_TREND_CI:-$ROOT/bench/perf-trend-ci.tsv}"
-CLI_PATH="${PINYIN_IME_CLI:-/tmp/pinyin_ime_cli.sh}"
+# v0.9.575：默认路径先看仓库内 build/（rebuild_gate_cli.sh 持久写一份），再回落 /tmp。
+# /tmp 被系统清理过一次，整片 chroot 口径检查假红，排查成本很高。
+CLI_PATH="${PINYIN_IME_CLI:-}"
+if [ -z "$CLI_PATH" ]; then
+    if [ -x "$ROOT/build/pinyin_ime_cli.sh" ]; then CLI_PATH="$ROOT/build/pinyin_ime_cli.sh"; else CLI_PATH=/tmp/pinyin_ime_cli.sh; fi
+fi
 CFG="${PINYIN_IME_THRESHOLD_CONFIG:-$ROOT/bench/perf/thresholds.json}"
 
 [ -s "$CFG" ] || { echo "GATE STATUS FAIL: 阈值配置不存在 $CFG" >&2; exit 2; }

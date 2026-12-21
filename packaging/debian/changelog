@@ -1,3 +1,7 @@
+pinyin-ime (0.9.575-1) unstable; urgency=medium
+
+  * 0.9.575: 门禁 CLI wrapper 双写（/tmp + build/），/tmp 被清不再导致 chroot 口径检查假红
+
 pinyin-ime (0.9.574-1) unstable; urgency=medium
 
   * 0.9.574: 修双 deb 通道冲突——cli 包 Replaces/Breaks 放宽到 pinyin-ime (<< 0.9.574)，

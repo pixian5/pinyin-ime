@@ -1,3 +1,13 @@
+## v0.9.575（2026-12-22）
+
+**CLI wrapper 持久化：`/tmp` 被清后不再整片假红。**
+
+- `scripts/rebuild_gate_cli.sh` 的 wrapper 改为双写：`/tmp/pinyin_ime_cli.sh`（兼容旧引用）+ `<repo>/build/pinyin_ime_cli.sh`（持久）。
+- `scripts/gate-status.sh`、`scripts/gate-calib.py`、`scripts/gate_data_ab.py` 的默认 CLI 路径改为「先 `build/`，再回落 `/tmp`」。
+- 实测：删掉 `/tmp/pinyin_ime_cli.sh` 后 `gate-status.sh --env local` 与 `PINYIN_IME_GATE_DATA=chroot` 均正常
+  （chroot 口径 `state ok`），`test_gate_status.sh` **84/84**。
+- ci_static 新增 3 条守卫。
+
 ## v0.9.574（2026-12-21）
 
 **两条 deb 通道的跨通道升级冲突：实测复现并修掉。**

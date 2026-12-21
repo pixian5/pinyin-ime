@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.574`
+当前源码版本：`0.9.575`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **CLI wrapper 持久化（0.9.575）**：门禁 wrapper 原只在 `/tmp/pinyin_ime_cli.sh`，被系统清理后四个入口同时取不到 CLI、所有 chroot 口径检查整片假红；`rebuild_gate_cli.sh` 改为双写 `/tmp` + `<repo>/build/`，`gate-status.sh`/`gate-calib.py`/`gate_data_ab.py` 默认先找 `build/` 再回落；删 `/tmp` wrapper 实测 chroot 口径 `state ok`、`test_gate_status` 84/84。详见 [正文](docs/20261222-0025-CLI-wrapper持久化-豆包.md) · [当前开发进度](docs/20261222-0025-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0025-下一步待实现-豆包.md)。
 - **双 deb 通道跨通道升级冲突（0.9.574）**：仓库两条 deb 通道（`packaging/debian` 双包 / `build_packages.sh` 单包）都装 `/usr/bin/pinyin_ime_cli`，实测复现「装 B 通道 0.9.573 单包后再装 cli 包 → `trying to overwrite`」；cli 包 `Replaces` 放宽到 `<= 0.9.574`、B 通道 deb 不再装 CLI、`--install` 改 `--auto-deconfigure`；新增 `packaging/deb_cross_channel_smoke.sh`；顺带停用必然失败的 `scripts/package.sh` 并修正 README 打包命令。详见 [正文](docs/20261222-0015-deb双通道冲突-豆包.md) · [当前开发进度](docs/20261222-0015-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0015-下一步待实现-豆包.md)。
 - **老用户升级路径真验（0.9.573）**：新增 `packaging/deb_upgrade_smoke.sh`——造 0.9.332 形态假包（CLI 归主包），断言四条路径：`apt install <cli> <main>` ✅、`dpkg -i --auto-deconfigure` ✅、先主后 cli ✅、裸 `dpkg -i <cli> <main>` 按预期被 Breaks 拦住（负对照）；`deb_build_smoke.sh` 加 `--clean` 验证全新机器首装；`INSTALL.md` 补三种升级命令与失败原文。详见 [正文](docs/20261221-2326-deb升级路径真验-豆包.md) · [当前开发进度](docs/20261221-2326-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2326-下一步待实现-豆包.md)。
 - **deb 真编真装通过（0.9.571）**：又修 4 个打包 bug —— `dh_auto_install` 调坏掉的 `make install`、`rules` 完全不建 addon（装完 fcitx5 里没有输入法）、addon 安装目录是 CMake 绝对路径需 `DESTDIR`、缺 `.install` 白名单导致 cli 空包+主包混入测试二进制；新增 `packaging/deb_build_smoke.sh`（构建+9 项清单核对+`--install` 真装+自检+addon 冒烟），静态门禁 +9 条打包守卫。实测两包 `dpkg -i` rc=0、`--check-install` `RESULT ok`、包内 addon 冒烟 9 项 ok。详见 [正文](docs/20261221-2251-deb真编真装通过-豆包.md) · [当前开发进度](docs/20261221-2251-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2251-下一步待实现-豆包.md)。

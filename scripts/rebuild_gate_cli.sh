@@ -21,6 +21,10 @@ REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CHROOT=${CHROOT:-/home/user/chroots/noble24}
 SRC=${SRC:-"$CHROOT/src347"}
 WRAPPER=${WRAPPER:-/tmp/pinyin_ime_cli.sh}
+# v0.9.575：wrapper 同时落一份到仓库内 build/。/tmp 会被系统/会话清理，清掉后所有 chroot
+# 口径检查会整片假红（deps: gate-status / check_cli_data / gate-calib / gate_data_ab 的默认路径），
+# 而 build/ 与仓库同生命周期。门禁脚本的默认值改为「先 build/ 再 /tmp」。
+PERSIST_WRAPPER=${PERSIST_WRAPPER:-$REPO_DIR/build/pinyin_ime_cli.sh}
 FORCE=0
 SKIP_BUILD=0
 SKIP_SYNC=0
@@ -54,11 +58,21 @@ sudo -n chroot "$CHROOT" /bin/true 2>/dev/null || die "需要免密 sudo chroot�
 
 # 1) 包装脚本：/tmp 每会话会清空，所以每次都重写（幂等、极快）
 write_wrapper() {
-    local dir tmp
-    dir=$(dirname "$WRAPPER")
-    mkdir -p "$dir" 2>/dev/null || true
-    tmp="${WRAPPER}.tmp.$$"
-    cat > "$tmp" <<EOF
+    local target dir tmp content
+    # 同一份内容写两处（/tmp 兼容旧引用 + 仓库内 build/ 持久化）
+    content="$(write_wrapper_body)"
+    for target in "$WRAPPER" "$PERSIST_WRAPPER"; do
+        [ -n "$target" ] || continue
+        dir=$(dirname "$target")
+        mkdir -p "$dir" 2>/dev/null || true
+        tmp="${target}.tmp.$$"
+        printf '%s\n' "$content" > "$tmp" || continue
+        chmod +x "$tmp" && mv -f "$tmp" "$target"
+    done
+}
+
+write_wrapper_body() {
+    cat <<EOF
 #!/bin/bash
 # 由 scripts/rebuild_gate_cli.sh 生成：chroot 内 CLI 需要本机 ld-linux 才能跑
 CH=$CHROOT
@@ -71,8 +85,6 @@ if [ "\${PINYIN_IME_GATE_DATA:-host}" = "chroot" ]; then
 fi
 exec \$CH/lib64/ld-linux-x86-64.so.2 --library-path "\$CH/lib/x86_64-linux-gnu:\$CH/usr/lib/x86_64-linux-gnu:\$CH/usr/local/lib" \$CH$IN_SRC/cpp/build/pinyin_ime_cli "\$@"
 EOF
-    chmod +x "$tmp"
-    mv -f "$tmp" "$WRAPPER"
 }
 write_wrapper
 

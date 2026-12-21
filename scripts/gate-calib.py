@@ -38,7 +38,21 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_CASES = REPO / "bench" / "perf" / "cases.txt"
 DEFAULT_DATA = REPO / "data"
-DEFAULT_CLI = "/tmp/pinyin_ime_cli.sh"
+def _repo_root() -> str:
+    from pathlib import Path
+    return str(Path(__file__).resolve().parent.parent)
+
+
+# v0.9.575：先找仓库内 build/（rebuild_gate_cli.sh 持久写一份），再回落 /tmp（会被清）。
+def _default_cli() -> str:
+    persist = _repo_root() + "/build/pinyin_ime_cli.sh"
+    import os
+    if os.access(persist, os.X_OK):
+        return persist
+    return "/tmp/pinyin_ime_cli.sh"
+
+
+DEFAULT_CLI = _default_cli()
 VERSION_FILE = REPO / "VERSION"
 
 SPLIT_RE = re.compile(

@@ -33,7 +33,21 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-DEFAULT_CLI = "/tmp/pinyin_ime_cli.sh"
+def _repo_root() -> str:
+    from pathlib import Path
+    return str(Path(__file__).resolve().parent.parent)
+
+
+# v0.9.575：先找仓库内 build/，再回落 /tmp（/tmp 会被系统清理）。
+def _default_cli() -> str:
+    import os
+    persist = _repo_root() + "/build/pinyin_ime_cli.sh"
+    if os.access(persist, os.X_OK):
+        return persist
+    return "/tmp/pinyin_ime_cli.sh"
+
+
+DEFAULT_CLI = _default_cli()
 
 # gate-stable 收尾行：GATE STABLE | path … | runs 10 | … | median 3.439 | … | gate ok | history off
 STABLE_PREFIX = "GATE STABLE | "

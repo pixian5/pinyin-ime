@@ -1203,6 +1203,13 @@ check "cli 包 Breaks 用 << 且不涉及同版主包" bash -c '
 check "build_packages.sh 的 deb 分支不装 CLI（消除通道争用）"     grep -q 'rm -f "$stage/usr/bin/pinyin_ime_cli"' scripts/build_packages.sh
 check "scripts/package.sh 已停用（写死私有路径、缺数据文件）"     grep -q "scripts/package.sh 已停用" scripts/package.sh
 
+echo "=== CLI wrapper 持久化守卫（v0.9.575）==="
+# wrapper 原只在 /tmp，被系统清理后所有 chroot 口径检查整片假红（已发生一次）。
+# 现在 rebuild_gate_cli.sh 同时写仓库内 build/，三个取默认值的入口优先用它。
+check "rebuild_gate_cli.sh 双写 wrapper（/tmp + build/）"     bash -c 'grep -q "PERSIST_WRAPPER" scripts/rebuild_gate_cli.sh && grep -q "\$PERSIST_WRAPPER" scripts/rebuild_gate_cli.sh'
+check "gate-status.sh 默认先找 build/ 再回落 /tmp"     bash -c 'grep -q "build/pinyin_ime_cli.sh" scripts/gate-status.sh'
+check "gate-calib.py / gate_data_ab.py 默认先找 build/"     bash -c 'grep -q "_default_cli" scripts/gate-calib.py && grep -q "_default_cli" scripts/gate_data_ab.py'
+
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then
     fail=1
