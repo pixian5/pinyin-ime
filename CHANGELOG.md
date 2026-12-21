@@ -1,3 +1,12 @@
+## v0.9.545（2026-12-21）
+
+- `gate-status.sh` 的 `GATE STATUS DATA` 行末尾标出复测口径 `mode host|chroot`。
+  wrapper 只有 `PINYIN_IME_GATE_DATA=chroot` 才把 chroot 的 lm/dict pin 进 CLI，默认走宿主 2022 数据；
+  此前同一仓库里「history 有 chroot 样本」与「DATA 行报 mismatch」同屏，读者会误判数据坏了。
+- `READY` 的 data 提示补 `mode` 与可执行出路（`PINYIN_IME_GATE_DATA=chroot` 与 ci 样本同源），并点明质量评测不受影响。
+- 实测：默认 `mode host` → `state mismatch`；`GATE_DATA=chroot` → `state ok`（lm/dict md5 = 参考环境）。
+- 测试：`GATE_STATUS_TEST 84/84`（+2，含 chroot 口径且 ok 的联合断言）。只报不判，不动阈值/探针预算/产品行为。
+
 ## v0.9.544（2026-12-21）
 
 - `check_docs_trail.py` 新增 `--audit`：一次输出正向（断链/空摘要）+ 反向（孤儿）两行；`--audit-index` / `--audit-orphan` 保留为单查别名。

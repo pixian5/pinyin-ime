@@ -16,7 +16,7 @@ SKIP=0
 # 断言条数必须恒定（v0.9.461）。此前第 4 段的 READY 提示断言没有 else 分支：
 # 本机有 CLI 时 PASS+1，CI 里没有 CLI 包装就整条静默消失——日志仍打 OK，
 # 「本地 53/53、CI 52/52」差了整整一条没人发现。SKIP 让跳过显式化，总数恒定。
-EXPECTED_CHECKS=60
+EXPECTED_CHECKS=62
 
 ok() { echo "  ✅ $1"; PASS=$((PASS + 1)); }
 bad() { echo "  ❌ $1 ${2:+($2)}"; FAIL=$((FAIL + 1)); }
@@ -959,6 +959,31 @@ PY
     fi
 fi
 
+
+echo "=== 10. v0.9.545：DATA 行必须标出复测口径 ==="
+# wrapper 只有 GATE_DATA=chroot 才 pin chroot 数据；不标口径时，仓库里有 chroot 样本、
+# 这行却报 mismatch，读者会以为数据坏了去折腾 libime。
+S_MODE_H="$(bash scripts/gate-status.sh 2>/dev/null | grep '^GATE STATUS DATA |')"
+if [ -n "$S_MODE_H" ]; then
+    if grep -q 'mode host' <<< "$S_MODE_H"; then
+        ok "DATA 行默认标 mode host"
+    else
+        bad "DATA 行默认未标 mode host" "$S_MODE_H"
+    fi
+else
+    skip "DATA 行默认口径（无 CLI，本行不出现）"
+fi
+S_MODE_C="$(PINYIN_IME_GATE_DATA=chroot bash scripts/gate-status.sh 2>/dev/null | grep '^GATE STATUS DATA |')"
+if [ -n "$S_MODE_C" ]; then
+    # 两件事一起断：口径跟着变量走，且 chroot 数据在参考环境里确实是 ok。
+    if grep -q 'mode chroot' <<< "$S_MODE_C" && grep -q 'state ok' <<< "$S_MODE_C"; then
+        ok "chroot 口径下 DATA 行标 mode chroot 且 state ok"
+    else
+        bad "chroot 口径 DATA 行不符" "$S_MODE_C"
+    fi
+else
+    skip "chroot 口径（无 CLI，本行不出现）"
+fi
 
 echo ""
 TOTAL=$((PASS + FAIL + SKIP))

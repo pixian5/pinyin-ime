@@ -84,8 +84,13 @@ echo "GATE STATUS CLI | path $CLI_PATH | version $CLI_VER | expect $VERSION | $C
 
 # v0.9.386：CLI 实际加载的 libime 数据指纹（宿主机 2022 版 vs 参考环境 2024 版）。
 # 只报不判：数据不同不阻塞开工，但「这次数字跟快照/CI 能不能直接比」要一眼可见。
+#
+# v0.9.545：本行复测的是「按当前 shell 的 PINYIN_IME_GATE_DATA（默认 host）启动 CLI 会加载哪份数据」。
+# wrapper 只有 GATE_DATA=chroot 时才把 chroot 的 lm/dict 当位置参数 pin 进去，默认走宿主旧数据。
+# 不标口径时，history 里明明有 chroot 样本、这里却报 mismatch，读者会误以为数据坏了。
+DATA_MODE="${PINYIN_IME_GATE_DATA:-host}"
 DATA_LINE="$(python3 scripts/check_cli_data.py --cli "$CLI_PATH" 2>/dev/null || true)"
-echo "GATE STATUS DATA | ${DATA_LINE#CLI DATA | }"
+echo "GATE STATUS DATA | ${DATA_LINE#CLI DATA | } | mode $DATA_MODE"
 
 # 机型校验：/proc 是否为静态副本、CPU/内存是否与当前机器一致。
 MODEL_STATE="skip"
@@ -633,7 +638,9 @@ elif [ "$CLI_STATE" = "ok" ] && [ "$MODEL_STATE" != "fail" ]; then
     # 免得「READY 可直接采样」被读成「这次数字能和 CI/快照直接比」。
     DATA_HINT=""
     DATA_STATE="$(printf '%s' "$DATA_LINE" | sed -n 's/.*| state \([a-z]*\) .*/\1/p')"
-    [ "${DATA_STATE:-unknown}" != "ok" ] && DATA_HINT=" | data ${DATA_STATE:-unknown}（CLI 加载的 libime 与参考环境不同，性能不可直接对比；质量评测用 bash scripts/quality_check.py）"
+    # v0.9.545：口径不同不是数据坏了。给出「要同源就设 chroot」这一条可执行出路，
+    # 否则读到 mismatch 的人只会以为本机数据有问题，然后去折腾 libime 版本。
+    [ "${DATA_STATE:-unknown}" != "ok" ] && DATA_HINT=" | data ${DATA_STATE:-unknown} mode $DATA_MODE（CLI 加载的 libime 与参考环境不同，性能不可直接对比；与 ci 样本同源采样设 PINYIN_IME_GATE_DATA=chroot；质量评测用 bash scripts/quality_check.py）"
     echo "GATE STATUS READY | CLI $CLI_VER = VERSION | baseline $LEVEL | 可直接采样$TREND_HINT$DRIFT_HINT$DATA_HINT"
 else
     echo "GATE STATUS NOT-READY | cli $CLI_STATE | model $MODEL_STATE | 先跑 bash scripts/rebuild_gate_cli.sh"
