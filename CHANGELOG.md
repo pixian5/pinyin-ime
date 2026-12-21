@@ -1,3 +1,10 @@
+## v0.9.527（2026-12-21）
+
+- 修 0.9.520 的漏判：`--latest` 先 `key = ordered[0]` 兜底再循环覆盖，导致「窗口内每条红都被同 run 更晚的全绿 attempt 覆盖」时，仍把那条已转绿的红当成「最近一次红」。真表复现：`--latest --since 2026-12-21T00:00:00+08:00` 输出 `50664492995:1`（a2 全绿）且 `verdict noise`。现在一条都没剩就落 `none`，并保留 `superseded N (… green)` / `superseded_n N`。
+- 新增 `--latest --json`：单行 JSON，字段 `verdict/red/rows/run/attempt/key/host/ts/p95/thr/host_pctl/host_n/tag/age_h/stale/superseded_n/superseded`，与人类可读行一一对应；`age_h` 未知给 `null`（不写 0）；`--json` 不带 `--latest` 明确 `exit 2` 并提示，不静默忽略。
+- 测试：`ABS_RED_REPORT_TEST 57/57`（+6：全被覆盖判 none、none 也报跳过条数、JSON 三例、`--json` 单用被拒）；`GATE_STATUS_TEST 59 pass / 1 skip / 60`、`CI_RED_SUMMARY_TEST 5/5` 不变。
+- 不改阈值/判定/产品代码。
+
 ## v0.9.526（2026-12-21）
 
 - 修 0.9.520 引入的健壮性回归：旧 history 行不足 20 列（`run`/`attempt` 是后加的）时，`--latest` 分组直接 `r[18]` → `IndexError` 打成 Traceback。现在统一走 `cell()/run_of()/attempt_of()`：缺列按 `-` 处理，报表照常给结论（`ABS RED | latest | -:- | …`）。

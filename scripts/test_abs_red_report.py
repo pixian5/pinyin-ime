@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -260,6 +261,42 @@ def main() -> int:
                               text=True, capture_output=True)
         expect(proc.returncode == 2 and "history 不存在" in proc.stderr and "Traceback" not in proc.stderr,
                "history 不存在 exit 2 且不打栈")
+
+        # 13) v0.9.527：窗口内每一条红都被同 run 更晚的全绿 attempt 覆盖 → 结论必须是 none
+        #（0.9.520 的漏判：兜底 `key = ordered[0]` 让被覆盖的那条仍被当成「最近一次红」，
+        #  --since 到当天只剩它时就会误报 noise 红）。skipped 仍要显式报出来。
+        only_cov = [
+            "\t".join(["2026-12-21T09:00:00+00:00"] + row(4.40, "CPU-L", run="5080", attempt="1").split("\t")[1:]),
+            "\t".join(["2026-12-21T09:30:00+00:00"] + row(3.10, "CPU-L", run="5080", attempt="2").split("\t")[1:]),
+        ]
+        hist_cov = tmp / "latest-all-superseded.tsv"
+        hist_cov.write_text(HEADER + "\n" + "\n".join(only_cov) + "\n", encoding="utf-8")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_cov), "--thr", "4.0", "--latest"],
+                             text=True, capture_output=True, check=True).stdout
+        expect("ABS RED | latest | none | red 0" in out, "全部被覆盖时 --latest 判 none（不再自报被覆盖的红）")
+        expect("superseded 1 (5080:1→2 green)" in out and "superseded_n 1" in out,
+               "判 none 也要说清跳过了几条")
+
+        # 14) v0.9.527：--latest --json 输出单行 JSON，字段与人类可读行一一对应；age 未知给 null。
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--thr", "4.0",
+                              "--latest", "--json"], text=True, capture_output=True, check=True).stdout
+        payload = json.loads([ln for ln in out.splitlines() if ln.startswith("{")][-1])
+        expect(payload["key"] == "5069:1" and payload["attempt"] == "1" and payload["verdict"] in
+               ("noise", "boundary", "regression"), "--json 给 key/attempt/verdict")
+        expect(payload["superseded_n"] == 1 and payload["superseded"][0]["green_attempt"] == "2",
+               "--json 的 superseded 带被覆盖键与覆盖它的 attempt")
+
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_cov), "--thr", "4.0",
+                              "--latest", "--json"], text=True, capture_output=True, check=True).stdout
+        payload = json.loads([ln for ln in out.splitlines() if ln.startswith("{")][-1])
+        expect(payload["verdict"] == "none" and payload["red"] == 0 and payload["superseded_n"] == 1,
+               "--json 全被覆盖时 verdict none 且 red 0（结构不缺席）")
+
+        # 15) --json 目前只配 --latest；其它模式必须明确拒绝，不许静默忽略。
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--json"],
+                              text=True, capture_output=True)
+        expect(proc.returncode == 2 and "--json 目前只支持配 --latest" in proc.stderr and "Traceback" not in proc.stderr,
+               "--json 单用 exit 2 并提示，不抛栈")
 
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1

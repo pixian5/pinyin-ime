@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """abs 口径红行报表（v0.9.502，只读）。
 
+v0.9.527：`--latest --json` 输出一行 JSON（verdict/run/attempt/host/p95/thr/host_pctl/age_h/stale/superseded_n）。
+
 为什么要它：0.9.501 起 CI 门禁一律按绝对阈值判定（`ci_mode: "abs"`，ci_abs_ms=4.0，cap 封顶），
 原来那套拍板旋钮（cap 4.1 / refresh k / hostcombo）都是 ratio 语义，切 abs 后不再适用。
 红跑之后最想知道的三件事——「红的是哪几台」「每台 p95 离阈值多远」「集中在哪几个 run」，
@@ -14,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -158,7 +161,13 @@ def main() -> int:
     ap.add_argument("--latest", action="store_true", help="只输出最近一次红的一行结论（run / 宿主 / 分位 / verdict）")
     # v0.9.515：run 不在 history 时先回捡再报——否则「红 run 一条命令出结论」永远差最后一步。
     ap.add_argument("--sync", action="store_true", help="run 不在 history 时先调 history-sync.sh 回捡（需要 token）")
+    ap.add_argument("--json", action="store_true",
+                    help="v0.9.527：与 --latest 配合，输出一行 JSON（字段见 docs）；目前只支持 --latest")
     args = ap.parse_args()
+    # 只做 --latest 的机器可读形态；其它模式还没有稳定字段契约，宁可明确拒绝也不要偷偷忽略。
+    if args.json and not args.latest:
+        print("ABS RED REPORT FAIL: --json 目前只支持配 --latest（其它模式暂无字段契约）", file=sys.stderr)
+        return 2
 
     thr, thr_src = pick_thr(args.thr)
     since = args.since.strip()
@@ -272,6 +281,11 @@ def main() -> int:
     # 给 gate-status 开工快照用：红之后不用先知道 run_id，也不用回平台翻日志。
     if args.latest:
         if not red:
+            if args.json:
+                # 无红也要给结构，消费方不必先判断「这一行是不是 JSON」。
+                print(json.dumps({"verdict": "none", "red": 0, "thr": round(thr, 3)},
+                                 ensure_ascii=False, sort_keys=True))
+                return 0
             print("ABS RED | latest | none | red 0")
             return 0
         # v0.9.520：同一 run 后续 attempt 已转绿的，不算「最近一次红」。
@@ -304,16 +318,35 @@ def main() -> int:
         for r in red:
             units.setdefault(f"{run_of(r)}:{attempt_of(r)}", []).append(r)
         ordered = sorted(units.items(), key=lambda kv: max(x[I_TS] or "" for x in kv[1]), reverse=True)
+        # v0.9.527 修 0.9.520 的漏判：原先 `key, unit = ordered[0]` 先兜底，再循环覆盖，
+        # 于是「窗口内每一条红都被同 run 更晚的全绿 attempt 覆盖」时，第一轮就 continue、
+        # 循环结束时 key 仍是那条被覆盖的红 —— 报出「最近一次红」而其实已经转绿。
+        # 实测：`--since 2026-12-21T00:00:00+08:00 --latest` 输出了 50664492995:1 (a2 全绿) 且 verdict noise。
+        # 现在改成「只有真正找到未被覆盖的红才算有红」，一条都没剩就落到下面的 none 分支。
+        chosen: tuple[str, list[list[str]]] | None = None
         skipped: list[str] = []
-        key, unit = ordered[0]
         for k_, u_ in ordered:
             run_, _, att_ = k_.partition(":")
             cover = _retried_green(run_, att_)
             if cover:
                 skipped.append(f"{k_}→{cover}")
                 continue
-            key, unit = k_, u_
+            chosen = (k_, u_)
             break
+        if chosen is None:
+            # 全部红都被覆盖：结论是「现在没有红」，但「跳过了几条」这个事实仍要说出来。
+            sup_n = len(skipped)
+            if args.json:
+                print(json.dumps({
+                    "verdict": "none", "red": 0, "thr": round(thr, 3),
+                    "superseded_n": sup_n,
+                    "superseded": [{"key": x.split("→")[0], "green_attempt": x.split("→")[1]} for x in skipped],
+                }, ensure_ascii=False, sort_keys=True))
+                return 0
+            sup_txt = f" | superseded {sup_n} ({skipped[0]} green) | superseded_n {sup_n}"
+            print(f"ABS RED | latest | none | red 0{sup_txt}")
+            return 0
+        key, unit = chosen
         pool_by_host = host_pools(picked_all)
         worst = max(unit, key=lambda r: float(r[I_P95]))
         tags = [tag_row(float(r[I_P95]), thr, pool_by_host[host_of(r)])[1] for r in unit]
@@ -327,6 +360,22 @@ def main() -> int:
         # v0.9.525：人类可读文案之后再跟一个机器可读键，便于 GitHub Step Summary 直接取值；
         # 没有任何跳过的行，键也不打（0 由「键缺失」表达，避免读的人误会成「跳过了 0 条红」）。
         sup_txt = f" | superseded {len(skipped)} ({skipped[0]} green) | superseded_n {len(skipped)}" if skipped else ""
+        # v0.9.527 --json：字段与上面那行人类可读文本一一对应，键名固定、便于脚本取值。
+        # age_h 未知时给 null（不写 0，0 会被读成「刚刚红」）；superseded_n 恒在，0 表示没跳过。
+        if args.json:
+            run_, _, att_ = key.partition(":")
+            print(json.dumps({
+                "verdict": verdict_of(tags), "red": 1, "rows": len(unit),
+                "run": run_, "attempt": att_, "key": key,
+                "host": host_of(worst), "ts": worst[I_TS],
+                "p95": round(float(worst[I_P95]), 3), "thr": round(thr, 3),
+                "host_pctl": round(pctl, 1), "host_n": len(pool_by_host[host_of(worst)]),
+                "tag": tag, "age_h": None if age is None else round(age, 1),
+                "stale": None if age is None else (age > STALE_H),
+                "superseded_n": len(skipped),
+                "superseded": [{"key": x.split("→")[0], "green_attempt": x.split("→")[1]} for x in skipped],
+            }, ensure_ascii=False, sort_keys=True))
+            return 0
         print(f"ABS RED | latest | {key} | {host_of(worst)} | {worst[I_TS]} | "
               f"p95 {float(worst[I_P95]):.3f} worst | thr {thr:.3f} | host pctl {pctl:.0f} "
               f"(n {len(pool_by_host[host_of(worst)])}) | {tag} | age {age_txt} | stale {stale_txt} | "
