@@ -1,6 +1,9 @@
 // quick_input_test.cpp — 测试搜狗式快速输入功能
 #include "quick_input.h"
+#include <filesystem>
+#include <fstream>
 #include "abbr_presets.h"
+#include "data_fingerprint.h"
 #include "../fcitx5-addon/wayland_integration.h"
 #include "emoji_list.h"
 #include <iostream>
@@ -2474,6 +2477,37 @@ int main() {
             pinyin_ime::promote_aligned_preset("jintiantianqizenmeyang", h);
             check("v547 首选尾词已对时不重排", h[0] == "今天天启怎么样");
         }
+    }
+
+    // v0.9.557 数据指纹：格式稳定、缺文件不抛、过旧标记只看年份
+    {
+        const std::string missing = pinyin_ime::describe_data_file("/nope/zh_CN.lm");
+        check("v557 缺文件报 state=missing",
+              missing.find("state=missing") != std::string::npos);
+        // 造两个临时文件：一个 2021、一个当前时间，验 AGE=old 只在旧文件出现
+        namespace fs = std::filesystem;
+        const fs::path tmp = fs::temp_directory_path() / "pinyin_ime_v557_fp";
+        fs::create_directories(tmp);
+        const fs::path oldf = tmp / "old.lm";
+        const fs::path newf = tmp / "new.lm";
+        std::ofstream(oldf) << "x";
+        std::ofstream(newf) << "xxxx";
+        // mtime 设到 2021-06-01（host 系统数据是 2022，这里用更早的时间保证判定)
+        std::error_code ec;
+        const auto base = fs::last_write_time(oldf, ec);
+        fs::last_write_time(oldf, base - std::chrono::hours(24 * 365 * 5), ec);
+        const std::string oldDesc = pinyin_ime::describe_data_file(oldf.string());
+        const std::string newDesc = pinyin_ime::describe_data_file(newf.string());
+        check("v557 旧数据带 AGE=old", oldDesc.find("AGE=old") != std::string::npos);
+        check("v557 旧数据仍带 size 与 mtime",
+              oldDesc.find("size=") != std::string::npos &&
+              oldDesc.find("mtime=") != std::string::npos);
+        check("v557 新数据不带 AGE=old", newDesc.find("AGE=old") == std::string::npos);
+        check("v557 size 与文件实际大小一致",
+              newDesc.find("size=4") != std::string::npos);
+        check("v557 过旧提示语含可执行建议",
+              pinyin_ime::data_old_hint().find("libime-data") != std::string::npos);
+        fs::remove_all(tmp, ec);
     }
 
     // v0.9.183 统一歧义入口：纯全拼不拆，简拼才拆

@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.556`
+当前源码版本：`0.9.557`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **addon 日志自述数据指纹（0.9.557）**：新增 `cpp/data_fingerprint.h`，addon 启动打 `pinyinime: DATA | lm … size=… mtime=YYYY-MM-DD[ AGE=old]`，LM 早于 2023 年额外一条 WARN（不改候选行为）。单测 757 passed；addon 在 chroot 内编译通过。详见 [正文](docs/20261221-1907-addon数据指纹自述与旧数据告警-豆包.md) · [当前开发进度](docs/20261221-1907-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1907-下一步待实现-豆包.md)。
 - **1200 句错误画像 + 数据杠杆（0.9.556）**：新增 `scripts/err_profile.py`（强制显式 lm/dict、空 user-data，可 `--compare-default` 对照）。分布：**只差一个字 162 句（13.50%）**、多处错 5 字以上 255 句（21.25%）；**最大的杠杆在数据**——2022 系统数据 20.42% vs 2024 参考数据 32.17%，差 141 句 / **11.75pp**，超过代码侧十版收益之和（P0，待拍板分发方式）。详见 [正文](docs/20261221-1858-1200句错误画像与数据版本杠杆-豆包.md) · [当前开发进度](docs/20261221-1858-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1858-下一步待实现-豆包.md)。
 - **`henwen` 首选「很文」（0.9.555）**：`henwen` 三个候选「很文/很问/很稳」里只有「很稳」是合法搭配，LM 靠单字频率排错。补 6 字母预设 `henwen→很稳` 后整串与长句同时生效。**157 句 91.7%→92.4%**、字级 98.0%→98.1%；1200 句 32.17%/86.31% 不变。剩余 12 条错句全部是人造评测词 + `xiangjiao`（真多义）。详见 [正文](docs/20261221-1854-很问修成很稳-豆包.md) · [当前开发进度](docs/20261221-1854-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1854-下一步待实现-豆包.md)。
 - **CLI 自述数据指纹（0.9.554）**：新增 `pinyin_ime_cli --data-info`，打印实际加载的 lm/dict 路径、字节数、mtime、`state=ok|missing` 与 `source=default|argv`，缺失即退出码 2。`quick_eval.py` 改为优先用 CLI 自述，`ci_static` 加 4 条守卫盯住。这样任何调用方都能自证「用的是哪份数据」，不必各写一套指纹逻辑。读数不变。详见 [正文](docs/20261221-1843-CLI自述数据指纹-豆包.md) · [当前开发进度](docs/20261221-1843-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1843-下一步待实现-豆包.md)。

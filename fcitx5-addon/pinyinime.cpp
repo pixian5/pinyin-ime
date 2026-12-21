@@ -38,6 +38,7 @@
 #include "emoji_list.h"
 #include "pinyin_corrector.h"
 #include "abbr_presets.h"
+#include "data_fingerprint.h"
 #include "quick_input.h"
 
 namespace fcitx {
@@ -2345,7 +2346,17 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     } else {
         FCITX_WARN() << "pinyinime: char_trigram.bin not found, rerank disabled";
     }
+    // v0.9.557：启动日志自述数据指纹（size/mtime），数据过旧时单独告警。
+    // 同一版二进制换成 2022 系统数据，holdout 句级会从 32.17% 掉到 20.42%
+    // （差 141 句 / 11.75pp），「装了却用旧数据」必须在日志里一眼可见。
+    const std::string lmDesc = pinyin_ime::describe_data_file(lmPath_);
+    const std::string dictDesc = pinyin_ime::describe_data_file(dictPath_);
     FCITX_INFO() << "pinyinime: loaded lm=" << lmPath_ << " dict=" << dictPath_;
+    FCITX_INFO() << "pinyinime: DATA | lm " << lmPath_ << " " << lmDesc;
+    FCITX_INFO() << "pinyinime: DATA | dict " << dictPath_ << " " << dictDesc;
+    if (lmDesc.find("AGE=old") != std::string::npos) {
+        FCITX_WARN() << "pinyinime: " << pinyin_ime::data_old_hint();
+    }
     return true;
 }
 

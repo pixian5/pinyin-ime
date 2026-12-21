@@ -1,3 +1,11 @@
+## v0.9.557（2026-12-21）
+
+**addon 启动日志自述数据指纹，旧数据单独告警（不改候选行为）。**
+
+- 新增 `cpp/data_fingerprint.h`：`describe_data_file()` 输出 `size=<n> mtime=YYYY-MM-DD[ AGE=old]`，缺文件 `state=missing`；`kDataOldYear=2023`；`data_old_hint()` 单点提示语。
+- addon `ensureDataLoaded()` 新增两行日志 `pinyinime: DATA | lm …` / `DATA | dict …`（字段名与 CLI `--data-info` 一致），LM 早于 2023 年时额外一条 WARN，不阻断输入。
+- 单测 +6（`751 → 757 passed, 0 failed`）；addon 在 chroot 内 `libpinyinime.so` 编译链接通过；`ci_static` +3 守卫。
+
 ## v0.9.556（2026-12-21）
 
 **把「32.17%」拆成可执行的错误画像，并量出数据版本的权重。**
