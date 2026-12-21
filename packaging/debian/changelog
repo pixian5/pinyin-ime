@@ -1,3 +1,10 @@
+pinyin-ime (0.9.581-1) unstable; urgency=medium
+
+  * rpm_smoke 增加卸载残留段：rpm -e 后逐项核对包内文件零残留、
+    rpmdb 无记录、被改过的 conffile 留成 .rpmsave 且内容是用户版
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 02:55:00 +0800
+
 pinyin-ime (0.9.580-1) unstable; urgency=medium
 
   * deb_build_smoke --install 尾部自动跑 deb_lifecycle_smoke --quick

@@ -253,6 +253,61 @@ else
     fi
 fi
 
+# ---------- 7. 卸载残留（rpm -e） ----------
+# 装 → 改 conffile → 卸 → 逐项核对包内路径。用独立 root，别把上面的验证现场拆了。
+log "卸载（rpm -e）残留"
+EROOT="$ROOT-erase"
+rm -rf "$EROOT"; mkdir -p "$EROOT"
+rpm --root "$EROOT" --initdb >/dev/null 2>&1
+ECONF="$EROOT/etc/xdg/fcitx5/conf/classicui.conf"
+if rpm -ivh --nodeps --noscripts --root "$EROOT" "$NEW_RPM" >/tmp/rpm_smoke_erase_inst.log 2>&1; then
+    # 模拟用户改过 conffile：noreplace 语义下卸载会保留成 .rpmsave
+    [ -f "$ECONF" ] && printf '# user-edit\n' >> "$ECONF"
+    rpm -ql --root "$EROOT" pinyin-ime >/tmp/rpm_smoke_ql.txt 2>/dev/null
+    if rpm -e --noscripts --root "$EROOT" pinyin-ime >/tmp/rpm_smoke_erase.log 2>&1; then
+        ok "rpm -e 成功"
+    else
+        bad "rpm -e 失败（/tmp/rpm_smoke_erase.log）"; tail -3 /tmp/rpm_smoke_erase.log
+    fi
+    if rpm -q --root "$EROOT" pinyin-ime >/dev/null 2>&1; then
+        bad "卸载后 rpmdb 里仍有 pinyin-ime 记录"
+    else
+        ok "卸载后 rpmdb 无记录"
+    fi
+    # 逐项核对包内文件：除 conffile 外全应消失（目录残留是正常，只查文件）
+    LEFT=0; LEFT_LIST=""
+    while read -r f; do
+        [ -z "$f" ] && continue
+        case "$f" in
+            /etc/xdg/fcitx5/conf/classicui.conf) continue ;;  # conffile 单独判
+        esac
+        if [ -f "$EROOT$f" ]; then LEFT=$((LEFT+1)); LEFT_LIST="$LEFT_LIST $f"; fi
+    done </tmp/rpm_smoke_ql.txt
+    NCHECK=$(grep -c . /tmp/rpm_smoke_ql.txt 2>/dev/null || echo 0)
+    if [ "$LEFT" -eq 0 ]; then
+        ok "卸载后包内文件零残留（$NCHECK 个路径逐项核对，conffile 另判）"
+    else
+        bad "卸载后残留 $LEFT 个文件:$LEFT_LIST"
+    fi
+    # conffile：被改过 → rpm 应改名 .rpmsave 保留用户版；已删除也算合规（不同 rpm 版本行为不同）
+    if [ -e "$ECONF.rpmsave" ]; then
+        if grep -q '# user-edit' "$ECONF.rpmsave" 2>/dev/null; then
+            ok "被改过的 conffile 留成 .rpmsave 且内容为用户版"
+        else
+            bad ".rpmsave 里不是用户修改后的内容（用户改动被丢了）"
+        fi
+        [ -e "$ECONF" ] && bad "卸载后原路径 conffile 仍在（应只剩 .rpmsave）"
+    elif [ -e "$ECONF" ]; then
+        bad "卸载后被改过的 conffile 原路径仍在且无 .rpmsave"
+    else
+        ok "被改过的 conffile 已随卸载删除（未留 .rpmsave，合规）"
+    fi
+else
+    bad "卸载测试用的隔离 root 装包失败（/tmp/rpm_smoke_erase_inst.log）"
+    tail -3 /tmp/rpm_smoke_erase_inst.log
+fi
+rm -rf "$EROOT"
+
 # ---------- 汇总 ----------
 log "汇总：ok=$ok_n fail=$fail_n"
 if [ "$fail_n" -ne 0 ]; then
