@@ -1,3 +1,10 @@
+pinyin-ime (0.9.589-1) unstable; urgency=medium
+
+  * tar 冒烟补「覆盖升级」段（旧版装上→新版盖上去→CLI 版本/ addon / 清单 / 卸载零残留）
+  * dist 只保留最近两版产物（升级验证需要上一版，更旧的清掉）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 06:20:00 +0800
+
 pinyin-ime (0.9.588-1) unstable; urgency=medium
 
   * addon 前缀探测脚本加 --selftest 负对照，并进 preflight

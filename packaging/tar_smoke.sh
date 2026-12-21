@@ -29,9 +29,11 @@ VER=$(tr -d '[:space:]' < VERSION)
 ARCH=${ARCH_RPM:-x86_64}
 DIST=${DIST:-$ROOT/dist}
 TARBALL=""
+OLD_TAR=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --tar) TARBALL="$2"; shift 2 ;;
+        --old-tar) OLD_TAR="$2"; shift 2 ;;
         -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
         *) echo "未知参数: $1" >&2; exit 2 ;;
     esac
@@ -113,6 +115,92 @@ if printf '%s\n' "$COUT" | grep -q "^DOCTOR | addon $DEST/"; then
     ok "addon 解析到 DEST 内（没被系统已装包抢走）"
 else
     bad "addon 没解析到 DEST 内（PINYIN_ADDON_DIR 未生效或被系统包抢走）"
+fi
+
+# ---------- 3.5 覆盖升级：旧包装上，再覆盖装新包（v0.9.589） ----------
+# 三通道里 deb 有 deb_upgrade_smoke、rpm 有 --replacepkgs，tar 从来没验过「原地覆盖装」。
+# 便携包的真实用法恰恰是「解到同一台机器、再解一版盖上去」，这条路不验就是空白。
+log "覆盖升级（旧版 → $VER）"
+OLD_VER=""
+if [ -z "$OLD_TAR" ]; then
+    # 默认取 dist 里最新的、版本不等于当前的那个 runtime 包。
+    for cand in $(ls -1 "$DIST"/pinyin-ime-runtime-*-"$ARCH".tar.gz 2>/dev/null | sort -Vr); do
+        cver=$(basename "$cand" | sed "s/^pinyin-ime-runtime-//; s/-$ARCH\.tar\.gz$//")
+        if [ "$cver" != "$VER" ]; then OLD_TAR="$cand"; OLD_VER="$cver"; break; fi
+    done
+fi
+[ -n "$OLD_TAR" ] && [ -z "$OLD_VER" ] && OLD_VER=$(basename "$OLD_TAR" | sed "s/^pinyin-ime-runtime-//; s/-$ARCH\.tar\.gz$//")
+
+if [ -z "$OLD_TAR" ] || [ ! -f "$OLD_TAR" ]; then
+    printf '  skip 没有更旧的 runtime 包可用于升级验证\n'
+else
+    UWORK="$WORK/upgrade"
+    UDEST="$WORK/root-up"
+    rm -rf "$UWORK" "$UDEST"
+    mkdir -p "$UWORK" "$UDEST"
+    if tar -xzf "$OLD_TAR" -C "$UWORK" 2>/dev/null; then
+        UTOP=$(find "$UWORK" -maxdepth 1 -mindepth 1 -type d | head -1)
+    fi
+    if [ -z "${UTOP:-}" ] || [ ! -f "$UTOP/install.sh" ]; then
+        bad "旧包解不出 install.sh：$OLD_TAR"
+    elif ! DESTDIR="$UDEST" sh "$UTOP/install.sh" >"$WORK/up-old.log" 2>&1; then
+        bad "旧版 $OLD_VER 安装失败"; tail -5 "$WORK/up-old.log"
+    else
+        ok "旧版 $OLD_VER 装上"
+        gotver=$("$UDEST/usr/bin/pinyin_ime_cli" --version 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' | head -1)
+        if [ "$gotver" = "$OLD_VER" ]; then
+            ok "旧版 CLI 自报 $gotver"
+        else
+            bad "旧版 CLI 自报 \"${gotver:-未知}\"，应为 $OLD_VER"
+        fi
+
+        # 关键一步：同一 DEST 上覆盖装新版
+        if DESTDIR="$UDEST" sh "$TOPDIR/install.sh" >"$WORK/up-new.log" 2>&1; then
+            ok "新版 $VER 覆盖安装成功"
+        else
+            bad "新版覆盖安装失败"; tail -5 "$WORK/up-new.log"
+        fi
+        gotver=$("$UDEST/usr/bin/pinyin_ime_cli" --version 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' | head -1)
+        if [ "$gotver" = "$VER" ]; then
+            ok "覆盖后 CLI 已是 $VER（升级真的生效）"
+        else
+            bad "覆盖后 CLI 自报 \"${gotver:-未知}\"，应为 $VER"
+        fi
+        if [ -e "$UDEST/$ADDON_DIR_REL/libpinyinime.so" ]; then
+            ok "覆盖后 addon 在位"
+        else
+            bad "覆盖后 addon 不在原位"
+        fi
+        # 覆盖装后清单必须被新版重写（不能残留旧清单导致卸载漏删）
+        nfiles=$(grep -c . "$UDEST/usr/share/doc/pinyin-ime/installed-files.txt" 2>/dev/null || echo 0)
+        if [ "$nfiles" -gt 0 ]; then
+            ok "覆盖后安装清单被重写（$nfiles 条）"
+        else
+            bad "覆盖后安装清单缺失/为空"
+        fi
+        # 先留一份「升级后清单」副本，因为 uninstall 会把原件删掉。
+        cp "$UDEST/usr/share/doc/pinyin-ime/installed-files.txt" "$WORK/up-list.copy" 2>/dev/null || true
+        if DESTDIR="$UDEST" sh "$TOPDIR/uninstall.sh" >"$WORK/up-un.log" 2>&1; then
+            ok "覆盖升级后再卸载成功"
+        else
+            bad "覆盖升级后卸载失败"; tail -5 "$WORK/up-un.log"
+        fi
+        if [ -f "$WORK/up-list.copy" ]; then
+            uleft=0; ulist=""
+            while read -r rel; do
+                [ -z "$rel" ] && continue
+                case "$rel" in /usr/share/libime/*) continue ;; esac
+                if [ -e "$UDEST$rel" ]; then uleft=$((uleft+1)); ulist="$ulist $rel"; fi
+            done < "$WORK/up-list.copy"
+            if [ "$uleft" -eq 0 ]; then
+                ok "覆盖升级路径也零残留（$(grep -c . "$WORK/up-list.copy") 条）"
+            else
+                bad "覆盖升级后残留 $uleft 项:$ulist"
+            fi
+        else
+            bad "升级路径没有清单副本，无法核对残留"
+        fi
+    fi
 fi
 
 # ---------- 4. 卸载 ----------

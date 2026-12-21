@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.588`
+当前源码版本：`0.9.589`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **tar 通道补上「覆盖升级」（0.9.589）**：deb 有 `deb_upgrade_smoke`、rpm 有 `--replacepkgs`，tar 却只验过「装一次卸一次」——而便携包的真实用法正是**同一台机器再解一版盖上去**。新增第 3.5 段：装旧包（断言 CLI 自报旧版本）→ 同 DEST 覆盖装新包 → 断言 CLI 变新、addon 原位、清单被重写 18 条 → 覆盖后再卸载按**升级后清单**逐项零残留；**28/28**。顺带修两处「检查自身」的假红/假绿：`addon_dir` 是相对路径少拼一个 `/`；残留核对用了未赋值变量导致循环 0 次恒绿。`dist/` 只留最近两版（升级验证需要上一版当输入）。详见 [正文](docs/20261222-0625-tar覆盖升级验证-豆包.md) · [当前开发进度](docs/20261222-0625-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0625-下一步待实现-豆包.md)。
 - **发布积压清零 + 产物陈旧不再沉默（0.9.588）**：陈旧告警从「只看 runtime tar」推广到 deb/rpm——一查才发现 deb 与 rpm 停在 **0.9.581**，落后 7 版，而它们对应的冒烟步骤同样在 SKIP 谱系里。现在 preflight 开跑前一次 chroot 调用取三族最新版本，不符就 WARN 给重打命令。据此把 **deb A/B、rpm、tar 的 0.9.588 全部重打并冒烟**：deb `OK`（lifecycle 12/12）、rpm **62/62**、tar **20/20**；addon 探测脚本加 `--selftest` 负对照（错形状必须回落，否则断言是恒绿）5/5。详见 [正文](docs/20261222-0555-发布积压清零与陈旧告警-豆包.md) · [当前开发进度](docs/20261222-0555-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0555-下一步待实现-豆包.md)。
 - **让挣到的验证不许静默失效（0.9.587）**：0.9.585 修的 addon 前缀 bug 当时只被 `tar_smoke` 间接覆盖，而 tar_smoke 没产物时是 SKIP——叠加起来等于「随时能退回原样而没人知道」。新增 `test_addon_prefix_probe.sh` 用两个假前缀钉 4 条语义（命中自己 / 跟着 env 变 / 空前缀回落系统不能假缺 / env 未设行为不变），负对照实测「share 目录形状写错 → 第 1 条变红」；`preflight.sh` 开跑前比对 dist 里 runtime tar 版本与 `VERSION`，不符就 WARN 并给重打命令（不改退出码）。步骤 14→15。详见 [正文](docs/20261222-0510-验证不许静默失效-豆包.md) · [当前开发进度](docs/20261222-0510-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0510-下一步待实现-豆包.md)。
 - **tar 冒烟接进常规门禁（0.9.586）**：0.9.585 的 tar 闭环原本只能手工跑，`VERSION` 一升就没人再跑。现进 `preflight.sh` 第 14 步 `tar_smoke`（别名 `tar`）：chroot 内有本版 `dist/pinyin-ime-runtime-<VERSION>-x86_64.tar.gz` 才跑，没有就 **SKIP 而非 FAIL**（打包属另一条线），过期产物不跑（等于测旧代码）。实测 7 秒跑完 20 条断言。踩坑：判定误写 `[ -x VERSION ]`（普通文件恒假）导致「步骤绿着、一条断言没跑」，改 `-f` 才真跑。详见 [正文](docs/20261222-0347-便携包DESTDIR验证-豆包.md) · [当前开发进度](docs/20261222-0347-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0347-下一步待实现-豆包.md)。
