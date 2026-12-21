@@ -12,9 +12,11 @@
 #   bash packaging/deb_upgrade_smoke.sh
 #
 # 断言：
-#   A. dpkg -i --auto-deconfigure <cli> <main>   rc=0，文件归 cli 包，自检 ok
-#   B. dpkg -i <main> && dpkg -i <cli>           rc=0，同上
-#   C. dpkg -i <cli> <main>（无 --auto-deconfigure）必须失败
+#   A. apt install <cli> <main>（本地 deb）        rc=0，文件归 cli 包，自检 ok
+#      —— 0.9.573：这是文档推荐命令，apt 会自己 deconfigure 旧包
+#   B. dpkg -i --auto-deconfigure <cli> <main>   rc=0，同上
+#   C. dpkg -i <main> && dpkg -i <cli>           rc=0，同上
+#   D. dpkg -i <cli> <main>（无 --auto-deconfigure）必须失败
 #      —— 这是 Breaks 生效的负对照；若居然成功，说明 Breaks 被删了，升级语义已变
 set -uo pipefail
 
@@ -73,25 +75,39 @@ fail=0
 echo "UPGRADE SMOKE | 版本 $VER | chroot $CHROOT"
 make_fake_old || exit 3
 
-echo "== A. dpkg -i --auto-deconfigure <cli> <main> =="
+echo "== A. apt install <cli> <main>（本地 deb，文档推荐命令）=="
+reset_to_old || fail=1
+if in_chroot "cd $(dirname "$CLI_DEB") && apt install -y $CLI_DEB $MAIN_DEB >/tmp/upg_apt.log 2>&1"; then
+    echo "  ok   apt rc=0"
+    if in_chroot 'grep -q "Setting up pinyin-ime-cli" /tmp/upg_apt.log'; then
+        echo "  ok   apt 完成了 cli 包 deconfigure+setup"
+    else
+        echo "  FAIL apt 日志里没有 Setting up pinyin-ime-cli" >&2; fail=1
+    fi
+    check_after A || fail=1
+else
+    echo "  FAIL apt rc!=0，见 chroot:/tmp/upg_apt.log" >&2; fail=1
+fi
+
+echo "== B. dpkg -i --auto-deconfigure <cli> <main> =="
 reset_to_old || fail=1
 if in_chroot "dpkg -i --auto-deconfigure $CLI_DEB $MAIN_DEB >/tmp/upg_a.log 2>&1"; then
     echo "  ok   dpkg rc=0"
-    check_after A || fail=1
+    check_after B || fail=1
 else
     echo "  FAIL dpkg rc!=0，见 chroot:/tmp/upg_a.log" >&2; fail=1
 fi
 
-echo "== B. 先主包后 cli（两条命令）=="
+echo "== C. 先主包后 cli（两条命令）=="
 reset_to_old || fail=1
 if in_chroot "dpkg -i $MAIN_DEB >/tmp/upg_b1.log 2>&1" && in_chroot "dpkg -i $CLI_DEB >/tmp/upg_b2.log 2>&1"; then
     echo "  ok   dpkg rc=0 x2"
-    check_after B || fail=1
+    check_after C || fail=1
 else
     echo "  FAIL 先主后 cli 失败，见 chroot:/tmp/upg_b*.log" >&2; fail=1
 fi
 
-echo "== C. 负对照：dpkg -i <cli> <main> 不带 --auto-deconfigure 必须失败 =="
+echo "== D. 负对照：dpkg -i <cli> <main> 不带 --auto-deconfigure 必须失败 =="
 reset_to_old || fail=1
 if in_chroot "dpkg -i $CLI_DEB $MAIN_DEB >/tmp/upg_c.log 2>&1"; then
     echo "  FAIL 居然成功了 —— Breaks 声明可能被删，升级语义已变" >&2
@@ -115,5 +131,5 @@ else
 fi
 
 [ "$fail" -eq 0 ] || { echo "UPGRADE SMOKE | FAIL" >&2; exit 3; }
-echo "UPGRADE SMOKE | OK（三条路径：auto-deconfigure 成功 / 先主后 cli 成功 / 无 auto-deconfigure 被拦）"
+echo "UPGRADE SMOKE | OK（四条路径：apt 成功 / --auto-deconfigure 成功 / 先主后 cli 成功 / 无 auto-deconfigure 被拦）"
 exit 0

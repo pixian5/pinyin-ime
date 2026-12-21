@@ -1,3 +1,7 @@
+pinyin-ime (0.9.573-1) unstable; urgency=medium
+
+  * 0.9.573: deb_upgrade_smoke.sh 增加 apt install 本地 deb 场景（文档推荐命令）
+
 pinyin-ime (0.9.572-1) unstable; urgency=medium
 
   * 0.9.572: 新增 packaging/deb_upgrade_smoke.sh 真验 0.9.332 → 新版升级三条路径

@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.572`
+当前源码版本：`0.9.573`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,7 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
-- **老用户升级路径真验（0.9.572）**：新增 `packaging/deb_upgrade_smoke.sh`——造 0.9.332 形态假包（CLI 归主包），断言三条路径：`dpkg -i --auto-deconfigure` ✅、先主后 cli ✅、裸 `dpkg -i <cli> <main>` 按预期被 Breaks 拦住（负对照）；`deb_build_smoke.sh` 加 `--clean` 验证全新机器首装；`INSTALL.md` 补三种升级命令与失败原文。详见 [正文](docs/20261221-2326-deb升级路径真验-豆包.md) · [当前开发进度](docs/20261221-2326-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2326-下一步待实现-豆包.md)。
+- **老用户升级路径真验（0.9.573）**：新增 `packaging/deb_upgrade_smoke.sh`——造 0.9.332 形态假包（CLI 归主包），断言四条路径：`apt install <cli> <main>` ✅、`dpkg -i --auto-deconfigure` ✅、先主后 cli ✅、裸 `dpkg -i <cli> <main>` 按预期被 Breaks 拦住（负对照）；`deb_build_smoke.sh` 加 `--clean` 验证全新机器首装；`INSTALL.md` 补三种升级命令与失败原文。详见 [正文](docs/20261221-2326-deb升级路径真验-豆包.md) · [当前开发进度](docs/20261221-2326-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2326-下一步待实现-豆包.md)。
 - **deb 真编真装通过（0.9.571）**：又修 4 个打包 bug —— `dh_auto_install` 调坏掉的 `make install`、`rules` 完全不建 addon（装完 fcitx5 里没有输入法）、addon 安装目录是 CMake 绝对路径需 `DESTDIR`、缺 `.install` 白名单导致 cli 空包+主包混入测试二进制；新增 `packaging/deb_build_smoke.sh`（构建+9 项清单核对+`--install` 真装+自检+addon 冒烟），静态门禁 +9 条打包守卫。实测两包 `dpkg -i` rc=0、`--check-install` `RESULT ok`、包内 addon 冒烟 9 项 ok。详见 [正文](docs/20261221-2251-deb真编真装通过-豆包.md) · [当前开发进度](docs/20261221-2251-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2251-下一步待实现-豆包.md)。
 - **deb 打包链真 bug（0.9.570）**：真跑 `dpkg-buildpackage` 发现 `debian/compat` 内容错（自 v0.9.139）、`control` 缺 `debhelper`、CMake 生成器冲突，均已修；`changelog` 从 0.9.332 追到 0.9.570。详见 [正文](docs/20261221-2200-deb打包链真bug-豆包.md) · [当前开发进度](docs/20261221-2200-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2200-下一步待实现-豆包.md)。
 - **冒烟补词库/重排断言（0.9.569）**：`addon_runtime_smoke.sh` 追加 `bundled lexicon loaded words>=1` 与 `char rerank model vocab>=1000`（当前 3929），把「文件在」推进到「内容真被读入」；`startup warmup` 仅观测。详见 [正文](docs/20261221-2143-冒烟补词库与重排断言-豆包.md) · [当前开发进度](docs/20261221-2143-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2143-下一步待实现-豆包.md)。

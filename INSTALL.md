@@ -47,8 +47,8 @@ sudo dpkg -i ./pinyin-ime_<ver>-1_amd64.deb && sudo dpkg -i ./pinyin-ime-cli_<ve
 
 升级已装 0.9.570 及更新版本的用户不受影响（新主包不再含 CLI）。
 
-三条路径可用 `bash packaging/deb_upgrade_smoke.sh` 在任何 chroot 里复跑（脚本会造一个 0.9.332 形态的假包，
-并断言「无 `--auto-deconfigure` 时必须被 Breaks 拦住」）。
+四条路径可用 `bash packaging/deb_upgrade_smoke.sh` 在任何 chroot 里复跑（脚本会造一个 0.9.332 形态的假包，
+逐条断言 apt / `--auto-deconfigure` / 先主后 cli 三条成功路径，以及「无 `--auto-deconfigure` 时必须被 Breaks 拦住」的负对照）。
 
 ## 快速安装（从 S3 下载预构建产物）
 

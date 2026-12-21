@@ -1,3 +1,13 @@
+## v0.9.573（2026-12-21）
+
+**apt 路径也纳入升级冒烟：0.9.332 → 新版，`apt install <cli> <main>` rc=0。**
+
+- `packaging/deb_upgrade_smoke.sh` 增加场景 A（`apt install` 本地 deb，即 INSTALL.md 推荐命令），
+  断言 rc=0、日志含 `Setting up pinyin-ime-cli`、CLI 版本、`dpkg -S` 归属、自检 `RESULT ok`；三条 dpkg 路径顺延为 B/C/D。
+- 顺带查清上一轮「apt 报 Unsupported file」的真因：`/tmp/debbuild` 里只有 0.9.571 的包（0.9.572 未构建），
+  apt 的报错文案把「文件不存在」说成「不支持」，容易误导排查。
+- 实测 0.9.572 deb 首装（`--clean`）与 0.9.332 升级（四条路径）全绿。
+
 ## v0.9.572（2026-12-21）
 
 **老用户升级路径真验：造 0.9.332 形态假包，三条路径逐条断言。**
