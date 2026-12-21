@@ -150,6 +150,9 @@ fi
 
 # ---------- 4. 隔离 root 真装 ----------
 # 用 --root 装到临时目录：既不污染 chroot 的 /usr，也能验证符号链接/权限。
+# 必须加 --noscripts：隔离 root 里没有 /bin/sh，%post/%postun 必然
+#   `failed to exec scriptlet interpreter ... exit status 127`
+# 刷出来的红字会被误当成打包故障。脚本内容本身由「%post 含 fc-cache」那条静态断言覆盖。
 # --nodeps：隔离 root 里没有 fcitx5/libime 依赖，依赖断言交给 spec 的 Requires。
 log "隔离 root 首装（rpm --root $ROOT）"
 rm -rf "$ROOT"
@@ -157,7 +160,7 @@ mkdir -p "$ROOT"
 rpm --root "$ROOT" --initdb || { echo "!! rpm --initdb 失败"; exit 1; }
 
 if [ -n "$OLD_RPM" ]; then
-    if rpm -ivh --nodeps --root "$ROOT" "$OLD_RPM" >/tmp/rpm_smoke_old.log 2>&1; then
+    if rpm -ivh --nodeps --noscripts --root "$ROOT" "$OLD_RPM" >/tmp/rpm_smoke_old.log 2>&1; then
         ok "旧包 $OLD_VER 首装成功"
     else
         bad "旧包 $OLD_VER 首装失败（/tmp/rpm_smoke_old.log）"
@@ -167,7 +170,7 @@ if [ -n "$OLD_RPM" ]; then
     [ "$GOT" = "$OLD_VER-1" ] && ok "rpmdb 版本 $GOT" || bad "rpmdb 版本 '$GOT' != $OLD_VER-1"
 
     log "升级到 $VERSION（rpm -Uvh）"
-    if rpm -Uvh --nodeps --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_upgrade.log 2>&1; then
+    if rpm -Uvh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_upgrade.log 2>&1; then
         ok "rpm -Uvh 升级成功"
     else
         bad "rpm -Uvh 升级失败（/tmp/rpm_smoke_upgrade.log）"
@@ -175,7 +178,7 @@ if [ -n "$OLD_RPM" ]; then
     fi
 else
     log "首装当前版本"
-    if rpm -ivh --nodeps --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_new.log 2>&1; then
+    if rpm -ivh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_new.log 2>&1; then
         ok "首装成功"
     else
         bad "首装失败（/tmp/rpm_smoke_new.log）"
@@ -207,9 +210,39 @@ done
 GOTV="$(grep -m1 '^Version=' "$ROOT/usr/share/fcitx5/addon/pinyinime.conf" 2>/dev/null | cut -d= -f2)"
 [ "$GOTV" = "$VERSION" ] && ok "落地 addon conf 版本 $GOTV" || bad "落地 addon conf 版本 '$GOTV' != $VERSION"
 
+# ---------- 5b. conffile 语义（%config(noreplace)） ----------
+log "conffile 语义（%config noreplace）"
+FFLAGS="$(rpm -qp --qf '[%{FILENAMES} %{FILEFLAGS:fflags}\n]' "$NEW_RPM" 2>/dev/null \
+          | awk '$1=="/etc/xdg/fcitx5/conf/classicui.conf"{print $2}')"
+case "$FFLAGS" in
+    *c*) ok "classicui.conf 带 config 标记（fflags=$FFLAGS）" ;;
+    *)   bad "classicui.conf 不是 config 文件（fflags='${FFLAGS:-空}'）——升级会覆盖用户修改" ;;
+esac
+case "$FFLAGS" in
+    *n*) ok "classicui.conf 带 noreplace 标记（已被用户改过也不覆盖）" ;;
+    *)   bad "classicui.conf 缺 noreplace 标记（fflags=$FFLAGS）：升级会把用户改的字体覆盖掉" ;;
+esac
+# 真跑一遍：改过 conffile 再重装同包，用户改动必须留着
+CONF_FILE="$ROOT/etc/xdg/fcitx5/conf/classicui.conf"
+if [ -f "$CONF_FILE" ]; then
+    printf '# smoke-user-edit\n' >> "$CONF_FILE"
+    if rpm -Uvh --nodeps --noscripts --replacepkgs --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_conf.log 2>&1; then
+        if grep -q '# smoke-user-edit' "$CONF_FILE" 2>/dev/null; then
+            ok "重装后用户对 conffile 的修改仍在（noreplace 生效）"
+        else
+            bad "重装后用户修改被覆盖（noreplace 未生效）"
+        fi
+    else
+        bad "带 --replacepkgs 的重装失败（/tmp/rpm_smoke_conf.log）"
+        tail -3 /tmp/rpm_smoke_conf.log
+    fi
+else
+    bad "隔离 root 里没有 $CONF_FILE（上面的落地核对应已报过）"
+fi
+
 # ---------- 6. 幂等性 ----------
 log "同版本重装（应被 rpm 拒绝）"
-if rpm -ivh --nodeps --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_dup.log 2>&1; then
+if rpm -ivh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_dup.log 2>&1; then
     bad "同版本重装竟成功（rpm 应拒绝 already installed）"
 else
     if grep -qi 'already installed' /tmp/rpm_smoke_dup.log; then

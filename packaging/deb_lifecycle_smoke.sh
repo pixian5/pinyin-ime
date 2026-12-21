@@ -14,6 +14,7 @@
 # 用法：
 #   bash packaging/deb_lifecycle_smoke.sh            # 用 /tmp/debbuild 里已有的 A 包
 #   bash packaging/deb_lifecycle_smoke.sh --build-b  # 额外构建 B 通道包做集合对比
+#   bash packaging/deb_lifecycle_smoke.sh --quick    # 只跑 A/B/C 段（deb_build_smoke 尾部挂载用）
 #
 # 环境：CHROOT（默认 /home/user/chroots/noble24）、OUT（默认 /tmp/debbuild）
 # 退出码：0 全通过；非 0 有断言失败。
@@ -27,7 +28,16 @@ OUT=${OUT:-/tmp/debbuild}
 VER=$(tr -d '[:space:]' < VERSION)
 ARCH=${ARCH_DEB:-amd64}
 DO_BUILD_B=0
-[ "${1:-}" = "--build-b" ] && DO_BUILD_B=1
+QUICK=0
+for a in "$@"; do
+    case "$a" in
+        --build-b) DO_BUILD_B=1 ;;
+        # --quick：跳过 D 段（双通道集合对比）与 addon 重编，只跑 conffile/字体/purge。
+        # 给 deb_build_smoke --install 的尾部挂载用：常规门禁不该再花 1 分钟编 addon。
+        --quick)   QUICK=1 ;;
+        *) echo "未知参数: $a" >&2; exit 2 ;;
+    esac
+done
 
 MAIN="$OUT/pinyin-ime_${VER}-1_${ARCH}.deb"
 CLI="$OUT/pinyin-ime-cli_${VER}-1_${ARCH}.deb"
@@ -129,7 +139,9 @@ fi
 
 # ---------- D) 双通道文件集合对齐 ----------
 log "D) 双通道文件集合对齐"
-if [ "$DO_BUILD_B" -eq 1 ]; then
+if [ "$QUICK" -eq 1 ]; then
+    skip "--quick：跳过双通道集合对比（需 B 通道包与 addon 重编）"
+elif [ "$DO_BUILD_B" -eq 1 ]; then
     echo "  重编 addon（B 包要用当前源码的 so/conf，不能拿旧版本）…"
     if bash scripts/addon_build_test.sh >/tmp/lifecycle_addon.log 2>&1; then
         ok "addon 重编通过"

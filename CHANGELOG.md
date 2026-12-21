@@ -1,3 +1,19 @@
+## v0.9.580（2026-12-22）
+
+把「升级不丢配置 / 卸载不留垃圾 / 字体真生效」接进常规装包验证。
+
+- `packaging/deb_build_smoke.sh --install` 装完之后自动跑
+  `packaging/deb_lifecycle_smoke.sh --quick`（A conffile / B 字体可见性 / C purge 三段）。
+  此前这三段只有人手工跑，常规门禁只验「装上去能用」。`--quick` 跳过双通道集合对比，
+  避免再编一次 addon（那一段要 60s+）。
+- `packaging/rpm_smoke.sh` 新增 conffile 语义段：
+  - `rpm -qp --qf '[%{FILENAMES} %{FILEFLAGS:fflags}]'` 断言 `classicui.conf` 带 `cn`
+    （config + noreplace）——此前只验了文件落地，没验它是不是 conffile；
+  - 真跑：改过 `classicui.conf` → `rpm -U --replacepkgs` 重装 → 用户修改必须仍在。
+- `rpm_smoke.sh` 所有隔离 root 安装加 `--noscripts`：`--root` 的临时 rootfs 没有 `/bin/sh`，
+  `%post` 必然 `failed to exec scriptlet interpreter ... exit status 127`，
+  刷一屏红字会被误当成打包故障（脚本内容本身由「%post 含 fc-cache」静态断言覆盖）。
+
 ## v0.9.579（2026-12-22）
 
 `--check-install` 补两项可选件探测：字体与用户词典工具。

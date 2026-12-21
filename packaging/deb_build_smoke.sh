@@ -198,5 +198,16 @@ if [ "$fail" -ne 0 ]; then
     echo "DEB SMOKE | FAIL（产物在 $CHROOT$OUT）" >&2
     exit 3
 fi
+# v0.9.580：装完之后紧接着验「升级不丢配置 / 卸载不留垃圾 / 字体真被 fontconfig 认识」。
+# 这三件事 deb_build_smoke 本身不覆盖，以前只有人手工跑 lifecycle 脚本；
+# 挂在这里 = 每次装包都顺带验一遍（--quick 跳过双通道集合对比，避免再编一次 addon）。
+if [ -x packaging/deb_lifecycle_smoke.sh ]; then
+    echo "DEB SMOKE | 接着跑安装生命周期（--quick）…"
+    if ! CHROOT="$CHROOT" OUT="$OUT" bash packaging/deb_lifecycle_smoke.sh --quick; then
+        echo "DEB SMOKE | 生命周期检查失败（见上面的 LIFECYCLE 输出）" >&2
+        exit 4
+    fi
+fi
+
 echo "DEB SMOKE | OK（$MAIN_DEB / $CLI_DEB）"
 exit 0

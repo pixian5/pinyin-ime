@@ -1,3 +1,13 @@
+pinyin-ime (0.9.580-1) unstable; urgency=medium
+
+  * deb_build_smoke --install 尾部自动跑 deb_lifecycle_smoke --quick
+    （conffile 保留 / purge 干净 / 字体可见性进入常规装包验证）
+  * rpm_smoke 增加 conffile 语义段：断言 classicui.conf 带 config+noreplace 标记，
+    并真跑「改过 conffile → --replacepkgs 重装 → 修改仍在」
+  * rpm_smoke 所有隔离 root 安装改加 --noscripts（root 内无 /bin/sh，%post 必然 127 假红）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 02:40:00 +0800
+
 pinyin-ime (0.9.579-1) unstable; urgency=medium
 
   * --check-install 增加两项可选件探测：随包字体（font）与用户词典工具（scripts/user_dict.py）
