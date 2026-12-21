@@ -35,6 +35,7 @@ fi
 if ! $SUDO rsync -a --delete \
     --exclude .git --exclude bench/results --exclude bench/perf-runs \
     --exclude cpp/build --exclude __pycache__ \
+    --exclude dist --exclude build/packages \
     "$ROOT/" "$CHROOT$IN_SRC/" >/dev/null 2>&1; then
     echo "ADDON BUILD | 同步源码进 chroot 失败" >&2
     exit 2

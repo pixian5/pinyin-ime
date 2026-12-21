@@ -87,6 +87,11 @@ want_main=(
     "usr/share/fcitx5/inputmethod/pinyinime.inputmethod"
     "usr/share/pinyin-ime/lexicon.txt"
     "usr/share/pinyin-ime/char_trigram.bin"
+    # v0.9.577：与 B 通道对齐的四项（此前 A 通道缺，同版本两条通道效果不同）
+    "usr/share/fcitx5/conf/pinyinime.conf"
+    "etc/xdg/fcitx5/conf/classicui.conf"
+    "usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc"
+    "usr/share/doc/pinyin-ime/LICENSE"
 )
 for f in "${want_main[@]}"; do
     if grep -qF "./$f" /tmp/deb_main.list; then

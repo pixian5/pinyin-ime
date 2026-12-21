@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+# deb_lifecycle_smoke.sh — deb 安装生命周期真验（v0.9.577）
+#
+# 三段：
+#   A) conffile 语义：/etc 下配置被标记成 conffile，升级/重装时保留用户修改
+#   B) purge 干净度：卸完之后包带的所有文件都得消失（不残留垃圾）
+#   C) 双通道对齐：A 通道（packaging/debian）与 B 通道（scripts/build_packages.sh）
+#      装出来的「行为文件集合」必须一致——0.9.577 之前 A 通道少 4 项，
+#      同版本用两条通道装出来效果不同（候选窗字体、配置模板、许可证）。
+#
+# 为什么单独做：deb_build_smoke 只验「装上去能用」，不验「升级不丢配置」「卸载不留垃圾」，
+# 而这两件事恰恰是用户最容易踩、又最难自己排查的。
+#
+# 用法：
+#   bash packaging/deb_lifecycle_smoke.sh            # 用 /tmp/debbuild 里已有的 A 包
+#   bash packaging/deb_lifecycle_smoke.sh --build-b  # 额外构建 B 通道包做集合对比
+#
+# 环境：CHROOT（默认 /home/user/chroots/noble24）、OUT（默认 /tmp/debbuild）
+# 退出码：0 全通过；非 0 有断言失败。
+set -uo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+cd "$ROOT" || exit 1
+
+CHROOT=${CHROOT:-/home/user/chroots/noble24}
+OUT=${OUT:-/tmp/debbuild}
+VER=$(tr -d '[:space:]' < VERSION)
+ARCH=${ARCH_DEB:-amd64}
+DO_BUILD_B=0
+[ "${1:-}" = "--build-b" ] && DO_BUILD_B=1
+
+MAIN="$OUT/pinyin-ime_${VER}-1_${ARCH}.deb"
+CLI="$OUT/pinyin-ime-cli_${VER}-1_${ARCH}.deb"
+CONF=/etc/xdg/fcitx5/conf/classicui.conf
+
+ok_n=0; fail_n=0; skip_n=0
+ok()   { ok_n=$((ok_n+1));   printf '  ok   %s\n' "$1"; }
+bad()  { fail_n=$((fail_n+1)); printf '  FAIL %s\n' "$1"; }
+skip() { skip_n=$((skip_n+1)); printf '  SKIP %s\n' "$1"; }
+log()  { printf '\n[LIFECYCLE] %s\n' "$1"; }
+
+SUDO=""
+[ "$(id -u)" -ne 0 ] && SUDO="sudo -n"
+in_chroot() { $SUDO chroot "$CHROOT" bash -lc "$1"; }
+
+[ -d "$CHROOT" ] || { echo "!! 缺 chroot $CHROOT"; exit 2; }
+for f in "$CHROOT$MAIN" "$CHROOT$CLI"; do
+    [ -f "$f" ] || { echo "!! 缺 A 通道包 $f（先跑 packaging/deb_build_smoke.sh）"; exit 2; }
+done
+
+# ---------- A) conffile 语义 ----------
+log "A) conffile：升级/重装保留用户修改"
+in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >/tmp/lifecycle_install.log 2>&1 \
+    && ok "A 包安装成功" || { bad "A 包安装失败（/tmp/lifecycle_install.log）"; tail -5 /tmp/lifecycle_install.log; }
+
+CONFFILES=$(in_chroot "dpkg-query -W -f '\${Conffiles}' pinyin-ime 2>/dev/null")
+if printf '%s\n' "$CONFFILES" | grep -q "$CONF"; then
+    ok "classicui.conf 已被标记为 conffile"
+else
+    bad "classicui.conf 未标记为 conffile（升级会覆盖用户修改）"
+fi
+
+# 造一个「用户改过」的配置，重装同版本，看是否保留
+in_chroot "printf '# smoke-user-edit\n' >> $CONF" >/dev/null 2>&1
+in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >/tmp/lifecycle_reinstall.log 2>&1
+if in_chroot "grep -q '# smoke-user-edit' $CONF" >/dev/null 2>&1; then
+    ok "重装后用户修改仍在（conffile 语义正确）"
+else
+    bad "重装后用户修改被覆盖（conffile 未生效）"
+fi
+# 顺手核对：conffile 内容仍是我们的字体设置
+if in_chroot "grep -q 'WenQuanYi Micro Hei' $CONF" >/dev/null 2>&1; then
+    ok "classicui.conf 指向随包字体 WenQuanYi Micro Hei"
+else
+    bad "classicui.conf 未指向随包字体（配置与字体可能不匹配）"
+fi
+
+# ---------- B) purge 干净度 ----------
+log "B) purge：不残留包文件"
+# 用户数据不属于包，purge 后必须还在（否则就是动了用户数据）
+in_chroot "mkdir -p /root/.local/share/pinyin-ime && echo smoke > /root/.local/share/pinyin-ime/user_dict.txt" >/dev/null 2>&1
+in_chroot "dpkg --purge pinyin-ime-cli pinyin-ime" >/tmp/lifecycle_purge.log 2>&1 \
+    && ok "purge 成功" || { bad "purge 失败"; tail -5 /tmp/lifecycle_purge.log; }
+
+LEFTOVER=0
+for p in \
+    /usr/share/pinyin-ime \
+    /usr/share/fcitx5/addon/pinyinime.conf \
+    /usr/share/fcitx5/inputmethod/pinyinime.inputmethod \
+    /usr/share/fcitx5/conf/pinyinime.conf \
+    /usr/share/fonts/truetype/pinyin-ime \
+    /usr/bin/pinyin_ime_cli ; do
+    if in_chroot "[ -e $p ]" ; then bad "purge 后仍残留 $p"; LEFTOVER=1; fi
+done
+# addon .so 路径带 multiarch，单独判
+if in_chroot "ls /usr/lib/*/fcitx5/libpinyinime.so 2>/dev/null | grep -q ." ; then
+    bad "purge 后仍残留 addon .so"; LEFTOVER=1
+fi
+[ "$LEFTOVER" -eq 0 ] && ok "包文件全部清除（7 类路径）"
+
+# conffile：purge 应删（除非用户改过——dpkg 对「改过的 conffile」purge 时也会删，
+# 只在 remove 时保留。这里验的是 purge 语义）
+if in_chroot "[ -e $CONF ]" ; then
+    bad "purge 后 conffile 仍在（dpkg purge 应删除）"
+else
+    ok "purge 删除了 conffile"
+fi
+
+if in_chroot "[ -f /root/.local/share/pinyin-ime/user_dict.txt ]" ; then
+    ok "用户数据未被 purge 删除（不属于包）"
+else
+    bad "purge 连用户数据一起删了（严重：用户词库丢失）"
+fi
+
+# ---------- C) 双通道文件集合对齐 ----------
+log "C) 双通道文件集合对齐"
+if [ "$DO_BUILD_B" -eq 1 ]; then
+    echo "  重编 addon（B 包要用当前源码的 so/conf，不能拿旧版本）…"
+    if bash scripts/addon_build_test.sh >/tmp/lifecycle_addon.log 2>&1; then
+        ok "addon 重编通过"
+    else
+        bad "addon 重编失败（/tmp/lifecycle_addon.log）"
+    fi
+    echo "  构建 B 通道包…"
+    $SUDO rsync -a --exclude .git --exclude 'cpp/build' --exclude '/build/' \
+        "$ROOT/" "$CHROOT/src347/" >/dev/null 2>&1
+    in_chroot "cd /src347 && ADDON_SO=/tmp/addon_build_ci/libpinyinime.so \
+        ADDON_CONF=/tmp/addon_build_ci/pinyinime.conf \
+        CLI=/src347/cpp/build/pinyin_ime_cli ARCH_DEB=$ARCH \
+        FCITX5_LIBDIR=/usr/lib/x86_64-linux-gnu/fcitx5 \
+        bash scripts/build_packages.sh deb" >/tmp/lifecycle_b_build.log 2>&1 \
+        && ok "B 通道包构建成功" || { bad "B 通道包构建失败（/tmp/lifecycle_b_build.log）"; tail -8 /tmp/lifecycle_b_build.log; }
+fi
+B_DEB="/src347/dist/pinyin-ime_${VER}_${ARCH}.deb"
+if in_chroot "[ -f $B_DEB ]" ; then
+    in_chroot "dpkg-deb -c $MAIN"    > /tmp/lc_a.list 2>/dev/null
+    in_chroot "dpkg-deb -c $B_DEB"   > /tmp/lc_b.list 2>/dev/null
+    norm() { awk '{print $6}' "$1" | sed 's#^\./##' | grep -v '^$' | grep -v '/$' | sort; }
+    norm /tmp/lc_a.list > /tmp/lc_a.norm
+    norm /tmp/lc_b.list > /tmp/lc_b.norm
+    # doc 与 man 允许差异（两条通道的文档取舍不同），只比对「行为文件」
+    filt() { grep -vE '^usr/share/(doc|man)/' "$1"; }
+    filt /tmp/lc_a.norm > /tmp/lc_a.beh
+    filt /tmp/lc_b.norm > /tmp/lc_b.beh
+    ONLY_A=$(comm -23 /tmp/lc_a.beh /tmp/lc_b.beh)
+    ONLY_B=$(comm -13 /tmp/lc_a.beh /tmp/lc_b.beh)
+    if [ -z "$ONLY_A" ] && [ -z "$ONLY_B" ]; then
+        ok "A/B 行为文件集合一致（$(wc -l < /tmp/lc_a.beh) 项，doc 差异不计）"
+    else
+        [ -n "$ONLY_A" ] && bad "仅 A 通道有：$(echo "$ONLY_A" | tr '\n' ' ')"
+        [ -n "$ONLY_B" ] && bad "仅 B 通道有：$(echo "$ONLY_B" | tr '\n' ' ')"
+    fi
+else
+    skip "没有 B 通道包 $B_DEB（加 --build-b 构建）"
+fi
+
+# ---------- 收尾：把包装回去，保持 chroot 状态可用 ----------
+log "恢复：重新装上 A 通道包"
+in_chroot "dpkg -i --auto-deconfigure $MAIN $CLI" >/dev/null 2>&1 \
+    && ok "已恢复安装" || bad "恢复安装失败（chroot 里现在没装 pinyin-ime）"
+
+log "汇总：ok=$ok_n fail=$fail_n skip=$skip_n"
+if [ "$fail_n" -ne 0 ]; then
+    echo "LIFECYCLE SMOKE | FAIL"
+    exit 1
+fi
+echo "LIFECYCLE SMOKE | OK"
+exit 0

@@ -149,6 +149,12 @@ stage_rootfs() {
         install -D -m644 "$LM"     "$root/usr/share/libime/zh_CN.lm"
         install -D -m644 "$DICT"   "$root/usr/share/libime/sc.dict"
     fi
+    # v0.9.577：README 把 scripts/user_dict.py 当用户词典管理工具宣传（增删查导入导出），
+    # 但 B 通道（rpm / make_deb / runtime tar）一直没装这三个脚本，只有 A 通道（debian/rules）装了。
+    # 结果：用 B 通道装的用户按 README 去敲 scripts/user_dict.py，文件根本不存在。
+    for tool in benchmark.py user_dict.py user_dict_import.py; do
+        install -D -m755 "scripts/$tool" "$root/usr/share/pinyin-ime/scripts/$tool"
+    done
     install -D -m644 "$CHAR_LM" "$root/usr/share/pinyin-ime/char_trigram.bin"
     install -D -m644 "$LEXICON" "$root/usr/share/pinyin-ime/lexicon.txt"
     install -D -m644 "$README_FILE" "$root/usr/share/doc/pinyin-ime/README.md"

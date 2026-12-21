@@ -47,6 +47,20 @@ override_dh_auto_install:
 	# 也没有字符 trigram 重排模型（启动日志 char_trigram.bin not found, rerank disabled）。
 	install -Dm644 data/lexicon.txt $(CURDIR)/debian/tmp/usr/share/pinyin-ime/lexicon.txt
 	install -Dm644 data/char_trigram.bin $(CURDIR)/debian/tmp/usr/share/pinyin-ime/char_trigram.bin
+	# v0.9.577：与 B 通道（scripts/build_packages.sh）对齐。此前 A 通道缺三样东西，
+	# 导致「同一版本、两条 deb 通道装出来的效果不同」：
+	#   1) /usr/share/fcitx5/conf/pinyinime.conf —— 配置模板（用户复制到 ~/.config 改）
+	#   2) /etc/xdg/fcitx5/conf/classicui.conf —— 候选窗字体指向随包文泉驿（省约 4.5MB RSS）
+	#   3) /usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc —— 上一条引用的字体本体
+	# 只装 (2) 而不装 (3) 会让 classicui 指向一个不存在的字体、fontconfig 静默回退，
+	# 等于「看起来配了、实际没生效」。要与字体一起装，或都不装。
+	install -Dm644 fcitx5-addon/conf/pinyinime.conf $(CURDIR)/debian/tmp/usr/share/fcitx5/conf/pinyinime.conf
+	install -Dm644 packaging/classicui.conf $(CURDIR)/debian/tmp/etc/xdg/fcitx5/conf/classicui.conf
+	install -Dm644 packaging/fonts/wqy-microhei.ttc $(CURDIR)/debian/tmp/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
+	install -Dm644 packaging/fonts/LICENSE-wqy-microhei.txt $(CURDIR)/debian/tmp/usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt
+	install -Dm644 packaging/fonts/COPYRIGHT-wqy-microhei.txt $(CURDIR)/debian/tmp/usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt
+	install -Dm644 packaging/fonts/copyright $(CURDIR)/debian/tmp/usr/share/doc/pinyin-ime/copyright
+	install -Dm644 LICENSE $(CURDIR)/debian/tmp/usr/share/doc/pinyin-ime/LICENSE
 	# Install docs
 	install -Dm644 docs/QUICKSTART.md $(CURDIR)/debian/pinyin-ime/usr/share/doc/pinyin-ime/QUICKSTART.md
 	install -Dm644 docs/FEATURES.md $(CURDIR)/debian/pinyin-ime/usr/share/doc/pinyin-ime/FEATURES.md

@@ -95,6 +95,9 @@ REQUIRED_FILES=(
     /usr/share/fcitx5/inputmethod/pinyinime.inputmethod
     /usr/share/pinyin-ime/char_trigram.bin
     /usr/share/pinyin-ime/lexicon.txt
+    /usr/share/pinyin-ime/scripts/user_dict.py
+    /usr/share/pinyin-ime/scripts/user_dict_import.py
+    /usr/share/pinyin-ime/scripts/benchmark.py
     /usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
     /usr/share/doc/pinyin-ime/README.md
     /usr/share/doc/pinyin-ime/copyright

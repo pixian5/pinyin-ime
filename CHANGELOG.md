@@ -1,3 +1,18 @@
+## v0.9.577（2026-12-22）
+
+两条 deb 通道内容对齐——同版本装出来效果不同，用户可感知。
+
+- A 通道（`packaging/debian`）此前缺 4 项，B 通道（`scripts/build_packages.sh`）都有：
+  `/usr/share/fcitx5/conf/pinyinime.conf`（配置模板）、`/etc/xdg/fcitx5/conf/classicui.conf`
+  （候选窗字体指向文泉驿）、`/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc`（字体本体）、
+  许可证文件。现在两条通道装出的文件集合一致。
+- **为什么 classicui 与字体必须同装**：只装 `classicui.conf` 会让 fcitx5 去要
+  `WenQuanYi Micro Hei 10`，但字体没随包 → fontconfig 静默回退到系统字体，
+  「看起来配了、实际没生效」，还会白占一次 RSS 对比的结论。要么两个都装，要么都不装。
+- `deb_build_smoke.sh` 主包清单 +4 项断言。
+- 注意：`/etc` 下文件由 debhelper 自动标记为 conffile（升级保留用户修改），
+  与 rpm 的 `%config(noreplace)` 语义一致。
+
 ## v0.9.576（2026-12-22）
 
 RPM 通道首次真装 + 跨版本升级验证（此前 rpm 只校验 md5，从不真装）。

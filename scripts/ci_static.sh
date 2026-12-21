@@ -1245,6 +1245,17 @@ check "addon CMakeLists 把 VERSION 声明为 configure 依赖"     grep -q "CMA
 check "rpm_smoke 优先用源码编出的 addon 产物"     grep -q "addon_build_ci" packaging/rpm_smoke.sh
 check "package.json 不带漂移的 version 字段（版本唯一来源=VERSION）"     python3 -c 'import json,pathlib,sys; d=json.loads(pathlib.Path("package.json").read_text()); sys.exit(0 if "version" not in d else 1)'
 
+echo "=== 双通道内容对齐守卫（v0.9.577）==="
+# 同一版本用 A 通道（packaging/debian）与 B 通道（scripts/build_packages.sh）装出来
+# 效果必须一致。0.9.577 实测 A 多 3 个 py 工具、B 缺字体/配置模板/classicui，
+# 而 README 把 user_dict.py 当功能宣传——两条通道谁缺谁就是「README 说谎」。
+check "packaging/deb_lifecycle_smoke.sh 存在且可执行"     test -x packaging/deb_lifecycle_smoke.sh
+check "用户词典工具两条通道都装（A: rules / B: build_packages）"     bash -c 'grep -q "user_dict.py" packaging/debian/rules && grep -q "user_dict.py" scripts/build_packages.sh'
+check "classicui.conf 与字体在 A 通道同时安装"     bash -c 'grep -q "classicui.conf" packaging/debian/rules && grep -q "wqy-microhei.ttc" packaging/debian/rules'
+check "classicui.conf 与字体在 B 通道同时安装"     bash -c 'grep -q "classicui.conf" scripts/build_packages.sh && grep -q "wqy-microhei.ttc" scripts/build_packages.sh'
+# addon_build_test 的 rsync --delete 不许删 dist/（rpm 升级起点旧包就放在那）
+check "addon_build_test 同步时保留 dist/（否则删掉 rpm 升级起点旧包）"     bash -c 'grep -q -- "--exclude dist" scripts/addon_build_test.sh'
+
 echo "=== 版本镜像 ==="
 if ! check_version_mirrors "$ROOT"; then
     fail=1

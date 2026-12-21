@@ -72,6 +72,11 @@ cp -a usr %{buildroot}/usr
 %dir /usr/share/pinyin-ime
 /usr/share/pinyin-ime/char_trigram.bin
 /usr/share/pinyin-ime/lexicon.txt
+# v0.9.577：README 宣传的用户词典工具，随包提供
+%dir /usr/share/pinyin-ime/scripts
+/usr/share/pinyin-ime/scripts/benchmark.py
+/usr/share/pinyin-ime/scripts/user_dict.py
+/usr/share/pinyin-ime/scripts/user_dict_import.py
 
 # v0.9.576：%changelog 只保留「当前版本」一条。此前堆了十几条历史条目，
 # 而 build_packages.sh 会把每条的 @VERSION@ 都替换成同一个版本号，
