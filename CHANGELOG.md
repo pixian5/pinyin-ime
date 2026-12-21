@@ -1,3 +1,12 @@
+## v0.9.563（2026-12-21）
+
+**修 deb 包漏装数据文件（lexicon.txt / char_trigram.bin）。**
+
+- `packaging/debian/rules` 补两行 `install -Dm644 data/…`；rpm spec 与 tar 包一直有，只有 deb 缺，导致 deb 用户补充词典不生效、字符 trigram 重排不加载（只有一条 WARN）。
+- 新增 `packaging/check_install_parity.sh`：三后端 × 两数据文件矩阵 + 源文件非空；负路径删一行实测 rc=1。
+- `ci_static` +4 守卫（含真跑 parity）。
+- 未真编 deb（chroot 缺 debhelper），验证范围与理由见文档。
+
 ## v0.9.562（2026-12-21）
 
 **架构路径收口（第三处）+ 回归脚本支持自编译 addon。**

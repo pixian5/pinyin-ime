@@ -29,6 +29,12 @@ override_dh_auto_install:
 	install -Dm755 scripts/benchmark.py $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/scripts/benchmark.py
 	install -Dm755 scripts/user_dict.py $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/scripts/user_dict.py
 	install -Dm755 scripts/user_dict_import.py $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/scripts/user_dict_import.py
+	# v0.9.563：数据文件此前漏装（rpm 与 tar 包都有，只有 deb 缺），
+	# 导致 deb 用户没有补充词典（addon 的 bundled lexicon 不加载）
+	# 也没有字符 trigram 重排模型（启动日志 char_trigram.bin not found, rerank disabled）。
+	install -Dm644 data/lexicon.txt $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/lexicon.txt
+# (负路径测试用)
+	install -Dm644 data/char_trigram.bin $(CURDIR)/debian/pinyin-ime/usr/share/pinyin-ime/char_trigram.bin
 	# Install docs
 	install -Dm644 docs/QUICKSTART.md $(CURDIR)/debian/pinyin-ime/usr/share/doc/pinyin-ime/QUICKSTART.md
 	install -Dm644 docs/FEATURES.md $(CURDIR)/debian/pinyin-ime/usr/share/doc/pinyin-ime/FEATURES.md

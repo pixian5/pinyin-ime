@@ -530,6 +530,10 @@ check "libime 路径单测存在" test -f tests/test_quality_libime_paths.py
 check "gate-decode LM 候选含 aarch64" grep -q "aarch64-linux-gnu/libime/zh_CN.lm" bench/perf/gate-decode.js
 check "gate-decode dict 候选含 aarch64" grep -q "aarch64-linux-gnu/libime/sc.dict" bench/perf/gate-decode.js
 check "回归脚本传 PINYIN_ADDON_DIR" grep -q 'export PINYIN_ADDON_DIR=' scripts/run_input_regression_252.sh
+check "打包一致性脚本存在可执行" test -x packaging/check_install_parity.sh
+check "debian 装 lexicon.txt" grep -q 'data/lexicon.txt .*pinyin-ime/lexicon.txt' packaging/debian/rules
+check "debian 装 char_trigram.bin" grep -q 'data/char_trigram.bin .*pinyin-ime/char_trigram.bin' packaging/debian/rules
+check "打包一致性三后端通过" bash packaging/check_install_parity.sh
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh
