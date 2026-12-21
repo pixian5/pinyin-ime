@@ -265,6 +265,10 @@ check "--json 只配 --latest" grep -Fq -- '--json 目前只支持配 --latest' 
 # v0.9.528：Step Summary 改吃 JSON，且「无红 + 有跳过」时仍要明说无红。
 check "Step Summary 改吃 JSON" grep -Fq -- '--latest --json' scripts/ci-red-summary.sh
 check "无红且被覆盖仍明说无红" grep -Fq '窗口内曾有' scripts/ci-red-summary.sh
+# v0.9.529：--run 也要有 JSON 形态；错误分支同样要字段化（不能只靠中英文提示区分「窗口外 / 没回捡」）。
+check "--run 有 JSON 输出" grep -Fq '"rows": row_dicts' scripts/abs-red-report.py
+check "run 找不到给 error 键" grep -Fq '"error": "not_found"' scripts/abs-red-report.py
+check "窗口外与没回捡分开（JSON）" grep -Fq '"error": "out_of_window"' scripts/abs-red-report.py
 # v0.9.521：--run 的 verdict 要报这次 run 跑过哪些 attempt（读者不必自己数红/绿行）。
 check "单run结论带attempt列表" grep -Fq 'attempts {' scripts/abs-red-report.py
 # v0.9.524：--run 也要遵守 --since；被窗口挡掉时要能分辨「表里没有」与「窗口外」。

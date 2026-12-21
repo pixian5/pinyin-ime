@@ -295,8 +295,39 @@ def main() -> int:
         # 15) --json 目前只配 --latest；其它模式必须明确拒绝，不许静默忽略。
         proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_sup), "--json"],
                               text=True, capture_output=True)
-        expect(proc.returncode == 2 and "--json 目前只支持配 --latest" in proc.stderr and "Traceback" not in proc.stderr,
-               "--json 单用 exit 2 并提示，不抛栈")
+        expect(proc.returncode == 2 and "--json 目前只支持配 --latest 或 --run" in proc.stderr
+               and "Traceback" not in proc.stderr, "--json 单用 exit 2 并提示，不抛栈")
+
+        # 16) v0.9.529：--run --json 给整份证据结构（逐行 + 汇总），贴工单/PR 不必截图；
+        # 找不到时给 error 键 + exit 3，「窗口外」与「没回捡」用 error 值区分，不靠中英文提示。
+        hist_run = tmp / "run-json.tsv"
+        hist_run.write_text(HEADER + "\n" + "\n".join([
+            row(4.40, "CPU-R", run="5090", attempt="1"),
+            row(3.90, "CPU-R", run="5090", attempt="1"),
+        ]) + "\n", encoding="utf-8")
+        out = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_run), "--thr", "4.0",
+                              "--run", "5090", "--json"], text=True, capture_output=True, check=True).stdout
+        payload = json.loads([ln for ln in out.splitlines() if ln.startswith("{")][-1])
+        expect(payload["run"] == "5090" and payload["rows_n"] == 2 and payload["red_rows"] == 1,
+               "--run --json 给 run/rows_n/red_rows")
+        expect(len(payload["rows"]) == 2 and payload["rows"][-1]["key"] == "5090:1"
+               and payload["rows"][-1]["p95"] == 4.4, "--run --json 逐行证据按 p95 升序且带 key")
+        # 池只有这两行，4.40 是该宿主最高档 → regression（与 --run 文本行同一套 tag_row）
+        expect(payload["attempts"] == ["1"] and payload["verdict"] == "regression",
+               "--run --json 带 attempts 与 verdict")
+
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_run), "--thr", "4.0",
+                               "--run", "9999", "--json"], text=True, capture_output=True)
+        payload = json.loads([ln for ln in proc.stdout.splitlines() if ln.startswith("{")][-1])
+        expect(proc.returncode == 3 and payload["error"] == "not_found" and payload["attempt"] is None,
+               "找不到 run 时 --json 给 error not_found 且 exit 3（attempt 空值是 null 不是空串）")
+
+        proc = subprocess.run([sys.executable, str(SCRIPT), "--history", str(hist_run), "--thr", "4.0",
+                               "--run", "5090", "--since", "2099-01-01T00:00:00+00:00", "--json"],
+                              text=True, capture_output=True)
+        payload = json.loads([ln for ln in proc.stdout.splitlines() if ln.startswith("{")][-1])
+        expect(proc.returncode == 3 and payload["error"] == "out_of_window" and payload["rows_in_table"] == 2,
+               "窗口外时 --json 给 error out_of_window（与没回捡分开）")
 
     print(f"ABS_RED_REPORT_TEST {'OK' if fails == 0 else 'FAIL'} ({checks - fails}/{checks})")
     return 0 if fails == 0 else 1

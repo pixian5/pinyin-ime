@@ -1,3 +1,11 @@
+## v0.9.529（2026-12-21）
+
+- `--run <id>[:attempt]` 支持 `--json`：一次给出 `run/attempt/attempts/verdict/red_rows/rows_n/thr/since` 与逐行证据 `rows[]`（`key/host/ts/p95/thr/margin_pct/host_pctl/host_n/tag`，按 p95 升序），贴工单/PR 评论不必再截图。
+- 错误分支也字段化：找不到 run → `{"error":"not_found",…}` + `exit 3`；行都在窗口外 → `{"error":"out_of_window","rows_in_table":N,…}` + `exit 3`。机器消费方不必去啃中英文提示文案。
+- `--json` 的接受范围从「只配 `--latest`」放宽为「配 `--latest` 或 `--run`」；整表报表仍明确 `exit 2` 拒绝。
+- 测试：`ABS_RED_REPORT_TEST 62/62`（+5）；`ci_static.sh` +3 守卫。
+- 不改判定/阈值/文本行格式（人读行逐字不变）。
+
 ## v0.9.528（2026-12-21）
 
 - `scripts/ci-red-summary.sh` 改吃 `abs-red-report.py --latest --json`：不再用 sed 正则去啃 `host pctl 100 (n 72)`、`superseded 1 (…→2 green)` 这类带括号/空格的文案（字段顺序一变就静默取错值）。

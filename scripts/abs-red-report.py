@@ -162,11 +162,12 @@ def main() -> int:
     # v0.9.515：run 不在 history 时先回捡再报——否则「红 run 一条命令出结论」永远差最后一步。
     ap.add_argument("--sync", action="store_true", help="run 不在 history 时先调 history-sync.sh 回捡（需要 token）")
     ap.add_argument("--json", action="store_true",
-                    help="v0.9.527：与 --latest 配合，输出一行 JSON（字段见 docs）；目前只支持 --latest")
+                    help="v0.9.527/0.9.529：与 --latest 或 --run 配合输出一行 JSON（字段见 docs）")
     args = ap.parse_args()
-    # 只做 --latest 的机器可读形态；其它模式还没有稳定字段契约，宁可明确拒绝也不要偷偷忽略。
-    if args.json and not args.latest:
-        print("ABS RED REPORT FAIL: --json 目前只支持配 --latest（其它模式暂无字段契约）", file=sys.stderr)
+    # 只做结论型子命令（--latest / --run）的机器可读形态；整表报表还没有稳定字段契约，
+    # 宁可明确拒绝也不要收下参数却偷偷忽略。
+    if args.json and not (args.latest or args.run.strip()):
+        print("ABS RED REPORT FAIL: --json 目前只支持配 --latest 或 --run（整表报表暂无字段契约）", file=sys.stderr)
         return 2
 
     thr, thr_src = pick_thr(args.thr)
@@ -251,16 +252,34 @@ def main() -> int:
             if all_hits:
                 print(f"ABS RED | run {want} | 表里有 {len(all_hits)} 行，但都在 --since {since} 之前"
                       f"（去掉 --since 再看，或放宽窗口）", file=sys.stderr)
+                if args.json:
+                    # 机器消费方靠 exit 3 + error 键区分「窗口外」与「没回捡」，不必去啃中英文提示。
+                    print(json.dumps({"run": run_id, "attempt": want_attempt or None, "error": "out_of_window",
+                                      "rows_in_table": len(all_hits), "since": since,
+                                      "thr": round(thr, 3)}, ensure_ascii=False, sort_keys=True))
                 return 3
             print(f"ABS RED | run {want} | not found in {args.history}（env {args.env}）"
                   f"；未回捡的 run 先跑 scripts/history-sync.sh --run {run_id}，或加 --sync", file=sys.stderr)
+            if args.json:
+                print(json.dumps({"run": run_id, "attempt": want_attempt or None, "error": "not_found",
+                                  "history": args.history, "env": args.env,
+                                  "thr": round(thr, 3)}, ensure_ascii=False, sort_keys=True))
             return 3
         tags = []
+        row_dicts: list[dict] = []   # v0.9.529：--json 时逐行证据也带结构，贴工单/PR 不必截图
         for r in sorted(hits, key=lambda x: float(x[I_P95])):
             p95 = float(r[I_P95])
             pool = pool_by_host[host_of(r)]
             pctl, tag = tag_row(p95, thr, pool)
             tags.append(tag)
+            if args.json:
+                row_dicts.append({
+                    "key": f"{run_of(r)}:{attempt_of(r)}", "host": host_of(r), "ts": r[I_TS],
+                    "p95": round(p95, 3), "thr": round(thr, 3),
+                    "margin_pct": round((p95 - thr) / thr * 100.0, 1),
+                    "host_pctl": round(pctl, 1), "host_n": len(pool), "tag": tag,
+                })
+                continue
             print(f"ABS RED | row | {run_of(r)}:{attempt_of(r)} | {host_of(r)} | {r[I_TS]} | "
                   f"p95 {p95:.3f} | thr {thr:.3f} | {(p95 - thr) / thr * 100.0:+.1f}% | "
                   f"host pctl {pctl:.0f} (n {len(pool)}) | {tag}")
@@ -273,6 +292,13 @@ def main() -> int:
             except (TypeError, ValueError):
                 return 0
         atts = sorted({attempt_of(r) for r in hits}, key=_att_key)
+        if args.json:
+            print(json.dumps({"run": run_id, "attempt": want_attempt or None,
+                              "verdict": verdict_of(tags), "red_rows": red_rows, "rows_n": len(tags),
+                              "attempts": atts, "thr": round(thr, 3),
+                              "since": since or None, "rows": row_dicts},
+                             ensure_ascii=False, sort_keys=True))
+            return 0
         print(f"ABS RED | verdict | {want} | {verdict_of(tags)} | red rows {red_rows} / rows {len(tags)} | "
               f"attempts {','.join(atts)}")
         return 0
