@@ -1,3 +1,11 @@
+## v0.9.552（2026-12-21）
+
+**让评测脚本自证「用的哪份数据」，并更正一条错误的口径结论。**
+
+- `scripts/quick_eval.py`：lm/dict 不存在或不可读 → `[DATA FAIL]` + `exit 2`（此前 CLI 会静默回退默认数据，报告只剩百分比看不出口径）；开跑前打印 `DATA | lm <path> md5=<前8位>` / `DATA | dict …`，格式与 PEAK30 的 DATA 行对齐；参数不足给用法并 `exit 2`。
+- **更正**：0.9.549 起文档/经验里写的「157 句默认是 host 2022 口径」是错的。`/tmp/pinyin_ime_cli.sh` 用 chroot 的 ld-linux 直接在宿主跑 chroot 内二进制，传 chroot 的宿主路径就是 chroot 数据（md5 `14a15a0c`），与 `PINYIN_IME_GATE_DATA=chroot` 输出逐字相同。157 句与 PEAK30/1200 句**同为 chroot 2024 口径，可直接横比**。
+- 读数不变（只动脚本）：157 句 91.7%/98.0%、`quick_input_test 751`。
+
 ## v0.9.551（2026-12-21）
 
 **定位并消除 0.9.547 引入的 5 句回归：长句尾部不许被短预设置顶。**
