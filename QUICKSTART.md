@@ -24,6 +24,16 @@ fcitx5 自启、默认输入法就是 pinyinime，Ctrl+Space 即可打中文。
 - 候选窗中文渲染已就位（自动装文泉驿微米黑）
 - 无显示服务器验证：`bash scripts/xvfb_ime_test.sh`（XIM 21 项）、`bash scripts/xvfb_desktop_ime_test.sh`（GTK 10 项）
 
+## 装完第一条命令：自检
+
+```bash
+pinyin-ime --check-install
+# DOCTOR | lm … size=… mtime=… [AGE=old]
+# DOCTOR | addon … / not-found
+# DOCTOR | lexicon.txt … / missing
+# DOCTOR | RESULT ok|warn <原因>
+```
+
 ## 常用命令
 
 ### 基本输入

@@ -1,5 +1,20 @@
 # pinyin-ime 安装指南
 
+## 装完先自检（推荐第一条命令）
+
+```bash
+pinyin-ime --check-install
+```
+
+五项一起看：语言模型/词典（大小、日期、是否 `AGE=old`）、addon 是否在 fcitx5 addondir、
+`lexicon.txt`（补充词库）、`char_trigram.bin`（字符重排）。
+
+- `RESULT ok` → 装齐了，退出码 0；
+- `RESULT warn data-old,…` → 数据是旧版（实测旧数据比参考数据低约 11pp），建议升级 libime-data；
+- `RESULT warn addon-missing` → addon 没装进 fcitx5 目录（自编译用户常见）；
+- `RESULT warn lexicon-missing / charlm-missing` → 包不完整（deb 曾漏装这两个文件，见 CHANGELOG 0.9.563）；
+- 退出码 2 → 数据文件缺失，输入法无法工作。
+
 ## 快速安装（从 S3 下载预构建产物）
 
 > 适用于 openEuler 22.03 aarch64，已预构建好的二进制可直接下载使用。

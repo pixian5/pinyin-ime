@@ -11,7 +11,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build probe_fixture bench_snapshot peak30 path_consistency)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build install_selftest probe_fixture bench_snapshot peak30 path_consistency)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -45,6 +45,9 @@ normalize_step() {
             ;;
         probe_fixture|probe|latency_probe)
             printf '%s\n' probe_fixture
+            ;;
+        install_selftest|selftest|check_install)
+            printf '%s\n' install_selftest
             ;;
         bench_snapshot|bench)
             printf '%s\n' bench_snapshot
@@ -329,6 +332,12 @@ fi
 if should_run addon_build; then
     run_step "addon_build_test.sh (fcitx5 addon)" "addon_build" \
         bash scripts/addon_build_test.sh
+fi
+
+# v0.9.565：chroot 内跑 --check-install，断言「装齐」（数据/词典/addon/补充词库/重排模型）。
+if should_run install_selftest; then
+    run_step "install_selftest.sh (--check-install)" "install_selftest" \
+        bash scripts/install_selftest.sh
 fi
 
 # v0.9.560：探针夹具（C 方案）。符号名/路径/dlopn 任一环错了，探针只会「静默不写 gate」，

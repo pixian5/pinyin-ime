@@ -539,6 +539,9 @@ check "CLI 提供 --check-install" grep -q 'a == "--check-install"' cpp/pinyin_i
 check "help 列出 --check-install" grep -q '\-\-check-install 安装自检' cpp/pinyin_ime_cli.cpp
 check "自检输出 RESULT 行" grep -q 'DOCTOR | RESULT' cpp/pinyin_ime_cli.cpp
 check "旧 --doctor 仍在" bash -c 'test "$(grep -c "a == \"--doctor\"" cpp/pinyin_ime_cli.cpp)" = 1'
+check "安装自检已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*install_selftest" scripts/preflight.sh'
+check "安装自检脚本存在可执行" test -x scripts/install_selftest.sh
+check "安装自检断言 RESULT ok" grep -q 'RESULT ok' scripts/install_selftest.sh
 # v0.9.549：批处理路径与 stdin 路径的 top1 一致性守卫。0.9.547 把重排只加进 batch 块，
 # PEAK30（走 batch）全绿而用户走的 stdin 完全没生效；本轮脚本又抓出「数字+量词」在 batch 段被吃掉。
 check "path consistency 自测" bash scripts/test_path_consistency.sh

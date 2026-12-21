@@ -1,3 +1,12 @@
+## v0.9.565（2026-12-21）
+
+**安装自检纳入门禁（第 8 步）+ 写进安装文档。**
+
+- 新增 `scripts/install_selftest.sh`：chroot 内跑 `--check-install`，逐项打印 `DOCTOR |` 行并断言 `RESULT ok`；失败区分「缺数据（rc=3）」与「有警告（rc=3，提示该装哪个文件）」。
+- preflight 10 步 → **11 步**，本步耗时 1s。负路径 `CH_CHECK_LM=/nope` 实测 rc=3。
+- `INSTALL.md` 新增「装完先自检」一节（四种 `RESULT` 含义 + 退出码 2）；`QUICKSTART.md` 首条命令改为自检。
+- `ci_static` +3 守卫。
+
 ## v0.9.564（2026-12-21）
 
 **新增 `--check-install` 安装自检（只读，一条命令看装齐没）。**

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# scripts/install_selftest.sh —— chroot 内跑 --check-install 并断言「装齐了」（v0.9.565）
+#
+# 为什么：--check-install 是给用户的入口，但门禁里没人跑它。chroot 若哪天被清掉
+# lexicon.txt / char_trigram.bin 或 addon，所有测试仍然绿（CLI 侧根本不读这些文件），
+# 只有真的部署到用户机器才会露馅。这一步把「干净环境装齐」变成门禁项，成本 ~1s。
+#
+# 环境：CHROOT（默认 /home/user/chroots/noble24）、IN_SRC（默认 /src347）、
+#       CH_CHECK_LM / CH_CHECK_DICT（可覆盖，用于负路径自测）。
+# 退出码：0 装齐；2 环境问题；3 自检非 ok（缺文件/数据过旧）。
+set -uo pipefail
+
+CHROOT=${CHROOT:-/home/user/chroots/noble24}
+IN_SRC=${IN_SRC:-/src347}
+CLI="$IN_SRC/cpp/build/pinyin_ime_cli"
+LM=${CH_CHECK_LM:-/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm}
+DICT=${CH_CHECK_DICT:-/usr/share/libime/sc.dict}
+
+if [ ! -d "$CHROOT" ]; then
+    echo "INSTALL SELFTEST | 缺 chroot $CHROOT" >&2
+    exit 2
+fi
+if [ ! -x "$CHROOT$CLI" ]; then
+    echo "INSTALL SELFTEST | chroot 内没有可执行 CLI：$CLI（先跑 rebuild_gate_cli.sh）" >&2
+    exit 2
+fi
+
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+    SUDO="sudo -n"
+fi
+
+OUT=$($SUDO chroot "$CHROOT" "$CLI" "$LM" "$DICT" --check-install 2>&1)
+RC=$?
+
+# 逐项打印，便于失败时直接看出是哪一项
+printf '%s\n' "$OUT" | grep '^DOCTOR |' || true
+
+RESULT=$(printf '%s\n' "$OUT" | grep '^DOCTOR | RESULT' | tail -1)
+if [ -z "$RESULT" ]; then
+    echo "INSTALL SELFTEST | 没拿到 RESULT 行（rc=$RC）" >&2
+    exit 3
+fi
+if [ "$RC" -ne 0 ]; then
+    echo "INSTALL SELFTEST | 自检未通过（rc=$RC）：$RESULT" >&2
+    exit 3
+fi
+case "$RESULT" in
+    *"RESULT ok"*) ;;
+    *)
+        echo "INSTALL SELFTEST | 自检有警告（chroot 应装齐）：$RESULT" >&2
+        echo "  提示：lexicon.txt / char_trigram.bin 需在 /usr/share/pinyin-ime/，addon 需在 fcitx5 addondir" >&2
+        exit 3
+        ;;
+esac
+echo "INSTALL SELFTEST | OK（chroot 内数据/词典/addon/补充词库/重排模型齐全）"
+exit 0
