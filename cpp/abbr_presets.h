@@ -987,3 +987,50 @@ inline std::string disambiguate_if_needed(const std::string &input) {
     if (pinyin_ime::pinyin_fully_segmentable(input)) return input;  // 纯全拼：不做拆分
     return disambiguate_pinyin(input);                        // 简拼/混输：保留拆分
 }
+
+// v0.9.547：长句里「已知词被同音词顶掉」的纯重排。
+//
+// 现象：`woxihuanbiancheng` 的候选是「我喜欢变成 / 我喜欢编程 / …」，
+// 词表里明明有 `biancheng→编程`，但 `boost_abbreviation` 只认整串匹配，长句里不生效。
+//
+// 为什么不直接生成「前缀解码 + 预设词」的新候选：那等于用一条硬规则决定语义，
+// 「他喜欢变成另一个样子」这类句子会被强行改成「编程」。所以这里只做**重排**——
+// 只有当候选列表里已经存在「以该预设词结尾」的候选时，把它提到首位。
+// 候选是语言模型给的，重排只改顺序，不会凭空造出一个 LM 认为不存在的句子。
+namespace pinyin_ime {
+inline void promote_aligned_preset(const std::string &line, std::vector<std::string> &cands) {
+    if (line.size() < 6 || cands.size() < 2) return;
+    const auto &fmap = full_pinyin_preset_map();
+    // 1) 找「输入末尾」最长的一条预设拼音
+    std::string best_key, best_val;
+    for (const auto &kv : fmap) {
+        const std::string &k = kv.first;
+        if (k.size() < 4 || k.size() >= line.size()) continue;
+        if (k.size() <= best_key.size()) continue;
+        if (line.compare(line.size() - k.size(), k.size(), k) != 0) continue;
+        best_key = k;
+        best_val = kv.second;
+    }
+    if (best_key.empty() || best_val.empty()) return;
+    // 2) 前缀必须仍是可切分拼音，否则说明这是巧合的字母后缀（如 `xianzai` 的尾巴 `anzai`）
+    if (!pinyin_ime::pinyin_fully_segmentable(line.substr(0, line.size() - best_key.size()))) return;
+    // 3) 首选的字面尾词已经等于预设词 → 无需重排。
+    //    这一步是 0.9.547 首版把 `jintiantianqizenmeyang` 排成「今天天启怎么样」的原因：
+    //    尾部 `zenmeyang`（怎么样）在词表里，而「今天天启怎么样」也以「怎么样」结尾，
+    //    只判「有没有候选以该词结尾」会把语义错误的候选一起抬上来。
+    //    真正需要重排的只有「字面尾词 ≠ 预设词」的歧义（编程 / 变成 / 编成）。
+    if (cands[0].size() > best_val.size() &&
+        cands[0].compare(cands[0].size() - best_val.size(), best_val.size(), best_val) == 0)
+        return;
+    // 4) 候选里找「字面以该词结尾」的那条（cands[0] 已排除）
+    for (size_t i = 1; i < cands.size(); ++i) {
+        const std::string &c = cands[i];
+        if (c.size() <= best_val.size()) continue;
+        if (c.compare(c.size() - best_val.size(), best_val.size(), best_val) != 0) continue;
+        std::string moved = c;
+        cands.erase(cands.begin() + static_cast<long>(i));
+        cands.insert(cands.begin(), moved);
+        return;
+    }
+}
+}  // namespace pinyin_ime

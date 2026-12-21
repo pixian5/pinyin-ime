@@ -2422,6 +2422,27 @@ int main() {
         check("v182 sj 仍可置顶时间", d[0].find(":") != std::string::npos || d[0].find("点") != std::string::npos);
     }
 
+    // v0.9.547：长句尾部已知词的纯重排（不生成候选）
+    {
+        std::vector<std::string> e = {"我喜欢变成", "我喜欢编程", "我喜欢便成"};
+        promote_aligned_preset("woxihuanbiancheng", e);
+        check("v547 尾部预设词提到首位", e[0] == "我喜欢编程");
+        // 候选里没有该词时不许动顺序（不许凭空造）
+        std::vector<std::string> f = {"他喜欢变成", "他喜欢便成"};
+        promote_aligned_preset("taxihuanbiancheng", f);
+        check("v547 没有候选时不动顺序", f[0] == "他喜欢变成");
+        // 前缀不是完整拼音（音节切不开）时不触发
+        std::vector<std::string> g = {"X编A程", "Y编程"};
+        promote_aligned_preset("qqqbiancheng", g);
+        check("v547 前缀非拼音不触发", g[0] == "X编A程");
+        // v547 回归：首选字面尾词已等于预设词时不重排（否则「今天天启怎么样」会被抬上来）
+        {
+            std::vector<std::string> h{"今天天启怎么样", "今天天气怎么样", "今天田七怎么样"};
+            pinyin_ime::promote_aligned_preset("jintiantianqizenmeyang", h);
+            check("v547 首选尾词已对时不重排", h[0] == "今天天启怎么样");
+        }
+    }
+
     // v0.9.183 统一歧义入口：纯全拼不拆，简拼才拆
     {
         check("v183 xianzai 原样保留", disambiguate_if_needed("xianzai") == "xianzai");

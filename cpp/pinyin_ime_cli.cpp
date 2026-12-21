@@ -2719,6 +2719,13 @@ int main(int argc, char **argv) {
                 type_pinyin_whole(ctx, line);
                 cands = collect_candidates(ctx, static_cast<size_t>(nbest));
                 boost_abbreviation(line, cands);
+                // v0.9.547：候选已给出「…编程」时别被「…变成」压着（纯重排，不造候选）
+                // PINYIN_IME_NO_PROMOTE=1 可关闭，便于 A/B 对照
+                static const bool promoteOff = [] {
+                    const char *v = getenv("PINYIN_IME_NO_PROMOTE");
+                    return v && *v == '1';
+                }();
+                if (!promoteOff) pinyin_ime::promote_aligned_preset(line, cands);
                 boost_v11(line, cands);
                 if (extraDictIndex.valid())
                     extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));

@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.546`
+当前源码版本：`0.9.547`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **长句尾部预设词被顶掉（0.9.547）**：`woxihuanbiancheng` 首选是「我喜欢变成」，词表里的「编程」在长句里等于不存在（`boost_abbreviation()` 只认整串）。改法是纯重排 `pinyin_ime::promote_aligned_preset()`：尾部命中词表最长项 + 前缀仍可切分 + 首选字面尾词未等于该词 + 候选里已有该结尾，才把那条提到首位，不造新句（首版漏了第三条，把「今天天启怎么样」抬到首位、`PEAK30` 掉到 25/30，已修回 30/30）。`woxihuanbiancheng→我喜欢编程`，157 句 89.8%/97.5% 持平、1200 句门禁通过，`quick_input_test 744/744`。详见 [正文](docs/20261221-1611-长句尾部预设词重排-豆包.md) · [当前开发进度](docs/20261221-1611-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1611-下一步待实现-豆包.md)。
 - **输入 xianzai 得到时间戳（0.9.546）**：`smart_datetime_v173()` 把 `xianzai/shijian/riqi/xingqi` 映射成日期时间串，`--top1` 直接上屏时间、一条中文候选都没有；0.9.182 只挡了 CLI 捷径，没挡这个共享入口。四词摘掉后 **157 句句级 85.4%→89.8%**、字级 96.1%→97.5%，`quick_input_test 740/740`。详见 [正文](docs/20261221-1550-xianzai打出时间戳-豆包.md) · [当前开发进度](docs/20261221-1550-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1550-下一步待实现-豆包.md)。
 - **DATA 行标口径（0.9.545）**：`GATE STATUS DATA` 末尾加 `mode host|chroot`；默认 host（宿主 2022 数据）报 mismatch、`GATE_DATA=chroot` 才 ok（2024 同源）。此前两句同屏像矛盾，读者会去错方向。`GATE_STATUS_TEST 84/84`。详见 [正文](docs/20261221-1533-同一个DATA行两种口径-豆包.md) · [当前开发进度](docs/20261221-1533-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1533-下一步待实现-豆包.md)。
 - **一次跑完索引两个方向（0.9.544）**：`--audit` 一次输出孤儿 + 索引两行；`ci_static` 换「排除非 0」判据；**正向审计首次纳入 preflight**（此前真仓库断链无人守）。`DOCS TRAIL TEST 19/19`。详见 [正文](docs/20261221-1525-一次跑完索引两个方向-豆包.md) · [当前开发进度](docs/20261221-1525-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-1525-下一步待实现-豆包.md)。
