@@ -1166,8 +1166,49 @@ bool has_addon_so(const std::string &dir, std::string &out) {
     return false;
 }
 
-// 先按常见前缀顺序找（快），miss 了再在 lib 根下遍历一层（慢但兼容任意架构）。
+// v0.9.585：非默认前缀（DESTDIR 验证、/opt/pinyin-ime 之类）先按
+// PINYIN_IME_SHARE_DIR 反推 prefix，在这一套里找。否则系统里已装旧 addon 时，
+// 探测会指到系统那份、把「便携包自己解出来能不能用」测成别人。
+std::string share_prefix() {
+    const char *env = std::getenv("PINYIN_IME_SHARE_DIR");
+    if (!env || !*env) return "";
+    std::filesystem::path p(env);
+    if (p.filename() != "pinyin-ime") return "";
+    const auto share = p.parent_path();        // <prefix>/share
+    if (share.filename() != "share") return "";
+    return share.parent_path().string();       // <prefix>
+}
+
+// 在 <prefix>/lib、<prefix>/lib64、<prefix>/lib/<arch>/ 下找 fcitx5 addon。
+std::string find_addon_in_prefix(const std::string &prefix) {
+    if (prefix.empty()) return "";
+    const char *kSub[] = {"/lib/fcitx5", "/lib64/fcitx5", "/lib32/fcitx5"};
+    for (const char *s : kSub) {
+        std::string out;
+        if (has_addon_so(prefix + s, out)) return out;
+    }
+    const char *kLibDirs[] = {"/lib", "/lib64"};
+    for (const char *root : kLibDirs) {
+        const std::string base = prefix + root;
+        std::error_code ec;
+        if (!std::filesystem::is_directory(base, ec) || ec) continue;
+        for (auto it = std::filesystem::directory_iterator(base, ec);
+             !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
+            std::error_code ec2;
+            if (!it->is_directory(ec2) || ec2) continue;
+            std::string out;
+            if (has_addon_so(it->path().string() + "/fcitx5", out)) return out;
+        }
+    }
+    return "";
+}
+
+// 先按 env 反推的前缀找，再按常见前缀顺序找（快），miss 了再在 lib 根下遍历一层。
 std::string find_addon_so() {
+    {
+        std::string inPrefix = find_addon_in_prefix(share_prefix());
+        if (!inPrefix.empty()) return inPrefix;
+    }
     const char *kPreferred[] = {"/usr/lib/x86_64-linux-gnu/fcitx5",
                                 "/usr/lib/aarch64-linux-gnu/fcitx5",
                                 "/usr/lib/arm-linux-gnueabihf/fcitx5",

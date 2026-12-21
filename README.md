@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.584`
+当前源码版本：`0.9.585`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **便携包从「核清单」升级到「解出来真能用」（0.9.585）**：tar 通道此前只被四通道矩阵核了个文件清单——`install.sh` 写错、装完 `--check-install` 报红、`uninstall.sh` 误删 libime 共享数据，这三种都测不出来。现 `install.sh`/`uninstall.sh` 支持 `DESTDIR`（清单记相对路径，换前缀也能卸），新增 `packaging/tar_smoke.sh`：解包 → DESTDIR 装 → **用 DEST 内整套路径跑 `--check-install` 必须 RESULT ok** → DESTDIR 卸（18 项零残留 + `zh_CN.lm`/`sc.dict` 保留），20/20 ok。顺带修真 bug：装到非默认前缀时 addon 探测会被系统已装包抢走、给出假 ok，现按 `PINYIN_IME_SHARE_DIR` 反推 prefix 优先认自己那套。快照 55/55、单测 757。详见 [正文](docs/20261222-0347-便携包DESTDIR验证-豆包.md) · [当前开发进度](docs/20261222-0347-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0347-下一步待实现-豆包.md)。
 - **addon 路径探测兼容任意架构（0.9.584）**：旧候选表硬编码 4 条，而 0.9.582 的矩阵实测 rpm 把 addon 装到 `/usr/lib64/fcitx5`——**rpm 用户跑 `--check-install` 会拿到 `addon-missing` 假警、退出码 1**，armhf/riscv64 同样漏。改为 7 条快路径 + `/usr/lib*/` 下一层遍历兜底；实测「只留 loongarch64 目录」也能找到。详见 [正文](docs/20261222-0337-addon路径探测兼容任意架构-豆包.md) · [当前开发进度](docs/20261222-0337-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0337-下一步待实现-豆包.md)。
 - **字体探测真问 fontconfig（0.9.583）**：0.9.579 的 `font` 项只判「字体文件在不在」，而 0.9.578 修的病恰恰是「文件在、`fc-match` 静默回退」——那种状态在自检里永远显示 ok。新增第 8 项 `font_match`：从 `classicui.conf` 现取字体名（剥引号、切掉字号）→ `fc-match -f '%{file}'` → 输出必须指向随包文件，否则 detail 明写「候选窗会回退系统字体，跑 fc-cache -f」。仍不进 warns（不改退出码），但 `install_selftest` 加硬断言，门禁机器上必须命中。详见 [正文](docs/20261222-0323-字体探测真问fontconfig-豆包.md) · [当前开发进度](docs/20261222-0323-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0323-下一步待实现-豆包.md)。
 - **四通道文件集合矩阵（0.9.582）**：deb A / deb B / rpm / tar 四方清单第一次摆成一张表（此前 rpm 与 tar 一直在验证线外，「tar 少 3 个用户词典工具」只能靠人肉发现）。差异必须写进 `EXEMPT` 表带理由，`--strict` 下未豁免缺失即 exit 1；矩阵自测进 preflight 第 13 步（只含 1 个文件的假包必须让它 FAIL）。顺带修真 bug：`cpp_unit_test.sh` / `rebuild_gate_cli.sh` 的 `rsync --delete` 未排除 `dist/`，**preflight 每跑一次就把 chroot 里的 rpm 产物与升级起点旧包清空**。实测 31 文件 0 未豁免缺失、自测 3/3、13/13。详见 [正文](docs/20261222-0313-四通道文件集合矩阵-豆包.md) · [当前开发进度](docs/20261222-0313-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0313-下一步待实现-豆包.md)。

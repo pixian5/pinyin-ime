@@ -1,3 +1,12 @@
+pinyin-ime (0.9.585-1) unstable; urgency=medium
+
+  * runtime 便携包的 install.sh / uninstall.sh 支持 DESTDIR（标准做法，
+    也让「便携包解出来能不能用」可被自动验证而不污染系统 /usr）
+  * 新增 packaging/tar_smoke.sh：解包 → DESTDIR 安装 → DEST 内 --check-install
+    → DESTDIR 卸载，验「解出来真能用」且 libime 共享数据不被误删
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Mon, 22 Dec 2026 04:00:00 +0800
+
 pinyin-ime (0.9.584-1) unstable; urgency=medium
 
   * --check-install 的 addon 探测不再硬编码 4 条目录：rpm 的 /usr/lib64/fcitx5

@@ -265,34 +265,56 @@ build_runtime() {
 
     cat > "$root/install.sh" <<'EOF'
 #!/bin/sh
-# 把本目录的 usr/ 树覆盖安装到 /usr（需要 root）。卸载用同目录的 uninstall.sh。
+# 把本目录的 usr/ 树覆盖安装到 ${DESTDIR:-/}（默认即 /usr，需要 root）。
+# 卸载用同目录的 uninstall.sh。
+#
+# v0.9.585：支持 DESTDIR —— 标准打包装法，也是「便携包到底能不能用」可被自动验证的前提
+# （装到临时目录再跑 --check-install，不必污染系统 /usr）。
 set -e
 cd "$(dirname "$0")"
-[ "$(id -u)" = 0 ] || { echo "请用 root 运行：sudo sh install.sh"; exit 1; }
-tar cf - usr etc | tar xf - -C /
-# 记录本次安装的文件，供 uninstall.sh 精确删除（不删系统自带的同名文件）
-mkdir -p /usr/share/doc/pinyin-ime
-find usr -type f | sed 's#^#/#' > /usr/share/doc/pinyin-ime/installed-files.txt
-# v0.9.194：headless（容器/CI）里没有 DISPLAY 时 fcitx5 -r 会挂住，不能无条件调用
-if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
-    timeout 5 fcitx5 -r >/dev/null 2>&1 || true
+DEST="${DESTDIR:-}"
+DEST="${DEST%/}"          # 去掉结尾斜杠；空串表示真的装到 /
+if [ -z "$DEST" ] && [ "$(id -u)" != 0 ]; then
+    echo "请用 root 运行：sudo sh install.sh   （或 DESTDIR=<目录> 装到指定前缀，无需 root）" >&2
+    exit 1
 fi
-echo "安装完成。若 fcitx5 正在运行，请重启输入法（fcitx5 -r）后添加 pinyin-ime。"
+mkdir -p "$DEST"
+tar cf - usr etc | tar xf - -C "${DEST:-/}"
+# 记录本次安装的文件（相对路径，不带 DEST 前缀），供 uninstall.sh 精确删除。
+# 记相对路径的好处：同一个包换个 DESTDIR 也能卸载，不用改清单。
+mkdir -p "$DEST/usr/share/doc/pinyin-ime"
+find usr -type f | sed 's#^#/#' > "$DEST/usr/share/doc/pinyin-ime/installed-files.txt"
+if [ -z "$DEST" ]; then
+    # v0.9.194：headless（容器/CI）里没有 DISPLAY 时 fcitx5 -r 会挂住，不能无条件调用
+    if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        timeout 5 fcitx5 -r >/dev/null 2>&1 || true
+    fi
+    echo "安装完成。若 fcitx5 正在运行，请重启输入法（fcitx5 -r）后添加 pinyin-ime。"
+else
+    echo "已安装到 $DEST（DESTDIR 模式：未刷新 fontconfig 缓存、未重启输入法）"
+fi
 EOF
     chmod +x "$root/install.sh"
 
     # v0.9.190：便携包此前只能覆盖安装、卸载靠手工删。这里生成带清单的卸载脚本。
     cat > "$root/uninstall.sh" <<'EOF'
 #!/bin/sh
-# 按 install.sh 记录的清单反向删除，再清掉空目录（需要 root）。
+# 按 install.sh 记录的清单反向删除，再清掉空目录。
+# v0.9.585：支持 DESTDIR，与 install.sh 对齐（同一份包装到哪就卸哪）。
 set -e
-[ "$(id -u)" = 0 ] || { echo "请用 root 运行：sudo sh uninstall.sh"; exit 1; }
-LIST=/usr/share/doc/pinyin-ime/installed-files.txt
+DEST="${DESTDIR:-}"
+DEST="${DEST%/}"
+if [ -z "$DEST" ] && [ "$(id -u)" != 0 ]; then
+    echo "请用 root 运行：sudo sh uninstall.sh   （或 DESTDIR=<目录>）" >&2
+    exit 1
+fi
+LIST="$DEST/usr/share/doc/pinyin-ime/installed-files.txt"
 [ -f "$LIST" ] || { echo "找不到安装清单 $LIST，可能未用本包安装"; exit 1; }
 # 先删文件再删清单本身（清单也在 usr/ 树里，但 find 时还未生成，故单独处理）
 skipped=0
 while read -r f; do
-    [ -f "$f" ] || continue
+    t="$DEST$f"
+    [ -f "$t" ] || continue
     # libime 的 LM/词典是发行版共享数据，runtime 即使在无 libime-data 的系统里
     # 装过，也不能在卸载时删掉（v0.9.197 安装矩阵实测：chroot 里 dpkg/rpm 不认领，
     # 旧逻辑会把 sc.dict 删除）。统一视为共享数据，永远保留。
@@ -300,21 +322,25 @@ while read -r f; do
         /usr/share/libime/*)
             skipped=$((skipped+1)); continue ;;
     esac
-    # 任何被 dpkg/rpm 系统包占用的文件（如发行版自带的 pinyin-ime）都不动：
-    # 便携包卸载绝不能让系统文件消失。
-    if command -v dpkg >/dev/null 2>&1 && dpkg -S "$f" >/dev/null 2>&1; then
-        skipped=$((skipped+1)); continue
+    # 装到真 / 时，被 dpkg/rpm 系统包占用的文件（如发行版自带的 pinyin-ime）都不动：
+    # 便携包卸载绝不能让系统文件消失。DESTDIR 模式不查（那里没有包数据库）。
+    if [ -z "$DEST" ]; then
+        if command -v dpkg >/dev/null 2>&1 && dpkg -S "$f" >/dev/null 2>&1; then
+            skipped=$((skipped+1)); continue
+        fi
+        if command -v rpm >/dev/null 2>&1 && rpm -qf "$f" >/dev/null 2>&1; then
+            skipped=$((skipped+1)); continue
+        fi
     fi
-    if command -v rpm >/dev/null 2>&1 && rpm -qf "$f" >/dev/null 2>&1; then
-        skipped=$((skipped+1)); continue
-    fi
-    rm -f "$f"
+    rm -f "$t"
 done < "$LIST"
 [ "$skipped" -gt 0 ] && echo "跳过 $skipped 个由系统包管理的文件（未删除）"
 rm -f "$LIST"
-rmdir /usr/share/doc/pinyin-ime /usr/share/fcitx5/addon /usr/share/fcitx5/conf       /usr/share/fcitx5/inputmethod /usr/share/libime 2>/dev/null || true
-# 同样避免 headless 下 fcitx5 -r 挂住
-if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
+rmdir "$DEST/usr/share/doc/pinyin-ime" "$DEST/usr/share/fcitx5/addon" \
+      "$DEST/usr/share/fcitx5/conf" "$DEST/usr/share/fcitx5/inputmethod" \
+      "$DEST/usr/share/libime" 2>/dev/null || true
+# 同样避免 headless 下 fcitx5 -r 挂住（DESTDIR 模式不重启系统输入法）
+if [ -z "$DEST" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
     timeout 5 fcitx5 -r >/dev/null 2>&1 || true
 fi
 echo "已卸载 pinyin-ime（runtime 包安装的文件）。"

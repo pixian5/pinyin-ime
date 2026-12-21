@@ -1,3 +1,22 @@
+## v0.9.585（2026-12-22）
+
+便携 runtime 包：从「只核文件清单」升级到「解出来真能用」。
+
+- `install.sh` / `uninstall.sh` 支持 `DESTDIR`：
+  * 装到 `${DESTDIR:-/}`，`DESTDIR` 为空时才要求 root、才重启输入法；
+  * 安装清单记**相对路径**，卸载时再加前缀 —— 同一份包换个前缀也能卸；
+  * `DESTDIR` 模式不查 dpkg/rpm 包数据库（那里没有）。
+  这是标准打包装法，也是「便携包能不能用」可被自动验证的前提。
+- 新增 `packaging/tar_smoke.sh`（在 chroot 内跑）：
+  1. 解 tar → `DESTDIR=/tmp/tar-smoke/root sh install.sh`；
+  2. 核对 10 个关键文件 + 安装清单条数；
+  3. **用 DEST 内的整套路径跑 `--check-install`**，必须 exit 0 且 `RESULT ok`
+     —— 这是「解出来真能用」的核心断言；
+  4. 额外断言 `addon` 解析到 DEST 内，而不是系统里已装的那一套
+     （0.9.584 的 addon 探测会扫 `/usr/lib*/`，不加 `PINYIN_ADDON_DIR` 就会测错对象）；
+  5. `DESTDIR` 卸载 → 包内文件零残留、安装清单已删、
+     **libime 共享数据（`zh_CN.lm`/`sc.dict`）必须保留**（0.9.197 的既定行为）。
+
 ## v0.9.584（2026-12-22）
 
 `--check-install` 的 addon 探测：从「硬编码 4 条目录」改为「7 条快查 + 任意架构兜底」。
