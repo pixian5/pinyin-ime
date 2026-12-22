@@ -9,6 +9,10 @@
   指向死 socket）——这就是必须用标记而不是名字的原因。
 - 自测三态：标记+死显示被杀、无标记+死显示保留、标记+活显示保留；随后造一个真孤儿再跑矩阵，
   `orphans_reaped` 命中它且矩阵仍 **7/7**（95.5s）。
+- **本版发版实证**：`preflight --with-packages` → **PREFLIGHT OK (739s)**，21/21（all_smoke 349s、
+  release_dir 1s、longspan 75s、矩阵 103s 7/7，deb perf 记 SKIP）；`release/0.9.624` 4 产物 + SHA256SUMS
+  全过，已发布 <https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.624>，回环 `sha256sum -c` 4/4 OK。
+  perf：启动 69,620kB / 输入后 106,760kB / addon 688kB / 冷 4.199ms / 热 3.585ms。
 - 产品行为未改动。
 
 ## v0.9.623 (2026-12-23)
