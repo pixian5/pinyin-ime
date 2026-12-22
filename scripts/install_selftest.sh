@@ -10,6 +10,9 @@
 # 退出码：0 装齐；2 环境问题；3 自检非 ok（缺文件/数据过旧）。
 set -uo pipefail
 
+# v0.9.612：脚本自己也要能找到同目录下的 addon_runtime_smoke.sh（串联「已装 addon 真加载」用）
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
 CHROOT=${CHROOT:-/home/user/chroots/noble24}
 IN_SRC=${IN_SRC:-/src347}
 CLI="$IN_SRC/cpp/build/pinyin_ime_cli"
@@ -109,5 +112,33 @@ if ! printf '%s' "$JOUT" | grep -q '"result":"ok"'; then
     echo "INSTALL SELFTEST | --json 分支未给出 result=ok：$JOUT" >&2
     exit 3
 fi
+# v0.9.612：前面这些断言看的都是「文件在不在」，addon 能不能被 fcitx5 真正加载从来没在这一步串过。
+# addon_runtime_smoke.sh 一直支持 SMOKE_SO=已装路径（不替换、直接冒烟），但门禁里只拿它跑
+# 「刚编出来的 .so」。于是存在一个空档：包里的 .so 因为我们打包/落位的问题坏掉时，两步各自全绿。
+# 这里用 chroot 内**已装**的 .so 再冒烟一次，把「首装后能真的加载并注册输入法」压进本步。
+# 环境缺 Xvfb/dbus/fcitx5 时 addon_runtime_smoke 自己 SKIP 且 rc=0，不阻断别的机器。
+if [ "${INSTALL_SELFTEST_LOAD_ADDON:-1}" = "1" ]; then
+    ADDON_SO=${ADDON_SO:-$($SUDO chroot "$CHROOT" dpkg -L pinyin-ime 2>/dev/null | grep -m1 '/libpinyinime\.so$' || true)}
+    ADDON_SO=${ADDON_SO:-/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so}
+    if ! $SUDO test -f "$CHROOT$ADDON_SO"; then
+        echo "INSTALL SELFTEST | chroot 内找不到已装 addon：$ADDON_SO" >&2
+        exit 3
+    fi
+    echo "  ..   用已装 addon 冒烟：$ADDON_SO"
+    if SMOKE_SO="$ADDON_SO" CHROOT="$CHROOT" bash "$ROOT/scripts/addon_runtime_smoke.sh" >/tmp/install_selftest_addon.log 2>&1; then
+        if grep -q 'ADDON SMOKE | SKIP' /tmp/install_selftest_addon.log; then
+            echo "  --   已装 addon 加载冒烟 SKIP（chroot 缺 Xvfb/dbus/fcitx5，见 /tmp/install_selftest_addon.log）"
+        else
+            echo "  ok   已装 addon 能被 fcitx5 加载并注册输入法"
+        fi
+    else
+        echo "INSTALL SELFTEST | 已装 addon 加载失败（log=/tmp/install_selftest_addon.log）" >&2
+        tail -8 /tmp/install_selftest_addon.log >&2
+        exit 3
+    fi
+else
+    echo "  --   已装 addon 加载冒烟被 INSTALL_SELFTEST_LOAD_ADDON=0 关闭"
+fi
+
 echo "INSTALL SELFTEST | OK（chroot 内数据/词典/addon/补充词库/重排模型齐全；json result=ok）"
 exit 0

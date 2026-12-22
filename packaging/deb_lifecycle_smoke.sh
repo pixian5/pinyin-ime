@@ -333,6 +333,16 @@ log "恢复：重新装上 A 通道包"
 in_chroot "dpkg -i --auto-deconfigure $MAIN $CLI" >/dev/null 2>&1 \
     && ok "已恢复安装" || bad "恢复安装失败（chroot 里现在没装 pinyin-ime）"
 
+# v0.9.612：E 段会把「用户改过的 classicui.conf」（Font="User Own Font 14"）留在 chroot 里。
+# postinst 的语义是「目标已存在就不动」，所以收尾重装也不会把它换回来 —— 于是后面任何
+# 依赖这份配置的步骤都会跟着红（实测：install_selftest 的 font_match 变成 fc-match
+# "User Own Font 14" ⇒ DejaVu）。测试痕迹必须自己收拾干净，不能留给下一步。
+if in_chroot "grep -q 'User Own Font 14' $CONF" >/dev/null 2>&1; then
+    in_chroot "cp /usr/share/pinyin-ime/classicui.conf $CONF && rm -f $CONF.dpkg-bak $CONF.dpkg-dist $CONF.dpkg-old $CONF.dpkg-new" >/dev/null 2>&1 \
+        && ok "已清掉 E 段留下的用户配置痕迹（恢复随包模板）" \
+        || bad "清理 E 段用户配置痕迹失败（后续步骤可能受影响）"
+fi
+
 log "汇总：ok=$ok_n fail=$fail_n skip=$skip_n"
 if [ "$fail_n" -ne 0 ]; then
     echo "LIFECYCLE SMOKE | FAIL"
