@@ -1,3 +1,17 @@
+pinyin-ime (0.9.600-1) unstable; urgency=medium
+
+  * 新增 scripts/check_cli_cases_coverage.py：出字用例集覆盖面守卫（短码>=3、撇号>=2、长句>=3），
+    防分组取例因用例被删而静默退化为按序补齐；已接入 ci_static
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 20:10:00 +0800
+
+pinyin-ime (0.9.599-1) unstable; urgency=medium
+
+  * 三通道的「装出来的 CLI 出字核对」改为分组取例：长句 / 撇号多音 / 短码各占名额，
+    此前只取期望文件开头 10 条（全中长词），短码与切音路径从未被装出来的二进制验过
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 19:40:00 +0800
+
 pinyin-ime (0.9.598-1) unstable; urgency=medium
 
   * preflight 的 JSON 顶层加 mode: normal|heavy，外部不必遍历 steps 判重型跑

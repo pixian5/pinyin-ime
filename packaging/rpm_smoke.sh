@@ -216,7 +216,8 @@ GOTV="$(grep -m1 '^Version=' "$ROOT/usr/share/fcitx5/addon/pinyinime.conf" 2>/de
 # 隔离 root 只影响文件位置，二进制运行时用的仍是 chroot 的 /lib，可直接执行。
 log "装出来的 CLI 出字核对（10 例）"
 source "$REPO_DIR/packaging/lib/cli_top1_check.sh"
-if cli_top1_check "$ROOT/usr/bin/pinyin_ime_cli" \
+# v0.9.599：分组取例（长句 / 撇号多音 / 短码），见 packaging/lib/cli_top1_check.sh 头注
+if CLI_TOP1_GROUPS=1 cli_top1_check "$ROOT/usr/bin/pinyin_ime_cli" \
         /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict \
         10 "$REPO_DIR/bench/snapshots/cli_expected.tsv"; then
     ok "rpm 装出来的 CLI 出字正确（${CLI_TOP1_GOOD}/${CLI_TOP1_N} 例 top1 一致）"

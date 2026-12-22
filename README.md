@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.598`
+当前源码版本：`0.9.600`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **出字用例覆盖面守卫（0.9.600）**：用例集必须含短码 >=3 / 撇号 >=2 / 长句 >=3，否则 `ci_static` 红——防 0.9.599 的分组取例在用例被删时**静默退化**为按序补齐。详见 [正文](docs/20261222-2010-出字用例覆盖面守卫-豆包.md) · [当前开发进度](docs/20261222-2010-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2010-下一步待实现-豆包.md)。
+- **出字核对分组取例（0.9.599）**：三通道的安装后核对从「取开头 10 条中长词」改为长句 / 撇号多音 / 短码分组轮流取（`CLI_TOP1_GROUPS=1`），短码与切音路径首次被装出来的二进制验证。详见 [正文](docs/20261222-1940-出字核对分组取例-豆包.md) · [当前开发进度](docs/20261222-1940-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1940-下一步待实现-豆包.md)。
 - **JSON 加 mode 汇总（0.9.598）**：`--json` 顶层 `mode: normal|heavy`，外部不必遍历 steps；空 chroot 下 `all_smoke` 三通道全过（558s），`longspan` 无包 12/12、有包 13/13 两种起点都过。详见 [正文](docs/20261222-1900-JSON加mode汇总-豆包.md) · [当前开发进度](docs/20261222-1900-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1900-下一步待实现-豆包.md)。
 - **JSON 标可选步骤（0.9.597）**：`--json` 里 all_smoke / longspan 带 `optional: true`；空 chroot（purge 包 + 删 `/usr/share/pinyin-ime`）实测 `--from addon_smoke` **10/10（72s）**。详见 [正文](docs/20261222-1840-JSON标可选步骤与空仓库自足实测-豆包.md) · [当前开发进度](docs/20261222-1840-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1840-下一步待实现-豆包.md)。
 - **重型验证接进门禁（0.9.596）**：`preflight.sh` 新增 `--with-packages`，可选跑 **all_smoke**（tar/rpm/deb 三通道）与 **longspan**（release/0.9.243 → 当前版长跨度升级）。默认关闭（合计 5–10 分钟，且 longspan 会临时 purge/重装 chroot 里的 dpkg 包），`--from` 也不会偷偷带上；`--only all_smoke|longspan` 可单跑。为什么要接：0.9.595 那两个真 bug 正是这类「真装真卸」脚本才能暴露，而它们当时游离在门禁之外。顺带修 longspan 复原逻辑（deb 分支默认不打 cli 包，允许其缺失）。详见 [正文](docs/20261222-1000-重型验证接进门禁-豆包.md) · [当前开发进度](docs/20261222-1000-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1000-下一步待实现-豆包.md)。

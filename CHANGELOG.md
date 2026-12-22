@@ -1,3 +1,25 @@
+## v0.9.600（2026-12-22）
+
+给 0.9.599 的分组取例加一条**覆盖面守卫**，防它静默退化。
+
+- 隐患：分组取例在某组用例被删光时会「按原序补齐」，仍 10 例、仍全绿——覆盖面缩水没有任何信号。
+- 新增 `scripts/check_cli_cases_coverage.py`：用例集里短码 >=3、撇号 >=2、长句 >=3，否则 exit 3。
+  口径与 `packaging/lib/cli_top1_check.sh` 的分组完全一致（`len<=3` / 含 `'` / `len>=12`）。
+- 接入 `ci_static`（1 条 `check`）；负例实测：2 例文件 → `short,apostrophe,long` 三项同时报红 exit 3。
+
+## v0.9.599（2026-12-22）
+
+三通道出字核对从「取开头 10 条」改为**分组取例**（长句 / 撇号多音 / 短码）。
+
+- 问题：`head -n 10` 取到的正好是 `cli_expected.tsv` 开头那 10 条，**全是中长词**；
+  `nh / wsm / zg / mst` 这类短码走的是完全不同的前缀解析路径，`xi'an / qi'an` 走切音路径，
+  两者从未被「装出来的二进制」验过——包打错也照样绿。
+- 改法：`CLI_TOP1_GROUPS=1` 时按输入字符串的客观特征分三组轮流取（长 >=12 / 含撇号 / 短 <=3），
+  不写「哪些词算多音字」这种会过时的词表；分组填不满按原序补齐，例数稳定为 10。
+- 新选中集：`zhongguorenmin, xi'an, nh, jintiantianqihenhao, qi'an, wsm, mingtiandeshijian, zg,
+  womenzaiyonglibimezuoceshi, mst`（覆盖三类路径，10/10 top1 一致）。
+- tar / rpm / deb 三条通道均启用。
+
 ## v0.9.598（2026-12-22）
 
 - `preflight --json` 顶层新增 `mode: normal|heavy`：`optional` 只标单步，外部判「这次是不是重型跑」仍要遍历；

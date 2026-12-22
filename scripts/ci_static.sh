@@ -428,6 +428,9 @@ check "门禁 mode 名单未变" grep -Fq 'GATE_MODES = ("decode-gate", "decode-
 check "文档轨迹工具存在" test -f scripts/check_docs_trail.py
 check "文档轨迹工具单测通过" python3 scripts/test_docs_trail.py
 check "文档轨迹齐全" python3 scripts/check_docs_trail.py
+# v0.9.600：出字核对的分组取例（0.9.599）有个静默退化——某组用例被删光时会按原序补齐，
+# 照样 10 例照样绿，覆盖面无声缩水。这条守住「用来验的东西还在」。
+check "出字用例覆盖面足够（短码/撇号/长句）" python3 scripts/check_cli_cases_coverage.py
 # v0.9.541：索引行本身要真——全表无断链、无空摘要；登记必须是 markdown 链接（子串匹配会误过）。
 check "索引全表无断链" bash -c 'python3 scripts/check_docs_trail.py --audit-index | grep -q "broken 0 "'
 check "索引全表无空摘要" bash -c 'python3 scripts/check_docs_trail.py --audit-index | grep -q "empty-summary 0"'

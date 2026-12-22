@@ -9,6 +9,8 @@
 #   cli_top1_check <cli 路径> <lm 路径> <dict 路径> <例数> <期望文件>
 #     <期望文件>：bench/snapshots/cli_expected.tsv（`拼音<TAB>期望 top1`，# 开头为注释）
 #   调用后读 CLI_TOP1_GOOD / CLI_TOP1_N 拿到数字，用来打印「$GOOD/$N 例一致」。
+#   设 CLI_TOP1_GROUPS=1 时按「长句 / 撇号多音 / 短码」分组轮流取例（v0.9.599），
+#   避免只取文件开头那几条中长词、短码与切音路径永远没被验证。
 #
 # 返回：0 = 全部一致；1 = 有差异 / rc≠0 / 行数不符；2 = 环境或文件缺失。
 #
@@ -49,8 +51,46 @@ cli_top1_check() {
     # 交给被调 CLI 的路径：jail 模式下要剥掉 chroot 前缀
     local cli_arg="$cli" lm_arg="$lm" dict_arg="$dict" dir_in="$tmpd"
     if [ -n "$jail" ]; then dir_in="${tmpd#"$jail"}"; fi
-    # 取前 limit 条用例（跳过注释与空行），格式 `拼音<TAB>期望`
-    grep -v '^#' "$exp" | grep -v '^[[:space:]]*$' | head -n "$limit" > "$tmpd/exp.tsv"
+    # 取用例（跳过注释与空行），格式 `拼音<TAB>期望`
+    grep -v '^#' "$exp" | grep -v '^[[:space:]]*$' > "$tmpd/all.tsv"
+    if [ "${CLI_TOP1_GROUPS:-0}" = "1" ]; then
+        # v0.9.599：以前是 `head -n limit`——取的正好是文件开头那 10 条，**全是中长词**。
+        # 于是「短码（nh/zg/cpu）」「带撇号的多音节（xi'an/qi'an）」永远没被装出来的 CLI 验过：
+        # 前者走的是完全不同的前缀解析路径，后者走的是切音路径，坏法完全不同。
+        # 这里按客观特征分组轮流取：长句（>=12）/ 撇号多音 / 短码（<=3），取不满再按原序补齐。
+        # 分组只用输入字符串本身的客观特征，不写「哪些词算多音字」这种会过时的词表。
+        python3 - "$tmpd/all.tsv" "$limit" > "$tmpd/exp.tsv" <<'PYGRP'
+import sys
+
+rows = [line.rstrip("\n") for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
+limit = int(sys.argv[2])
+pins = [row.split("\t")[0] for row in rows]
+long_ = [i for i, p in enumerate(pins) if len(p) >= 12]
+poly = [i for i, p in enumerate(pins) if "'" in p]
+short = [i for i, p in enumerate(pins) if len(p) <= 3]
+groups = [g for g in (long_, poly, short) if g]
+picked, seen = [], set()
+while len(picked) < limit and any(groups):
+    for g in groups:
+        if not g or len(picked) >= limit:
+            continue
+        i = g.pop(0)
+        if i in seen:
+            continue
+        seen.add(i)
+        picked.append(i)
+for i in range(len(rows)):          # 分组填不满时按原序补齐，保证例数稳定
+    if len(picked) >= limit:
+        break
+    if i not in seen:
+        seen.add(i)
+        picked.append(i)
+for i in picked:
+    print(rows[i])
+PYGRP
+    else
+        head -n "$limit" "$tmpd/all.tsv" > "$tmpd/exp.tsv"
+    fi
     CLI_TOP1_N="$(wc -l < "$tmpd/exp.tsv")"
     if [ "$CLI_TOP1_N" -eq 0 ]; then
         echo "  ..   期望文件里没有用例：$exp"

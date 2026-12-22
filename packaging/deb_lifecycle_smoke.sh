@@ -86,7 +86,7 @@ for f in /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict; do
 done
 if [ "$HAVE_LM" -eq 0 ]; then
     skip "chroot 内缺 libime 数据，出字核对跳过"
-elif CLI_TOP1_JAIL="$CHROOT" cli_top1_check /usr/bin/pinyin_ime_cli \
+elif CLI_TOP1_GROUPS=1 CLI_TOP1_JAIL="$CHROOT" cli_top1_check /usr/bin/pinyin_ime_cli \
         /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict \
         10 "$ROOT/bench/snapshots/cli_expected.tsv"; then
     ok "deb 装出来的 CLI 出字正确（${CLI_TOP1_GOOD}/${CLI_TOP1_N} 例 top1 一致）"

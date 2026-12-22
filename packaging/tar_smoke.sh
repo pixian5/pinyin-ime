@@ -133,7 +133,8 @@ fi
 # 例数从 3 提到 10：3 例只挡「整体错」，挡不住「个别词条解析坏了」。
 log "DEST 内 CLI 出字核对（10 例，取自 bench/snapshots）"
 source "$ROOT/packaging/lib/cli_top1_check.sh"
-if cli_top1_check "$DEST/usr/bin/pinyin_ime_cli" \
+# v0.9.599：按「长句 / 撇号多音 / 短码」分组取例（以前取文件开头 10 条，短码与切音路径永远没验）
+if CLI_TOP1_GROUPS=1 cli_top1_check "$DEST/usr/bin/pinyin_ime_cli" \
         "$DEST/usr/share/libime/zh_CN.lm" "$DEST/usr/share/libime/sc.dict" \
         10 "$ROOT/bench/snapshots/cli_expected.tsv"; then
     ok "装出来的 CLI 出字正确（${CLI_TOP1_GOOD}/${CLI_TOP1_N} 例 top1 一致）"
