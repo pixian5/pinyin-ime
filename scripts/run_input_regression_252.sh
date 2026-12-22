@@ -95,6 +95,10 @@ summary = {
 }
 # v0.9.615：RSS 也是「同一趟里的真实测量」。每个子进程各采一份，取最大值；
 # 分进程跑时每条通道单独一个 fcitx5，所以整进程取各子进程最大、样本数相加。
+# addon 真实映射路径：证明这次测的是「装出来的 .so」而不是仓库自编译产物
+main_sum = json.loads((out / "main" / "summary.json").read_text(encoding="utf-8"))
+if main_sum.get("addon_path"):
+    summary["addon_path"] = main_sum["addon_path"]
 rss_keys = ("whole_rss_start_kb", "whole_rss_kb", "addon_rss_kb",
             "whole_rss_start_samples", "whole_rss_samples", "addon_samples")
 for key in rss_keys:

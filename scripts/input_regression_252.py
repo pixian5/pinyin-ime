@@ -178,6 +178,23 @@ def read_addon_rss_kb(pid: int, needle: str = "libpinyinime.so") -> int:
     return total
 
 
+def addon_mapping_path(pid: int, needle: str = "libpinyinime.so") -> str:
+    """返回 addon 实际被映射的路径（/proc/<pid>/maps 里第一条命中的文件）。
+
+    为什么要记：测「装出来的包」和测「仓库自编译产物」数字看着一样，
+    但结论完全不同。把真实路径写进摘要，谁都能一眼看出测的是哪一个。
+    """
+    try:
+        for line in Path(f"/proc/{pid}/maps").read_text(errors="ignore").splitlines():
+            if needle in line:
+                parts = line.split()
+                if parts and parts[-1].startswith("/"):
+                    return parts[-1]
+    except OSError:
+        pass
+    return ""
+
+
 def resolve_addon_pid(parent_pid: int, needle: str = "libpinyinime.so") -> int:
     """找出真正加载了 addon 的那个进程。
 
@@ -332,6 +349,7 @@ def main() -> int:
             raise RuntimeError("fcitx5 未加载 pinyinime")
         # v0.9.615：同一趟里采 RSS 峰值（整进程 + addon 映射），供性能门用
         addon_pid = resolve_addon_pid(fcitx.pid if fcitx else 0)
+        addon_path = addon_mapping_path(addon_pid) if addon_pid else ""
         sampler = RssSampler(lambda: addon_pid if Path(f"/proc/{addon_pid}").exists() else 0)
         sampler.start()
         app_path = work / "app.py"
@@ -491,6 +509,8 @@ def main() -> int:
         # v0.9.615：RSS 与延迟同源。采样为空（/proc 不可读）时字段直接省略，
         # 让 perf_gate 报「缺指标」而不是拿 0 当达标——0 会被当成「内存极小」放行。
         sampler.stop()
+        if addon_path:
+            summary["addon_path"] = addon_path
         if sampler.whole_start:
             summary["whole_rss_start_kb"] = max(sampler.whole_start)
             summary["whole_rss_start_samples"] = len(sampler.whole_start)

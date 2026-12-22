@@ -58,6 +58,16 @@ echo "=== 性能门（v0.9.255）==="
 PERF_SUMMARY="${PERF_GATE_SUMMARY:-release/$VERSION/perf-summary.json}"
 if [ -s "$PERF_SUMMARY" ]; then
     check "整进程≤82MB / addon≤70MB / 冷P95≤10ms / 热P95≤8ms" bash scripts/perf_gate_check.sh "$PERF_SUMMARY"
+    # 摘要必须是给这个版本打的：旧版本摘要（或忘带 release_version 的老摘要）混进来时，
+    # 数字看着全绿，实际测的是上一个包 —— 这比缺摘要更危险。
+    pv=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('release_version',''))" "$PERF_SUMMARY" 2>/dev/null)
+    if [ "$pv" = "$VERSION" ]; then
+        ok "性能摘要版本=$pv（与本版一致）"
+    elif [ -z "$pv" ]; then
+        warn "性能摘要缺 release_version（老摘要），无法确认是给 $VERSION 打的"
+    else
+        ng "性能摘要版本=$pv 与 VERSION=$VERSION 不一致（旧摘要混入？重跑 deb_perf 生成）"
+    fi
 else
     ng "性能门缺少摘要 $PERF_SUMMARY（正式发布必须提供真实测量值）"
 fi

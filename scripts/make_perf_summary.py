@@ -40,12 +40,17 @@ def extract(src: Path) -> dict:
         raise KeyError(f"{src} 缺 whole_rss_start_kb，且整进程 {data['whole_rss_kb']}kB "
                        f"超宽限 {LOADED_WIDE:.0f}kB")
     # 附带证据字段：门禁不用，但看摘要的人能立刻判断这份数字可不可信
-    for k in ("version", "total", "passed", "gate_samples",
+    for k in ("version", "total", "passed", "gate_samples", "addon_path",
               "whole_rss_samples", "addon_samples",
               "cold_samples", "hot_samples", "toolkit"):
         if data.get(k) is not None:
             out[k] = data[k]
     out["source"] = str(src)
+    # 记下这份摘要是给哪个版本打的：以前只带回归脚本自己的 version（0.9.255，那是脚本版本），
+    # 结果「拿旧摘要塞进新 release/」根本查不出来。
+    ver_file = Path(__file__).resolve().parent.parent / "VERSION"
+    if ver_file.exists():
+        out["release_version"] = ver_file.read_text(encoding="utf-8").strip()
     return out
 
 

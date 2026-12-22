@@ -160,12 +160,13 @@ if [ -z "$summary_json" ]; then
     bad "缺 $SUMMARY（回归没跑完或没写摘要）"
 else
     echo "$summary_json" > "$PERF_TMP/summary.json"
-    read -r total passed gate cold hot added_on added_off < <(python3 - "$PERF_TMP/summary.json" <<'PY'
+    read -r total passed gate cold hot added_on added_off addon_path < <(python3 - "$PERF_TMP/summary.json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 print(d.get("total", 0), d.get("passed", 0), d.get("gate_samples", 0),
       d.get("cold_samples", 0), d.get("hot_samples", 0),
-      d.get("addon_rss_kb") or "-", d.get("whole_rss_kb") or "-")
+      d.get("addon_rss_kb") or "-", d.get("whole_rss_kb") or "-",
+      (d.get("addon_path") or "-"))
 PY
 )
     if [ "${gate:-0}" -gt 0 ]; then
@@ -173,6 +174,12 @@ PY
     else
         bad "gate 样本 0：探针没注入到装出来的 addon（多半是 -Bsymbolic-functions 回来了）"
     fi
+    # 必须证明测的是「包里的 .so」，而不是仓库自编译产物——两者数字一样但结论完全不同
+    case "${addon_path:-}" in
+        /usr/lib/*|/usr/lib64/*) ok "被测 addon 来自已装包：$addon_path" ;;
+        -) skip "摘要没记 addon_path（老脚本），无法证明测的是包里的 .so" ;;
+        *) bad "被测 addon 不是已装包里的：$addon_path" ;;
+    esac
     if [ "${total:-0}" -eq 20 ] && [ "${passed:-0}" -eq 20 ]; then
         ok "功能 20/20 通过"
     else
