@@ -1,3 +1,19 @@
+## v0.9.594（2026-12-22）
+
+把 0.9.593 的「装出来的 CLI 出字核对」从 tar 一条通道推广到三通道，并给三条命令一个入口。
+
+- **共用 helper `packaging/lib/cli_top1_check.sh`**：`cli_top1_check <cli> <lm> <dict> <例数> <期望文件>`，
+  走 batch 模式（与 `bench/eval.py` 同入口），`--user-data` 落临时目录，返回 0/1/2 并回填 `CLI_TOP1_GOOD/N`。
+- **三处接入**：tar（DESTDIR 副本）、rpm（`--root` 隔离 root 副本）、deb（真 `dpkg -i` 进 chroot 的 `/usr/bin`）。
+  例数 3 → **10**：3 例只挡「整体错」，挡不住「个别词条解析坏」。
+- **踩坑**：deb 侧直接在宿主执行 chroot 里的二进制会炸 `GLIBC_2.38 not found`（宿主 glibc 比 chroot 旧）。
+  helper 加 `CLI_TOP1_JAIL=<chroot>` 模式：路径按 chroot 内给、临时目录建在 `<chroot>/tmp`、执行 `sudo -n chroot`，
+  比对仍在宿主做。
+- **`packaging/all_smoke.sh`**：rsync 到 `$SRC_CHROOT` → tar/rpm 在 chroot、deb 在宿主 → 汇总表；
+  `sudo -n bash packaging/all_smoke.sh` 一条命令，任一通道失败整体 rc=1。
+- 验证：tar `ok=39`、rpm `ok=63`（+1 = 新增 10/10）、deb `ok=13 fail=0 skip=1`、`ALL SMOKE | OK`、preflight 16/16；
+  负对照：假 CLI（每行吐错字）→ `rc=1 GOOD=0 N=10`。
+
 ## v0.9.593（2026-12-22）
 
 两件事：给 tar 通道补上「装出来的二进制真的会打字」，并修掉生命周期冒烟在本机上的假红。

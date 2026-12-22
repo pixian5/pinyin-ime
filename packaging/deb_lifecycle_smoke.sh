@@ -75,6 +75,27 @@ log "A) conffile：升级/重装保留用户修改"
 in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >$L_INSTALL 2>&1 \
     && ok "A 包安装成功" || { bad "A 包安装失败（$L_INSTALL）"; tail -5 $L_INSTALL; }
 
+# ---------- A2) 装出来的 CLI 真的出对字（v0.9.594）----------
+# 与 tar/rpm 同一套 helper。deb 走真实 dpkg -i 装到 chroot 的 /usr，所以这里跑的是
+# 「用户装完就用」的那个二进制（tar 是 DESTDIR 副本、rpm 是隔离 root 副本）。
+log "A2) 装出来的 CLI 出字核对（10 例）"
+source "$ROOT/packaging/lib/cli_top1_check.sh"
+HAVE_LM=1
+for f in /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict; do
+    in_chroot "[ -f $f ]" || HAVE_LM=0
+done
+if [ "$HAVE_LM" -eq 0 ]; then
+    skip "chroot 内缺 libime 数据，出字核对跳过"
+elif CLI_TOP1_JAIL="$CHROOT" cli_top1_check /usr/bin/pinyin_ime_cli \
+        /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict \
+        10 "$ROOT/bench/snapshots/cli_expected.tsv"; then
+    ok "deb 装出来的 CLI 出字正确（${CLI_TOP1_GOOD}/${CLI_TOP1_N} 例 top1 一致）"
+elif [ "$CLI_TOP1_N" -eq 0 ]; then
+    bad "deb 出字核对没跑起来（缺 CLI 或期望文件）"
+else
+    bad "deb 装出来的 CLI 出字不符（${CLI_TOP1_GOOD}/${CLI_TOP1_N}）—— 包里的二进制可能是错的"
+fi
+
 CONFFILES=$(in_chroot "dpkg-query -W -f '\${Conffiles}' pinyin-ime 2>/dev/null")
 if printf '%s\n' "$CONFFILES" | grep -q "$CONF"; then
     ok "classicui.conf 已被标记为 conffile"

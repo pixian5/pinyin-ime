@@ -210,6 +210,22 @@ done
 GOTV="$(grep -m1 '^Version=' "$ROOT/usr/share/fcitx5/addon/pinyinime.conf" 2>/dev/null | cut -d= -f2)"
 [ "$GOTV" = "$VERSION" ] && ok "落地 addon conf 版本 $GOTV" || bad "落地 addon conf 版本 '$GOTV' != $VERSION"
 
+# ---------- 5a. 装出来的 CLI 出字核对（v0.9.594） ----------
+# 与 tar 通道同一套 helper：上面的落地核对只看「文件在不在」，打进一个错的二进制照样全绿。
+# 注意：rpm 包不自带 lm/dict（Requires libime-data），所以数据取 chroot 里的 /usr/share/libime；
+# 隔离 root 只影响文件位置，二进制运行时用的仍是 chroot 的 /lib，可直接执行。
+log "装出来的 CLI 出字核对（10 例）"
+source "$REPO_DIR/packaging/lib/cli_top1_check.sh"
+if cli_top1_check "$ROOT/usr/bin/pinyin_ime_cli" \
+        /usr/share/libime/zh_CN.lm /usr/share/libime/sc.dict \
+        10 "$REPO_DIR/bench/snapshots/cli_expected.tsv"; then
+    ok "rpm 装出来的 CLI 出字正确（${CLI_TOP1_GOOD}/${CLI_TOP1_N} 例 top1 一致）"
+elif [ "$CLI_TOP1_N" -eq 0 ]; then
+    bad "rpm 出字核对没跑起来（缺 CLI 或期望文件）"
+else
+    bad "rpm 装出来的 CLI 出字不符（${CLI_TOP1_GOOD}/${CLI_TOP1_N}）—— 包里那个二进制可能是错的"
+fi
+
 # ---------- 5b. conffile 语义（%config(noreplace)） ----------
 log "conffile 语义（%config noreplace）"
 FFLAGS="$(rpm -qp --qf '[%{FILENAMES} %{FILEFLAGS:fflags}\n]' "$NEW_RPM" 2>/dev/null \

@@ -117,46 +117,22 @@ else
     bad "addon 没解析到 DEST 内（PINYIN_ADDON_DIR 未生效或被系统包抢走）"
 fi
 
-# ---------- 3.05 装出来的 CLI 真的出对字（v0.9.593） ----------
+# ---------- 3.05 装出来的 CLI 真的出对字（v0.9.593 / 0.9.594 扩到 10 例） ----------
 # 上面两条只证明「自检通过」，自检只看文件在不在。包里若打进了**一个错的二进制**
 # （旧版残留、编到一半、数据路径写死），自检照样全绿，用户一打字就发现问题。
 # 这里拿仓库里的快照用例喂 DEST 内的 CLI（batch 模式，和 bench/eval.py 同一入口），
-# 断言 Top1 与期望一致。
-log "DEST 内 CLI 出字核对（3 例，取自 bench/snapshots）"
-EXPECT_FILE="$ROOT/bench/snapshots/cli_expected.tsv"
-if [ -f "$EXPECT_FILE" ]; then
-    TMPD="$(mktemp -d /tmp/tar-smoke-cli.XXXXXX)"
-    grep -v '^#' "$EXPECT_FILE" | grep -v '^$' | head -3 > "$TMPD/exp.tsv"
-    cut -f1 "$TMPD/exp.tsv" > "$TMPD/in.txt"
-    N="$(wc -l < "$TMPD/in.txt")"
-    "$DEST/usr/bin/pinyin_ime_cli" \
-        "$DEST/usr/share/libime/zh_CN.lm" "$DEST/usr/share/libime/sc.dict" 10 \
-        --batch "$TMPD/in.txt" --top-k 10 --user-data "$TMPD/user" \
-        > "$TMPD/out.tab" 2>"$TMPD/err.log"
-    rc=$?
-    GOOD=0
-    if [ "$rc" -eq 0 ] && [ "$(wc -l < "$TMPD/out.tab")" -eq "$N" ]; then
-        i=0
-        while IFS=$'\t' read -r pin want; do
-            i=$((i+1))
-            got="$(sed -n "${i}p" "$TMPD/out.tab" | cut -f1)"
-            if [ "$got" = "$want" ]; then
-                GOOD=$((GOOD+1))
-            else
-                printf '  ..   %s 期望 top1=%s 实际=%s\n' "$pin" "$want" "${got:-空}"
-            fi
-        done < "$TMPD/exp.tsv"
-    fi
-    if [ "$N" -gt 0 ] && [ "$GOOD" -eq "$N" ]; then
-        ok "装出来的 CLI 出字正确（$GOOD/$N 例 top1 一致）"
-    else
-        printf '  ..   CLI rc=%s，输出 %s 行 / 期望 %s 行\n' "$rc" \
-            "$(wc -l < "$TMPD/out.tab" 2>/dev/null || echo 0)" "$N"
-        bad "装出来的 CLI 出字不符（$GOOD/$N）—— 包里那个二进制可能是错的"
-    fi
-    rm -rf "$TMPD"
+# 断言 Top1 与期望一致。0.9.594 起与 rpm/deb 共用 packaging/lib/cli_top1_check.sh，
+# 例数从 3 提到 10：3 例只挡「整体错」，挡不住「个别词条解析坏了」。
+log "DEST 内 CLI 出字核对（10 例，取自 bench/snapshots）"
+source "$ROOT/packaging/lib/cli_top1_check.sh"
+if cli_top1_check "$DEST/usr/bin/pinyin_ime_cli" \
+        "$DEST/usr/share/libime/zh_CN.lm" "$DEST/usr/share/libime/sc.dict" \
+        10 "$ROOT/bench/snapshots/cli_expected.tsv"; then
+    ok "装出来的 CLI 出字正确（${CLI_TOP1_GOOD}/${CLI_TOP1_N} 例 top1 一致）"
+elif [ "$CLI_TOP1_N" -eq 0 ]; then
+    bad "出字核对没跑起来（缺 CLI 或期望文件）"
 else
-    bad "缺快照用例 $EXPECT_FILE"
+    bad "装出来的 CLI 出字不符（${CLI_TOP1_GOOD}/${CLI_TOP1_N}）—— 包里那个二进制可能是错的"
 fi
 
 # ---------- 3.1 不设 env，靠 lm 路径反推（v0.9.590） ----------

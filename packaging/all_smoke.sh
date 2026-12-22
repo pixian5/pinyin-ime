@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# all_smoke.sh —— 三通道冒烟统一入口（v0.9.594）
+#
+# 为什么需要：tar / rpm / deb 三条通道各自的冒烟以前靠手工敲三条命令，且顺序、环境
+# （哪条在 chroot 里跑、哪条在宿主跑、deb 要在宿主）容易记错。本脚本把它固化成一条命令，
+# 末尾打印汇总表；任一通道失败则整体非 0。
+#
+# 用法（必须**在宿主**跑，需要能 sudo chroot；deb 通道只能在宿主构建）：
+#   sudo -n bash packaging/all_smoke.sh              # 三通道全跑
+#   sudo -n bash packaging/all_smoke.sh tar rpm      # 只跑指定通道
+#   SMOKE_LOG_DIR=/tmp/allsmoke bash packaging/all_smoke.sh
+#
+# 环境：
+#   CHROOT（默认 /home/user/chroots/noble24）—— tar/rpm 在其中跑（需要 rpm/fcitx5 等）
+#   SRC_CHROOT（默认 /src347）—— 仓库同步到 chroot 内的哪个目录
+#
+# 退出码：0 全通过；1 有通道失败；2 环境缺失。
+set -uo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CHROOT=${CHROOT:-/home/user/chroots/noble24}
+SRC_CHROOT=${SRC_CHROOT:-/src347}
+LOGDIR=${SMOKE_LOG_DIR:-/tmp/all_smoke}
+SUDO=""
+[ "$(id -u)" -ne 0 ] && SUDO="sudo -n"
+
+[ -d "$CHROOT" ] || { echo "!! 缺 chroot $CHROOT（tar/rpm 需要）"; exit 2; }
+mkdir -p "$LOGDIR" || exit 2
+
+WANT=("$@")
+[ ${#WANT[@]} -eq 0 ] && WANT=(tar rpm deb)
+
+sync_src() {
+    $SUDO rsync -a --delete \
+        --exclude '.git' --exclude 'cpp/build' --exclude 'fcitx5-addon/build' \
+        --exclude 'dist' "$REPO_DIR/" "$CHROOT$SRC_CHROOT/" || {
+        echo "!! 同步源码到 $CHROOT$SRC_CHROOT 失败"; return 1; }
+}
+
+declare -A RES=()
+declare -A NUM=()
+
+run_in_chroot() {  # <通道名> <命令>
+    local name="$1"; shift
+    $SUDO chroot "$CHROOT" bash -lc "cd $SRC_CHROOT && $*" > "$LOGDIR/$name.log" 2>&1
+    return $?
+}
+
+pick_num() {  # <日志> <前缀>：取「ok=39 fail=0」这类汇总，没有就给行数
+    local log="$1"
+    local s
+    s="$(grep -oE 'ok=[0-9]+ fail=[0-9]+' "$log" | tail -1)"
+    if [ -n "$s" ]; then printf '%s' "$s"; else
+        local n; n="$(grep -c '  ok ' "$log" 2>/dev/null || echo 0)"; printf 'ok=%s' "$n"
+    fi
+}
+
+sync_src || exit 2
+
+for ch in "${WANT[@]}"; do
+    case "$ch" in
+        tar)
+            printf '\n=== tar 通道 ===\n'
+            if run_in_chroot tar "bash packaging/tar_smoke.sh"; then RES[tar]=OK; else RES[tar]=FAIL; fi
+            NUM[tar]="$(pick_num "$LOGDIR/tar.log")"
+            ;;
+        rpm)
+            printf '\n=== rpm 通道 ===\n'
+            if run_in_chroot rpm "bash packaging/rpm_smoke.sh"; then RES[rpm]=OK; else RES[rpm]=FAIL; fi
+            NUM[rpm]="$(pick_num "$LOGDIR/rpm.log")"
+            ;;
+        deb)
+            printf '\n=== deb 通道 ===\n'
+            # deb 必须在宿主跑：它自己 sudo chroot 做 dpkg -i / purge / fc-match
+            $SUDO bash "$REPO_DIR/packaging/deb_build_smoke.sh" > "$LOGDIR/deb.log" 2>&1
+            if [ $? -eq 0 ]; then RES[deb]=OK; else RES[deb]=FAIL; fi
+            NUM[deb]="$(grep -oE 'ok=[0-9]+ fail=[0-9]+ skip=[0-9]+' "$LOGDIR/deb.log" | tail -1)"
+            [ -n "${NUM[deb]}" ] || NUM[deb]="$(pick_num "$LOGDIR/deb.log")"
+            ;;
+        *)
+            echo "!! 未知通道 $ch（可选 tar / rpm / deb）" >&2; exit 2 ;;
+    esac
+    printf '  → %s %s（日志 %s）\n' "$ch" "${RES[$ch]}" "$LOGDIR/$ch.log"
+done
+
+printf '\n[ALL SMOKE] 汇总\n'
+fail=0
+for ch in "${WANT[@]}"; do
+    printf '  %-4s %-4s %s\n' "$ch" "${RES[$ch]}" "${NUM[$ch]:-}"
+    [ "${RES[$ch]}" = OK ] || fail=1
+done
+if [ "$fail" -eq 0 ]; then
+    echo "ALL SMOKE | OK"; exit 0
+else
+    echo "ALL SMOKE | FAIL（看 $LOGDIR/*.log）"; exit 1
+fi

@@ -1,3 +1,11 @@
+pinyin-ime (0.9.594-1) unstable; urgency=medium
+
+  * 三通道统一「装出来的 CLI 出字核对」（共用 packaging/lib/cli_top1_check.sh）：
+    tar/rpm/deb 各 10 例快照比对 top1；deb 走 chroot 模式（宿主 glibc 太旧跑不动）
+  * 新增 packaging/all_smoke.sh：一条命令跑三通道并打印汇总表
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 15:40:00 +0800
+
 pinyin-ime (0.9.593-1) unstable; urgency=medium
 
   * tar 冒烟加 3.05 段：拿 bench 快照用例直接喂 DEST 内的 CLI，断言 Top1 一致
