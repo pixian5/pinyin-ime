@@ -117,6 +117,42 @@ DISP=":9$((RANDOM % 9))"
 # 配置目录已存在、profile 已存在，于是「首次启动要自建配置」这段代码从来没被这条冒烟走到过
 # （用户在真机上首装崩掉时，这里照样全绿）。空 HOME 让 fcitx5 必须自己建配置，
 # 三条核心断言仍须成立，等价于把首装路径纳入门禁；额外代价为 0（还是同一次启动）。
+# v0.9.613：启动器单独落成 chroot 内的小脚本——要在 dbus-run-session 里同时
+# 「起 fcitx5 + 盯日志 + 收尸」，用嵌套 bash -c 会被外层单引号里的变量插值搞乱。
+BOOT_SH=/tmp/addon_smoke_boot.sh
+$SUDO tee "$CHROOT$BOOT_SH" >/dev/null <<'BOOTEOF'
+#!/bin/bash
+# 由 addon_runtime_smoke.sh 生成：起 fcitx5、等最后一条必需日志、收尸
+LOG=${SMOKE_LOG:-/tmp/addon_smoke.log}
+LIMIT=${SMOKE_BOOT_SECS:-9}
+: > "$LOG"
+stdbuf -oL -eL fcitx5 --verbose "*=5" > "$LOG" 2>&1 &
+FPID=$!
+ready=0
+end=$((SECONDS + LIMIT))
+while [ "$SECONDS" -lt "$end" ]; do
+    if grep -q 'input method(s) in addon pinyinime' "$LOG" 2>/dev/null; then
+        ready=1
+        break
+    fi
+    kill -0 "$FPID" 2>/dev/null || break
+    sleep 0.1
+done
+if [ "$ready" = 1 ]; then
+    sleep 1            # 让 fcitx5 把 ~/.config 与剩余日志落盘
+fi
+kill -TERM "$FPID" 2>/dev/null
+for _ in $(seq 1 30); do
+    kill -0 "$FPID" 2>/dev/null || break
+    sleep 0.1
+done
+kill -KILL "$FPID" 2>/dev/null
+wait "$FPID" 2>/dev/null
+echo "ready=$ready elapsed=${SECONDS}s limit=${LIMIT}s" > /tmp/addon_smoke_boot_flag
+exit 0
+BOOTEOF
+$SUDO chmod 755 "$CHROOT$BOOT_SH"
+
 SMOKE_HOME=/tmp/addon_smoke_home
 $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     ulimit -c 0 2>/dev/null || true
@@ -130,8 +166,13 @@ $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
     XPID=$!
     sleep 2
-    DISPLAY='"$DISP"' timeout -k 3 '"$BOOT_SECS"' dbus-run-session -- \
-        fcitx5 --verbose "*=5" > '"$LOG"' 2>&1 || true
+    # v0.9.613：不再固定死等 BOOT_SECS。实测 fcitx5 在 ~0.6s 就把「输入法注册」打完，
+    # 剩下 8s 是纯等待（两次冒烟/每轮门禁白烧约 16s）。改成盯日志：出现最后一条必需断言
+    # `input method(s) in addon pinyinime` 就再等 1s（让配置/日志落盘）后优雅收尸；
+    # 一直不出现则退化成原来的满 BOOT_SECS 等待，判据与失败信息完全不变与不丢。
+    # stdbuf 必须加：否则日志块缓冲，被 kill 时最后几行会丢，断言会假红。
+    DISPLAY='"$DISP"' timeout -k 5 $((BOOT_SECS + 20)) dbus-run-session -- \
+        env SMOKE_LOG='"$LOG"' SMOKE_BOOT_SECS='"$BOOT_SECS"' bash /tmp/addon_smoke_boot.sh || true
     kill -9 $XPID 2>/dev/null || true
     pkill -9 -x fcitx5 2>/dev/null || true
     # 把「首装后配置是否真的被自建出来」留在现场，供下面的断言与排查使用

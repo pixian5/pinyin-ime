@@ -1,3 +1,8 @@
+## v0.9.613 (2026-12-22)
+
+- `addon_runtime_smoke.sh` 改为「日志就绪即收尸」：盯到 `input method(s) in addon pinyinime` 再等 1s 后 TERM/KILL，实测 9s → 2s/次（install_selftest 15s → 10s）；启动器单独落成 chroot 内 `/tmp/addon_smoke_boot.sh`（避免嵌套 `bash -c` 的引号地狱），`stdbuf -oL -eL` 保日志不丢行
+- 负例验证：换坏 `.so` 时等待仍以 BOOT_SECS 为上限（9s 结束、不挂死），断言照旧逐条报红
+
 ## v0.9.612 (2026-12-22)
 
 - `packaging/deb_lifecycle_smoke.sh` 新增 E 段「旧布局(/etc 归包 conffile) → 新布局」升级护栏，6 条断言；lifecycle 23 ok / 0 fail / 1 skip

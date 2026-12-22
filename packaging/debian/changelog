@@ -1,3 +1,9 @@
+pinyin-ime (0.9.613-1) unstable; urgency=medium
+
+  * addon 冒烟不再固定死等 BOOT_SECS=9：盯日志出现 `input method(s) in addon pinyinime`
+    即再等 1s 收尸（stdbuf 强制行缓冲，避免被 kill 时丢最后几行）。实测 9s → 2s/次，
+    install_selftest 15s → 10s；日志不出现时仍退化为满 BOOT_SECS 等待，判据不变
+
 pinyin-ime (0.9.612-1) unstable; urgency=medium
 
   * 新增升级路径护栏：deb lifecycle 加 E 段——合成「/etc 归包 conffile」的旧布局包，
