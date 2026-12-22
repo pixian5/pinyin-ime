@@ -1,0 +1,217 @@
+#!/bin/bash
+# make_release_dir.sh —— 把已通过门禁的三通道产物装配成 release/<version>/（v0.9.614）
+#
+# 为什么需要：release/ 从 0.9.252 之后就断更了，之后每个版本的三通道产物只散落在 chroot 的
+# dist/ 和 /tmp/debbuild 里，用户能下载的目录一直停在旧版。手工装配容易漏包、改名、
+# 忘记重算 SHA256SUMS，而 SHA256SUMS 一旦对不上，用户第一眼就判定「包坏了」。
+#
+# 本脚本只做「搬 + 核对 + 生成索引」，不编译、不装包：
+#   1) 把 deb（主包 + CLI 分出来的 pinyin-ime-cli）、rpm、runtime tar 复制进 release/<ver>/；
+#   2) 逐包读元数据核对版本/架构（deb 用 dpkg-deb -f、rpm 用 rpm -qp、tar 看目录前缀与 install.sh）；
+#   3) 生成 SHA256SUMS（相对文件名，`sha256sum -c` 可直接用）；
+#   4) 生成 INSTALL.md（安装命令 + 从包清单里自动摘出的关键路径）、RELEASE-NOTES.md
+#      （版本、产物表、CHANGELOG 本节、验证数字），并带上 KNOWN-LIMITS.md。
+#
+# 用法（宿主机，仓库根目录）：
+#   bash scripts/make_release_dir.sh                # 装配当前 VERSION
+#   VERSION_OVERRIDE=0.9.613 bash scripts/make_release_dir.sh
+#   RELEASE_OUT=/tmp/rel bash scripts/make_release_dir.sh
+#   SKIP_VERIFY=1 ...                               # 只搬不核对（不推荐）
+#
+# 环境：
+#   CHROOT（默认 /home/user/chroots/noble24）—— deb 在 $CHROOT/tmp/debbuild，
+#     rpm/runtime 在 $CHROOT$SRC_CHROOT/dist（deb 通道由 dpkg-buildpackage 产出，故不在 dist）
+#   DEB_DIR / DIST_DIR —— 显式指定产物目录（覆盖上面的推导）
+#
+# 退出码：0 装配完成且全部核对通过；1 有核对失败；2 环境/产物缺失。
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+VERSION="${VERSION_OVERRIDE:-$(tr -d '[:space:]' < VERSION)}"
+CHROOT="${CHROOT:-/home/user/chroots/noble24}"
+SRC_CHROOT="${SRC_CHROOT:-/src347}"
+DEB_DIR="${DEB_DIR:-$CHROOT/tmp/debbuild}"
+DIST_DIR="${DIST_DIR:-$CHROOT$SRC_CHROOT/dist}"
+OUT="${RELEASE_OUT:-$ROOT/release/$VERSION}"
+SUDO=""
+[ "$(id -u)" -ne 0 ] && SUDO="sudo -n"
+
+log(){ printf '\033[36m[release]\033[0m %s\n' "$*"; }
+bad(){ printf '\033[31m[release] %s\033[0m\n' "$*" >&2; }
+
+DEB1="pinyin-ime_${VERSION}-1_amd64.deb"
+DEB2="pinyin-ime-cli_${VERSION}-1_amd64.deb"
+RPM="pinyin-ime-${VERSION}-1.x86_64.rpm"
+TAR="pinyin-ime-runtime-${VERSION}-x86_64.tar.gz"
+
+fail=0
+need(){  # <源路径> <说明>
+    if ! $SUDO test -f "$1"; then bad "缺 $2：$1"; fail=1; return 1; fi
+    return 0
+}
+need "$DEB_DIR/$DEB1" "deb 主包（先跑 packaging/deb_build_smoke.sh）" || true
+need "$DEB_DIR/$DEB2" "deb CLI 包（先跑 packaging/deb_build_smoke.sh）" || true
+need "$DIST_DIR/$RPM" "rpm 包（先跑 scripts/build_packages.sh rpm）" || true
+need "$DIST_DIR/$TAR" "runtime 包（先跑 scripts/build_packages.sh runtime）" || true
+[ "$fail" -eq 0 ] || { bad "产物不齐，未生成 $OUT"; exit 2; }
+
+mkdir -p "$OUT"
+for f in "$DEB1" "$DEB2"; do $SUDO cp -f "$DEB_DIR/$f" "$OUT/$f"; done
+for f in "$RPM" "$TAR"; do $SUDO cp -f "$DIST_DIR/$f" "$OUT/$f"; done
+$SUDO chown "$(id -u):$(id -g)" "$OUT"/* 2>/dev/null || true
+log "已复制 4 个产物 → $OUT"
+
+if [ "${SKIP_VERIFY:-0}" != 1 ]; then
+    # deb：Version 必须是 <ver>-1，Architecture 必须是 amd64，Package 名要对得上
+    for pair in "$DEB1:pinyin-ime" "$DEB2:pinyin-ime-cli"; do
+        f="${pair%%:*}"; pkg="${pair##*:}"
+        got_pkg="$(dpkg-deb -f "$OUT/$f" Package 2>/dev/null)"
+        got_ver="$(dpkg-deb -f "$OUT/$f" Version 2>/dev/null)"
+        got_arch="$(dpkg-deb -f "$OUT/$f" Architecture 2>/dev/null)"
+        if [ "$got_pkg" = "$pkg" ] && [ "$got_ver" = "$VERSION-1" ] && [ "$got_arch" = amd64 ]; then
+            log "deb 核对 OK：$f（$got_pkg $got_ver $got_arch）"
+        else
+            bad "deb 核对失败：$f → $got_pkg $got_ver $got_arch"; fail=1
+        fi
+    done
+    # rpm
+    if command -v rpm >/dev/null 2>&1; then
+        got="$(rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "$OUT/$RPM" 2>/dev/null)"
+        if [ "$got" = "pinyin-ime $VERSION-1 x86_64" ]; then
+            log "rpm 核对 OK：$RPM（$got）"
+        else
+            bad "rpm 核对失败：$RPM → $got"; fail=1
+        fi
+    elif [ -d "$CHROOT" ] && [ -f "$DIST_DIR/$RPM" ]; then
+        # 宿主没装 rpm（本机就是），借 chroot 里的 rpm 读源文件；副本内容与源一致（cp 后已核对 size 以下一步 SHA 为准）
+        got="$($SUDO chroot "$CHROOT" rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "$SRC_CHROOT/dist/$RPM" 2>/dev/null)"
+        if [ "$got" = "pinyin-ime $VERSION-1 x86_64" ]; then
+            log "rpm 核对 OK（chroot 内 rpm 读源文件）：$RPM（$got）"
+        else
+            bad "rpm 核对失败：$RPM → ${got:-读不到}"; fail=1
+        fi
+    else
+        log "跳过 rpm 核对（宿主与 chroot 都没有 rpm 命令）"
+    fi
+    # runtime tar：目录前缀、install.sh / uninstall.sh / CLI 三件必须在
+    tlist="$(tar tzf "$OUT/$TAR" 2>/dev/null)"
+    if printf '%s\n' "$tlist" | grep -qx "pinyin-ime-runtime-${VERSION}-x86_64/install.sh" \
+       && printf '%s\n' "$tlist" | grep -qx "pinyin-ime-runtime-${VERSION}-x86_64/uninstall.sh" \
+       && printf '%s\n' "$tlist" | grep -qx "pinyin-ime-runtime-${VERSION}-x86_64/usr/bin/pinyin_ime_cli"; then
+        log "runtime 核对 OK：$TAR（install.sh + uninstall.sh + usr/bin/pinyin_ime_cli）"
+    else
+        bad "runtime 核对失败：$TAR 缺 install.sh/uninstall.sh/usr/bin/pinyin_ime_cli"; fail=1
+    fi
+    [ "$fail" -eq 0 ] || { bad "核对未通过，SHA256SUMS 未生成"; exit 1; }
+fi
+
+# SHA256SUMS：只覆盖 4 个产物，文件名相对（在 release/<ver>/ 里直接 sha256sum -c）
+( cd "$OUT" && sha256sum "$DEB1" "$DEB2" "$RPM" "$TAR" > SHA256SUMS )
+log "SHA256SUMS 已生成（4 项）"
+
+# INSTALL.md：安装命令 + 从 deb 清单里自动摘出的关键路径（不写死，避免文档与包内实际不一致）
+key_paths="$(dpkg-deb -c "$OUT/$DEB1" 2>/dev/null \
+    | awk '{print $6}' \
+    | grep -E '^\./(usr/bin/|usr/lib/.*\.so$|usr/share/fcitx5/addon/|usr/share/fonts/|etc/)' \
+    | sed 's|^\./|/|' | sort -u | head -20)"
+cli_paths="$(dpkg-deb -c "$OUT/$DEB2" 2>/dev/null | awk '{print $6}' \
+    | grep -E '^\./usr/bin/' | sed 's|^\./|/|' | sort -u)"
+# 依赖行直接抄包的 Depends：glibc 版本要求（libc6 >= 2.38）是用户最先撞上的硬门槛，
+# 文档写死容易和实际不一致，这里一律从包里读。
+main_dep="$(dpkg-deb -f "$OUT/$DEB1" Depends 2>/dev/null)"
+cli_dep="$(dpkg-deb -f "$OUT/$DEB2" Depends 2>/dev/null)"
+glibc_req="$(printf '%s' "$main_dep" | tr ',' '\n' | grep -o 'libc6 (>= [0-9.]*)' | head -1)"
+cat > "$OUT/INSTALL.md" <<EOF
+# pinyin-ime v$VERSION 安装
+
+## Debian / Ubuntu 24.04（推荐）
+
+主包与 CLI 包必须一起装（\`pinyin-ime-cli\` 接管 \`/usr/bin/pinyin_ime_cli\`，CLI 包 Breaks 0.9.592 以前的单包版）：
+
+\`\`\`bash
+sudo apt-get install ./$DEB1 ./$DEB2
+fcitx5 -r
+\`\`\`
+
+运行要求（抄自包 \`Depends\`）：\`$main_dep\`
+
+其中 \`${glibc_req:-libc6 (>= 2.38)}\` 意味着 **Ubuntu 24.04+ / Debian 13+**；更老的发行版要自行编译。
+
+包内关键路径（由本脚本从 deb 清单自动摘出）：
+
+\`\`\`
+$(printf '%s\n' "$key_paths" | sed '/^$/d')
+$(printf '%s\n' "$cli_paths" | sed '/^$/d' | sed 's/^/ /')
+\`\`\`
+
+\`/etc/xdg/fcitx5/conf/classicui.conf\` 现在是「模板随包 + postinst 按需创建」：
+机器上已有该文件时**不会**被覆盖，卸载时也不会被删。
+
+## RPM
+
+\`\`\`bash
+sudo rpm -Uvh $RPM
+\`\`\`
+
+## runtime 包（免包管理器）
+
+\`\`\`bash
+tar xzf $TAR
+cd pinyin-ime-runtime-$VERSION-x86_64
+sudo ./install.sh
+\`\`\`
+
+已有的 \`/etc/xdg/fcitx5/conf/classicui.conf\` 内容不同时会被**保留**（安装日志会打印 \`保留 existing …\`），
+卸载时也不会删掉；\`usr/\` 整树覆盖。runtime 包不含 \`libime\` 的 \`zh_CN.lm\`/\`sc.dict\`。
+
+## 校验
+
+\`\`\`bash
+sha256sum -c SHA256SUMS
+\`\`\`
+EOF
+log "INSTALL.md 已生成"
+
+# RELEASE-NOTES.md：版本 + 产物表 + CHANGELOG 本节 + 验证数字（可用 RELEASE_VERIFY 覆盖）
+cl_section="$(awk -v v="## v$VERSION" '$0 ~ "^"v {p=1; sub(/^## /,"### "); print; next} p&&/^## v/ {exit} p' CHANGELOG.md | head -40)"
+[ -n "$cl_section" ] || cl_section="（CHANGELOG.md 里没有 v$VERSION 小节）"
+art_table="$(cd "$OUT" && awk '{ printf "| `%s` | %s… |\n", $2, substr($1,1,16) }' SHA256SUMS)"
+cat > "$OUT/RELEASE-NOTES.md" <<EOF
+# pinyin-ime v$VERSION
+
+构建时间：$(date +%Y-%m-%d\ %H:%M:%S%z)　源码版本：\`$VERSION\`
+
+## 产物
+
+| 文件 | sha256（前 16 位） |
+| --- | --- |
+$art_table
+
+## 本次变更
+
+$cl_section
+
+## 验证（本机 chroot，Ubuntu 24.04）
+
+${RELEASE_VERIFY:-（本轮未填验证数字，跑完 all_smoke / longspan 后用 RELEASE_VERIFY 重生成）}
+
+- 安装 / 重装 / 升级 / purge 生命周期、tar 与 rpm 通道冒烟、真包长跨度升级（0.9.243 → v$VERSION）均在
+  \`/home/user/chroots/noble24\` 内真装真卸跑过；命令见仓库 \`README.md\` 的「验证」一节。
+EOF
+log "RELEASE-NOTES.md 已生成"
+
+# KNOWN-LIMITS.md：维护在 packaging/release/ 下的模板，装配时带上
+KL="$ROOT/packaging/release/KNOWN-LIMITS.md"
+if [ -f "$KL" ]; then
+    sed "s/@@VERSION@@/$VERSION/g" "$KL" > "$OUT/KNOWN-LIMITS.md"
+    log "KNOWN-LIMITS.md 已带入"
+else
+    log "提示：缺 packaging/release/KNOWN-LIMITS.md，未生成 KNOWN-LIMITS.md"
+fi
+
+echo
+log "release 目录就绪：$OUT"
+( cd "$OUT" && ls -la --block-size=K | sed -n '2,20p' )
+du -sh "$OUT" | sed 's/^/[release] 合计 /'

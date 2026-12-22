@@ -68,6 +68,68 @@ pick_num() {  # <日志> <前缀>：取「ok=39 fail=0」这类汇总，没有�
 
 sync_src || exit 2
 
+# v0.9.614：产物前置校验。
+# 0.9.612 那次 all_smoke 白跑了 620s：版本已 bump 到 0.9.612，但 chroot dist 里还是上一版的
+# runtime/rpm，于是 tar/rpm 各 1s 就 FAIL，而 deb 通道仍旧照跑 617s，最后才在汇总里看到红。
+# 现在先花 <1s 把本次要跑的 tar/rpm 通道所需产物核一遍；缺就立刻停，并给出确切构建命令。
+# ALL_SMOKE_BUILD=1 时自动在 chroot 内重建缺失的 runtime/rpm（deb 通道会自己构建 deb，不在此列）。
+AS_V="$($SUDO cat "$CHROOT$SRC_CHROOT/VERSION" 2>/dev/null | tr -d '[:space:]')"
+AS_DIST="$CHROOT$SRC_CHROOT/dist"
+needs_ch() { local c; for c in "${WANT[@]}"; do [ "$c" = "$1" ] && return 0; done; return 1; }
+glob_has() { [ -n "$($SUDO bash -c "ls -1 $1 2>/dev/null" || true)" ]; }
+
+if [ -z "$AS_V" ]; then
+    echo "!! 读不到 $CHROOT$SRC_CHROOT/VERSION——源码同步可能没成功" >&2; exit 2
+fi
+
+as_check_artifacts() {  # 打印缺失项；返回 0=齐 1=缺
+    local miss=0
+    if needs_ch tar && ! glob_has "$AS_DIST/pinyin-ime-runtime-$AS_V-*.tar.gz"; then
+        echo "  缺 runtime 包：$AS_DIST/pinyin-ime-runtime-$AS_V-*.tar.gz（build_packages.sh runtime）" >&2
+        miss=1
+    fi
+    if needs_ch rpm && ! glob_has "$AS_DIST/pinyin-ime-$AS_V-*.rpm"; then
+        echo "  缺 rpm 包：$AS_DIST/pinyin-ime-$AS_V-*.rpm（build_packages.sh rpm）" >&2
+        miss=1
+    fi
+    return $miss
+}
+
+if ! as_check_artifacts; then
+    if [ "${ALL_SMOKE_BUILD:-0}" = 1 ]; then
+        echo "[ALL SMOKE] 产物缺失，ALL_SMOKE_BUILD=1 → 在 chroot 内重建（约 40s）"
+        # 注意：build_packages.sh 只认 $1 一个模式（多给会被静默忽略，历史上因此漏建过 rpm），
+        # 所以这里必须逐个模式单独调，不能写成 "runtime rpm"。
+        as_build() {  # <模式>
+            $SUDO chroot "$CHROOT" bash -lc \
+                "cd $SRC_CHROOT && ADDON_SO=/tmp/addon_build_ci/libpinyinime.so \
+                 ADDON_CONF=/tmp/addon_build_ci/pinyinime.conf bash scripts/build_packages.sh $1" \
+                >> "$LOGDIR/build_artifacts.log" 2>&1
+        }
+        : > "$LOGDIR/build_artifacts.log"
+        if needs_ch tar && ! glob_has "$AS_DIST/pinyin-ime-runtime-$AS_V-*.tar.gz"; then
+            echo "   .. 重建 runtime"
+            as_build runtime || { echo "!! 重建 runtime 失败（$LOGDIR/build_artifacts.log）" >&2; exit 2; }
+        fi
+        if needs_ch rpm && ! glob_has "$AS_DIST/pinyin-ime-$AS_V-*.rpm"; then
+            echo "   .. 重建 rpm"
+            as_build rpm || { echo "!! 重建 rpm 失败（$LOGDIR/build_artifacts.log）" >&2; exit 2; }
+        fi
+        if ! as_check_artifacts; then
+            echo "!! 重建后仍缺产物（$LOGDIR/build_artifacts.log）" >&2
+            tail -5 "$LOGDIR/build_artifacts.log" | sed 's/^/   /' >&2
+            exit 2
+        fi
+    else
+        echo "[ALL SMOKE] 产物前置校验未通过（VERSION=$AS_V）：" >&2
+        echo "  带 ALL_SMOKE_BUILD=1 重跑本脚本可自动在 chroot 内重建（约 40s），或手工：" >&2
+        echo "  sudo -n chroot $CHROOT bash -lc 'cd $SRC_CHROOT && \\" >&2
+        echo "    ADDON_SO=/tmp/addon_build_ci/libpinyinime.so ADDON_CONF=/tmp/addon_build_ci/pinyinime.conf \\" >&2
+        echo "    bash scripts/build_packages.sh runtime'   # rpm 同理，一次只给一个模式" >&2
+        exit 2
+    fi
+fi
+
 for ch in "${WANT[@]}"; do
     _t0=$SECONDS
     case "$ch" in
