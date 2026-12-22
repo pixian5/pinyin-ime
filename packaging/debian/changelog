@@ -1,3 +1,10 @@
+pinyin-ime (0.9.598-1) unstable; urgency=medium
+
+  * preflight 的 JSON 顶层加 mode: normal|heavy，外部不必遍历 steps 判重型跑
+  * 实测：空 chroot 下 all_smoke 三通道全过（558s）、longspan 两种起点（无包 12/12、有包 13/13）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 19:00:00 +0800
+
 pinyin-ime (0.9.597-1) unstable; urgency=medium
 
   * preflight 的 JSON 给可选步骤（all_smoke / longspan）打 optional:true，

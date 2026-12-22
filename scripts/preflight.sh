@@ -335,7 +335,10 @@ with open(sys.argv[5], encoding="utf-8") as handle:
     selected = [line.rstrip("\n") for line in handle if line.rstrip("\n")]
 
 failed = sys.argv[3]
-data = {"ok": not failed, "selected": selected, "steps": steps}
+# v0.9.598：顶层再给一个 mode 汇总。`optional` 标记解决「单步是不是可选」，
+# 但外部要判断「这次是不是重型跑」仍得自己遍历 steps；直接给结论，免得各写一套。
+mode = "heavy" if any(name in optional for name in selected) else "normal"
+data = {"ok": not failed, "mode": mode, "selected": selected, "steps": steps}
 if failed:
     data["failed_step"] = failed
     try:

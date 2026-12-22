@@ -1,3 +1,10 @@
+## v0.9.598（2026-12-22）
+
+- `preflight --json` 顶层新增 `mode: normal|heavy`：`optional` 只标单步，外部判「这次是不是重型跑」仍要遍历；
+  现在直接给结论。
+- 空 chroot 自足性补齐：`--only all_smoke` 三通道全过（**558s**）；`--only longspan` 在**无已装包**（12/12，80s）
+  与**已装包**（13/13，115s）两种起点都过——此前只验过后者。
+
 ## v0.9.597（2026-12-22）
 
 - `preflight.sh --json` 的每个步骤新增 `optional: true`（仅 all_smoke / longspan）。
