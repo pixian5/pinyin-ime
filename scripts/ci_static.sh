@@ -661,6 +661,10 @@ check "样本过滤自测输出用私有临时目录" grep -q 'tempfile.mkdtemp'
 check "dist 清理负例不写 /tmp 固定名" bash -c '! grep -q ">/tmp/dist_clean_" scripts/test_dist_clean.sh'
 check "tmp 属主清理脚本存在且可执行" test -x scripts/fix_tmp_collisions.sh
 check "preflight 调 tmp 属主清理" grep -q 'fix_tmp_collisions.sh' scripts/preflight.sh
+# v0.9.623：矩阵里 qterminal 的 38s 是被 proot 的图标主题 stat 吃掉的，修法依赖这段代码在。
+# 改回原样不会红任何功能断言，只会让每次全链白等 40s，所以钉在这里。
+check "矩阵给 qterminal 无 icons 数据目录" bash -c 'grep -q "qterm_data_dirs" scripts/real_app_matrix.py && grep -q "XDG_DATA_DIRS\"] = dirs" scripts/real_app_matrix.py'
+check "矩阵 qterm 视图排除 icons" grep -q 'if entry.name == "icons"' scripts/real_app_matrix.py
 # v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
 # 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
 check "9 个主力脚本日志落私有临时目录" bash -c '

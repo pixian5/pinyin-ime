@@ -1,3 +1,11 @@
+pinyin-ime (0.9.623-1) unstable; urgency=medium
+
+  * 真实应用矩阵：qterminal 改给不含 icons 的 XDG_DATA_DIRS，单客户端 38s -> 2s（矩阵 136s -> 96s）
+  * 矩阵会话与文档记录该处环境差异（KNOWN-LIMITS）
+  * ci_static 加守卫：qterminal 的无 icons 视图逻辑必须在位
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 05:55:00 +0800
+
 pinyin-ime (0.9.622-1) unstable; urgency=medium
 
   * preflight 开跑前自动把门禁 CLI 重建到当前 VERSION（版本落后且 chroot 在时）

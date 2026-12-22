@@ -1,3 +1,14 @@
+## v0.9.623 (2026-12-23)
+
+- **真实应用矩阵的 qterminal 不再干等 38s**：实测根因是它冷启动时扫整套图标主题
+  （`/usr/share/icons` 上千文件，proot 逐文件 stat 极慢），与输入法无关。对照实验同一环境下
+  去掉 `XDG_DATA_DIRS` 里的 icons：38.7s → 3.2s。修法是只给 qterminal 一个「不含 icons 的
+  /usr/share 视图」（`/tmp/ram_qterm_data` 符号链接其余条目），其余客户端环境完全不动。
+  实测矩阵 7/7 且 **136s → 96s**（连跑两次 96.4s / 96.7s）。
+- 该环境差异写进 `packaging/release/KNOWN-LIMITS.md`（矩阵验的是输入路径，不是图标主题）。
+- `ci_static` 加守卫：`qterm_data_dirs()` 与 qterminal 分支必须在位，防止改回去又慢 38s。
+- 产品行为未改动。
+
 ## v0.9.622 (2026-12-23)
 
 - **「升版本后先重编门禁 CLI」不再是隐藏前置**：`preflight.sh` 开跑前自查

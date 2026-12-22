@@ -53,5 +53,9 @@ v0.9.615 起性能门是**真在跑的**，v0.9.616 起连「装进系统的 add
   首次重跑时是 3/7，四条原因都在测试环境与判定竞态，已修，见 `docs/20261223-0245-真实应用矩阵首次重跑3到7-豆包.md`）。
   复跑方式：`sudo -n bash scripts/preflight.sh --only real_app_matrix`（需要 proot 5.5 静态二进制，
   `PROOT_BIN` 可指定；chroot 里 2018 年版 proot 不行，Electron 需要 clone3）。
-- 矩阵里的 qterminal 首启约 39s（图标/字体缓存未预热时），xterm/nedit 走像素兜底而非 AT-SPI，属设计如此。
+- 矩阵里的 qterminal 现在给了一份「不含 icons 的 `XDG_DATA_DIRS`」（`/tmp/ram_qterm_data`，符号链接
+  `/usr/share` 里除 `icons` 之外的全部条目）：proot 下扫图标主题要 ~38s，去掉后同环境 38.7s → 3.2s，
+  矩阵总耗时 136s → 96s。**这处环境差异只影响 qterminal 一个客户端**，其余客户端环境不变；
+  矩阵验的是输入路径（preedit/cursor/page/commit/idle），不是图标主题。真机上 qterminal 有主题资源，
+  启动是正常速度。xterm/nedit 走像素兜底而非 AT-SPI，属设计如此（X11 无 AT-SPI 桥接）。
 - `xvfb_smoke.sh` 依赖本机已不存在的 `native-build` 构建树，当前不在门禁里。

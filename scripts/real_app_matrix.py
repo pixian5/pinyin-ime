@@ -682,6 +682,31 @@ def prep_app(app):
     return argv
 
 
+# v0.9.623：qterminal 冷启动要 ~38s，实测根因是它在 Xvfb 里扫整套图标主题
+# （/usr/share/icons 下成千上万个文件，proot 逐文件 stat 极慢），与输入法无关。
+# 对照实验：把 XDG_DATA_DIRS 里的 icons 去掉后，同环境启动 38.7s -> 3.2s。
+# 矩阵要验的是输入路径，不是图标主题，所以只给 qterminal 一个「无 icons 的 XDG_DATA_DIRS」，
+# 其余客户端环境完全不动（避免改动它们真正依赖的主题/资源）。
+QTERM_DATA = "/tmp/ram_qterm_data"
+
+
+def qterm_data_dirs():
+    """生成一个不含 icons 的 /usr/share 视图（符号链接其余条目），幂等。"""
+    root = Path(QTERM_DATA)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        share = Path("/usr/share")
+        for entry in share.iterdir():
+            if entry.name == "icons":
+                continue
+            link = root / entry.name
+            if not link.exists():
+                link.symlink_to(entry)
+    except Exception:
+        return None
+    return f"{QTERM_DATA}:/usr/local/share"
+
+
 def app_env(app):
     env = dict(ENV)
     # AT-SPI 探针需要客户端把可访问树注册到会话总线。
@@ -696,6 +721,10 @@ def app_env(app):
         env["QT_ACCESSIBILITY"] = "1"
         env["QT_LINUX_ACCESSIBILITY_ALWAYS_ON"] = "1"
         env["NO_AT_BRIDGE"] = "0"
+    if app[0] == "qt5-qterminal":
+        dirs = qterm_data_dirs()
+        if dirs:
+            env["XDG_DATA_DIRS"] = dirs
     if app[0] == "electron-vscode" and FAULT != "workbench_not_ready":
         env["LD_LIBRARY_PATH"] = "/usr/share/code"
     if app[0] == "x11-nedit":
