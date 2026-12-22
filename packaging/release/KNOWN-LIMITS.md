@@ -26,6 +26,17 @@
 - `/etc/xdg/fcitx5/conf/classicui.conf` 由 postinst 在**不存在时**创建默认值；用户已有该文件则
   完全不动（包括字体很小、主题不匹配这类「看起来像 bug」的情况）。
 
+## 性能门（RSS / 冷热 P95）在当前测试环境无法复现
+
+- `scripts/release_check.sh` 会阻断「缺 `release/<ver>/perf-summary.json`」这一项，本版**确实没有**该文件。
+- 原因不是没测，而是测不了：`scripts/run_input_regression_252.sh` 的计时依赖 LD_PRELOAD 探针
+  （`latency_probe.cpp`）在 fcitx5 进程里 hook addon 的 `noteProfileKey`/`updateUI`；在本机 chroot
+  （`/home/user/chroots/noble24`）里跑单条用例，功能判定 `PASS L01`，但 `gate.tsv` 不产生样本，
+  汇总只能报「未捕获 gate 样本」。RSS 侧同理：chroot 内无法 `mount -t proc`（`permission denied`），
+  读不到 `/proc/<pid>/smaps`。
+- 结论：本版**不给性能数字**，也不用臆造数字放行。要在发布前补上这一门，需要一个能挂 `/proc` 的
+  容器/虚拟机，或本机装上 GTK3 python 绑定后在宿主直接跑（宿主当前缺 `gi`，且没有装 addon）。
+
 ## 门禁覆盖不到的地方
 
 - 没有任何一条自动化用例覆盖真实输入法客户端的**长时输入**（连续输入数小时的内存增长）。
