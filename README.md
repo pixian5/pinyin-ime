@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.605`
+当前源码版本：`0.9.606`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **修 ccache 指标口径（0.9.606）**：命中率原先读 `ccache -s` 的**累计值**，把一次冷启动的 66 个 miss 误当成「每轮必 miss」，白查一轮；改用 `--print-stats` 报**本次增量**（实测 命中 15 / 未命中 0）。零编译后构建仍有 ~165s：cmake 配置 ~30s、LTO 链接 ~60s、打包压缩 ~50s。详见 [正文](docs/20261223-0020-ccache统计口径假信号-豆包.md) · [当前开发进度](docs/20261223-0020-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0020-下一步待实现-豆包.md)。
 - **修 ccache 跨版本全灭（0.9.605）**：`dpkg-buildflags` 默认把**版本号**写进 `-fdebug-prefix-map`，升版本即全部编译单元 miss；追加一条不带版本号的映射后，跨版本首编 **472s → 206s**（探针路径；门禁路径实测 474s → 250s，仍有 66 个必 miss 单元待定位）。只影响调试符号路径，不改产物行为。详见 [正文](docs/20261222-2355-版本号进编译命令导致缓存全灭-豆包.md) · [当前开发进度](docs/20261222-2355-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2355-下一步待实现-豆包.md)。
 - **deb 构建接入可选 ccache（0.9.604）**：`debian/rules` 检测到 ccache 才加 `CMAKE_CXX_COMPILER_LAUNCHER`（没装行为不变），门禁侧用 chroot 持久缓存目录并打印命中率；构建段**同版本复跑 468s → 157s**，但**新版本首编仍 ~472s**（版本号变化导致 26 个单元重编，门禁常态无收益，正文已如实记录）。同时把构建段拆到「配置 / CLI 编译 / addon / 打包压缩」四块拿到数字。详见 [正文](docs/20261222-2340-构建缓存ccache评估-豆包.md) · [当前开发进度](docs/20261222-2340-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2340-下一步待实现-豆包.md)。
 - **首装通道假红修复（0.9.603）**：`deb_build_smoke.sh` 的 addon 冒烟日志原先固定写 `/tmp/deb_smoke_addon.log`，在 sticky+`protected_regular` 的 `/tmp` 上 root 覆盖不了他人同名文件，导致「首次安装」那一遍假红；改用每次 `mktemp -d`。同时未加 `--install` 时明示跳过，不再让「2s」被误读。详见 [正文](docs/20261222-2310-首次安装通道假红与tmp权限-豆包.md) · [当前开发进度](docs/20261222-2310-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2310-下一步待实现-豆包.md)。

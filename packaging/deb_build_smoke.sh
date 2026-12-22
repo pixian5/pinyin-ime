@@ -78,9 +78,21 @@ echo "DEB SMOKE | 构建中（首次约 3-5 分钟）…"
 # 只能靠 ccache 复用编译产物。缓存目录放在 chroot 里**不被 rm -rf** 的位置，
 # 跨轮存活；没装 ccache 时 rules 里不带 launcher，行为回到原点。
 CCACHE_DIR_CH=${CCACHE_DIR_CH:-/tmp/ccache-debsmoke}
+#   CCACHE_LOGFILE=/tmp/cc.log —— 可选，透传给 chroot 里的 ccache，排查「为什么没命中」时用。
+# v0.9.606：命中率要报**本次增量**，不能报 ccache 的累计值。
+# 之前直接 `ccache -s`，看到的是缓存自建立起的总账：一次冷启动留下的 66 个 miss 会永远挂在那里，
+# 于是「同版本重跑仍是 66 miss」被误读成「每轮都有 66 个单元必然 miss」，白查了一轮。
+# 用 `ccache --print-stats` 的机器可读键，别去 grep 人类可读输出——
+# 这里踩过：grep 'Hits' 会命中 `Hits` 行里的两个不同数字段，算出「每轮 15 命中 / 15 未命中」的假信号，
+# 而 ccache 自己的 LOGFILE 显示同一轮是 60 次调用、0 miss。
+_cc_sum() { [ "$1" = hits ] && keys='direct_cache_hit|preprocessed_cache_hit' || keys='cache_miss'
+    $SUDO chroot "$CHROOT" bash -lc "CCACHE_DIR=$CCACHE_DIR_CH ccache --print-stats 2>/dev/null" \
+        | awk -F'\t' -v pat="$keys" '$1 ~ "^("pat")$" {s+=$2} END {print s+0}'; }
+CC_H0=$(_cc_sum hits); CC_M0=$(_cc_sum miss)
 $SUDO chroot "$CHROOT" bash -lc "command -v ccache >/dev/null 2>&1 && mkdir -p $CCACHE_DIR_CH" || true
 $SUDO timeout 1800 chroot "$CHROOT" bash -lc \
     "cd $WORK && CCACHE_DIR=$CCACHE_DIR_CH CCACHE_MAXSIZE=2G CCACHE_COMPILERCHECK=content \
+     ${CCACHE_LOGFILE:+CCACHE_LOGFILE=$CCACHE_LOGFILE} \
      DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -us -uc -d > /tmp/deb_smoke_build.log 2>&1"
 BUILD_RC=$?
 if [ "$BUILD_RC" -ne 0 ]; then
@@ -93,10 +105,9 @@ fi
 
 echo "DEB SMOKE | 构建耗时 $(_el)（REUSE=$REUSE；复用已有产物时为 0–1 秒）"
 if [ "$REUSE" -eq 0 ] && $SUDO chroot "$CHROOT" test -d "$CCACHE_DIR_CH"; then
-    # 打出缓存命中情况：只报「耗时」看不出是产物变快了还是缓存没命中
-    ST=$($SUDO chroot "$CHROOT" bash -lc "CCACHE_DIR=$CCACHE_DIR_CH ccache -s 2>/dev/null" | \
-         grep -E '^\s*(Hits|Misses|Cache size)' | tr -s ' ' | paste -sd' ' -)
-    [ -n "$ST" ] && echo "DEB SMOKE | ccache：$ST"
+    # 本次增量：命中/未命中各几个，再给累计（便于判断缓存是不是真的在长）
+    CC_H1=$(_cc_sum hits); CC_M1=$(_cc_sum miss)
+    echo "DEB SMOKE | ccache 本次：命中 $((CC_H1-CC_H0)) / 未命中 $((CC_M1-CC_M0))（累计 命中 ${CC_H1:-?} / 未命中 ${CC_M1:-?}）"
 fi
 
 MAIN_DEB="$CHROOT$OUT/pinyin-ime_${VER}-1_${ARCH}.deb"

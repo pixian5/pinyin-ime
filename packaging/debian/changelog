@@ -1,3 +1,11 @@
+pinyin-ime (0.9.606-1) unstable; urgency=medium
+
+  * 修 ccache 命中率的统计口径：改报**本次增量**（原先读 `ccache -s` 累计值，
+    把一次冷启动的 66 个 miss 误读成「每轮必 miss」，白查一轮）
+  * 支持 CCACHE_LOGFILE 透传，排查未命中时不用再手改脚本
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Wed, 23 Dec 2026 00:20:00 +0800
+
 pinyin-ime (0.9.605-1) unstable; urgency=medium
 
   * 修 ccache 跨版本全灭：dpkg-buildflags 默认把版本号写进 -fdebug-prefix-map，
