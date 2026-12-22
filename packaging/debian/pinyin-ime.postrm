@@ -1,6 +1,10 @@
 #!/bin/sh
-# pinyin-ime postrm（v0.9.578）：卸载后字体目录已消失，刷一次缓存，
-# 免得 fontconfig 缓存里继续指向已删除的 wqy-microhei.ttc。
+# pinyin-ime postrm（v0.9.609）
+#
+# 1) 卸载后字体目录已消失，刷一次 fontconfig 缓存，免得缓存里继续指向已删除的 wqy-microhei.ttc。
+#
+# 注：/etc/xdg/fcitx5/conf/classicui.conf 的清理在 **prerm** 里做——dpkg 先删包内文件再跑 postrm，
+# 到这里模板已经不在了，没法做「逐字节比对」，会漏删我们自己的副本（实测会残留）。
 set -e
 
 case "$1" in

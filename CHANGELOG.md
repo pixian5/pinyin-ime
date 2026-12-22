@@ -1,3 +1,9 @@
+## v0.9.609 (2026-12-23)
+
+- 修真故障：已有非本包 `/etc/xdg/fcitx5/conf/classicui.conf` 时 dpkg 判 conffile 冲突，非交互安装直接失败
+- `classicui.conf` 改为模板随包（`/usr/share/pinyin-ime/`）+ `postinst` 按需创建 + `prerm` 只删自己的副本
+- lifecycle 新增「已有用户全局配置时 `dpkg -i` 必须 rc=0 且不覆盖」负例，去掉掩盖故障的 `--force-confold`
+
 ## v0.9.608 (2026-12-23)
 
 - `ci_static.sh`：`check()` 逐条计时，末尾打印最慢 10 条与检查项合计（只列 ≥1s）

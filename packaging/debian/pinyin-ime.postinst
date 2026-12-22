@@ -1,18 +1,30 @@
 #!/bin/sh
-# pinyin-ime postinst（v0.9.578）
+# pinyin-ime postinst（v0.9.609）
 #
-# 为什么需要：0.9.577 起随包提供 wqy-microhei.ttc，并靠
-# /etc/xdg/fcitx5/conf/classicui.conf 把候选窗字体设成 "WenQuanYi Micro Hei"。
-# 字体文件装进 /usr/share/fonts/truetype/pinyin-ime/ 之后，fontconfig 的缓存里
-# 还没有它；在缓存刷新之前，fc-match 会静默回退到系统字体——现象就是
-# 「包里有字体、配置也写了、候选窗却还是别的字体」，用户与排查者都看不出来。
-# 因此装完立刻刷一次缓存（失败不阻塞安装：只是延后生效，不该让 dpkg 红）。
+# 两件事：
+#   1) 随包字体装进 /usr/share/fonts/truetype/pinyin-ime/ 之后立刻刷 fontconfig 缓存，
+#      否则 fc-match 会静默回退到系统字体（「包里有字体、配置也写了、候选窗却还是别的字体」）。
+#      刷新失败不阻塞安装：只是延后生效，不该让 dpkg 红。
+#   2) 全局 classicui 字体设置「不存在时才创建」（v0.9.609）。
+#      以前这份文件直接打进 /etc，dpkg 把它当 conffile：机器上若已有一份非本包所有的同名文件，
+#      安装会卡在 conffile 提示；非交互安装（脚本 / Ansible / Dockerfile / 图形安装器调 dpkg）
+#      直接 `end of file on stdin at conffile prompt` 失败，包停在 unconfigured —— 用户装不上。
+#      现在模板在 /usr/share/pinyin-ime/classicui.conf，只有目标不存在才复制一份；
+#      用户已有的全局设置（以及优先级更高的 ~/.config/fcitx5/conf/classicui.conf）都不动。
 set -e
+
+CONF=/etc/xdg/fcitx5/conf/classicui.conf
+TEMPLATE=/usr/share/pinyin-ime/classicui.conf
 
 case "$1" in
     configure)
         if command -v fc-cache >/dev/null 2>&1; then
             fc-cache -f >/dev/null 2>&1 || true
+        fi
+        # 只在「没有」时创建：已有文件内容未知，一律视为用户的，不覆盖
+        if [ -f "$TEMPLATE" ] && [ ! -e "$CONF" ]; then
+            mkdir -p "${CONF%/*}" 2>/dev/null || true
+            cp -f "$TEMPLATE" "$CONF" 2>/dev/null || true
         fi
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)

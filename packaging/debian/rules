@@ -71,7 +71,12 @@ override_dh_auto_install:
 	# 只装 (2) 而不装 (3) 会让 classicui 指向一个不存在的字体、fontconfig 静默回退，
 	# 等于「看起来配了、实际没生效」。要与字体一起装，或都不装。
 	install -Dm644 fcitx5-addon/conf/pinyinime.conf $(CURDIR)/debian/tmp/usr/share/fcitx5/conf/pinyinime.conf
-	install -Dm644 packaging/classicui.conf $(CURDIR)/debian/tmp/etc/xdg/fcitx5/conf/classicui.conf
+	# v0.9.609：classicui.conf 不再直接装进 /etc。
+	# 实测（0.9.608）：机器上若已存在一份「非本包所有」的 /etc/xdg/fcitx5/conf/classicui.conf，
+	# 它会被 dpkg 当成 conffile 冲突 → `dpkg -i` 弹出 conffile 提示；非交互安装（脚本/Ansible/容器）
+	# 直接 `end of file on stdin at conffile prompt` 失败，包停在 unconfigured。用户装不上，比字体省内存重要。
+	# 改法：模板放进 /usr/share/pinyin-ime/，由 postinst「不存在时才创建」，postrm「只删自己写的副本」。
+	install -Dm644 packaging/classicui.conf $(CURDIR)/debian/tmp/usr/share/pinyin-ime/classicui.conf
 	install -Dm644 packaging/fonts/wqy-microhei.ttc $(CURDIR)/debian/tmp/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
 	install -Dm644 packaging/fonts/LICENSE-wqy-microhei.txt $(CURDIR)/debian/tmp/usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt
 	install -Dm644 packaging/fonts/COPYRIGHT-wqy-microhei.txt $(CURDIR)/debian/tmp/usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt

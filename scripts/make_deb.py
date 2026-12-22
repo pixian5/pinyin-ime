@@ -87,14 +87,22 @@ def build_md5sums(rootfs: str) -> str:
     return "\n".join(lines) + ("\n" if lines else "")
 
 
-def build_control_tar(control: str, md5sums: str) -> bytes:
-    """把 control / md5sums 打包成 control.tar（未压缩 tar 字节）。"""
+def build_control_tar(control: str, md5sums: str, scripts: dict[str, bytes] | None = None) -> bytes:
+    """把 control / md5sums / 维护者脚本打包成 control.tar（未压缩 tar 字节）。
+
+    v0.9.609：新增维护者脚本（postinst/prerm）。B 通道此前完全没有维护者脚本，
+    导致「全局 classicui 不存在时才创建」这类逻辑在 B 通道 deb 上根本不存在——
+    同一版本、两条 deb 通道装出来的行为不同（本仓库反复踩过的坑）。
+    """
+    members = [("./control", control.encode(), 0o644), ("./md5sums", md5sums.encode(), 0o644)]
+    for name, data in sorted((scripts or {}).items()):
+        members.append((f"./{name}", data, 0o755))
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.GNU_FORMAT) as tf:
-        for fname, data in (("./control", control.encode()), ("./md5sums", md5sums.encode())):
+        for fname, data, mode in members:
             ti = tarfile.TarInfo(fname)
             ti.size = len(data)
-            ti.mode = 0o644
+            ti.mode = mode
             ti.uid = ti.gid = 0
             ti.uname = ti.gname = "root"
             ti.mtime = FIXED_MTIME
@@ -163,6 +171,9 @@ def main() -> int:
     ap.add_argument("--homepage", default="https://gitcode.com/laotongtian/pinyin-ime")
     ap.add_argument("--short-desc", required=True)
     ap.add_argument("--long-desc", default="")
+    # v0.9.609：维护者脚本（可选）。传文件路径，打包时读进 control.tar 并置 0755。
+    ap.add_argument("--postinst", default="", help="打包进 control.tar 的 postinst 文件路径")
+    ap.add_argument("--prerm", default="", help="打包进 control.tar 的 prerm 文件路径")
     args = ap.parse_args()
 
     rootfs = os.path.abspath(args.rootfs)
@@ -184,7 +195,20 @@ def main() -> int:
     control = make_control(args, installed_kb)
     md5sums = build_md5sums(rootfs)
     data_tgz = gz(build_data_tar(rootfs))
-    control_tgz = gz(build_control_tar(control, md5sums))
+    scripts: dict[str, bytes] = {}
+    for name, path in (("postinst", args.postinst), ("prerm", args.prerm)):
+        if not path:
+            continue
+        if not os.path.isfile(path):
+            print(f"!! 维护者脚本不存在: {path}", file=sys.stderr)
+            return 1
+        with open(path, "rb") as fp:
+            data = fp.read()
+        if not data.startswith(b"#!"):
+            print(f"!! {path} 缺 shebang，dpkg 会拒绝执行", file=sys.stderr)
+            return 1
+        scripts[name] = data
+    control_tgz = gz(build_control_tar(control, md5sums, scripts))
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
     with open(args.output, "wb") as out:

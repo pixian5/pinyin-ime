@@ -83,6 +83,7 @@ cp -a usr %{buildroot}/usr
 /usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc
 %dir /usr/share/pinyin-ime
 /usr/share/pinyin-ime/char_trigram.bin
+/usr/share/pinyin-ime/classicui.conf
 /usr/share/pinyin-ime/lexicon.txt
 # v0.9.577：README 宣传的用户词典工具，随包提供
 %dir /usr/share/pinyin-ime/scripts

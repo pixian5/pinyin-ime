@@ -1,3 +1,14 @@
+pinyin-ime (0.9.609-1) unstable; urgency=medium
+
+  * 修真故障：机器上已存在非本包的 /etc/xdg/fcitx5/conf/classicui.conf 时，dpkg 判 conffile 冲突，
+    非交互安装 `end of file on stdin at conffile prompt` 失败，包停在 unconfigured（用户装不上）
+  * classicui.conf 不再随包落 /etc：模板移到 /usr/share/pinyin-ime/，postinst 只在目标不存在时复制，
+    prerm 只在内容与模板逐字节相同时删除（用户改过的一律保留）
+  * lifecycle 断言改写：新增「已有用户全局配置时非交互 dpkg -i 必须 rc=0 且不覆盖」负例；
+    原来的重装断言带 --force-confold，正好把这条故障遮住了
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 23 Dec 2026 10:10:00 +0800
+
 pinyin-ime (0.9.608-1) unstable; urgency=medium
 
   * ci_static 逐条计时：门禁自己 378s 里「开工快照自测」独占 203s（54%），此前没人知道

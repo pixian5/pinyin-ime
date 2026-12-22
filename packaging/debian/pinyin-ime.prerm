@@ -1,0 +1,25 @@
+#!/bin/sh
+# pinyin-ime prerm（v0.9.609）
+#
+# 清理 postinst 可能替用户建过的 /etc/xdg/fcitx5/conf/classicui.conf。
+# 为什么放在 prerm 而不是 postrm：dpkg 先删包内文件、再跑 postrm，
+# 到 postrm 时模板 /usr/share/pinyin-ime/classicui.conf 已经不在，失去了「逐字节比对」的判据，
+# 结果就是我们的副本永远删不掉（purge 后残留）。
+# 判据仍是内容与模板完全相同 —— 用户改过的一律保留；升级（upgrade）路径不动。
+set -e
+
+CONF=/etc/xdg/fcitx5/conf/classicui.conf
+TEMPLATE=/usr/share/pinyin-ime/classicui.conf
+
+case "$1" in
+    remove|purge)
+        if [ -f "$CONF" ] && [ -f "$TEMPLATE" ] && cmp -s "$TEMPLATE" "$CONF"; then
+            rm -f "$CONF" 2>/dev/null || true
+            rmdir "${CONF%/*}" 2>/dev/null || true
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

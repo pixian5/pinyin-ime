@@ -162,7 +162,11 @@ stage_rootfs() {
     install -D -m644 "$FONT_COPYRIGHT" "$root/usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt"
     install -D -m644 "$PACKAGE_COPYRIGHT" "$root/usr/share/doc/pinyin-ime/copyright"
     install -D -m644 "$PROJECT_LICENSE" "$root/usr/share/doc/pinyin-ime/LICENSE"
-    install -D -m644 "$CLASSICUI_CONF" "$root/etc/xdg/fcitx5/conf/classicui.conf"
+    # v0.9.609：与 A 通道（packaging/debian）对齐——classicui.conf 只作为模板随包，
+    # 不直接落 /etc。原因见 docs/20261223-1010-已有全局classicui导致装不上-豆包.md：
+    # /etc 下的文件会被 dpkg 当 conffile，机器上已有同名非本包文件时非交互安装直接失败。
+    # 落 /etc 由各通道自己的钩子做（deb: postinst/prerm；rpm: %post/%preun；tar: install.sh）。
+    install -D -m644 "$CLASSICUI_CONF" "$root/usr/share/pinyin-ime/classicui.conf"
     install -D -m644 "$FONT_FILE" "$root/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc"
     install -D -m755 "$CLI"        "$root/usr/bin/pinyin_ime_cli"
     # 打包输入统一时间戳；否则 install/cp 的当前时间会进 RPM/DEB 元数据。
@@ -175,6 +179,10 @@ build_rpm() {
     rm -rf "$top"; mkdir -p "$top"/{SPECS,SOURCES,BUILD,RPMS,SRPMS,BUILDROOT}
     local stage="$WORK/stage-rpm/pinyin-ime-$VERSION"
     stage_rootfs "$stage" "/usr/lib64/fcitx5" "$BUNDLE_RPM_DEB"
+    # v0.9.609：stage_rootfs 现在只放模板（/usr/share/pinyin-ime/classicui.conf），
+    # 因为 deb 通道改由 postinst 按需创建。rpm / tar 通道维持原行为（%config(noreplace) 直接落 /etc，
+    # rpm 不会安装失败，tar 是整树覆盖），所以这里显式补一份，避免这两条通道悄悄丢配置。
+    install -D -m644 "$CLASSICUI_CONF" "$stage/etc/xdg/fcitx5/conf/classicui.conf"
     # v0.9.241：GNU tar 固定排序/owner/mtime，gzip -n 去掉头时间；
     # 不再用 `tar czf`（不同 tar/gzip 版本会写当前时间）。
     tar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 \
@@ -246,6 +254,8 @@ build_deb() {
         --depends "fcitx5, libimecore0, libimepinyin0, libime-data, libcurl4 | libcurl4t64" \
         --maintainer "laotongtian <laotongtian@gitcode.com>" \
         --short-desc "Pinyin input method for Linux based on libime (fcitx5 addon)" \
+        --postinst packaging/debian/pinyin-ime.postinst \
+        --prerm packaging/debian/pinyin-ime.prerm \
         --long-desc "pinyin-ime 是基于 libime 引擎的 Linux 拼音输入法（fcitx5 addon）。
  功能：全拼/简拼/整句解码、拼写纠错、模糊音按对开关、双拼、用户词典与自学习。
  语言模型与词典由依赖 libime-data 提供（不随包重复安装，避免文件冲突）。
@@ -262,6 +272,8 @@ build_runtime() {
         [ -f "$f" ] || { echo "!! runtime 包需要自带数据: 缺 $f"; exit 1; }
     done
     stage_rootfs "$root" "$FCITX5_LIBDIR" 1
+    # v0.9.609：与 rpm 同理——tar 通道保持「随包直落 /etc」
+    install -D -m644 "$CLASSICUI_CONF" "$root/etc/xdg/fcitx5/conf/classicui.conf"
 
     cat > "$root/install.sh" <<'EOF'
 #!/bin/sh
@@ -281,7 +293,15 @@ fi
 # v0.9.595：DEST 为空表示「真装到 /」，此时 `mkdir -p ""` 会报 cannot create directory
 # 并因 set -e 直接退出——即「不带 DESTDIR 的默认安装」整条路是坏的（此前冒烟全都带 DESTDIR，没人发现）。
 mkdir -p "${DEST:-/}"
-tar cf - usr etc | tar xf - -C "${DEST:-/}"
+# v0.9.609：这里加 etc 存在性守卫——即使某天 etc/ 不再随包，也不该让 tar 返回非 0
+# 把整条安装打断（set -e 下就是这么死的）。
+if [ -d etc ]; then
+    tar cf - usr etc | tar xf - -C "${DEST:-/}"
+else
+    tar cf - usr | tar xf - -C "${DEST:-/}"
+fi
+# 注：tar 通道仍按原行为「整树覆盖」——/etc/xdg/fcitx5/conf/classicui.conf 直接随包落下。
+# 只有 deb 两个通道改成了「模板 + postinst 按需创建」（见 docs/20261223-1010-…）。
 # 记录本次安装的文件（相对路径，不带 DEST 前缀），供 uninstall.sh 精确删除。
 # 记相对路径的好处：同一个包换个 DESTDIR 也能卸载，不用改清单。
 LIST="$DEST/usr/share/doc/pinyin-ime/installed-files.txt"

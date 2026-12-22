@@ -96,22 +96,37 @@ else
     bad "deb 装出来的 CLI 出字不符（${CLI_TOP1_GOOD}/${CLI_TOP1_N}）—— 包里的二进制可能是错的"
 fi
 
-CONFFILES=$(in_chroot "dpkg-query -W -f '\${Conffiles}' pinyin-ime 2>/dev/null")
-if printf '%s\n' "$CONFFILES" | grep -q "$CONF"; then
-    ok "classicui.conf 已被标记为 conffile"
+# v0.9.609 设计口径变更：classicui.conf **不再随包安装进 /etc**。
+# 0.9.608 实测的真实故障：机器上已有一份「非本包所有」的 /etc/xdg/fcitx5/conf/classicui.conf 时，
+# dpkg 把它当 conffile 冲突 → 非交互安装（脚本 / Ansible / 容器）直接
+# `end of file on stdin at conffile prompt` 失败，包停在 unconfigured。用户装不上。
+# 现在的口径：模板在 /usr/share/pinyin-ime/classicui.conf，postinst「目标不存在时才创建」，
+# postrm 只删「与模板逐字节相同」的副本。下面三段就是这三条口径的护栏。
+if in_chroot "test -f /usr/share/pinyin-ime/classicui.conf"; then
+    ok "模板已随包（/usr/share/pinyin-ime/classicui.conf）"
 else
-    bad "classicui.conf 未标记为 conffile（升级会覆盖用户修改）"
+    bad "包内缺 /usr/share/pinyin-ime/classicui.conf（postinst 无从创建）"
 fi
-
-# 造一个「用户改过」的配置，重装同版本，看是否保留
-in_chroot "printf '# smoke-user-edit\n' >> $CONF" >/dev/null 2>&1
-in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >$L_REINSTALL 2>&1
-if in_chroot "grep -q '# smoke-user-edit' $CONF" >/dev/null 2>&1; then
-    ok "重装后用户修改仍在（conffile 语义正确）"
+if in_chroot "test -f $CONF"; then
+    ok "装完 /etc 下已有 classicui.conf（postinst 按需创建成功）"
 else
-    bad "重装后用户修改被覆盖（conffile 未生效）"
+    bad "装完 /etc 下没有 classicui.conf（候选窗字体设置不会生效）"
 fi
-# 顺手核对：conffile 内容仍是我们的字体设置
+# 场景②：机器上早就有「别人的」全局设置 —— 直接 dpkg -i（**不加 --force-confold**，
+# 就是用户/安装脚本会敲的那条命令），必须成功且不动用户内容。
+in_chroot "printf 'Font=\"Noto Sans CJK SC 12\"\nTheme=user-own\n' > $CONF" >/dev/null 2>&1
+if in_chroot "DEBIAN_FRONTEND=noninteractive dpkg -i --auto-deconfigure $MAIN $CLI" >$L_REINSTALL 2>&1; then
+    ok "已存在用户全局 classicui 时，非交互 dpkg -i 仍返回 0（不再卡 conffile 提示）"
+else
+    bad "已存在用户全局 classicui 时 dpkg -i 失败（用户装不上）见 $L_REINSTALL"
+fi
+if in_chroot "grep -q 'Theme=user-own' $CONF" >/dev/null 2>&1; then
+    ok "用户已有的全局 classicui 内容未被覆盖"
+else
+    bad "用户已有的全局 classicui 被覆盖（postinst 覆盖了非本包文件）"
+fi
+# 恢复成随包设置，后续 C 段要核对字体链路
+in_chroot "cp -f /usr/share/pinyin-ime/classicui.conf $CONF" >/dev/null 2>&1
 if in_chroot "grep -q 'WenQuanYi Micro Hei' $CONF" >/dev/null 2>&1; then
     ok "classicui.conf 指向随包字体 WenQuanYi Micro Hei"
 else
@@ -156,12 +171,12 @@ if in_chroot "ls /usr/lib/*/fcitx5/libpinyinime.so 2>/dev/null | grep -q ." ; th
 fi
 [ "$LEFTOVER" -eq 0 ] && ok "包文件全部清除（7 类路径）"
 
-# conffile：purge 应删（除非用户改过——dpkg 对「改过的 conffile」purge 时也会删，
-# 只在 remove 时保留。这里验的是 purge 语义）
+# purge 后 /etc 下那份副本应消失（v0.9.609 起由 prerm 在「与模板完全相同」时删除；
+# 放在 prerm 是因为到 postrm 时模板已随包删除，比对判据就没了）
 if in_chroot "[ -e $CONF ]" ; then
-    bad "purge 后 conffile 仍在（dpkg purge 应删除）"
+    bad "purge 后 /etc 下的 classicui 副本仍在（prerm 清理失效）"
 else
-    ok "purge 删除了 conffile"
+    ok "purge 清理了我们创建的 classicui 副本"
 fi
 
 if in_chroot "[ -f /root/.local/share/pinyin-ime/user_dict.txt ]" ; then

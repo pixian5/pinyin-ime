@@ -45,9 +45,11 @@ WORK=${WORK:-/tmp/tar-smoke}
 rm -rf "$WORK"
 mkdir -p "$WORK/pkg" "$WORK/root"
 
-ok_n=0; fail_n=0
+ok_n=0; fail_n=0; skip_n=0
 ok()  { ok_n=$((ok_n+1));  printf '  ok   %s\n' "$1"; }
 bad() { fail_n=$((fail_n+1)); printf '  FAIL %s\n' "$1"; }
+# v0.9.609：跳过必须显式打出来（此前只有一句 printf，且只在「没有旧包」时用）
+skip() { skip_n=$((skip_n+1)); printf '  --   %s\n' "$1"; }
 log() { printf '\n[TAR SMOKE] %s\n' "$1"; }
 
 log "环境：版本 $VER / 包 $TARBALL"
@@ -199,8 +201,17 @@ else
     fi
     if [ -z "${UTOP:-}" ] || [ ! -f "$UTOP/install.sh" ]; then
         bad "旧包解不出 install.sh：$OLD_TAR"
+    elif ! grep -q 'DESTDIR' "$UTOP/install.sh"; then
+        # v0.9.609 实测踩到：DESTDIR 支持是 0.9.585 才有的。拿更旧的包做「覆盖升级」时，
+        # 它的 install.sh 会**忽略 DESTDIR 直接写真实 /**，把 chroot 里 dpkg 管的文件覆盖掉
+        # （dpkg -V 一片 ??5??????、doc 目录丢文件），然后 $UDEST 里什么都没有，
+        # 断言只报一句语焉不详的「旧版 CLI 自报 未知」。这里直接跳过并说明原因。
+        skip "旧包 $OLD_VER 的 install.sh 不支持 DESTDIR（< 0.9.585），跳过覆盖升级验证（否则会写进真实 /）"
     elif ! DESTDIR="$UDEST" sh "$UTOP/install.sh" >"$WORK/up-old.log" 2>&1; then
         bad "旧版 $OLD_VER 安装失败"; tail -5 "$WORK/up-old.log"
+    elif [ ! -x "$UDEST/usr/bin/pinyin_ime_cli" ]; then
+        # 装完 $DEST 里没有 CLI = install.sh 没认 DESTDIR，已经污染了真实 root。
+        bad "旧版 $OLD_VER 安装后 DESTDIR 内无 CLI（install.sh 忽略了 DESTDIR，已写进真实 /）"
     else
         ok "旧版 $OLD_VER 装上"
         gotver=$("$UDEST/usr/bin/pinyin_ime_cli" --version 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p' | head -1)
@@ -350,7 +361,7 @@ else
     ok "卸载后安装清单已删"
 fi
 
-log "汇总：ok=$ok_n fail=$fail_n"
+log "汇总：ok=$ok_n fail=$fail_n skip=$skip_n"
 if [ "$fail_n" -ne 0 ]; then
     echo "TAR SMOKE | FAIL"
     exit 1
