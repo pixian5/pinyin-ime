@@ -26,6 +26,18 @@ case "$1" in
             mkdir -p "${CONF%/*}" 2>/dev/null || true
             cp -f "$TEMPLATE" "$CONF" 2>/dev/null || true
         fi
+
+        # v0.9.618：装完自查「解码数据到没到位」。包内不带 sc.dict / zh_CN.lm（与发行版共享），
+        # 缺 libime-data 时输入法面板照常加载、打拼音候选永远为空 —— 现象很像「输入法坏了」。
+        # 依赖已补（Depends: libime-data），但 `dpkg -i --force-depends`、手工解包、镜像里被裁剪
+        # 这几种路子仍会落到这个状态，所以这里给一句话 + 可复制的修法。只提示，绝不失败。
+        # 目录可用 PINYIN_IME_LIBIME_DATA_DIR 覆盖（测试用，避免动系统目录）。
+        DATA_DIR="${PINYIN_IME_LIBIME_DATA_DIR:-/usr/share/libime}"
+        if [ ! -e "$DATA_DIR/sc.dict" ] && [ ! -e "$DATA_DIR/zh_CN.lm" ]; then
+            echo "pinyin-ime: 未找到解码数据（$DATA_DIR/sc.dict 与 zh_CN.lm 都不存在）。" >&2
+            echo "pinyin-ime: 输入法会加载成功但候选为空；请执行: apt-get install -y libime-data" >&2
+            echo "pinyin-ime: 装好后可运行 pinyin_ime_cli --check-install 复查" >&2
+        fi
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)
         ;;

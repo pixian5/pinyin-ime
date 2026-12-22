@@ -1,3 +1,16 @@
+pinyin-ime (0.9.618-1) unstable; urgency=medium
+
+  * 修「装完候选永远为空」：packaging/debian/control 的两个包都补上 libime-data 依赖
+    （包内刻意不带 sc.dict / zh_CN.lm，由发行版 libime-data 提供；漏掉时 apt/dpkg 都不会替用户装）。
+    rpm 侧一直是硬 Requires，两条通道此前不一致，而静态守卫只查了 scripts/build_packages.sh
+  * ci_static 新增三条守卫：debian/control 主包与 CLI 包都要有 libime-data、postinst 要给缺数据提示
+    （负对照：把依赖删掉立刻判红）
+  * postinst 装完自查解码数据，缺失时打印一句修法（apt-get install -y libime-data），只提示不失败
+  * deb_build_smoke 新增两条断言：装好后 dpkg -s pinyin-ime 的 Depends 含 libime-data；
+    把 PINYIN_IME_LIBIME_DATA_DIR 指到空目录时 postinst 必须「提示 + 返回 0」
+
+ -- pixian <pixian@localhost>  Wed, 23 Dec 2026 01:40:00 +0800
+
 pinyin-ime (0.9.617-1) unstable; urgency=medium
 
   * all_smoke 的 deb 通道从「两遍装包 + 两遍生命周期」压成一遍：第一遍只构建

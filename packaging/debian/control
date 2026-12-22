@@ -10,7 +10,12 @@ Homepage: https://gitcode.com/laotongtian/pinyin-ime
 
 Package: pinyin-ime
 Architecture: any
-Depends: libimecore0, libimepinyin0, fcitx5, ${shlibs:Depends}
+# v0.9.618：以前这里漏了 libime-data，于是一条「包本身干净、装完却没候选」的路子长期开着：
+# 包内不带 sc.dict / zh_CN.lm（刻意与发行版共享，避免文件冲突），发行版那份由 libime-data 提供。
+# 少这个依赖时 apt/dpkg 都不会替用户装它 -> 面板能加载、打拼音候选始终为空，
+# 而 rpm 侧一直是硬 Requires（spec 第 29 行），两条通道行为不一致。
+# 静态守卫也只查了 scripts/build_packages.sh（单包 deb），没查本文件，所以漏了没人拦。
+Depends: libimecore0, libimepinyin0, libime-data, fcitx5, ${shlibs:Depends}
 Description: Linux pinyin input method based on libime
  pinyin-ime is a Linux pinyin input method engine based on libime.
  It provides both a command-line interface (pinyin_ime_cli) and a
@@ -34,9 +39,10 @@ Architecture: any
 # 实测报 `trying to overwrite '/usr/bin/pinyin_ime_cli', which is also in package pinyin-ime 0.9.573`。
 # 因此放宽到 `<< 0.9.574`，覆盖所有历史单包；0.9.574 起 build_packages.sh 的 deb 不再装 CLI。
 # Replaces 用 `<=`（连同版单包也能接管），Breaks 只能用 `<<`（同版主包不能和自己互斥）。
-Replaces: pinyin-ime (<= 0.9.617)
+Replaces: pinyin-ime (<= 0.9.618)
 Breaks: pinyin-ime (<< 0.9.592)
-Depends: libimecore0, libimepinyin0, ${shlibs:Depends}
+# v0.9.618：CLI 同样是解码器，缺 sc.dict / zh_CN.lm 时只能吐空候选，依赖与主包一致。
+Depends: libimecore0, libimepinyin0, libime-data, ${shlibs:Depends}
 Description: Command-line pinyin input method (standalone CLI)
  Standalone command-line interface for pinyin-ime, without fcitx5 dependency.
  Useful for testing, scripting, and headless environments.

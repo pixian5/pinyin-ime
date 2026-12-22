@@ -1090,6 +1090,14 @@ check "spec 不再打包 sc.dict" bash -c '! grep -q "^/usr/share/libime/sc.dict
 check "deb 依赖 libime-data" grep -q 'libime-data' scripts/build_packages.sh
 check "deb 不依赖不存在的 libime meta 包" bash -c '! grep -q "fcitx5, libime, libime-data" scripts/build_packages.sh'
 check "deb 依赖 libime 实现库" grep -q 'libimecore0, libimepinyin0' scripts/build_packages.sh
+# v0.9.618：上面两条只查了 scripts/build_packages.sh（单包 deb 路径），真正发布的 deb 是
+# dpkg-buildpackage 按 packaging/debian/control 建出来的 —— 那里漏掉 libime-data 时，
+# 上面的守卫一条都不会叫，用户却会装到一个「能加载、候选永远为空」的输入法。逐包查。
+check "debian/control 主包依赖 libime-data" bash -c \
+    "awk '/^Package: pinyin-ime$/{f=1} f&&/^Depends:/{print; exit}' packaging/debian/control | grep -q libime-data"
+check "debian/control CLI 包依赖 libime-data" bash -c \
+    "awk '/^Package: pinyin-ime-cli$/{f=1} f&&/^Depends:/{print; exit}' packaging/debian/control | grep -q libime-data"
+check "deb postinst 在缺数据时给安装提示" grep -q 'libime-data' packaging/debian/pinyin-ime.postinst
 check "stage_rootfs 支持不带数据" grep -q 'with_data' scripts/build_packages.sh
 check "runtime 包生成 uninstall.sh" grep -q 'uninstall.sh' scripts/build_packages.sh
 check "打包前校验 CLI 版本与 VERSION 一致" grep -q 'validate_cli_version' scripts/build_packages.sh

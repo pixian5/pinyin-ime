@@ -26,16 +26,24 @@
 - `/etc/xdg/fcitx5/conf/classicui.conf` 由 postinst 在**不存在时**创建默认值；用户已有该文件则
   完全不动（包括字体很小、主题不匹配这类「看起来像 bug」的情况）。
 
-## 性能门（RSS / 冷热 P95）在当前测试环境无法复现
+## 性能门（RSS / 冷热 P95）怎么测、门槛是多少
 
-- `scripts/release_check.sh` 会阻断「缺 `release/<ver>/perf-summary.json`」这一项，本版**确实没有**该文件。
-- 原因不是没测，而是测不了：`scripts/run_input_regression_252.sh` 的计时依赖 LD_PRELOAD 探针
-  （`latency_probe.cpp`）在 fcitx5 进程里 hook addon 的 `noteProfileKey`/`updateUI`；在本机 chroot
-  （`/home/user/chroots/noble24`）里跑单条用例，功能判定 `PASS L01`，但 `gate.tsv` 不产生样本，
-  汇总只能报「未捕获 gate 样本」。RSS 侧同理：chroot 内无法 `mount -t proc`（`permission denied`），
-  读不到 `/proc/<pid>/smaps`。
-- 结论：本版**不给性能数字**，也不用臆造数字放行。要在发布前补上这一门，需要一个能挂 `/proc` 的
-  容器/虚拟机，或本机装上 GTK3 python 绑定后在宿主直接跑（宿主当前缺 `gi`，且没有装 addon）。
+v0.9.615 起性能门是**真在跑的**，v0.9.616 起连「装进系统的 addon」也要跑，v0.9.617 起这些数字
+与当轮构建的 deb 同源。以前那套「本环境测不了、所以本版不给性能数字」的说法已经作废。
+
+- 入口：`packaging/deb_perf_smoke.sh`（装两枚 deb → 用包里的 `.so` 跑 20 条真实输入 → 断言
+  样本数、功能、指标 → 默认卸包）；`preflight --with-packages` 的 `all_smoke` 也会在
+  「全新首装」那一遍里跑同样的 20 条，两者断言完全相同。
+- 探针注入依赖两条前提，缺一条就会「功能全对、延迟 0 样本」：
+  ① 打包链接选项里**不能**有 `-Wl,-Bsymbolic-functions`（`packaging/debian/rules` 里用
+  `DEB_LDFLAGS_STRIP` 摘掉，脚本会先断言这一点）；② 回归要在能读到 `/proc` 的环境里跑
+  （本机 chroot 没有 `/proc` 挂载，用 `unshare -m` + `mount --rbind /proc` 临时挂）。
+- 阈值（十进制）：启动稳态 `whole_rss_kb ≤ 82000`、真实输入后 `whole_rss_loaded_kb ≤ 120000`、
+  addon 映射 `addon_rss_kb ≤ 70000`、冷 P95 `≤ 10ms`、热 P95 `≤ 8ms`。
+- 两个 RSS 口径不可混用：`whole_rss_kb` 是「刚开始输入前的稳态」（与 0.9.252 soak 同义），
+  `whole_rss_loaded_kb` 是「打完一轮之后」。实测 3 轮 69.5MB → 107.1MB → 107.1MB，后两轮零增长，
+  属于一次性驻留（词典/候选缓存），不是泄漏。
+- 0.9.617 实测：启动 69,648kB、输入后 107,024kB、addon 684kB、冷 5.647ms、热 4.624ms、gate 229 样本。
 
 ## 门禁覆盖不到的地方
 

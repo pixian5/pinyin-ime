@@ -242,11 +242,30 @@ if [ "$DO_INSTALL" -eq 1 ]; then
         fail=1
     else
         echo "  ok   dpkg -i 成功（含 pinyin-ime-cli 接管 /usr/bin/pinyin_ime_cli）"
+        # v0.9.618：解码数据必须随依赖装上。0.9.617 及以前的 deb 漏了 libime-data，
+        # 装完「能加载、候选永远为空」而这里只断言 DOCTOR RESULT ok —— 数据缺失在 chroot 里
+        # 恰好因为手工装过 libime-data 而被掩盖。现在两条都断言：包声明的 Depends 与装后实际状态。
+        DEP_LINE=$($SUDO chroot "$CHROOT" dpkg -s pinyin-ime 2>/dev/null | grep '^Depends:' | head -1)
+        case "$DEP_LINE" in
+            *libime-data*) echo "  ok   包声明的依赖含 libime-data" ;;
+            *) echo "  FAIL 包声明的依赖缺 libime-data（装完会候选为空）：${DEP_LINE:-无 Depends 行}" >&2; fail=1 ;;
+        esac
         RES=$($SUDO chroot "$CHROOT" /usr/bin/pinyin_ime_cli --check-install 2>&1 | grep '^DOCTOR | RESULT' | tail -1)
         case "$RES" in
             *"RESULT ok"*) echo "  ok   装完 --check-install: $RES" ;;
             *) echo "  FAIL 装完自检未 ok: ${RES:-无输出}" >&2; fail=1 ;;
         esac
+        # 负对照：把解码数据目录指到一个空目录，postinst 必须「提示 + 仍然返回 0」。
+        # 这条保护的是「缺数据时用户能看懂怎么修」，而不是让安装失败。
+        $SUDO chroot "$CHROOT" mkdir -p /tmp/pinyin-ime-empty-data >/dev/null 2>&1 || true
+        HINT_OUT=$($SUDO chroot "$CHROOT" env PINYIN_IME_LIBIME_DATA_DIR=/tmp/pinyin-ime-empty-data \
+            sh /var/lib/dpkg/info/pinyin-ime.postinst configure 2>&1); HINT_RC=$?
+        if [ "$HINT_RC" -eq 0 ] && printf '%s' "$HINT_OUT" | grep -q 'libime-data'; then
+            echo "  ok   缺解码数据时 postinst 给提示且不失败（负对照）"
+        else
+            echo "  FAIL 缺解码数据时 postinst 未按预期提示/返回非 0（rc=$HINT_RC）：$HINT_OUT" >&2
+            fail=1
+        fi
         if bash "$ROOT/scripts/addon_runtime_smoke.sh" >"$ADDON_LOG" 2>&1; then
             echo "  ok   装完 addon 冒烟通过（fcitx5 真加载）"
         else

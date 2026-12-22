@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.617`
+当前源码版本：`0.9.618`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **修「装完候选永远为空」：deb 少了 `libime-data`（0.9.618）**：包内刻意不带 `sc.dict`/`zh_CN.lm`（避免与发行版撞文件），却忘了在 `packaging/debian/control` 声明依赖——`apt install` 不会替用户装词典，装完面板能加载、打拼音候选永远为空；rpm 侧一直是硬 `Requires`，两条通道不一致。静态守卫当年只查了 `scripts/build_packages.sh`（早期单包路径），真正出货的 `debian/control` 一路没人拦，且 chroot 里恰好装着 `libime-data` 让所有功能冒烟都绿。现在两个包都补 `Depends: libime-data`，`ci_static` 新增三条守卫（含负对照），`postinst` 装完自查并打印可复制的修法，`deb_build_smoke` 断言「装好后 Depends 含 libime-data」+「数据缺位时 postinst 提示且返回 0」。详见 [正文](docs/20261223-0140-deb缺libime-data依赖导致候选为空-豆包.md) · [当前开发进度](docs/20261223-0140-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0140-下一步待实现-豆包.md)。
 - **deb 通道只跑一遍、性能证据与包同源（0.9.617）**：`all_smoke` 的 deb 段从「装 3 遍包、跑 2 遍生命周期」压成「装 2 遍、跑 1 遍」，第二遍 `--clean --reuse --perf` 一次做完全新首装 + 20 条真实输入 + 生命周期；`preflight` 的 `deb_perf` 在本轮已被覆盖时如实记 skip（`--only all_smoke,deb_perf` 从 634s 降到 564s）。顺带修两个「摘要说谎」：摘要里的 `version` 以前写死 `0.9.255`（现在读仓库 `VERSION`，`release_check` 两个字段都断言），以及摘要跑完即弃导致发布目录取不到（现在留到 `$CHROOT/tmp/reg-deb-perf/summary.json`）。详见 [正文](docs/20261223-0047-deb流水合并与性能证据同源-豆包.md) · [当前开发进度](docs/20261223-0047-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0047-下一步待实现-豆包.md)。
 - **装出来的 addon 也进性能门（0.9.616）**：新增 `packaging/deb_perf_smoke.sh` —— 真装两枚 deb、用包里的 `.so` 跑 20 条真实输入，断言 `gate_samples>0` 且 `perf_gate` 通过，默认卸包复原；接进 `preflight.sh` 可选步骤 `deb_perf`。0.9.615 那个「功能全绿、延迟 0 样本」的坑以后不会再静默复发。详见 [正文](docs/20261222-2320-deb性能冒烟进preflight-豆包.md) · [当前开发进度](docs/20261222-2320-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2320-下一步待实现-豆包.md)。
 - **修「性能门永远测不到东西」（0.9.615）**：Ubuntu 默认 LDFLAGS 里的 `-Wl,-Bsymbolic-functions` 把 addon 内部调用绑死在自身，LD_PRELOAD 探针抢占不到符号 → `gate.tsv` 一条样本都不产生（功能全对、延迟永远 0 样本）。摘掉该链接选项后立刻恢复 20 条样本（冷 5.5ms / 热 3.8ms）；同一次真实输入里顺带采整进程 VmRSS 与 addon 映射 RSS，产出真 `perf-summary.json`。详见 [正文](docs/20261222-2245-性能门探针被Bsymbolic打死-豆包.md) · [当前开发进度](docs/20261222-2245-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2245-下一步待实现-豆包.md)。

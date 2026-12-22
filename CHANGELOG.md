@@ -1,3 +1,13 @@
+## v0.9.618 (2026-12-23)
+
+- 修「装完候选永远为空」：`packaging/debian/control` 主包与 CLI 包都补 `Depends: libime-data`。包内刻意不带 `sc.dict`/`zh_CN.lm`（与发行版共享避免撞文件），漏声明时 apt 不会替用户装词典 → 面板能加载、候选恒空；rpm 侧一直是硬 `Requires`，两通道此前不一致
+- 根因是守卫盯错了文件：`ci_static` 当年只查 `scripts/build_packages.sh`（早期单包路径），真正出货的 `dpkg-buildpackage` + `packaging/debian/control` 没人查；chroot 里恰好装着 libime-data，功能冒烟全绿
+- `ci_static` 新增三条守卫（主包/CLI 包 Depends + postinst 提示），负对照：删掉依赖立刻判红
+- `postinst` 装完自查 `$(PINYIN_IME_LIBIME_DATA_DIR:-/usr/share/libime)`，缺数据时打印 `apt-get install -y libime-data` + 复查命令，只提示不失败
+- `deb_build_smoke` 新增两条真装断言：`dpkg -s pinyin-ime` 的 Depends 含 libime-data；把数据目录指到空目录时 postinst 提示且返回 0
+- `packaging/release/KNOWN-LIMITS.md` 重写「性能门无法复现」整节（该说法自 0.9.615 起已作废），改为测法、两条前提、五项阈值与 0.9.617 实测
+- 0.9.618 实测：all_smoke tar 31s / rpm 37s / deb 542s 全绿；deb 通道 ok 计数 56 条（含两条新断言）；`release/0.9.618` 4/4 OK；perf-summary 启动 69,920kB / 输入后 106,860kB / 冷 4.975ms / 热 4.359ms；longspan 0.9.243→0.9.618 ok=13 fail=0
+
 ## v0.9.617 (2026-12-23)
 
 - deb 通道合并：`deb_build_smoke.sh` 新增 `--no-lifecycle` / `--perf`，`deb_perf_smoke.sh` 新增 `--no-uninstall`；`all_smoke` 的 deb 通道改为「第一遍只构建（301s）+ 第二遍 `--clean --reuse --perf` 一次做完全新首装、`--check-install`、addon 冒烟、20 条真实输入、生命周期」。装包 3 遍→2 遍、生命周期 2 遍→1 遍，性能数字第一次就是这一轮构建的这份 deb
