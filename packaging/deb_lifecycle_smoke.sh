@@ -71,6 +71,16 @@ for f in "$CHROOT$MAIN" "$CHROOT$CLI"; do
 done
 
 # ---------- A) conffile 语义 ----------
+# v0.9.613：分段时间观测。此前只有全段总耗时（125s），说不清哪段贵，
+# 优化全靠猜。这里每进一段就报「本段/累计」，只在输出多几行、不参与断言。
+START_T0=$(date +%s)
+MARK_T0=$START_T0
+mark() {
+    local now; now=$(date +%s)
+    printf '  ..   计时 %-30s %3ss（累计 %ss）\n' "$1" "$((now - MARK_T0))" "$((now - START_T0))"
+    MARK_T0=$now
+}
+
 log "A) conffile：升级/重装保留用户修改"
 in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >$L_INSTALL 2>&1 \
     && ok "A 包安装成功" || { bad "A 包安装失败（$L_INSTALL）"; tail -5 $L_INSTALL; }
@@ -78,6 +88,7 @@ in_chroot "dpkg -i --auto-deconfigure --force-confold $MAIN $CLI" >$L_INSTALL 2>
 # ---------- A2) 装出来的 CLI 真的出对字（v0.9.594）----------
 # 与 tar/rpm 同一套 helper。deb 走真实 dpkg -i 装到 chroot 的 /usr，所以这里跑的是
 # 「用户装完就用」的那个二进制（tar 是 DESTDIR 副本、rpm 是隔离 root 副本）。
+mark "A 段（装/重装/升级）"
 log "A2) 装出来的 CLI 出字核对（10 例）"
 source "$ROOT/packaging/lib/cli_top1_check.sh"
 HAVE_LM=1
@@ -134,6 +145,7 @@ else
 fi
 
 # ---------- B) 字体可见性（classicui 指向的字体必须真被 fontconfig 认识） ----------
+mark "A2 段（CLI 出字 10 例）"
 log "B) 字体可见性：classicui 的字体名必须解析到随包文件"
 FAMILY=$(in_chroot "grep -m1 '^Font=' $CONF 2>/dev/null" | sed 's/^Font=//; s/^"//; s/".*$//; s/[[:space:]]*[0-9]*$//')
 if [ -n "$FAMILY" ]; then
@@ -149,6 +161,7 @@ else
 fi
 
 # ---------- C) purge 干净度 ----------
+mark "B 段（字体可见性）"
 log "C) purge：不残留包文件"
 # 用户数据不属于包，purge 后必须还在（否则就是动了用户数据）
 in_chroot "mkdir -p /root/.local/share/pinyin-ime && echo smoke > /root/.local/share/pinyin-ime/user_dict.txt" >/dev/null 2>&1
@@ -186,6 +199,7 @@ else
 fi
 
 # ---------- D) 双通道文件集合对齐 ----------
+mark "C 段（purge）"
 log "D) 双通道文件集合对齐"
 if [ "$QUICK" -eq 1 ]; then
     skip "--quick：跳过双通道集合对比（需 B 通道包与 addon 重编）"
@@ -233,6 +247,7 @@ fi
 # 设计口径（postinst 注释里写着）：随包字体装进去后立刻 `fc-cache -f`，
 # 但**刷新失败只是延后生效，不该让 dpkg 红**。这条以前只有正向覆盖（跑一次装包），
 # 从没证明过「fc-cache 挂了也不会失败」——万一哪天有人把 `|| true` 删了，正向路径照样全绿。
+mark "D 段（B 通道构建+集合对比）"
 log "D) postinst 的 fc-cache 失败不阻塞安装（负例）"
 LC_CTRL="/tmp/lc_ctrl_$$"
 LC_FAKE="/tmp/lc_fakebin_$$"
@@ -266,6 +281,7 @@ in_chroot "rm -rf $LC_CTRL $LC_FAKE" >/dev/null 2>&1
 #
 # 现场实测结论（2026-12-22，chroot noble24）：升级 rc=0、用户改过的内容原样保留、
 # 不产生 .dpkg-bak、`dpkg -L` 不再列 /etc 路径。E 段把这个结论钉住。
+mark "D 段（fc-cache 负例）"
 log "E) 旧布局（/etc 归包 conffile）→ 新布局升级"
 E_OLD=/tmp/lifecycle-oldlayout.deb
 E_SYNTH_LOG="$LCM_TMP/synth.log"
@@ -329,9 +345,19 @@ if [ "$fail_n" -eq 0 ]; then
 fi
 
 # ---------- 收尾：把包装回去，保持 chroot 状态可用 ----------
-log "恢复：重新装上 A 通道包"
-in_chroot "dpkg -i --auto-deconfigure $MAIN $CLI" >/dev/null 2>&1 \
-    && ok "已恢复安装" || bad "恢复安装失败（chroot 里现在没装 pinyin-ime）"
+mark "E 段（旧布局升级）"
+log "恢复：把包装回去"
+# v0.9.613：E 段跑成功时，chroot 里已经是「新包 + CLI 都 configured」的状态，
+# 再 `dpkg -i` 一遍纯属重复（实测 19s，占全段 15%）。只在状态不对时才重装。
+RESTORED=0
+if in_chroot "dpkg-query -W -f='\${Status} \${Version}\n' pinyin-ime-cli pinyin-ime 2>/dev/null | grep -c '^install ok installed ${VER}-1\$' | grep -qx 2"; then
+    ok "E 段结束时包已是当前版本且 configured（跳过重复重装）"
+    RESTORED=1
+fi
+if [ "$RESTORED" -eq 0 ]; then
+    in_chroot "dpkg -i --auto-deconfigure $MAIN $CLI" >/dev/null 2>&1 \
+        && ok "已恢复安装" || bad "恢复安装失败（chroot 里现在没装 pinyin-ime）"
+fi
 
 # v0.9.612：E 段会把「用户改过的 classicui.conf」（Font="User Own Font 14"）留在 chroot 里。
 # postinst 的语义是「目标已存在就不动」，所以收尾重装也不会把它换回来 —— 于是后面任何
@@ -343,6 +369,8 @@ if in_chroot "grep -q 'User Own Font 14' $CONF" >/dev/null 2>&1; then
         || bad "清理 E 段用户配置痕迹失败（后续步骤可能受影响）"
 fi
 
+mark "收尾重装"
+mark "收尾"
 log "汇总：ok=$ok_n fail=$fail_n skip=$skip_n"
 if [ "$fail_n" -ne 0 ]; then
     echo "LIFECYCLE SMOKE | FAIL"
