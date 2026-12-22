@@ -68,6 +68,14 @@ if [ -s "$PERF_SUMMARY" ]; then
     if [ -n "$hv" ] && [ "$hv" != "$VERSION" ]; then
         ng "性能摘要 version=$hv 与 VERSION=$VERSION 不一致（回归脚本未读仓库 VERSION？）"
     fi
+    # v0.9.617：性能数字必须来自「装进系统的那份 addon」，不是仓库自编译产物。
+    # 只有从 dpkg 装出来的 .so 才能代表用户实际拿到的包；仓库产物测出来再绿也不算发布证据。
+    ap=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('addon_path','') or '')" "$PERF_SUMMARY" 2>/dev/null)
+    case "$ap" in
+        /usr/lib/*) ok "性能证据来自已装 addon：$ap" ;;
+        "")         warn "性能摘要缺 addon_path（老摘要），无法确认被测 addon 来自安装包" ;;
+        *)          ng "性能摘要 addon_path=$ap 不在 /usr/lib 下（测的是仓库产物，不是发布包）" ;;
+    esac
     if [ "$pv" = "$VERSION" ]; then
         ok "性能摘要版本=$pv（与本版一致，version 字段同为 $pv）"
     elif [ -z "$pv" ]; then

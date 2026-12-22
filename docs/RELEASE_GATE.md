@@ -112,3 +112,16 @@ bash scripts/test_perf_gate_negatives.sh
   也兼容 `whole_rss_peak_kb` / `addon_rss_peak_kb` / `first_p95_ms` 别名；旧摘要
   缺 `hot_p95_ms` 时按 cold 同值兼容，仍受 8ms 热路径限制。
 - 整进程与 addon 是两种口径：addon-only 关闭 classicui，整进程包含 classicui/候选窗字体，不能拿 addon 数字冒充整进程。
+
+## 4. 发版必跑清单（v0.9.617 起）
+
+- **全量发版** = `sudo -n bash scripts/preflight.sh --with-packages`（默认 16 步 + `all_smoke` / `release_dir` /
+  `deb_perf` / `longspan` 四个可选步骤）。只跑默认 16 步**不足以**宣布可发布：那 16 步里没有一条真的装包。
+- `all_smoke` 的 deb 通道自 v0.9.617 起一次做完「全新首装 + `--check-install` + addon 冒烟 +
+  20 条真实输入 + 生命周期」（第二遍 `--clean --reuse --perf`），因此同一轮里的 `deb_perf` 步骤会被如实记为
+  skip 并注明「已由 all_smoke 覆盖」。看到这条 skip 是正常的，看到「跑了但 0 样本」才是问题。
+- 单独复查装出来的 addon 时用 `sudo -n bash packaging/deb_perf_smoke.sh`（默认装包→跑 20 条→卸包），
+  它同时把回归摘要留到 `$CHROOT/tmp/reg-deb-perf/summary.json`，供 `make_release_dir.sh` 装配
+  `release/<ver>/perf-summary.json`。
+- `release_check.sh` 对性能摘要断言三件事：① 四项指标不超阈值；② `version` 与 `release_version` 都等于 `VERSION`；
+  ③ `addon_path` 必须在 `/usr/lib/` 下 —— 即这些数字来自**安装进系统的包**，而不是仓库自编译产物。
