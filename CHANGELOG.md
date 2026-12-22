@@ -1,3 +1,9 @@
+## v0.9.610 (2026-12-23)
+
+- tar（便携包）安装不再覆盖用户已有的 `/etc/xdg/fcitx5/conf/classicui.conf`：内容不同就保留并打印原因
+- 被保留的用户配置不写进 `installed-files.txt`，`uninstall.sh` 因此不会删掉它（此前会被静默吃掉 + 卸载清掉）
+- tar 冒烟新增 5 条断言：不覆盖、日志有说明、清单不含、CLI 仍装机、卸载后用户文件仍在
+
 ## v0.9.609 (2026-12-23)
 
 - 修真故障：已有非本包 `/etc/xdg/fcitx5/conf/classicui.conf` 时 dpkg 判 conffile 冲突，非交互安装直接失败

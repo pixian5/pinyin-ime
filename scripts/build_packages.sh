@@ -293,15 +293,32 @@ fi
 # v0.9.595：DEST 为空表示「真装到 /」，此时 `mkdir -p ""` 会报 cannot create directory
 # 并因 set -e 直接退出——即「不带 DESTDIR 的默认安装」整条路是坏的（此前冒烟全都带 DESTDIR，没人发现）。
 mkdir -p "${DEST:-/}"
-# v0.9.609：这里加 etc 存在性守卫——即使某天 etc/ 不再随包，也不该让 tar 返回非 0
-# 把整条安装打断（set -e 下就是这么死的）。
+# usr/ 树整棵覆盖（程序文件，用户不该改；覆盖升级本来就该换新）。
+tar cf - usr | tar xf - -C "${DEST:-/}"
+# v0.9.610：etc/ 下的配置文件**不覆盖用户已有的不同内容**。
+# 0.9.609 只修了 deb（模板 + postinst 按需创建），tar 还是「整树覆盖」——
+# 而 tar 恰恰是风险最高的一条：它不打招呼就把用户手写的
+# /etc/xdg/fcitx5/conf/classicui.conf（字体/主题）换成随包版本，用户只会看到
+# 「候选窗字体突然变丑」。这里改成逐文件比对：
+#   目标不存在        → 装（并在清单登记，卸载时删我们自己的那份）
+#   目标存在且内容相同 → 什么都不做（等价覆盖，但仍登记，因为它确实是我们装的）
+#   目标存在且内容不同 → 保留用户的，**不登记**（登记了卸载就会删掉用户配置）
+# 只有 /etc 一层需要这么小心；usr 树与 libime 数据不动。
 if [ -d etc ]; then
-    tar cf - usr etc | tar xf - -C "${DEST:-/}"
-else
-    tar cf - usr | tar xf - -C "${DEST:-/}"
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        rel="/${f#./}"
+        if [ -e "$DEST$rel" ] && ! cmp -s "$f" "$DEST$rel"; then
+            echo "保留 existing $rel（与本包内容不同，未覆盖；如需本包默认值请先删掉它再装）"
+            KEPT_ETC="${KEPT_ETC:-} $rel"
+            continue
+        fi
+        mkdir -p "$(dirname "$DEST$rel")"
+        cp -p "$f" "$DEST$rel"
+    done <<LIST_EOF
+$(find etc -type f 2>/dev/null)
+LIST_EOF
 fi
-# 注：tar 通道仍按原行为「整树覆盖」——/etc/xdg/fcitx5/conf/classicui.conf 直接随包落下。
-# 只有 deb 两个通道改成了「模板 + postinst 按需创建」（见 docs/20261223-1010-…）。
 # 记录本次安装的文件（相对路径，不带 DEST 前缀），供 uninstall.sh 精确删除。
 # 记相对路径的好处：同一个包换个 DESTDIR 也能卸载，不用改清单。
 LIST="$DEST/usr/share/doc/pinyin-ime/installed-files.txt"
@@ -310,6 +327,13 @@ NEWLIST=$(mktemp)
 # v0.9.595：包里有 usr **和 etc**（classicui.conf），清单却只收 usr ——
 # 结果是 /etc 下的文件卸载时永远删不掉，而「零残留」断言只核清单里的条目，测不出来。
 find usr etc -type f 2>/dev/null | sed 's#^#/#' > "$NEWLIST"
+# v0.9.610：上面「保留用户的 etc 配置」时那几行不能留在清单里，否则 uninstall 会删用户的文件。
+if [ -n "${KEPT_ETC:-}" ]; then
+    for rel in $KEPT_ETC; do
+        grep -vxF "$rel" "$NEWLIST" > "$NEWLIST.tmp" 2>/dev/null || true
+        mv "$NEWLIST.tmp" "$NEWLIST"
+    done
+fi
 # v0.9.592：覆盖升级时清掉「旧版有、新版没有」的文件。
 # 不做的话这些文件永远留着：uninstall 只按**当前**清单删，旧清单早被覆盖，
 # 于是升级过的机器越用越脏（deb/rpm 由包管理器处理，tar 只能自己来）。

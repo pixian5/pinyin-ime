@@ -1,3 +1,9 @@
+pinyin-ime (0.9.610-1) unstable; urgency=medium
+
+  * tar（便携包）不再覆盖用户已有的 /etc 配置：目标文件存在且内容与包内不同时保留用户的、
+    并且不写进安装清单（否则 uninstall 会删掉用户手写的 classicui.conf）
+  * tar_smoke 新增「已有用户配置 → 安装不覆盖、日志说明原因、清单不含它、卸载不删」5 条断言
+
 pinyin-ime (0.9.609-1) unstable; urgency=medium
 
   * 修真故障：机器上已存在非本包的 /etc/xdg/fcitx5/conf/classicui.conf 时，dpkg 判 conffile 冲突，

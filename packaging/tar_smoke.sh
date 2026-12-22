@@ -361,6 +361,46 @@ else
     ok "卸载后安装清单已删"
 fi
 
+# ---------- 5. 用户的 /etc 配置不能被吃掉（v0.9.610） ----------
+# 0.9.609 只修了 deb；tar 一直是「整树覆盖」——用户手写的 classicui.conf
+# （字体/主题）会被静默换成随包版本，而 tar 恰恰是最容易没有包管理器兜底的通道。
+log "已有用户配置时安装（必须保留用户内容、且卸载不能删它）"
+KDEST="$WORK/keep-root"
+KCONF="$KDEST/etc/xdg/fcitx5/conf/classicui.conf"
+rm -rf "$KDEST"; mkdir -p "$(dirname "$KCONF")"
+printf '[Appearance]\nFont="User Own Font 14"\nTheme=user-theme\n' > "$KCONF"
+if DESTDIR="$KDEST" sh "$TOPDIR/install.sh" >"$WORK/keep-install.log" 2>&1; then
+    ok "已有用户配置时安装成功（不因冲突失败）"
+else
+    bad "已有用户配置时安装失败"; tail -5 "$WORK/keep-install.log"
+fi
+if grep -q 'User Own Font 14' "$KCONF" 2>/dev/null; then
+    ok "用户已有 classicui.conf 未被覆盖（字体仍是用户的）"
+else
+    bad "用户已有 classicui.conf 被随包版本覆盖了（tar 通道吃用户配置）"
+fi
+if grep -q '保留' "$WORK/keep-install.log" 2>/dev/null; then
+    ok "安装日志说明了保留原因（用户看得见为什么没换）"
+else
+    bad "安装日志没有任何保留提示（静默跳过等于难以排查）"
+fi
+if grep -qxF '/etc/xdg/fcitx5/conf/classicui.conf' "$KDEST/usr/share/doc/pinyin-ime/installed-files.txt" 2>/dev/null; then
+    bad "被保留的用户配置仍写进了安装清单（卸载会删掉用户的文件）"
+else
+    ok "被保留的用户配置未写进安装清单"
+fi
+if [ -s "$KDEST/usr/bin/pinyin_ime_cli" ]; then
+    ok "保留用户配置不影响其余文件落地（CLI 已装）"
+else
+    bad "保留用户配置时其余文件没装上（早退？）"
+fi
+DESTDIR="$KDEST" sh "$TOPDIR/uninstall.sh" >"$WORK/keep-uninstall.log" 2>&1 || true
+if grep -q 'User Own Font 14' "$KCONF" 2>/dev/null; then
+    ok "卸载后用户的 classicui.conf 仍在"
+else
+    bad "卸载把用户的 classicui.conf 删了"
+fi
+
 log "汇总：ok=$ok_n fail=$fail_n skip=$skip_n"
 if [ "$fail_n" -ne 0 ]; then
     echo "TAR SMOKE | FAIL"
