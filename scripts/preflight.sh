@@ -809,14 +809,22 @@ if should_run real_app_matrix; then
             if command -v "$c" >/dev/null 2>&1; then RAM_PROOT=$(command -v "$c"); break; fi
         done
     fi
+    # v0.9.619：这段原来的判定写错了——`[ "$RAM_OK" -eq 1 ] && RAM_WHY="缺 chroot"` 会无条件
+    # 把 RAM_WHY 写成「缺 chroot」，且「缺 proot」时 RAM_OK 仍是 1，于是照样去跑脚本、拿到
+    # exit 2 被记成 PREFLIGHT FAIL。矩阵缺的是**外部二进制**（1.8MB 的 proot 5.5），
+    # 不是产品坏了，必须如实 SKIP 并给出可复制的修法。
     RAM_OK=1
-    [ -d "$RAM_ROOT" ] || RAM_OK=0
-    if [ "$RAM_OK" -eq 1 ] && [ -n "$RAM_PROOT" ] && ! "$RAM_PROOT" --version 2>&1 | grep -q 'v5\.5'; then
+    RAM_WHY=""
+    if [ ! -d "$RAM_ROOT" ]; then
+        RAM_OK=0
+        RAM_WHY="缺 chroot $RAM_ROOT"
+    elif [ -z "$RAM_PROOT" ]; then
+        RAM_OK=0
+        RAM_WHY="缺 proot 5.5（Electron 需要 clone3）：curl -L -o /tmp/proot55 https://github.com/proot-me/proot/releases/download/v5.5.0/proot && chmod +x /tmp/proot55"
+    elif ! "$RAM_PROOT" --version 2>&1 | grep -q 'v5\.5'; then
         RAM_OK=0
         RAM_WHY="$(basename "$RAM_PROOT") 不是 proot 5.5（Electron 需要 clone3）"
     fi
-    [ "$RAM_OK" -eq 1 ] && RAM_WHY="缺 chroot $RAM_ROOT"
-    [ "$RAM_OK" -eq 1 ] || [ -n "$RAM_PROOT" ] || RAM_WHY="缺 proot 5.5"
     if [ "$RAM_OK" -eq 0 ]; then
         step=$((step + 1))
         logf '\n=== [%d/%d] real app matrix ===\n' "$step" "$TOTAL"
