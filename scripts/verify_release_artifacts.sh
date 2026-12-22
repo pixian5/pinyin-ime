@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# scripts/verify_release_artifacts.sh —— 用「用户真正拿到的东西」验一遍发布页
+#
+# 仓库里所有功能断言跑的都是本机构建的产物；发布页上的包是另一回事（可能上传错、
+# 可能漏传、可能 SHA 与内容不符）。本脚本走完整用户路径：
+#   1) gh release download 拉某个 tag 的全部附件（默认 = VERSION）；
+#   2) sha256sum -c SHA256SUMS，逐个核对；
+#   3) 把两个 deb 拷进 chroot，dpkg -i 真装；
+#   4) pinyin_ime_cli --check-install（DOCTOR 逐项自检，含 libime-data/词典/字体/addon）；
+#   5) 3 条拼音走行模式，断言首候选正确（候选为空 = 缺词典这类问题会当场露出来）；
+#   6) 默认跑完把包装回去（--keep 可保留现场）。
+#
+# 用法：
+#   sudo -n bash scripts/verify_release_artifacts.sh            # 验当前 VERSION
+#   sudo -n bash scripts/verify_release_artifacts.sh 0.9.624    # 验指定版本
+#   sudo -n bash scripts/verify_release_artifacts.sh --download-only
+# 退出码：0 通过；2 参数/环境；3 下载或 SHA 校验失败；4 安装/自检失败；5 候选不对。
+
+set -euo pipefail
+
+REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+CHROOT=${CHROOT:-/home/user/chroots/noble24}
+SLUG=${SLUG:-pixian5/pinyin-ime}
+KEEP=0
+DOWNLOAD_ONLY=0
+FROM_DIR=""
+VER=""
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --keep) KEEP=1 ;;
+        --download-only) DOWNLOAD_ONLY=1 ;;
+        --from-dir) FROM_DIR="$2"; shift ;;
+        --from-dir=*) FROM_DIR="${1#*=}" ;;
+        -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+        -*) echo "!! 未知参数：$1" >&2; exit 2 ;;
+        *) VER="$1" ;;
+    esac
+    shift
+done
+[ -n "$VER" ] || VER=$(tr -d '[:space:]' < "$REPO_DIR/VERSION")
+TAG="v$VER"
+
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/verify-release.XXXXXX")"
+# 下载目录独立（root 跑时要交给 SUDO_USER 写，$_TMPD 本身是 700 root）
+_DLDIR="$(mktemp -d "${TMPDIR:-/tmp}/verify-dl.XXXXXX")"
+chmod 777 "$_DLDIR"
+trap 'rm -rf "$_TMPD" "$_DLDIR"' EXIT
+
+log() { printf 'VERIFY REL | %s\n' "$*"; }
+
+log "目标 $TAG（$SLUG）"
+if [ -n "$FROM_DIR" ]; then
+    # 已在普通用户身份下下载好（gh 的登录态在用户家目录，sudo 下没有）
+    cp "$FROM_DIR"/* "$_TMPD/dl/" 2>/dev/null || true
+    log "复用已下载附件 $FROM_DIR"
+else
+    if ! command -v gh >/dev/null 2>&1; then
+        echo "!! 缺 gh（GitHub CLI），无法下载发布附件" >&2
+        exit 2
+    fi
+    mkdir -p "$_TMPD/dl"
+    # gh 的登录态在用户家目录：在 sudo（root）下要借 SUDO_USER 的身份下载，
+    # 否则报「To authenticate, please run gh auth login」。
+    GH=(gh)
+    if [ "$(id -u)" -eq 0 ]; then
+        # 嵌套 sudo 会把 SUDO_USER 改成 root（preflight 里就是这种），所以先看显式指定的
+        # VERIFY_DL_USER，再退到 SUDO_USER，最后退到「仓库目录的属主」。
+        _du="${VERIFY_DL_USER:-${SUDO_USER:-}}"
+        if [ -z "$_du" ] || [ "$_du" = "root" ]; then
+            _du=$(stat -c %U "$REPO_DIR")
+        fi
+        if [ -n "$_du" ] && [ "$_du" != "root" ]; then
+            _uhome=$(getent passwd "$_du" | cut -d: -f6)
+            GH=(sudo -u "$_du" env "HOME=${_uhome:-/home/$_du}" gh)
+        fi
+    fi
+    if ! "${GH[@]}" release download "$TAG" -R "$SLUG" -D "$_DLDIR" >"$_TMPD/dl.log" 2>&1; then
+        # 「还没发布」与「下载坏了」必须分开：全链跑在发布之前，tag 天然还不存在。
+        if ! "${GH[@]}" release view "$TAG" -R "$SLUG" >/dev/null 2>&1; then
+            log "SKIP: $TAG 尚未发布（发布后再跑本步骤即可验发布页）"
+            exit 0
+        fi
+        echo "!! 下载失败：$TAG" >&2
+        tail -5 "$_TMPD/dl.log" >&2
+        exit 3
+    fi
+    cp "$_DLDIR"/* "$_TMPD/dl/" 2>/dev/null || true
+    log "已下载 $(ls -1 "$_TMPD/dl" | wc -l) 个附件"
+fi
+
+if [ ! -f "$_TMPD/dl/SHA256SUMS" ]; then
+    echo "!! 发布页缺 SHA256SUMS（用户无法自校验）" >&2
+    exit 3
+fi
+if ! (cd "$_TMPD/dl" && sha256sum -c SHA256SUMS >"$_TMPD/sha.log" 2>&1); then
+    echo "!! SHA256SUMS 校验失败：" >&2
+    grep -v ': OK$' "$_TMPD/sha.log" >&2 || true
+    exit 3
+fi
+log "SHA256SUMS 全过（$(grep -c ': OK$' "$_TMPD/sha.log") 项）"
+
+# 附件里必须有用户可直接安装的三条通道
+for pat in "pinyin-ime_${VER}-*_amd64.deb" "pinyin-ime-cli_${VER}-*_amd64.deb" \
+           "pinyin-ime-${VER}-1.*.rpm" "pinyin-ime-runtime-${VER}-*.tar.gz"; do
+    # shellcheck disable=SC2086
+    if ! ls "$_TMPD"/dl/$pat >/dev/null 2>&1; then
+        echo "!! 发布页缺产物：$pat" >&2
+        exit 3
+    fi
+done
+log "四条产物齐全（deb×2 / rpm / runtime）"
+
+if [ "$DOWNLOAD_ONLY" -eq 1 ]; then
+    log "DOWNLOAD ONLY 完成"
+    exit 0
+fi
+
+if [ "$(id -u)" -ne 0 ]; then
+    # 真装要 root，下载不需要：把已下载目录交给 sudo 重入，避免 sudo 下 gh 没有登录态。
+    if sudo -n true 2>/dev/null; then
+        log "切换到 root 做真装（sudo -n）"
+        exec sudo -n env CHROOT="$CHROOT" SLUG="$SLUG" \
+            bash "$REPO_DIR/scripts/verify_release_artifacts.sh" \
+            --from-dir "$_DLDIR" ${KEEP:+$([ "$KEEP" -eq 1 ] && echo --keep)} "$VER"
+    fi
+    echo "!! 需要 root 才能进 chroot 真装（sudo -n 不可用）" >&2
+    exit 2
+fi
+if [ ! -d "$CHROOT" ]; then
+    echo "!! chroot 不存在：$CHROOT" >&2
+    exit 2
+fi
+
+REL_DIR="$CHROOT/tmp/verify-rel"
+rm -rf "$REL_DIR"
+mkdir -p "$REL_DIR"
+cp "$_TMPD"/dl/pinyin-ime_*_amd64.deb "$_TMPD"/dl/pinyin-ime-cli_*_amd64.deb "$REL_DIR"/
+
+cleanup_pkgs() {
+    chroot "$CHROOT" bash -lc 'dpkg -r pinyin-ime pinyin-ime-cli >/dev/null 2>&1 || true' || true
+}
+
+if ! chroot "$CHROOT" bash -lc \
+        'dpkg -i /tmp/verify-rel/pinyin-ime-cli_*_amd64.deb /tmp/verify-rel/pinyin-ime_*_amd64.deb' \
+        >"$_TMPD/dpkg.log" 2>&1; then
+    echo "!! dpkg -i 失败：" >&2
+    tail -15 "$_TMPD/dpkg.log" >&2
+    [ "$KEEP" -eq 1 ] || cleanup_pkgs
+    exit 4
+fi
+log "dpkg -i 成功"
+
+if ! chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install' \
+        >"$_TMPD/check.log" 2>&1; then
+    echo "!! --check-install 未通过：" >&2
+    tail -20 "$_TMPD/check.log" >&2
+    [ "$KEEP" -eq 1 ] || cleanup_pkgs
+    exit 4
+fi
+log "--check-install OK（$(grep -c '^DOCTOR | ' "$_TMPD/check.log") 项）"
+
+# 候选冒烟：候选恒空（缺 libime-data）或首候选错，都会在这里露出来
+CASES=$'jintiantianqihenhao\t今天天气很好\nnihao\t你好\nwoxihuanshurufa\t我喜欢输入法'
+fail=0
+while IFS=$'\t' read -r pinyin expect; do
+    [ -n "$pinyin" ] || continue
+    got=$(printf '%s\n' "$pinyin" | chroot "$CHROOT" bash -lc \
+          '/usr/bin/pinyin_ime_cli --user-data /tmp/verify-rel/ud 2>/dev/null' | head -1 | cut -f1)
+    if [ "$got" = "$expect" ]; then
+        log "  候选 ok  $pinyin → $got"
+    else
+        log "  候选 FAIL $pinyin → '${got}'（期望 $expect）"
+        fail=1
+    fi
+done <<< "$CASES"
+
+[ "$KEEP" -eq 1 ] || cleanup_pkgs
+if [ "$fail" -ne 0 ]; then
+    echo "!! 候选冒烟未通过（发布包可能缺词典或装错版本）" >&2
+    exit 5
+fi
+log "OK（$TAG 发布包可用：下载→校验→真装→自检→上屏）"

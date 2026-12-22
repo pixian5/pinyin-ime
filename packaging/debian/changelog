@@ -1,3 +1,12 @@
+pinyin-ime (0.9.625-1) unstable; urgency=medium
+
+  * 新增 verify_release_artifacts.sh：从 GitHub Release 下载 → 校验 SHA → chroot 真装 → --check-install
+    → 3 条拼音上屏，验证「用户真正拿到的包」
+  * preflight 新增可选步骤 release_artifacts（别名 relverify）；未发布版本如实 SKIP
+  * ci_static 七条守卫
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 07:25:00 +0800
+
 pinyin-ime (0.9.624-1) unstable; urgency=medium
 
   * 真实应用矩阵开跑前清理「自己上一轮留下的孤儿客户端」（按 PINYIN_IME_MATRIX 标记 + 死显示判定）

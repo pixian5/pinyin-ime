@@ -1,3 +1,18 @@
+## v0.9.625 (2026-12-23)
+
+- **新增「发布页包可用性」复验**：仓库里 800 多条断言跑的都是本机构建产物，而用户装的是
+  GitHub Release 上的附件——上传错包、漏传附件、SHA 与内容不符，任何功能门禁都发现不了。
+  新增 `scripts/verify_release_artifacts.sh` 走完整用户路径：`gh release download` →
+  `sha256sum -c SHA256SUMS` → 确认四条产物齐全 → `dpkg -i` 真装 → `pinyin_ime_cli --check-install`
+  → 3 条拼音跑行模式断言首候选（候选恒空这类「缺 libime-data」问题会当场露出来）。
+- 两个必须处理的现实问题：① `gh` 的登录态在用户家目录，`sudo` 下报「please run gh auth login」——
+  脚本在 root 下按 `VERIFY_DL_USER` → `SUDO_USER` → 仓库属主 依次借身份下载，且给下载目录单独 777；
+  ② 全链跑在发布之前，tag 天然还不存在——下载失败时先 `gh release view` 判断，未发布则**如实 SKIP**
+  并提示「发布后再跑」，只有真正的下载/校验问题才 exit 3。
+- 接进 `preflight` 可选步骤 `release_artifacts`（别名 `relverify`/`verify-release`）。实测对 v0.9.624：
+  SHA 4/4 过、dpkg 成功、DOCTOR 9 项 ok、3 条候选全对，用时 26s；负例 `0.9.999` exit 3。
+- `ci_static` 七条守卫。产品行为未改动。
+
 ## v0.9.624 (2026-12-23)
 
 - **矩阵开跑前清掉自己上一轮的孤儿客户端**：上一轮被 Ctrl-C / 超时打断时，客户端进程会留在

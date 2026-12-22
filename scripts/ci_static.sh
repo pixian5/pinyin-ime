@@ -670,6 +670,15 @@ check "矩阵 qterm 视图排除 icons" grep -q 'if entry.name == "icons"' scrip
 check "矩阵客户端带孤儿标记" grep -q 'env\["PINYIN_IME_MATRIX"\] = "1"' scripts/real_app_matrix.py
 check "矩阵清理器保护自身与父进程" bash -c 'grep -q "protected = {me, os.getppid(), 1}" scripts/real_app_matrix.py'
 check "矩阵开跑前调用孤儿清理" grep -q 'reap_orphan_clients()' scripts/real_app_matrix.py
+# v0.9.625：发布页包复验。仓库里所有断言跑的都是本机构建产物，发布页上的包是另一回事
+# （上传错/漏传/SHA 与内容不符都不会被任何功能门禁发现）。这条守住「有且只有一条路验发布页」。
+check "发布包复验脚本存在且可执行" test -x scripts/verify_release_artifacts.sh
+check "发布包复验先校验 SHA256SUMS" grep -q 'sha256sum -c SHA256SUMS' scripts/verify_release_artifacts.sh
+check "发布包复验做真装与自检" bash -c 'grep -q "dpkg -i" scripts/verify_release_artifacts.sh && grep -q -- "--check-install" scripts/verify_release_artifacts.sh'
+check "发布包复验有候选冒烟" grep -q '候选 ok' scripts/verify_release_artifacts.sh
+check "发布包复验未发布时如实 SKIP" grep -q '尚未发布（发布后再跑本步骤' scripts/verify_release_artifacts.sh
+check "发布包复验在 sudo 下借用户身份下载" grep -q 'VERIFY_DL_USER' scripts/verify_release_artifacts.sh
+check "preflight 接发布包复验步骤" grep -q 'verify_release_artifacts.sh' scripts/preflight.sh
 # v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
 # 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
 check "9 个主力脚本日志落私有临时目录" bash -c '

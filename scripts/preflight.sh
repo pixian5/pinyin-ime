@@ -15,9 +15,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan real_app_matrix)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan real_app_matrix release_artifacts)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
-OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan real_app_matrix)
+OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan real_app_matrix release_artifacts)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -92,6 +92,9 @@ normalize_step() {
             ;;
         real_app_matrix|realapps|real-apps|apps)
             printf '%s\n' real_app_matrix
+            ;;
+        release_artifacts|relverify|rel-verify|verify-release)
+            printf '%s\n' release_artifacts
             ;;
         longspan|longspan_upgrade|upgrade_long)
             printf '%s\n' longspan
@@ -835,6 +838,16 @@ fi
 # 而它覆盖的正是「输入法在终端/浏览器/Electron 里到底能不能打中文」这件用户最关心的事。
 # 本轮首次重跑发现三条环境问题（HOME 不可写、XDG_RUNTIME_DIR 不存在、idle 判定竞态），都已修；
 # 只有让它默认跟着 --with-packages 跑，才不会又静默漂走。
+# v0.9.625：用发布页上的包（不是本机构建产物）走一遍用户路径。
+# 这是唯一能暴露「上传错包 / 漏传附件 / SHA 与内容不符」的步骤：下载 → sha256 → dpkg 真装 →
+# --check-install → 3 条拼音上屏。代价是一次下载 + 一次真装，故放在可选步骤里。
+if should_run release_artifacts; then
+    run_step "verify_release_artifacts.sh (发布页包可用性)" "release_artifacts" \
+        sudo -n env VERIFY_DL_USER="${SUDO_USER:-}" \
+        bash scripts/verify_release_artifacts.sh
+fi
+
+
 if should_run real_app_matrix; then
     RAM_ROOT="${REAL_APP_ROOT:-${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}}"
     RAM_PROOT="${PROOT_BIN:-}"
