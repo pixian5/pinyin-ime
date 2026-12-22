@@ -1,3 +1,16 @@
+## 0.9.619 — 门禁卫生：/tmp 固定名日志不再跨身份互相踩
+
+- 现象：`sudo bash scripts/preflight.sh --with-packages` 与普通用户单跑交替时，`ci_static`
+  里若干自测会突然红，还 tail 出上一轮的旧日志。最坑的一次显示「热路径 P95 8.001ms > 8.000ms」，
+  看起来是性能回归，实际那条命令压根没跑（重定向就失败了）。
+- 根因：/tmp 带 sticky 位，且本机 root 缺 `CAP_DAC_OVERRIDE`——先 sudo 跑留下 root 文件，
+  普通用户写不进；先普通用户跑留下 user 文件，root 也写不进。两个方向都会伪装成产品失败。
+- 修：新增 `scripts/fix_tmp_collisions.sh`（按属主交还当前身份，从脚本自身 grep 路径清单），
+  `preflight.sh` / `packaging/deb_build_smoke.sh` / `scripts/run_real_app_matrix_proot.sh` 开头各调一次；
+  `test_perf_gate_negatives.sh`、`test_dist_clean.sh`、`test_filter_perf_history.py` 改用私有临时目录；
+  矩阵 `prepare_user_env()` 对 `/tmp/ram_home` 属主自愈。产品行为未改动。
+
+
 ## v0.9.618 (2026-12-23)
 
 - 修「装完候选永远为空」：`packaging/debian/control` 主包与 CLI 包都补 `Depends: libime-data`。包内刻意不带 `sc.dict`/`zh_CN.lm`（与发行版共享避免撞文件），漏声明时 apt 不会替用户装词典 → 面板能加载、候选恒空；rpm 侧一直是硬 `Requires`，两通道此前不一致

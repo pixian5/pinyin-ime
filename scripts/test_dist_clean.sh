@@ -15,16 +15,16 @@ mkdir -p "$TMP/dist"
 echo 'fake package' > "$TMP/dist/old.rpm"
 git -C "$TMP" add -f dist/old.rpm
 
-if "$SCRIPT" "$TMP" >/tmp/dist_clean_negative.log 2>&1; then
+if "$SCRIPT" "$TMP" >$TMP/dist_clean_negative.log 2>&1; then
     echo "DIST_CLEAN_TEST FAIL: 已跟踪 dist 产物时未失败" >&2
-    cat /tmp/dist_clean_negative.log >&2
+    cat $TMP/dist_clean_negative.log >&2
     exit 1
 fi
 
 git -C "$TMP" rm --cached -q dist/old.rpm
-if ! "$SCRIPT" "$TMP" >/tmp/dist_clean_positive.log 2>&1; then
+if ! "$SCRIPT" "$TMP" >$TMP/dist_clean_positive.log 2>&1; then
     echo "DIST_CLEAN_TEST FAIL: 未跟踪 dist 产物时误报" >&2
-    cat /tmp/dist_clean_positive.log >&2
+    cat $TMP/dist_clean_positive.log >&2
     exit 1
 fi
 

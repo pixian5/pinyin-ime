@@ -90,7 +90,11 @@ def main() -> int:
     cases = [
         check("mixed", mixed, rc=0, want="kept 2"),
         check("version_filter", mixed, "--version", "0.9.346", rc=0,
-              want="version 0.9.346 kept 1/5", output=Path("/tmp/perf-filter-version.tsv")),
+              # v0.9.618：固定写 /tmp/perf-filter-version.tsv 在「先 sudo 跑门禁、再以普通用户跑」
+              # 时会炸——/tmp 带 sticky，root 建的同名文件普通用户 replace 不上去，现象是这条自测
+              # 突然红而逻辑没坏（本机实测过一次）。改成每次运行自己的临时目录。
+              want="version 0.9.346 kept 1/5",
+              output=Path(tempfile.mkdtemp(prefix="perf-filter-test.")) / "version.tsv"),
         check("host_filter", mixed, "--host", "hostB", rc=0, want="kept 1"),
         check(
             "host_key_mismatch",

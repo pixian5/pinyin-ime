@@ -6,6 +6,10 @@
 # 控制终端（xterm 打开 /dev/tty 需要）。fcitx5 仍在 chroot 内普通进程里跑，
 # 不放在 proot 里，避免 libsystemd sd-event 在 proot 下的断言崩溃。
 set -u
+# v0.9.619：矩阵 `/tmp/ram_home` 若上次是别的身份建的（sudo 跑门禁 vs 普通用户单跑）就写不进去，
+# 表现是四个客户端「窗口未出现」。跑之前先把属主交还给当前身份（失败不阻断，脚本自身也会自愈）。
+_h="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.."
+[ -x "$_h/scripts/fix_tmp_collisions.sh" ] && bash "$_h/scripts/fix_tmp_collisions.sh" >&2 || true
 ROOT=${REAL_APP_ROOT:-/home/user/chroots/noble24}
 if [ ! -x "$ROOT/bin/bash" ]; then
     echo "SKIP: REAL_APP_ROOT=$ROOT 不是可用的 chroot 根目录" >&2

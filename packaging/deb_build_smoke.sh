@@ -17,6 +17,9 @@
 # 环境：CHROOT（默认 /home/user/chroots/noble24）、WORK（chroot 内构建目录，默认 /tmp/debbuild/src）
 # 退出码：0 通过；2 环境缺失（chroot / debhelper / rsync）；3 构建或断言失败。
 set -uo pipefail
+# v0.9.619：deb 冒烟在 /tmp 用不少固定文件名，且本机 root 缺 CAP_DAC_OVERRIDE（改身份跑就写不进去）。
+# 先把属主交还给当前身份，免得断言因为 Permission denied 假红。
+[ -x "$(dirname "$0")/../scripts/fix_tmp_collisions.sh" ] && bash "$(dirname "$0")/../scripts/fix_tmp_collisions.sh" >&2 || true
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHROOT=${CHROOT:-/home/user/chroots/noble24}

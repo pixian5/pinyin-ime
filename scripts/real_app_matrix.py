@@ -1072,6 +1072,14 @@ def prepare_user_env():
     这里统一改到 /tmp 下的可写目录，并把实际路径记进结果，避免「看起来是产品回归」的误判。
     """
     home = Path(os.environ.get("REAL_APP_HOME", "/tmp/ram_home"))
+    # v0.9.619：上一次矩阵可能是别的身份跑的（sudo 跑门禁 vs 普通用户单跑），/tmp/ram_home
+    # 属主一变就写不进去；本机 root 连「覆盖别人 644 的文件」都 Permission denied。
+    # 这里先按需把属主改成自己，建目录失败时直接报出来（别再伪装成「窗口未出现」）。
+    if home.exists() and not os.access(str(home), os.W_OK):
+        try:
+            os.chown(str(home), os.getuid(), os.getgid())
+        except Exception as exc:  # noqa: BLE001 - 改不动就把原因带出去
+            print(f"MATRIX ENV | {home} 不可写且改不了属主：{exc}", file=sys.stderr)
     for sub in (".config/fcitx5", ".cache", ".nedit", ".local/share", "run"):
         (home / sub).mkdir(parents=True, exist_ok=True)
     run = home / "run"

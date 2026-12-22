@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.618`
+当前源码版本：`0.9.619`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,8 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **门禁卫生：`/tmp` 固定名日志不再跨身份互相踩（0.9.619）**：`sudo preflight` 与普通用户单跑交替时，`ci_static` 里几条自测会突然红，还会 tail 出上一轮的旧日志——最坑的一次显示「热路径 P95 8.001ms > 8.000ms」，看着像性能回归，实际那条命令连重定向都没成功。根因是 `/tmp` 带 sticky 位、且本机 root 缺 `CAP_DAC_OVERRIDE`：sudo 跑完留下的 root 文件普通用户写不进，反过来 root 也写不进 user 的文件。修法是新增 `scripts/fix_tmp_collisions.sh`（按属主把路径交还当前身份，清单从脚本自身 grep 出来），在 `preflight` / deb 冒烟 / 矩阵入口开头各调一次；三个自测脚本改用私有临时目录；矩阵 `HOME` 属主自愈。产品行为未改动。详见 [正文](docs/20261223-0255-tmp固定名日志跨身份踩踏-豆包.md) · [当前开发进度](docs/20261223-0255-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0255-下一步待实现-豆包.md)。
+
 - **7 客户端真实应用矩阵首次重跑：3/7 → 7/7，并接进 preflight（0.9.618）**：这份矩阵自 0.9.243 起 375 个版本没跑过，首跑 gtk4-demo / qterminal / nedit / xterm 全线判红。逐个查日志后确认**产品没问题**：proot 里 `HOME` 不可写（nedit 建不了 `~/.nedit`）、`XDG_RUNTIME_DIR` 不存在（qterminal 起不来）、X11 客户端缺可写缓存，加上 `idle` 判定「睡 0.6s 只读一次」的竞态（同版本重跑 +10ms 就绿）。修法是统一准备可写 `HOME`/`XDG_RUNTIME_DIR`、把 idle 改成轮询到最后一键之后的刷新，并新增 preflight 可选步骤 `real_app_matrix`（别名 `realapps`），缺 proot 5.5 时如实记 skip。实测 `--only real_app_matrix` 两连绿、164s、7/7。详见 [正文](docs/20261223-0245-真实应用矩阵首次重跑3到7-豆包.md) · [当前开发进度](docs/20261223-0140-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0140-下一步待实现-豆包.md)。
 - **修「装完候选永远为空」：deb 少了 `libime-data`（0.9.618）**：包内刻意不带 `sc.dict`/`zh_CN.lm`（避免与发行版撞文件），却忘了在 `packaging/debian/control` 声明依赖——`apt install` 不会替用户装词典，装完面板能加载、打拼音候选永远为空；rpm 侧一直是硬 `Requires`，两条通道不一致。静态守卫当年只查了 `scripts/build_packages.sh`（早期单包路径），真正出货的 `debian/control` 一路没人拦，且 chroot 里恰好装着 `libime-data` 让所有功能冒烟都绿。现在两个包都补 `Depends: libime-data`，`ci_static` 新增三条守卫（含负对照），`postinst` 装完自查并打印可复制的修法，`deb_build_smoke` 断言「装好后 Depends 含 libime-data」+「数据缺位时 postinst 提示且返回 0」。详见 [正文](docs/20261223-0140-deb缺libime-data依赖导致候选为空-豆包.md) · [当前开发进度](docs/20261223-0140-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0140-下一步待实现-豆包.md)。
 - **deb 通道只跑一遍、性能证据与包同源（0.9.617）**：`all_smoke` 的 deb 段从「装 3 遍包、跑 2 遍生命周期」压成「装 2 遍、跑 1 遍」，第二遍 `--clean --reuse --perf` 一次做完全新首装 + 20 条真实输入 + 生命周期；`preflight` 的 `deb_perf` 在本轮已被覆盖时如实记 skip（`--only all_smoke,deb_perf` 从 634s 降到 564s）。顺带修两个「摘要说谎」：摘要里的 `version` 以前写死 `0.9.255`（现在读仓库 `VERSION`，`release_check` 两个字段都断言），以及摘要跑完即弃导致发布目录取不到（现在留到 `$CHROOT/tmp/reg-deb-perf/summary.json`）。详见 [正文](docs/20261223-0047-deb流水合并与性能证据同源-豆包.md) · [当前开发进度](docs/20261223-0047-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0047-下一步待实现-豆包.md)。

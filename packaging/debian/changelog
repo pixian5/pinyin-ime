@@ -1,4 +1,4 @@
-pinyin-ime (0.9.618-1) unstable; urgency=medium
+pinyin-ime (0.9.619-1) unstable; urgency=medium
 
   * 修「装完候选永远为空」：packaging/debian/control 的两个包都补上 libime-data 依赖
     （包内刻意不带 sc.dict / zh_CN.lm，由发行版 libime-data 提供；漏掉时 apt/dpkg 都不会替用户装）。

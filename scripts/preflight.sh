@@ -418,6 +418,13 @@ run_step() {
         "$step" "$TOTAL" "$name" "$elapsed"
 }
 
+# v0.9.619：先擦一次「sudo 留下的 /tmp 固定名日志」。
+# 本机跑全量必须 root（要进 chroot），跑完 /tmp 里那些 /tmp/rc_out.log、/tmp/perf_gate_case.log
+# 就归 root；接着以普通用户跑 ci_static 时 `>/tmp/...` 直接 Permission denied，断言被记成红，
+# 还会 tail 出上一轮的旧日志（真踩过三次，其中一次疑似「热路径 P95 8.001 超限」，实际根本没跑）。
+# 这一步只把属主交还给 SUDO_UID，不删文件、不改内容，失败也不阻断。
+bash scripts/fix_tmp_collisions.sh 2>&1 | sed 's/^/  /' >&2 || true
+
 if should_run ci_static; then
     run_step "ci_static.sh" "ci_static" bash scripts/ci_static.sh
 fi

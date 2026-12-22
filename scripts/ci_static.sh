@@ -653,6 +653,14 @@ check "perf trend 记录自测" python3 -S scripts/test_perf_trend.py
 check "统一阈值配置自测" python3 -S scripts/test_perf_thresholds.py
 check "机型校验脚本自测" python3 -S scripts/test_check_host_model.py
 check "样本过滤脚本自测" python3 -S scripts/test_filter_perf_history.py
+# v0.9.619：自测日志别写 /tmp 固定名。/tmp 带 sticky 位，sudo 跑过一次后普通用户连重定向都
+# 打不开，门禁会「莫名其妙红」并显示上一轮旧日志（真踩过三次）。这两条只是防止改回去。
+check "性能门负例日志用私有临时目录" grep -q 'mktemp -d' scripts/test_perf_gate_negatives.sh
+check "性能门负例不再写 /tmp 固定名" bash -c '! grep -q ">/tmp/perf_gate_case.log" scripts/test_perf_gate_negatives.sh'
+check "样本过滤自测输出用私有临时目录" grep -q 'tempfile.mkdtemp' scripts/test_filter_perf_history.py
+check "dist 清理负例不写 /tmp 固定名" bash -c '! grep -q ">/tmp/dist_clean_" scripts/test_dist_clean.sh'
+check "tmp 属主清理脚本存在且可执行" test -x scripts/fix_tmp_collisions.sh
+check "preflight 调 tmp 属主清理" grep -q 'fix_tmp_collisions.sh' scripts/preflight.sh
 check "趋势分组开关自测" python3 -S scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 -S scripts/test_gate_threshold.py
 check "基线自伤审计自测" python3 -S scripts/test_gate_baseline_audit.py
