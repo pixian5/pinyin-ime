@@ -1,3 +1,14 @@
+## v0.9.621 (2026-12-23)
+
+- `scripts/rebuild_gate_cli.sh` 开头也调 `fix_tmp_collisions.sh`：它写 `/tmp/pinyin_ime_cli.sh`（wrapper），
+  sudo 跑过门禁后普通用户 `mv` 上去会 `Operation not permitted`——和 0.9.619 修的 /tmp 固定名日志同一类。
+- `ci_static` 加一条守卫：会写 `/tmp` 的入口脚本必须调清理脚本。
+- **0.9.620 发版实证**：`preflight --with-packages` 21 步全绿（ci_static / cpp / addon / probe / bench /
+  peak30 / tar_smoke 14s / all_smoke 389s / release_dir / longspan 76s / 矩阵 134s 7/7），
+  `release/0.9.620` 已发布：<https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.620>，
+  下载回来 `sha256sum -c` OK。perf：启动 69,508kB / 输入后 106,780kB / 冷 4.423ms / 热 4.037ms。
+
+
 ## v0.9.620 (2026-12-23)
 
 - **发布通道落地**：新增 `scripts/publish_release.sh`——校验 `release/<ver>/` 的 4 产物 + `SHA256SUMS`

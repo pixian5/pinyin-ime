@@ -125,3 +125,21 @@ bash scripts/test_perf_gate_negatives.sh
   `release/<ver>/perf-summary.json`。
 - `release_check.sh` 对性能摘要断言三件事：① 四项指标不超阈值；② `version` 与 `release_version` 都等于 `VERSION`；
   ③ `addon_path` 必须在 `/usr/lib/` 下 —— 即这些数字来自**安装进系统的包**，而不是仓库自编译产物。
+
+## 5. 发布到 GitHub Release（0.9.620 起）
+
+装配完 `release/<ver>/` 之后，发版还要多做一步——否则产物只在云电脑磁盘上（0.9.252 之后
+360+ 个版本就是这么"发"的，谁也没拿到）：
+
+```bash
+bash scripts/make_release_dir.sh          # 装配 release/<ver>/ + 生成 SHA256SUMS/INSTALL/RELEASE-NOTES
+bash scripts/publish_release.sh --dry-run  # 只校验 4 产物 + SHA256SUMS 并打印将执行的 gh 命令
+bash scripts/publish_release.sh            # 打 tag v<ver> → gh release create → 上传 7 附件
+```
+
+发完必须做**回环校验**（上传成功 ≠ 能下载）：
+
+```bash
+gh release download v<ver> --pattern SHA256SUMS --pattern 'pinyin-ime_*_amd64.deb' -D /tmp/dltest
+( cd /tmp/dltest && sha256sum -c <(grep "pinyin-ime_<ver>" SHA256SUMS) )
+```

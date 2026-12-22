@@ -16,6 +16,11 @@
 # 退出码：0 = 可用且版本一致；2 = 环境/参数错误；3 = 编译后版本仍不一致；1 = 编译失败。
 
 set -euo pipefail
+# v0.9.621：本脚本会写 /tmp/pinyin_ime_cli.sh（wrapper）。sudo 跑过门禁后该文件归 root，
+# 普通用户 `mv` 上去会 Operation not permitted——和 0.9.619 修的 /tmp 固定名日志同一类问题
+# （本机 root 缺 CAP_DAC_OVERRIDE，两个方向都换不了别人的文件）。先把属主交还给当前身份。
+_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ -x "$_root/scripts/fix_tmp_collisions.sh" ] && bash "$_root/scripts/fix_tmp_collisions.sh" >&2 || true
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CHROOT=${CHROOT:-/home/user/chroots/noble24}

@@ -670,6 +670,8 @@ check "发布脚本幂等（--clobber）" grep -q -- '--clobber' scripts/publish
 check "INSTALL 生成文案要求补 libime-data" grep -q 'libime-data' scripts/make_release_dir.sh
 check "INSTALL 生成文案含 --check-install" grep -q -- '--check-install' scripts/make_release_dir.sh
 check "README 有下载/安装入口" grep -q 'releases/latest' README.md
+# v0.9.621：会写 /tmp 的入口脚本必须先收属主（sudo 跑过后普通用户换不掉别人的文件）
+check "rebuild_gate_cli 先收 /tmp 属主" grep -q 'fix_tmp_collisions.sh' scripts/rebuild_gate_cli.sh
 check "趋势分组开关自测" python3 -S scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 -S scripts/test_gate_threshold.py
 check "基线自伤审计自测" python3 -S scripts/test_gate_baseline_audit.py
