@@ -738,7 +738,7 @@ fi
 # 本步骤只做「搬 + 核对 + 生成 SHA256SUMS」，约 5s；产物缺失时 make_release_dir.sh 会以退出码 2 说明缺哪枚。
 if should_run release_dir; then
     run_step "make_release_dir.sh (release/<ver> + sha256sum -c)" "release_dir" \
-        bash -c 'set -e; bash scripts/make_release_dir.sh >/tmp/release_dir.log 2>&1 || { tail -20 /tmp/release_dir.log; exit 2; }; v=$(tr -d "[:space:]" < VERSION); cd "release/$v"; sha256sum -c SHA256SUMS'
+        bash -c 'set -e; _RL=$(mktemp "${TMPDIR:-/tmp}/release-dir.XXXXXX"); bash scripts/make_release_dir.sh >"$_RL" 2>&1 || { tail -20 "$_RL"; rm -f "$_RL"; exit 2; }; rm -f "$_RL"; v=$(tr -d "[:space:]" < VERSION); cd "release/$v"; sha256sum -c SHA256SUMS'
 fi
 
 # v0.9.616：可选步骤——「装出来的 addon」也要能测到性能。

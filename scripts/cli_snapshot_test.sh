@@ -22,6 +22,10 @@
 #     不一致时给出「数据变了，不一定是代码回归」的提示；
 #   - 退出码: 0=全部一致, 1=有差异, 2=环境缺失。
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录（/tmp 带 sticky 位且本机 root
+# 缺 CAP_DAC_OVERRIDE，换身份跑门禁会 Permission denied，被记成断言失败并 tail 出旧日志）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cli-snapshot.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CASES="$ROOT/bench/snapshots/cli_cases.txt"
@@ -52,8 +56,8 @@ fi
 
 OUT="$(mktemp)"
 trap 'rm -f "$OUT"' EXIT
-if ! "$CLI" "${ARGS[@]}" > "$OUT" 2>/tmp/snap_err.log; then
-    echo "!! CLI 执行失败："; tail -5 /tmp/snap_err.log; exit 2
+if ! "$CLI" "${ARGS[@]}" > "$OUT" 2>$_TMPD/snap_err.log; then
+    echo "!! CLI 执行失败："; tail -5 $_TMPD/snap_err.log; exit 2
 fi
 
 n_cases=$(grep -cve '^\s*$' "$CASES")

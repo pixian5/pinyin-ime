@@ -11,6 +11,11 @@
 #
 # 退出码: 0=可发布, 1=有阻断项
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录。/tmp 带 sticky 位，且本机 root 缺
+# CAP_DAC_OVERRIDE——sudo 跑过门禁后普通用户写不进（反向亦然），重定向失败会被记成断言失败，
+# 还会 tail 出上一轮旧日志（0.9.619 就因此出现过假的性能回归）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/release-check.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -23,7 +28,7 @@ ok(){ PASS=$((PASS+1)); echo "  ✅ $*"; }
 ng(){ FAIL=$((FAIL+1)); BLOCKERS+=("$*"); echo "  ❌ $*"; }
 warn(){ WARN=$((WARN+1)); echo "  ⚠ $*"; }
 # check 名字 命令...；命令必须自行返回 0/非 0
-check(){ local name="$1"; shift; if "$@" >/tmp/rc_out.log 2>&1; then ok "$name"; else ng "$name"; sed -n '1,4p' /tmp/rc_out.log | sed 's/^/     /'; fi; }
+check(){ local name="$1"; shift; if "$@" >$_TMPD/out.log 2>&1; then ok "$name"; else ng "$name"; sed -n '1,4p' $_TMPD/out.log | sed 's/^/     /'; fi; }
 
 echo "=== 版本一致性（VERSION=$VERSION）==="
 check "VERSION 格式为 x.y.z" bash -c "echo '$VERSION' | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+$'"
@@ -99,10 +104,10 @@ check "ci_static.sh" bash scripts/ci_static.sh
 echo "=== 单元测试 ==="
 CXX="${CXX:-g++}"
 if command -v "$CXX" >/dev/null 2>&1; then
-    if "$CXX" -std=c++20 -O1 -Icpp cpp/quick_input_test.cpp -o /tmp/rc_qt >/tmp/rc_qt.log 2>&1; then
-        if /tmp/rc_qt >/tmp/rc_qt_run.log 2>&1; then ok "quick_input_test 全通过（$(grep -o '[0-9]* passed' /tmp/rc_qt_run.log | head -1)）"; else ng "quick_input_test 有失败"; tail -3 /tmp/rc_qt_run.log | sed 's/^/     /'; fi
+    if "$CXX" -std=c++20 -O1 -Icpp cpp/quick_input_test.cpp -o $_TMPD/qt >$_TMPD/qt.log 2>&1; then
+        if $_TMPD/qt >$_TMPD/qt_run.log 2>&1; then ok "quick_input_test 全通过（$(grep -o '[0-9]* passed' $_TMPD/qt_run.log | head -1)）"; else ng "quick_input_test 有失败"; tail -3 $_TMPD/qt_run.log | sed 's/^/     /'; fi
     else
-        ng "quick_input_test 编译失败"; sed -n 1,3p /tmp/rc_qt.log | sed 's/^/     /'
+        ng "quick_input_test 编译失败"; sed -n 1,3p $_TMPD/qt.log | sed 's/^/     /'
     fi
 else
     warn "无 $CXX，跳过单元测试"
@@ -136,15 +141,15 @@ if [ "$FULL" = 1 ]; then
     echo "=== 升级矩阵（deb）==="
     check "旧版→当前→回滚→卸载" bash scripts/test_upgrade_matrix.sh
     echo "=== fcitx5 运行时 ==="
-    if bash scripts/test_runtime_fcitx5.sh >/tmp/rc_runtime.log 2>&1; then
-        if grep -q "[SKIP]" /tmp/rc_runtime.log; then
-            warn "运行时测试跳过（$(head -1 /tmp/rc_runtime.log)）"
+    if bash scripts/test_runtime_fcitx5.sh >$_TMPD/runtime.log 2>&1; then
+        if grep -q "[SKIP]" $_TMPD/runtime.log; then
+            warn "运行时测试跳过（$(head -1 $_TMPD/runtime.log)）"
         else
-            ok "addon 在真实 fcitx5 中加载/注册（$(grep -o '[0-9]* 通过' /tmp/rc_runtime.log | tail -1)）"
+            ok "addon 在真实 fcitx5 中加载/注册（$(grep -o '[0-9]* 通过' $_TMPD/runtime.log | tail -1)）"
         fi
     else
         ng "fcitx5 运行时冒烟失败"
-        tail -4 /tmp/rc_runtime.log | sed 's/^/     /'
+        tail -4 $_TMPD/runtime.log | sed 's/^/     /'
     fi
     echo "=== 准确率评测 ==="
     check "准确率不低于基线" bash scripts/eval_chroot.sh

@@ -11,6 +11,11 @@
 #   bash scripts/sanitizer_test.sh          # 单测
 #   bash scripts/sanitizer_test.sh --cli    # 单测 + CLI（需 libime）
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录。/tmp 带 sticky 位，且本机 root 缺
+# CAP_DAC_OVERRIDE——sudo 跑过门禁后普通用户写不进（反向亦然），重定向失败会被记成断言失败，
+# 还会 tail 出上一轮旧日志（0.9.619 就因此出现过假的性能回归）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/sanitizer.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -30,14 +35,14 @@ export UBSAN_OPTIONS="print_stacktrace=1:halt_on_error=1"
 FAIL=0
 
 echo "=== 单测（ASan + UBSan）==="
-if $CXX -std=c++20 -O1 -g $SAN -Icpp cpp/quick_input_test.cpp -o /tmp/san_qt >/tmp/san_build.log 2>&1; then
-    if /tmp/san_qt >/tmp/san_run.log 2>&1; then
-        echo "  ✅ $(tail -1 /tmp/san_run.log)"
+if $CXX -std=c++20 -O1 -g $SAN -Icpp cpp/quick_input_test.cpp -o $_TMPD/qt >$_TMPD/build.log 2>&1; then
+    if $_TMPD/qt >$_TMPD/run.log 2>&1; then
+        echo "  ✅ $(tail -1 $_TMPD/run.log)"
     else
-        echo "  ❌ 运行期报错"; tail -12 /tmp/san_run.log; FAIL=1
+        echo "  ❌ 运行期报错"; tail -12 $_TMPD/run.log; FAIL=1
     fi
 else
-    echo "  ❌ 构建失败"; tail -5 /tmp/san_build.log; FAIL=1
+    echo "  ❌ 构建失败"; tail -5 $_TMPD/build.log; FAIL=1
 fi
 
 if [ "${1:-}" = "--cli" ]; then
@@ -47,22 +52,22 @@ if [ "${1:-}" = "--cli" ]; then
     if [ -z "$LIBIME_INC" ]; then
         echo "  ⚠ 缺 libime 头文件，跳过 CLI"; exit "$FAIL"
     fi
-    work=/tmp/san_cli
+    work=$_TMPD/cli
     cmake -S cpp -B "$work" -DCMAKE_BUILD_TYPE=Debug \
         -DCMAKE_CXX_FLAGS="$SAN -O1 -g" \
-        >/tmp/san_cli_cfg.log 2>&1 || { echo "  ⚠ 构建配置失败，跳过"; exit "$FAIL"; }
-    cmake --build "$work" -j"$(nproc)" --target pinyin_ime_cli >/tmp/san_cli_build.log 2>&1 \
-        || { echo "  ❌ CLI 构建失败"; tail -5 /tmp/san_cli_build.log; FAIL=1; exit "$FAIL"; }
-    : > /tmp/san_inputs.txt
-    for f in bench/holdout/*.tsv; do cut -f1 "$f" | head -60 >> /tmp/san_inputs.txt; done
-    cat bench/snapshots/cli_cases.txt >> /tmp/san_inputs.txt
-    local_args=(--batch /tmp/san_inputs.txt --top1 --quiet --user-data /tmp/san_ud)
+        >$_TMPD/cli_cfg.log 2>&1 || { echo "  ⚠ 构建配置失败，跳过"; exit "$FAIL"; }
+    cmake --build "$work" -j"$(nproc)" --target pinyin_ime_cli >$_TMPD/cli_build.log 2>&1 \
+        || { echo "  ❌ CLI 构建失败"; tail -5 $_TMPD/cli_build.log; FAIL=1; exit "$FAIL"; }
+    : > $_TMPD/inputs.txt
+    for f in bench/holdout/*.tsv; do cut -f1 "$f" | head -60 >> $_TMPD/inputs.txt; done
+    cat bench/snapshots/cli_cases.txt >> $_TMPD/inputs.txt
+    local_args=(--batch $_TMPD/inputs.txt --top1 --quiet --user-data $_TMPD/ud)
     [ -n "${LM:-}" ] && local_args+=("$LM")
     [ -n "${DICT:-}" ] && local_args+=("$DICT")
-    if "$work/pinyin_ime_cli" "${local_args[@]}" >/dev/null 2>/tmp/san_cli_run.log; then
+    if "$work/pinyin_ime_cli" "${local_args[@]}" >/dev/null 2>$_TMPD/cli_run.log; then
         echo "  ✅ CLI 批处理无 ASan/UBSan 报错"
     else
-        echo "  ❌ CLI 运行报错"; tail -15 /tmp/san_cli_run.log; FAIL=1
+        echo "  ❌ CLI 运行报错"; tail -15 $_TMPD/cli_run.log; FAIL=1
     fi
 fi
 

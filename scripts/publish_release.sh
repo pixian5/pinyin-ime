@@ -20,6 +20,8 @@
 #
 # 退出码：0 成功/演练成功；2 环境不全（没 gh、没登录）；3 产物校验不过；4 gh 失败。
 set -uo pipefail
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/publish-release.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -115,7 +117,7 @@ if gh release view "$TAG" --repo "$REPO_SLUG" >/dev/null 2>&1; then
         _rid="$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id 2>/dev/null || true)"
         if [ -n "$_rid" ]; then
             python3 -c 'import json,sys;print(json.dumps({"body":open(sys.argv[1]).read()}))' \
-                "$OUT/RELEASE-NOTES.md" > /tmp/publish_body.json
+                "$OUT/RELEASE-NOTES.md" > "$_TMPD/publish_body.json"
             gh api -X PATCH "repos/$REPO_SLUG/releases/$_rid" --input /tmp/publish_body.json >/dev/null \
                 || echo "PUBLISH | 提示：release 正文更新失败（资源已传，正文仍是旧版）" >&2
         fi

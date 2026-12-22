@@ -14,6 +14,11 @@
 #
 # 输出: bench/results/coverage/v$VERSION/summary.txt（不入库）
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录。/tmp 带 sticky 位，且本机 root 缺
+# CAP_DAC_OVERRIDE——sudo 跑过门禁后普通用户写不进（反向亦然），重定向失败会被记成断言失败，
+# 还会 tail 出上一轮旧日志（0.9.619 就因此出现过假的性能回归）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/coverage.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -76,20 +81,20 @@ PY
 
 FAIL=0
 run_unit() {
-    local work=/tmp/cov_unit
+    local work=$_TMPD/unit
     rm -rf "$work"; mkdir -p "$work"
     echo "=== 单测覆盖率 ==="
-    g++ -std=c++20 -O0 --coverage -Icpp cpp/quick_input_test.cpp -o "$work/qt" >/tmp/cov_build.log 2>&1 \
-        || { echo "❌ 单测构建失败"; tail -5 /tmp/cov_build.log; FAIL=1; return; }
-    "$work/qt" >/tmp/cov_run.log 2>&1 || { echo "❌ 单测运行失败"; FAIL=1; return; }
+    g++ -std=c++20 -O0 --coverage -Icpp cpp/quick_input_test.cpp -o "$work/qt" >$_TMPD/build.log 2>&1 \
+        || { echo "❌ 单测构建失败"; tail -5 $_TMPD/build.log; FAIL=1; return; }
+    "$work/qt" >$_TMPD/run.log 2>&1 || { echo "❌ 单测运行失败"; FAIL=1; return; }
     # gcov 需要能按源码路径（cpp/...）打开源文件，否则只写 4 行头信息、统计为 0
     ln -sfn "$ROOT/cpp" "$work/cpp"
-    ( cd "$work" && gcov -o . qt-quick_input_test.gcda >/tmp/cov_gcov.log 2>&1 ) || true
+    ( cd "$work" && gcov -o . qt-quick_input_test.gcda >$_TMPD/gcov.log 2>&1 ) || true
     parse_gcov "$work" "unit" 90 || FAIL=1
 }
 
 run_cli() {
-    local work=/tmp/cov_cli
+    local work=$_TMPD/cli
     echo "=== CLI 批量路径覆盖率 ==="
     LM="${LM:-}"
     DICT="${DICT:-}"
@@ -98,21 +103,21 @@ run_cli() {
     fi
     rm -rf "$work"
     cmake -S cpp -B "$work" -DCMAKE_BUILD_TYPE=Debug \
-        -DCMAKE_CXX_FLAGS="--coverage -O0 -g" >/tmp/cov_cli_cfg.log 2>&1 \
-        || { echo "⚠ CLI 覆盖率构建配置失败（可能缺 libime），跳过"; tail -3 /tmp/cov_cli_cfg.log; return; }
-    cmake --build "$work" -j"$(nproc)" --target pinyin_ime_cli >/tmp/cov_cli_build.log 2>&1 \
-        || { echo "⚠ CLI 覆盖率构建失败，跳过"; tail -5 /tmp/cov_cli_build.log; return; }
-    local inputs=/tmp/cov_cli_inputs.txt
+        -DCMAKE_CXX_FLAGS="--coverage -O0 -g" >$_TMPD/cli_cfg.log 2>&1 \
+        || { echo "⚠ CLI 覆盖率构建配置失败（可能缺 libime），跳过"; tail -3 $_TMPD/cli_cfg.log; return; }
+    cmake --build "$work" -j"$(nproc)" --target pinyin_ime_cli >$_TMPD/cli_build.log 2>&1 \
+        || { echo "⚠ CLI 覆盖率构建失败，跳过"; tail -5 $_TMPD/cli_build.log; return; }
+    local inputs=$_TMPD/cli_inputs.txt
     cat bench/snapshots/cli_cases.txt > "$inputs"
     for f in bench/holdout/*.tsv; do cut -f1 "$f" | head -50; done >> "$inputs"
-    local args=(--batch "$inputs" --top1 --quiet --user-data /tmp/cov_cli_ud)
+    local args=(--batch "$inputs" --top1 --quiet --user-data $_TMPD/cli_ud)
     [ -n "$LM" ] && args+=("$LM")
     [ -n "$DICT" ] && args+=("$DICT")
-    "$work/pinyin_ime_cli" "${args[@]}" >/dev/null 2>/tmp/cov_cli_run.log \
-        || { echo "⚠ CLI 运行失败，跳过"; tail -3 /tmp/cov_cli_run.log; return; }
+    "$work/pinyin_ime_cli" "${args[@]}" >/dev/null 2>$_TMPD/cli_run.log \
+        || { echo "⚠ CLI 运行失败，跳过"; tail -3 $_TMPD/cli_run.log; return; }
     ln -sfn "$ROOT/cpp" "$work/cpp"
     ( cd "$work" && gcov -o CMakeFiles/pinyin_ime_cli.dir \
-        CMakeFiles/pinyin_ime_cli.dir/pinyin_ime_cli.cpp.gcda >/tmp/cov_cli_gcov.log 2>&1 ) || true
+        CMakeFiles/pinyin_ime_cli.dir/pinyin_ime_cli.cpp.gcda >$_TMPD/cli_gcov.log 2>&1 ) || true
     parse_gcov "$work" "cli" 0 || true
 }
 

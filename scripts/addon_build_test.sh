@@ -16,6 +16,10 @@
 #       BUILD_DIR（默认 /tmp/addon_build_ci）。
 # 退出码：0 编译通过；2 环境/同步失败；3 cmake 或 make 失败 / 产物缺失。
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录（/tmp 带 sticky 位且本机 root
+# 缺 CAP_DAC_OVERRIDE，换身份跑门禁会 Permission denied，被记成断言失败并 tail 出旧日志）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/addon-build.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CHROOT=${CHROOT:-/home/user/chroots/noble24}
@@ -45,9 +49,9 @@ fi
 if ! $SUDO chroot "$CHROOT" /bin/bash -c \
     "mkdir -p $BUILD_DIR && cd $BUILD_DIR && \
      cmake $IN_SRC/fcitx5-addon -DCMAKE_BUILD_TYPE=Release && make -j4" \
-    >/tmp/addon_build_ci.log 2>&1; then
+    >$_TMPD/addon_build_ci.log 2>&1; then
     echo "ADDON BUILD | cmake/make 失败，末尾：" >&2
-    tail -n 20 /tmp/addon_build_ci.log >&2
+    tail -n 20 $_TMPD/addon_build_ci.log >&2
     exit 3
 fi
 

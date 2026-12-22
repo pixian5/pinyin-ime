@@ -7,6 +7,10 @@
 #
 # 用法: CLI=/path/pinyin_ime_cli bash scripts/cli_features_test.sh
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录（/tmp 带 sticky 位且本机 root
+# 缺 CAP_DAC_OVERRIDE，换身份跑门禁会 Permission denied，被记成断言失败并 tail 出旧日志）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cli-features.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLI="${CLI:-$ROOT/cpp/build/pinyin_ime_cli}"
 [ -x "$CLI" ] || { echo "!! 找不到 CLI: $CLI"; exit 2; }
@@ -30,7 +34,7 @@ OUT=$("$CLI" --phrase-del addr --user-data "$UD" 2>&1)
 grep -q '已删除 addr' <<<"$OUT" && ok "phrase-del 删除" || ng "phrase-del 未删: $OUT"
 grep -q '^addr=' "$UD/custom_phrases.txt" && ng "删除后仍有 addr" || ok "删除后文件无 addr"
 
-"$CLI" --phrase-add broken --user-data "$UD" >/tmp/cf_out.log 2>&1
+"$CLI" --phrase-add broken --user-data "$UD" >$_TMPD/cf_out.log 2>&1
 [ $? -eq 1 ] && ok "非法格式退出码 1" || ng "非法格式未拒绝"
 
 OUT=$("$CLI" --phrase-del notexist --user-data "$UD" 2>&1)

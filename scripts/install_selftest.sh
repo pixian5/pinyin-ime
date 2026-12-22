@@ -9,6 +9,8 @@
 #       CH_CHECK_LM / CH_CHECK_DICT（可覆盖，用于负路径自测）。
 # 退出码：0 装齐；2 环境问题；3 自检非 ok（缺文件/数据过旧）。
 set -uo pipefail
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/install-selftest.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 # v0.9.612：脚本自己也要能找到同目录下的 addon_runtime_smoke.sh（串联「已装 addon 真加载」用）
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -125,7 +127,7 @@ if [ "${INSTALL_SELFTEST_LOAD_ADDON:-1}" = "1" ]; then
         exit 3
     fi
     echo "  ..   用已装 addon 冒烟：$ADDON_SO"
-    if SMOKE_SO="$ADDON_SO" CHROOT="$CHROOT" bash "$ROOT/scripts/addon_runtime_smoke.sh" >/tmp/install_selftest_addon.log 2>&1; then
+    if SMOKE_SO="$ADDON_SO" CHROOT="$CHROOT" bash "$ROOT/scripts/addon_runtime_smoke.sh" >"$_TMPD/install_selftest_addon.log" 2>&1; then
         if grep -q 'ADDON SMOKE | SKIP' /tmp/install_selftest_addon.log; then
             echo "  --   已装 addon 加载冒烟 SKIP（chroot 缺 Xvfb/dbus/fcitx5，见 /tmp/install_selftest_addon.log）"
         else

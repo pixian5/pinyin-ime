@@ -661,6 +661,22 @@ check "样本过滤自测输出用私有临时目录" grep -q 'tempfile.mkdtemp'
 check "dist 清理负例不写 /tmp 固定名" bash -c '! grep -q ">/tmp/dist_clean_" scripts/test_dist_clean.sh'
 check "tmp 属主清理脚本存在且可执行" test -x scripts/fix_tmp_collisions.sh
 check "preflight 调 tmp 属主清理" grep -q 'fix_tmp_collisions.sh' scripts/preflight.sh
+# v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
+# 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
+check "9 个主力脚本日志落私有临时目录" bash -c '
+  bad=0
+  for f in scripts/test_install.sh scripts/release_check.sh scripts/coverage.sh scripts/sanitizer_test.sh \
+           packaging/rpm_smoke.sh scripts/cli_features_test.sh scripts/cli_snapshot_test.sh \
+           scripts/cpp_unit_test.sh scripts/addon_build_test.sh; do
+    grep -q "_TMPD=\"\$(mktemp -d" "$f" || bad=1
+    grep -Eq ">>?[[:space:]]*/tmp/" "$f" && bad=1
+  done
+  exit $bad'
+check "发布链路日志落私有临时目录" bash -c '
+  grep -q "_TMPD=\"\$(mktemp -d" scripts/publish_release.sh &&
+  ! grep -q "> /tmp/publish_body.json" scripts/publish_release.sh &&
+  ! grep -q ">/tmp/release_dir.log" scripts/preflight.sh &&
+  ! grep -q ">/tmp/install_selftest_addon.log" scripts/install_selftest.sh'
 # v0.9.620：发布通道。0.9.252 之后 360+ 个版本没有任何下载入口，这条守住「交付链路」本身。
 check "发布脚本存在且可执行" test -x scripts/publish_release.sh
 check "发布脚本先校验 SHA256SUMS 再发" grep -q 'sha256sum -c SHA256SUMS' scripts/publish_release.sh

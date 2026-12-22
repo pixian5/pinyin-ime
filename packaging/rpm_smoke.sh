@@ -13,13 +13,18 @@
 #
 # 退出码：0 全通过；非 0 有断言失败。
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录。/tmp 带 sticky 位，且本机 root 缺
+# CAP_DAC_OVERRIDE——sudo 跑过门禁后普通用户写不进（反向亦然），重定向失败会被记成断言失败，
+# 还会 tail 出上一轮旧日志（0.9.619 就因此出现过假的性能回归）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/rpm-smoke.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_DIR" || exit 1
 
 VERSION="$(tr -d '[:space:]' < VERSION)"
 ARCH_RPM="${ARCH_RPM:-x86_64}"
-ROOT="${RPM_SMOKE_ROOT:-/tmp/rpm-smoke-root}"
+ROOT="${RPM_SMOKE_ROOT:-$_TMPD/rpm-root}"
 DO_BUILD=1
 [ "${1:-}" = "--skip-build" ] && DO_BUILD=0
 
@@ -161,28 +166,28 @@ mkdir -p "$ROOT"
 rpm --root "$ROOT" --initdb || { echo "!! rpm --initdb 失败"; exit 1; }
 
 if [ -n "$OLD_RPM" ]; then
-    if rpm -ivh --nodeps --noscripts --root "$ROOT" "$OLD_RPM" >/tmp/rpm_smoke_old.log 2>&1; then
+    if rpm -ivh --nodeps --noscripts --root "$ROOT" "$OLD_RPM" >$_TMPD/old.log 2>&1; then
         ok "旧包 $OLD_VER 首装成功"
     else
-        bad "旧包 $OLD_VER 首装失败（/tmp/rpm_smoke_old.log）"
+        bad "旧包 $OLD_VER 首装失败（$_TMPD/old.log）"
     fi
     # 注意：rpm -q 默认输出带 .x86_64 后缀，版本比较必须用 --qf，否则永远不等
     GOT="$(rpm -q --root "$ROOT" --qf '%{VERSION}-%{RELEASE}' pinyin-ime 2>/dev/null)"
     [ "$GOT" = "$OLD_VER-1" ] && ok "rpmdb 版本 $GOT" || bad "rpmdb 版本 '$GOT' != $OLD_VER-1"
 
     log "升级到 $VERSION（rpm -Uvh）"
-    if rpm -Uvh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_upgrade.log 2>&1; then
+    if rpm -Uvh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >$_TMPD/upgrade.log 2>&1; then
         ok "rpm -Uvh 升级成功"
     else
-        bad "rpm -Uvh 升级失败（/tmp/rpm_smoke_upgrade.log）"
-        tail -5 /tmp/rpm_smoke_upgrade.log
+        bad "rpm -Uvh 升级失败（$_TMPD/upgrade.log）"
+        tail -5 $_TMPD/upgrade.log
     fi
 else
     log "首装当前版本"
-    if rpm -ivh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_new.log 2>&1; then
+    if rpm -ivh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >$_TMPD/new.log 2>&1; then
         ok "首装成功"
     else
-        bad "首装失败（/tmp/rpm_smoke_new.log）"
+        bad "首装失败（$_TMPD/new.log）"
     fi
 fi
 
@@ -244,15 +249,15 @@ esac
 CONF_FILE="$ROOT/etc/xdg/fcitx5/conf/classicui.conf"
 if [ -f "$CONF_FILE" ]; then
     printf '# smoke-user-edit\n' >> "$CONF_FILE"
-    if rpm -Uvh --nodeps --noscripts --replacepkgs --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_conf.log 2>&1; then
+    if rpm -Uvh --nodeps --noscripts --replacepkgs --root "$ROOT" "$NEW_RPM" >$_TMPD/conf.log 2>&1; then
         if grep -q '# smoke-user-edit' "$CONF_FILE" 2>/dev/null; then
             ok "重装后用户对 conffile 的修改仍在（noreplace 生效）"
         else
             bad "重装后用户修改被覆盖（noreplace 未生效）"
         fi
     else
-        bad "带 --replacepkgs 的重装失败（/tmp/rpm_smoke_conf.log）"
-        tail -3 /tmp/rpm_smoke_conf.log
+        bad "带 --replacepkgs 的重装失败（$_TMPD/conf.log）"
+        tail -3 $_TMPD/conf.log
     fi
 else
     bad "隔离 root 里没有 $CONF_FILE（上面的落地核对应已报过）"
@@ -268,14 +273,14 @@ if [ -n "${OLD_RPM:-}" ]; then
     rm -rf "$UROOT"; mkdir -p "$UROOT"
     rpm --root "$UROOT" --initdb >/dev/null 2>&1
     UCONF="$UROOT/etc/xdg/fcitx5/conf/classicui.conf"
-    if rpm -ivh --nodeps --noscripts --root "$UROOT" "$OLD_RPM" >/tmp/rpm_smoke_upc_old.log 2>&1; then
+    if rpm -ivh --nodeps --noscripts --root "$UROOT" "$OLD_RPM" >$_TMPD/upc_old.log 2>&1; then
         ok "旧包 $OLD_VER 装入隔离 root"
         if [ -f "$UCONF" ]; then
             printf 'Font="User Own Font 14"\n' >> "$UCONF"
-            if rpm -Uvh --nodeps --noscripts --root "$UROOT" "$NEW_RPM" >/tmp/rpm_smoke_upc_new.log 2>&1; then
+            if rpm -Uvh --nodeps --noscripts --root "$UROOT" "$NEW_RPM" >$_TMPD/upc_new.log 2>&1; then
                 ok "跨版本升级成功"
             else
-                bad "跨版本升级失败（/tmp/rpm_smoke_upc_new.log）"; tail -3 /tmp/rpm_smoke_upc_new.log
+                bad "跨版本升级失败（$_TMPD/upc_new.log）"; tail -3 $_TMPD/upc_new.log
             fi
             if grep -q 'User Own Font 14' "$UCONF" 2>/dev/null; then
                 ok "升级后用户改过的 classicui.conf 仍在原位（noreplace 跨版本生效）"
@@ -291,7 +296,7 @@ if [ -n "${OLD_RPM:-}" ]; then
             bad "旧包落地里没有 $UCONF（旧包可能还不带全局配置）"
         fi
     else
-        bad "旧包 $OLD_VER 装不进隔离 root（/tmp/rpm_smoke_upc_old.log）"
+        bad "旧包 $OLD_VER 装不进隔离 root（$_TMPD/upc_old.log）"
     fi
 else
     echo "  SKIP 跨版本升级 conffile 保留（dist/ 里没有旧版本 rpm）"
@@ -299,14 +304,14 @@ fi
 
 # ---------- 6. 幂等性 ----------
 log "同版本重装（应被 rpm 拒绝）"
-if rpm -ivh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_dup.log 2>&1; then
+if rpm -ivh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >$_TMPD/dup.log 2>&1; then
     bad "同版本重装竟成功（rpm 应拒绝 already installed）"
 else
-    if grep -qi 'already installed' /tmp/rpm_smoke_dup.log; then
+    if grep -qi 'already installed' $_TMPD/dup.log; then
         ok "同版本重装被拒绝（already installed）"
     else
         bad "同版本重装失败但原因不是 already installed"
-        tail -3 /tmp/rpm_smoke_dup.log
+        tail -3 $_TMPD/dup.log
     fi
 fi
 
@@ -317,14 +322,14 @@ EROOT="$ROOT-erase"
 rm -rf "$EROOT"; mkdir -p "$EROOT"
 rpm --root "$EROOT" --initdb >/dev/null 2>&1
 ECONF="$EROOT/etc/xdg/fcitx5/conf/classicui.conf"
-if rpm -ivh --nodeps --noscripts --root "$EROOT" "$NEW_RPM" >/tmp/rpm_smoke_erase_inst.log 2>&1; then
+if rpm -ivh --nodeps --noscripts --root "$EROOT" "$NEW_RPM" >$_TMPD/erase_inst.log 2>&1; then
     # 模拟用户改过 conffile：noreplace 语义下卸载会保留成 .rpmsave
     [ -f "$ECONF" ] && printf '# user-edit\n' >> "$ECONF"
-    rpm -ql --root "$EROOT" pinyin-ime >/tmp/rpm_smoke_ql.txt 2>/dev/null
-    if rpm -e --noscripts --root "$EROOT" pinyin-ime >/tmp/rpm_smoke_erase.log 2>&1; then
+    rpm -ql --root "$EROOT" pinyin-ime >$_TMPD/ql.txt 2>/dev/null
+    if rpm -e --noscripts --root "$EROOT" pinyin-ime >$_TMPD/erase.log 2>&1; then
         ok "rpm -e 成功"
     else
-        bad "rpm -e 失败（/tmp/rpm_smoke_erase.log）"; tail -3 /tmp/rpm_smoke_erase.log
+        bad "rpm -e 失败（$_TMPD/erase.log）"; tail -3 $_TMPD/erase.log
     fi
     if rpm -q --root "$EROOT" pinyin-ime >/dev/null 2>&1; then
         bad "卸载后 rpmdb 里仍有 pinyin-ime 记录"
@@ -339,8 +344,8 @@ if rpm -ivh --nodeps --noscripts --root "$EROOT" "$NEW_RPM" >/tmp/rpm_smoke_eras
             /etc/xdg/fcitx5/conf/classicui.conf) continue ;;  # conffile 单独判
         esac
         if [ -f "$EROOT$f" ]; then LEFT=$((LEFT+1)); LEFT_LIST="$LEFT_LIST $f"; fi
-    done </tmp/rpm_smoke_ql.txt
-    NCHECK=$(grep -c . /tmp/rpm_smoke_ql.txt 2>/dev/null || echo 0)
+    done <$_TMPD/ql.txt
+    NCHECK=$(grep -c . $_TMPD/ql.txt 2>/dev/null || echo 0)
     if [ "$LEFT" -eq 0 ]; then
         ok "卸载后包内文件零残留（$NCHECK 个路径逐项核对，conffile 另判）"
     else
@@ -360,8 +365,8 @@ if rpm -ivh --nodeps --noscripts --root "$EROOT" "$NEW_RPM" >/tmp/rpm_smoke_eras
         ok "被改过的 conffile 已随卸载删除（未留 .rpmsave，合规）"
     fi
 else
-    bad "卸载测试用的隔离 root 装包失败（/tmp/rpm_smoke_erase_inst.log）"
-    tail -3 /tmp/rpm_smoke_erase_inst.log
+    bad "卸载测试用的隔离 root 装包失败（$_TMPD/erase_inst.log）"
+    tail -3 $_TMPD/erase_inst.log
 fi
 rm -rf "$EROOT"
 
@@ -374,7 +379,7 @@ log "完整性校验（rpm -V --nodeps）"
 VROOT="$ROOT-verify"
 rm -rf "$VROOT"; mkdir -p "$VROOT"
 rpm --root "$VROOT" --initdb >/dev/null 2>&1
-if rpm -ivh --nodeps --noscripts --root "$VROOT" "$NEW_RPM" >/tmp/rpm_smoke_verify_inst.log 2>&1; then
+if rpm -ivh --nodeps --noscripts --root "$VROOT" "$NEW_RPM" >$_TMPD/verify_inst.log 2>&1; then
     VOUT="$(rpm -V --nodeps --root "$VROOT" pinyin-ime 2>&1)"; VRC=$?
     if [ "$VRC" -eq 0 ] && [ -z "$VOUT" ]; then
         ok "新装后 rpm -V 全干净（rc=0，无输出）"
@@ -395,8 +400,8 @@ if rpm -ivh --nodeps --noscripts --root "$VROOT" "$NEW_RPM" >/tmp/rpm_smoke_veri
         bad "隔离 root 里没有 $VTAMPER（上面的落地核对应已报过）"
     fi
 else
-    bad "rpm -V 用隔离 root 装包失败（/tmp/rpm_smoke_verify_inst.log）"
-    tail -3 /tmp/rpm_smoke_verify_inst.log
+    bad "rpm -V 用隔离 root 装包失败（$_TMPD/verify_inst.log）"
+    tail -3 $_TMPD/verify_inst.log
 fi
 rm -rf "$VROOT"
 

@@ -12,6 +12,11 @@
 #
 # 退出码: 0=全部通过, 1=有失败项, 2=环境不满足（缺 dpkg/rpm 等）
 set -uo pipefail
+# v0.9.621：/tmp/ti_* 这批固定名日志改成本次运行私有目录。/tmp 带 sticky 位，且本机 root 缺
+# CAP_DAC_OVERRIDE——sudo 跑过门禁后普通用户写不进（反向亦然），重定向失败会被记成断言失败，
+# 还会 tail 出上一轮旧日志（0.9.619 就因此出现过假的性能回归）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/test-install.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -25,7 +30,7 @@ SKIP_BUILD=0
 PASS=0; FAIL=0; FAILED_LIST=()
 ok(){ PASS=$((PASS+1)); echo "  ✅ $*"; }
 ng(){ FAIL=$((FAIL+1)); FAILED_LIST+=("$*"); echo "  ❌ $*"; }
-check(){ local name="$1"; shift; if "$@" >/tmp/ti_out.log 2>&1; then ok "$name"; else ng "$name"; sed -n '1,5p' /tmp/ti_out.log | sed 's/^/     /'; fi; }
+check(){ local name="$1"; shift; if "$@" >$_TMPD/out.log 2>&1; then ok "$name"; else ng "$name"; sed -n '1,5p' $_TMPD/out.log | sed 's/^/     /'; fi; }
 
 command -v dpkg >/dev/null 2>&1 || { echo "!! 缺 dpkg，无法测试 deb 路径"; exit 2; }
 command -v rpm  >/dev/null 2>&1 || { echo "!! 缺 rpm，无法测试 rpm 路径"; exit 2; }
@@ -43,8 +48,8 @@ for f in "$DEB" "$RPM" "$RT"; do
 done
 
 echo "=== 1. 校验清单 ==="
-( cd "$DIST" && sha256sum -c "SHA256SUMS_v$VERSION" ) >/tmp/ti_sha.log 2>&1 \
-    && ok "SHA256SUMS_v$VERSION 全部匹配" || ng "SHA256 校验失败（见 /tmp/ti_sha.log）"
+( cd "$DIST" && sha256sum -c "SHA256SUMS_v$VERSION" ) >$_TMPD/sha.log 2>&1 \
+    && ok "SHA256SUMS_v$VERSION 全部匹配" || ng "SHA256 校验失败（见 $_TMPD/sha.log）"
 
 # 无参数解码冒烟：验证装完后默认搜索路径可用
 smoke_decode() {
@@ -56,14 +61,14 @@ smoke_decode() {
 
 echo "=== 2. deb 路径 ==="
 dpkg -r pinyin-ime >/dev/null 2>&1 || true   # 清掉上一次残留状态
-if dpkg -i "$DEB" >/tmp/ti_deb.log 2>&1; then
+if dpkg -i "$DEB" >$_TMPD/deb.log 2>&1; then
     ok "dpkg -i 无警告安装"
 else
     # chroot 里 fcitx5/libime 包名不可满足；真实发行版不会走到这里
-    if dpkg -i --ignore-depends=fcitx5,libime,libime-data "$DEB" >/tmp/ti_deb2.log 2>&1; then
+    if dpkg -i --ignore-depends=fcitx5,libime,libime-data "$DEB" >$_TMPD/deb2.log 2>&1; then
         ok "dpkg -i 成功（本次忽略依赖：chroot 内 fcitx5/libime 未安装）"
     else
-        ng "dpkg -i 失败"; sed -n '1,6p' /tmp/ti_deb2.log | sed 's/^/     /'
+        ng "dpkg -i 失败"; sed -n '1,6p' $_TMPD/deb2.log | sed 's/^/     /'
     fi
 fi
 check "deb 状态为 installed" bash -c 'dpkg -s pinyin-ime 2>/dev/null | grep -q "Status: install ok installed"'
@@ -79,13 +84,13 @@ dpkg --purge --force-all pinyin-ime >/dev/null 2>&1 || true
 
 echo "=== 3. rpm 路径 ==="
 rpm -e --nodeps pinyin-ime >/dev/null 2>&1 || true
-if rpm -i --nodeps --replacefiles "$RPM" >/tmp/ti_rpm.log 2>&1; then ok "rpm -i 安装"; else ng "rpm -i 失败"; sed -n 1,6p /tmp/ti_rpm.log | sed 's/^/     /'; fi
+if rpm -i --nodeps --replacefiles "$RPM" >$_TMPD/rpm.log 2>&1; then ok "rpm -i 安装"; else ng "rpm -i 失败"; sed -n 1,6p $_TMPD/rpm.log | sed 's/^/     /'; fi
 check "rpm 已注册且版本=$VERSION" bash -c "rpm -q pinyin-ime | grep -q '$VERSION'"
 check "rpm 文件列表含 addon .so" bash -c 'rpm -ql pinyin-ime | grep -q "libpinyinime.so"'
 check "rpm 文件列表含字符模型" bash -c 'rpm -ql pinyin-ime | grep -q "char_trigram.bin"'
 check "rpm 不打包 LM/sc.dict" bash -c '! rpm -ql pinyin-ime | grep -Eq "zh_CN.lm|sc.dict"'
 check "rpm 安装后 CLI 可解码" smoke_decode "$(command -v pinyin_ime_cli)"
-if rpm -e --nodeps pinyin-ime >/tmp/ti_rpme.log 2>&1 && ! rpm -q pinyin-ime >/dev/null 2>&1; then
+if rpm -e --nodeps pinyin-ime >$_TMPD/rpme.log 2>&1 && ! rpm -q pinyin-ime >/dev/null 2>&1; then
     ok "rpm -e 干净卸载"
 else
     ng "rpm -e 卸载不干净"
@@ -102,10 +107,10 @@ check "runtime 含 install.sh" test -x "$RTD/install.sh"
 check "runtime 含 uninstall.sh" test -x "$RTD/uninstall.sh"
 check "runtime 含 BUILD-INFO.txt" test -s "$RTD/BUILD-INFO.txt"
 check "runtime 含字符重排模型" test -s "$RTD/usr/share/pinyin-ime/char_trigram.bin"
-( cd "$RTD" && sh install.sh >/tmp/ti_rt.log 2>&1 ) && ok "install.sh 执行成功" || { ng "install.sh 失败"; sed -n 1,5p /tmp/ti_rt.log | sed 's/^/     /'; }
+( cd "$RTD" && sh install.sh >$_TMPD/rt.log 2>&1 ) && ok "install.sh 执行成功" || { ng "install.sh 失败"; sed -n 1,5p $_TMPD/rt.log | sed 's/^/     /'; }
 check "runtime 安装后 CLI 可解码" smoke_decode /usr/bin/pinyin_ime_cli
 SC_SUM_BEFORE=$(md5sum /usr/share/libime/sc.dict 2>/dev/null | cut -d' ' -f1)
-( cd "$RTD" && sh uninstall.sh >/tmp/ti_rtu.log 2>&1 ) && ok "uninstall.sh 执行成功" || ng "uninstall.sh 失败"
+( cd "$RTD" && sh uninstall.sh >$_TMPD/rtu.log 2>&1 ) && ok "uninstall.sh 执行成功" || ng "uninstall.sh 失败"
 check "runtime 卸载后 CLI 已移除" bash -c '! test -f /usr/bin/pinyin_ime_cli'
 check "runtime 卸载后 addon 已移除" bash -c '! test -f /usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so'
 check "runtime 卸载后字符模型已移除" bash -c '! test -f /usr/share/pinyin-ime/char_trigram.bin'

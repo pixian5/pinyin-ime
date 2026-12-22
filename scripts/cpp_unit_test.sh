@@ -17,6 +17,10 @@
 #       MIN_PASSED（默认 750）。
 # 退出码：0 通过；2 环境/编译失败；3 断言失败或通过数不足。
 set -uo pipefail
+# v0.9.621：本脚本原先那批固定名 /tmp 日志改成本次运行私有目录（/tmp 带 sticky 位且本机 root
+# 缺 CAP_DAC_OVERRIDE，换身份跑门禁会 Permission denied，被记成断言失败并 tail 出旧日志）。
+_TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cpp-unit.XXXXXX")"
+trap 'rm -rf "$_TMPD"' EXIT
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CHROOT=${CHROOT:-/home/user/chroots/noble24}
@@ -46,9 +50,9 @@ fi
 # 2) 增量编译
 if ! $SUDO chroot "$CHROOT" /bin/bash -c \
     "cd $IN_SRC/cpp/build && cmake .. >/dev/null 2>&1; make quick_input_test" \
-    >/tmp/cpp_unit_build.log 2>&1; then
+    >$_TMPD/cpp_unit_build.log 2>&1; then
     echo "CPP UNIT | 编译 quick_input_test 失败，末尾：" >&2
-    tail -n 15 /tmp/cpp_unit_build.log >&2
+    tail -n 15 $_TMPD/cpp_unit_build.log >&2
     exit 2
 fi
 
