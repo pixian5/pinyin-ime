@@ -7,6 +7,11 @@
   实测矩阵 7/7 且 **136s → 96s**（连跑两次 96.4s / 96.7s）。
 - 该环境差异写进 `packaging/release/KNOWN-LIMITS.md`（矩阵验的是输入路径，不是图标主题）。
 - `ci_static` 加守卫：`qterm_data_dirs()` 与 qterminal 分支必须在位，防止改回去又慢 38s。
+- **本版发版实证**：`preflight --with-packages` → **PREFLIGHT OK (787s)**，21/21（ci_static 151s、
+  all_smoke 351s、release_dir 2s、longspan 76s、矩阵 148s 7/7，deb perf 记 SKIP）；
+  `release/0.9.623` 4 产物 + SHA256SUMS 全过，已发布
+  <https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.623>，下载回来 `sha256sum -c` 4/4 OK。
+  perf：启动 69,692kB / 输入后 107,112kB / addon 696kB / 冷 4.213ms / 热 3.643ms。
 - 产品行为未改动。
 
 ## v0.9.622 (2026-12-23)
