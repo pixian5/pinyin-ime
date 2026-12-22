@@ -4,12 +4,28 @@
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 export PREFIX := /usr
 
+# v0.9.605：dpkg-buildflags 默认把 `-fdebug-prefix-map=$(CURDIR)=/usr/src/$(包名)-$(版本)` 塞进
+# **每一条**编译命令，于是版本号进了编译输入：升一个小版本 → 全部编译单元 miss，缓存形同虚设
+# （实测门禁新版本首编仍是 472s，与没接 ccache 同档）。这里追加一条**不含版本号**的映射，
+# GCC 对同一选项取最后一次出现，编译输入于是跨版本稳定。只影响调试符号里的路径，不影响产物行为。
+export DEB_CFLAGS_APPEND  = -fdebug-prefix-map=$(CURDIR)=/usr/src/pinyin-ime
+export DEB_CXXFLAGS_APPEND = -fdebug-prefix-map=$(CURDIR)=/usr/src/pinyin-ime
+
+# v0.9.604：构建缓存（可选）。门禁里 deb 构建段要 ~380s，几乎全是重编；
+# 装上 ccache 时自动用它，没装时行为与以前完全一致（不影响任何用户构建）。
+# 注意这里不带 CCACHE_DIR —— 由调用方（packaging/deb_build_smoke.sh）指到 chroot 的
+# 持久目录，跨轮复用才有效；默认位置在 $HOME 下，dpkg-buildpackage 的 HOME 不稳。
+CCACHE := $(shell command -v ccache 2>/dev/null)
+ifneq ($(CCACHE),)
+CCACHE_LAUNCHER := -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+endif
+
 %:
 	dh $@
 
 override_dh_auto_configure:
 	dh_auto_configure -- \
-		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_BUILD_TYPE=Release $(CCACHE_LAUNCHER) \
 		-DCMAKE_INSTALL_PREFIX=/usr \
 		-DLIBIME_INCLUDE_DIR=/usr/include/libime \
 		-DLIBIME_LIBRARY=/usr/lib/$(DEB_HOST_MULTIARCH)/libime.so
@@ -18,11 +34,11 @@ override_dh_auto_build:
 	# v0.9.571：不再调 dh_auto_build —— 上游 Makefile 的 build 目标会跑它自己的 install.sh 逻辑，
 	# 与 deb 的 DESTDIR 不兼容（见 override_dh_auto_install 注释）。这里显式编 CLI 与 addon。
 	# Build CLI
-	cd cpp && cmake -B build -DCMAKE_BUILD_TYPE=Release \
+	cd cpp && cmake -B build -DCMAKE_BUILD_TYPE=Release $(CCACHE_LAUNCHER) \
 		-DCMAKE_INSTALL_PREFIX=/usr && \
 		cmake --build build -j$$(nproc)
 	# Build fcitx5 addon（v0.9.571：此前 deb 包里根本没有 addon，用户装完 fcitx5 里没有 pinyin-ime 输入法）
-	cmake -S fcitx5-addon -B fcitx5-addon/build -DCMAKE_BUILD_TYPE=Release \
+	cmake -S fcitx5-addon -B fcitx5-addon/build -DCMAKE_BUILD_TYPE=Release $(CCACHE_LAUNCHER) \
 		-DCMAKE_INSTALL_PREFIX=/usr && \
 		cmake --build fcitx5-addon/build -j$$(nproc)
 

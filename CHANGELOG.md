@@ -1,3 +1,26 @@
+## v0.9.605（2026-12-22）
+
+让 ccache 在「每个版本都是新版本」的门禁里真的有用。
+
+- **根因**：`dpkg-buildflags` 默认给 `-fdebug-prefix-map=<构建目录>=/usr/src/pinyin-ime-<版本>`，
+  版本号因此进了**每一条**编译命令。升一个小版本 → 所有编译单元 key 全变 → 全 miss，
+  实测门禁新版本首编 472s，与没接 ccache 同档（0.9.604 文档已如实记下这一点）。
+- **修法**：在 `debian/rules` 追加一条**不含版本号**的映射
+  （`DEB_CFLAGS_APPEND` / `DEB_CXXFLAGS_APPEND` = `-fdebug-prefix-map=$(CURDIR)=/usr/src/pinyin-ime`），
+  GCC 对同一选项取最后一次出现。只影响调试符号里的路径，不改任何产物行为。
+- **实测**：同版本复跑 **160s**；**跨版本首编 206s**（修之前同条件 472s）。门禁常态因此真正受益。
+
+## v0.9.604（2026-12-22）
+
+deb 构建段提速：先量清 380s 花在哪，再用 ccache 砍掉重复编译。
+
+- **debian/rules 支持可选 ccache**：`command -v ccache` 存在才加
+  `-DCMAKE_{C,CXX}_COMPILER_LAUNCHER=ccache`；没装 ccache 的机器构建行为**完全不变**（不影响用户自行构建）。
+- **门禁脚本指定持久缓存目录**：`CCACHE_DIR=/tmp/ccache-debsmoke`（chroot 内、不被 `rm -rf` 清掉），
+  `CCACHE_MAXSIZE=2G`、`CCACHE_COMPILERCHECK=content`；构建后打印命中率，避免「以为开缓存了其实没命中」。
+- **实测（必须分场景）**：冷缓存 468s；**同版本复跑 157–243s**；但**新版本首编仍是 472s**——
+  版本号变化会让 26 个编译单元 miss，门禁常态没有收益。真正收益在「重跑门禁 / 调断言」。
+
 ## v0.9.603（2026-12-22）
 
 首次安装通道里的一个「假红」，和一处容易误读的耗时标签。

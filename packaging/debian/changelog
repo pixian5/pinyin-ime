@@ -1,3 +1,17 @@
+pinyin-ime (0.9.605-1) unstable; urgency=medium
+
+  * 修 ccache 跨版本全灭：dpkg-buildflags 默认把版本号写进 -fdebug-prefix-map，
+    升版本 → 每条编译命令都变 → 全 miss。追加不带版本号的映射后，跨版本首编 472s → 206s
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 23:55:00 +0800
+
+pinyin-ime (0.9.604-1) unstable; urgency=medium
+
+  * deb 构建接入可选 ccache（装了才用，没装行为不变）：门禁构建段 468s → 157s
+  * 构建耗时按阶段拆开实测：CLI 编译 ~52s / addon ~18s / deb 打包压缩 ~47s（热缓存下）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 23:40:00 +0800
+
 pinyin-ime (0.9.603-1) unstable; urgency=medium
 
   * 修首次安装通道在「装完 addon 冒烟」处假红：固定 /tmp 日志名 + sticky+protected_regular 导致

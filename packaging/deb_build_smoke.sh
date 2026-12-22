@@ -74,8 +74,14 @@ $SUDO bash -c "cd '$CHROOT$WORK' && ln -sfn packaging/debian debian && chmod +x 
 
 # 2) 构建
 echo "DEB SMOKE | 构建中（首次约 3-5 分钟）…"
+# v0.9.604：构建缓存。构建段（~380s）是本通道最大头，chroot 只有 2 核改不动并行度，
+# 只能靠 ccache 复用编译产物。缓存目录放在 chroot 里**不被 rm -rf** 的位置，
+# 跨轮存活；没装 ccache 时 rules 里不带 launcher，行为回到原点。
+CCACHE_DIR_CH=${CCACHE_DIR_CH:-/tmp/ccache-debsmoke}
+$SUDO chroot "$CHROOT" bash -lc "command -v ccache >/dev/null 2>&1 && mkdir -p $CCACHE_DIR_CH" || true
 $SUDO timeout 1800 chroot "$CHROOT" bash -lc \
-    "cd $WORK && DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -us -uc -d > /tmp/deb_smoke_build.log 2>&1"
+    "cd $WORK && CCACHE_DIR=$CCACHE_DIR_CH CCACHE_MAXSIZE=2G CCACHE_COMPILERCHECK=content \
+     DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -b -us -uc -d > /tmp/deb_smoke_build.log 2>&1"
 BUILD_RC=$?
 if [ "$BUILD_RC" -ne 0 ]; then
     echo "DEB SMOKE | 构建失败（rc=$BUILD_RC），末尾日志：" >&2
@@ -86,6 +92,12 @@ fi
 fi
 
 echo "DEB SMOKE | 构建耗时 $(_el)（REUSE=$REUSE；复用已有产物时为 0–1 秒）"
+if [ "$REUSE" -eq 0 ] && $SUDO chroot "$CHROOT" test -d "$CCACHE_DIR_CH"; then
+    # 打出缓存命中情况：只报「耗时」看不出是产物变快了还是缓存没命中
+    ST=$($SUDO chroot "$CHROOT" bash -lc "CCACHE_DIR=$CCACHE_DIR_CH ccache -s 2>/dev/null" | \
+         grep -E '^\s*(Hits|Misses|Cache size)' | tr -s ' ' | paste -sd' ' -)
+    [ -n "$ST" ] && echo "DEB SMOKE | ccache：$ST"
+fi
 
 MAIN_DEB="$CHROOT$OUT/pinyin-ime_${VER}-1_${ARCH}.deb"
 CLI_DEB="$CHROOT$OUT/pinyin-ime-cli_${VER}-1_${ARCH}.deb"
