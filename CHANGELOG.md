@@ -1,3 +1,19 @@
+## v0.9.595（2026-12-22）
+
+长跨度升级实测（release/0.9.243 → 当前版）一次跑出**两个真 bug**，都修了。
+
+- **默认安装路径是坏的**（0.9.585 起）：`DEST=""` 表示装到 `/`，而 `mkdir -p "$DEST"` 在 `set -e` 下
+  直接报 `cannot create directory ''` 退出——即 **`sudo sh install.sh`（不带 DESTDIR）一直装不上**。
+  三条通道冒烟全都带 `DESTDIR=`（本就该带），没有任何一条能发现。改成 `mkdir -p "${DEST:-/}"`。
+- **安装清单漏收 `etc/`**：打包是 `tar cf - usr etc`，清单却是 `find usr -type f`，
+  于是 `/etc/xdg/fcitx5/conf/classicui.conf` 永远删不掉，而「卸载零残留」只核清单里条目，天然看不见。
+  改成 `find usr etc -type f`；tar 冒烟加「清单必须含 etc 配置」断言。
+- 新增 `packaging/longspan_upgrade.sh`：chroot 内真装 0.9.243 → 覆盖装当前版 → 断言遗留文件被清 /
+  共享数据未误删 / 必需文件齐全 → 卸载零残留 → `trap` 复原 dpkg 包。0.9.243 文件集是当前版子集，
+  「老有今无」天然为 0，脚本会**合成**一个遗留文件并明标「合成」。
+- 验证：longspan `ok=12`、tar `ok=40`、rpm `ok=63`、deb `ok=13 fail=0 skip=1`、`ALL SMOKE | OK`。
+- 负对照：同源码只差这条修复的两个真包装到 DESTDIR 后，`/etc` 清单条目 0 → 1。
+
 ## v0.9.594（2026-12-22）
 
 把 0.9.593 的「装出来的 CLI 出字核对」从 tar 一条通道推广到三通道，并给三条命令一个入口。

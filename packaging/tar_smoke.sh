@@ -90,7 +90,15 @@ done
 cp "$DEST/usr/share/doc/pinyin-ime/installed-files.txt" "$WORK/installed-files.copy" 2>/dev/null || true
 INSTALLED_N=$(grep -c . "$WORK/installed-files.copy" 2>/dev/null || echo 0)
 [ "$INSTALLED_N" -gt 10 ] && ok "安装清单记录了 $INSTALLED_N 个文件" \
-                         || bad "安装清单只有 $INSTALLED_N 条（install.sh 没记全？）"
+    || bad "安装清单只记了 $INSTALLED_N 个文件，像是没生成"
+# v0.9.595：清单必须含 etc 下的文件。包里有 usr 和 etc，而清单曾只收 usr——
+# 于是 /etc/xdg/fcitx5/conf/classicui.conf 卸载时永远删不掉，且「零残留」断言
+# 只核清单里的条目，天然看不见（长跨度升级实测时才发现）。
+if grep -qx '/etc/xdg/fcitx5/conf/classicui.conf' "$WORK/installed-files.copy" 2>/dev/null; then
+    ok "安装清单含 etc 下的配置文件（卸载能删到）"
+else
+    bad "安装清单缺 /etc/xdg/fcitx5/conf/classicui.conf —— 卸载会漏删"
+fi
 
 # ---------- 3. 解出来真能用：--check-install ----------
 # 关键：所有路径都指到 DEST 内，否则会测到系统里已装的那一套（addon 探测会扫 /usr/lib*/）。

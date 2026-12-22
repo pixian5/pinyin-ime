@@ -278,14 +278,18 @@ if [ -z "$DEST" ] && [ "$(id -u)" != 0 ]; then
     echo "请用 root 运行：sudo sh install.sh   （或 DESTDIR=<目录> 装到指定前缀，无需 root）" >&2
     exit 1
 fi
-mkdir -p "$DEST"
+# v0.9.595：DEST 为空表示「真装到 /」，此时 `mkdir -p ""` 会报 cannot create directory
+# 并因 set -e 直接退出——即「不带 DESTDIR 的默认安装」整条路是坏的（此前冒烟全都带 DESTDIR，没人发现）。
+mkdir -p "${DEST:-/}"
 tar cf - usr etc | tar xf - -C "${DEST:-/}"
 # 记录本次安装的文件（相对路径，不带 DEST 前缀），供 uninstall.sh 精确删除。
 # 记相对路径的好处：同一个包换个 DESTDIR 也能卸载，不用改清单。
 LIST="$DEST/usr/share/doc/pinyin-ime/installed-files.txt"
 mkdir -p "$DEST/usr/share/doc/pinyin-ime"
 NEWLIST=$(mktemp)
-find usr -type f | sed 's#^#/#' > "$NEWLIST"
+# v0.9.595：包里有 usr **和 etc**（classicui.conf），清单却只收 usr ——
+# 结果是 /etc 下的文件卸载时永远删不掉，而「零残留」断言只核清单里的条目，测不出来。
+find usr etc -type f 2>/dev/null | sed 's#^#/#' > "$NEWLIST"
 # v0.9.592：覆盖升级时清掉「旧版有、新版没有」的文件。
 # 不做的话这些文件永远留着：uninstall 只按**当前**清单删，旧清单早被覆盖，
 # 于是升级过的机器越用越脏（deb/rpm 由包管理器处理，tar 只能自己来）。
