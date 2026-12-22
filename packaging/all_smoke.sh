@@ -47,6 +47,9 @@ sync_src() {
 
 declare -A RES=()
 declare -A NUM=()
+# v0.9.601：记每通道耗时。以前汇总只有 ok/fail 计数，通道变慢（打包变大、chroot 变脏）
+# 完全没有信号，只能靠人盯着「这次怎么久了」。
+declare -A SEC=()
 
 run_in_chroot() {  # <通道名> <命令>
     local name="$1"; shift
@@ -66,6 +69,7 @@ pick_num() {  # <日志> <前缀>：取「ok=39 fail=0」这类汇总，没有�
 sync_src || exit 2
 
 for ch in "${WANT[@]}"; do
+    _t0=$SECONDS
     case "$ch" in
         tar)
             printf '\n=== tar 通道 ===\n'
@@ -88,13 +92,14 @@ for ch in "${WANT[@]}"; do
         *)
             echo "!! 未知通道 $ch（可选 tar / rpm / deb）" >&2; exit 2 ;;
     esac
-    printf '  → %s %s（日志 %s）\n' "$ch" "${RES[$ch]}" "$LOGDIR/$ch.log"
+    SEC[$ch]=$((SECONDS - _t0))
+    printf '  → %s %s（%ss，日志 %s）\n' "$ch" "${RES[$ch]}" "${SEC[$ch]}" "$LOGDIR/$ch.log"
 done
 
 printf '\n[ALL SMOKE] 汇总\n'
 fail=0
 for ch in "${WANT[@]}"; do
-    printf '  %-4s %-4s %s\n' "$ch" "${RES[$ch]}" "${NUM[$ch]:-}"
+    printf '  %-4s %-4s %-6s %s\n' "$ch" "${RES[$ch]}" "${SEC[$ch]:-?}s" "${NUM[$ch]:-}"
     [ "${RES[$ch]}" = OK ] || fail=1
 done
 if [ "$fail" -eq 0 ]; then

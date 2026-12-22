@@ -1,3 +1,10 @@
+pinyin-ime (0.9.601-1) unstable; urgency=medium
+
+  * 新增 scripts/test_cli_top1_check.sh：用桩 CLI 钉死「全绿 / 有差异必须红 / 分组取例生效」
+  * all_smoke 汇总增加每通道耗时（此前只有 ok/fail 计数）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 20:40:00 +0800
+
 pinyin-ime (0.9.600-1) unstable; urgency=medium
 
   * 新增 scripts/check_cli_cases_coverage.py：出字用例集覆盖面守卫（短码>=3、撇号>=2、长句>=3），
