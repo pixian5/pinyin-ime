@@ -1,3 +1,11 @@
+pinyin-ime (0.9.616-1) unstable; urgency=medium
+
+  * 新增 packaging/deb_perf_smoke.sh：真装两枚 deb → 用装出来的 addon 跑 20 条真实输入
+    → 断言 gate 样本 > 0 且 perf_gate 通过 → 默认卸包复原（--keep/--skip-install 可调）
+  * preflight.sh 新增可选步骤 deb_perf（排在 all_smoke 之后、longspan 之前）
+    —— 0.9.615 那个「功能全绿、延迟 0 样本」的坑以后不会再静默复发
+  * 修 deb_perf_smoke 自身两个路径 bug：chroot 内外路径前缀不同、REG_OUT 读取要带 $CHROOT
+
 pinyin-ime (0.9.615-1) unstable; urgency=medium
 
   * 修「性能门永远测不到东西」：Ubuntu 默认 LDFLAGS 的 -Wl,-Bsymbolic-functions 把 addon

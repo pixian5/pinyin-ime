@@ -6,7 +6,8 @@
 #   --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）
 #   --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行
 #   --from        从指定步骤跑到尾
-#   --with-packages  追加三条可选步骤：all_smoke（三通道冒烟）、release_dir（装配发布目录并校验 SHA256SUMS）、longspan（0.9.243→当前版长跨度升级）。
+#   --with-packages  追加四条可选步骤：all_smoke（三通道冒烟）、release_dir（装配发布目录并校验 SHA256SUMS）、
+#                    deb_perf（装出来的 addon 跑 20 条真实输入，断言探针有样本）、longspan（0.9.243→当前版长跨度升级）。
 #                    默认关闭：两条加起来 5–10 分钟，且 longspan 会临时 purge/重装 chroot 里的 dpkg 包，
 #                    不适合每次提交都跑。改打包脚本（build_packages/install.sh/清单）时必须开。
 set -uo pipefail
@@ -14,9 +15,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir longspan)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
-OPTIONAL_STEPS=(all_smoke release_dir longspan)
+OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -24,7 +25,7 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
-    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、longspan（0.9.243→当前版升级），默认关闭\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
     printf '别名: allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
@@ -85,6 +86,9 @@ normalize_step() {
             ;;
         release_dir|releasedir|release-dir|rel)
             printf '%s\n' release_dir
+            ;;
+        deb_perf|debperf|deb-perf)
+            printf '%s\n' deb_perf
             ;;
         longspan|longspan_upgrade|upgrade_long)
             printf '%s\n' longspan
@@ -720,6 +724,25 @@ fi
 if should_run release_dir; then
     run_step "make_release_dir.sh (release/<ver> + sha256sum -c)" "release_dir" \
         bash -c 'set -e; bash scripts/make_release_dir.sh >/tmp/release_dir.log 2>&1 || { tail -20 /tmp/release_dir.log; exit 2; }; v=$(tr -d "[:space:]" < VERSION); cd "release/$v"; sha256sum -c SHA256SUMS'
+fi
+
+# v0.9.616：可选步骤——「装出来的 addon」也要能测到性能。
+# 0.9.615 踩过的坑：打包默认链接选项 -Wl,-Bsymbolic-functions 打死 LD_PRELOAD 探针，
+# 现象是「功能 20/20 全对、延迟永远 0 样本」，所有功能型冒烟都绿着，只有性能门是空的。
+# 本步骤真装两枚 deb → 用装出来的 .so 跑 20 条真实输入 → 断言 gate 样本 > 0 且 perf_gate 通过。
+# 必须排在 all_smoke 之后（deb 要现建）、longspan 之前（longspan 会 purge/重装 dpkg 包）。
+if should_run deb_perf; then
+    DP_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    if [ ! -d "$DP_CHROOT" ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] deb perf smoke ===\n' "$step" "$TOTAL"
+        logf 'SKIP: 缺 chroot %s\n' "$DP_CHROOT"
+        record_step "deb_perf" 1 0 1
+        logf '=== [%d/%d] deb perf smoke SKIP (no chroot, 0s) ===\n' "$step" "$TOTAL"
+    else
+        run_step "deb_perf_smoke.sh (装出来的 addon 跑 20 条真实输入)" "deb_perf" \
+            env CHROOT="$DP_CHROOT" bash packaging/deb_perf_smoke.sh
+    fi
 fi
 
 # v0.9.596：可选步骤——长跨度升级（release/0.9.243 → 当前版，chroot 内真装到 /usr）。

@@ -1,3 +1,11 @@
+## v0.9.616 (2026-12-22)
+
+- 新增 `packaging/deb_perf_smoke.sh`：真装本版两枚 deb → 在 mount namespace 里挂 `/proc` → 用**装出来的** addon 跑 20 条真实输入 → 断言 `gate_samples>0`、功能 20/20、`perf_gate` 通过 → 默认卸包复原。0.9.615 那个「功能全绿、延迟 0 样本」的坑从此刻起由自动门盯着，不再靠人记得手跑
+- `preflight.sh` 新增可选步骤 `deb_perf`（别名 `debperf`/`deb-perf`），排在 `all_smoke` 之后、`longspan` 之前；单独实跑 ok=10 fail=0（gate 229 样本 / 冷 18 热 211 / 整进程 106,816kB / addon 680kB）
+- 修该脚本自身两个真 bug：`DEB_DIR` 是宿主路径而 `dpkg` 在 chroot 里跑（要去掉 `$CHROOT` 前缀）；回归摘要要读 `$CHROOT$REG_OUT/summary.json`
+- `dpkg frontend lock` 冲突时不再报「包坏了」，改为明确提示「all_smoke/longspan 正在跑」并退出 2
+- 0.9.616 全链路：deb build=303s / lifecycle=112s；三通道 tar 51 / rpm 71 / deb 24；deb_perf ok=10（gate 229 样本、20/20、整进程 106,888kB、addon 696kB）；`release_check` 16 通过 / 0 阻断 → 可以发布
+
 ## v0.9.615 (2026-12-22)
 
 - 修性能门「永远 0 样本」：Ubuntu 默认 LDFLAGS 含 `-Wl,-Bsymbolic-functions`，addon 内部对 `noteProfileKey`/`updateUI` 的调用被绑定到自身，`LD_PRELOAD` 探针（`scripts/latency_probe.cpp` 靠同名符号抢占）抢不到 → 20 条用例 `gate.tsv` 一条不产生，功能判据全 PASS 而延迟恒为 0 样本。`packaging/debian/rules` 加 `DEB_LDFLAGS_STRIP = -Wl,-Bsymbolic-functions`；实测同一条用例由「0 样本」变「20 样本，冷 5.5ms / 热 3.9ms」，`BIND_NOW` 单独存在不影响注入
