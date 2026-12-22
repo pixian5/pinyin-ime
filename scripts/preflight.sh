@@ -425,6 +425,40 @@ run_step() {
 # 这一步只把属主交还给 SUDO_UID，不删文件、不改内容，失败也不阻断。
 bash scripts/fix_tmp_collisions.sh 2>&1 | sed 's/^/  /' >&2 || true
 
+# v0.9.622：把「升版本后必须先重编门禁 CLI」这条隐藏前置自动化。
+# 踩过两次：VERSION 一改，`bench snapshot` / `build_packages.sh` 立刻报
+# 「CLI 0.9.x != VERSION 0.9.y」或「版本不一致（先重编 CLI）」，而两处报错都说不出该跑哪条命令。
+# 这里在开跑前自查一次：版本不一致且 chroot 与重建脚本都在，就当场重建（明确打印，不静默）。
+# 重建要写 chroot 里的二进制和仓库 build/ 的包装，root 跑完必须把 build/ 交还给 SUDO_UID。
+preflight_ensure_gate_cli() {
+    local want cli out cur
+    want=$(tr -d '[:space:]' < VERSION)
+    for cli in build/pinyin_ime_cli.sh /tmp/pinyin_ime_cli.sh; do
+        [ -f "$cli" ] || continue
+        out=$("$cli" --version 2>/dev/null | head -1) || continue
+        cur=$(printf '%s\n' "$out" | awk '{print $NF}')
+        [ "$cur" = "$want" ] && return 0
+        break
+    done
+    if [ ! -x scripts/rebuild_gate_cli.sh ]; then
+        return 0
+    fi
+    if [ ! -d "${CHROOT:-/home/user/chroots/noble24}/src347" ]; then
+        logf '  %s\n' "门禁 CLI 版本落后于 VERSION，但未找到 chroot，跳过自动重建（bench/打包步骤会自行报错）"
+        return 0
+    fi
+    logf '  %s\n' "门禁 CLI 版本落后于 VERSION=$want，自动重建：bash scripts/rebuild_gate_cli.sh"
+    bash scripts/rebuild_gate_cli.sh 2>&1 | sed 's/^/  /' >&2 || {
+        logf '  %s\n' "自动重建失败，后续步骤会如实报错（可手工跑 bash scripts/rebuild_gate_cli.sh 查看）"
+        return 0
+    }
+    if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_UID:-}" ]; then
+        chown -R "${SUDO_UID}:${SUDO_GID:-$SUDO_UID}" build 2>/dev/null || true
+    fi
+    return 0
+}
+preflight_ensure_gate_cli
+
 if should_run ci_static; then
     run_step "ci_static.sh" "ci_static" bash scripts/ci_static.sh
 fi

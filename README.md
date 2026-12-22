@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.621`
+当前源码版本：`0.9.622`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -54,6 +54,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 ## 【当前开发进度】【下一步待实现】
 - **发布通道落地：v0.9.619 起有正式下载入口（0.9.620）**：此前「发版」只到「装配 `release/<ver>/` + sha256 自检」，谁都拿不到——最后一个 tag 停在 `v0.9.252`，之后 360+ 个版本没有出口。新增 `scripts/publish_release.sh`（校验 SHA256SUMS 全过 → 打 tag → `gh release create` → 上传 4 产物 + SHA256SUMS + INSTALL/KNOWN-LIMITS，幂等、支持 `--dry-run`/`--force`），v0.9.619 已发出并实测「下载回来 sha256 对得上」。同时修 `INSTALL.md` 两处文案：deb 段补「先确认 `libime-data` 在 + `--check-install`」的可复制命令；更正 runtime 包「不含词典」的过时说法（实测自包含 `sc.dict`/`zh_CN.lm`）。详见 [正文](docs/20261223-0435-发布通道落地与INSTALL文案修实-豆包.md) · [当前开发进度](docs/20261223-0435-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0435-下一步待实现-豆包.md)。
 
+- **升版本后的门禁 CLI 自动重建（0.9.622）**：改完 `VERSION` 后门禁会立刻报「CLI 0.9.x != VERSION 0.9.y」，`build_packages.sh` 也报「版本不一致（先重编 CLI）」——两处都不说该跑什么，真正的命令是 `bash scripts/rebuild_gate_cli.sh`（进 chroot 增量编译 + 生成 ld-linux 包装）。这版让 `preflight` 开跑前自查版本，落后就当场重建（明确打印，root 跑完把 `build/` 交还 `SUDO_UID`；chroot 缺失时如实跳过），打包脚本的报错也直接给出那条命令。详见 [正文](docs/20261223-0530-门禁CLI自动重建-豆包.md) · [当前开发进度](docs/20261223-0530-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0530-下一步待实现-豆包.md)。
 - **固定 `/tmp` 日志全量收敛（0.9.621）**：上一版只是入口统一收属主，固定名本身还在，sudo 与普通用户交替跑仍会互相踩。这版把 13 个脚本（`test_install` / `release_check` / `coverage` / `sanitizer_test` / `rpm_smoke` / `cli_features_test` / `cli_snapshot_test` / `cpp_unit_test` / `addon_build_test` 等）约 60 处固定名 `/tmp` 日志改成「本次运行私有目录」（`mktemp -d` + `trap` 清理），chroot 交接路径（`/tmp/addon_build_ci`、`/tmp/debbuild` 等）保持固定不动。实测 `cpp_unit_test` 757 passed、`addon_build_test` so 1,468,296B、`deb_build_smoke` rc=0、`deb_perf_smoke` ok=12 fail=0（整进程 69,480/106,768kB、addon 684kB、冷 4.323ms、热 3.41ms）、`release_check` 18 通过 0 阻断。产品行为未改动。详见 [正文](docs/20261223-0500-固定tmp日志全量收敛-豆包.md) · [当前开发进度](docs/20261223-0435-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0435-下一步待实现-豆包.md)。
 - **门禁卫生：`/tmp` 固定名日志不再跨身份互相踩（0.9.619）**：`sudo preflight` 与普通用户单跑交替时，`ci_static` 里几条自测会突然红，还会 tail 出上一轮的旧日志——最坑的一次显示「热路径 P95 8.001ms > 8.000ms」，看着像性能回归，实际那条命令连重定向都没成功。根因是 `/tmp` 带 sticky 位、且本机 root 缺 `CAP_DAC_OVERRIDE`：sudo 跑完留下的 root 文件普通用户写不进，反过来 root 也写不进 user 的文件。修法是新增 `scripts/fix_tmp_collisions.sh`（按属主把路径交还当前身份，清单从脚本自身 grep 出来），在 `preflight` / deb 冒烟 / 矩阵入口开头各调一次；三个自测脚本改用私有临时目录；矩阵 `HOME` 属主自愈。产品行为未改动。详见 [正文](docs/20261223-0255-tmp固定名日志跨身份踩踏-豆包.md) · [当前开发进度](docs/20261223-0255-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0255-下一步待实现-豆包.md)。
 

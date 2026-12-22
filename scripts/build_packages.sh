@@ -122,7 +122,7 @@ validate_cli_version() {
     fi
     case "$out" in
         *"$VERSION"*) : ;;
-        *) echo "!! $CLI 版本为 \"$out\"，与 VERSION=$VERSION 不一致（先重编 CLI）"; exit 1 ;;
+        *) echo "!! $CLI 版本为 \"$out\"，与 VERSION=$VERSION 不一致：先跑 bash scripts/rebuild_gate_cli.sh（宿主仓库根目录，1 条命令同步+增量编译+生成包装）"; exit 1 ;;
     esac
 }
 validate_addon_conf() {

@@ -1,3 +1,12 @@
+## v0.9.622 (2026-12-23)
+
+- **「升版本后先重编门禁 CLI」不再是隐藏前置**：`preflight.sh` 开跑前自查
+  `build/pinyin_ime_cli.sh` / `/tmp/pinyin_ime_cli.sh` 的版本，落后于 `VERSION` 且 chroot 与重建脚本都在
+  就当场跑 `rebuild_gate_cli.sh`（明确打印，不静默；root 跑完把 `build/` 交还 `SUDO_UID`）。
+  `build_packages.sh` 的「版本不一致（先重编 CLI）」也改成直接给出那条命令。
+  这条坑本轮踩了两次（`bench snapshot` 与 `build_packages.sh` 各报一次，报错都说不清该跑什么）。
+- 产品行为未改动。
+
 ## v0.9.621 (2026-12-23)
 
 - `scripts/rebuild_gate_cli.sh` 开头也调 `fix_tmp_collisions.sh`：它写 `/tmp/pinyin_ime_cli.sh`（wrapper），
@@ -7,6 +16,16 @@
   peak30 / tar_smoke 14s / all_smoke 389s / release_dir / longspan 76s / 矩阵 134s 7/7），
   `release/0.9.620` 已发布：<https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.620>，
   下载回来 `sha256sum -c` OK。perf：启动 69,508kB / 输入后 106,780kB / 冷 4.423ms / 热 4.037ms。
+- **固定 `/tmp` 日志全量收敛**：13 个脚本约 60 处固定名 `/tmp` 日志改为本次运行私有目录
+  （`mktemp -d` + `trap` 清理），`rpm_smoke` 的 `RPM_SMOKE_ROOT` 默认值也搬进私有临时树；
+  chroot 交接路径（`/tmp/addon_build_ci`、`/tmp/debbuild`、`/tmp/reg-deb-perf` 等）保持固定不动。
+  `ci_static` 加两条守卫：主力脚本必须用 `_TMPD`、且不得重定向到固定 `/tmp`。
+- **本版发版实证**：`preflight --with-packages` **21/21 全绿，PREFLIGHT OK (780s)**——ci_static 151s、
+  cpp 757 passed、addon 4s、tar_smoke 14s、all_smoke（含 deb 通道与 perf 回归）、release_dir、
+  longspan 76s、矩阵 135s **7/7**、`deb perf smoke` 因被 all_smoke 覆盖如实记 SKIP；
+  `release/0.9.621` 4 产物 + SHA256SUMS 全过，`publish_release.sh` 已发出
+  <https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.621>，下载回来 `sha256sum -c` 4/4 OK。
+  perf：启动 69,600kB / 输入后 107,084kB / addon 696kB / 冷 4.602ms / 热 3.969ms。
 
 
 ## v0.9.620 (2026-12-23)
