@@ -679,6 +679,13 @@ check "发布包复验有候选冒烟" grep -q '候选 ok' scripts/verify_releas
 check "发布包复验未发布时如实 SKIP" grep -q '尚未发布（发布后再跑本步骤' scripts/verify_release_artifacts.sh
 check "发布包复验在 sudo 下借用户身份下载" grep -q 'VERIFY_DL_USER' scripts/verify_release_artifacts.sh
 check "preflight 接发布包复验步骤" grep -q 'verify_release_artifacts.sh' scripts/preflight.sh
+# v0.9.626：三条分发通道都要「真装」。只断言「附件存在 + SHA 对」等于只验了传输，没验可用性。
+check "发布包复验真装 rpm" grep -q 'rpm_smoke.sh --skip-build' scripts/verify_release_artifacts.sh
+check "发布包复验真装便携 tar" grep -q 'tar_smoke.sh --tar' scripts/verify_release_artifacts.sh
+check "rpm_smoke 支持 NEW_RPM 覆盖" grep -q 'NEW_RPM="${NEW_RPM:-' packaging/rpm_smoke.sh
+# v0.9.626：Xvfb 残留（死 socket / 抽象 socket / .X*-lock）会让回归只剩一句「启动超时」。
+check "回归 Xvfb 起不来会换号" grep -q '试过 10 个 display' scripts/input_regression_252.py
+check "find_display 跳过带锁的号" grep -q '\.X{n}-lock' scripts/eval_addon_batch.py
 # v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
 # 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
 check "9 个主力脚本日志落私有临时目录" bash -c '

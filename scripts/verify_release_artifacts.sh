@@ -8,12 +8,14 @@
 #   3) 把两个 deb 拷进 chroot，dpkg -i 真装；
 #   4) pinyin_ime_cli --check-install（DOCTOR 逐项自检，含 libime-data/词典/字体/addon）；
 #   5) 3 条拼音走行模式，断言首候选正确（候选为空 = 缺词典这类问题会当场露出来）；
-#   6) 默认跑完把包装回去（--keep 可保留现场）。
+#   6) rpm 与便携 tar：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
+#   7) 默认跑完把包装回去（--keep 可保留现场）。
 #
 # 用法：
 #   sudo -n bash scripts/verify_release_artifacts.sh            # 验当前 VERSION
 #   sudo -n bash scripts/verify_release_artifacts.sh 0.9.624    # 验指定版本
 #   sudo -n bash scripts/verify_release_artifacts.sh --download-only
+#   sudo -n bash scripts/verify_release_artifacts.sh --deb-only     # 只验 deb 两条（快，31s）
 # 退出码：0 通过；2 参数/环境；3 下载或 SHA 校验失败；4 安装/自检失败；5 候选不对。
 
 set -euo pipefail
@@ -23,6 +25,7 @@ CHROOT=${CHROOT:-/home/user/chroots/noble24}
 SLUG=${SLUG:-pixian5/pinyin-ime}
 KEEP=0
 DOWNLOAD_ONLY=0
+DEB_ONLY=0
 FROM_DIR=""
 VER=""
 
@@ -30,6 +33,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --keep) KEEP=1 ;;
         --download-only) DOWNLOAD_ONLY=1 ;;
+        --deb-only) DEB_ONLY=1 ;;
         --from-dir) FROM_DIR="$2"; shift ;;
         --from-dir=*) FROM_DIR="${1#*=}" ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
@@ -180,4 +184,36 @@ if [ "$fail" -ne 0 ]; then
     echo "!! 候选冒烟未通过（发布包可能缺词典或装错版本）" >&2
     exit 5
 fi
-log "OK（$TAG 发布包可用：下载→校验→真装→自检→上屏）"
+log "deb 通道 OK（下载→校验→真装→自检→上屏）"
+
+if [ "$DEB_ONLY" -eq 1 ]; then
+    log "OK（$TAG 发布包 deb 通道可用；--deb-only 跳过 rpm/runtime）"
+    exit 0
+fi
+
+# —— rpm 与便携 tar：只核「存在 + SHA」是不够的，必须把下载下来的那个包真装一遍 ——
+# 这两条通道的冒烟脚本本来就有（rpm_smoke / tar_smoke），它们默认吃 dist 里的产物；
+# 这里用 NEW_RPM / --tar 指向下载目录，等于「用户下载到的东西」自己走一遍。
+for f in "$_TMPD"/dl/pinyin-ime-${VER}-1.*.rpm "$_TMPD"/dl/pinyin-ime-runtime-${VER}-*.tar.gz; do
+    [ -e "$f" ] && cp "$f" "$REL_DIR"/
+done
+
+if ! chroot "$CHROOT" bash -lc "cd /src347 && NEW_RPM=\$(ls /tmp/verify-rel/pinyin-ime-${VER}-1.*.rpm) \
+        RPM_SMOKE_ROOT=/tmp/verify-rel/rpm-root bash packaging/rpm_smoke.sh --skip-build" \
+        >"$_TMPD/rpm.log" 2>&1; then
+    echo "!! rpm 通道复验失败（下载下来的 rpm 装不上或清单不对）：" >&2
+    tail -20 "$_TMPD/rpm.log" >&2
+    exit 6
+fi
+log "rpm 通道 OK（$(grep -c '^  ok' "$_TMPD/rpm.log") 项断言）"
+
+if ! chroot "$CHROOT" bash -lc "cd /src347 && WORK=/tmp/verify-rel/tar-work \
+        bash packaging/tar_smoke.sh --tar \$(ls /tmp/verify-rel/pinyin-ime-runtime-${VER}-*.tar.gz)" \
+        >"$_TMPD/tar.log" 2>&1; then
+    echo "!! 便携 tar 通道复验失败（下载下来的包解不开/装完不能用）：" >&2
+    tail -20 "$_TMPD/tar.log" >&2
+    exit 6
+fi
+log "runtime tar 通道 OK（解→装→能用→卸）"
+
+log "OK（$TAG 发布包可用：deb 真装+上屏 / rpm 真装 / tar 解装用卸）"

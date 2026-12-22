@@ -85,9 +85,14 @@ Gtk.main()
 
 
 def find_display() -> int:
+    # v0.9.627：socket 不在不等于「这个号能起」——被打断的 Xvfb 会留下 .X{n}-lock，
+    # 有锁时 Xvfb 直接报「server already running」退出。两类残留都必须跳过。
     for n in range(90, 130):
-        if not Path(f"/tmp/.X11-unix/X{n}").exists():
-            return n
+        if Path(f"/tmp/.X11-unix/X{n}").exists():
+            continue
+        if Path(f"/tmp/.X{n}-lock").exists():
+            continue
+        return n
     raise RuntimeError("找不到空闲 X display（90-129 都被占用）")
 
 

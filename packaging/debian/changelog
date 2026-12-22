@@ -1,3 +1,12 @@
+pinyin-ime (0.9.626-1) unstable; urgency=medium
+
+  * verify_release_artifacts.sh 扩展到 rpm 与便携 tar：把下载下来的那个包喂给 rpm_smoke / tar_smoke 真装真跑
+  * rpm_smoke 支持 NEW_RPM 指定被测包；新增 --deb-only 快通道
+  * ci_static 增加三条守卫
+  * 修 Xvfb 残留导致「启动超时」：跳过带 .X*-lock 的 display，起不来自动换号（最多 10 个）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 07:50:00 +0800
+
 pinyin-ime (0.9.625-1) unstable; urgency=medium
 
   * 新增 verify_release_artifacts.sh：从 GitHub Release 下载 → 校验 SHA → chroot 真装 → --check-install

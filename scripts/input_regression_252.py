@@ -340,11 +340,33 @@ def main() -> int:
     xvfb = fcitx = app = None
     q: queue.Queue[str] = queue.Queue()
     try:
-        xvfb = subprocess.Popen(["Xvfb", f":{display_num}", "-screen", "0", "1280x800x24"],
-                                stdout=(work / "xvfb.log").open("w"),
-                                stderr=subprocess.STDOUT, env=env)
-        if not wait_file(Path(f"/tmp/.X11-unix/X{display_num}"), 5):
-            raise RuntimeError("Xvfb 启动超时")
+        # v0.9.627：find_display() 只看「socket 文件在不在」，而 chroot 的 /tmp 里会留下
+        # **死 socket**（矩阵/上一轮被打断的 Xvfb）与死 .X*-lock：socket 在 → 该号被跳过；
+        # 但更阴的是 socket 已没了、抽象 socket 或锁还在 → Xvfb 报「server already running」
+        # 后立刻退出，这里就只剩一句「Xvfb 启动超时」（0.9.626 的全链 red 就是这个）。
+        # 修法：逐个号真起一次，起不来就换下一个号，并把 Xvfb 自己的日志带出来。
+        xvfb = None
+        xvfb_fail: list[str] = []
+        for cand in range(display_num, display_num + 10):
+            log_path = work / f"xvfb-{cand}.log"
+            env["DISPLAY"] = f":{cand}"
+            proc = subprocess.Popen(["Xvfb", f":{cand}", "-screen", "0", "1280x800x24"],
+                                    stdout=log_path.open("w"),
+                                    stderr=subprocess.STDOUT, env=env)
+            if wait_file(Path(f"/tmp/.X11-unix/X{cand}"), 5) and proc.poll() is None:
+                xvfb, display_num = proc, cand
+                break
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            tail = log_path.read_text(errors="ignore").strip().splitlines()[-1:] if log_path.exists() else []
+            xvfb_fail.append(f":{cand} {tail[0] if tail else '(无输出)'}")
+        if xvfb is None:
+            raise RuntimeError("Xvfb 启动失败（试过 10 个 display）：" + "；".join(xvfb_fail))
+        fcitx_env["DISPLAY"] = env["DISPLAY"]
+        print(f"REGRESSION | Xvfb 就绪 :{display_num}")
         fcitx_log = work / "fcitx5.log"
         fcitx = subprocess.Popen(["fcitx5", "-D", "--verbose", "default=4"],
                                  stdout=fcitx_log.open("w"), stderr=subprocess.STDOUT, env=fcitx_env)

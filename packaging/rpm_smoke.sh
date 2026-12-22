@@ -62,7 +62,8 @@ fi
 echo "  version=$VERSION arch=$ARCH_RPM repo=$REPO_DIR"
 
 # 产物名：pinyin-ime-<ver>-1.<arch>.rpm
-NEW_RPM="$REPO_DIR/dist/pinyin-ime-${VERSION}-1.${ARCH_RPM}.rpm"
+# v0.9.626：允许直接指定被测包（发布页复验要把「下载下来的那个 rpm」装一遍，而不是 dist 里的）
+NEW_RPM="${NEW_RPM:-$REPO_DIR/dist/pinyin-ime-${VERSION}-1.${ARCH_RPM}.rpm}"
 
 # ---------- 1. 构建 ----------
 if [ "$DO_BUILD" = 1 ]; then
