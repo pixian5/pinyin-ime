@@ -2,6 +2,8 @@
 
 - `addon_runtime_smoke.sh` 改为「日志就绪即收尸」：盯到 `input method(s) in addon pinyinime` 再等 1s 后 TERM/KILL，实测 9s → 2s/次（install_selftest 15s → 10s）；启动器单独落成 chroot 内 `/tmp/addon_smoke_boot.sh`（避免嵌套 `bash -c` 的引号地狱），`stdbuf -oL -eL` 保日志不丢行
 - `deb_lifecycle_smoke.sh` 加 `mark()` 分段计时（看清 A 19s / C 30s / E 33s 的构成），收尾改为「状态已是当前版本就跳过重复重装」，全段 127s → 108s
+- `packaging/longspan_upgrade.sh`：复原 dpkg 包改为按 `dist` → `/tmp/debbuild` → `/tmp/deb-out` 依次查找，支持 `MAIN_DEB`/`CLI_DEB`；此前只在 dist/ 找 deb（deb 产物实际在 /tmp/debbuild），复原静默失败、末尾断言假红，藏了三个版本
+- 长跨度升级实测通过：真包 0.9.243 → 0.9.613，ok=13 fail=0（134s）
 - `rpm_smoke.sh` 新增第 8 段：隔离 root 内 `rpm -V --nodeps` 断言「新装全干净」+ 负对照「改坏 addon conf 必须被抓」；不加 `--nodeps` 会因依赖缺失以 51 退出淹没结果。ok=69 → 71
 - 负例验证：换坏 `.so` 时等待仍以 BOOT_SECS 为上限（9s 结束、不挂死），断言照旧逐条报红
 

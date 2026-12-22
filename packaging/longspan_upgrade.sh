@@ -67,16 +67,35 @@ rm -f /usr/bin/pinyin_ime_cli
 
 restore_dpkg() {
     [ "$DPKG_HAD" -eq 1 ] || return 0
-    local main cli pkgs=()
-    main="$(ls dist/pinyin-ime_"$VERSION"*_amd64.deb 2>/dev/null | head -1)"
-    cli="$(ls dist/pinyin-ime-cli_"$VERSION"*_amd64.deb 2>/dev/null | head -1)"
+    local main cli pkgs=() d
+    # v0.9.613：此前只在 dist/ 找 deb。但 deb 通道的产物是 dpkg-buildpackage 生成在
+    # /tmp/debbuild 的（dist/ 只放 tar/rpm），于是「复原」一直静默失败、末尾断言假红。
+    # 现在按常见产物位置逐个找，也允许用 MAIN_DEB/CLI_DEB 显式指定。
+    if [ -n "${MAIN_DEB:-}" ] && [ -f "$MAIN_DEB" ]; then
+        main="$MAIN_DEB"
+    else
+        main=""
+        for d in dist /tmp/debbuild /tmp/deb-out; do
+            main="$(ls "$d"/pinyin-ime_"$VERSION"*_amd64.deb 2>/dev/null | head -1)"
+            [ -n "$main" ] && break
+        done
+    fi
+    if [ -n "${CLI_DEB:-}" ] && [ -f "$CLI_DEB" ]; then
+        cli="$CLI_DEB"
+    else
+        cli=""
+        for d in dist /tmp/debbuild /tmp/deb-out; do
+            cli="$(ls "$d"/pinyin-ime-cli_"$VERSION"*_amd64.deb 2>/dev/null | head -1)"
+            [ -n "$cli" ] && break
+        done
+    fi
     # 主包必须恢复；cli 包是可选通道（0.9.574 起 deb 分支默认不再打 cli 包），有就一起装上。
     [ -n "$main" ] && pkgs+=("$main")
     [ -n "$cli" ] && pkgs+=("$cli")
     if [ "${#pkgs[@]}" -gt 0 ]; then
         dpkg -i --auto-deconfigure --force-confold "${pkgs[@]}" >/dev/null 2>&1 && return 0
     fi
-    echo "  ..   警告：末尾未能复原 dpkg 包（main='${main:-无}' cli='${cli:-无}'）" >&2
+    echo "  ..   警告：末尾未能复原 dpkg 包（main='${main:-无}' cli='${cli:-无}'）—— 先跑 packaging/deb_build_smoke.sh 或设 MAIN_DEB=<deb 路径>" >&2
     return 0
 }
 trap restore_dpkg EXIT
