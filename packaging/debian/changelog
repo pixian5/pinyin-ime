@@ -1,3 +1,12 @@
+pinyin-ime (0.9.617-1) unstable; urgency=medium
+
+  * all_smoke 的 deb 通道从「两遍装包 + 两遍生命周期」压成一遍：第一遍只构建
+    （--no-lifecycle），第二遍 --clean --reuse --perf 一次做完「全新首装 + 生命周期
+    + 用这份包跑 20 条真实输入」，每轮省下约 145s，且性能证据与当轮 deb 同源
+  * deb_build_smoke.sh 新增 --no-lifecycle / --perf；deb_perf_smoke.sh 新增 --no-uninstall
+
+ -- pixian <pixian@localhost>  Wed, 23 Dec 2026 00:40:00 +0800
+
 pinyin-ime (0.9.616-1) unstable; urgency=medium
 
   * 新增 packaging/deb_perf_smoke.sh：真装两枚 deb → 用装出来的 addon 跑 20 条真实输入

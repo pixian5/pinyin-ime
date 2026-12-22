@@ -16,6 +16,7 @@
 #   bash packaging/deb_perf_smoke.sh                # 装 → 跑 → 断言 → 卸
 #   bash packaging/deb_perf_smoke.sh --keep         # 跑完保留安装状态
 #   bash packaging/deb_perf_smoke.sh --skip-install  # 复用已装的包，只跑回归
+#   bash packaging/deb_perf_smoke.sh --skip-install --no-uninstall  # 跑完保留安装（被别的脚本串联时用）
 #   DEB_DIR=/tmp/debbuild REG_TIMEOUT=1200 ...      # 覆盖产物目录与超时
 #
 # 环境：CHROOT（默认 /home/user/chroots/noble24）、SRC_CHROOT（默认 /src347）、
@@ -36,10 +37,12 @@ REG_OUT=${REG_OUT:-/tmp/input254-deb-perf}
 
 KEEP=0
 SKIP_INSTALL=0
+NO_UNINSTALL=0   # --no-uninstall：调用方（deb_build_smoke --perf）装完还要接着用，别卸
 for a in "$@"; do
     case "$a" in
         --keep) KEEP=1 ;;
         --skip-install) SKIP_INSTALL=1 ;;
+        --no-uninstall) NO_UNINSTALL=1 ;;
         *) echo "未知参数: $a" >&2; exit 2 ;;
     esac
 done
@@ -192,6 +195,16 @@ PY
         if python3 scripts/make_perf_summary.py "$PERF_TMP/summary.json" \
                 "$PERF_TMP/perf-summary.json" >"$PERF_TMP/perf_gate.log" 2>&1; then
             ok "perf_gate 通过（摘要 $PERF_TMP/perf-summary.json）"
+            # v0.9.617：把「刚跑出来的」回归摘要留一份到固定位置。以前它躺在 mktemp 目录里，
+            # 跑完即弃；而 make_release_dir.sh 要去固定路径找摘要才能生成 release/<ver>/perf-summary.json，
+            # 于是「什么都跑绿了，发布目录里就是没有性能摘要」。落盘一份，装配时直接取。
+            if $SUDO mkdir -p "$CHROOT/tmp/reg-deb-perf" 2>/dev/null; then
+                if $SUDO cp "$SUMMARY" "$CHROOT/tmp/reg-deb-perf/summary.json" 2>/dev/null; then
+                    ok "回归摘要已留存 $CHROOT/tmp/reg-deb-perf/summary.json（供发布目录装配）"
+                else
+                    skip "回归摘要留存失败（不影响判定）"
+                fi
+            fi
         else
             bad "perf_gate 未通过，见 $PERF_TMP/perf_gate.log"
             tail -6 "$PERF_TMP/perf_gate.log" | sed 's/^/     /'
@@ -200,7 +213,7 @@ PY
 fi
 
 # ⑤ 复原（默认卸包；--keep 留给手工复现）
-if [ "$SKIP_INSTALL" = 0 ] && [ "$KEEP" = 0 ]; then
+if [ "$SKIP_INSTALL" = 0 ] && [ "$KEEP" = 0 ] && [ "$NO_UNINSTALL" = 0 ]; then
     log "卸包复原"
     if in_chroot "DEBIAN_FRONTEND=noninteractive dpkg -r pinyin-ime pinyin-ime-cli" \
             >"$PERF_TMP/uninstall.log" 2>&1; then

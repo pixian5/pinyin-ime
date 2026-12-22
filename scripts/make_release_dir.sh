@@ -215,7 +215,10 @@ else
     REG_SUMMARY="${REGRESSION_SUMMARY:-}"
     if [ -z "$REG_SUMMARY" ]; then
         # 优先认正式入口（run_input_regression_252.sh）的输出目录
-        for cand in "$CHROOT/tmp/input254-all/summary.json" "$CHROOT/tmp/reg-input-all/summary.json"; do
+        # v0.9.617：第一优先是 deb_perf_smoke 刚用「装出来的包」跑出来的那份摘要
+        # （deb 通道 --perf 也会写这里），它最贴近发布物；其次才是全量回归的固定输出。
+        for cand in "$CHROOT/tmp/reg-deb-perf/summary.json" \
+                    "$CHROOT/tmp/input254-all/summary.json" "$CHROOT/tmp/reg-input-all/summary.json"; do
             if $SUDO test -s "$cand"; then REG_SUMMARY="$cand"; break; fi
         done
     fi

@@ -714,6 +714,11 @@ if should_run all_smoke; then
     else
         run_step "all_smoke.sh (tar/rpm/deb 三通道)" "all_smoke" \
             env CHROOT="$AS_CHROOT" bash packaging/all_smoke.sh
+        # v0.9.617：all_smoke 的 deb 通道现在自己就会「全新首装 + 用这份包跑 20 条真实输入」
+        # （--clean --reuse --perf）。它跑绿了，下面 deb_perf 就没必要再装一次同样的包、
+        # 再跑一遍同样的回归（约 105s）。记下结果，供后面决定是否跳过。
+        # run_step 失败会直接 finish 退出，能走到这里就是成功。
+        AS_OK=1
     fi
 fi
 
@@ -739,6 +744,15 @@ if should_run deb_perf; then
         logf 'SKIP: 缺 chroot %s\n' "$DP_CHROOT"
         record_step "deb_perf" 1 0 1
         logf '=== [%d/%d] deb perf smoke SKIP (no chroot, 0s) ===\n' "$step" "$TOTAL"
+    elif [ "${AS_OK:-0}" = 1 ]; then
+        # 同一轮里 all_smoke 已经把「装出来的 addon」跑过 20 条真实输入并通过（断言完全相同：
+        # gate 样本 > 0、功能 20/20、perf_gate、addon 来自 /usr/lib）。重复装包只是多烧时间，
+        # 不是多一层证据 —— 所以这里如实记 skip 并说明被谁覆盖，而不是假装又跑了一遍。
+        step=$((step + 1))
+        logf '\n=== [%d/%d] deb perf smoke ===\n' "$step" "$TOTAL"
+        logf 'SKIP: 已由本轮 all_smoke 的 deb 通道覆盖（--clean --reuse --perf，同一份包同一套断言）\n'
+        record_step "deb_perf" 1 0 1
+        logf '=== [%d/%d] deb perf smoke SKIP (covered by all_smoke, 0s) ===\n' "$step" "$TOTAL"
     else
         run_step "deb_perf_smoke.sh (装出来的 addon 跑 20 条真实输入)" "deb_perf" \
             env CHROOT="$DP_CHROOT" bash packaging/deb_perf_smoke.sh

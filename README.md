@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.616`
+当前源码版本：`0.9.617`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **deb 通道只跑一遍、性能证据与包同源（0.9.617）**：`all_smoke` 的 deb 段从「装 3 遍包、跑 2 遍生命周期」压成「装 2 遍、跑 1 遍」，第二遍 `--clean --reuse --perf` 一次做完全新首装 + 20 条真实输入 + 生命周期；`preflight` 的 `deb_perf` 在本轮已被覆盖时如实记 skip（`--only all_smoke,deb_perf` 从 634s 降到 564s）。顺带修两个「摘要说谎」：摘要里的 `version` 以前写死 `0.9.255`（现在读仓库 `VERSION`，`release_check` 两个字段都断言），以及摘要跑完即弃导致发布目录取不到（现在留到 `$CHROOT/tmp/reg-deb-perf/summary.json`）。详见 [正文](docs/20261223-0047-deb流水合并与性能证据同源-豆包.md) · [当前开发进度](docs/20261223-0047-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0047-下一步待实现-豆包.md)。
 - **装出来的 addon 也进性能门（0.9.616）**：新增 `packaging/deb_perf_smoke.sh` —— 真装两枚 deb、用包里的 `.so` 跑 20 条真实输入，断言 `gate_samples>0` 且 `perf_gate` 通过，默认卸包复原；接进 `preflight.sh` 可选步骤 `deb_perf`。0.9.615 那个「功能全绿、延迟 0 样本」的坑以后不会再静默复发。详见 [正文](docs/20261222-2320-deb性能冒烟进preflight-豆包.md) · [当前开发进度](docs/20261222-2320-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2320-下一步待实现-豆包.md)。
 - **修「性能门永远测不到东西」（0.9.615）**：Ubuntu 默认 LDFLAGS 里的 `-Wl,-Bsymbolic-functions` 把 addon 内部调用绑死在自身，LD_PRELOAD 探针抢占不到符号 → `gate.tsv` 一条样本都不产生（功能全对、延迟永远 0 样本）。摘掉该链接选项后立刻恢复 20 条样本（冷 5.5ms / 热 3.8ms）；同一次真实输入里顺带采整进程 VmRSS 与 addon 映射 RSS，产出真 `perf-summary.json`。详见 [正文](docs/20261222-2245-性能门探针被Bsymbolic打死-豆包.md) · [当前开发进度](docs/20261222-2245-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2245-下一步待实现-豆包.md)。
 - **发布目录补起来了 + 门禁先验产物（0.9.614）**：`scripts/make_release_dir.sh` 把三通道产物装配成 `release/<ver>/`（逐包核对版本/架构、现场生成 `SHA256SUMS`、`INSTALL.md`/`RELEASE-NOTES.md` 自动生成，依赖行直接从包 `Depends` 读），`release/0.9.613` 已补齐并**用发布目录里的包真装验证**；`all_smoke` 增加产物前置校验（缺产物 2.5s 就停，不再白跑 620s），`ALL_SMOKE_BUILD=1` 可自动重建；`preflight.sh` 新增可选步骤 `release_dir`（3s，装配 `release/<ver>/` 并校验 SHA256SUMS），发布目录不会再断更。详见 [正文](docs/20261222-2145-发布目录装配与产物前置校验-豆包.md) · [当前开发进度](docs/20261222-2145-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2145-下一步待实现-豆包.md)。

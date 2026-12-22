@@ -1,3 +1,11 @@
+## v0.9.617 (2026-12-23)
+
+- deb 通道合并：`deb_build_smoke.sh` 新增 `--no-lifecycle` / `--perf`，`deb_perf_smoke.sh` 新增 `--no-uninstall`；`all_smoke` 的 deb 通道改为「第一遍只构建（301s）+ 第二遍 `--clean --reuse --perf` 一次做完全新首装、`--check-install`、addon 冒烟、20 条真实输入、生命周期」。装包 3 遍→2 遍、生命周期 2 遍→1 遍，性能数字第一次就是这一轮构建的这份 deb
+- `preflight` 的 `deb_perf` 在本轮 `all_smoke` 已覆盖时如实记 skip（写明被谁的哪条断言覆盖），不再重复装第三个包；`--only all_smoke,deb_perf` 实测 564s（改前 634s）
+- 修「性能摘要两个版本号互相打脸」：`input_regression_252.py` 与 `run_input_regression_252.sh` 合并段里写死的 `0.9.255` 改为读仓库 `VERSION`；`release_check.sh` 要求 `version` 与 `release_version` 都等于本版
+- 修「摘要跑完即弃」：`deb_perf_smoke.sh` 把回归摘要留到 `$CHROOT/tmp/reg-deb-perf/summary.json`，`make_release_dir.sh` 优先取它，`release/<ver>/perf-summary.json` 不再需要靠另一条链路才有
+- 0.9.617 实测：all_smoke tar 31s / rpm 38s / deb 533s 全绿；独立 `deb_perf` ok=13（gate 229、功能 20/20、整进程 106,816kB、addon 688kB）；`release/0.9.617` 装配 + `sha256sum -c` 4/4 OK；perf-summary `version=release_version=0.9.617`、启动 69,648kB、输入后 107,024kB、冷 5.647ms、热 4.624ms
+
 ## v0.9.616 (2026-12-22)
 
 - 新增 `packaging/deb_perf_smoke.sh`：真装本版两枚 deb → 在 mount namespace 里挂 `/proc` → 用**装出来的** addon 跑 20 条真实输入 → 断言 `gate_samples>0`、功能 20/20、`perf_gate` 通过 → 默认卸包复原。0.9.615 那个「功能全绿、延迟 0 样本」的坑从此刻起由自动门盯着，不再靠人记得手跑

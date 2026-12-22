@@ -61,8 +61,15 @@ if [ -s "$PERF_SUMMARY" ]; then
     # 摘要必须是给这个版本打的：旧版本摘要（或忘带 release_version 的老摘要）混进来时，
     # 数字看着全绿，实际测的是上一个包 —— 这比缺摘要更危险。
     pv=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('release_version',''))" "$PERF_SUMMARY" 2>/dev/null)
+    # v0.9.617：摘要里那个 `version` 字段以前写死 0.9.255（回归脚本诞生时的版本），
+    # 于是同一份摘要里出现 version=0.9.255 与 release_version=<本版> 两个互相打脸的版本号。
+    # 现在回归脚本读仓库 VERSION 写入，这里一并断言，两个字段必须同时与本版一致。
+    hv=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get('version',''))" "$PERF_SUMMARY" 2>/dev/null)
+    if [ -n "$hv" ] && [ "$hv" != "$VERSION" ]; then
+        ng "性能摘要 version=$hv 与 VERSION=$VERSION 不一致（回归脚本未读仓库 VERSION？）"
+    fi
     if [ "$pv" = "$VERSION" ]; then
-        ok "性能摘要版本=$pv（与本版一致）"
+        ok "性能摘要版本=$pv（与本版一致，version 字段同为 $pv）"
     elif [ -z "$pv" ]; then
         warn "性能摘要缺 release_version（老摘要），无法确认是给 $VERSION 打的"
     else

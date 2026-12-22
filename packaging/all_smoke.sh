@@ -146,14 +146,18 @@ for ch in "${WANT[@]}"; do
         deb)
             printf '\n=== deb 通道 ===\n'
             # deb 必须在宿主跑：它自己 sudo chroot 做 dpkg -i / purge / fc-match
-            $SUDO bash "$REPO_DIR/packaging/deb_build_smoke.sh" > "$LOGDIR/deb.log" 2>&1
+            # v0.9.617：第一遍只构建 + 核对产物清单（--no-lifecycle）。以前这一遍也跑完整
+            # 生命周期，紧接着的第二遍（--clean --reuse）又跑一遍 —— 同一份包烧两次 ~100s，
+            # 而且第二遍才是「全新机器首次安装」，信息量更大。现在生命周期只在第二遍跑一次。
+            $SUDO bash "$REPO_DIR/packaging/deb_build_smoke.sh" --no-lifecycle > "$LOGDIR/deb.log" 2>&1
             if [ $? -eq 0 ]; then RES[deb]=OK; else RES[deb]=FAIL; fi
             # v0.9.602：上面那次是**升级路径**（机器上已装着上一版）。用户最常见的其实是
             # **首次安装**：先 purge 干净再装，postinst 在无旧文件、无旧 conffile 时才会走到的分支
             # （字体缓存、configure 分支）此前没有任何一条通道覆盖。
-            # 用 --reuse 复用刚构建好的包，只多 ~90s；两段结果都记进 deb 通道判定。
-            printf '  ..   再验一次「全新机器首次安装」（--clean --reuse）\n'
-            if $SUDO bash "$REPO_DIR/packaging/deb_build_smoke.sh" --clean --reuse \
+            # v0.9.617：这一遍再顺带用**刚装好的这份包**跑 20 条真实输入（--perf），
+            # 于是「性能门证据」与「这一轮构建的 deb」严格同源，不用再单独装一次包。
+            printf '  ..   验「全新机器首次安装 + 装出来 addon 的性能」\n'
+            if $SUDO bash "$REPO_DIR/packaging/deb_build_smoke.sh" --clean --reuse --perf \
                     > "$LOGDIR/deb_clean.log" 2>&1; then
                 printf '  ..   首次安装路径 OK（%s）\n' "$LOGDIR/deb_clean.log"
             else

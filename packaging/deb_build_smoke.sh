@@ -23,6 +23,8 @@ CHROOT=${CHROOT:-/home/user/chroots/noble24}
 WORK=${WORK:-/tmp/debbuild/src}
 OUT=${OUT:-/tmp/debbuild}
 DO_INSTALL=0
+SKIP_LIFE=${SKIP_LIFE:-0}   # --no-lifecycle：只构建/装，不跑生命周期（给 all_smoke 串联两段用）
+DO_PERF=${DO_PERF:-0}       # --perf：装完就用这份包装出来的 addon 跑 20 条真实输入
 # v0.9.602：`REUSE=1 bash ...` 此前**无效**——这里无条件赋 0，把环境变量覆盖掉了，
 # 于是「只想重跑核对」的人等了满额的构建时间还以为脚本慢。改成从环境继承。
 REUSE=${REUSE:-0}
@@ -32,6 +34,8 @@ for a in "$@"; do
         --install) DO_INSTALL=1 ;;
         --reuse)   REUSE=1 ;;   # 复用 $OUT 里已构建的 deb，只重跑核对（调试断言本身时用）
         --clean)   CLEAN=1; DO_INSTALL=1 ;;  # 先 purge 已装包，验证「全新机器首次安装」
+        --no-lifecycle) SKIP_LIFE=1 ;;       # 由调用方串联，避免同一份包跑两遍生命周期
+        --perf)    DO_PERF=1; DO_INSTALL=1 ;; # 装完顺手跑 20 条真实输入（见 deb_perf_smoke.sh）
     esac
 done
 
@@ -252,6 +256,19 @@ if [ "$DO_INSTALL" -eq 1 ]; then
     fi
 fi
 
+# 性能：用刚装好的这份包跑 20 条真实输入。放在这里而不是另起一次装包，是为了
+# 让「被测的 .so」与「这一轮构建的 deb」严格同一份（deb_perf_smoke.sh 会断言 addon_path 在 /usr/lib 下）。
+if [ "$fail" -eq 0 ] && [ "$DO_PERF" -eq 1 ]; then
+    _t_perf=$SECONDS
+    echo "DEB SMOKE | 用已装包跑 20 条真实输入（性能门同源证据）…"
+    if CHROOT="$CHROOT" bash "$ROOT/packaging/deb_perf_smoke.sh" --skip-install --no-uninstall; then
+        echo "DEB SMOKE | 性能回归耗时 $((SECONDS - _t_perf))s"
+    else
+        echo "  FAIL 装出来的 addon 性能回归失败（探针未注入或指标超限）" >&2
+        fail=1
+    fi
+fi
+
 if [ "$fail" -ne 0 ]; then
     echo "DEB SMOKE | FAIL（产物在 $CHROOT$OUT）" >&2
     exit 3
@@ -259,7 +276,11 @@ fi
 # v0.9.580：装完之后紧接着验「升级不丢配置 / 卸载不留垃圾 / 字体真被 fontconfig 认识」。
 # 这三件事 deb_build_smoke 本身不覆盖，以前只有人手工跑 lifecycle 脚本；
 # 挂在这里 = 每次装包都顺带验一遍（--quick 跳过双通道集合对比，避免再编一次 addon）。
-if [ -x packaging/deb_lifecycle_smoke.sh ]; then
+if [ "$SKIP_LIFE" -eq 1 ]; then
+    # 给 all_smoke 用：它会先「只构建」，再用 --reuse --clean --perf 跑一遍
+    # 「全新安装 + 性能」，生命周期只在那一段跑一次。以前两段各跑一遍，白烧 ~100s。
+    echo "DEB SMOKE | --no-lifecycle：跳过生命周期（由调用方串联）"
+elif [ -x packaging/deb_lifecycle_smoke.sh ]; then
     # v0.9.607：这行以前不管有没有 --install 都打印，于是「未加 --install」时会写「安装…耗时 3s」，
     # 而实际上一秒都没装在包上（装包是下面的 lifecycle 脚本自己做的）。跑没跑要如实说。
     if [ "$DO_INSTALL" -eq 1 ]; then

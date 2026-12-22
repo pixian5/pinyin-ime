@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import pathlib
 import queue
 import re
 import shutil
@@ -106,6 +107,16 @@ def read_candidates(path: Path) -> list[str]:
         if line.startswith("CAND\t"):
             out.append(line.split("\t", 1)[1])
     return out
+
+
+def _src_version():
+    """仓库 VERSION 文件里的版本号（读不到就写 unknown，绝不臆造）。"""
+    try:
+        p = pathlib.Path(__file__).resolve().parent.parent / "VERSION"
+        v = p.read_text(encoding="utf-8").strip()
+        return v or "unknown"
+    except Exception:
+        return "unknown"
 
 
 def p95(values: list[float]) -> float:
@@ -485,7 +496,11 @@ def main() -> int:
         cold_p95 = p95(cold_values)
         hot_p95 = p95(hot_values)
         summary = {
-            "version": "0.9.255",
+            # v0.9.617：以前这里写死 "0.9.255"（脚本诞生时的版本），于是每份摘要都声称
+            # 自己出自 0.9.255 —— release/<ver>/perf-summary.json 里同时出现 version=0.9.255
+            # 与 release_version=0.9.617，读者无法判断这组数字到底测的是哪个版本。
+            # 改成读仓库 VERSION：摘要里只留一个真版本号。
+            "version": _src_version(),
             "toolkit": "gtk3",
             "cases": results,
             "passed": sum(1 for r in results if r["pass"]),

@@ -51,6 +51,9 @@ import sys
 from pathlib import Path
 
 out = Path(sys.argv[1])
+# 仓库根：wrapper 自己会 cd 到仓库根再跑（chroot 里就是 /src347），VERSION 就在当前目录。
+# 注意 heredoc 里没有 __file__，只能靠 cwd。
+repo = Path.cwd()
 cases = []
 for d in [out / "main", out / "P01", out / "P02", out / "P03"]:
     s = json.loads((d / "summary.json").read_text(encoding="utf-8"))
@@ -71,8 +74,11 @@ latency_failures = [
      "hot_p95_ms": c.get("hot_p95_ms")}
     for c in latency_cases if not c.get("latency_pass")
 ]
+# v0.9.617：以前这里也写死 0.9.255，会把上游 input_regression_252.py 里读仓库 VERSION 的结果
+# 覆盖掉（合并段是重建摘要，所以两处都要改）。保留一个真版本号：读仓库 VERSION。
+_v = repo / "VERSION"
 summary = {
-    "version": "0.9.255",
+    "version": _v.read_text(encoding="utf-8").strip() if _v.exists() else "unknown",
     "toolkit": "gtk3",
     "cases": cases,
     "passed": sum(1 for c in cases if c["pass"]),
