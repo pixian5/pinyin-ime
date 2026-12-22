@@ -7,13 +7,19 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 fail=0
 
+# v0.9.608：逐条计时。这个脚本要跑 ~6 分钟，但以前只有总耗时，没人知道是哪几条在吃时间。
+# 实测（0.9.608 首次打点）：总 378s，其中「门禁开工快照自测」单条 203s（54%）——不是散在几十条上，
+# 而是集中在一条；末尾打印最慢 10 条并给出合计，排序不靠猜。
+CHK_TIMES=()
 check() {
     local name="$1"; shift
+    local _t0=$SECONDS
     if "$@"; then
         printf '  ✅ %s\n' "$name"
     else
         printf '  ❌ %s\n' "$name"; fail=1
     fi
+    CHK_TIMES+=("$((SECONDS - _t0))|$name")
 }
 
 # v0.9.537：托管 CI 已移除（commit 3581e28，改为仅云电脑本地 preflight）。
@@ -1315,6 +1321,17 @@ fi
 
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
+fi
+
+# 最慢 10 条（只在耗时 >=1s 时列，避免刷屏）
+# 注意：不能用 `sort | head -10`——本脚本开了 pipefail，head 提前退出会让 sort 收到 SIGPIPE，
+# 整条管道返回 141，脚本在最后一步「静默」失败（0.9.608 实测踩到，rc=141 且没打「静态检查全部通过」）。
+# 改为 awk 读完整输入、在 END 里打印，谁都不会提前关管道。
+if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
+    echo "=== 最慢的检查项 ==="
+    printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \
+        | awk -F'|' '{s += $1} $1 + 0 >= 1 && n < 10 {printf "  %4ss  %s\n", $1, $2; n++}
+                      END {if (n == 0) print "  （全部 <1s）"; printf "  ---- 检查项合计 %ss（共 %d 条）\n", s, NR}'
 fi
 
 if [ "$fail" != 0 ]; then

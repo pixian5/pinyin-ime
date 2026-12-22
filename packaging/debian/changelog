@@ -1,3 +1,12 @@
+pinyin-ime (0.9.608-1) unstable; urgency=medium
+
+  * ci_static 逐条计时：门禁自己 378s 里「开工快照自测」独占 203s（54%），此前没人知道
+  * 定位该 203s 来源：test_gate_status.sh 45 处调用，每次一个 gate-status.sh（单次 ~5s）
+  * addon 冒烟改为「空 HOME 首装」：走真实首装路径（~/.config 不存在时由 fcitx5 自建）
+  * 复用尝试做了实测并记录负结果：38 次调用只有 2 次输入完全相同，缓存无收益（未合入）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 23 Dec 2026 09:20:00 +0800
+
 pinyin-ime (0.9.607-1) unstable; urgency=medium
 
   * all_smoke 把每轮耗时落到 bench/perf/all_smoke.tsv（机器可读 STAGE 行，不解析文案）

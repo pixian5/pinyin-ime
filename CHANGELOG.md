@@ -1,3 +1,11 @@
+## v0.9.608 (2026-12-23)
+
+- `ci_static.sh`：`check()` 逐条计时，末尾打印最慢 10 条与检查项合计（只列 ≥1s）
+- 实测拆解：总 378s，`test_gate_status.sh` 单条 203s（54%）；单次 `gate-status.sh` ~5s = 335 条 shell 命令
+- 复用缓存实验：38 次调用仅 2 次输入相同，收益 ~10s，未合入（负结果已记录）
+- `addon_runtime_smoke.sh`：改用空 `HOME` + 不设 `XDG_CONFIG_HOME`，覆盖「首装无 ~/.config」；新增自建配置举证行
+- 版本镜像：VERSION / changelog / control / CLI 快照同步至 0.9.608
+
 ## v0.9.607（2026-12-22）
 
 给「门禁多快」留证据，给「装包不许被字体刷新拖红」补负例。

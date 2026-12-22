@@ -112,11 +112,21 @@ $SUDO chroot "$CHROOT" pkill -9 -x Xvfb >/dev/null 2>&1 || true
 sleep 1
 
 DISP=":9$((RANDOM % 9))"
+# v0.9.608：用「空 HOME」跑，把「全新机器首装（还不存在 ~/.config）」这条真实路径压进冒烟。
+# 此前 HOME 是 chroot 里 root 的家目录，那里早就被历次运行写满 ~/.config/fcitx5/…：
+# 配置目录已存在、profile 已存在，于是「首次启动要自建配置」这段代码从来没被这条冒烟走到过
+# （用户在真机上首装崩掉时，这里照样全绿）。空 HOME 让 fcitx5 必须自己建配置，
+# 三条核心断言仍须成立，等价于把首装路径纳入门禁；额外代价为 0（还是同一次启动）。
+SMOKE_HOME=/tmp/addon_smoke_home
 $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     ulimit -c 0 2>/dev/null || true
     export LC_ALL=C.UTF-8
     export XDG_RUNTIME_DIR=/tmp/xdg_addon_smoke
     mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+    # 首装场景：HOME 下面是空的，既没有 ~/.config，也没有 XDG_CONFIG_HOME
+    export HOME='"$SMOKE_HOME"'
+    rm -rf "$HOME"; mkdir -p "$HOME"
+    unset XDG_CONFIG_HOME
     Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
     XPID=$!
     sleep 2
@@ -124,7 +134,13 @@ $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
         fcitx5 --verbose "*=5" > '"$LOG"' 2>&1 || true
     kill -9 $XPID 2>/dev/null || true
     pkill -9 -x fcitx5 2>/dev/null || true
+    # 把「首装后配置是否真的被自建出来」留在现场，供下面的断言与排查使用
+    ls -d "$HOME/.config/fcitx5" >/dev/null 2>&1 && echo "CONFIG_CREATED=1" > /tmp/addon_smoke_home_flag || echo "CONFIG_CREATED=0" > /tmp/addon_smoke_home_flag
 ' >/dev/null 2>&1
+
+# 首装自我举证：配置目录是 fcitx5 自己在空 HOME 里建的（不是我们事先塞进去的）
+HOME_FLAG="$($SUDO cat "$CHROOT/tmp/addon_smoke_home_flag" 2>/dev/null || echo CONFIG_CREATED=?)"
+echo "ADDON SMOKE | 空 HOME 首装：$SMOKE_HOME（$HOME_FLAG，预期 1 = 配置目录由本次启动自建）"
 
 line() { $SUDO grep -i -- "$1" "$CHROOT$LOG" 2>/dev/null | head -1; }
 
@@ -159,6 +175,14 @@ fi
 chk "bundled lexicon loaded words=" "补充词库真的被 addon 读入"
 chk "char rerank model=" "字符重排模型真的被 addon 读入"
 chk "input method(s) in addon pinyinime" "输入法注册成功"
+
+# v0.9.608：首装路径的自我举证。空 HOME 下若三条核心断言仍过，说明「配置目录不存在」
+# 不再是隐性前提；这条只观测配置目录有没有被自建出来（不判死：fcitx5 可能被 timeout 杀掉
+# 而来不及落盘，判死会把冒烟变成噪声源）。
+case "$HOME_FLAG" in
+    *1) echo "  ok   空 HOME 首装：~/.config/fcitx5 由本次启动自建" ;;
+    *)  echo "  --   空 HOME 首装：未见配置落盘（$HOME_FLAG），不判死" ;;
+esac
 
 # 数值合理性：词表规模为 0 说明读到的是空文件/坏文件（文件存在但内容无效，静态检查看不见）
 lex_line=$(line "bundled lexicon loaded words=")
