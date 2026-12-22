@@ -1,3 +1,10 @@
+## v0.9.611 (2026-12-22)
+
+- 门禁提速（不改任何判定/输出）：`gate-status.sh` / `ci_static.sh` / `test_gate_status.sh` 的 python 调用统一加 `-S`
+- 实测：`python3 -c pass` 82ms → `python3 -S -c pass` 25ms；gate-status 单次 6.05s → 4.1s
+- 连带收益：门禁自测 45 次调用 203s → 165s（84/84 全过）；`ci_static` 354s → 332s（792 条全过）
+- 新增 ci_static 守卫，防止后续新加调用写回不带 `-S` 的 `python3`
+
 ## v0.9.610 (2026-12-23)
 
 - tar（便携包）安装不再覆盖用户已有的 `/etc/xdg/fcitx5/conf/classicui.conf`：内容不同就保留并打印原因

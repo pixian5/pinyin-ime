@@ -1,3 +1,9 @@
+pinyin-ime (0.9.611-1) unstable; urgency=medium
+
+  * 门禁提速：gate-status / ci_static / test_gate_status 里的 python 助手统一用 `python3 -S` 起
+    （启动 82ms → 25ms；gate-status 6.05s → 4.1s，其自测 203s → 165s，ci_static 354s → 332s）
+  * 新增守卫「门禁热点脚本的 python 调用都带 -S」，防止以后又写回普通 python3
+
 pinyin-ime (0.9.610-1) unstable; urgency=medium
 
   * tar（便携包）不再覆盖用户已有的 /etc 配置：目标文件存在且内容与包内不同时保留用户的、

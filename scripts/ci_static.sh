@@ -74,7 +74,7 @@ check_version_mirrors() {
 check_changelog_sequence() {
     local root="${1:-$ROOT}"
     local floor="${CHANGELOG_SEQUENCE_FLOOR:-0.9.270}"
-    python3 - "$root/CHANGELOG.md" "$floor" <<'PY'
+    python3 -S - "$root/CHANGELOG.md" "$floor" <<'PY'
 import re
 import sys
 from pathlib import Path
@@ -180,14 +180,14 @@ for f in scripts/run_prebuilt.sh scripts/setup_sandbox_deps.sh \
     check "bash -n $f" bash -n "$f"
 done
 
-check "check_repeat_sidecar.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/check_repeat_sidecar.py
-check "test_check_repeat_sidecar.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/test_check_repeat_sidecar.py
-check "gate-threshold.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/gate-threshold.py
-check "perf_thresholds.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_thresholds.py
-check "check_host_model.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/check_host_model.py
-check "perf_trend.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
-check "filter_perf_history.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
-check "trend_policy.py 语法" python3 -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
+check "check_repeat_sidecar.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/check_repeat_sidecar.py
+check "test_check_repeat_sidecar.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/test_check_repeat_sidecar.py
+check "gate-threshold.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/gate-threshold.py
+check "perf_thresholds.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_thresholds.py
+check "check_host_model.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/check_host_model.py
+check "perf_trend.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/perf_trend.py
+check "filter_perf_history.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/filter_perf_history.py
+check "trend_policy.py 语法" python3 -S -c 'import ast,sys; ast.parse(open(sys.argv[1],encoding="utf-8").read())' scripts/trend_policy.py
 check "perf-history 20 列" bash -c "head -1 bench/perf-history.tsv | awk -F'\t' 'NF==20{exit 0} {exit 1}'"
 # v0.9.374：judge 列（判定方式）三处必须同时存在，否则回放会退回「把 abs 行当 ratio」。
 check "gate-stable 写 judge 列" grep -q 'gate_mode if gate_mode in' scripts/gate-stable.sh
@@ -223,7 +223,7 @@ check "run 审计汇总区分 attempt/run 红" grep -Fq 'attempt-red {len(attemp
 check "run 审计连红函数存在" grep -Fq 'def host_streaks' scripts/gate-run-audit.py
 check "run 审计刷新策略只读开关" grep -q -- '"--host-streaks"' scripts/gate-run-audit.py
 check "run 审计拒绝 status 与连红同用" grep -Fq '不能同时使用' scripts/gate-run-audit.py
-check "run 审计连红自测通过" python3 scripts/test_gate_run_audit.py
+check "run 审计连红自测通过" python3 -S scripts/test_gate_run_audit.py
 # v0.9.468：档位口径抽成唯一库 lib_bands.py，两个调用方都必须走它（不许各写一套切档）。
 check "档位库存在" test -f scripts/lib_bands.py
 check "审计走档位库" grep -Fq 'from lib_bands import' scripts/gate-baseline-audit.py
@@ -245,13 +245,13 @@ check "run 审计提供 --status 单行" grep -Fq 'RUN AUDIT STATUS | env' scrip
 check "gate-status 调 run 审计" grep -Fq -- 'gate-run-audit.py --history "$HISTORY" --env ci --status' scripts/gate-status.sh
 check "gate-status 打 RUNS 行" grep -Fq 'GATE STATUS RUNS |' scripts/gate-status.sh
 check "红跑归因脚本存在" test -x scripts/gate-red-attrib.py
-check "红跑归因单测通过" python3 scripts/test_gate_red_attrib.py
+check "红跑归因单测通过" python3 -S scripts/test_gate_red_attrib.py
 # v0.9.473：红跑归因要能汇总成「我们有多少红是自伤」。没有 calib pair 的红必须单列，
 # 塞进 boundary-noise 等于把「缺数据」报成「边界噪声」——那是编数。
 check "归因提供 --mix 分布" grep -Fq -- '"--mix"' scripts/gate-red-attrib.py
 # v0.9.512：红跑归档走 sidecar（bench/perf-archive.tsv），不删 history 行；缺省空清单零影响。
 check "归档清单工具存在" test -x scripts/perf_archive.py
-check "归档清单工具单测通过" python3 scripts/test_perf_archive.py
+check "归档清单工具单测通过" python3 -S scripts/test_perf_archive.py
 check "归档清单文件存在（可为空表头）" test -f bench/perf-archive.tsv
 check "报表支持归档清单" grep -Fq -- '"--archive"' scripts/abs-red-report.py
 check "归因支持归档清单" grep -Fq -- '"--archive"' scripts/gate-red-attrib.py
@@ -405,17 +405,17 @@ check "history 读行带统计" grep -Fq 'def read_rows_with_stats' scripts/gate
 check "读行老接口保留" grep -Fq 'return read_rows_with_stats(path)[0]' scripts/gate-threshold.py
 # v0.9.502：abs 口径红行报表（切 abs 后拍板页要用它出数，ratio 旋钮已失效）。
 check "abs 红行报表存在" test -x scripts/abs-red-report.py
-check "abs 红行报表自测通过" python3 scripts/test_abs_red_report.py
+check "abs 红行报表自测通过" python3 -S scripts/test_abs_red_report.py
 check "abs 红行报表复用读行口径" grep -Fq 'read_rows_with_stats' scripts/abs-red-report.py
 check "abs 红行报表按配置取阈值" grep -Fq 'ci_abs_ms' scripts/abs-red-report.py
 check "坏行工具存在" test -f scripts/history_shape.py
 check "坏行工具走同一份读行" grep -Fq 'read_rows_with_stats' scripts/history_shape.py
-check "坏行工具单测通过" python3 scripts/test_history_shape.py
+check "坏行工具单测通过" python3 -S scripts/test_history_shape.py
 # v0.9.503：坏行从「看得见」升级为「拦得住」。此前 history_shape 只在 gate-status 显示，
 # 真表混进 short/p95 非正/非正数行也只是少一条样本、CI 照绿；而丢一行 fail 等于抹掉一次红。
 # 这里在 CI 上跑严格模式：bad>0 直接红；拼写错（mode-typo）仍只报不拦（属拍板项，见 abs 拍板页）。
 # 真表当前 679 行：used 675 / bad 0 / skip-mode 4（4 条 legacy relative 行），零触发。
-check "真表无坏行（严格模式拦 CI）" python3 scripts/history_shape.py --history bench/perf-history.tsv --strict
+check "真表无坏行（严格模式拦 CI）" python3 -S scripts/history_shape.py --history bench/perf-history.tsv --strict
 check "gate-status 打坏行行" grep -Fq 'history_shape.py --history' scripts/gate-status.sh
 check "gate-status 坏行行可关" grep -Fq 'GATE_STATUS_SHAPE' scripts/gate-status.sh
 check "gate-status 只在有坏行时打" grep -Fq -- '--only-bad' scripts/gate-status.sh
@@ -432,27 +432,27 @@ check "门禁 mode 名单未变" grep -Fq 'GATE_MODES = ("decode-gate", "decode-
 # 两百多个版本全靠手工维持、却没有任何检查——漏写一篇、忘加链接一律静默通过。
 # 这里把它变成可执行的不变量：最新一版的三篇 docs 必须存在且 version 对得上。
 check "文档轨迹工具存在" test -f scripts/check_docs_trail.py
-check "文档轨迹工具单测通过" python3 scripts/test_docs_trail.py
-check "文档轨迹齐全" python3 scripts/check_docs_trail.py
+check "文档轨迹工具单测通过" python3 -S scripts/test_docs_trail.py
+check "文档轨迹齐全" python3 -S scripts/check_docs_trail.py
 # v0.9.600：出字核对的分组取例（0.9.599）有个静默退化——某组用例被删光时会按原序补齐，
 # 照样 10 例照样绿，覆盖面无声缩水。这条守住「用来验的东西还在」。
-check "出字用例覆盖面足够（短码/撇号/长句）" python3 scripts/check_cli_cases_coverage.py
+check "出字用例覆盖面足够（短码/撇号/长句）" python3 -S scripts/check_cli_cases_coverage.py
 # v0.9.607：耗时趋势守卫。自测守卫必须红（有判别力），趋势本身只提示不判死。
-check "耗时趋势守卫自测（3x 变慢必抓）" python3 scripts/check_perf_trend.py --self-test
-python3 scripts/check_perf_trend.py || true
+check "耗时趋势守卫自测（3x 变慢必抓）" python3 -S scripts/check_perf_trend.py --self-test
+python3 -S scripts/check_perf_trend.py || true
 # v0.9.601：守卫只守「用例有料」，守不住「核对逻辑本身」——核对器把差异吞了，门禁照样绿。
 # 这条用桩 CLI 把「全绿 / 有差异必须红 / 分组取例真的生效」三件钉死，宿主跑，<0.3s。
 check "出字核对器自测通过（绿/红/分组）" bash scripts/test_cli_top1_check.sh
 # v0.9.541：索引行本身要真——全表无断链、无空摘要；登记必须是 markdown 链接（子串匹配会误过）。
-check "索引全表无断链" bash -c 'python3 scripts/check_docs_trail.py --audit-index | grep -q "broken 0 "'
-check "索引全表无空摘要" bash -c 'python3 scripts/check_docs_trail.py --audit-index | grep -q "empty-summary 0"'
+check "索引全表无断链" bash -c 'python3 -S scripts/check_docs_trail.py --audit-index | grep -q "broken 0 "'
+check "索引全表无空摘要" bash -c 'python3 -S scripts/check_docs_trail.py --audit-index | grep -q "empty-summary 0"'
 check "索引重复登记会被抓" grep -Fq 'index-dup' scripts/check_docs_trail.py
 # v0.9.542：无托管 CI 后，Step Summary 里的 run 全是历史记录，必须自己说出来。
 check "summary 明说 run 是历史记录" grep -Fq '不会再有新样本' scripts/ci-red-summary.sh
 check "summary 历史说明可关" grep -Fq 'PINYIN_IME_NO_CI_NOTE' scripts/ci-red-summary.sh
 # v0.9.544：一条断言覆盖索引两个方向——正向（断链/空摘要）+ 反向（孤儿）。
 # 用「排除非 0」而不是「必须等于 0」：审计输出以后可能加字段，精确匹配容易假红。
-check "索引完备（无断链/空摘要/孤儿）" bash -c 'out=$(python3 scripts/check_docs_trail.py --audit); ! echo "$out" | grep -Eq "broken [1-9]|empty-summary [1-9]|orphan [1-9]"'
+check "索引完备（无断链/空摘要/孤儿）" bash -c 'out=$(python3 -S scripts/check_docs_trail.py --audit); ! echo "$out" | grep -Eq "broken [1-9]|empty-summary [1-9]|orphan [1-9]"'
 check "合并脚本接受 19 列 artifact" grep -q 'HEADER_19' scripts/merge-history.sh
 check "合并脚本按 run_id+attempt 去重" grep -q 'local_run_keys' scripts/merge-history.sh
 check "合并脚本接受 18 列 artifact" grep -q 'HEADER_18' scripts/merge-history.sh
@@ -489,7 +489,7 @@ check "CLI 版本校验自测" bash scripts/test_cli_version.sh
 # （2022 版），与快照/CI 的 2024 版不是同一份；同源码在宿主数据下 57 条快照有 6 条对不上。
 # 所以「这次样本在哪份数据上测的」必须可解析、且出现在开工快照与门禁输出里。
 check "CLI 数据指纹校验脚本存在" test -x scripts/check_cli_data.py
-check "CLI 数据指纹校验自测" python3 scripts/test_check_cli_data.py
+check "CLI 数据指纹校验自测" python3 -S scripts/test_check_cli_data.py
 check "版本校验顺带体检数据" grep -q 'check_cli_data.py' scripts/check_cli_version.sh
 check "开工快照报告数据指纹" grep -q 'GATE STATUS DATA' scripts/gate-status.sh
 check "READY 提示数据不同" grep -Fq 'data ${DATA_STATE' scripts/gate-status.sh
@@ -497,7 +497,7 @@ check "READY 提示数据不同" grep -Fq 'data ${DATA_STATE' scripts/gate-statu
 # 才同步（版本一致就早退），实测已落后于仓库（用例 57 vs 55、lexicon 里还留着已撤的「会议室」）。
 # 现在由一条命令完成「对齐 HEAD → 校验版本/数据指纹 → chroot 内评测 → 逐条比对」。
 check "参考数据评测脚本存在" test -x scripts/quality_check.py
-check "参考数据评测自测" python3 scripts/test_quality_check.py
+check "参考数据评测自测" python3 -S scripts/test_quality_check.py
 check "参考数据评测输出指纹行" grep -q 'QUALITY | n ' scripts/quality_check.py
 check "参考数据评测校验二进制版本" grep -q 'REPO / "VERSION"' scripts/quality_check.py
 check "重建脚本提示评测入口" grep -q 'quality_check.py' scripts/rebuild_gate_cli.sh
@@ -505,7 +505,7 @@ check "重建脚本提示评测入口" grep -q 'quality_check.py' scripts/rebuil
 # 实测 p95 差 -3.6%/-6.6%/-9.6%、快测 p50 差 -10.9%/-14.0%/-15.9%，并且会翻转 gate 判定。
 # 所以「哪套数据」必须可切换、可 A/B 取证，且门禁摘要要自带这一列。
 check "数据口径 A/B 脚本存在" test -x scripts/gate_data_ab.py
-check "数据口径 A/B 自测" python3 scripts/test_gate_data_ab.py
+check "数据口径 A/B 自测" python3 -S scripts/test_gate_data_ab.py
 check "A/B 输出差值行" grep -q 'DATA AB DELTA' scripts/gate_data_ab.py
 check "A/B 守卫 pin 生效" grep -q '没生效' scripts/gate_data_ab.py
 check "包装脚本支持 pin 数据" grep -q 'PINYIN_IME_GATE_DATA' scripts/rebuild_gate_cli.sh
@@ -637,7 +637,7 @@ check "阈值配置支持 p75 基线" grep -q '"baseline_stat": "median"' bench/
 check "阈值选择器支持 p75 基线" grep -q -- '--baseline-stat' scripts/gate-threshold.py
 check "回放器跟随 p75 基线" grep -q -- '--baseline-stat' scripts/gate-backtest.py
 check "门禁快照打印基线统计量" grep -q 'baseline-stat' scripts/gate-status.sh
-check "门禁判定回放自测" python3 scripts/test_gate_backtest.py
+check "门禁判定回放自测" python3 -S scripts/test_gate_backtest.py
 # v0.9.454：回放的样本筛选必须跟着 --cap 走。否则「cap 提到 4.2」的回放仍用 4.0
 # 筛基线样本，thr∈(4.0,4.2] 的样本被静默丢掉，cap 实验的结论偏保守且看不出来。
 check "回放样本筛选跟随 cap" grep -q 'sample_usable(row, cap_ms=cap)' scripts/gate-backtest.py
@@ -649,13 +649,13 @@ check "回放自测覆盖 cap 样本口径" grep -q 'cap 4.2 认 4 条可用样�
 check "阈值选择器 cap 贯穿样本筛选" grep -Fq 'sample_usable(row, cap_ms=cap_ms)' scripts/gate-threshold.py
 check "样本基线与判定共用 cap" grep -Fq 'allow_global=False, stat="median", cap_ms=None)' scripts/gate-threshold.py
 check "自测覆盖 cap 贯穿样本" grep -Fq '默认 cap 4.0 全被剔' scripts/test_gate_threshold.py
-check "perf trend 记录自测" python3 scripts/test_perf_trend.py
-check "统一阈值配置自测" python3 scripts/test_perf_thresholds.py
-check "机型校验脚本自测" python3 scripts/test_check_host_model.py
-check "样本过滤脚本自测" python3 scripts/test_filter_perf_history.py
-check "趋势分组开关自测" python3 scripts/test_trend_policy.py
-check "gate-threshold 宿主匹配自测" python3 scripts/test_gate_threshold.py
-check "基线自伤审计自测" python3 scripts/test_gate_baseline_audit.py
+check "perf trend 记录自测" python3 -S scripts/test_perf_trend.py
+check "统一阈值配置自测" python3 -S scripts/test_perf_thresholds.py
+check "机型校验脚本自测" python3 -S scripts/test_check_host_model.py
+check "样本过滤脚本自测" python3 -S scripts/test_filter_perf_history.py
+check "趋势分组开关自测" python3 -S scripts/test_trend_policy.py
+check "gate-threshold 宿主匹配自测" python3 -S scripts/test_gate_threshold.py
+check "基线自伤审计自测" python3 -S scripts/test_gate_baseline_audit.py
 check "基线审计复用门禁选样口径" grep -q 'gate.sample_usable' scripts/gate-baseline-audit.py
 # v0.9.447：只读对比“基线是否吸收红样本”，默认口径不变。
 check "基线审计支持 include-red 对比" grep -q -- '--include-red' scripts/gate-baseline-audit.py
@@ -678,23 +678,23 @@ check "基线审计标出 single-run" grep -q "single_run" scripts/gate-baseline
 check "基线审计输出 cap 压制" grep -q 'cap-bound hosts' scripts/gate-baseline-audit.py
 check "基线审计支持 cap-sweep" grep -q -- '--cap-sweep' scripts/gate-baseline-audit.py
 check "基线审计输出有效倍率" grep -q 'eff_factor' scripts/gate-baseline-audit.py
-check "门禁按 run 审计自测" python3 scripts/test_gate_run_audit.py
+check "门禁按 run 审计自测" python3 -S scripts/test_gate_run_audit.py
 check "run 审计复用 history 解析" grep -q 'gate.read_rows' scripts/gate-run-audit.py
 check "run 审计剔除 host 指纹坏行" grep -q 'gate.host_key_matches' scripts/gate-run-audit.py
-check "门禁标定配对自测" python3 scripts/test_gate_calib_join.py
+check "门禁标定配对自测" python3 -S scripts/test_gate_calib_join.py
 check "标定配对复用 history 解析" grep -q 'gate.read_rows' scripts/gate-calib-join.py
 check "标定配对剔除 host 指纹坏行" grep -q 'gate.host_key_matches' scripts/gate-calib-join.py
 check "标定配对打印同机残差" grep -q -- 'CALIB JOIN PAIR |' scripts/gate-calib-join.py
 check "CI 标定拉取自测" bash scripts/test_pull_ci_calib.sh
 check "addon 长句失败自动重试" grep -q '原样重试一次' scripts/test_addon_phrases.sh
-check "calib 契约校验自测" python3 scripts/test_check_calib_snapshot.py
-check "仓库 calib 全目录审计" python3 scripts/check_calib_snapshot.py --dir bench/calib
+check "calib 契约校验自测" python3 -S scripts/test_check_calib_snapshot.py
+check "仓库 calib 全目录审计" python3 -S scripts/check_calib_snapshot.py --dir bench/calib
 check "calib 下载用统一契约" grep -q 'check_calib_snapshot.py' scripts/pull-ci-calib.sh
 check "calib 坏文件自愈" grep -q 'replace bad exists' scripts/pull-ci-calib.sh
 check "重复门禁 sidecar 自测" bash scripts/test_gate_repeat.sh
 check "重复 sidecar 拉取自测" bash scripts/test_pull_ci_repeat.sh
-check "repeat sidecar 生产端校验自测" python3 scripts/test_check_repeat_sidecar.py
-check "仓库 repeat sidecar 全目录审计" python3 scripts/check_repeat_sidecar.py --dir bench/repeat --history bench/perf-history.tsv --require-history
+check "repeat sidecar 生产端校验自测" python3 -S scripts/test_check_repeat_sidecar.py
+check "仓库 repeat sidecar 全目录审计" python3 -S scripts/check_repeat_sidecar.py --dir bench/repeat --history bench/perf-history.tsv --require-history
 check "sidecar 漏 history 行判 bad" grep -q '漏 history 时间戳' scripts/test_gate_status.sh
 check "目录审计拒绝孤立 sidecar" grep -q -- '--require-history' scripts/check_repeat_sidecar.py
 check "sidecar 覆盖校验锁定完整行" grep -q '改成 ok' scripts/test_check_repeat_sidecar.py
@@ -737,12 +737,12 @@ check "快速门禁入口读统一阈值" grep -q 'perf_thresholds.py' scripts/g
 check "阈值选择器读统一配置" grep -q 'perf_thresholds' scripts/gate-threshold.py
 check "稳定门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-stable.sh
 check "快速门禁传递 relative 护栏" grep -q -- '--guard' scripts/gate-decode.sh
-check "阈值配置含 relative 护栏" test "$(python3 scripts/perf_thresholds.py --get relative_guard_ms)" = 3.9
-check "阈值配置含 ratio 上限" test "$(python3 scripts/perf_thresholds.py --get ratio_factor)" = 1.15
+check "阈值配置含 relative 护栏" test "$(python3 -S scripts/perf_thresholds.py --get relative_guard_ms)" = 3.9
+check "阈值配置含 ratio 上限" test "$(python3 -S scripts/perf_thresholds.py --get ratio_factor)" = 1.15
 check "稳定门禁模式走统一解析" grep -q 'gate_effective_mode' scripts/gate-stable.sh
 check "快速门禁校验 CLI 版本" grep -q 'check_cli_version.sh' scripts/gate-decode.sh
 check "快速门禁模式走统一解析" grep -q 'gate_effective_mode' scripts/gate-decode.sh
-check "阈值默认不回退全局" test "$(python3 scripts/perf_thresholds.py --get ratio_global_fallback)" = False
+check "阈值默认不回退全局" test "$(python3 -S scripts/perf_thresholds.py --get ratio_global_fallback)" = False
 # v0.9.375：CI 口径切换从「改 workflow 注入 PINYIN_IME_GATE_MODE」改成配置驱动（ci_mode）。
 # 动因是 PAT 没有 workflow scope、推不动 .github/workflows/*；v0.9.398 起 workflow 改动
 # 走 SSH 推送（已验证），但配置驱动仍是默认，B 方案（CI 一律 abs 4.0）
@@ -750,7 +750,7 @@ check "阈值默认不回退全局" test "$(python3 scripts/perf_thresholds.py -
 check "模式解析库存在" test -x scripts/lib_gate_mode.sh
 check "模式解析库语法" bash -n scripts/lib_gate_mode.sh
 check "模式解析自测" bash scripts/test_gate_mode.sh
-check "阈值配置含 ci_mode" python3 scripts/perf_thresholds.py --get ci_mode
+check "阈值配置含 ci_mode" python3 -S scripts/perf_thresholds.py --get ci_mode
 check "阈值校验 ci_mode 取值" grep -q 'ci_mode 只能是' scripts/perf_thresholds.py
 check "快照按 env 预演 CI 口径" grep -q 'gate_effective_mode "\$ENV_LABEL"' scripts/gate-status.sh
 check "快照打印 ci-mode" grep -q 'ci-mode \${CI_MODE:--}' scripts/gate-status.sh
@@ -758,7 +758,7 @@ check "稳定门禁打印 ci-mode" grep -q 'ci-mode \${CI_MODE:--}' scripts/gate
 check "快照自测覆盖 ci_mode 预演" grep -q 'ci_mode=abs 时快照要预演' scripts/test_gate_status.sh
 # v0.9.376：cpu-group 层的最小样本数（A 方案的完整形态）。没有这条时「分组只有 1 条
 # 样本也当基线」，A 方案只能靠改代码才能试；现在和 ci_mode 一样是配置开关。
-check "阈值配置含 group_min_samples" python3 scripts/perf_thresholds.py --get group_min_samples
+check "阈值配置含 group_min_samples" python3 -S scripts/perf_thresholds.py --get group_min_samples
 check "阈值校验 group_min_samples" grep -q 'group_min_samples 必须是' scripts/perf_thresholds.py
 check "阈值选择器接受 group-min-samples" grep -q -- '--group-min-samples' scripts/gate-threshold.py
 check "阈值选择器区分 group-skip" grep -q 'group-skip' scripts/gate-threshold.py
@@ -769,7 +769,7 @@ check "回放自测覆盖 group-min" grep -q 'group-min 3：先验不足按 abs 
 # v0.9.390：pin 参考数据的首跑自锁。chroot 桶 0 条时落 abs 3.3，而 chroot 实测
 # p95 3.31~3.44 本就高于它 → 首跑红 → fail 不进基线 → 桶永远空。seed 通道存在
 # 的前提是「配置项 + 方向限制 + 快照同口径」三件都在，少一件就会复发。
-check "阈值配置含 data_seed" python3 scripts/perf_thresholds.py --get data_seed
+check "阈值配置含 data_seed" python3 -S scripts/perf_thresholds.py --get data_seed
 check "阈值校验 data_seed 取值" grep -q 'data_seed 只能是' scripts/perf_thresholds.py
 check "阈值选择器接受 --data-seed" grep -q -- '--data-seed' scripts/gate-threshold.py
 check "阈值选择器标 seed 级别" grep -q 'seed-{seed_level}' scripts/gate-threshold.py
@@ -970,7 +970,7 @@ check "趋势 stale 不翻转 READY" bash -c '! grep -q "TREND_STATE.*NOT-READY"
 check "perf-trend 有 --drift" grep -Fq -- '"--drift"' scripts/perf_trend.py
 check "漂移按利用率归一分组" grep -Fq 'def drift(' scripts/perf_trend.py
 check "漂移跳过 unknown 旧行" grep -Fq 'counts.pop("unknown", None)' scripts/perf_trend.py
-check "漂移子命令只读" bash -c 'tmp=$(mktemp); cp bench/perf-trend.tsv "$tmp"; python3 scripts/perf_trend.py --drift --trend "$tmp" >/dev/null; cmp -s "$tmp" bench/perf-trend.tsv; rc=$?; rm -f "$tmp"; exit $rc'
+check "漂移子命令只读" bash -c 'tmp=$(mktemp); cp bench/perf-trend.tsv "$tmp"; python3 -S scripts/perf_trend.py --drift --trend "$tmp" >/dev/null; cmp -s "$tmp" bench/perf-trend.tsv; rc=$?; rm -f "$tmp"; exit $rc'
 check "漂移自测覆盖 unknown 组" grep -Fq '只有 judge unknown 的旧行' scripts/test_perf_trend.py
 check "快照打印 DRIFT 行" grep -q 'GATE STATUS DRIFT |' scripts/gate-status.sh
 check "漂移 unknown 带 ascii reason" grep -Fq 'reason no-judge' scripts/perf_trend.py
@@ -982,9 +982,9 @@ check "样本过滤器读统一 cap" grep -q 'perf_thresholds' scripts/filter_pe
 check "decode 采样器读统一配置" grep -q 'thresholds.json' bench/perf/gate-decode.js
 check_ci "CI 不写死 abs 阈值" bash -c '! grep -q "PINYIN_IME_DECODE_ABS_INC_MS" .github/workflows/ci.yml'
 # 这两条也读 yml（脚本内部），同样走 check_ci。
-check_ci "CI apt 源防护自测" python3 scripts/test_check_ci_apt_sources.py
-check_ci "CI apt 源防护覆盖所有 job" python3 scripts/check_ci_apt_sources.py
-check "门禁标定探针自测" python3 scripts/test_gate_calib.py
+check_ci "CI apt 源防护自测" python3 -S scripts/test_check_ci_apt_sources.py
+check_ci "CI apt 源防护覆盖所有 job" python3 -S scripts/check_ci_apt_sources.py
+check "门禁标定探针自测" python3 -S scripts/test_gate_calib.py
 check "history off 不判失败（只测不写）" grep -Fq 'history_write and not history_ok' scripts/gate-stable.sh
 check_ci "CI 导出 perf-trend-ci artifact" grep -q 'perf-trend-ci-\${GITHUB_RUN_ID}' .github/workflows/ci.yml
 check_ci "CI 趋势 source 取第 16 列" grep -Fq 'print $16' .github/workflows/ci.yml
@@ -1170,8 +1170,8 @@ echo "=== 文档 ==="
 check "README 存在" test -s README.md
 check "CHANGELOG 存在" test -s CHANGELOG.md
 check "文档索引存在" test -s 文档索引.md
-check "文档索引完整性" python3 scripts/check_docs_index.py
-check "文档索引校验负例" python3 scripts/test_docs_index.py
+check "文档索引完整性" python3 -S scripts/check_docs_index.py
+check "文档索引校验负例" python3 -S scripts/test_docs_index.py
 
 echo "=== git 空白检查 ==="
 # chroot/发布源码包可能没有 .git（rsync --exclude .git），此时 git diff 直接 fatal；
@@ -1226,6 +1226,30 @@ echo "=== CLI wrapper 持久化守卫（v0.9.575）==="
 # 现在 rebuild_gate_cli.sh 同时写仓库内 build/，三个取默认值的入口优先用它。
 check "rebuild_gate_cli.sh 双写 wrapper（/tmp + build/）"     bash -c 'grep -q "PERSIST_WRAPPER" scripts/rebuild_gate_cli.sh && grep -q "\$PERSIST_WRAPPER" scripts/rebuild_gate_cli.sh'
 check "gate-status.sh 默认先找 build/ 再回落 /tmp"     bash -c 'grep -q "build/pinyin_ime_cli.sh" scripts/gate-status.sh'
+# v0.9.611：python 助手统一用 `-S` 起。本机实测 `python3 -c pass` 82ms、`python3 -S -c pass` 25ms，
+# gate-status 单次 6.05s → 4.1s，其自测(45 次调用)203s → 165s，ci_static 354s → 332s。
+# 助手只用标准库（json/re/glob/sys/…），-S 不改变任何输出——门禁自测 84 条与 792 条全过即是证据。
+# 这条守卫防的是「以后新加调用又写成不带 -S 的 python3」，慢慢把 50ms×N 加回来。
+check "门禁热点脚本的 python 调用都带 -S" python3 -S -c '
+import pathlib, re, sys
+# 只抓「真的会执行 python」的写法：python3 scripts/... 、python3 -c 、python3 - ...
+# 注释行与守卫自身（含 re.search）不算。
+pat = re.compile(r"python3 (?:scripts/|-c |- )")
+bad = []
+for name in ("scripts/gate-status.sh", "scripts/ci_static.sh", "scripts/test_gate_status.sh"):
+    for i, line in enumerate(pathlib.Path(name).read_text().splitlines(), 1):
+        st = line.strip()
+        if st.startswith("#") or "re.search" in line or "re.compile" in line:
+            continue
+        for m in pat.finditer(line):
+            pre = line[max(0, m.start() - 3):m.start()]
+            if not pre.endswith("-S "):
+                bad.append(f"{name}:{i}: {st[:80]}")
+                break
+if bad:
+    print("\n".join(bad))
+    sys.exit(1)'
+
 check "gate-calib.py / gate_data_ab.py 默认先找 build/"     bash -c 'grep -q "_default_cli" scripts/gate-calib.py && grep -q "_default_cli" scripts/gate_data_ab.py'
 
 echo "=== rpm 打包守卫（v0.9.576）==="
@@ -1239,7 +1263,7 @@ check "rpm_smoke.sh 断言同版本重装被拒（already installed）"     grep
 check "rpm_smoke.sh 版本比较用 --qf（不受 .x86_64 后缀影响）"     grep -q "'%{VERSION}-%{RELEASE}'" packaging/rpm_smoke.sh
 # 此前 %changelog 堆了十几条历史条目，而每条都写 @VERSION@，替换后全变成同一个版本号
 check "spec %changelog 只保留一条当前版本记录"     bash -c 'n=$(grep -cE "^\* .*@VERSION@-1$" packaging/pinyin-ime.spec); [ "$n" -eq 1 ]'
-check "spec %files 每项都被 rpm_smoke.sh 清单覆盖" python3 -c '
+check "spec %files 每项都被 rpm_smoke.sh 清单覆盖" python3 -S -c '
 import pathlib, sys
 spec = pathlib.Path("packaging/pinyin-ime.spec").read_text()
 seg = spec.split("%files", 1)[1].split("%changelog", 1)[0]
@@ -1261,7 +1285,7 @@ if missing:
 # 打包被 validate_addon_conf 拒掉却看不出是缓存问题（v0.9.576 实测踩到）
 check "addon CMakeLists 把 VERSION 声明为 configure 依赖"     grep -q "CMAKE_CONFIGURE_DEPENDS" fcitx5-addon/CMakeLists.txt
 check "rpm_smoke 优先用源码编出的 addon 产物"     grep -q "addon_build_ci" packaging/rpm_smoke.sh
-check "package.json 不带漂移的 version 字段（版本唯一来源=VERSION）"     python3 -c 'import json,pathlib,sys; d=json.loads(pathlib.Path("package.json").read_text()); sys.exit(0 if "version" not in d else 1)'
+check "package.json 不带漂移的 version 字段（版本唯一来源=VERSION）"     python3 -S -c 'import json,pathlib,sys; d=json.loads(pathlib.Path("package.json").read_text()); sys.exit(0 if "version" not in d else 1)'
 
 echo "=== 双通道内容对齐守卫（v0.9.577）==="
 # 同一版本用 A 通道（packaging/debian）与 B 通道（scripts/build_packages.sh）装出来

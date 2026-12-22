@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.610`
+当前源码版本：`0.9.611`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **门禁提速：python 助手统一 `-S`（0.9.611）**：`python3 -c pass` 82ms → `python3 -S` 25ms，`gate-status.sh` 单次 6.05s → 4.1s，其 45 次调用的自测 203s → 165s，`ci_static` 354s → 332s；输出逐字节不变（4 组夹具对照 + 84 条 + 792 条全过），并加守卫防回退。详见 [正文](docs/20261222-1905-门禁python统一-S提速-豆包.md) · [当前开发进度](docs/20261222-1905-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1905-下一步待实现-豆包.md)。
 - **tar 不再吃用户的全局配置（0.9.610）**：便携包 `install.sh` 此前整树覆盖 `/etc`，会把用户手写的 `/etc/xdg/fcitx5/conf/classicui.conf`（字体/主题）静默换成随包版本、卸载时再删掉。现在改为逐文件比对：目标存在且内容不同就保留用户的、打印原因，并**不写进安装清单**（否则 `uninstall.sh` 会删用户的文件）；tar 冒烟新增 6 条断言。详见 [正文](docs/20261222-1830-tar通道吃用户全局配置-豆包.md) · [当前开发进度](docs/20261222-1830-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1830-下一步待实现-豆包.md)。
 - **修「已有全局 classicui 就装不上」（0.9.609）**：实测机器上若已有非本包的 `/etc/xdg/fcitx5/conf/classicui.conf`，dpkg 判 conffile 冲突，非交互安装 `end of file on stdin at conffile prompt` 失败、包停在 unconfigured。改为模板随包放 `/usr/share/pinyin-ime/`，`postinst` 只在目标不存在时复制、`prerm` 只删「与模板逐字节相同」的副本；lifecycle 补上「已有用户全局配置 → `dpkg -i` 必须 rc=0 且不覆盖」负例（旧断言带 `--force-confold` 把这条故障遮住了）。详见 [正文](docs/20261223-1010-已有全局classicui导致装不上-豆包.md) · [当前开发进度](docs/20261223-1010-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1010-下一步待实现-豆包.md)。
 - **门禁自测耗时拆解 + 空 HOME 首装（0.9.608）**：`ci_static` 逐条计时落地，实测总 378s 里「门禁开工快照自测」独占 **203s（54%）**——根因是 45 次 `gate-status.sh` 调用、单次 ~5s（335 条 shell 命令的固定开销，无单点热点）；「同输入复用」缓存实测 38 次只有 2 次输入相同，收益 ~10s 已回退未合入。addon 冒烟改用空 `HOME`（不设 `XDG_CONFIG_HOME`），「`~/.config` 不存在」的真机首装路径第一次进了门禁。详见 [正文](docs/20261223-0920-门禁自测耗时拆解与空HOME首装-豆包.md) · [当前开发进度](docs/20261223-0920-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0920-下一步待实现-豆包.md)。

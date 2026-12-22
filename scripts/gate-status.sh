@@ -94,13 +94,13 @@ echo "GATE STATUS CLI | path $CLI_PATH | version $CLI_VER | expect $VERSION | $C
 # wrapper 只有 GATE_DATA=chroot 时才把 chroot 的 lm/dict 当位置参数 pin 进去，默认走宿主旧数据。
 # 不标口径时，history 里明明有 chroot 样本、这里却报 mismatch，读者会误以为数据坏了。
 DATA_MODE="${PINYIN_IME_GATE_DATA:-host}"
-DATA_LINE="$(python3 scripts/check_cli_data.py --cli "$CLI_PATH" 2>/dev/null || true)"
+DATA_LINE="$(python3 -S scripts/check_cli_data.py --cli "$CLI_PATH" 2>/dev/null || true)"
 echo "GATE STATUS DATA | ${DATA_LINE#CLI DATA | } | mode $DATA_MODE"
 
 # 机型校验：/proc 是否为静态副本、CPU/内存是否与当前机器一致。
 MODEL_STATE="skip"
 if [ -n "${CPU_MODEL:-}" ]; then
-    if MODEL_LINE="$(python3 scripts/check_host_model.py --cpu "$CPU_MODEL" --cores "$CORES" \
+    if MODEL_LINE="$(python3 -S scripts/check_host_model.py --cpu "$CPU_MODEL" --cores "$CORES" \
         --mem "${MEMTOTAL:-}" --host-fp "$HOST_FP" 2>&1)"; then
         MODEL_STATE="ok"
     else
@@ -135,8 +135,8 @@ trend_field() { # $1=status 行 $2=键
 trend_stale() { # $1=age_h
     awk -v a="$1" -v lim="$TREND_STALE_H" 'BEGIN{ if(a==""||a=="-"){print "-"; exit} print (a+0>lim)?"yes":"no" }'
 }
-TREND_LOCAL_STATUS="$(python3 scripts/perf_trend.py --status --trend "$TREND_LOCAL_PATH" 2>/dev/null)"
-TREND_CI_STATUS="$(python3 scripts/perf_trend.py --status --trend "$TREND_CI_PATH" 2>/dev/null)"
+TREND_LOCAL_STATUS="$(python3 -S scripts/perf_trend.py --status --trend "$TREND_LOCAL_PATH" 2>/dev/null)"
+TREND_CI_STATUS="$(python3 -S scripts/perf_trend.py --status --trend "$TREND_CI_PATH" 2>/dev/null)"
 T_LOCAL="$(trend_field "$TREND_LOCAL_STATUS" rows)"; T_LOCAL="${T_LOCAL:--}"
 T_CI="$(trend_field "$TREND_CI_STATUS" rows)"; T_CI="${T_CI:--}"
 TL_VER="$(trend_field "$TREND_LOCAL_STATUS" version)"; TL_VER="${TL_VER:--}"
@@ -160,7 +160,7 @@ else
 fi
 # filter 脚本把明细打 stdout、汇总行打 stderr，这里合并后取 kept 与 gate_fail 剔除数。
 # 只跑一次：明细有上百行，跑两次会拖慢开工快照，也不保证两次看到同一份文件。
-FILTER_OUT="$(python3 scripts/filter_perf_history.py --history "$HISTORY" 2>&1)"
+FILTER_OUT="$(python3 -S scripts/filter_perf_history.py --history "$HISTORY" 2>&1)"
 KEPT="$(awk -F'|' '/PERF_FILTER OK/{n=$3; gsub(/[^0-9]/,"",n); print n; exit}' <<< "$FILTER_OUT")"
 KEPT="${KEPT:--}"
 GATE_DROP="$(awk '/PERF_FILTER DROP \| gate_fail/{print $NF; exit}' <<< "$FILTER_OUT")"
@@ -182,7 +182,7 @@ echo "GATE STATUS HISTORY | file $HISTORY | lines $H_ROWS | rows $H_DATA | kept 
 # 与 CAP WALL / BANDS 同一口径：默认只在有坏行或红证据被跳过时才打这一行（--only-bad）。
 # 只报不判：坏行不拦 READY（拦不拦是总输g 的拍板项），但必须在开工第一眼可见。
 if [ "${GATE_STATUS_SHAPE:-1}" = "1" ] && [ -f scripts/history_shape.py ]; then
-    SHAPE_LINE="$(python3 scripts/history_shape.py --history "$HISTORY" --only-bad 2>/dev/null || true)"
+    SHAPE_LINE="$(python3 -S scripts/history_shape.py --history "$HISTORY" --only-bad 2>/dev/null || true)"
     [ -n "$SHAPE_LINE" ] && echo "$SHAPE_LINE"
     # v0.9.533：坏行会静默丢一次红（gate=fail 的行读不出来就等于那次红不存在）。
     # 0.9.503 起 CI 里 bad>0 会直接红，但快照只报计数、没说「这意味着什么」；这里补一句影响面。
@@ -194,7 +194,7 @@ fi
 
 # v0.9.426：repeat sidecar 已自动落盘，但开工快照看不到——证据在目录里，人还得手敲 ls。
 # 这里只做只读汇总：文件/行数/ok/fail/被 history 回滚隐藏的 shadow 行；不参与 READY 判定。
-REPEAT_STATUS="$(python3 - "$REPEAT_DIR" "$HISTORY" <<'PYSTATS'
+REPEAT_STATUS="$(python3 -S - "$REPEAT_DIR" "$HISTORY" <<'PYSTATS'
 import glob
 import os
 import re
@@ -289,9 +289,9 @@ echo "GATE STATUS TREND | local rows $T_LOCAL | ver $TL_VER | judge $TL_JUDGE | 
 # v0.9.533：改读 --status --json（0.9.532 起可用），不再靠 `RUN AUDIT STATUS | ` 前缀裁剪。
 # 前缀裁剪在「加字段 / 改分隔符 / 多打一行」时会静默截错；这里逐字复刻人读行，快照对外不变。
 # v0.9.535：--json 时 stdout 只有那一行 JSON（summary 已改走 stderr），这里不必再 grep 兜着。
-RUN_STATUS_JSON="$(python3 scripts/gate-run-audit.py --history "$HISTORY" --env ci --status --json \
+RUN_STATUS_JSON="$(python3 -S scripts/gate-run-audit.py --history "$HISTORY" --env ci --status --json \
     2>/dev/null || true)"
-RUN_STATUS_LINE="$(printf '%s' "$RUN_STATUS_JSON" | python3 -c '
+RUN_STATUS_LINE="$(printf '%s' "$RUN_STATUS_JSON" | python3 -S -c '
 import json, sys
 
 try:
@@ -334,7 +334,7 @@ if [ "${PINYIN_IME_DATASTOP:-1}" = "1" ]; then
     # 「停更，别读成一直很稳」——同一屏两种口径，读者不知道该信哪句。显式给 DATASTOP_H 仍可覆盖。
     STOP_H="${PINYIN_IME_DATASTOP_H:-${PINYIN_IME_TREND_STALE_H:-72}}"
     HAS_YML=1; [ -f .github/workflows/ci.yml ] || HAS_YML=0
-    STOP_LINE="$(python3 - "$HISTORY" "$STOP_H" "$HAS_YML" <<'PY'
+    STOP_LINE="$(python3 -S - "$HISTORY" "$STOP_H" "$HAS_YML" <<'PY'
 import datetime
 import pathlib
 import sys
@@ -400,7 +400,7 @@ fi
 if [ "${PINYIN_IME_RED_ATTRIB:-1}" = "1" ] && [ -f scripts/gate-red-attrib.py ]; then
     # v0.9.530：同样要把 $HISTORY 传下去——否则 HISTORY=夹具 时 REDMIX/ATTRIB 仍报全量表，
     # 与同一份快照里其它行（按 $HISTORY 统计）自相矛盾。
-    RED_ATTRIB_OUT="$(PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}" python3 scripts/gate-red-attrib.py \
+    RED_ATTRIB_OUT="$(PYTHONPATH="$ROOT/scripts:${PYTHONPATH:-}" python3 -S scripts/gate-red-attrib.py \
         --history "$HISTORY" --env ci --both 2>/dev/null || true)"
     if [ -n "$RED_ATTRIB_OUT" ]; then
         while IFS= read -r _line; do
@@ -420,9 +420,9 @@ if [ "${PINYIN_IME_RED_RUN:-1}" = "1" ] && [ -f scripts/abs-red-report.py ]; the
     # v0.9.530：改读 --latest --json。此前是 grep 文本行再裁前缀，两个毛病：
     #   ① 忘记把 $HISTORY 传下去 —— 用 HISTORY=… 跑快照时，其余行统计的是夹具，RED RUN 却读默认表；
     #   ② 判 none 的形态（`none | red 0 | superseded …`）裁成前缀后读起来像「红着」，语义不清。
-    RED_RUN_JSON="$(PYTHONPATH=scripts python3 scripts/abs-red-report.py --history "$HISTORY" --env ci \
+    RED_RUN_JSON="$(PYTHONPATH=scripts python3 -S scripts/abs-red-report.py --history "$HISTORY" --env ci \
         --latest --json 2>/dev/null || true)"
-    RED_RUN_TEXT="$(printf '%s' "$RED_RUN_JSON" | python3 -c '
+    RED_RUN_TEXT="$(printf '%s' "$RED_RUN_JSON" | python3 -S -c '
 import json, sys
 
 try:
@@ -473,9 +473,9 @@ case "${PINYIN_IME_GATE_DATA:-host}" in
     chroot) DRIFT_LOCAL_DATA="chroot" ;;
     *) DRIFT_LOCAL_DATA="host" ;;
 esac
-DRIFT_LOCAL_OUT="$(python3 scripts/perf_trend.py --drift --trend "$TREND_LOCAL_PATH" \
+DRIFT_LOCAL_OUT="$(python3 -S scripts/perf_trend.py --drift --trend "$TREND_LOCAL_PATH" \
     --window "$DRIFT_WINDOW" --drift-tol "$DRIFT_TOL" --data-family "$DRIFT_LOCAL_DATA" 2>/dev/null || true)"
-DRIFT_CI_OUT="$(python3 scripts/perf_trend.py --drift --trend "$TREND_CI_PATH" \
+DRIFT_CI_OUT="$(python3 -S scripts/perf_trend.py --drift --trend "$TREND_CI_PATH" \
     --window "$DRIFT_WINDOW" --drift-tol "$DRIFT_TOL" 2>/dev/null || true)"
 drift_field() { # $1=drift 行 $2=键；与 trend_field 同构，取不到给 -
     awk -F'|' -v k="$2" '{for(i=2;i<=NF;i++){split($i,p," "); if(p[1]==k){print p[2]; exit}}}' <<< "$1"
@@ -500,7 +500,7 @@ DRIFT_SEG_CI="$(drift_seg ci "$DRIFT_CI_OUT")"
 echo "GATE STATUS DRIFT | $DRIFT_SEG_LOCAL | $DRIFT_SEG_CI | tol ${DRIFT_TOL}% | window $DRIFT_WINDOW"
 
 # 阈值：统一从 perf_thresholds.py 导出，禁止在脚本里再写一份默认值。
-if ! THRESHOLD_SHELL="$(python3 scripts/perf_thresholds.py --config "$CFG" --shell 2>&1)"; then
+if ! THRESHOLD_SHELL="$(python3 -S scripts/perf_thresholds.py --config "$CFG" --shell 2>&1)"; then
     echo "GATE STATUS FAIL: 阈值配置不可用 | $THRESHOLD_SHELL" >&2
     exit 2
 fi
@@ -509,7 +509,7 @@ eval "$THRESHOLD_SHELL"
 # shellcheck source=scripts/lib_gate_mode.sh
 . "$ROOT/scripts/lib_gate_mode.sh"
 # --shell 不导出 host_min_samples（只有 gate-threshold 用），单独取一次。
-HOST_MIN_SAMPLES="$(python3 scripts/perf_thresholds.py --config "$CFG" --get host_min_samples 2>/dev/null)"
+HOST_MIN_SAMPLES="$(python3 -S scripts/perf_thresholds.py --config "$CFG" --get host_min_samples 2>/dev/null)"
 HOST_MIN_SAMPLES="${HOST_MIN_SAMPLES:-1}"
 # v0.9.376：group_min_samples 走 --shell（GROUP_MIN_SAMPLES），空配置时兜底 1。
 GROUP_MIN_SAMPLES="${GROUP_MIN_SAMPLES:-1}"
@@ -526,7 +526,7 @@ case "${PINYIN_IME_GATE_DATA:-host}" in
     chroot) DATA_ARGS=(--data chroot) ;;
 esac
 THRESH_ERR="$(mktemp)"
-if ! THRESH_LINE="$(python3 scripts/gate-threshold.py \
+if ! THRESH_LINE="$(python3 -S scripts/gate-threshold.py \
         --env "$ENV_LABEL" --history "$HISTORY" \
         --cpu "${CPU_MODEL:-}" --cores "${CORES:-0}" --host "$HOST_FULL" \
         --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
@@ -583,7 +583,7 @@ CAP_WALL_LINE="$(awk -v thr="${THR:-0}" -v cap="${CAP_MS:-0}" -v mx="${SP_MAX:-0
 # 单独一次调用、只打一行，且**不能并进上面那条**（tab 行会被 stderr/多行污染）；
 # 单档不打印——那等于什么都没多说，只给每次开工加一行噪音。
 if [ "${GATE_STATUS_BANDS:-1}" = "1" ]; then
-    BANDS_LINE="$(python3 scripts/gate-threshold.py --env "$ENV_LABEL" --history "$HISTORY" \
+    BANDS_LINE="$(python3 -S scripts/gate-threshold.py --env "$ENV_LABEL" --history "$HISTORY" \
         --cpu "${CPU_MODEL:-}" --cores "${CORES:-0}" --host "$HOST_FULL" \
         --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
         --ratio-factor "$RATIO_FACTOR" --mode "$(gate_effective_mode "$ENV_LABEL")" \
@@ -600,7 +600,7 @@ fi
 # 过滤按 (cpu, host) 双键：history 里同名宿主 runnervmdxvd2 对应过 4 种 CPU，
 # 只按 hostname 过滤会把别的机器的连红算到本机头上。
 if [ "${GATE_STATUS_STREAK:-1}" = "1" ]; then
-    STREAK_LINE="$(python3 scripts/gate-run-audit.py --env "$ENV_LABEL" --history "$HISTORY" \
+    STREAK_LINE="$(python3 -S scripts/gate-run-audit.py --env "$ENV_LABEL" --history "$HISTORY" \
         --data "${PINYIN_IME_GATE_DATA:-host}" --streak-line \
         --streak-min "${PINYIN_IME_STREAK_MIN:-2}" \
         --cpu "${CPU_MODEL:-}" --host "$HOST_FULL" 2>/dev/null || true)"
@@ -617,7 +617,7 @@ echo "GATE STATUS BUDGET | src ${BD_SRC:-none} | n ${BD_N:-0} | p50 ${BD_P50:-0.
 # 那条命令的 stderr 会和 tab 行拼在一起被 read 吃掉。只在显式 GATE_STATUS_SWEEP=1 时跑，
 # 因为它是「改配置前先看后果」的动作，不是每次开工都要看的常态。
 if [ "${GATE_STATUS_SWEEP:-0}" = "1" ]; then
-    python3 scripts/gate-threshold.py --env "$ENV_LABEL" --history "$HISTORY" \
+    python3 -S scripts/gate-threshold.py --env "$ENV_LABEL" --history "$HISTORY" \
         --cpu "${CPU_MODEL:-}" --cores "${CORES:-0}" --host "$HOST_FULL" \
         --abs "$LOCAL_ABS_MS" --abs-ci "$CI_ABS_MS" --cap "$CAP_MS" \
         --ratio-factor "$RATIO_FACTOR" --mode "$(gate_effective_mode "$ENV_LABEL")" \

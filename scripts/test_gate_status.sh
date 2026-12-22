@@ -130,7 +130,7 @@ fi
 TMPR="$(mktemp -d)"
 cp bench/perf-history.tsv "$TMPR/h.tsv"
 mkdir -p "$TMPR/repeat"
-python3 - "$TMPR/h.tsv" "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYREP'
+python3 -S - "$TMPR/h.tsv" "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYREP'
 import sys
 from pathlib import Path
 
@@ -168,7 +168,7 @@ else
     bad "合成 sidecar" "$(grep '^GATE STATUS REPEAT' <<< "$RP_OUT")"
 fi
 # v0.9.434：sidecar 内部合法但漏了 history 的时间戳，必须判 bad（取证缺块）。
-python3 - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYMISS'
+python3 -S - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYMISS'
 import sys
 from pathlib import Path
 p = Path(sys.argv[1])
@@ -193,7 +193,7 @@ else
 fi
 
 # 文件名 a1、行内 attempt=2：错标 sidecar 必须判 bad，不能把 shadow 算到别的 attempt。
-python3 - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYBAD'
+python3 -S - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYBAD'
 import sys
 from pathlib import Path
 p = Path(sys.argv[1])
@@ -216,7 +216,7 @@ else
     bad "错标 sidecar" "$(grep '^GATE STATUS REPEAT' <<< "$RB_OUT")"
 fi
 # v0.9.432：旧快照只查 4 列，坏 timestamp 仍会被算成合法文件；同源校验后必须判 bad。
-python3 - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYVER'
+python3 -S - "$TMPR/repeat/perf-repeat-99999999-a1.tsv" <<'PYVER'
 import sys
 from pathlib import Path
 p = Path(sys.argv[1])
@@ -326,7 +326,7 @@ fi
 # v0.9.385：造一张「明确在变慢」的本机趋势表，DRIFT 行必须报 up 且给出 delta；
 # 同时验证 PINYIN_IME_TREND_LOCAL 覆盖生效（否则自测只能读真表，没法造可控输入）。
 TMPT="$(mktemp -d)"
-python3 - "$TMPT/local.tsv" <<'PYTSV'
+python3 -S - "$TMPT/local.tsv" <<'PYTSV'
 import sys
 from pathlib import Path
 
@@ -394,7 +394,7 @@ echo "=== 7. ci_mode=abs 时快照要预演 CI 真口径 ==="
 # v0.9.375：CI 口径改成配置驱动（ci_mode）。快照必须能回答「CI 那边真会用 abs 吗」，
 # 否则切口径仍然只能靠跑一次 CI 才知道。
 TMPC="$(mktemp -d)"
-python3 - "$TMPC/thresholds.json" <<'PYJSON'
+python3 -S - "$TMPC/thresholds.json" <<'PYJSON'
 import json
 import sys
 from pathlib import Path
@@ -505,7 +505,7 @@ echo "=== 8. group_min_samples 要能在快照里看见 ==="
 # 生效」又只能靠翻配置。这里只验可见性；降级行为由 test_gate_threshold.py 用合成
 # history 验（gate-status 读的是本机实时 CPU，造不出可控分组）。
 TMPG="$(mktemp -d)"
-python3 - "$TMPG/thresholds.json" <<'PYJSON'
+python3 -S - "$TMPG/thresholds.json" <<'PYJSON'
 import json
 import sys
 from pathlib import Path
@@ -536,7 +536,7 @@ echo "=== 9. batch 预算 over 时不许说可直接采样 ==="
 # src none → state none，断言直接挂），所以这里用**当前机器自己的身份**造两条
 # 合成样本，保证 src=host 与机器无关。
 TMPB="$(mktemp -d)"
-python3 - "$TMPB" <<'PYJSON'
+python3 -S - "$TMPB" <<'PYJSON'
 import json
 import re
 import subprocess
@@ -584,7 +584,7 @@ echo "=== 9b. thr 顶到 cap 时必须报离墙余量（v0.9.458）==="
 # 7763 的真实形态：中位 3.661 → thr-raw 4.210 被 cap 4.0 截断，而窗口 max 已到 3.933，
 # 离墙只有 1.7%。这条余量必须出现在开工第一眼，否则「thr 4.000」看起来还很宽。
 TMPW="$(mktemp -d)"
-python3 - "$TMPW" <<'PYJSON'
+python3 -S - "$TMPW" <<'PYJSON'
 import re
 import subprocess
 import sys
@@ -627,7 +627,7 @@ else
 fi
 # 负例必须也走合成 history：v0.9.458 这里用了真实机器，本机 thr 3.585 不顶 cap 所以通过，
 # CI 恰好分到 EPYC 7763（thr 顶 4.000）就反被判红——测试依赖运行机器是这类断言的通病。
-python3 - "$TMPW" <<'PYJSON'
+python3 -S - "$TMPW" <<'PYJSON'
 import re
 import subprocess
 import sys
@@ -666,7 +666,7 @@ echo "=== 9c. 本机连红必须进开工快照（v0.9.469）==="
 # 合成一份「本机 3 连红」的 history：cpu/host 必须取本机真值，否则 streak-line 按
 # (cpu, host) 双键过滤，压根挑不到这条记录——第一版写死 host 就在这里空转。
 TMPK="$(mktemp -d)"
-python3 - "$TMPK" <<'PYJSON'
+python3 -S - "$TMPK" <<'PYJSON'
 import re
 import subprocess
 import sys
@@ -714,7 +714,7 @@ echo "=== 10. chroot 口径快照（v0.9.390）==="
 # 「stderr 提示不许混进 tab 行」——这一条以前用 `2>&1` 收 stdout，seed 行一出现
 # 整个 BASE/SPREAD/RISK 就没法解析了。
 TMPC="$(mktemp -d)"
-python3 - "$TMPC" <<'PYJSON'
+python3 -S - "$TMPC" <<'PYJSON'
 import re
 import subprocess
 import sys
@@ -826,7 +826,7 @@ else
     # v0.9.539：两源（ci / local）分别判定。两条链断的原因不同（ci 无托管 CI，local 没人跑
     # 性能门禁），说成同一条会把人往错误方向推。夹具里只让一源变老，看是否只提那一源。
     DSP="$TMPE/datastop"; mkdir -p "$DSP"
-    python3 - "$DSP" <<'PY'
+    python3 -S - "$DSP" <<'PY'
 import datetime, pathlib, sys
 
 d = pathlib.Path(sys.argv[1])
@@ -871,7 +871,7 @@ PY
     # v0.9.539 回归：age 必须取「该 env 表内最新一行」。曾经用 gate-run-audit --status 的
     # last.age_h，审计按 run 聚合，把没有 run_id 的 legacy 老行并成一个伪 run——表里 0.0h 前
     # 刚写过 local 行，快照仍报「local 停更 232.9h」，与本行上方的 TREND age 0.0h 自相矛盾。
-    python3 - "$DSP" <<'PY'
+    python3 -S - "$DSP" <<'PY'
 import datetime, pathlib, sys
 
 d = pathlib.Path(sys.argv[1])
@@ -902,7 +902,7 @@ PY
 
     # v0.9.540：DATASTOP 默认阈值必须与 TREND 的 stale 线一致，否则落进 48~72h 的中间地带会
     # 出现「TREND 说 ok、DATASTOP 说停更」的同屏矛盾。夹具两源都 60h 前：默认 72h 都不该响。
-    python3 - "$DSP" <<'PY'
+    python3 -S - "$DSP" <<'PY'
 import datetime, pathlib, sys
 
 d = pathlib.Path(sys.argv[1])
@@ -921,7 +921,7 @@ def row(env):
                              encoding="utf-8")
 PY
     # TREND 读的是趋势表（PINYIN_IME_TREND_LOCAL），不是 history；两处都要造 60h 前的夹具。
-    python3 - "$DSP" <<'PY'
+    python3 -S - "$DSP" <<'PY'
 import datetime, pathlib, sys
 
 d = pathlib.Path(sys.argv[1])
