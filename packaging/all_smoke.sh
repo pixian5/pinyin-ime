@@ -86,6 +86,18 @@ for ch in "${WANT[@]}"; do
             # deb 必须在宿主跑：它自己 sudo chroot 做 dpkg -i / purge / fc-match
             $SUDO bash "$REPO_DIR/packaging/deb_build_smoke.sh" > "$LOGDIR/deb.log" 2>&1
             if [ $? -eq 0 ]; then RES[deb]=OK; else RES[deb]=FAIL; fi
+            # v0.9.602：上面那次是**升级路径**（机器上已装着上一版）。用户最常见的其实是
+            # **首次安装**：先 purge 干净再装，postinst 在无旧文件、无旧 conffile 时才会走到的分支
+            # （字体缓存、configure 分支）此前没有任何一条通道覆盖。
+            # 用 --reuse 复用刚构建好的包，只多 ~90s；两段结果都记进 deb 通道判定。
+            printf '  ..   再验一次「全新机器首次安装」（--clean --reuse）\n'
+            if $SUDO bash "$REPO_DIR/packaging/deb_build_smoke.sh" --clean --reuse \
+                    > "$LOGDIR/deb_clean.log" 2>&1; then
+                printf '  ..   首次安装路径 OK（%s）\n' "$LOGDIR/deb_clean.log"
+            else
+                RES[deb]=FAIL
+                printf '  !!   首次安装路径失败（%s）\n' "$LOGDIR/deb_clean.log"
+            fi
             NUM[deb]="$(grep -oE 'ok=[0-9]+ fail=[0-9]+ skip=[0-9]+' "$LOGDIR/deb.log" | tail -1)"
             [ -n "${NUM[deb]}" ] || NUM[deb]="$(pick_num "$LOGDIR/deb.log")"
             ;;

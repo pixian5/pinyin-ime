@@ -23,18 +23,33 @@ CHROOT=${CHROOT:-/home/user/chroots/noble24}
 WORK=${WORK:-/tmp/debbuild/src}
 OUT=${OUT:-/tmp/debbuild}
 DO_INSTALL=0
-REUSE=0
+# v0.9.602：`REUSE=1 bash ...` 此前**无效**——这里无条件赋 0，把环境变量覆盖掉了，
+# 于是「只想重跑核对」的人等了满额的构建时间还以为脚本慢。改成从环境继承。
+REUSE=${REUSE:-0}
 CLEAN=0
 for a in "$@"; do
     case "$a" in
         --install) DO_INSTALL=1 ;;
         --reuse)   REUSE=1 ;;   # 复用 $OUT 里已构建的 deb，只重跑核对（调试断言本身时用）
-        --clean)   CLEAN=1; DO_INSTALL=1 ;;  # 先 purge 已装包，验证「全新机器首次安装」   # 复用 $OUT 里已构建的 deb，只重跑核对（调试断言本身时用）
+        --clean)   CLEAN=1; DO_INSTALL=1 ;;  # 先 purge 已装包，验证「全新机器首次安装」
     esac
 done
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then SUDO="sudo -n"; fi
+
+# v0.9.603：宿主侧日志必须放**本次运行自己新建**的目录里。
+# 踩过的坑：原先固定写 /tmp/deb_smoke_addon.log，本机 /tmp 带 sticky + fs.protected_regular，
+# root 无法覆盖「别的用户建的同名文件」，于是首次安装那一遍在「装完 addon 冒烟」处直接
+# `Permission denied` 判红——看起来像 addon 坏了，其实是日志路径撞了。用 mktemp 后每次都是自己的文件。
+RUNDIR=${RUNDIR:-$(mktemp -d "${TMPDIR:-/tmp}/debsmoke.XXXXXX")}
+RUNID=$(basename "$RUNDIR")
+ADDON_LOG="$RUNDIR/addon.log"
+INSTALL_LOG="/tmp/debsmoke-$RUNID/install.log"   # chroot 内的路径（与宿主 /tmp 不是同一个）
+
+# v0.9.602：整体与阶段计时（详见下面各 _sec 打点）
+_T0=$SECONDS
+_el() { echo "$((SECONDS - _T0))s"; }
 
 [ -d "$CHROOT" ] || { echo "DEB SMOKE | 缺 chroot $CHROOT" >&2; exit 2; }
 command -v rsync >/dev/null 2>&1 || { echo "DEB SMOKE | 宿主缺 rsync" >&2; exit 2; }
@@ -70,11 +85,18 @@ fi
 
 fi
 
+echo "DEB SMOKE | 构建耗时 $(_el)（REUSE=$REUSE；复用已有产物时为 0–1 秒）"
+
 MAIN_DEB="$CHROOT$OUT/pinyin-ime_${VER}-1_${ARCH}.deb"
 CLI_DEB="$CHROOT$OUT/pinyin-ime-cli_${VER}-1_${ARCH}.deb"
 for d in "$MAIN_DEB" "$CLI_DEB"; do
     [ -f "$d" ] || { echo "DEB SMOKE | 缺产物 $d" >&2; exit 3; }
 done
+
+# v0.9.602：阶段计时。以前 all_smoke 只看到 deb 通道一个总数（~490s），
+# 「构建慢还是生命周期慢」没有信号，只能靠猜（我猜错过一次）。
+_t_stage=$SECONDS
+_sec() { echo "$((SECONDS - _t_stage))s"; }
 
 fail=0
 $SUDO chroot "$CHROOT" dpkg-deb -c "${MAIN_DEB#$CHROOT}" > "$CHROOT/tmp/deb_main.list" 2>/dev/null
@@ -153,7 +175,13 @@ else
     fail=1
 fi
 
+if [ "$DO_INSTALL" -eq 0 ]; then
+    # v0.9.603：以前这种情况什么都不打，汇总里只看到「清单核对 Xs」跳到生命周期，
+    # 容易误以为 dpkg -i / addon 冒烟都跑过且很快。明确写出来。
+    echo "DEB SMOKE | 未加 --install：跳过 dpkg -i 自检与 addon 冒烟（生命周期脚本内部会自己装包）"
+fi
 if [ "$DO_INSTALL" -eq 1 ]; then
+    echo "DEB SMOKE | 产物清单核对耗时 $(_sec)"; _t_stage=$SECONDS
     if [ "$CLEAN" -eq 1 ]; then
         # 全新机器场景：先彻底卸掉已装包（含残留文件），否则永远在验「升级」而不是「首装」
         echo "DEB SMOKE | --clean：先 purge 已装的 pinyin-ime / pinyin-ime-cli…"
@@ -173,10 +201,10 @@ if [ "$DO_INSTALL" -eq 1 ]; then
     # 单包 pinyin-ime 0.9.573），cli 包的 `Breaks: pinyin-ime (<< <VERSION>)` 会命中它，
     # 裸 dpkg -i 报 `deconfiguration is not permitted`。apt 会自动做这一步，裸 dpkg 需要显式给。
     $SUDO chroot "$CHROOT" bash -lc \
-        "dpkg -i --auto-deconfigure ${CLI_DEB#$CHROOT} ${MAIN_DEB#$CHROOT} > /tmp/deb_smoke_install.log 2>&1"
+        "mkdir -p /tmp/debsmoke-$RUNID && dpkg -i --auto-deconfigure ${CLI_DEB#$CHROOT} ${MAIN_DEB#$CHROOT} > $INSTALL_LOG 2>&1"
     if [ $? -ne 0 ]; then
         echo "  FAIL dpkg -i 失败：" >&2
-        $SUDO tail -8 "$CHROOT/tmp/deb_smoke_install.log" >&2
+        $SUDO tail -8 "$CHROOT$INSTALL_LOG" >&2
         fail=1
     else
         echo "  ok   dpkg -i 成功（含 pinyin-ime-cli 接管 /usr/bin/pinyin_ime_cli）"
@@ -185,10 +213,10 @@ if [ "$DO_INSTALL" -eq 1 ]; then
             *"RESULT ok"*) echo "  ok   装完 --check-install: $RES" ;;
             *) echo "  FAIL 装完自检未 ok: ${RES:-无输出}" >&2; fail=1 ;;
         esac
-        if bash "$ROOT/scripts/addon_runtime_smoke.sh" >/tmp/deb_smoke_addon.log 2>&1; then
+        if bash "$ROOT/scripts/addon_runtime_smoke.sh" >"$ADDON_LOG" 2>&1; then
             echo "  ok   装完 addon 冒烟通过（fcitx5 真加载）"
         else
-            echo "  FAIL 装完 addon 冒烟失败，见 /tmp/deb_smoke_addon.log" >&2
+            echo "  FAIL 装完 addon 冒烟失败，见 $ADDON_LOG" >&2
             fail=1
         fi
     fi
@@ -202,6 +230,7 @@ fi
 # 这三件事 deb_build_smoke 本身不覆盖，以前只有人手工跑 lifecycle 脚本；
 # 挂在这里 = 每次装包都顺带验一遍（--quick 跳过双通道集合对比，避免再编一次 addon）。
 if [ -x packaging/deb_lifecycle_smoke.sh ]; then
+    echo "DEB SMOKE | 安装+自检+addon 冒烟耗时 $(_sec)（addon 日志 $ADDON_LOG）"; _t_stage=$SECONDS
     echo "DEB SMOKE | 接着跑安装生命周期（--quick）…"
     if ! CHROOT="$CHROOT" OUT="$OUT" bash packaging/deb_lifecycle_smoke.sh --quick; then
         echo "DEB SMOKE | 生命周期检查失败（见上面的 LIFECYCLE 输出）" >&2
@@ -209,5 +238,6 @@ if [ -x packaging/deb_lifecycle_smoke.sh ]; then
     fi
 fi
 
+echo "DEB SMOKE | 生命周期耗时 $(_sec)"
 echo "DEB SMOKE | OK（$MAIN_DEB / $CLI_DEB）"
 exit 0

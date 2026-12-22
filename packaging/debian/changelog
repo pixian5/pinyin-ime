@@ -1,3 +1,19 @@
+pinyin-ime (0.9.603-1) unstable; urgency=medium
+
+  * 修首次安装通道在「装完 addon 冒烟」处假红：固定 /tmp 日志名 + sticky+protected_regular 导致
+    root 覆盖不了他人同名文件 → Permission denied；改用每次 mktemp 目录
+  * 未加 --install 时明确打印「跳过 dpkg -i 自检与 addon 冒烟」，不再让「2s」被误读成验过
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 23:10:00 +0800
+
+pinyin-ime (0.9.602-1) unstable; urgency=medium
+
+  * deb 通道新增「全新机器首次安装」验证（--clean --reuse），此前只覆盖升级路径
+  * deb_build_smoke 阶段计时（构建 / 清单 / 安装+addon / 生命周期），量化出构建才是大头
+  * 修 `REUSE=1 bash ...` 无效：脚本第 26 行无条件赋 0 覆盖了环境变量
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 22:20:00 +0800
+
 pinyin-ime (0.9.601-1) unstable; urgency=medium
 
   * 新增 scripts/test_cli_top1_check.sh：用桩 CLI 钉死「全绿 / 有差异必须红 / 分组取例生效」
