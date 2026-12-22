@@ -5,6 +5,11 @@
   就当场跑 `rebuild_gate_cli.sh`（明确打印，不静默；root 跑完把 `build/` 交还 `SUDO_UID`）。
   `build_packages.sh` 的「版本不一致（先重编 CLI）」也改成直接给出那条命令。
   这条坑本轮踩了两次（`bench snapshot` 与 `build_packages.sh` 各报一次，报错都说不清该跑什么）。
+- **本版发版实证**：`preflight --with-packages` → **PREFLIGHT OK (770s)**，21/21（ci_static 179s/817 条、
+  all_smoke 348s、release_dir 2s、longspan 75s、矩阵 136s 7/7、`deb perf smoke` 被 all_smoke 覆盖记 SKIP）；
+  `release/0.9.622` 4 产物 + SHA256SUMS 全过，已发布
+  <https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.622>，下载回来 `sha256sum -c` 4/4 OK。
+  perf：启动 69,736kB / 输入后 106,636kB / addon 692kB / 冷 4.518ms / 热 3.696ms。
 - 产品行为未改动。
 
 ## v0.9.621 (2026-12-23)
