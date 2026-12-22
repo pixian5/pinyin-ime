@@ -1,3 +1,11 @@
+## v0.9.614 (2026-12-22)
+
+- 发布积压清掉第一版：新增 `scripts/make_release_dir.sh`（搬 4 个产物 → 逐包核对 `dpkg-deb -f` / `rpm -qp` / tar 三件套 → 现场 `sha256sum` 生成 `SHA256SUMS` → 生成 `INSTALL.md`/`RELEASE-NOTES.md` 并带入 `packaging/release/KNOWN-LIMITS.md` 模板）；`release/0.9.613` 已装配完成，`sha256sum -c` 4 项全 OK，并用发布目录里的 deb 在 chroot 里 purge→真装验证（CLI 0.9.613、`--check-install` DOCTOR ok、装出来的 `.so` 被 fcitx5 加载并注册输入法）
+- `all_smoke` 增加产物前置校验：`sync_src` 后 <3s 核对本次要跑的通道所需产物（`dist/pinyin-ime-runtime-<ver>-*.tar.gz`、`dist/pinyin-ime-<ver>-*.rpm`），缺就退出并打印构建命令；`ALL_SMOKE_BUILD=1` 时在 chroot 内自动重建（逐个模式调用，`build_packages.sh` 只认 `$1`）。负对照移走 rpm 后 2.5s 停，而 0.9.612 那次是白跑 620s
+- 0.9.613 三通道 all_smoke 首次全绿（tar 51 / rpm 71 / deb 24 + `--clean --reuse` 首次安装路径，537s，含自动重建 rpm）
+- `preflight.sh` 新增可选步骤 `release_dir`（`--with-packages` 或 `--only release_dir`）：排在 all_smoke 之后装配 `release/<ver>/` 并 `sha256sum -c`，3s；门禁从此不会再「天天绿但用户没有新包」。负对照：移走 CLI deb 后该步骤 0s 报 `缺 deb CLI 包 …`
+- 安装说明不再写死依赖：`Depends` 从包里读，本版 `libc6 (>= 2.38)` 即 **Ubuntu 24.04+ / Debian 13+**，22.04 装不上是依赖不满足而非包损坏
+
 ## v0.9.613 (2026-12-22)
 
 - `addon_runtime_smoke.sh` 改为「日志就绪即收尸」：盯到 `input method(s) in addon pinyinime` 再等 1s 后 TERM/KILL，实测 9s → 2s/次（install_selftest 15s → 10s）；启动器单独落成 chroot 内 `/tmp/addon_smoke_boot.sh`（避免嵌套 `bash -c` 的引号地狱），`stdbuf -oL -eL` 保日志不丢行

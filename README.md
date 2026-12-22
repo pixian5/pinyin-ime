@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.613`
+当前源码版本：`0.9.614`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **发布目录补起来了 + 门禁先验产物（0.9.614）**：`scripts/make_release_dir.sh` 把三通道产物装配成 `release/<ver>/`（逐包核对版本/架构、现场生成 `SHA256SUMS`、`INSTALL.md`/`RELEASE-NOTES.md` 自动生成，依赖行直接从包 `Depends` 读），`release/0.9.613` 已补齐并**用发布目录里的包真装验证**；`all_smoke` 增加产物前置校验（缺产物 2.5s 就停，不再白跑 620s），`ALL_SMOKE_BUILD=1` 可自动重建；`preflight.sh` 新增可选步骤 `release_dir`（3s，装配 `release/<ver>/` 并校验 SHA256SUMS），发布目录不会再断更。详见 [正文](docs/20261222-2145-发布目录装配与产物前置校验-豆包.md) · [当前开发进度](docs/20261222-2145-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2145-下一步待实现-豆包.md)。
 - **addon 冒烟提速：日志就绪即收尸（0.9.613）**：不再固定死等 `BOOT_SECS=9`，盯到 `input method(s) in addon pinyinime` 再等 1s 即 TERM/KILL，9s → 2s/次，install_selftest 15s → 10s；`stdbuf -oL -eL` 保证被 kill 时不丢最后几行，坏 `.so` 负例仍在 9s 上限内报红、不挂死。详见 [正文](docs/20261222-2035-addon冒烟改日志就绪即收尸-豆包.md) · [当前开发进度](docs/20261222-2035-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-2035-下一步待实现-豆包.md)。
 - **升级路径护栏：旧布局 deb → 新布局（0.9.612）**：`deb_lifecycle_smoke.sh` 新增 E 段，合成「`/etc` 归包 conffile」老布局包 → 用户改配置 → 升级，断言 6 条（升级 rc=0、用户内容保留、无 `.dpkg-*`、新载荷不含 `/etc`、status 标 obsolete）；lifecycle **23 ok / 0 fail / 1 skip**。踩坑：合成包版本须 ≥ 0.9.592（CLI 的 `Breaks` 会拒绝），`dpkg -L` 会把 obsolete conffile 也列出来。详见 [正文](docs/20261222-1948-旧布局升级路径护栏-豆包.md) · [当前开发进度](docs/20261222-1948-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1948-下一步待实现-豆包.md)。
 - **门禁提速：python 助手统一 `-S`（0.9.611）**：`python3 -c pass` 82ms → `python3 -S` 25ms，`gate-status.sh` 单次 6.05s → 4.1s，其 45 次调用的自测 203s → 165s，`ci_static` 354s → 332s；输出逐字节不变（4 组夹具对照 + 84 条 + 792 条全过），并加守卫防回退。详见 [正文](docs/20261222-1905-门禁python统一-S提速-豆包.md) · [当前开发进度](docs/20261222-1905-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1905-下一步待实现-豆包.md)。

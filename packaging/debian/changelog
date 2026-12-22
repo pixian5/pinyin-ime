@@ -1,3 +1,16 @@
+pinyin-ime (0.9.614-1) unstable; urgency=medium
+
+  * all_smoke 增加产物前置校验：跑之前先花 <3s 核对 chroot dist 里有没有当前版本的
+    runtime/rpm，缺就立刻退出并打印构建命令（此前 0.9.612 那次白跑 620s：tar/rpm 各 1s 红，
+    deb 通道照跑 617s）。ALL_SMOKE_BUILD=1 时自动在 chroot 内重建缺失产物
+  * 新增 scripts/make_release_dir.sh：把已验证的三通道产物装配成 release/<ver>/，
+    逐包核对版本/架构、现场生成 SHA256SUMS、生成 INSTALL.md 与 RELEASE-NOTES.md；
+    INSTALL 里的依赖行从包 Depends 读取（本版 libc6 >= 2.38，即 Ubuntu 24.04+ / Debian 13+）
+  * 补出 release/0.9.613 发布目录：sha256sum -c 4 项全 OK，且用发布目录里的 deb 真装验证过
+    CLI 版本、--check-install 与 addon 被 fcitx5 加载
+
+ -- pinyin-ime maintainers <dev@pinyin-ime.invalid>  Tue, 22 Dec 2026 21:45:00 +0800
+
 pinyin-ime (0.9.613-1) unstable; urgency=medium
 
   * addon 冒烟不再固定死等 BOOT_SECS=9：盯日志出现 `input method(s) in addon pinyinime`

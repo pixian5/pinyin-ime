@@ -6,7 +6,7 @@
 #   --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）
 #   --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行
 #   --from        从指定步骤跑到尾
-#   --with-packages  追加两条重型可选步骤：all_smoke（三通道冒烟）、longspan（0.9.243→当前版长跨度升级）。
+#   --with-packages  追加三条可选步骤：all_smoke（三通道冒烟）、release_dir（装配发布目录并校验 SHA256SUMS）、longspan（0.9.243→当前版长跨度升级）。
 #                    默认关闭：两条加起来 5–10 分钟，且 longspan 会临时 purge/重装 chroot 里的 dpkg 包，
 #                    不适合每次提交都跑。改打包脚本（build_packages/install.sh/清单）时必须开。
 set -uo pipefail
@@ -14,9 +14,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke longspan)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir longspan)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
-OPTIONAL_STEPS=(all_smoke longspan)
+OPTIONAL_STEPS=(all_smoke release_dir longspan)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -24,7 +24,7 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
-    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）与 longspan（0.9.243→当前版升级），默认关闭\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、longspan（0.9.243→当前版升级），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
     printf '别名: allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
@@ -82,6 +82,9 @@ normalize_step() {
             ;;
         all_smoke|allsmoke|packages|smoke_all)
             printf '%s\n' all_smoke
+            ;;
+        release_dir|releasedir|release-dir|rel)
+            printf '%s\n' release_dir
             ;;
         longspan|longspan_upgrade|upgrade_long)
             printf '%s\n' longspan
@@ -708,6 +711,15 @@ if should_run all_smoke; then
         run_step "all_smoke.sh (tar/rpm/deb 三通道)" "all_smoke" \
             env CHROOT="$AS_CHROOT" bash packaging/all_smoke.sh
     fi
+fi
+
+# v0.9.614：可选步骤——装配发布目录。放在 all_smoke 之后：deb 通道刚把当前版本的 deb 建好
+# （在 chroot /tmp/debbuild），rpm/runtime 也已在 dist，正好一起装进 release/<ver>/。
+# 为什么值得进门禁：release/ 曾从 0.9.252 一路断更 361 个版本——门禁天天绿，可用户没有可下载的新包。
+# 本步骤只做「搬 + 核对 + 生成 SHA256SUMS」，约 5s；产物缺失时 make_release_dir.sh 会以退出码 2 说明缺哪枚。
+if should_run release_dir; then
+    run_step "make_release_dir.sh (release/<ver> + sha256sum -c)" "release_dir" \
+        bash -c 'set -e; bash scripts/make_release_dir.sh >/tmp/release_dir.log 2>&1 || { tail -20 /tmp/release_dir.log; exit 2; }; v=$(tr -d "[:space:]" < VERSION); cd "release/$v"; sha256sum -c SHA256SUMS'
 fi
 
 # v0.9.596：可选步骤——长跨度升级（release/0.9.243 → 当前版，chroot 内真装到 /usr）。
