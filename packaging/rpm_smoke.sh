@@ -105,6 +105,7 @@ REQUIRED_FILES=(
     /usr/share/doc/pinyin-ime/LICENSE-wqy-microhei.txt
     /usr/share/doc/pinyin-ime/COPYRIGHT-wqy-microhei.txt
     /etc/xdg/fcitx5/conf/classicui.conf
+    /usr/share/pinyin-ime/classicui.conf
 )
 for f in "${REQUIRED_FILES[@]}"; do
     if printf '%s\n' "$LIST" | grep -qx "$f"; then ok "含 $f"; else bad "缺 $f"; fi
