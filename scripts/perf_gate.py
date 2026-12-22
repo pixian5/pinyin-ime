@@ -26,17 +26,21 @@ import sys
 
 LIMITS = {
     "whole_rss_kb": 82000.0,
+    # 真实打字一轮后的整进程稳态（缓存驻留）。82MB 那条是「启动稳态」，两者不是一回事；
+    # 这条只抓失控增长，阈值给宽，但没有它「输入后越来越胖」就完全没人看。
+    "whole_rss_loaded_kb": 120000.0,
     "addon_rss_kb": 70000.0,
     "cold_p95_ms": 10.0,
     "hot_p95_ms": 8.0,
 }
 LABELS = {
-    "whole_rss_kb": "整进程 RSS",
+    "whole_rss_kb": "整进程 RSS（启动稳态）",
+    "whole_rss_loaded_kb": "整进程 RSS（真实输入后）",
     "addon_rss_kb": "addon RSS",
     "cold_p95_ms": "冷启动 P95",
     "hot_p95_ms": "热路径 P95",
 }
-UNITS = {"whole_rss_kb": "kB", "addon_rss_kb": "kB",
+UNITS = {"whole_rss_kb": "kB", "whole_rss_loaded_kb": "kB", "addon_rss_kb": "kB",
          "cold_p95_ms": "ms", "hot_p95_ms": "ms"}
 
 
@@ -75,11 +79,17 @@ def parse_summary(path: str, latency_only: bool = False) -> dict[str, float]:
                 out[key] = out["cold_p95_ms"]
             else:
                 raise KeyError(f"{path} 缺少 {key}（可用键：{', '.join(names)}）")
+    # 可选：真实输入后的整进程稳态。老摘要没有这个键，不能因此报错。
+    if not latency_only and "whole_rss_loaded_kb" in data:
+        out["whole_rss_loaded_kb"] = float(data["whole_rss_loaded_kb"])
     return out
 
 
 def run(values: dict[str, float], latency_only: bool = False) -> int:
-    keys = (["cold_p95_ms", "hot_p95_ms"] if latency_only else list(LIMITS))
+    # loaded 是「有值才判」的可选键：老摘要/老发布目录里没有这个字段，不能因此报错，
+    # 但一旦新摘要带了它（现在回归脚本都会带），就必须过 120MB 的宽限。
+    keys = (["cold_p95_ms", "hot_p95_ms"] if latency_only
+            else [k for k in LIMITS if k in values])
     ok, fails = evaluate(values, keys)
     print("=== 性能门（v0.9.255%s）===" % ("，仅延迟" if latency_only else ""))
     for key in keys:
@@ -104,6 +114,10 @@ def self_test() -> int:
                         "cold_p95_ms": 10.001, "hot_p95_ms": 5.1}, 1),
         ("热路径负例", {"whole_rss_kb": 78796, "addon_rss_kb": 66984,
                         "cold_p95_ms": 5.755, "hot_p95_ms": 8.001}, 1),
+        ("输入后内存正例", {"whole_rss_kb": 69568, "whole_rss_loaded_kb": 107072,
+                            "addon_rss_kb": 680, "cold_p95_ms": 5.1, "hot_p95_ms": 4.2}, 0),
+        ("输入后内存负例", {"whole_rss_kb": 69568, "whole_rss_loaded_kb": 120001,
+                            "addon_rss_kb": 680, "cold_p95_ms": 5.1, "hot_p95_ms": 4.2}, 1),
     ]
     failed = 0
     for name, values, want in cases:

@@ -136,6 +136,119 @@ def read_gate_since(path: Path, offset: int) -> list[float]:
     return out
 
 
+_SMAPS_HEADER_RE = re.compile(r"^[0-9a-f]+-[0-9a-f]+ ")
+
+
+def read_vmrss_kb(pid: int) -> int:
+    """整进程 VmRSS（kB）；读不到返回 0（/proc 未挂载时就是这个情况）。"""
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1])
+    except (OSError, ValueError):
+        return 0
+    return 0
+
+
+def read_addon_rss_kb(pid: int, needle: str = "libpinyinime.so") -> int:
+    """addon 自身的 RSS：把 smaps 里路径含 libpinyinime.so 的映射 Rss 相加（kB）。
+
+    为什么不用 smaps_rollup：它只给整进程合计，分不出「addon 占了多少」。
+    路径匹配用子串，兼容 /usr/lib/<triplet>/fcitx5/ 与自编译目录。
+
+    坑：smaps 的字段行是顶格的（`Rss:                 132 kB`），不能像 maps 那样
+    用「首字符不是空格」判表头，否则每个字段都被当表头、结果恒 0。表头只能靠
+    `地址-地址 权限 ...` 的形态识别。
+    """
+    total = 0
+    try:
+        lines = Path(f"/proc/{pid}/smaps").read_text(errors="ignore").splitlines()
+    except OSError:
+        return 0
+    cur_hit = False
+    for line in lines:
+        if _SMAPS_HEADER_RE.match(line):
+            cur_hit = needle in line
+            continue
+        if cur_hit and line.startswith("Rss:"):
+            try:
+                total += int(line.split()[1])
+            except (ValueError, IndexError):
+                pass
+    return total
+
+
+def resolve_addon_pid(parent_pid: int, needle: str = "libpinyinime.so") -> int:
+    """找出真正加载了 addon 的那个进程。
+
+    实测 fcitx5 会 fork：父进程只做配置/监督，addon 映射在子进程里
+    （父 `/proc/<pid>/maps` 里根本没有 libpinyinime.so）。拿父 pid 采 RSS 会得到
+    「整进程有数、addon 恒 0」的假数据，所以先解析 children 再挑带映射的那个。
+    """
+    if not parent_pid:
+        return 0
+    try:
+        kids = Path(f"/proc/{parent_pid}/task/{parent_pid}/children").read_text().split()
+    except OSError:
+        kids = []
+    for pid in [parent_pid] + [int(k) for k in kids if k.isdigit()]:
+        try:
+            if needle in Path(f"/proc/{pid}/maps").read_text(errors="ignore"):
+                return pid
+        except OSError:
+            continue
+    return parent_pid
+
+
+class RssSampler:
+    """回归过程中持续采样 fcitx5 的整进程 RSS 与 addon RSS，取峰值。
+
+    以前这块数据靠单独的 soak 脚本产出，跑两遍才凑出一份 perf-summary；
+    现在同一次真实输入里顺手采，口径一致（同一个进程、同一段时间）。
+    """
+
+    def __init__(self, pid_getter, interval: float = 0.25):
+        self._pid_getter = pid_getter
+        self._interval = interval
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self.whole: list[int] = []
+        self.addon: list[int] = []
+        # 输入开始前的稳态（fcitx5 起来、addon 载完、还没打第一个键）。
+        # 这与 v0.9.252 的 82MB 阈值同口径（老 soak 只采样启动后静止状态）；
+        # 真实打字一轮后会驻留一批缓存，那部分单独记 loaded，见 perf_gate.py。
+        self.whole_start: list[int] = []
+        self.addon_start: list[int] = []
+        self._frozen = False
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            pid = self._pid_getter()
+            if pid:
+                w = read_vmrss_kb(pid)
+                a = read_addon_rss_kb(pid)
+                if w:
+                    self.whole.append(w)
+                    if not self._frozen:
+                        self.whole_start.append(w)
+                if a:
+                    self.addon.append(a)
+                    if not self._frozen:
+                        self.addon_start.append(a)
+            self._stop.wait(self._interval)
+
+    def freeze_start(self) -> None:
+        """输入开始：把当前采样当作「启动稳态」封口，后面涨的算 loaded。"""
+        self._frozen = True
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=2.0)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, default=Path("/tmp/input252"))
@@ -143,6 +256,9 @@ def main() -> int:
     ap.add_argument("--settle-ms", type=int, default=450)
     ap.add_argument("--commit-timeout-ms", type=int, default=1800)
     ap.add_argument("--only", default="")
+    # 内存稳定性观察：同一进程里把用例再跑 N-1 遍。只有第 1 遍计入通过/延迟统计，
+    # 后面几遍只用来记录「继续输入后 RSS 会不会一路涨」（区分常驻缓存 vs 泄漏）。
+    ap.add_argument("--rounds", type=int, default=1)
     args = ap.parse_args()
     if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
         print("缺少 DBUS_SESSION_BUS_ADDRESS；用 dbus-run-session 启动", file=sys.stderr)
@@ -214,6 +330,10 @@ def main() -> int:
             time.sleep(0.1)
         else:
             raise RuntimeError("fcitx5 未加载 pinyinime")
+        # v0.9.615：同一趟里采 RSS 峰值（整进程 + addon 映射），供性能门用
+        addon_pid = resolve_addon_pid(fcitx.pid if fcitx else 0)
+        sampler = RssSampler(lambda: addon_pid if Path(f"/proc/{addon_pid}").exists() else 0)
+        sampler.start()
         app_path = work / "app.py"
         app_path.write_text(APP_CODE, encoding="utf-8")
         app = subprocess.Popen([sys.executable, str(app_path)], stdin=subprocess.PIPE,
@@ -257,7 +377,17 @@ def main() -> int:
 
         selected = [c for c in CASES if not args.only or c.cid in args.only.split(",")]
         results = []
-        for seq, case in enumerate(selected, 1):
+        rss_rounds: list[int] = []
+        sampler.freeze_start()
+        runs = [(rnd, idx, case)
+                for rnd in range(1, max(1, args.rounds) + 1)
+                for idx, case in enumerate(selected, 1)]
+        for rnd, idx, case in runs:
+            seq = idx if rnd == 1 else 1000 * rnd + idx  # 轮次序号不撞，DUMP 才对得上
+            first_round = rnd == 1
+            if idx == 1 and sampler.whole:
+                # 每轮开头记一次当前峰值：多轮之间对比就能看出内存是「一次性驻留」还是「越打越涨」
+                rss_rounds.append(max(sampler.whole))
             cmd(f"CLEAR {seq}")
             read_until(q, f"OK\t{seq}", 5)
             # 第一例是新进程，跳过 Escape，避免把 Escape 的 note→updateUI 记成首键；
@@ -309,6 +439,8 @@ def main() -> int:
             if case_gate:
                 latency_pass = (cold is not None and cold <= 10.0 and
                                 (hot is None or hot <= 8.0))
+            if not first_round:
+                continue  # 后续轮次只压内存，不重复计入通过/延迟统计
             results.append({
                 "cid": case.cid, "category": case.category, "steps": case.steps,
                 "expected": expected, "actual": actual, "pass": ok,
@@ -356,6 +488,27 @@ def main() -> int:
             "latency_failures": latency_failures,
             "gate_error": "" if cold_values else "未捕获 gate 样本（探针未注入或 addon 未加载）",
         }
+        # v0.9.615：RSS 与延迟同源。采样为空（/proc 不可读）时字段直接省略，
+        # 让 perf_gate 报「缺指标」而不是拿 0 当达标——0 会被当成「内存极小」放行。
+        sampler.stop()
+        if sampler.whole_start:
+            summary["whole_rss_start_kb"] = max(sampler.whole_start)
+            summary["whole_rss_start_samples"] = len(sampler.whole_start)
+        if sampler.addon_start:
+            summary["addon_rss_start_kb"] = max(sampler.addon_start)
+        if sampler.whole:
+            summary["whole_rss_kb"] = max(sampler.whole)
+            summary["whole_rss_samples"] = len(sampler.whole)
+            summary["whole_rss_points_kb"] = sampler.whole[-7:]
+        if sampler.whole and (not rss_rounds or rss_rounds[-1] != max(sampler.whole)):
+            rss_rounds.append(max(sampler.whole))  # 收尾那次峰值
+        if rss_rounds:
+            # 每轮开头的 RSS（第 1 个值≈首轮进行中，最后一个≈末轮），用来判断是否失控增长
+            summary["rss_round_kb"] = rss_rounds
+        if sampler.addon:
+            summary["addon_rss_kb"] = max(sampler.addon)
+            summary["addon_samples"] = len(sampler.addon)
+            summary["addon_rss_points_kb"] = sampler.addon[-5:]
         (args.out / "summary.json").write_text(
             json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"===== 真实输入：{summary['passed']}/{summary['total']} 通过；"

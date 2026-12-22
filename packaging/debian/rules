@@ -8,6 +8,13 @@ export PREFIX := /usr
 # **每一条**编译命令，于是版本号进了编译输入：升一个小版本 → 全部编译单元 miss，缓存形同虚设
 # （实测门禁新版本首编仍是 472s，与没接 ccache 同档）。这里追加一条**不含版本号**的映射，
 # GCC 对同一选项取最后一次出现，编译输入于是跨版本稳定。只影响调试符号里的路径，不影响产物行为。
+# v0.9.615：Ubuntu 的默认 LDFLAGS 带 `-Wl,-Bsymbolic-functions`，它把 addon 内部对
+# noteProfileKey/updateUI 的调用绑定到自身，于是 LD_PRELOAD 的性能探针再也 hook 不到 →
+# 性能门永远 0 样本（实测：deb 装出来的 .so 跑 20 条用例 gate.tsv 一条不产生；
+# 同源码用 cmake 构建、或只把这一条链接选项摘掉，立刻恢复 20 条样本）。
+# 探针靠「同名符号抢占」工作（scripts/latency_probe.cpp），与 Bsymbolic 天然冲突。
+# 摘掉它不改变功能，只是让符号可被抢占；BIND_NOW/relro 仍然保留（实测 BIND_NOW 不影响注入）。
+export DEB_LDFLAGS_STRIP = -Wl,-Bsymbolic-functions
 export DEB_CFLAGS_APPEND  = -fdebug-prefix-map=$(CURDIR)=/usr/src/pinyin-ime
 export DEB_CXXFLAGS_APPEND = -fdebug-prefix-map=$(CURDIR)=/usr/src/pinyin-ime
 

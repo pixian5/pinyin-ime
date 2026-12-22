@@ -93,6 +93,16 @@ summary = {
     "gate_error": "" if cold else "未捕获 gate 样本（探针未注入或 addon 未加载）",
     "paging_isolated": True,
 }
+# v0.9.615：RSS 也是「同一趟里的真实测量」。每个子进程各采一份，取最大值；
+# 分进程跑时每条通道单独一个 fcitx5，所以整进程取各子进程最大、样本数相加。
+rss_keys = ("whole_rss_start_kb", "whole_rss_kb", "addon_rss_kb",
+            "whole_rss_start_samples", "whole_rss_samples", "addon_samples")
+for key in rss_keys:
+    vals = [json.loads((d / "summary.json").read_text(encoding="utf-8")).get(key)
+            for d in [out / "main", out / "P01", out / "P02", out / "P03"]]
+    vals = [v for v in vals if v is not None]
+    if vals:
+        summary[key] = max(vals)
 (out / "summary.json").write_text(
     json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(f"===== 汇总：功能 {summary['passed']}/{summary['total']}；"

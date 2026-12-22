@@ -10,13 +10,18 @@
 #   2) 逐包读元数据核对版本/架构（deb 用 dpkg-deb -f、rpm 用 rpm -qp、tar 看目录前缀与 install.sh）；
 #   3) 生成 SHA256SUMS（相对文件名，`sha256sum -c` 可直接用）；
 #   4) 生成 INSTALL.md（安装命令 + 从包清单里自动摘出的关键路径）、RELEASE-NOTES.md
-#      （版本、产物表、CHANGELOG 本节、验证数字），并带上 KNOWN-LIMITS.md。
+#      （版本、产物表、CHANGELOG 本节、验证数字），并带上 KNOWN-LIMITS.md；
+#   5) 若有真实输入回归摘要（REGRESSION_SUMMARY，默认去 chroot /tmp/input254-all/summary.json
+#      找），过滤成性能门要的 perf-summary.json——性能门只认 4 个指标，缺这份摘要
+#      release_check 就一直红，以前每个版本都靠人手工补。
 #
 # 用法（宿主机，仓库根目录）：
 #   bash scripts/make_release_dir.sh                # 装配当前 VERSION
 #   VERSION_OVERRIDE=0.9.613 bash scripts/make_release_dir.sh
 #   RELEASE_OUT=/tmp/rel bash scripts/make_release_dir.sh
 #   SKIP_VERIFY=1 ...                               # 只搬不核对（不推荐）
+#   REGRESSION_SUMMARY=/tmp/reg/summary.json ...     # 显式指定回归摘要（生成 perf-summary.json）
+#   SKIP_PERF=1 ...                                  # 不生成性能摘要（只用于纯搬包的临时场合）
 #
 # 环境：
 #   CHROOT（默认 /home/user/chroots/noble24）—— deb 在 $CHROOT/tmp/debbuild，
@@ -201,6 +206,32 @@ ${RELEASE_VERIFY:-（本轮未填验证数字，跑完 all_smoke / longspan 后�
   \`/home/user/chroots/noble24\` 内真装真卸跑过；命令见仓库 \`README.md\` 的「验证」一节。
 EOF
 log "RELEASE-NOTES.md 已生成"
+
+# perf-summary.json：性能门唯一的输入。以前没人产出，每个版本都留红；现在从真实输入回归
+# 摘要里摘 4 个指标（整进程 RSS / addon RSS / 冷 P95 / 热 P95），并用 perf_gate.py 自检。
+if [ "${SKIP_PERF:-0}" = 1 ]; then
+    log "跳过 perf-summary.json（SKIP_PERF=1）"
+else
+    REG_SUMMARY="${REGRESSION_SUMMARY:-}"
+    if [ -z "$REG_SUMMARY" ]; then
+        # 优先认正式入口（run_input_regression_252.sh）的输出目录
+        for cand in "$CHROOT/tmp/input254-all/summary.json" "$CHROOT/tmp/reg-input-all/summary.json"; do
+            if $SUDO test -s "$cand"; then REG_SUMMARY="$cand"; break; fi
+        done
+    fi
+    if [ -n "$REG_SUMMARY" ] && $SUDO test -s "$REG_SUMMARY"; then
+        tmp_sum="$(mktemp /tmp/reg_summary.XXXXXX.json)"
+        $SUDO cat "$REG_SUMMARY" > "$tmp_sum"
+        if python3 scripts/make_perf_summary.py "$tmp_sum" "$OUT/perf-summary.json"; then
+            log "perf-summary.json 已生成（源：$REG_SUMMARY）"
+        else
+            bad "perf-summary.json 生成失败（回归摘要缺指标或超阈值），性能门仍会红"; fail=1
+        fi
+        rm -f "$tmp_sum"
+    else
+        log "提示：未找到回归摘要（REGRESSION_SUMMARY），未生成 perf-summary.json；性能门会因此阻断"
+    fi
+fi
 
 # KNOWN-LIMITS.md：维护在 packaging/release/ 下的模板，装配时带上
 KL="$ROOT/packaging/release/KNOWN-LIMITS.md"

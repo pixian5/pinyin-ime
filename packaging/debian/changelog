@@ -1,3 +1,14 @@
+pinyin-ime (0.9.615-1) unstable; urgency=medium
+
+  * 修「性能门永远测不到东西」：Ubuntu 默认 LDFLAGS 的 -Wl,-Bsymbolic-functions 把 addon
+    内部调用（noteProfileKey/updateUI）绑定到自身，LD_PRELOAD 探针无法抢占符号，gate.tsv
+    一条样本都不产生。摘掉该链接选项后同一条用例恢复 20 条样本（功能不变，BIND_NOW 保留）
+  * scripts/input_regression_252.py 在同一趟真实输入里顺带采样整进程 VmRSS 与 addon 映射 RSS
+    （/proc/<pid>/smaps 里 libpinyinime.so 的 Rss 求和），取峰值写进 summary.json；
+    /proc 不可读时字段直接省略，避免 perf_gate 把 0 当「内存极小」放行
+
+ -- pinyin-ime maintainers <dev@pinyin-ime.invalid>  Tue, 22 Dec 2026 22:45:00 +0800
+
 pinyin-ime (0.9.614-1) unstable; urgency=medium
 
   * all_smoke 增加产物前置校验：跑之前先花 <3s 核对 chroot dist 里有没有当前版本的

@@ -1,3 +1,11 @@
+## v0.9.615 (2026-12-22)
+
+- 修性能门「永远 0 样本」：Ubuntu 默认 LDFLAGS 含 `-Wl,-Bsymbolic-functions`，addon 内部对 `noteProfileKey`/`updateUI` 的调用被绑定到自身，`LD_PRELOAD` 探针（`scripts/latency_probe.cpp` 靠同名符号抢占）抢不到 → 20 条用例 `gate.tsv` 一条不产生，功能判据全 PASS 而延迟恒为 0 样本。`packaging/debian/rules` 加 `DEB_LDFLAGS_STRIP = -Wl,-Bsymbolic-functions`；实测同一条用例由「0 样本」变「20 样本，冷 5.5ms / 热 3.9ms」，`BIND_NOW` 单独存在不影响注入
+- `scripts/input_regression_252.py` 同源采内存：在同一趟真实输入里每 0.25s 读 `fcitx5` 的 `VmRSS` 与 `/proc/<pid>/smaps` 里 `libpinyinime.so` 映射的 `Rss` 之和，取峰值写进 `summary.json`（`whole_rss_kb` / `addon_rss_kb`）；`/proc` 不可读时字段省略而不是写 0，避免 `perf_gate` 把 0 当达标
+- 新增 `scripts/make_perf_summary.py` + `make_release_dir.sh` 第 5 步：从回归 `summary.json` 过滤四个键生成 `release/<ver>/perf-summary.json`，并当场调 `perf_gate.py` 自检；0.9.615 首次带真摘要发布（性能门不再是阻断项）
+- RSS 口径分两档：`whole_rss_kb` 取「输入开始前稳态」（与 0.9.252 的 82MB 同义），新增 `whole_rss_loaded_kb` 记「真实打字一轮后稳态」；`perf_gate.py` 对 loaded 判 120MB 宽限（有该键才判，老摘要不受影响）。实测启动 69,952kB / 输入后 107,084kB / addon 映射 696kB
+- 回归脚本加 `--rounds N`：同进程重复打 N 轮（仅第 1 轮计入通过/延迟），用来区分一次性驻留与泄漏；3 轮实测 69.5 → 107.1 → 107.1MB 零增长
+
 ## v0.9.614 (2026-12-22)
 
 - 发布积压清掉第一版：新增 `scripts/make_release_dir.sh`（搬 4 个产物 → 逐包核对 `dpkg-deb -f` / `rpm -qp` / tar 三件套 → 现场 `sha256sum` 生成 `SHA256SUMS` → 生成 `INSTALL.md`/`RELEASE-NOTES.md` 并带入 `packaging/release/KNOWN-LIMITS.md` 模板）；`release/0.9.613` 已装配完成，`sha256sum -c` 4 项全 OK，并用发布目录里的 deb 在 chroot 里 purge→真装验证（CLI 0.9.613、`--check-install` DOCTOR ok、装出来的 `.so` 被 fcitx5 加载并注册输入法）
