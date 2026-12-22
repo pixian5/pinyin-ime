@@ -1,3 +1,10 @@
+pinyin-ime (0.9.597-1) unstable; urgency=medium
+
+  * preflight 的 JSON 给可选步骤（all_smoke / longspan）打 optional:true，
+    外部工具能区分「常规 16 步」与「重型 18 步」，统计口径不再混
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 18:40:00 +0800
+
 pinyin-ime (0.9.596-1) unstable; urgency=medium
 
   * preflight 加 --with-packages：可选跑 all_smoke（tar/rpm/deb）与 longspan

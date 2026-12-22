@@ -1,3 +1,10 @@
+## v0.9.597（2026-12-22）
+
+- `preflight.sh --json` 的每个步骤新增 `optional: true`（仅 all_smoke / longspan）。
+  外部统计不用再靠「步数是不是 18」去猜这次是不是重型跑。
+- 实测：清空 chroot（purge 包 + 删 share 数据）后 `--from addon_smoke` 10/10 通过（72s），
+  证明 0.9.596 的四条自愈生效；`--only all_smoke` 545–557s 稳定通过并带 optional 标记。
+
 ## v0.9.596（2026-12-22）
 
 把两条「真装真卸」的重型验证接进门禁，但默认关闭。

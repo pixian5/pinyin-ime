@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.596`
+当前源码版本：`0.9.597`
 
 > 文档索引：**[文档索引.md](文档索引.md)** 汇总 docs/ 下全部问题/经验/修复/进度文档，按需查阅。
 
@@ -28,6 +28,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **JSON 标可选步骤（0.9.597）**：`--json` 里 all_smoke / longspan 带 `optional: true`，外部统计不用再靠「步数是不是 18」猜这次是不是重型跑。**自足性实测**：清空 chroot（purge 包 + 删 `/usr/share/pinyin-ime`）后 `--from addon_smoke` **10/10 通过（72s）**。
 - **重型验证接进门禁（0.9.596）**：`preflight.sh` 新增 `--with-packages`，可选跑 **all_smoke**（tar/rpm/deb 三通道）与 **longspan**（release/0.9.243 → 当前版长跨度升级）。默认关闭（合计 5–10 分钟，且 longspan 会临时 purge/重装 chroot 里的 dpkg 包），`--from` 也不会偷偷带上；`--only all_smoke|longspan` 可单跑。为什么要接：0.9.595 那两个真 bug 正是这类「真装真卸」脚本才能暴露，而它们当时游离在门禁之外。顺带修 longspan 复原逻辑（deb 分支默认不打 cli 包，允许其缺失）。详见 [正文](docs/20261222-1000-重型验证接进门禁-豆包.md) · [当前开发进度](docs/20261222-1000-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-1000-下一步待实现-豆包.md)。
 - **长跨度升级实测查出两个真 bug（0.9.595）**：以前升级冒烟只拿「上一版」当起点，测不出跨版本残留。新增 `packaging/longspan_upgrade.sh`，拿 `release/0.9.243` 真包在 chroot 里真装到 `/usr` 再覆盖装当前版。立刻炸出：① **不带 DESTDIR 的默认安装从 0.9.585 起就装不上**（`mkdir -p ""` + `set -e`）；② 安装清单只收 `usr/` 不收 `etc/`，`classicui.conf` 永远卸不掉（零残留断言只核清单，看不见）。两处均修，tar 加「清单必须含 etc」断言。longspan **12/12**、tar **40/40**、rpm **63/63**、deb **13/13**、`ALL SMOKE | OK`。详见 [正文](docs/20261222-0930-长跨度升级实测查出两个真bug-豆包.md) · [当前开发进度](docs/20261222-0930-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0930-下一步待实现-豆包.md)。
 - **三通道都验「装出来会打字」（0.9.594）**：0.9.593 只给 tar 加了出字核对，rpm/deb 仍只验清单。抽出 `packaging/lib/cli_top1_check.sh`（batch 模式、临时 user-data、可 `CLI_TOP1_JAIL=` 进 chroot 跑），三通道各 10 例比对 top1；deb 侧踩到「宿主 glibc 比 chroot 旧 → `GLIBC_2.38 not found`」，改在 chroot 内执行。新增 `packaging/all_smoke.sh` 一条命令跑三通道并出汇总表。tar **39/39**、rpm **63/63**、deb **13/13**、`ALL SMOKE | OK`、preflight **16/16**；helper 负对照（假 CLI → 0/10 判红）。详见 [正文](docs/20261222-0900-三通道出字核对统一-豆包.md) · [当前开发进度](docs/20261222-0900-当前开发进度-豆包.md) · [下一步待实现](docs/20261222-0900-下一步待实现-豆包.md)。

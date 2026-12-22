@@ -308,10 +308,15 @@ record_step() {
 
 write_json() {
     local total="$1"
-    python3 - "$RESULTS_FILE" "$total" "$FAILED_STEP" "$FAILED_TAIL_FILE" "$SELECTED_FILE" <<'PY'
+    # v0.9.597：把「可选步骤」名单一起传给 JSON，外部工具才能区分
+    # 「常规 16 步」与「重型 18 步」，否则两边的步数/耗时统计永远对不齐。
+    local optional_join
+    optional_join=$(IFS=,; echo "${OPTIONAL_STEPS[*]}")
+    python3 - "$RESULTS_FILE" "$total" "$FAILED_STEP" "$FAILED_TAIL_FILE" "$SELECTED_FILE" "$optional_join" <<'PY'
 import json
 import sys
 
+optional = {name for name in sys.argv[6].split(",") if name}
 steps = []
 with open(sys.argv[1], encoding="utf-8") as handle:
     for raw in handle:
@@ -322,6 +327,8 @@ with open(sys.argv[1], encoding="utf-8") as handle:
         item = {"name": name, "ok": ok == "1", "seconds": int(seconds)}
         if skipped == "1":
             item["skipped"] = True
+        if name in optional:
+            item["optional"] = True
         steps.append(item)
 
 with open(sys.argv[5], encoding="utf-8") as handle:
