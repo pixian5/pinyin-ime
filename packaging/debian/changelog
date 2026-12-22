@@ -1,3 +1,12 @@
+pinyin-ime (0.9.612-1) unstable; urgency=medium
+
+  * 新增升级路径护栏：deb lifecycle 加 E 段——合成「/etc 归包 conffile」的旧布局包，
+    装 → 改用户配置 → 升级到新布局，断言升级 rc=0、用户内容保留、无 .dpkg-* 旁支、
+    新 deb 载荷不含 /etc、该路径在 dpkg status 里标 obsolete（purge 才清理）
+  * 踩坑记录：旧布局合成包版本必须 >= 0.9.592（CLI 带 Breaks），否则 dpkg 以
+    「dependency problems」拒绝安装；`dpkg -L` 会把 obsolete conffile 也列出来，
+    判据要看 status 而非 dpkg -L
+
 pinyin-ime (0.9.611-1) unstable; urgency=medium
 
   * 门禁提速：gate-status / ci_static / test_gate_status 里的 python 助手统一用 `python3 -S` 起

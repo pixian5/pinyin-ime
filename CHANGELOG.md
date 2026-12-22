@@ -1,3 +1,8 @@
+## v0.9.612 (2026-12-22)
+
+- `packaging/deb_lifecycle_smoke.sh` 新增 E 段「旧布局(/etc 归包 conffile) → 新布局」升级护栏，6 条断言；lifecycle 23 ok / 0 fail / 1 skip
+- 记录两处 dpkg 语义坑：合成旧包版本需 >= 0.9.592（CLI 的 Breaks 会拒绝）；`dpkg -L` 仍会列出 obsolete conffile，判据必须看 dpkg status
+
 ## v0.9.611 (2026-12-22)
 
 - 门禁提速（不改任何判定/输出）：`gate-status.sh` / `ci_static.sh` / `test_gate_status.sh` 的 python 调用统一加 `-S`

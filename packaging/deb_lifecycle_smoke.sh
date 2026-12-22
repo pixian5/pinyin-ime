@@ -257,6 +257,77 @@ else
 fi
 in_chroot "rm -rf $LC_CTRL $LC_FAKE" >/dev/null 2>&1
 
+# ---------- E) 旧布局（/etc 归包 conffile）→ 新布局升级 ----------
+# 0.9.577~0.9.609 的包把 /etc/xdg/fcitx5/conf/classicui.conf 当 conffile 直接投放；
+# 0.9.610 起改成「模板随包(/usr/share/pinyin-ime/) + postinst 按需创建」。
+# 用户 apt upgrade 走的是「旧包把这条路径登记成 conffile、新包不再带它」这条 dpkg 分支
+# （obsolete conffile），与「同一个包重装」语义不同：重装时 conffile 一直归 dpkg 所有，
+# 永远不会触发 obsolete 逻辑。这条路径此前没有任何护栏，而它恰恰是升级用户的必经之路。
+#
+# 现场实测结论（2026-12-22，chroot noble24）：升级 rc=0、用户改过的内容原样保留、
+# 不产生 .dpkg-bak、`dpkg -L` 不再列 /etc 路径。E 段把这个结论钉住。
+log "E) 旧布局（/etc 归包 conffile）→ 新布局升级"
+E_OLD=/tmp/lifecycle-oldlayout.deb
+E_SYNTH_LOG="$LCM_TMP/synth.log"
+if in_chroot "set -e
+rm -rf /tmp/lifecycle-oldlayout && mkdir -p /tmp/lifecycle-oldlayout
+cd /tmp/lifecycle-oldlayout && dpkg-deb -R '$MAIN' src
+mkdir -p src/etc/xdg/fcitx5/conf
+cp src/usr/share/pinyin-ime/classicui.conf src/etc/xdg/fcitx5/conf/classicui.conf
+printf '%s\n' /etc/xdg/fcitx5/conf/classicui.conf >> src/DEBIAN/conffiles
+( cd src && md5sum etc/xdg/fcitx5/conf/classicui.conf >> DEBIAN/md5sums )
+# 版本必须 >= 0.9.592：pinyin-ime-cli 带 `Breaks: pinyin-ime (<< 0.9.592)`，
+# 拿 0.9.1 这类更老的版本号配新版 CLI 会被 dpkg 以「dependency problems」拒绝（本脚本首版就踩了）。
+sed -i 's/^Version: .*/Version: 0.9.609-1/' src/DEBIAN/control
+rm -f src/DEBIAN/prerm
+printf '#!/bin/sh\nexit 0\n' > src/DEBIAN/postinst && chmod 755 src/DEBIAN/postinst
+dpkg-deb -b src $E_OLD >/dev/null
+" >"$E_SYNTH_LOG" 2>&1; then
+    ok "合成旧布局包（conffile 归包、无 prerm）"
+else
+    bad "合成旧布局包失败（E 段无法继续）"; tail -5 "$E_SYNTH_LOG"
+fi
+if [ "$fail_n" -eq 0 ]; then
+    in_chroot "DEBIAN_FRONTEND=noninteractive dpkg --purge --force-all pinyin-ime pinyin-ime-cli; rm -f $CONF $CONF.dpkg-*" >/dev/null 2>&1
+    if in_chroot "DEBIAN_FRONTEND=noninteractive dpkg -i $E_OLD $CLI" >"$LCM_TMP/e_old.log" 2>&1; then
+        ok "旧布局包（0.9.609 布局）装上，/etc 由包投放"
+    else
+        bad "旧布局包装不上"; tail -5 "$LCM_TMP/e_old.log"
+    fi
+    # 用户改过的 conffile：升级时 dpkg 必须保留
+    in_chroot "printf 'Font=\"User Own Font 14\"\nTheme=user-own\n' > $CONF" >/dev/null 2>&1
+    if in_chroot "DEBIAN_FRONTEND=noninteractive dpkg -i $MAIN $CLI" >"$LCM_TMP/e_up.log" 2>&1; then
+        ok "旧布局 → 新布局升级返回 0"
+    else
+        bad "旧布局 → 新布局升级失败（用户升级会卡住）"; tail -5 "$LCM_TMP/e_up.log"
+    fi
+    if in_chroot "grep -q 'Theme=user-own' $CONF" >/dev/null 2>&1; then
+        ok "升级保留用户改过的 classicui.conf"
+    else
+        bad "升级把用户的 classicui.conf 覆盖了"
+    fi
+    if in_chroot "ls $CONF.dpkg-* 2>/dev/null | grep -q ."; then
+        bad "升级把用户配置改名成 .dpkg-*（用户会找不到自己的设置）"
+    else
+        ok "升级未产生 .dpkg-bak/.dpkg-dist 旁支文件"
+    fi
+    # 两条新布局不变量：
+    # 1) 新 deb 载荷里不能再出现 /etc 路径（否则又回到「包投放 /etc」的老布局）；
+    # 2) 升级后 dpkg 把这条路径标成 obsolete conffile —— 内容继续归用户、
+    #    purge 时才清理。注意 `dpkg -L` 仍会列出该路径（属 dpkg 的 obsolete 语义），
+    #    所以不能拿 dpkg -L 当判据，要看 status 里的 conffile 标记。
+    if in_chroot "dpkg-deb -c '$MAIN' | grep -q '/etc/'"; then
+        bad "新 deb 载荷仍包含 /etc 路径（又回到包投放全局配置的老布局）"
+    else
+        ok "新 deb 载荷不含 /etc 路径"
+    fi
+    if in_chroot "sed -n '/^Package: pinyin-ime$/,/^$/p' /var/lib/dpkg/status | grep -q 'classicui.conf.*obsolete'"; then
+        ok "升级后该路径被标记 obsolete（用户内容归用户、purge 才清理）"
+    else
+        bad "升级后 /etc 下 classicui.conf 未标记 obsolete（apt 升级会再纠缠 conffile）"
+    fi
+fi
+
 # ---------- 收尾：把包装回去，保持 chroot 状态可用 ----------
 log "恢复：重新装上 A 通道包"
 in_chroot "dpkg -i --auto-deconfigure $MAIN $CLI" >/dev/null 2>&1 \
