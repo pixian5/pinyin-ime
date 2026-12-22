@@ -1,3 +1,10 @@
+pinyin-ime (0.9.624-1) unstable; urgency=medium
+
+  * 真实应用矩阵开跑前清理「自己上一轮留下的孤儿客户端」（按 PINYIN_IME_MATRIX 标记 + 死显示判定）
+  * ci_static 加三条守卫：标记注入、清理器保护自身/父进程、main 里必须调用
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 06:45:00 +0800
+
 pinyin-ime (0.9.623-1) unstable; urgency=medium
 
   * 真实应用矩阵：qterminal 改给不含 icons 的 XDG_DATA_DIRS，单客户端 38s -> 2s（矩阵 136s -> 96s）

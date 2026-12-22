@@ -665,6 +665,11 @@ check "preflight 调 tmp 属主清理" grep -q 'fix_tmp_collisions.sh' scripts/p
 # 改回原样不会红任何功能断言，只会让每次全链白等 40s，所以钉在这里。
 check "矩阵给 qterminal 无 icons 数据目录" bash -c 'grep -q "qterm_data_dirs" scripts/real_app_matrix.py && grep -q "XDG_DATA_DIRS\"] = dirs" scripts/real_app_matrix.py'
 check "矩阵 qterm 视图排除 icons" grep -q 'if entry.name == "icons"' scripts/real_app_matrix.py
+# v0.9.624：矩阵的孤儿清理必须「只认自己生的孩子」。第一版按命令名子串匹配，把外层 shell 也杀了
+# （它的 DISPLAY 同样指向已消失的 socket），所以标记注入与保护名单一起钉住。
+check "矩阵客户端带孤儿标记" grep -q 'env\["PINYIN_IME_MATRIX"\] = "1"' scripts/real_app_matrix.py
+check "矩阵清理器保护自身与父进程" bash -c 'grep -q "protected = {me, os.getppid(), 1}" scripts/real_app_matrix.py'
+check "矩阵开跑前调用孤儿清理" grep -q 'reap_orphan_clients()' scripts/real_app_matrix.py
 # v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
 # 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
 check "9 个主力脚本日志落私有临时目录" bash -c '

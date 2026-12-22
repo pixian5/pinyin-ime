@@ -614,6 +614,58 @@ def ensure_fcitx():
         start_fcitx()
 
 
+# v0.9.624：上一次矩阵被 Ctrl-C / 超时打断时，客户端进程会留在死掉的 DISPLAY 上
+# （典型是 qterminal 的 `sh -c 'tee ...; sleep 300'`）。它们不死，下一次运行就抢 CPU，
+# 甚至在别人的测试窗口上抢焦点，把干净环境跑成假红——本轮手工实验踩过两次。
+#
+# 判据必须「只认自己生的孩子」，不能靠命令名做子串匹配：实测把命令行里出现 qterminal 字样的
+# 外层 shell 也误杀了（它的 DISPLAY 也指向已消失的 socket）。所以：
+#   1) 客户端启动时统一带 MARKER_ENV=PINYIN_IME_MATRIX=1；
+#   2) 只清「带这个标记」且「DISPLAY 指向已不存在的 X socket」的进程；
+#   3) 永不碰自己、父进程与 init。
+MARKER_ENV = b"PINYIN_IME_MATRIX=1"
+ORPHAN_NAMES = ("qterminal", "xterm", "nedit", "gedit", "gtk4-demo",
+                "qt5_textedit.py", "vscode", "code", "sh", "sleep")
+
+
+def reap_orphan_clients():
+    me = os.getpid()
+    protected = {me, os.getppid(), 1}
+    reaped = []
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdigit():
+            continue
+        pid = int(proc.name)
+        if pid in protected:
+            continue
+        try:
+            env = (proc / "environ").read_bytes().split(b"\0")
+        except (PermissionError, FileNotFoundError, ProcessLookupError, OSError):
+            continue
+        if MARKER_ENV not in env:
+            continue
+        disp = ""
+        for kv in env:
+            if kv.startswith(b"DISPLAY="):
+                disp = kv.split(b"=", 1)[1].decode("utf-8", "ignore")
+                break
+        if not disp.startswith(":"):
+            continue
+        if Path("/tmp/.X11-unix/X" + disp[1:].split(".")[0]).exists():
+            continue
+        try:
+            cmdline = (proc / "cmdline").read_bytes().replace(b"\0", b" ").decode(
+                "utf-8", "ignore").strip()
+        except (PermissionError, FileNotFoundError, ProcessLookupError, OSError):
+            cmdline = ""
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            continue
+        reaped.append({"pid": pid, "display": disp, "cmd": cmdline[-60:]})
+    return reaped
+
+
 def start_session():
     global DISPLAY
     home = ENV.get("HOME", "/tmp/ram_home")
@@ -709,6 +761,8 @@ def qterm_data_dirs():
 
 def app_env(app):
     env = dict(ENV)
+    # 让孤儿清理只认自己生的孩子（见 reap_orphan_clients）。
+    env["PINYIN_IME_MATRIX"] = "1"
     # AT-SPI 探针需要客户端把可访问树注册到会话总线。
     if app[0].startswith("gtk3-"):
         env["GTK_MODULES"] = "gail:atk-bridge"
@@ -1146,6 +1200,8 @@ def main():
         Path("/tmp/real_app_matrix.json").write_text(
             json.dumps(out, ensure_ascii=False, indent=2))
         return 2
+    reaped = reap_orphan_clients()
+    log(json.dumps({"orphans_reaped": reaped}, ensure_ascii=False))
     xvfb, openbox = start_session()
     rows = []
     only = os.environ.get("REAL_APP_FILTER", "")
