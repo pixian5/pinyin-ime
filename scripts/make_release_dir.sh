@@ -140,6 +140,17 @@ sudo apt-get install ./$DEB1 ./$DEB2
 fcitx5 -r
 \`\`\`
 
+**先确认词典在（0.9.618 之前最容易踩的坑）**：本包装的是输入法本体，中文词典/语言模型来自
+\`libime-data\`（已写进 \`Depends\`，用 \`apt-get install ./…\` 会自动带上）。若用 \`dpkg -i\` 直装、
+或机器是离线/精简镜像，请手动补一次，否则输入法面板能加载、**打拼音候选永远是空的**：
+
+\`\`\`bash
+sudo apt-get install -y libime-data
+pinyin_ime_cli --check-install     # 期望：数据/词典/addon/补充词库/重排模型/字体 全部 ok
+\`\`\`
+
+\`--check-install\` 输出里 \`词典\`/\`语言模型\` 任一不是 ok，就按它打印的那行命令补装；它只提示，不改系统。
+
 运行要求（抄自包 \`Depends\`）：\`$main_dep\`
 
 其中 \`${glibc_req:-libc6 (>= 2.38)}\` 意味着 **Ubuntu 24.04+ / Debian 13+**；更老的发行版要自行编译。
@@ -148,7 +159,7 @@ fcitx5 -r
 
 \`\`\`
 $(printf '%s\n' "$key_paths" | sed '/^$/d')
-$(printf '%s\n' "$cli_paths" | sed '/^$/d' | sed 's/^/ /')
+$(printf '%s\n' "$cli_paths" | sed '/^$/d')
 \`\`\`
 
 \`/etc/xdg/fcitx5/conf/classicui.conf\` 现在是「模板随包 + postinst 按需创建」：
@@ -169,7 +180,9 @@ sudo ./install.sh
 \`\`\`
 
 已有的 \`/etc/xdg/fcitx5/conf/classicui.conf\` 内容不同时会被**保留**（安装日志会打印 \`保留 existing …\`），
-卸载时也不会删掉；\`usr/\` 整树覆盖。runtime 包不含 \`libime\` 的 \`zh_CN.lm\`/\`sc.dict\`。
+卸载时也不会删掉；\`usr/\` 整树覆盖。
+runtime 包是**自包含**的：\`usr/share/libime/sc.dict\` 与 \`usr/share/libime/zh_CN.lm\` 都随包，不需要另装 \`libime-data\`
+（\`libime\` 的 \`.so\` 仍来自系统包）。装完同样建议跑一次 \`pinyin_ime_cli --check-install\`。
 
 ## 校验
 

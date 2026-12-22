@@ -1,4 +1,13 @@
-pinyin-ime (0.9.619-1) unstable; urgency=medium
+pinyin-ime (0.9.620-1) unstable; urgency=medium
+
+  * 发布通道落地：新增 scripts/publish_release.sh，把 release/<ver>/ 一键发到 GitHub Release
+    （校验 SHA256SUMS → 打 tag → 建 release → 上传 4 产物 + SHA256SUMS + INSTALL/KNOWN-LIMITS），
+    幂等、支持 --dry-run / --force。v0.9.619 已按此发出。
+  * INSTALL.md 生成文案：deb 段补「先确认 libime-data 在 + pinyin_ime_cli --check-install」可复制命令；
+    更正 runtime 包「不含词典」的过时说法（实际自包含 sc.dict + zh_CN.lm）。
+  * 产品行为未改动。
+
+pinyin-ime (0.9.620-1) unstable; urgency=medium
 
   * 修「装完候选永远为空」：packaging/debian/control 的两个包都补上 libime-data 依赖
     （包内刻意不带 sc.dict / zh_CN.lm，由发行版 libime-data 提供；漏掉时 apt/dpkg 都不会替用户装）。

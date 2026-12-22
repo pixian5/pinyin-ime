@@ -1,3 +1,15 @@
+## v0.9.620 (2026-12-23)
+
+- **发布通道落地**：新增 `scripts/publish_release.sh`——校验 `release/<ver>/` 的 4 产物 + `SHA256SUMS`
+  全过才发，给当前提交打 `vX.Y.Z` annotated tag 并推到 origin，`gh release create` 上传
+  4 产物 + `SHA256SUMS` + `INSTALL.md` + `KNOWN-LIMITS.md`；幂等（`--clobber`）、支持 `--dry-run` / `--force`。
+  v0.9.619 已按此发出：<https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.619>（最后一个 tag 停在 v0.9.252，之后 360+ 个版本没人拿得到）。
+- **INSTALL.md 文案修实**：deb 段补「先确认 `libime-data` 在」+ `pinyin_ime_cli --check-install`
+  的可复制命令（这是「装完候选永远为空」的用户侧出口）；更正 runtime 包「不含 `zh_CN.lm`/`sc.dict`」
+  的过时说法——实测包里两样都在，runtime 是自包含的。
+- 产品行为未改动。
+
+
 ## v0.9.619 (2026-12-23)
 
 - 现象：`sudo bash scripts/preflight.sh --with-packages` 与普通用户单跑交替时，`ci_static`

@@ -661,6 +661,15 @@ check "样本过滤自测输出用私有临时目录" grep -q 'tempfile.mkdtemp'
 check "dist 清理负例不写 /tmp 固定名" bash -c '! grep -q ">/tmp/dist_clean_" scripts/test_dist_clean.sh'
 check "tmp 属主清理脚本存在且可执行" test -x scripts/fix_tmp_collisions.sh
 check "preflight 调 tmp 属主清理" grep -q 'fix_tmp_collisions.sh' scripts/preflight.sh
+# v0.9.620：发布通道。0.9.252 之后 360+ 个版本没有任何下载入口，这条守住「交付链路」本身。
+check "发布脚本存在且可执行" test -x scripts/publish_release.sh
+check "发布脚本先校验 SHA256SUMS 再发" grep -q 'sha256sum -c SHA256SUMS' scripts/publish_release.sh
+check "发布脚本支持 --dry-run" grep -q -- '--dry-run' scripts/publish_release.sh
+check "发布脚本幂等（--clobber）" grep -q -- '--clobber' scripts/publish_release.sh
+# INSTALL.md 是用户唯一会读的安装说明：libime-data 与 --check-install 缺一不可（0.9.618 的坑）。
+check "INSTALL 生成文案要求补 libime-data" grep -q 'libime-data' scripts/make_release_dir.sh
+check "INSTALL 生成文案含 --check-install" grep -q -- '--check-install' scripts/make_release_dir.sh
+check "README 有下载/安装入口" grep -q 'releases/latest' README.md
 check "趋势分组开关自测" python3 -S scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 -S scripts/test_gate_threshold.py
 check "基线自伤审计自测" python3 -S scripts/test_gate_baseline_audit.py
