@@ -999,11 +999,22 @@ def run_app(app):
                     if h and h != hash_before:
                         polled_ms = time.time() * 1000.0 - last_key_ms
                         break
-        time.sleep(0.6)
-        ats = [float(p[1]) for p in lines("long_ui_at")]
-        if not ats:
-            # 终端类客户端没有 longMode，退回到每次 refreshUI 的墙钟。
-            ats = [float(p[1]) for p in lines("ui_at")]
+        # v0.9.618：原来这里固定 `sleep(0.6)` 后只读一次时间线，于是「最后一键的 refreshUI
+        # 还没落盘」会被判成 delta 为负（0.9.243 之后首次重跑矩阵时 gtk4-demo 就是这么红的：
+        # 判 -260ms，单跑同一版本又是 +10ms）。改成最多等 1.2s，等到出现「不早于最后一键」的
+        # 刷新就立刻判；真·不刷新（候选窗停在旧内容）依然等不到，仍然会红。
+        deadline = time.time() + 1.2
+        ats = []
+        while True:
+            ats = [float(p[1]) for p in lines("long_ui_at")]
+            if not ats:
+                # 终端类客户端没有 longMode，退回到每次 refreshUI 的墙钟。
+                ats = [float(p[1]) for p in lines("ui_at")]
+            if ats and max(ats) >= last_key_ms - 1.0:
+                break
+            if time.time() >= deadline:
+                break
+            time.sleep(0.05)
         uis = [float(p[1]) for p in lines("long_ui")]
         result["idle"] = {"last_key_ms": round(last_key_ms, 1),
                           "last_at": round(max(ats), 1) if ats else None,
@@ -1049,8 +1060,39 @@ def run_app(app):
         time.sleep(0.4)
 
 
+def prepare_user_env():
+    """给所有客户端准备一个**可写**的 HOME 与 XDG_RUNTIME_DIR。
+
+    v0.9.618 实测（0.9.243 之后首次重跑矩阵）三个 X11 客户端集体「窗口未出现」，
+    根因不在输入法，而在矩阵自己的运行环境：
+      - proot 里 `HOME=/home/user` 属 root 且对当前 uid 不可写 -> NEdit 建 `~/.nedit` 失败直接不启动；
+      - `XDG_RUNTIME_DIR=/run/user/1234` 不存在 -> qterminal 报 `error creating runtime directory`，
+        且没有会话总线时它在启动阶段就退出；
+      - GTK/Qt 客户端虽然能起，但缓存目录同样不可写，行为与真机不一致。
+    这里统一改到 /tmp 下的可写目录，并把实际路径记进结果，避免「看起来是产品回归」的误判。
+    """
+    home = Path(os.environ.get("REAL_APP_HOME", "/tmp/ram_home"))
+    for sub in (".config/fcitx5", ".cache", ".nedit", ".local/share", "run"):
+        (home / sub).mkdir(parents=True, exist_ok=True)
+    run = home / "run"
+    try:
+        run.chmod(0o700)
+    except Exception:
+        pass
+    ENV["HOME"] = str(home)
+    ENV["XDG_RUNTIME_DIR"] = str(run)
+    ENV.setdefault("XDG_CACHE_HOME", str(home / ".cache"))
+    ENV.setdefault("XDG_CONFIG_HOME", str(home / ".config"))
+    # NEdit 只在 HOME 可写时才会建 ~/.nedit；显式给一遍，失败也不阻塞（下面会看日志）。
+    (home / ".nedit").mkdir(exist_ok=True)
+    return {"home": str(home), "runtime_dir": str(run),
+            "home_writable": os.access(str(home), os.W_OK)}
+
+
 def main():
     matrix_started = time.time()
+    user_env = prepare_user_env()
+    log(json.dumps({"user_env": user_env}, ensure_ascii=False))
     icon_cache = prepare_icon_cache()
     log(json.dumps({"icon_cache": icon_cache}, ensure_ascii=False))
     Path("/tmp/qt5_textedit.py").write_text(

@@ -15,9 +15,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan real_app_matrix)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
-OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan)
+OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan real_app_matrix)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -25,7 +25,7 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
-    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级），默认关闭\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
     printf '别名: allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
@@ -89,6 +89,9 @@ normalize_step() {
             ;;
         deb_perf|debperf|deb-perf)
             printf '%s\n' deb_perf
+            ;;
+        real_app_matrix|realapps|real-apps|apps)
+            printf '%s\n' real_app_matrix
             ;;
         longspan|longspan_upgrade|upgrade_long)
             printf '%s\n' longspan
@@ -782,6 +785,41 @@ if should_run longspan; then
         run_step "longspan_upgrade.sh (0.9.243 -> 当前版)" "longspan" \
             sudo -n chroot "$LS_CHROOT" /bin/bash -lc \
             "cd $LS_REPO && exec bash packaging/longspan_upgrade.sh"
+    fi
+fi
+
+
+# v0.9.618：可选步骤——7 客户端真实应用矩阵。
+# 为什么必须进门禁：这份矩阵从 0.9.243 起就一直「游离在门禁之外」，于是四个版本号过去没人重跑，
+# 而它覆盖的正是「输入法在终端/浏览器/Electron 里到底能不能打中文」这件用户最关心的事。
+# 本轮首次重跑发现三条环境问题（HOME 不可写、XDG_RUNTIME_DIR 不存在、idle 判定竞态），都已修；
+# 只有让它默认跟着 --with-packages 跑，才不会又静默漂走。
+if should_run real_app_matrix; then
+    RAM_ROOT="${REAL_APP_ROOT:-${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}}"
+    RAM_PROOT="${PROOT_BIN:-}"
+    if [ -z "$RAM_PROOT" ]; then
+        for c in proot55 /tmp/proot55 proot; do
+            if command -v "$c" >/dev/null 2>&1; then RAM_PROOT=$(command -v "$c"); break; fi
+        done
+    fi
+    RAM_OK=1
+    [ -d "$RAM_ROOT" ] || RAM_OK=0
+    if [ "$RAM_OK" -eq 1 ] && [ -n "$RAM_PROOT" ] && ! "$RAM_PROOT" --version 2>&1 | grep -q 'v5\.5'; then
+        RAM_OK=0
+        RAM_WHY="$(basename "$RAM_PROOT") 不是 proot 5.5（Electron 需要 clone3）"
+    fi
+    [ "$RAM_OK" -eq 1 ] && RAM_WHY="缺 chroot $RAM_ROOT"
+    [ "$RAM_OK" -eq 1 ] || [ -n "$RAM_PROOT" ] || RAM_WHY="缺 proot 5.5"
+    if [ "$RAM_OK" -eq 0 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] real app matrix ===\n' "$step" "$TOTAL"
+        logf 'SKIP: %s\n' "${RAM_WHY:-环境不齐}"
+        record_step "real_app_matrix" 1 0 1
+        logf '=== [%d/%d] real app matrix SKIP (env, 0s) ===\n' "$step" "$TOTAL"
+    else
+        run_step "run_real_app_matrix_proot.sh (7 客户端真实输入矩阵)" "real_app_matrix" \
+            sudo -n env REAL_APP_ROOT="$RAM_ROOT" PROOT_BIN="$RAM_PROOT" \
+            bash scripts/run_real_app_matrix_proot.sh
     fi
 fi
 

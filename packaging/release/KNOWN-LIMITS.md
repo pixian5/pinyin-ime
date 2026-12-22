@@ -48,5 +48,10 @@ v0.9.615 起性能门是**真在跑的**，v0.9.616 起连「装进系统的 add
 ## 门禁覆盖不到的地方
 
 - 没有任何一条自动化用例覆盖真实输入法客户端的**长时输入**（连续输入数小时的内存增长）。
-- 7 客户端矩阵（终端 / 浏览器 / Electron 等）在 0.9.243 之后没有重跑，本版未复核。
+- 7 客户端矩阵（GTK3 gedit / GTK4 gtk4-demo / Qt5 QTextEdit / Qt5 qterminal / X11 nedit / X11 xterm /
+  Electron VS Code）**已在 v0.9.618 重跑并通过（7/7**，preedit / cursor / page / commit / idle 五项全过；
+  首次重跑时是 3/7，四条原因都在测试环境与判定竞态，已修，见 `docs/20261223-0245-真实应用矩阵首次重跑3到7-豆包.md`）。
+  复跑方式：`sudo -n bash scripts/preflight.sh --only real_app_matrix`（需要 proot 5.5 静态二进制，
+  `PROOT_BIN` 可指定；chroot 里 2018 年版 proot 不行，Electron 需要 clone3）。
+- 矩阵里的 qterminal 首启约 39s（图标/字体缓存未预热时），xterm/nedit 走像素兜底而非 AT-SPI，属设计如此。
 - `xvfb_smoke.sh` 依赖本机已不存在的 `native-build` 构建树，当前不在门禁里。

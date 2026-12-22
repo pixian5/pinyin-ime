@@ -6,6 +6,10 @@
 - `postinst` 装完自查 `$(PINYIN_IME_LIBIME_DATA_DIR:-/usr/share/libime)`，缺数据时打印 `apt-get install -y libime-data` + 复查命令，只提示不失败
 - `deb_build_smoke` 新增两条真装断言：`dpkg -s pinyin-ime` 的 Depends 含 libime-data；把数据目录指到空目录时 postinst 提示且返回 0
 - `packaging/release/KNOWN-LIMITS.md` 重写「性能门无法复现」整节（该说法自 0.9.615 起已作废），改为测法、两条前提、五项阈值与 0.9.617 实测
+- **7 客户端真实应用矩阵（0.9.243 之后首次重跑）：3/7 → 7/7**。四条根因都在矩阵自身：proot 里 `HOME` 不可写（nedit 建不了 `~/.nedit`）、`XDG_RUNTIME_DIR=/run/user/1234` 不存在（qterminal 直接退出）、X11 客户端缺可写缓存、`idle` 判定「睡 0.6s 读一次」的竞态（同版本重跑 +10ms 就绿）
+- `real_app_matrix.py` 新增 `prepare_user_env()`：统一可写 `HOME`/`XDG_RUNTIME_DIR`/缓存目录并把实际路径与 `home_writable` 打进结果；`idle` 改为轮询到「不早于最后一键」的刷新（最多 1.2s），真不刷新仍然红
+- `preflight.sh` 新增可选步骤 `real_app_matrix`（别名 `realapps`/`real-apps`/`apps`），排在 `longspan` 之后；缺 proot 5.5 或 chroot 时如实 skip 并打印原因
+- 实测：全量 7/7；`preflight --only real_app_matrix` 7/7、164s 两连绿（cdp 1 / at-spi 2 / pixel 4）
 - 0.9.618 实测：all_smoke tar 31s / rpm 37s / deb 542s 全绿；deb 通道 ok 计数 56 条（含两条新断言）；`release/0.9.618` 4/4 OK；perf-summary 启动 69,920kB / 输入后 106,860kB / 冷 4.975ms / 热 4.359ms；longspan 0.9.243→0.9.618 ok=13 fail=0
 
 ## v0.9.617 (2026-12-23)
