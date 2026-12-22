@@ -365,6 +365,41 @@ else
 fi
 rm -rf "$EROOT"
 
+# ---------- 8. 完整性校验 rpm -V（v0.9.613） ----------
+# 现在「包有没有装坏」只靠「卸载后逐项查残留」，这查不出「文件在但内容坏了」
+# （二进制被截断、conf 被写坏）。rpm -V 本可以做，但隔离 root 里没有依赖，
+# 直接跑会因 Unsatisfied dependencies 返回 51、把文件校验结果淹没。
+# 实测：加 `--nodeps` 后 rc=0 表示全部文件与 rpmdb 记录一致，rc=1 且逐行列出被改的文件。
+log "完整性校验（rpm -V --nodeps）"
+VROOT="$ROOT-verify"
+rm -rf "$VROOT"; mkdir -p "$VROOT"
+rpm --root "$VROOT" --initdb >/dev/null 2>&1
+if rpm -ivh --nodeps --noscripts --root "$VROOT" "$NEW_RPM" >/tmp/rpm_smoke_verify_inst.log 2>&1; then
+    VOUT="$(rpm -V --nodeps --root "$VROOT" pinyin-ime 2>&1)"; VRC=$?
+    if [ "$VRC" -eq 0 ] && [ -z "$VOUT" ]; then
+        ok "新装后 rpm -V 全干净（rc=0，无输出）"
+    else
+        bad "新装后 rpm -V 有差异（rc=$VRC）：$(printf '%s' "$VOUT" | head -5 | tr '\n' ' ')"
+    fi
+    # 负对照：改坏一个文件必须被抓到，否则「干净」毫无意义
+    VTAMPER="$VROOT/usr/share/fcitx5/addon/pinyinime.conf"
+    if [ -f "$VTAMPER" ]; then
+        printf '# smoke-tamper\n' >> "$VTAMPER"
+        VOUT2="$(rpm -V --nodeps --root "$VROOT" pinyin-ime 2>&1)"; VRC2=$?
+        if [ "$VRC2" -ne 0 ] && printf '%s' "$VOUT2" | grep -q 'addon/pinyinime.conf'; then
+            ok "负对照：改坏 addon conf 被 rpm -V 抓到"
+        else
+            bad "负对照失效：改坏文件后 rpm -V 仍报干净（rc=$VRC2）"
+        fi
+    else
+        bad "隔离 root 里没有 $VTAMPER（上面的落地核对应已报过）"
+    fi
+else
+    bad "rpm -V 用隔离 root 装包失败（/tmp/rpm_smoke_verify_inst.log）"
+    tail -3 /tmp/rpm_smoke_verify_inst.log
+fi
+rm -rf "$VROOT"
+
 # ---------- 汇总 ----------
 log "汇总：ok=$ok_n fail=$fail_n"
 if [ "$fail_n" -ne 0 ]; then

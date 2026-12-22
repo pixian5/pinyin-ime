@@ -2,6 +2,7 @@
 
 - `addon_runtime_smoke.sh` 改为「日志就绪即收尸」：盯到 `input method(s) in addon pinyinime` 再等 1s 后 TERM/KILL，实测 9s → 2s/次（install_selftest 15s → 10s）；启动器单独落成 chroot 内 `/tmp/addon_smoke_boot.sh`（避免嵌套 `bash -c` 的引号地狱），`stdbuf -oL -eL` 保日志不丢行
 - `deb_lifecycle_smoke.sh` 加 `mark()` 分段计时（看清 A 19s / C 30s / E 33s 的构成），收尾改为「状态已是当前版本就跳过重复重装」，全段 127s → 108s
+- `rpm_smoke.sh` 新增第 8 段：隔离 root 内 `rpm -V --nodeps` 断言「新装全干净」+ 负对照「改坏 addon conf 必须被抓」；不加 `--nodeps` 会因依赖缺失以 51 退出淹没结果。ok=69 → 71
 - 负例验证：换坏 `.so` 时等待仍以 BOOT_SECS 为上限（9s 结束、不挂死），断言照旧逐条报红
 
 ## v0.9.612 (2026-12-22)
