@@ -1,17 +1,22 @@
 #!/bin/bash
 # preflight.sh — 本地提交前的统一入口：静态检查 + 三组 CI 自测 + bench 快照。
 # 任一失败立即退出，并打印失败步骤名与退出码；全过打印 PREFLIGHT OK 与总耗时。
-# 用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]
+# 用法: bash scripts/preflight.sh [--json] [--skip-bench] [--with-packages] [--only <step>[,<step>...]] [--from <step>]
 #   --json        stdout 只输出 JSON；人类日志全部走 stderr
 #   --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）
 #   --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行
 #   --from        从指定步骤跑到尾
+#   --with-packages  追加两条重型可选步骤：all_smoke（三通道冒烟）、longspan（0.9.243→当前版长跨度升级）。
+#                    默认关闭：两条加起来 5–10 分钟，且 longspan 会临时 purge/重装 chroot 里的 dpkg 包，
+#                    不适合每次提交都跑。改打包脚本（build_packages/install.sh/清单）时必须开。
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke)
+STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke longspan)
+# v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
+OPTIONAL_STEPS=(all_smoke longspan)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -19,8 +24,10 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）与 longspan（0.9.243→当前版升级），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
+    printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
+    printf '别名: allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
 }
 
 normalize_step() {
@@ -73,6 +80,12 @@ normalize_step() {
         tar_smoke|tar|portable)
             printf '%s\n' tar_smoke
             ;;
+        all_smoke|allsmoke|packages|smoke_all)
+            printf '%s\n' all_smoke
+            ;;
+        longspan|longspan_upgrade|upgrade_long)
+            printf '%s\n' longspan
+            ;;
         *)
             return 1
             ;;
@@ -99,6 +112,7 @@ trim() {
 
 JSON_MODE=0
 SKIP_BENCH=0
+WITH_PACKAGES=0
 ONLY_SPEC=""
 FROM_SPEC=""
 
@@ -110,6 +124,10 @@ while [ "$#" -gt 0 ]; do
             ;;
         --skip-bench)
             SKIP_BENCH=1
+            shift
+            ;;
+        --with-packages)
+            WITH_PACKAGES=1
             shift
             ;;
         --only)
@@ -198,9 +216,26 @@ elif [ -n "$FROM_SPEC" ]; then
     if [ "$from_index" -lt 0 ]; then
         unknown_step "$from_raw"
     fi
-    SELECTED_STEPS=("${STEP_NAMES[@]:$from_index}")
+    # v0.9.596：--from 也不默认带上可选步骤（否则「从某步跑到尾」会突然多跑 10 分钟）；
+    # 需要时用 --with-packages 或 --only 显式点名。
+    SELECTED_STEPS=()
+    for name in "${STEP_NAMES[@]:$from_index}"; do
+        keep=1
+        for opt in "${OPTIONAL_STEPS[@]}"; do
+            [ "$name" = "$opt" ] && keep=$WITH_PACKAGES
+        done
+        [ "$keep" -eq 1 ] && SELECTED_STEPS+=("$name")
+    done
 else
-    SELECTED_STEPS=("${STEP_NAMES[@]}")
+    # 默认只跑常规 16 步；可选步骤要 --with-packages 或 --only 点名。
+    SELECTED_STEPS=()
+    for name in "${STEP_NAMES[@]}"; do
+        keep=1
+        for opt in "${OPTIONAL_STEPS[@]}"; do
+            [ "$name" = "$opt" ] && keep=$WITH_PACKAGES
+        done
+        [ "$keep" -eq 1 ] && SELECTED_STEPS+=("$name")
+    done
 fi
 
 TOTAL="${#SELECTED_STEPS[@]}"
@@ -644,6 +679,50 @@ if should_run addon_prefix; then
     else
         run_step "test_addon_prefix_probe.sh (addon 探测语义 + 负对照)" "addon_prefix" \
             sudo -n chroot "$AP_CHROOT" /bin/bash -lc "cd $AP_REPO && exec bash scripts/test_addon_prefix_probe.sh --selftest"
+    fi
+fi
+
+# v0.9.596：可选步骤——三通道冒烟。默认不跑（5–10 分钟，且要动 chroot 里的 dpkg 包）。
+# 触发方式：--with-packages，或 --only all_smoke。
+# 为什么值得接进门禁：0.9.595 的两个真 bug（默认装到 / 失败、清单漏收 etc）都是靠这类
+# 「真装真卸」的脚本才暴露的，而它们此前游离在门禁之外，只能靠人记得手跑。
+if should_run all_smoke; then
+    AS_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    if [ ! -d "$AS_CHROOT" ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] all smoke ===\n' "$step" "$TOTAL"
+        logf 'SKIP: 缺 chroot %s\n' "$AS_CHROOT"
+        record_step "all_smoke" 1 0 1
+        logf '=== [%d/%d] all smoke SKIP (no chroot, 0s) ===\n' "$step" "$TOTAL"
+    else
+        run_step "all_smoke.sh (tar/rpm/deb 三通道)" "all_smoke" \
+            env CHROOT="$AS_CHROOT" bash packaging/all_smoke.sh
+    fi
+fi
+
+# v0.9.596：可选步骤——长跨度升级（release/0.9.243 → 当前版，chroot 内真装到 /usr）。
+# 它会临时 purge/重装 chroot 里的 dpkg 包，因此必须排在 all_smoke 之后（deb 步骤先跑完），
+# 且默认关闭。脚本内部用 trap 复原 dpkg 包。
+if should_run longspan; then
+    LS_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    LS_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    LS_OK=1
+    [ -f "$LS_CHROOT$LS_REPO/packaging/longspan_upgrade.sh" ] || LS_OK=0
+    [ -f "$LS_CHROOT$LS_REPO/release/0.9.243/pinyin-ime-runtime-0.9.243-x86_64.tar.gz" ] || LS_OK=0
+    if [ "$LS_OK" -eq 0 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] longspan upgrade ===\n' "$step" "$TOTAL"
+        logf 'SKIP: chroot 内缺 longspan 脚本或 release/0.9.243 老包（先同步源码与老包）\n'
+        record_step "longspan" 1 0 1
+        logf '=== [%d/%d] longspan upgrade SKIP (no seed, 0s) ===\n' "$step" "$TOTAL"
+    else
+        # 先把当前源码同步进去（longspan 要用最新的 install.sh / 清单逻辑）
+        sudo -n rsync -a --delete --exclude '.git' --exclude 'cpp/build' \
+            --exclude 'fcitx5-addon/build' --exclude 'dist' --exclude 'release' \
+            "$ROOT/" "$LS_CHROOT$LS_REPO/" >/dev/null 2>&1 || true
+        run_step "longspan_upgrade.sh (0.9.243 -> 当前版)" "longspan" \
+            sudo -n chroot "$LS_CHROOT" /bin/bash -lc \
+            "cd $LS_REPO && exec bash packaging/longspan_upgrade.sh"
     fi
 fi
 

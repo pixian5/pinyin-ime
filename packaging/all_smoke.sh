@@ -25,7 +25,15 @@ SUDO=""
 [ "$(id -u)" -ne 0 ] && SUDO="sudo -n"
 
 [ -d "$CHROOT" ] || { echo "!! 缺 chroot $CHROOT（tar/rpm 需要）"; exit 2; }
-mkdir -p "$LOGDIR" || exit 2
+mkdir -p "$LOGDIR" 2>/dev/null || true
+# v0.9.596：/tmp/all_smoke 一旦被 root 占住（历史上某次 sudo 跑过），之后非 root 跑就
+# 三条通道全 "Permission denied" 全部 FAIL —— 现象像包坏了，其实跟包无关。
+# 目录不可写时自动换到当前用户的临时目录，并把实际路径打出来（别让人去猜日志在哪）。
+if [ ! -w "$LOGDIR" ]; then
+    fallback=$(mktemp -d "${TMPDIR:-/tmp}/all_smoke.XXXXXX") || exit 2
+    echo "[ALL SMOKE] 日志目录 $LOGDIR 不可写（多为历史 sudo 残留），改用 $fallback"
+    LOGDIR=$fallback
+fi
 
 WANT=("$@")
 [ ${#WANT[@]} -eq 0 ] && WANT=(tar rpm deb)

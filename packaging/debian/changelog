@@ -1,3 +1,11 @@
+pinyin-ime (0.9.596-1) unstable; urgency=medium
+
+  * preflight 加 --with-packages：可选跑 all_smoke（tar/rpm/deb）与 longspan
+    （0.9.243→当前版长跨度升级），默认关闭；--from 也不默认带可选步骤
+  * longspan 复原 dpkg 包时允许 cli 包缺失（deb 分支默认不打 cli 包）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Tue, 22 Dec 2026 17:05:00 +0800
+
 pinyin-ime (0.9.595-1) unstable; urgency=medium
 
   * 新增 packaging/longspan_upgrade.sh：拿 release/0.9.243 的真包当起点，

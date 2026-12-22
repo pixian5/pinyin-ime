@@ -30,6 +30,33 @@ if [ "$(id -u)" -ne 0 ]; then
     SUDO="sudo -n"
 fi
 
+# v0.9.596：本步骤此前隐式依赖「chroot 恰好还是装好的状态」。只要上一位（install 自测、
+# all_smoke、longspan 收尾）把它 purge 干净，下一次 preflight 就必挂在这里，报
+# lexicon-missing,charlm-missing —— 而包本身是好的（dpkg -c 里文件都在），纯属顺序依赖。
+# 改为自愈：chroot 缺部署产物时，用当前版的 runtime tar 把 usr/ 补回去（只解 usr，
+# 不落 install.sh 到 /），让这个步骤永远在「装齐的机器」上做断言。
+ensure_deployed() {
+    local ver tar f missing=""
+    for f in /usr/share/pinyin-ime/lexicon.txt /usr/share/pinyin-ime/char_trigram.bin; do
+        $SUDO test -f "$CHROOT$f" || missing="$missing $f"
+    done
+    if [ -z "$missing" ]; then
+        return 0
+    fi
+    ver=$(tr -d '[:space:]' < "$CHROOT$IN_SRC/VERSION" 2>/dev/null || true)
+    tar="$IN_SRC/dist/pinyin-ime-runtime-${ver}-x86_64.tar.gz"
+    if [ -z "$ver" ] || ! $SUDO test -f "$CHROOT$tar"; then
+        echo "INSTALL SELFTEST | chroot 缺部署产物（$missing），且没有 $tar 可补（先 bash scripts/build_packages.sh runtime）" >&2
+        exit 2
+    fi
+    echo "INSTALL SELFTEST | chroot 缺部署产物（$missing），按 $tar 补装 usr/"
+    if ! $SUDO chroot "$CHROOT" tar -xzf "$tar" -C / --strip-components=1 --wildcards '*/usr/*' >/dev/null 2>&1; then
+        echo "INSTALL SELFTEST | 补装失败：$tar" >&2
+        exit 2
+    fi
+}
+ensure_deployed
+
 OUT=$($SUDO chroot "$CHROOT" "$CLI" "$LM" "$DICT" --check-install 2>&1)
 RC=$?
 

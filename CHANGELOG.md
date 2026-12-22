@@ -1,3 +1,21 @@
+## v0.9.596（2026-12-22）
+
+把两条「真装真卸」的重型验证接进门禁，但默认关闭。
+
+- `preflight.sh` 新增 `--with-packages`：追加 **all_smoke**（tar/rpm/deb 三通道，~9 分钟）与
+  **longspan**（release/0.9.243 → 当前版长跨度升级，~2 分钟）。默认不跑；`--from` 也不带
+  （不让人「从某步跑到尾」时莫名多等 10 分钟）；`--only all_smoke` / `--only longspan` 可单跑。
+- 为什么要接：0.9.595 查出的两个真 bug（默认装到 `/` 失败、清单漏收 `etc`）恰恰只有这类脚本能暴露，
+  而它们此前完全在门禁之外，靠人记得手跑。
+- 修 `longspan_upgrade.sh` 的复原逻辑：deb 分支 0.9.574 起默认不打 cli 包，
+  复原时按「主包必须、cli 包可选」处理（此前要求两个都在，否则复原失败）。
+- 修 `addon_runtime_smoke.sh` 的隐式状态依赖：chroot 没装过 pinyin-ime 时（被 install_selftest /
+  longspan 收尾 purge 干净），「补充词库 / 字符重排」两条断言必然空转失败。改为缺文件就从源码 `data/` 临时补入，跑完删。
+- 修 `install_selftest.sh` 的同一类依赖：chroot 缺部署产物时按当前版 runtime tar 补装 `usr/`，让「装齐断言」永远在装齐的机器上做。
+- 修 `all_smoke.sh` 日志目录：`/tmp/all_smoke` 被 root 占住时三通道全报 Permission denied（看着像包坏），改为自动换到用户临时目录并打出实际路径。
+- 修 `longspan_upgrade.sh` 收尾断言：deb 主包 0.9.574 起不再带 `pinyin_ime_cli`，原来用 CLI 版本判断复原成功会假 FAIL，改为看 dpkg 状态。
+- 验证：`--only longspan` 13/13 通过；`--with-packages` 全量 18 步通过。
+
 ## v0.9.595（2026-12-22）
 
 长跨度升级实测（release/0.9.243 → 当前版）一次跑出**两个真 bug**，都修了。

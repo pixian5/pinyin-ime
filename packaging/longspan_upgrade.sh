@@ -67,13 +67,16 @@ rm -f /usr/bin/pinyin_ime_cli
 
 restore_dpkg() {
     [ "$DPKG_HAD" -eq 1 ] || return 0
-    local main cli
-    main="$(ls dist/pinyin-ime_${VERSION}"_amd64.deb" 2>/dev/null | head -1)"
-    cli="$(ls dist/pinyin-ime-cli_${VERSION}"_amd64.deb" 2>/dev/null | head -1)"
-    if [ -n "$main" ] && [ -n "$cli" ]; then
-        dpkg -i --auto-deconfigure --force-confold "$main" "$cli" >/dev/null 2>&1 && return 0
+    local main cli pkgs=()
+    main="$(ls dist/pinyin-ime_"$VERSION"*_amd64.deb 2>/dev/null | head -1)"
+    cli="$(ls dist/pinyin-ime-cli_"$VERSION"*_amd64.deb 2>/dev/null | head -1)"
+    # 主包必须恢复；cli 包是可选通道（0.9.574 起 deb 分支默认不再打 cli 包），有就一起装上。
+    [ -n "$main" ] && pkgs+=("$main")
+    [ -n "$cli" ] && pkgs+=("$cli")
+    if [ "${#pkgs[@]}" -gt 0 ]; then
+        dpkg -i --auto-deconfigure --force-confold "${pkgs[@]}" >/dev/null 2>&1 && return 0
     fi
-    echo "  ..   警告：末尾未能复原 dpkg 包（$main / $cli）" >&2
+    echo "  ..   警告：末尾未能复原 dpkg 包（main='${main:-无}' cli='${cli:-无}'）" >&2
     return 0
 }
 trap restore_dpkg EXIT
@@ -168,8 +171,15 @@ log "复原 dpkg 包"
 restore_dpkg
 trap - EXIT
 if [ "$DPKG_HAD" -eq 1 ]; then
-    GOT="$(/usr/bin/pinyin_ime_cli --version 2>/dev/null | awk '{print $2}')"
-    [ "$GOT" = "$VERSION" ] && ok "dpkg 包已复原到 $GOT" || bad "dpkg 包复原失败（CLI '$GOT'）"
+    # v0.9.596：deb 主包自 0.9.574 起不再带 /usr/bin/pinyin_ime_cli（拆成可选 cli 包），
+    # 原先拿 CLI --version 判断「复原成功」，在这条通道永远是空字符串 → 假 FAIL。
+    # 改为看 dpkg 数据库状态；CLI 恰好在就顺带报版本。
+    if dpkg -s pinyin-ime >/dev/null 2>&1; then
+        GOT="$(/usr/bin/pinyin_ime_cli --version 2>/dev/null | awk '{print $2}')"
+        ok "dpkg 包已复原（pinyin-ime 状态 ok${GOT:+，CLI $GOT}）"
+    else
+        bad "dpkg 包复原失败（pinyin-ime 未回到已安装状态）"
+    fi
 fi
 
 printf '\n[LONGSPAN] 汇总：ok=%d fail=%d\n' "$ok_n" "$fail_n"

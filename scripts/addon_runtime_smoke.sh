@@ -45,6 +45,38 @@ for b in Xvfb dbus-run-session fcitx5; do
     fi
 done
 
+# v0.9.596：本步骤曾隐式依赖「chroot 里已装 pinyin-ime」——只要上一位跑过 install_selftest
+# 或 longspan 的收尾把它 purge 掉了，下一次 preflight 就必挂在第 7 步：addon 读不到
+# /usr/share/pinyin-ime/lexicon.txt 与 char_trigram.bin，「补充词库/重排模型」两条断言空转失败。
+# 这与 addon 代码无关，纯属 chroot 状态残留顺序依赖。改为自备数据文件：
+# 缺哪个就从源码 data/ 复制哪个，跑完删掉（不改变 chroot 的持久状态）。
+SRC_ROOT=${SRC_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}
+DATA_DST=/usr/share/pinyin-ime
+PREPARED=()
+prepare_bundled_data() {
+    local f
+    for f in lexicon.txt char_trigram.bin; do
+        [ -f "$CHROOT$DATA_DST/$f" ] && continue
+        if [ ! -f "$SRC_ROOT/data/$f" ]; then
+            echo "ADDON SMOKE | SKIP（chroot 无 $DATA_DST/$f，源码也没有 data/$f）"
+            exit 0
+        fi
+        $SUDO mkdir -p "$CHROOT$DATA_DST"
+        $SUDO cp -f "$SRC_ROOT/data/$f" "$CHROOT$DATA_DST/$f"
+        PREPARED+=("$CHROOT$DATA_DST/$f")
+    done
+    if [ "${#PREPARED[@]}" -gt 0 ]; then
+        echo "ADDON SMOKE | chroot 缺数据文件，已按源码 data/ 临时补入 ${#PREPARED[@]} 个（跑完删除）"
+    fi
+}
+cleanup_prepared() {
+    local f
+    for f in "${PREPARED[@]:-}"; do
+        [ -n "$f" ] && $SUDO rm -f "$f" 2>/dev/null || true
+    done
+}
+prepare_bundled_data
+
 # 用当前源码产物替换 chroot 内 addon；备份 *.smoke.bak，退出时恢复
 SWAPPED=0
 restore_addon() {
@@ -53,7 +85,12 @@ restore_addon() {
         SWAPPED=0
     fi
 }
-trap restore_addon EXIT
+# 一个 EXIT trap 收两件事：恢复被替换的 addon、删掉临时补入的数据文件
+on_exit() {
+    restore_addon
+    cleanup_prepared
+}
+trap on_exit EXIT
 if [ "$BUILT_SO" = "$ADDON_SO" ]; then
     # v0.9.571：SMOKE_SO 指向的就是已装 addon（例如验 deb 包内文件）时不必自我复制，
     # 否则 cp 会报 "are the same file" 并留下无意义的 .smoke.bak。
