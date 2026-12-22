@@ -1,4 +1,4 @@
-## 0.9.619 — 门禁卫生：/tmp 固定名日志不再跨身份互相踩
+## v0.9.619 (2026-12-23)
 
 - 现象：`sudo bash scripts/preflight.sh --with-packages` 与普通用户单跑交替时，`ci_static`
   里若干自测会突然红，还 tail 出上一轮的旧日志。最坑的一次显示「热路径 P95 8.001ms > 8.000ms」，
