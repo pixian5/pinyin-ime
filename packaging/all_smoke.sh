@@ -114,6 +114,40 @@ for ch in "${WANT[@]}"; do
     printf '  %-4s %-4s %-6s %s\n' "$ch" "${RES[$ch]}" "${SEC[$ch]:-?}s" "${NUM[$ch]:-}"
     [ "${RES[$ch]}" = OK ] || fail=1
 done
+# v0.9.607：把本次耗时落盘，供趋势对比（不判死，只提示）。
+# 只认 deb_build_smoke 输出的机器可读行（`DEB SMOKE | STAGE ...`），不去解析人类可读文案——
+# 文案一改，趋势表就会静默断掉，比没有趋势更糟。
+_perf_row() {
+    local ts ver stage deb_s="" tar_s="" rpm_s="" hits=0 miss=0
+    ts=$(date +%Y-%m-%dT%H:%M:%S%z); ver=$(tr -d '[:space:]' < "$REPO_DIR/VERSION")
+    for ch in "${WANT[@]}"; do
+        case "$ch" in
+            tar) tar_s="${SEC[$ch]:-}" ;;
+            rpm) rpm_s="${SEC[$ch]:-}" ;;
+            deb) deb_s="${SEC[$ch]:-}" ;;
+        esac
+    done
+    stage=$(grep -o 'DEB SMOKE | STAGE .*' "$LOGDIR/deb.log" 2>/dev/null | tail -1)
+    # 注意：默认值留空而不是 0——skip 的阶段落盘后必须是空列（理由见 _pick 注释）
+    local b="" l="" i="" lf=""
+    if [ -n "$stage" ]; then
+        # 只认纯数字：脚本会把「没跑的阶段」写成 skip，这里必须落成空列，
+        # 否则会被当成 0 秒，趋势表里就成了「这个阶段跑了而且很快」。
+        _pick() { sed -n "s/.* $1=\([0-9][0-9]*\).*/\1/p" <<<"$stage"; }
+        b=$(_pick build); l=$(_pick list); i=$(_pick install); lf=$(_pick lifecycle)
+        hits=$(sed -n 's/.*hits=\([0-9]*\).*/\1/p' <<<"$stage")
+        miss=$(sed -n 's/.*miss=\([0-9]*\).*/\1/p' <<<"$stage")
+    fi
+    local out="$REPO_DIR/bench/perf/all_smoke.tsv"
+    mkdir -p "$(dirname "$out")"
+    [ -f "$out" ] || printf 'timestamp\tversion\tverdict\ttar_s\trpm_s\tdeb_s\tdeb_build_s\tdeb_list_s\tdeb_install_s\tdeb_lifecycle_s\tccache_hits\tccache_miss\n' > "$out"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$ts" "$ver" "$([ "$fail" -eq 0 ] && echo ok || echo fail)" \
+        "${tar_s:-}" "${rpm_s:-}" "${deb_s:-}" "${b:-}" "${l:-}" "${i:-}" "${lf:-}" "${hits:-0}" "${miss:-0}" >> "$out"
+    echo "  → 耗时已落盘 $out"
+}
+_perf_row
+
 if [ "$fail" -eq 0 ]; then
     echo "ALL SMOKE | OK"; exit 0
 else

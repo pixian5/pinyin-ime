@@ -1,3 +1,11 @@
+pinyin-ime (0.9.607-1) unstable; urgency=medium
+
+  * all_smoke 把每轮耗时落到 bench/perf/all_smoke.tsv（机器可读 STAGE 行，不解析文案）
+  * 新增 scripts/check_perf_trend.py：近 3 次中位数 vs 之前 3 次，超 1.5x 只提示；自带红/绿自测
+  * lifecycle 新增负例：postinst 里 fc-cache 失败时安装不许变红（此前只有正向覆盖）
+
+ -- pinyin-ime team <pinyin-ime@gitcode.com>  Wed, 23 Dec 2026 01:00:00 +0800
+
 pinyin-ime (0.9.606-1) unstable; urgency=medium
 
   * 修 ccache 命中率的统计口径：改报**本次增量**（原先读 `ccache -s` 累计值，

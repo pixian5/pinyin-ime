@@ -89,6 +89,7 @@ _cc_sum() { [ "$1" = hits ] && keys='direct_cache_hit|preprocessed_cache_hit' ||
     $SUDO chroot "$CHROOT" bash -lc "CCACHE_DIR=$CCACHE_DIR_CH ccache --print-stats 2>/dev/null" \
         | awk -F'\t' -v pat="$keys" '$1 ~ "^("pat")$" {s+=$2} END {print s+0}'; }
 CC_H0=$(_cc_sum hits); CC_M0=$(_cc_sum miss)
+CC_DH=0; CC_DM=0
 $SUDO chroot "$CHROOT" bash -lc "command -v ccache >/dev/null 2>&1 && mkdir -p $CCACHE_DIR_CH" || true
 $SUDO timeout 1800 chroot "$CHROOT" bash -lc \
     "cd $WORK && CCACHE_DIR=$CCACHE_DIR_CH CCACHE_MAXSIZE=2G CCACHE_COMPILERCHECK=content \
@@ -103,11 +104,13 @@ fi
 
 fi
 
-echo "DEB SMOKE | 构建耗时 $(_el)（REUSE=$REUSE；复用已有产物时为 0–1 秒）"
+_S_BUILD=$((SECONDS - _T0))
+echo "DEB SMOKE | 构建耗时 ${_S_BUILD}s（REUSE=$REUSE；复用已有产物时为 0–1 秒）"
 if [ "$REUSE" -eq 0 ] && $SUDO chroot "$CHROOT" test -d "$CCACHE_DIR_CH"; then
     # 本次增量：命中/未命中各几个，再给累计（便于判断缓存是不是真的在长）
     CC_H1=$(_cc_sum hits); CC_M1=$(_cc_sum miss)
-    echo "DEB SMOKE | ccache 本次：命中 $((CC_H1-CC_H0)) / 未命中 $((CC_M1-CC_M0))（累计 命中 ${CC_H1:-?} / 未命中 ${CC_M1:-?}）"
+    CC_DH=$((CC_H1-CC_H0)); CC_DM=$((CC_M1-CC_M0))
+    echo "DEB SMOKE | ccache 本次：命中 $CC_DH / 未命中 $CC_DM（累计 命中 ${CC_H1:-?} / 未命中 ${CC_M1:-?}）"
 fi
 
 MAIN_DEB="$CHROOT$OUT/pinyin-ime_${VER}-1_${ARCH}.deb"
@@ -120,6 +123,9 @@ done
 # 「构建慢还是生命周期慢」没有信号，只能靠猜（我猜错过一次）。
 _t_stage=$SECONDS
 _sec() { echo "$((SECONDS - _t_stage))s"; }
+# v0.9.607：没跑的阶段一律记 `skip`，不要留 0 或上一次的值——
+# 0 在趋势表里会变成「这个阶段瞬时完成」，读表的人会以为它跑了且很快。
+_S_BUILD=${_S_BUILD:-skip}; _S_LIST=skip; _S_INSTALL=skip; _S_LIFE=skip
 
 fail=0
 $SUDO chroot "$CHROOT" dpkg-deb -c "${MAIN_DEB#$CHROOT}" > "$CHROOT/tmp/deb_main.list" 2>/dev/null
@@ -204,7 +210,8 @@ if [ "$DO_INSTALL" -eq 0 ]; then
     echo "DEB SMOKE | 未加 --install：跳过 dpkg -i 自检与 addon 冒烟（生命周期脚本内部会自己装包）"
 fi
 if [ "$DO_INSTALL" -eq 1 ]; then
-    echo "DEB SMOKE | 产物清单核对耗时 $(_sec)"; _t_stage=$SECONDS
+    _S_LIST=$((SECONDS - _t_stage))
+    echo "DEB SMOKE | 产物清单核对耗时 ${_S_LIST}s"; _t_stage=$SECONDS
     if [ "$CLEAN" -eq 1 ]; then
         # 全新机器场景：先彻底卸掉已装包（含残留文件），否则永远在验「升级」而不是「首装」
         echo "DEB SMOKE | --clean：先 purge 已装的 pinyin-ime / pinyin-ime-cli…"
@@ -253,7 +260,13 @@ fi
 # 这三件事 deb_build_smoke 本身不覆盖，以前只有人手工跑 lifecycle 脚本；
 # 挂在这里 = 每次装包都顺带验一遍（--quick 跳过双通道集合对比，避免再编一次 addon）。
 if [ -x packaging/deb_lifecycle_smoke.sh ]; then
-    echo "DEB SMOKE | 安装+自检+addon 冒烟耗时 $(_sec)（addon 日志 $ADDON_LOG）"; _t_stage=$SECONDS
+    # v0.9.607：这行以前不管有没有 --install 都打印，于是「未加 --install」时会写「安装…耗时 3s」，
+    # 而实际上一秒都没装在包上（装包是下面的 lifecycle 脚本自己做的）。跑没跑要如实说。
+    if [ "$DO_INSTALL" -eq 1 ]; then
+        _S_INSTALL=$((SECONDS - _t_stage))
+        echo "DEB SMOKE | 安装+自检+addon 冒烟耗时 ${_S_INSTALL}s（addon 日志 $ADDON_LOG）"
+    fi
+    _t_stage=$SECONDS
     echo "DEB SMOKE | 接着跑安装生命周期（--quick）…"
     if ! CHROOT="$CHROOT" OUT="$OUT" bash packaging/deb_lifecycle_smoke.sh --quick; then
         echo "DEB SMOKE | 生命周期检查失败（见上面的 LIFECYCLE 输出）" >&2
@@ -261,6 +274,10 @@ if [ -x packaging/deb_lifecycle_smoke.sh ]; then
     fi
 fi
 
-echo "DEB SMOKE | 生命周期耗时 $(_sec)"
+_S_LIFE=$((SECONDS - _t_stage))
+echo "DEB SMOKE | 生命周期耗时 ${_S_LIFE}s"
+# v0.9.607：机器可读的一行，供 all_smoke 落盘到 bench/perf/all_smoke.tsv。
+# 人类可读那几行会随文案改，解析它们的历史趋势表迟早会因为措辞调整而断掉。
+echo "DEB SMOKE | STAGE build=$_S_BUILD list=$_S_LIST install=$_S_INSTALL lifecycle=$_S_LIFE hits=${CC_DH:-0} miss=${CC_DM:-0}"
 echo "DEB SMOKE | OK（$MAIN_DEB / $CLI_DEB）"
 exit 0

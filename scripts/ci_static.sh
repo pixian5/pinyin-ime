@@ -431,6 +431,9 @@ check "文档轨迹齐全" python3 scripts/check_docs_trail.py
 # v0.9.600：出字核对的分组取例（0.9.599）有个静默退化——某组用例被删光时会按原序补齐，
 # 照样 10 例照样绿，覆盖面无声缩水。这条守住「用来验的东西还在」。
 check "出字用例覆盖面足够（短码/撇号/长句）" python3 scripts/check_cli_cases_coverage.py
+# v0.9.607：耗时趋势守卫。自测守卫必须红（有判别力），趋势本身只提示不判死。
+check "耗时趋势守卫自测（3x 变慢必抓）" python3 scripts/check_perf_trend.py --self-test
+python3 scripts/check_perf_trend.py || true
 # v0.9.601：守卫只守「用例有料」，守不住「核对逻辑本身」——核对器把差异吞了，门禁照样绿。
 # 这条用桩 CLI 把「全绿 / 有差异必须红 / 分组取例真的生效」三件钉死，宿主跑，<0.3s。
 check "出字核对器自测通过（绿/红/分组）" bash scripts/test_cli_top1_check.sh

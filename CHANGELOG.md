@@ -1,3 +1,17 @@
+## v0.9.607（2026-12-22）
+
+给「门禁多快」留证据，给「装包不许被字体刷新拖红」补负例。
+
+- **耗时落盘**：`all_smoke` 每次跑完把耗时追加到 `bench/perf/all_smoke.tsv`
+  （通道总耗时 + deb 四段 + ccache 本次命中/未命中）。数据来源是 `deb_build_smoke.sh` 新打的
+  机器可读行 `DEB SMOKE | STAGE build=… list=… install=… lifecycle=… hits=… miss=…`——
+  **解析人类可读文案的表迟早会因为改文案而静默断掉**。
+- **趋势守卫** `scripts/check_perf_trend.py`：近 3 次中位数 vs 之前 3 次中位数，>1.5x 提示
+  （默认不判死；本轮实测同配置波动 165–253s，单次对比只会制造噪声）。带 `--self-test`：
+  3x 变慢必须被抓、平稳数据必须不误报，已接入 `ci_static`。
+- **新增负例**：lifecycle 的 D 段——把 `fc-cache` 换成必失败的桩，直接跑包里取出来的 `postinst configure`，
+  断言仍返回 0。之前只有正向覆盖，`|| true` 哪天被删了也全绿。
+
 ## v0.9.606（2026-12-22）
 
 修「指标口径」：ccache 命中率报的是累计值，害我顺着假信号查了一整轮。

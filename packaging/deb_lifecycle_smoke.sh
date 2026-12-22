@@ -214,6 +214,34 @@ else
     skip "没有 B 通道包 $B_DEB（加 --build-b 构建）"
 fi
 
+# ---------- D) postinst 的字体缓存刷新失败，不许阻塞安装（负例）----------
+# 设计口径（postinst 注释里写着）：随包字体装进去后立刻 `fc-cache -f`，
+# 但**刷新失败只是延后生效，不该让 dpkg 红**。这条以前只有正向覆盖（跑一次装包），
+# 从没证明过「fc-cache 挂了也不会失败」——万一哪天有人把 `|| true` 删了，正向路径照样全绿。
+log "D) postinst 的 fc-cache 失败不阻塞安装（负例）"
+LC_CTRL="/tmp/lc_ctrl_$$"
+LC_FAKE="/tmp/lc_fakebin_$$"
+in_chroot "rm -rf $LC_CTRL $LC_FAKE && mkdir -p $LC_CTRL $LC_FAKE && \
+    dpkg-deb -e $MAIN $LC_CTRL && chmod +x $LC_CTRL/postinst && \
+    printf '#!/bin/sh\\nexit 1\\n' > $LC_FAKE/fc-cache && chmod +x $LC_FAKE/fc-cache" >/dev/null 2>&1
+if in_chroot "[ -x $LC_CTRL/postinst ]"; then
+    # 负对照：确认这个假 fc-cache 真的会失败（否则后面的「装成功」毫无意义）
+    if in_chroot "PATH=$LC_FAKE:\$PATH fc-cache -f"; then
+        bad "假 fc-cache 竟然返回 0（负例失去判别力）"
+    else
+        ok "负对照：假 fc-cache 返回非 0"
+        if in_chroot "PATH=$LC_FAKE:\$PATH DEBIAN_FRONTEND=noninteractive sh $LC_CTRL/postinst configure" \
+                >$LCM_TMP/inst_fc_fail.log 2>&1; then
+            ok "fc-cache 失败时 postinst 仍返回 0（安装不会被拖红）"
+        else
+            bad "fc-cache 失败导致 postinst 非 0（安装会被拖红）"
+        fi
+    fi
+else
+    skip "包里取不到 postinst（$MAIN）"
+fi
+in_chroot "rm -rf $LC_CTRL $LC_FAKE" >/dev/null 2>&1
+
 # ---------- 收尾：把包装回去，保持 chroot 状态可用 ----------
 log "恢复：重新装上 A 通道包"
 in_chroot "dpkg -i --auto-deconfigure $MAIN $CLI" >/dev/null 2>&1 \
