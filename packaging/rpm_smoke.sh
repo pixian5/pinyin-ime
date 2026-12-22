@@ -258,6 +258,45 @@ else
     bad "隔离 root 里没有 $CONF_FILE（上面的落地核对应已报过）"
 fi
 
+# ---------- 5c. 跨版本升级时用户 conffile 必须留下（v0.9.612） ----------
+# 5b 只测了「同版本 --replacepkgs」，而真实用户走的是「旧版 → 新版 rpm -U」。
+# rpm 的 %config(noreplace) 在跨版本升级时的行为与重装不完全一样（会生成 .rpmnew），
+# 需要单独钉住：用户改过的内容必须在原位、不能被换掉。
+if [ -n "${OLD_RPM:-}" ]; then
+    log "跨版本升级时用户 conffile 保留（$OLD_VER → $VERSION）"
+    UROOT="$ROOT-upconf"
+    rm -rf "$UROOT"; mkdir -p "$UROOT"
+    rpm --root "$UROOT" --initdb >/dev/null 2>&1
+    UCONF="$UROOT/etc/xdg/fcitx5/conf/classicui.conf"
+    if rpm -ivh --nodeps --noscripts --root "$UROOT" "$OLD_RPM" >/tmp/rpm_smoke_upc_old.log 2>&1; then
+        ok "旧包 $OLD_VER 装入隔离 root"
+        if [ -f "$UCONF" ]; then
+            printf 'Font="User Own Font 14"\n' >> "$UCONF"
+            if rpm -Uvh --nodeps --noscripts --root "$UROOT" "$NEW_RPM" >/tmp/rpm_smoke_upc_new.log 2>&1; then
+                ok "跨版本升级成功"
+            else
+                bad "跨版本升级失败（/tmp/rpm_smoke_upc_new.log）"; tail -3 /tmp/rpm_smoke_upc_new.log
+            fi
+            if grep -q 'User Own Font 14' "$UCONF" 2>/dev/null; then
+                ok "升级后用户改过的 classicui.conf 仍在原位（noreplace 跨版本生效）"
+            else
+                bad "升级把用户改过的 classicui.conf 换掉了"
+            fi
+            if ls "$UCONF".rpm* >/dev/null 2>&1; then
+                bad "升级产生了 .rpmnew/.rpmsave 旁支（用户会看到两份配置，得手工合并）"
+            else
+                ok "升级未产生 .rpmnew/.rpmsave 旁支"
+            fi
+        else
+            bad "旧包落地里没有 $UCONF（旧包可能还不带全局配置）"
+        fi
+    else
+        bad "旧包 $OLD_VER 装不进隔离 root（/tmp/rpm_smoke_upc_old.log）"
+    fi
+else
+    echo "  SKIP 跨版本升级 conffile 保留（dist/ 里没有旧版本 rpm）"
+fi
+
 # ---------- 6. 幂等性 ----------
 log "同版本重装（应被 rpm 拒绝）"
 if rpm -ivh --nodeps --noscripts --root "$ROOT" "$NEW_RPM" >/tmp/rpm_smoke_dup.log 2>&1; then

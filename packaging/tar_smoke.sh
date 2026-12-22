@@ -401,6 +401,47 @@ else
     bad "卸载把用户的 classicui.conf 删了"
 fi
 
+# ---------- 6. 旧版安装清单（含 /etc 行）→ 新版覆盖安装（v0.9.612） ----------
+# 0.9.609 及以前的 tar 包安装时会把 /etc/xdg/fcitx5/conf/classicui.conf 写进
+# installed-files.txt（而且是整树覆盖）。用户升级到 0.9.610+ 时，机器上还留着
+# 那份**旧清单**。如果新 install.sh 是「追加」而不是「重写」清单，旧行会活下来，
+# 之后 uninstall 就会删掉用户的配置——第 5 段只测「一开始没有清单」的情况，测不到这条迁移路径。
+log "旧清单（含 /etc 行）→ 新版覆盖安装（迁移路径）"
+MDEST="$WORK/migrate-root"
+MCONF="$MDEST/etc/xdg/fcitx5/conf/classicui.conf"
+MLIST="$MDEST/usr/share/doc/pinyin-ime/installed-files.txt"
+rm -rf "$MDEST"
+mkdir -p "$(dirname "$MCONF")" "$(dirname "$MLIST")"
+printf '[Appearance]\nFont="User Own Font 14"\nTheme=user-theme\n' > "$MCONF"
+# 伪造 0.9.609 时代的清单：老包会把 etc 下这个文件登记进去
+printf '%s\n%s\n' '/usr/bin/pinyin_ime_cli' '/etc/xdg/fcitx5/conf/classicui.conf' > "$MLIST"
+if DESTDIR="$MDEST" sh "$TOPDIR/install.sh" >"$WORK/migrate-install.log" 2>&1; then
+    ok "带旧清单覆盖安装成功"
+else
+    bad "带旧清单覆盖安装失败"; tail -5 "$WORK/migrate-install.log"
+fi
+if grep -q 'User Own Font 14' "$MCONF" 2>/dev/null; then
+    ok "迁移安装保留用户内容"
+else
+    bad "迁移安装覆盖了用户配置"
+fi
+if grep -qxF '/etc/xdg/fcitx5/conf/classicui.conf' "$MLIST" 2>/dev/null; then
+    bad "旧清单里的 /etc 行被继承下来了（新版卸载会删用户配置）"
+else
+    ok "旧清单被重写，/etc 行不再残留（卸载不会删用户配置）"
+fi
+if grep -qxF '/usr/bin/pinyin_ime_cli' "$MLIST" 2>/dev/null; then
+    ok "重写后的清单仍登记包内文件（卸载能删干净）"
+else
+    bad "重写后的清单丢了包内文件登记（卸载会留残骸）"
+fi
+DESTDIR="$MDEST" sh "$TOPDIR/uninstall.sh" >"$WORK/migrate-uninstall.log" 2>&1 || true
+if grep -q 'User Own Font 14' "$MCONF" 2>/dev/null; then
+    ok "迁移安装后卸载，用户配置仍在"
+else
+    bad "迁移安装后卸载把用户配置删了"
+fi
+
 log "汇总：ok=$ok_n fail=$fail_n skip=$skip_n"
 if [ "$fail_n" -ne 0 ]; then
     echo "TAR SMOKE | FAIL"

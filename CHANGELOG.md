@@ -1,6 +1,7 @@
 ## v0.9.612 (2026-12-22)
 
 - `packaging/deb_lifecycle_smoke.sh` 新增 E 段「旧布局(/etc 归包 conffile) → 新布局」升级护栏，6 条断言；lifecycle 23 ok / 0 fail / 1 skip
+- tar_smoke 新增第 6 段「旧清单（含 /etc 行）→ 新版覆盖安装」，5 条断言（ok=51）；rpm_smoke 新增 5c 段「跨版本 rpm -U 用户 conffile 保留」，4 条断言（ok=69）
 - 记录两处 dpkg 语义坑：合成旧包版本需 >= 0.9.592（CLI 的 Breaks 会拒绝）；`dpkg -L` 仍会列出 obsolete conffile，判据必须看 dpkg status
 
 ## v0.9.611 (2026-12-22)
