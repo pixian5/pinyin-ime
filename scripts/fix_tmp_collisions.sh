@@ -46,6 +46,22 @@ for p in "${PATHS[@]}"; do
     fi
 done
 
+# v0.9.621：仓库内产物目录也一样。sudo 跑过 preflight 后 release/<ver>/、dist/ 里的产物归 root，
+# 普通用户连 release/0.9.x/RELEASE-NOTES.md 都改不动（本轮实测：想回填发布页验证数字，
+# python 直接 PermissionError，而错误看起来像脚本 bug）。这两个目录是 gitignored 的可再生产物，
+# 整体交还属主最省事。
+for d in release dist cpp/build fcitx5-addon/build; do
+    [ -d "$d" ] || continue
+    if find "$d" ! -user "$ME_UID" -print -quit 2>/dev/null | grep -q .; then
+        if chown -R "$ME_UID:$ME_GID" "$d" 2>/dev/null \
+            || sudo -n chown -R "$ME_UID:$ME_GID" "$d" 2>/dev/null; then
+            echo "TMP_COLLISION: 已把 $d/ 的属主交还给 uid=$ME_UID（sudo 跑门禁留下的）"
+        else
+            echo "TMP_COLLISION: $d/ 里有非本用户的文件且改不了属主，需 sudo 修" >&2
+        fi
+    fi
+done
+
 if [ "$fixed" -gt 0 ]; then
     echo "TMP_COLLISION: 已把 $fixed 个 /tmp 路径的属主改回 uid=$ME_UID（原来归别的身份，会让本步误报）"
 fi

@@ -16,6 +16,7 @@
 #   bash scripts/publish_release.sh --dry-run     # 只校验 + 打印将执行的命令
 #   bash scripts/publish_release.sh               # 真发
 #   bash scripts/publish_release.sh --force       # 重发（覆盖已有 release 的资源）
+#   VERSION_OVERRIDE=0.9.620 bash scripts/publish_release.sh   # 直接发已装配好的某个版本目录
 #
 # 退出码：0 成功/演练成功；2 环境不全（没 gh、没登录）；3 产物校验不过；4 gh 失败。
 set -uo pipefail
@@ -34,7 +35,8 @@ for a in "$@"; do
     esac
 done
 
-VERSION="$(tr -d '[:space:]' < VERSION)"
+# 允许发「已装配好的旧版本目录」（VERSION_OVERRIDE=0.9.620），不必为了重发去改 VERSION。
+VERSION="${VERSION_OVERRIDE:-$(tr -d '[:space:]' < VERSION)}"
 OUT="release/$VERSION"
 TAG="v$VERSION"
 REPO_SLUG="${GITHUB_REPO_SLUG:-pixian5/pinyin-ime}"
@@ -79,6 +81,9 @@ run() {
 if [ -n "$EXIST_TAG_SHA" ]; then
     if [ "$EXIST_TAG_SHA" = "$HEAD_SHA" ]; then
         echo "PUBLISH | tag $TAG 已存在于 HEAD，复用"
+    elif [ -n "${VERSION_OVERRIDE:-}" ]; then
+        # 显式指名某个已装配版本（重发/补正文）：tag 本来就不指向 HEAD，照用即可。
+        echo "PUBLISH | tag $TAG 指向 ${EXIST_TAG_SHA:0:8}（VERSION_OVERRIDE 模式，照用）"
     elif [ "$FORCE" -eq 0 ]; then
         echo "PUBLISH | tag $TAG 已存在但指向 ${EXIST_TAG_SHA:0:8}（HEAD ${HEAD_SHA:0:8}），换版本号或加 --force" >&2
         exit 4
@@ -101,7 +106,20 @@ done
 if gh release view "$TAG" --repo "$REPO_SLUG" >/dev/null 2>&1; then
     echo "PUBLISH | release $TAG 已存在，覆盖资源（--clobber）"
     run gh release upload "$TAG" --repo "$REPO_SLUG" --clobber "${UPLOAD[@]}" || { echo "PUBLISH | 上传失败" >&2; exit 4; }
-    run gh release edit "$TAG" --repo "$REPO_SLUG" --notes-file "$OUT/RELEASE-NOTES.md" >/dev/null || true
+    # 正文更新：本机 gh 是 2.4.0（2022），**没有** `gh release edit` 子命令（连 --notes-file/--notes
+    # 都按未知参数报错），只能用 REST API PATCH。按 tag 找 id → PATCH body（--input 走 JSON，
+    # `-F body=@文件` 在 2.4 里不生效，实测 PATCH 返回 200 但正文没变）。
+    if [ "$DRY" -eq 1 ]; then
+        printf 'PUBLISH(dry) | gh api -X PATCH repos/%s/releases/<id> --input <json body>\n' "$REPO_SLUG"
+    else
+        _rid="$(gh api "repos/$REPO_SLUG/releases/tags/$TAG" --jq .id 2>/dev/null || true)"
+        if [ -n "$_rid" ]; then
+            python3 -c 'import json,sys;print(json.dumps({"body":open(sys.argv[1]).read()}))' \
+                "$OUT/RELEASE-NOTES.md" > /tmp/publish_body.json
+            gh api -X PATCH "repos/$REPO_SLUG/releases/$_rid" --input /tmp/publish_body.json >/dev/null \
+                || echo "PUBLISH | 提示：release 正文更新失败（资源已传，正文仍是旧版）" >&2
+        fi
+    fi
 else
     run gh release create "$TAG" --repo "$REPO_SLUG" \
         --title "pinyin-ime $VERSION" \

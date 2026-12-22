@@ -249,6 +249,38 @@ else
     fi
 fi
 
+# v0.9.622：把 perf-summary.json 的实测数字回填进 RELEASE-NOTES 的「验证」段。
+# 以前那段默认是「（本轮未填验证数字…）」，下载页自己证明不了任何东西；
+# 而 perf-summary 恰好是这一版**真包跑出来的**证据，顺手回填成本为零。
+if [ -s "$OUT/perf-summary.json" ] && [ -z "${RELEASE_VERIFY:-}" ]; then
+    verify_block="$(python3 - "$OUT/perf-summary.json" <<'PYEOF'
+import json, sys
+d = json.load(open(sys.argv[1]))
+def g(k):
+    v = d.get(k)
+    return "—" if v is None else f"{v:g}"
+print("| 指标 | 实测 | 门槛 |")
+print("| --- | --- | --- |")
+print(f"| 整进程 RSS（启动后） | {g('whole_rss_kb')} kB | ≤ 82,000 kB |")
+print(f"| 整进程 RSS（输入后） | {g('whole_rss_loaded_kb')} kB | ≤ 120,000 kB |")
+print(f"| addon RSS | {g('addon_rss_kb')} kB | ≤ 70,000 kB |")
+print(f"| 冷启动 P95 | {g('cold_p95_ms')} ms | ≤ 10 ms |")
+print(f"| 热路径 P95 | {g('hot_p95_ms')} ms | ≤ 8 ms |")
+print()
+print("数据来自本版真实安装包的 20 条输入回归（`perf-summary.json`，版本 `%s`）；" % d.get('version'))
+print("同一份数字就是性能门（`scripts/perf_gate.py`）的输入，任何一项超限本版不会装配出来。")
+PYEOF
+)"
+    python3 - "$OUT/RELEASE-NOTES.md" "$verify_block" <<'PYEOF'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); s = p.read_text()
+old = "（本轮未填验证数字，跑完 all_smoke / longspan 后用 RELEASE_VERIFY 重生成）"
+if old in s:
+    p.write_text(s.replace(old, sys.argv[2], 1))
+PYEOF
+    log "RELEASE-NOTES.md 验证段已回填 perf 实测数字"
+fi
+
 # KNOWN-LIMITS.md：维护在 packaging/release/ 下的模板，装配时带上
 KL="$ROOT/packaging/release/KNOWN-LIMITS.md"
 if [ -f "$KL" ]; then

@@ -672,6 +672,13 @@ check "INSTALL 生成文案含 --check-install" grep -q -- '--check-install' scr
 check "README 有下载/安装入口" grep -q 'releases/latest' README.md
 # v0.9.621：会写 /tmp 的入口脚本必须先收属主（sudo 跑过后普通用户换不掉别人的文件）
 check "rebuild_gate_cli 先收 /tmp 属主" grep -q 'fix_tmp_collisions.sh' scripts/rebuild_gate_cli.sh
+# v0.9.621：gh 2.4（2022）没有 `gh release edit`，正文只能走 REST PATCH --input；别改回 --notes-file。
+check "发布脚本正文更新用 api PATCH" grep -q 'releases/\$_rid' scripts/publish_release.sh
+# 只查「真的调用了」：注释里提到旧命令名不算（注释解释了为什么不能用它）。
+check "发布脚本不再调用 gh release edit" bash -c '! grep -qE "^[[:space:]]*(run )?gh release edit" scripts/publish_release.sh'
+check "发布脚本支持 VERSION_OVERRIDE" grep -q 'VERSION_OVERRIDE' scripts/publish_release.sh
+check "产物属主清理覆盖 release/dist" grep -q 'for d in release dist' scripts/fix_tmp_collisions.sh
+check "RELEASE-NOTES 回填 perf 数字" grep -q 'RELEASE-NOTES.md 验证段已回填' scripts/make_release_dir.sh
 check "趋势分组开关自测" python3 -S scripts/test_trend_policy.py
 check "gate-threshold 宿主匹配自测" python3 -S scripts/test_gate_threshold.py
 check "基线自伤审计自测" python3 -S scripts/test_gate_baseline_audit.py
