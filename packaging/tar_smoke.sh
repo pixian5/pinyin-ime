@@ -63,6 +63,12 @@ ok "解包成功（顶层 $(basename "$TOPDIR")）"
 # ---------- 1. DESTDIR 安装 ----------
 log "DESTDIR 安装（不碰系统 /usr）"
 DEST="$WORK/root"
+# v0.9.637：先放两个「别人的」文件进安装树会碰到的目录。
+# 卸载按「清单反推目录 + rmdir」清空目录，多删一层就会把别人的东西带走；
+# 这两个文件就是那条款的活体检查（它们在停止表目录里，装也装不掉、卸也不许删）。
+mkdir -p "$DEST/usr/share/fcitx5/addon" "$DEST/etc/xdg/fcitx5/conf"
+printf '[Addon]\nName=zzz-other\n' > "$DEST/usr/share/fcitx5/addon/zzz-other.conf"
+printf '[Appearance]\nFont="Other App 12"\n' > "$DEST/etc/xdg/fcitx5/conf/other-app.conf"
 if DESTDIR="$DEST" sh "$TOPDIR/install.sh" >"$WORK/install.log" 2>&1; then
     ok "install.sh 成功（DESTDIR=$DEST）"
 else
@@ -383,6 +389,77 @@ if [ -e "$DEST/usr/share/doc/pinyin-ime/installed-files.txt" ]; then
     bad "卸载后安装清单仍在"
 else
     ok "卸载后安装清单已删"
+fi
+
+# ---------- 4b. 目录也要零残留（v0.9.637） ----------
+# 「零残留」此前只说了一半：文件逐条核对了，目录却整片留着。
+# uninstall.sh 原来只 rmdir 一串硬编码路径，那串是 0.9.x 早期布局，与现在的安装树对不上。
+log "卸载后目录残留"
+for rel in usr/share/pinyin-ime/scripts usr/share/pinyin-ime \
+           usr/share/fonts/truetype/pinyin-ime usr/share/doc/pinyin-ime; do
+    if [ -d "$DEST/$rel" ]; then bad "卸载后留下目录 $rel"; else ok "目录已删 $rel"; fi
+done
+# 停止表 = 系统/发行版目录，允许留（空也留，那不是我们该删的）。
+# 注意用临时文件而不是 `done < <(find …)`：dash/受限 shell 里 /dev/fd 不可用时
+# 进程替换会直接失败，循环一次都不跑 —— 断言就成了「恒绿」。第一次写这版就踩了。
+EMPTY_LEFT=""
+find "$DEST" -mindepth 1 -type d > "$WORK/dirs.txt" 2>/dev/null
+while IFS= read -r d; do
+    rel=${d#"$DEST"}
+    case "$rel" in
+        ""|/usr|/usr/bin|/usr/sbin|/usr/lib|/usr/lib64|/usr/share|/usr/share/doc) continue ;;
+        /usr/share/fcitx5|/usr/share/fcitx5/addon|/usr/share/fcitx5/conf) continue ;;
+        /usr/share/fcitx5/inputmethod|/usr/share/fonts|/usr/share/fonts/truetype) continue ;;
+        /usr/share/libime|/etc|/etc/xdg|/etc/xdg/fcitx5|/etc/xdg/fcitx5/conf) continue ;;
+        /usr/lib/*/fcitx5|/usr/lib64/fcitx5) continue ;;
+    esac
+    [ -z "$(ls -A "$d" 2>/dev/null)" ] && EMPTY_LEFT="$EMPTY_LEFT $rel"
+done < "$WORK/dirs.txt"
+if [ ! -s "$WORK/dirs.txt" ]; then
+    bad "扫不出剩下来的目录（断言本身失效，不能算通过）"
+elif [ -n "$EMPTY_LEFT" ]; then
+    bad "停止表之外还有空目录残留:$EMPTY_LEFT"
+else
+    ok "停止表之外没有空目录残留（扫描 $(grep -c . "$WORK/dirs.txt") 个目录）"
+fi
+# 别人的文件必须还在（卸载只删自己清单里的，且不许删到停止表目录）
+if [ -s "$DEST/usr/share/fcitx5/addon/zzz-other.conf" ]; then
+    ok "卸载没删掉别的 addon 配置（usr/share/fcitx5/addon/zzz-other.conf）"
+else
+    bad "卸载把别人的 addon 配置删了"
+fi
+if [ -s "$DEST/etc/xdg/fcitx5/conf/other-app.conf" ]; then
+    ok "卸载没删掉别人的 etc 配置（other-app.conf）"
+else
+    bad "卸载把别人的 etc 配置删了"
+fi
+
+# ---------- 4c. 上面那四条断言得证明自己有牙（负对照） ----------
+# 「卸载后目录已删」这类断言最容易变成恒绿：路径写错、循环没跑，一样算通过。
+# 这里把包内 uninstall.sh 的 rmdir 那一行改成 `if false`（等价于「不清理目录」），
+# 重装重卸一遍，那四条必须**全部**报残留；只要有一条没红，就说明断言没真接上。
+log "负对照：把目录清理关掉，目录断言必须变红"
+NROOT="$WORK/nodir"
+rm -rf "$NROOT"; mkdir -p "$NROOT/pkg"
+cp -a "$TOPDIR/." "$NROOT/pkg/" 2>/dev/null
+if sed -i 's@if rmdir "\$DEST\$d" 2>/dev/null; then rmoved@if false; then rmoved@' "$NROOT/pkg/uninstall.sh" \
+   && grep -q 'if false; then rmoved' "$NROOT/pkg/uninstall.sh"; then
+    NDEST="$WORK/nodir-root"
+    rm -rf "$NDEST"; mkdir -p "$NDEST"
+    DESTDIR="$NDEST" sh "$NROOT/pkg/install.sh" >"$WORK/nodir-install.log" 2>&1
+    DESTDIR="$NDEST" sh "$NROOT/pkg/uninstall.sh" >"$WORK/nodir-uninstall.log" 2>&1
+    NLEFT=0
+    for rel in usr/share/pinyin-ime/scripts usr/share/pinyin-ime \
+               usr/share/fonts/truetype/pinyin-ime usr/share/doc/pinyin-ime; do
+        [ -d "$NDEST/$rel" ] && NLEFT=$((NLEFT+1))
+    done
+    if [ "$NLEFT" -eq 4 ]; then
+        ok "负对照：关掉目录清理后 4/4 条目录断言都会报残留（断言有牙）"
+    else
+        bad "负对照只红了 $NLEFT/4 条——有断言其实没接上"
+    fi
+else
+    bad "负对照准备失败：改不动包内 uninstall.sh"
 fi
 
 # ---------- 5. 用户的 /etc 配置不能被吃掉（v0.9.610） ----------

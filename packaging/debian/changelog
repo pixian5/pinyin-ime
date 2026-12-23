@@ -1,3 +1,11 @@
+pinyin-ime (0.9.637-1) unstable; urgency=medium
+
+  * 便携包卸载补全目录清理：改为从安装清单反推目录、深度优先 rmdir，
+    只删空的、且跳过系统停止表（fcitx5/字体/libime 数据）与 dpkg/rpm 占用的目录。
+  * tar_smoke 新增「目录零残留」「不删别人文件」断言。
+
+ -- pinyin-ime maintainers <dev@example.invalid>  Tue, 23 Dec 2026 16:30:00 +0800
+
 pinyin-ime (0.9.636-1) unstable; urgency=medium
 
   * 包名当命令：三条通道都装 /usr/bin/pinyin-ime（指向 pinyin_ime_cli 的符号链接）。

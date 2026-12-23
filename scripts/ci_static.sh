@@ -855,6 +855,19 @@ check "复验断言包名当命令（tar）" grep -qF 'tar 包名当命令 OK' s
 check "矩阵豁免 deb 的 /etc 设计差异" grep -qF 'debA:etc/xdg/fcitx5/conf/classicui.conf' packaging/file_matrix.sh
 check "文档巡检规则跟随别名事实" grep -qF 'ALIAS_SHIPPED' scripts/check_docs_paths.sh
 
+# v0.9.637：便携包卸载要把我们自己建的目录也清掉（此前只删文件，四片空目录留着）。
+# 判据不是「有 rmdir」，而是「从清单反推 + 停止表 + 只删空的」这三件事同时在。
+check "uninstall 从清单反推目录" grep -qF 'while read -r f; do' scripts/build_packages.sh
+check "uninstall 有系统目录停止表" grep -qF '/usr/share/libime|/etc|/etc/xdg|/etc/xdg/fcitx5|/etc/xdg/fcitx5/conf) return 0' scripts/build_packages.sh
+check "uninstall 只删空目录" grep -qF 'if rmdir "$DEST$d" 2>/dev/null; then rmoved' scripts/build_packages.sh
+# 顺序守卫：派生目录必须读得到清单，所以 `rm -f "$LIST"` 必须排在写 $DIRS 之后。
+# 第一版写在前面，目录列表恒空、rmdir 一次没跑，冒烟几乎全绿（只靠新增断言才露）。
+check "uninstall 先派生目录再删清单" bash -c 'a=$(grep -n "> \"\$DIRS\"" scripts/build_packages.sh | head -1 | cut -d: -f1); b=$(grep -n "^rm -f \"\$LIST\"$" scripts/build_packages.sh | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
+check "tar 冒烟断言目录零残留" grep -qF '停止表之外没有空目录残留' packaging/tar_smoke.sh
+check "tar 冒烟有目录断言负对照" grep -qF '负对照：关掉目录清理后 4/4 条目录断言都会报残留' packaging/tar_smoke.sh
+# 断言不许用进程替换：受限 shell 里 /dev/fd 不可用时循环一次都不跑，断言变恒绿（本版踩过）。
+check "tar 冒烟目录扫描不用进程替换" bash -c '! grep -qF "done < <(find \"\$DEST\"" packaging/tar_smoke.sh'
+
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py
 check "公共实现导出 start_xvfb" grep -qF 'def start_xvfb(' scripts/xvfb_util.py

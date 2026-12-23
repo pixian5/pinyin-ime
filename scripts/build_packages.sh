@@ -411,10 +411,52 @@ while read -r f; do
     rm -f "$t"
 done < "$LIST"
 [ "$skipped" -gt 0 ] && echo "跳过 $skipped 个由系统包管理的文件（未删除）"
+# v0.9.637：目录也要清干净。
+# 此前只 rmdir 一串**硬编码**路径，而那串是 0.9.x 早期布局（usr/share/fcitx5/addon、
+# usr/share/libime…），与现在的安装树（usr/share/pinyin-ime/scripts、
+# usr/share/fonts/truetype/pinyin-ime、usr/lib/<triplet>/fcitx5）根本对不上：
+# 结果文件删干净了、**目录整片留着**，而「零残留」断言只核文件，天然看不见。
+# 改成从清单反推：清单里每个文件的各级 dirname = 我们可能建过的目录，深的先删、只删空的。
+# 注意：必须在 `rm -f "$LIST"` **之前**读清单——第一版写在后面，清单已删，
+# 派生出的目录列表为空，rmdir 一次都没跑，冒烟却几乎全绿（新加的目录断言里
+# 那条「停止表之外没有空目录残留」也因为 shell 拿不到 /dev/fd 而假绿）。
+is_stop_dir() {
+    case "$1" in
+        # 停止表 = 发行版/系统自己的目录（fcitx5、字体、libime 共享数据），只该由包管理器管。
+        # 显式列、不靠猜：多删一层就可能把别人的 addon 目录带走。
+        /|/usr|/usr/bin|/usr/sbin|/usr/lib|/usr/lib64|/usr/share|/usr/share/doc) return 0 ;;
+        /usr/share/fcitx5|/usr/share/fcitx5/addon|/usr/share/fcitx5/conf) return 0 ;;
+        /usr/share/fcitx5/inputmethod|/usr/share/fonts|/usr/share/fonts/truetype) return 0 ;;
+        /usr/share/libime|/etc|/etc/xdg|/etc/xdg/fcitx5|/etc/xdg/fcitx5/conf) return 0 ;;
+        /usr/lib/*/fcitx5|/usr/lib64/fcitx5) return 0 ;;   # multiarch / lib64 下的 addon 目录
+        *) return 1 ;;
+    esac
+}
+DIRS=$(mktemp)
+{
+    while read -r f; do
+        d=$(dirname "$f")
+        while [ -n "$d" ] && [ "$d" != "/" ] && [ "$d" != "." ]; do
+            printf '%s\n' "$d"
+            d=$(dirname "$d")
+        done
+    done < "$LIST"
+} | sort -u | awk '{n=gsub(/\//,"/"); print n" "$0}' | sort -k1,1nr -k2,2 | cut -d' ' -f2- > "$DIRS"
 rm -f "$LIST"
-rmdir "$DEST/usr/share/doc/pinyin-ime" "$DEST/usr/share/fcitx5/addon" \
-      "$DEST/usr/share/fcitx5/conf" "$DEST/usr/share/fcitx5/inputmethod" \
-      "$DEST/usr/share/libime" 2>/dev/null || true
+rmoved=0
+while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    is_stop_dir "$d" && continue
+    if [ -z "$DEST" ]; then
+        # 真装到 / 时，被系统包占用的目录一律不动（与上面文件的处理一致）
+        command -v dpkg >/dev/null 2>&1 && dpkg -S "$d" >/dev/null 2>&1 && continue
+        command -v rpm >/dev/null 2>&1 && rpm -qf "$d" >/dev/null 2>&1 && continue
+    fi
+    # rmdir 对非空目录本来就失败：用户留着文件、或系统包也往里装东西，都不会被误删。
+    if rmdir "$DEST$d" 2>/dev/null; then rmoved=$((rmoved+1)); fi
+done < "$DIRS"
+rm -f "$DIRS"
+if [ "$rmoved" -gt 0 ]; then echo "已清掉 $rmoved 个空目录"; fi
 # 同样避免 headless 下 fcitx5 -r 挂住（DESTDIR 模式不重启系统输入法）
 if [ -z "$DEST" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
     timeout 5 fcitx5 -r >/dev/null 2>&1 || true

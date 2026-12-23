@@ -1,3 +1,19 @@
+## v0.9.637 (2026-12-23)
+
+- **便携包卸载只删文件、不删目录**：`uninstall.sh` 只 rmdir 一串**硬编码**路径，
+  而那串是 0.9.x 早期布局（`usr/share/fcitx5/addon`、`usr/share/libime`…），与现在的安装树
+  （`usr/share/pinyin-ime/scripts`、`usr/share/fonts/truetype/pinyin-ime`、`usr/lib/<triplet>/fcitx5`）
+  根本对不上。实测：文件删得干干净净，`usr/share/pinyin-ime/`、`.../scripts/`、
+  `fonts/truetype/pinyin-ime/`、`doc/pinyin-ime/` 四片空目录全留着。
+  而「零残留」断言只核清单里的文件，天然看不见这一半。
+- 改为从清单反推：清单里每个文件的各级 `dirname` = 我们可能建过的目录，深度优先 `rmdir`，
+  **只删空的**（非空 rmdir 本来就失败，用户留着文件就删不掉）。
+  停止表显式列出系统目录（`/usr`、`/usr/share/fcitx5/*`、`/usr/share/fonts/truetype`、
+  `/usr/share/libime`、`/etc/xdg/fcitx5/conf`、multiarch 的 `fcitx5` 目录），真装到 `/` 时
+  再叠一层 `dpkg -S` / `rpm -qf` 判占用——卸载绝不能把别人的目录或文件带走。
+- `tar_smoke` 新增两条断言：停止表之外不许有空目录残留；预置的「别人的」`zzz-other.conf`
+  与 `other-app.conf` 卸载后必须还在。产品行为未改动。
+
 ## v0.9.636 (2026-12-23)
 
 - **包名当命令**：三条通道（deb / rpm / 便携 tar）都在 `/usr/bin/pinyin-ime` 装一个指向
