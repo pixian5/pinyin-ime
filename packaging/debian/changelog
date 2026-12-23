@@ -1,3 +1,9 @@
+pinyin-ime (0.9.647-1) unstable; urgency=medium
+
+  * 门禁：sanitizer 单测接进 preflight，测试临时文件改唯一路径（不改产品行为）。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 24 Dec 2026 02:45:00 +0800
+
 pinyin-ime (0.9.646-1) unstable; urgency=medium
 
   * 门禁加固：make_release_dir 装配前校产物指纹（不改产品行为）。

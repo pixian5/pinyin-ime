@@ -1,3 +1,13 @@
+## v0.9.647（2026-12-24）— sanitizer 单测进 preflight，测试临时文件唯一化
+
+- **内存安全进日常门禁**：`sanitizer_test.sh` 此前只被 `release_check.sh` 调，`preflight` 从不跑。
+  新增第 6 步 `sanitizer_unit`（只跑单测那一半，约 80s；CLI 那半要 cmake 重编 CLI，留在 release_check）。
+- **测试临时文件不再用固定名**：本机 root 缺 `CAP_DAC_OVERRIDE`、`/tmp` 带 sticky 位，sudo 跑门禁
+  留下的 644 文件，普通用户（及反向）覆写被 `EACCES` 拒绝 —— 表现为 `RecentHistory save` /
+  `UserFreqTable save` / `v147 save skin file` 三条 save 断言假红（文件其实写成功了）。
+  改为每次运行 `mkdtemp` 一个唯一目录，root 与普通用户交替跑互不影响。两种身份都 **757 passed**。
+- 产品行为未改动（只动测试与门禁脚本）。
+
 ## v0.9.646（2026-12-24）
 
 - **装配前校产物指纹**：`make_release_dir.sh` 在拷包之前读 `dist/.channel_stamp` 并与 chroot 内
@@ -8,6 +18,7 @@
   防「宿主有源码、chroot 没同步」时假绿。
 - `ci_static` **1032 → 1036**（+4 条）。
 - 产品行为未改动。
+
 
 ## v0.9.645（2026-12-23）
 

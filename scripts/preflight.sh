@@ -15,7 +15,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir channel_consistency deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
+STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests sanitizer_unit addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir channel_consistency deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
 OPTIONAL_STEPS=(all_smoke release_dir channel_consistency deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
 
@@ -50,6 +50,9 @@ normalize_step() {
             ;;
         cpp_unit_tests|cpp_unit|cppunit)
             printf '%s\n' cpp_unit_tests
+            ;;
+        sanitizer_unit|sanitizer|asan)
+            printf '%s\n' sanitizer_unit
             ;;
         addon_build|addon|addon_build_test)
             printf '%s\n' addon_build
@@ -500,6 +503,14 @@ fi
 if should_run cpp_unit_tests; then
     run_step "cpp_unit_test.sh (quick_input_test)" "cpp_unit_tests" \
         bash scripts/cpp_unit_test.sh
+fi
+
+# v0.9.646 系列：内存安全此前不在门禁里——sanitizer_test.sh 只被 release_check.sh 调，
+# 日常 preflight 从不跑；而这个脚本在无 /proc 的 chroot 里曾经把 ASan 整块丢掉（已修）。
+# 只接「单测」那一半：CLI 那半要 cmake 重编 CLI，约 3-5 分钟，留在 release_check。
+if should_run sanitizer_unit; then
+    run_step "sanitizer_test.sh (ASan/UBSan 单测)" "sanitizer_unit" \
+        bash scripts/sanitizer_test.sh
 fi
 
 # v0.9.559：addon 编译此前不在门禁内（宿主无 fcitx5 头，改 addon 只能靠 grep 守卫）。

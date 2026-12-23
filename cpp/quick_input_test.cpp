@@ -10,6 +10,22 @@
 #include <cassert>
 #include <thread>
 #include <chrono>
+#include <cstdlib>
+#include <string>
+
+// v0.9.647：测试的临时文件不再用固定名。
+// 本机（云电脑容器）root 缺 CAP_DAC_OVERRIDE，而 /tmp 带 sticky 位：sudo 跑门禁留下的 644 文件，
+// 普通用户（以及反向）覆写会被 EACCES 拒绝 —— 表现为 RecentHistory save / UserFreqTable save /
+// v147 save skin file 三条 save 断言假红，文件明明写成功了（是「换身份后写不进上一身份的文件」）。
+// 每次运行一个 mkdtemp 目录：路径唯一，root 与普通用户交替跑互不影响，也不会互相读到对方残留。
+static const std::string &tmp_dir() {
+    static const std::string d = [] {
+        char t[] = "/tmp/pinyin_ime_test_XXXXXX";
+        return std::string(mkdtemp(t) ? t : "/tmp");
+    }();
+    return d;
+}
+#define TP(name) (tmp_dir() + "/" name).c_str()
 
 int main() {
     using namespace pinyin_ime;
@@ -524,7 +540,7 @@ int main() {
     // load_custom_phrases_from_file
     {
         // Write a temp config file
-        FILE *fp = std::fopen("/tmp/test_custom_phrases.txt", "w");
+        FILE *fp = std::fopen(TP("test_custom_phrases.txt"), "w");
         if (fp) {
             std::fputs("# test config\n", fp);
             std::fputs("myabbr=我的自定义快捷词\n", fp);
@@ -532,7 +548,7 @@ int main() {
             std::fputs("\n", fp);
             std::fclose(fp);
         }
-        auto phrases = load_custom_phrases_from_file("/tmp/test_custom_phrases.txt");
+        auto phrases = load_custom_phrases_from_file(TP("test_custom_phrases.txt"));
         check("load_custom_phrases count=2", phrases.size() == 2);
         check("load_custom_phrases[0].first=myabbr", phrases[0].first == "myabbr");
         check("load_custom_phrases[0].second=我的自定义快捷词", phrases[0].second == "我的自定义快捷词");
@@ -541,7 +557,7 @@ int main() {
 
     // merge_custom_phrases
     {
-        auto merged = merge_custom_phrases("/tmp/test_custom_phrases.txt");
+        auto merged = merge_custom_phrases(TP("test_custom_phrases.txt"));
         check("merge_custom_phrases has builtin+user", merged.size() > 26);
         // User phrase should be in the merged list
         bool found = false;
@@ -553,7 +569,7 @@ int main() {
 
     // custom_phrase_lookup_ext
     {
-        auto result = custom_phrase_lookup_ext("myabbr", "/tmp/test_custom_phrases.txt");
+        auto result = custom_phrase_lookup_ext("myabbr", TP("test_custom_phrases.txt"));
         check("custom_phrase_lookup_ext(myabbr) not empty", !result.empty());
         check("custom_phrase_lookup_ext(myabbr)[0]=我的自定义快捷词",
               !result.empty() && result[0] == "我的自定义快捷词");
@@ -662,11 +678,11 @@ int main() {
         RecentHistory rh;
         rh.add("测试1");
         rh.add("测试2");
-        bool saved = rh.save_to_file("/tmp/test_recent.txt");
+        bool saved = rh.save_to_file(TP("test_recent.txt"));
         check("RecentHistory save", saved);
 
         RecentHistory rh2;
-        bool loaded = rh2.load_from_file("/tmp/test_recent.txt");
+        bool loaded = rh2.load_from_file(TP("test_recent.txt"));
         check("RecentHistory load", loaded);
         check("RecentHistory load size=2", rh2.items.size() == 2);
         check("RecentHistory load[0]=测试2", rh2.items[0] == "测试2");
@@ -719,11 +735,11 @@ int main() {
         UserFreqTable ft;
         ft.add("shurufa", "输入法");
         ft.add("shurufa", "输入法");
-        bool saved = ft.save_to_file("/tmp/test_freq.txt");
+        bool saved = ft.save_to_file(TP("test_freq.txt"));
         check("UserFreqTable save", saved);
 
         UserFreqTable ft2;
-        bool loaded = ft2.load_from_file("/tmp/test_freq.txt");
+        bool loaded = ft2.load_from_file(TP("test_freq.txt"));
         check("UserFreqTable load", loaded);
         check("UserFreqTable load size=1", ft2.entries.size() == 1);
         check("UserFreqTable load count=2", ft2.entries[0].count == 2);
@@ -778,7 +794,7 @@ int main() {
     {
         CloudPinyinConfig cfg;
         cfg.enabled = true;
-        cfg.cache_dir = "/tmp/test_cloud_cache";
+        cfg.cache_dir = TP("test_cloud_cache");
         CloudPinyinClient client(cfg);
 
         // Save cache
@@ -942,9 +958,9 @@ int main() {
     {
         ClipboardHistory ch;
         ch.add("测试\n换行\t制表");
-        ch.save_to_file("/tmp/test_clipboard.txt");
+        ch.save_to_file(TP("test_clipboard.txt"));
         ClipboardHistory ch2;
-        ch2.load_from_file("/tmp/test_clipboard.txt");
+        ch2.load_from_file(TP("test_clipboard.txt"));
         check("clipboard persist size=1", ch2.items.size() == 1);
         check("clipboard persist has newline", ch2.get(1).find('\n') != std::string::npos);
     }
@@ -1034,11 +1050,11 @@ int main() {
         check("phrase search size=1", results.size() == 1);
     }
     {
-        UserPhraseManager mgr("/tmp/test_user_phrases.txt");
+        UserPhraseManager mgr(TP("test_user_phrases.txt"));
         mgr.add("test1", "测试一");
         mgr.add("test2", "测试二");
         mgr.save();
-        UserPhraseManager mgr2("/tmp/test_user_phrases.txt");
+        UserPhraseManager mgr2(TP("test_user_phrases.txt"));
         check("phrase persist size=2", mgr2.phrases.size() == 2);
         check("phrase persist[0]", mgr2.lookup("test1") == "测试一");
     }
@@ -1077,9 +1093,9 @@ int main() {
         InputStatistics stats;
         stats.start_session();
         stats.record_commit("测试", true, 3, 1000.0);
-        stats.save_to_file("/tmp/test_stats.txt");
+        stats.save_to_file(TP("test_stats.txt"));
         InputStatistics stats2;
-        stats2.load_from_file("/tmp/test_stats.txt");
+        stats2.load_from_file(TP("test_stats.txt"));
         check("stats persist total_chars=6", stats2.total_chars == 6);
         check("stats persist word_freq", stats2.word_freq.count("测试") > 0);
     }
@@ -1130,7 +1146,7 @@ int main() {
         check("cloud provider[0] is local", providers[0].name == "local");
         check("cloud provider[1] is google", providers[1].name == "google");
 
-        CloudPinyinClientV2 client("/tmp/test_cloud_cache_v2");
+        CloudPinyinClientV2 client(TP("test_cloud_cache_v2"));
         check("cloud v2 default providers", client.providers.size() == 3);
         check("cloud v2 disabled by default", client.enabled == false);
 
@@ -1471,10 +1487,10 @@ int main() {
         custom.window_style = "vertical";
         custom.border_style = "ascii";
 
-        bool saved = save_skin_to_file(custom, "/tmp/test_skin.ini");
+        bool saved = save_skin_to_file(custom, TP("test_skin.ini"));
         check("v147 save skin file", saved);
 
-        auto loaded = load_skin_from_file("/tmp/test_skin.ini");
+        auto loaded = load_skin_from_file(TP("test_skin.ini"));
         check("v147 load skin name", loaded.name == "custom_test");
         check("v147 load skin font_size 18", loaded.font_size == 18);
         check("v147 load skin spacing 4", loaded.candidate_spacing == 4);
@@ -1549,7 +1565,7 @@ int main() {
     // ═══ v0.9.149 测试 ═══════════════════════════════════════════
     {
         // 多provider管理器
-        auto mgr = create_default_cloud_manager("/tmp/pinyin_cloud_cache");
+        auto mgr = create_default_cloud_manager(TP("pinyin_cloud_cache"));
         check("v149 3 providers", mgr.providers.size() == 3);
 
         // Provider按优先级排序
@@ -1612,9 +1628,9 @@ int main() {
     // ═══ v0.9.150 测试 ═══════════════════════════════════════════
     {
         // 清理残留文件
-        std::remove("/tmp/test_user_dict.txt");
+        std::remove(TP("test_user_dict.txt"));
         // 用户词典CRUD
-        UserDictManager dict("/tmp/test_user_dict.txt", "device1");
+        UserDictManager dict(TP("test_user_dict.txt"), "device1");
 
         // 添加
         dict.add("nihao", "你好", 5);
@@ -1656,7 +1672,7 @@ int main() {
         bool saved = dict.save();
         check("v150 save success", saved);
 
-        UserDictManager dict2("/tmp/test_user_dict.txt", "device2");
+        UserDictManager dict2(TP("test_user_dict.txt"), "device2");
         check("v150 load 2 entries", dict2.entries.size() == 2);
         check("v150 loaded nihao", dict2.entries[0].pinyin == "nihao");
 
@@ -1683,14 +1699,14 @@ int main() {
         SyncConfig sync_cfg;
         sync_cfg.remote_type = "s3";
         sync_cfg.remote_path = "mybucket/dict";
-        sync_cfg.local_path = "/tmp/test_user_dict.txt";
+        sync_cfg.local_path = TP("test_user_dict.txt");
         sync_cfg.auto_sync = true;
         check("v150 sync cfg s3", sync_cfg.remote_type == "s3");
         check("v150 sync cfg auto", sync_cfg.auto_sync == true);
 
         // 同步管理器
         UserDictSyncManager sync_mgr(sync_cfg);
-        check("v150 sync mgr local dict", sync_mgr.local_dict.dict_file == "/tmp/test_user_dict.txt");
+        check("v150 sync mgr local dict", sync_mgr.local_dict.dict_file == TP("test_user_dict.txt"));
     }
 
     // ═══ v0.9.151 测试 ═══════════════════════════════════════════
@@ -1809,9 +1825,9 @@ int main() {
         check("v152 emoji+skin integration", emojis.size() == 20);
 
         // 云拼音+用户词典集成
-        auto cloud_mgr = create_default_cloud_manager("/tmp/pinyin_cloud_v152");
-        UserDictManager dict("/tmp/test_dict_v152.txt", "test");
-        std::remove("/tmp/test_dict_v152.txt");
+        auto cloud_mgr = create_default_cloud_manager(TP("pinyin_cloud_v152"));
+        UserDictManager dict(TP("test_dict_v152.txt"), "test");
+        std::remove(TP("test_dict_v152.txt"));
         dict.add("nihao", "你好", 5);
         check("v152 cloud+dict integration", dict.entries.size() == 1);
     }
@@ -1909,11 +1925,11 @@ int main() {
         auto first = model.user_first_choice("nihao");
         check("v164 user_first_choice non-empty", !first.empty());
 
-        model.set_persist_path("/tmp/test_user_freq_v164.txt");
-        std::remove("/tmp/test_user_freq_v164.txt");
+        model.set_persist_path(TP("test_user_freq_v164.txt"));
+        std::remove(TP("test_user_freq_v164.txt"));
         model.save();
         UserWordFreqModel model2;
-        model2.set_persist_path("/tmp/test_user_freq_v164.txt");
+        model2.set_persist_path(TP("test_user_freq_v164.txt"));
         model2.load();
         check("v164 persist reload", model2.total_entries() == model.total_entries());
 
@@ -1966,10 +1982,10 @@ int main() {
 
         assoc.on_commit("你好"); assoc.on_commit("世界"); predictions = assoc.predict_next("你好"); check("v164 prediction first is world", predictions[0] == "世界");
 
-        std::remove("/tmp/test_assoc_v164.txt");
-        assoc.save("/tmp/test_assoc_v164.txt");
+        std::remove(TP("test_assoc_v164.txt"));
+        assoc.save(TP("test_assoc_v164.txt"));
         AssociationLearner assoc2;
-        assoc2.load("/tmp/test_assoc_v164.txt");
+        assoc2.load(TP("test_assoc_v164.txt"));
         check("v164 assoc persist", assoc2.total_associations() > 0);
 
         assoc.reset();

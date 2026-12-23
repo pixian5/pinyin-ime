@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.646`
+当前源码版本：`0.9.647`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -43,7 +43,7 @@ tar xzf pinyin-ime-runtime-<ver>-x86_64.tar.gz && cd pinyin-ime-runtime-<ver>-x8
 ## 本地门禁与失败归因（托管 CI 段落已作废）
 
 > **当前口径（0.9.638）**：托管 CI 已移除（commit `3581e28`），所有门禁只在云电脑本地跑
-> `sudo -n bash scripts/preflight.sh --with-packages`，**共 26 步**（第 2 步 `docs_paths` 检查上手文档，
+> `sudo -n bash scripts/preflight.sh --with-packages`，**共 27 步**（第 2 步 `docs_paths` 检查上手文档，第 6 步 `sanitizer_unit` 跑 ASan/UBSan 单测，
 > 末段 `dir_claim` 验目录归属），
 > 末行 `PREFLIGHT OK` 即全过；`--only` / `--from` 可裁步骤。
 > 本节下面关于 GitHub Actions、`npm run history:sync`、`preflight-summary.js`、「完整 6 步」的描述
@@ -64,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **内存安全进日常门禁，测试临时文件唯一化（0.9.647）**：上一轮把 ASan 在 chroot 里救活了，但 `sanitizer_test.sh` 仍只被 `release_check.sh`（发版时）调用，**日常门禁一步都不跑**——等于白修。现在它是 **第 6 步 `sanitizer_unit`**（26 → **27 步**，约 80s；CLI 那半要 cmake 重编 CLI，留在 `release_check`，并加了守卫「preflight 不许出现 `--cli`」）。接进去第一次跑就红 3 条（`RecentHistory save` / `UserFreqTable save` / `v147 save skin file`），查实**不是产品缺陷**：本机 root 缺 `CAP_DAC_OVERRIDE`、`/tmp` 带 sticky 位，sudo 跑门禁留下的 644 文件在换身份后被 `EACCES` 拒绝覆写（`fopen` 探针实测 `errno=13`），而 `quick_input_test.cpp` 里有 **32 处固定 `/tmp/test_*` 路径**。改为每次运行 `mkdtemp` 一个唯一目录（`TP("...")`），两种身份都是 **757 passed**。`ci_static` **1045 → 1048**（+3）。详见 [正文](docs/20261224-0238-内存安全进日常门禁-豆包.md) · [当前开发进度](docs/20261224-0238-当前开发进度-豆包.md) · [下一步待实现](docs/20261224-0238-下一步待实现-豆包.md)。
 - **ASan 在 chroot 里其实能跑（0.9.646 系列）**：`scripts/sanitizer_test.sh` 在 chroot 里一直输出「无可用 /proc，降级为 UBSan-only」——而**所有门禁都跑在这个 chroot 里**，等于越界写、悬垂指针从来没查过。三步实测把原因钉死：① 单线程越界探针在 chroot 里 ASan **正常报错**（说明「有没有 `/proc`」这个判据本身就错，要 `/proc` 的只是 LeakSanitizer）；② 改成实测判据后单测/CLI 仍挂，报 `Can't open /proc/<ppid>/task`——真触发条件是**目标 fork 或起线程**（LSan 的 StopTheWorld），不是环境静态属性；③ 给 chroot 挂 procfs 被拒（容器无 `CAP_SYS_ADMIN`），本机无 docker，换环境这条路封死。解法是 ASan 官方弱符号钩子 `__lsan_is_turned_off()`：只关 LSan、保留 ASan。新增 `scripts/sanitizer_lsan_off.c`（**只进测试构建，不进任何打包产物**），`sanitizer_test.sh` 单测直连 `.o`、CLI 走 `CMAKE_EXE_LINKER_FLAGS`，并把「环境性 LSan fatal」与「真缺陷」分成两条代码路径（前者回退 UBSan 并说明丢了哪一半，后者才判失败）。结果：chroot 里第一次跑起完整 ASan，**757 单测 + CLI 批处理零报错**；负向实测 fork 子进程的栈越界、线程里的堆越界都被抓到。`ci_static` **1041 → 1045**（+4 守卫）。详见 [正文](docs/20261224-0159-ASan在chroot里其实能跑-豆包.md) · [当前开发进度](docs/20261224-0159-当前开发进度-豆包.md) · [下一步待实现](docs/20261224-0159-下一步待实现-豆包.md)。
 - **装配前也校指纹（0.9.646）**：0.9.645 的两道校验都在**门禁**里，而 `channel_consistency` 排在 `release_dir` **之后**——装配发生在校验之前，人手工跑 `make_release_dir.sh && publish_release.sh` 时中间没有任何闸，那类「门禁绿着验旧包」的事故结构就在新入口上复现。本轮把校验搬进装配入口：`make_release_dir.sh` 拷包**之前**读 `dist/.channel_stamp` 与 **chroot 内**源码指纹比对（用宿主算会在 rsync 未同步时假绿），不符即 `产物不齐或不对版，未生成 release/<ver>`；`VERSION_OVERRIDE` 装历史版与显式 `SKIP_STAMP_CHECK=1` 放过。负向 3/3 符合（stamp 写错拒装 / 删 stamp 拒装 / 历史版跳过）。`ci_static` **1032 → 1036**。详见 [正文](docs/20261224-0044-装配前也校指纹-豆包.md) · [当前开发进度](docs/20261224-0044-当前开发进度-豆包.md) · [下一步待实现](docs/20261224-0044-下一步待实现-豆包.md)。另：本轮补量了 [0.9.643 vs 0.9.646 的 A/B 延迟](docs/20261224-0130-硬化有没有拖慢打字-豆包.md)——540 行 × 11 轮，中位差 **+2ms（+0.19%）**，两边 stdev 13-15ms，硬化**没有可测的性能代价**；新增 `packaging/ab_perf_channels.sh` 供以后动编译参数时一条命令复量。
 - **产物陈旧不许静默通过（0.9.645）**：上一版的六条同源断言只能证明三条通道**彼此**一致——三条一起拿旧源码编，它照样全绿；而 `all_smoke` 过去只在产物**缺失**时重建，产物**陈旧**照用（v0.9.644 全链就红在一条旧包里的 `README.md` 上）。本轮新增 `scripts/lib_channel_stamp.sh`：对 `VERSION` + `cpp/` + `fcitx5-addon/` + `data/` 的**内容**算一枚 md5 指纹（不看 mtime、**不收 README/docs**，免得改个文档就被逼重编 400s）；`build_channels.sh` 收尾写进 `dist/.channel_stamp`；`all_smoke` 先比指纹，缺失或不符都算陈旧，`ALL_SMOKE_BUILD=1` 时**两个模式都重打**（只补一个会留「rpm 新、tar 旧」），否则直接 FAIL 并首推 `build_channels.sh`；`channel_consistency` 断言 **6 → 7**，第 7 条独立对「产物 vs 当前源码」。`ci_static` **1021 → 1032**（+11，含三条反向断言——第一版反向断言把 lib 注释里解释「为什么收 README」算成违规、自己红了，改成只盯 `find` 的路径列表）。详见 [正文](docs/20261224-0005-产物陈旧不许静默通过-豆包.md) · [当前开发进度](docs/20261224-0005-当前开发进度-豆包.md) · [下一步待实现](docs/20261224-0005-下一步待实现-豆包.md)。

@@ -529,6 +529,12 @@ check "peak30 打印数据指纹" grep -q 'PEAK30 DATA' scripts/peak30.sh
 # v0.9.558：改成逐个步骤名匹配。此前硬编码「尾部一串」，插入新步骤就会误报失败。
 check "peak30 已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*peak30" scripts/preflight.sh'
 check "cpp 单测已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*cpp_unit_tests" scripts/preflight.sh'
+# v0.9.646 系列：内存安全此前不在门禁里（sanitizer_test.sh 只被 release_check 调）。
+# 第 2 条防「为了省时间悄悄把 CLI 那半也塞进 preflight」——那会让全链多 3-5 分钟。
+check "sanitizer 单测已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*cpp_unit_tests sanitizer_unit" scripts/preflight.sh'
+check "preflight 的 sanitizer 只跑单测" bash -c '! grep -q "sanitizer_test.sh --cli" scripts/preflight.sh'
+# 固定 /tmp 名 + 本机 root 缺 CAP_DAC_OVERRIDE = 换身份跑就假红（save 断言）。
+check "单测临时文件不用固定 /tmp 名" bash -c '! grep -q "/tmp/test_" cpp/quick_input_test.cpp'
 check "cpp 单测门禁存在可执行" test -x scripts/cpp_unit_test.sh
 check "cpp 单测有通过数下限" grep -q 'MIN_PASSED' scripts/cpp_unit_test.sh
 check "addon 编译已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*addon_build" scripts/preflight.sh'
