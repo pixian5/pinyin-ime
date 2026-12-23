@@ -294,7 +294,29 @@ if [ -n "${OLD_RPM:-}" ]; then
                 ok "升级未产生 .rpmnew/.rpmsave 旁支"
             fi
         else
-            bad "旧包落地里没有 $UCONF（旧包可能还不带全局配置）"
+            # v0.9.632：0.9.610 起 classicui.conf 不再由包投放（改成模板 + postinst 按需创建），
+            # 所以「旧包落地里有 /etc/.../classicui.conf」只对 < 0.9.610 的旧包成立。
+            # 对更新的旧包，这里自己造一个「用户已有配置」（等价于 postinst 建过 + 用户改过），
+            # 再验跨版本升级不会把它换掉——语义与上面那条完全一致，只是文件来源不同。
+            case "$OLD_VER" in
+                0.9.[0-9]|0.9.[1-5][0-9]|0.9.60[0-9])
+                    bad "旧包落地里没有 $UCONF（< 0.9.610 的旧包应当自带全局配置）"
+                    ;;
+                *)
+                    mkdir -p "$(dirname "$UCONF")"
+                    printf 'Font="User Own Font 14"\n' > "$UCONF"
+                    if rpm -Uvh --nodeps --noscripts --root "$UROOT" "$NEW_RPM" >$_TMPD/upc_new.log 2>&1; then
+                        ok "旧包 $OLD_VER 不带全局配置（0.9.610+ 布局），自造用户配置后跨版本升级成功"
+                    else
+                        bad "跨版本升级失败（$_TMPD/upc_new.log）"; tail -3 $_TMPD/upc_new.log
+                    fi
+                    if grep -q 'User Own Font 14' "$UCONF" 2>/dev/null; then
+                        ok "升级后用户配置仍在原位（0.9.610+ 布局）"
+                    else
+                        bad "升级把用户配置换掉了（0.9.610+ 布局）"
+                    fi
+                    ;;
+            esac
         fi
     else
         bad "旧包 $OLD_VER 装不进隔离 root（$_TMPD/upc_old.log）"

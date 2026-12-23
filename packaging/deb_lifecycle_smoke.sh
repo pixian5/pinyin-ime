@@ -292,8 +292,11 @@ mkdir -p src/etc/xdg/fcitx5/conf
 cp src/usr/share/pinyin-ime/classicui.conf src/etc/xdg/fcitx5/conf/classicui.conf
 printf '%s\n' /etc/xdg/fcitx5/conf/classicui.conf >> src/DEBIAN/conffiles
 ( cd src && md5sum etc/xdg/fcitx5/conf/classicui.conf >> DEBIAN/md5sums )
-# 版本必须 >= 0.9.592：pinyin-ime-cli 带 `Breaks: pinyin-ime (<< 0.9.592)`，
+# 版本必须 >= 0.9.592：pinyin-ime-cli 带 Breaks: pinyin-ime (<< 0.9.592)，
 # 拿 0.9.1 这类更老的版本号配新版 CLI 会被 dpkg 以「dependency problems」拒绝（本脚本首版就踩了）。
+# v0.9.632：这段注释里原本用反引号包着 Breaks 那一行——它位于双引号包裹的 in_chroot 脚本串里，
+# 反引号会被当成命令替换去执行，报 "syntax error near unexpected token" 并让 E 段直接判红。
+# 结论：这段字符串内部**任何**反引号都是炸弹，注释也不例外。
 sed -i 's/^Version: .*/Version: 0.9.609-1/' src/DEBIAN/control
 rm -f src/DEBIAN/prerm
 printf '#!/bin/sh\nexit 0\n' > src/DEBIAN/postinst && chmod 755 src/DEBIAN/postinst
