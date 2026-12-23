@@ -820,6 +820,19 @@ check "文档命令失败 exit 9" grep -qF 'exit 9' scripts/verify_release_artif
 check "文档命令装完复查自检" grep -qF '文档命令装完 --check-install 仍 ok' scripts/verify_release_artifacts.sh
 check "README 安装命令用主包在前" grep -qF 'apt-get install ./pinyin-ime_<ver>-1_amd64.deb ./pinyin-ime-cli_<ver>-1_amd64.deb' README.md
 
+# v0.9.635：rpm / 便携 tar 的**文档命令**也要在真 root 各跑一遍——此前的 rpm_smoke（--root + --noscripts）
+# 让 %post 从不执行、tar_smoke（DESTDIR）从不写真实 /usr，两条用户路径都没被真跑过。
+check "复验跑 rpm 文档命令" grep -qF 'rpm -Uvh --nodeps ./pinyin-ime-*.rpm' scripts/verify_release_artifacts.sh
+check "rpm 文档命令只跳过依赖解析" grep -qF 'Ubuntu' scripts/verify_release_artifacts.sh
+check "rpm 依赖声明单独断言 libime-data" grep -qF 'for _req in libime-data fcitx5' scripts/verify_release_artifacts.sh
+check "rpm 段断言 rpm -e 后无记录" grep -qF 'rpm -e 干净（rpmdb 无记录）' scripts/verify_release_artifacts.sh
+check "复验跑 tar 文档命令" grep -qF 'tar xzf ./pinyin-ime-runtime-*.tar.gz && cd pinyin-ime-runtime-*/ && ./install.sh' scripts/verify_release_artifacts.sh
+check "tar 段断言卸载后 CLI 已删" grep -qF 'tar 卸载干净（/usr/bin/pinyin_ime_cli 已删）' scripts/verify_release_artifacts.sh
+check "rpm 文档命令失败 exit 10" grep -qF 'exit 10' scripts/verify_release_artifacts.sh
+check "tar 文档命令失败 exit 11" grep -qF 'exit 11' scripts/verify_release_artifacts.sh
+check "README rpm 安装命令与复验一致" grep -qF 'sudo rpm -Uvh pinyin-ime-<ver>-1.x86_64.rpm' README.md
+check "README tar 安装命令与复验一致" grep -qF 'tar xzf pinyin-ime-runtime-<ver>-x86_64.tar.gz && cd pinyin-ime-runtime-<ver>-x86_64 && sudo ./install.sh' README.md
+
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py
 check "公共实现导出 start_xvfb" grep -qF 'def start_xvfb(' scripts/xvfb_util.py

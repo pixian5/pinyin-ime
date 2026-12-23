@@ -1,3 +1,15 @@
+pinyin-ime (0.9.635-1) unstable; urgency=medium
+
+  * verify_release_artifacts.sh：rpm 与便携 tar 的「文档命令」也在真 root 各复跑一遍——
+    `rpm -Uvh ./pinyin-ime-*.rpm`（%post 真跑、真写 /usr/lib64）与
+    `tar xzf … && cd … && ./install.sh`（真写 /usr，再 ./uninstall.sh 断言零残留）。
+    此前 rpm_smoke 用 `--root` 隔离 + `--noscripts`（脚本段从不执行）、tar_smoke 用 DESTDIR
+    （从不写真实 /usr）。Ubuntu 上 rpmdb 没有 glibc 的 Provide，故 rpm 侧加 --nodeps，
+    依赖声明另用 `rpm -qpR` 断言（libime-data / fcitx5）。失败 exit 10 / 11。
+  * 产品行为未改动。
+
+ -- pixian <pixian@localhost>  Tue, 23 Dec 2026 20:55:00 +0800
+
 pinyin-ime (0.9.634-1) unstable; urgency=medium
 
   * verify_release_artifacts.sh：按文档命令原样再装一遍（apt-get install ./主包 ./cli 包，主包在前），

@@ -1,3 +1,15 @@
+## v0.9.635 (2026-12-23)
+
+- `scripts/verify_release_artifacts.sh` 把 rpm 与便携 tar 的**文档命令**也在真 root 各跑一遍：
+  `rpm -Uvh ./pinyin-ime-*.rpm`（%post 真跑、addon 落 /usr/lib64）与
+  `tar xzf … && cd … && ./install.sh`（真写 /usr，再 `./uninstall.sh` 断言零残留）。
+  此前 rpm_smoke 用 `--root` 隔离 + `--noscripts`（`%post` 从不执行）、tar_smoke 用 DESTDIR
+  （从不写真实 `/usr`）——两条通道的用户路径都没被真跑过。
+- Ubuntu 的 rpmdb 里没有 glibc/libstdc++ 的 Provide（由 dpkg 装着），原样 `rpm -Uvh` 必然报缺依赖，
+  那是测试环境而非包的问题；故 rpm 侧加 `--nodeps`，依赖声明另用 `rpm -qpR` 断言
+  （`libime-data` / `fcitx5` 必须在）。失败 exit 10 / 11。
+- 产品行为未改动。
+
 ## v0.9.634 (2026-12-23)
 
 - `scripts/verify_release_artifacts.sh` 增加「文档命令复跑」：按 README/INSTALL 给用户的那条

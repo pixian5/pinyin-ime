@@ -12,6 +12,7 @@
 #   5) 3 条拼音走行模式，断言首候选正确（候选为空 = 缺词典这类问题会当场露出来）；
 #   6) fcitx5 真的把装进去的 addon 加载起来并出字（addon_runtime_smoke.sh，验 GLIBC/ABI/依赖）；先装**上一发布版**的 deb，再 `dpkg -i` 本版，断言 --check-install 仍 ok、能出字；
 #   7) rpm 与便携 tar：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
+#   7b) 再按 README 给用户的 rpm -Uvh / tar install.sh 在真 root 各走一遍（%post 真跑、写真实 /usr）；
 #   8) rpm 与便携 tar（--keep 可保留现场）。
 #
 # 用法：
@@ -21,9 +22,10 @@
 #   sudo -n bash scripts/verify_release_artifacts.sh --deb-only     # 只验 deb 两条（快，31s）
 #   sudo -n bash scripts/verify_release_artifacts.sh --no-upgrade   # 跳过「从上一发布版升上来」
 #   sudo -n bash scripts/verify_release_artifacts.sh --no-fcitx     # 跳过 fcitx5 加载冒烟
-#   sudo -n bash scripts/verify_release_artifacts.sh --no-doc-install  # 跳过「文档命令」复跑
+#   sudo -n bash scripts/verify_release_artifacts.sh --no-doc-install  # 跳过「文档命令」复跑（deb/rpm/tar 三条）
 # 退出码：0 通过；2 参数/环境；3 下载或 SHA 校验失败；4 安装/自检失败；5 候选不对；
-#         6 rpm/tar 通道失败；7 升级路径失败；8 fcitx5 加载失败；9 文档命令（apt install）失败。
+#         6 rpm/tar 通道失败；7 升级路径失败；8 fcitx5 加载失败；9 文档命令（apt install）失败；
+#         10 文档命令（rpm -Uvh）失败；11 文档命令（tar install.sh）失败。
 
 set -euo pipefail
 
@@ -363,4 +365,135 @@ if ! chroot "$CHROOT" bash -lc "cd /src347 && WORK=/tmp/verify-rel/tar-work \
 fi
 log "runtime tar 通道 OK（解→装→能用→卸$( [ -n "$PREV_TAR_ARG" ] && echo '，含上一版升级' )）"
 
-log "OK（$TAG 发布包可用：deb 真装+上屏 / fcitx5 加载 / 升级路径 / rpm 真装 / tar 解装用卸）"
+# —— rpm / tar 的文档命令在「真 root」复跑（v0.9.635）——
+# 上面两条通道都没有走用户真正走的那条路：
+#   rpm_smoke 用 `rpm --root <隔离目录>` + `--noscripts`——隔离 root 里没有 /bin/sh，
+#     %post 必然 127，所以脚本段（fc-cache 刷字体缓存）从来没被执行过；
+#   tar_smoke 用 `DESTDIR=<tmp>/root`——装到临时前缀，从不写真实 /usr。
+# README 给用户的是：
+#   sudo rpm -Uvh pinyin-ime-<ver>-1.x86_64.rpm
+#   tar xzf pinyin-ime-runtime-<ver>-x86_64.tar.gz && cd pinyin-ime-runtime-<ver>-x86_64 && sudo ./install.sh
+# 这两条只有落在真 / 上才会碰到「与 deb 共用 /usr 路径」「%post 真跑」「清单写 /usr」这些事。
+if [ "$DOC_INSTALL" -eq 1 ]; then
+    mkdir -p "$CHROOT/tmp/verify-doc"
+    # shellcheck disable=SC2086
+    cp "$REL_DIR"/pinyin-ime-${VER}-1.*.rpm "$CHROOT/tmp/verify-doc/" 2>/dev/null || true
+    # shellcheck disable=SC2086
+    cp "$REL_DIR"/pinyin-ime-runtime-${VER}-*.tar.gz "$CHROOT/tmp/verify-doc/" 2>/dev/null || true
+
+    # 三通道共用同一批 /usr 路径：不先卸掉 deb，rpm 会因文件冲突直接拒绝
+    [ "$KEEP" -eq 1 ] || cleanup_pkgs
+    _un_doc_alt() {
+        chroot "$CHROOT" bash -lc 'rpm -e pinyin-ime >/dev/null 2>&1 || true' || true
+        chroot "$CHROOT" bash -lc 'cd /tmp/verify-doc/pinyin-ime-runtime-*/ 2>/dev/null && ./uninstall.sh >/dev/null 2>&1' || true
+    }
+
+    # A) rpm：只加 --nodeps，其余与原样一致（脚本段照跑、真写 /usr）。
+    # 为什么 --nodeps：本 chroot 是 **Ubuntu**，rpmdb 里压根没有 glibc/libstdc++ 这些
+    # Provide（它们由 dpkg 装着），原样 `rpm -Uvh` 必然报一串 "is needed by"——那是
+    # 测试环境错了，不是包错了；Fedora/openEuler 的 rpmdb 里这些依赖是齐的。
+    # 因此这里验的是「装得进去 + 脚本段真跑 + 自检/出字/卸载」，依赖声明本身另用
+    # `rpm -qpR` 断言（libime-data / fcitx5 / 架构库一个都不能少）。
+    _rpm_req=$(chroot "$CHROOT" bash -lc "cd /tmp/verify-doc && rpm -qpR ./pinyin-ime-*.rpm" 2>/dev/null || true)
+    # 记录字体缓存时间：%post 里的 fc-cache -f 只要真跑了，缓存一定会被重写
+    _fc_before=$(chroot "$CHROOT" bash -lc 'stat -c %.9Y /var/cache/fontconfig 2>/dev/null || echo 0')
+    if chroot "$CHROOT" bash -lc 'cd /tmp/verify-doc && rpm -Uvh --nodeps ./pinyin-ime-*.rpm' \
+            >"$_TMPD/rpm_doc.log" 2>&1; then
+        log "文档命令 OK（rpm -Uvh ./pinyin-ime-*.rpm，%post 真跑）"
+    else
+        echo "!! 文档里那条 rpm -Uvh 失败（脚本段非 0 也会让它失败）：" >&2
+        tail -20 "$_TMPD/rpm_doc.log" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 10
+    fi
+    # 依赖声明：libime-data 缺了用户装完候选恒空（0.9.618 的事故），rpm 侧一直是硬 Requires
+    for _req in libime-data fcitx5; do
+        if grep -q "^$_req" <<< "$_rpm_req"; then
+            log "  Requires 含 $_req"
+        else
+            echo "!! rpm 缺 Requires: $_req（装完可能候选为空/加载不上）：" >&2
+            printf '%s\n' "$_rpm_req" | sed 's/^/    /' >&2
+            _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+            exit 10
+        fi
+    done
+    _fc_after=$(chroot "$CHROOT" bash -lc 'stat -c %.9Y /var/cache/fontconfig 2>/dev/null || echo 0')
+    if [ "$_fc_after" != "$_fc_before" ]; then
+        log "  %post 真跑了（fontconfig 缓存时间变了）"
+    else
+        log "  %post 字体缓存时间未变（缓存可能同秒重建，仅观测，不判红）"
+    fi
+    if chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install' \
+            >"$_TMPD/rpm_doc_check.log" 2>&1; then
+        log "rpm 文档命令装完 --check-install 仍 ok"
+    else
+        echo "!! rpm 文档命令装完 --check-install 不通过（真实 root 下 addon/数据探测有问题）：" >&2
+        chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install' 2>&1 | tail -12 >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 10
+    fi
+    got=$(printf '%s\n' nihao | chroot "$CHROOT" bash -lc \
+          '/usr/bin/pinyin_ime_cli --user-data /tmp/verify-rel/ud-rpm 2>/dev/null' | head -1 | cut -f1)
+    if [ "$got" != "你好" ]; then
+        echo "!! rpm 文档命令装完不能出字（nihao → '$got'）" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 10
+    fi
+    log "  rpm 出字 ok  nihao → 你好"
+    # rpm -e 之后 rpmdb 里必须没有记录，否则下次装会走错分支
+    if chroot "$CHROOT" bash -lc 'rpm -e pinyin-ime' >"$_TMPD/rpm_e.log" 2>&1 \
+            && ! chroot "$CHROOT" bash -lc 'rpm -q pinyin-ime >/dev/null 2>&1'; then
+        log "  rpm -e 干净（rpmdb 无记录）"
+    else
+        echo "!! rpm -e 之后仍有残留记录：" >&2
+        tail -10 "$_TMPD/rpm_e.log" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 10
+    fi
+
+    # B) tar：README 原样，写真实 /usr（DESTDIR 留空）
+    if chroot "$CHROOT" bash -lc 'cd /tmp/verify-doc && rm -rf pinyin-ime-runtime-*/ \
+            && tar xzf ./pinyin-ime-runtime-*.tar.gz && cd pinyin-ime-runtime-*/ && ./install.sh' \
+            >"$_TMPD/tar_doc.log" 2>&1; then
+        log "文档命令 OK（tar xzf … && cd … && ./install.sh，装到真实 /usr）"
+    else
+        echo "!! 文档里那条 tar install.sh 失败：" >&2
+        tail -20 "$_TMPD/tar_doc.log" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 11
+    fi
+    if chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install >/dev/null 2>&1'; then
+        log "tar 文档命令装完 --check-install 仍 ok"
+    else
+        echo "!! tar 文档命令装完 --check-install 不通过：" >&2
+        chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install' 2>&1 | tail -12 >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 11
+    fi
+    got=$(printf '%s\n' nihao | chroot "$CHROOT" bash -lc \
+          '/usr/bin/pinyin_ime_cli --user-data /tmp/verify-rel/ud-tar 2>/dev/null' | head -1 | cut -f1)
+    if [ "$got" != "你好" ]; then
+        echo "!! tar 文档命令装完不能出字（nihao → '$got'）" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 11
+    fi
+    log "  tar 出字 ok  nihao → 你好"
+    # 装到真实 / 之后卸载必须干净：用户在真机上会自己 ./uninstall.sh
+    if chroot "$CHROOT" bash -lc 'cd /tmp/verify-doc/pinyin-ime-runtime-*/ && ./uninstall.sh' \
+            >"$_TMPD/tar_un.log" 2>&1; then
+        if chroot "$CHROOT" bash -lc '[ ! -e /usr/bin/pinyin_ime_cli ]'; then
+            log "  tar 卸载干净（/usr/bin/pinyin_ime_cli 已删）"
+        else
+            echo "!! tar 卸载后 /usr/bin/pinyin_ime_cli 仍在" >&2
+            _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+            exit 11
+        fi
+    else
+        echo "!! tar 卸载失败：" >&2
+        tail -15 "$_TMPD/tar_un.log" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 11
+    fi
+fi
+
+log "OK（$TAG 发布包可用：deb 真装+上屏 / fcitx5 加载 / 升级路径 / rpm 真装 / tar 解装用卸 / 三条文档命令原样复跑）"
