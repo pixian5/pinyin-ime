@@ -15,9 +15,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
+STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir channel_consistency deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
-OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
+OPTIONAL_STEPS=(all_smoke release_dir channel_consistency deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -25,7 +25,7 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
-    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、dir_claim（系统包占着目录时卸便携包不许误删）、mixed_install（先系统包装再便携覆盖装的混合态，dpkg 与 rpm 两侧各验一遍）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、channel_consistency（三条通道的二进制必须同源）、dir_claim（系统包占着目录时卸便携包不许误删）、mixed_install（先系统包装再便携覆盖装的混合态，dpkg 与 rpm 两侧各验一遍）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
     printf '别名: docs -> docs_paths, allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke, mixed/mix -> mixed_install\n'
@@ -101,6 +101,9 @@ normalize_step() {
             ;;
         longspan|longspan_upgrade|upgrade_long)
             printf '%s\n' longspan
+            ;;
+        channels|channel|channel_consistency)
+            printf '%s\n' channel_consistency
             ;;
         mixed|mixed_install|mixedinstall|mix)
             printf '%s\n' mixed_install
@@ -790,6 +793,45 @@ fi
 if should_run release_dir; then
     run_step "make_release_dir.sh (release/<ver> + sha256sum -c)" "release_dir" \
         bash -c 'set -e; _RL=$(mktemp "${TMPDIR:-/tmp}/release-dir.XXXXXX"); bash scripts/make_release_dir.sh >"$_RL" 2>&1 || { tail -20 "$_RL"; rm -f "$_RL"; exit 2; }; rm -f "$_RL"; v=$(tr -d "[:space:]" < VERSION); cd "release/$v"; sha256sum -c SHA256SUMS'
+fi
+
+# v0.9.644：可选步骤——三条通道的二进制必须同源。
+# 此前 deb 与 rpm/tar 是两套编译（hardening=+all vs 裸 cmake），同一版本 so 差 251KB、strip 状态都不同：
+# 用户混装时包管理器互报 md5 不符，从 tar/rpm 装的人也拿不到 FORTIFY / stack-protector。
+# 这条断言把「同源」钉成门槛，守的是 build_packages.sh 的 PAYLOAD_FROM_DEB。
+# 排在 release_dir 之后：那时 release/<ver> 四件产物齐全；两个 deb 在 chroot 的 /tmp/debbuild。
+if should_run channel_consistency; then
+    CC_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    CC_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    CC_VER="$(tr -d '[:space:]' < VERSION)"
+    CC_OK=1; CC_WHY=""
+    if [ ! -d "$CC_CHROOT" ]; then
+        CC_OK=0; CC_WHY="缺 chroot $CC_CHROOT"
+    elif ! command -v dpkg-deb >/dev/null 2>&1; then
+        CC_OK=0; CC_WHY="本机缺 dpkg-deb"
+    else
+        sudo -n mkdir -p "$CC_CHROOT$CC_REPO/release/$CC_VER" >/dev/null 2>&1 || true
+        for _f in "$CC_CHROOT/tmp/debbuild/pinyin-ime_${CC_VER}-1_amd64.deb" \
+                  "$CC_CHROOT/tmp/debbuild/pinyin-ime-cli_${CC_VER}-1_amd64.deb" \
+                  "$CC_CHROOT$CC_REPO/dist/pinyin-ime-${CC_VER}-1.x86_64.rpm" \
+                  "$CC_CHROOT$CC_REPO/dist/pinyin-ime-runtime-${CC_VER}-x86_64.tar.gz"; do
+            if [ ! -f "$_f" ]; then
+                CC_OK=0; CC_WHY="缺产物 $(basename "$_f")（先跑 scripts/build_channels.sh）"; break
+            fi
+            sudo -n cp -f "$_f" "$CC_CHROOT$CC_REPO/release/$CC_VER/" >/dev/null 2>&1 || true
+        done
+    fi
+    if [ "$CC_OK" -eq 0 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] channel consistency ===\n' "$step" "$TOTAL"
+        logf 'SKIP: %s\n' "$CC_WHY"
+        record_step "channel_consistency" 1 0 1
+        logf '=== [%d/%d] channel consistency SKIP (no artifacts, 0s) ===\n' "$step" "$TOTAL"
+    else
+        run_step "channel_consistency_smoke.sh (三条通道二进制同源)" "channel_consistency" \
+            sudo -n chroot "$CC_CHROOT" /bin/bash -lc \
+            "cd $CC_REPO && env VERSION_OVERRIDE=$CC_VER bash packaging/channel_consistency_smoke.sh"
+    fi
 fi
 
 # v0.9.616：可选步骤——「装出来的 addon」也要能测到性能。

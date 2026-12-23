@@ -1,3 +1,12 @@
+pinyin-ime (0.9.644-1) unstable; urgency=medium
+
+  * 一次编译、三种封装：build_packages.sh 新增 PAYLOAD_FROM_DEB，rpm/tar 复用 deb 的二进制。
+  * 新增 scripts/build_channels.sh（deb 构建 → rpm/tar 复用 → 同源断言）。
+  * 新增 packaging/channel_consistency_smoke.sh（6 条断言，附体积/strip/md5 对照表）。
+  * 产品行为未改动。
+
+ -- pixian <pixian@localhost>  Wed, 23 Dec 2026 23:05:00 +0800
+
 pinyin-ime (0.9.643-1) unstable; urgency=medium
 
   * 新增 packaging/rpm_mixed_install_smoke.sh：实测「rpm 装官方包 + 便携包覆盖装」的混合态（27 条断言）。

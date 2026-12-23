@@ -96,9 +96,60 @@ if [ -z "$LM" ]; then
     done
 fi
 
+# v0.9.644：一次编译、三种封装。此前三条通道是**两套编译**：deb 由 dpkg-buildpackage 构建
+# （debian/rules 里 hardening=+all 会带 -D_FORTIFY_SOURCE、-fstack-protector-strong、-Wl,-z,relro/now，
+# 并摘掉 Ubuntu 默认的 -Wl,-Bsymbolic-functions 以便性能探针能抢占符号），
+# 而 rpm/tar 走裸 `cmake -DCMAKE_BUILD_TYPE=Release`——于是同一版本三种包的二进制**必然不同**：
+# 实测 0.9.643 的 libpinyinime.so，deb 1216768B（stripped）vs rpm/tar 1468296B（not stripped），
+# 且两边的 .text 差 61KB、.plt 差 2.6KB——这不是 strip 能抹平的，是**编译参数不同**。
+# 后果有两个用户看得见：① 同版本混装 `dpkg -V`/`rpm -V` 会报 md5 不符；② 从 tar/rpm 装的用户
+# **拿不到 FORTIFY/stack-protector**（安全基线比 deb 用户低）。
+# 修法不是「给 rpm/tar 补一套同样的 flags」（那仍是两份知识、早晚漂移），而是让 rpm/tar
+# **直接复用 deb 构建出的二进制**：传 PAYLOAD_FROM_DEB="<主包deb> <cli包deb>" 即可，
+# 从包里解出 pinyin_ime_cli / libpinyinime.so / addon 描述，版本不符直接报错。
+# 不传时行为与以前完全一致（向后兼容；单独打 tar 仍可用本机裸编译产物）。
+PFD_DEFAULT_SO="$ADDON_SO"
+PFD_DEFAULT_CONF="$ADDON_CONF"
+PFD_DEFAULT_CLI="$CLI"
+PFD_DIR=""
+if [ -n "${PAYLOAD_FROM_DEB:-}" ]; then
+    PFD_DIR="$(mktemp -d)"
+    trap 'rm -rf "$PFD_DIR"' EXIT
+    for _pfd in $PAYLOAD_FROM_DEB; do
+        [ -f "$_pfd" ] || { echo "!! PAYLOAD_FROM_DEB 里的包不存在：$_pfd" >&2; exit 1; }
+        _pfd_v="$(dpkg-deb -f "$_pfd" Version 2>/dev/null)"
+        [ -n "$_pfd_v" ] || { echo "!! PAYLOAD_FROM_DEB 读不出 Version（不是 deb？）：$_pfd" >&2; exit 1; }
+        case "$_pfd_v" in
+            "$VERSION"-*|"$VERSION") : ;;
+            *) echo "!! PAYLOAD_FROM_DEB 的 $_pfd 版本是 $_pfd_v，与 VERSION=$VERSION 不一致（先重打 deb）" >&2; exit 1 ;;
+        esac
+        dpkg-deb -x "$_pfd" "$PFD_DIR" || { echo "!! 解不开 $_pfd" >&2; exit 1; }
+    done
+    _pfd_so="$(find "$PFD_DIR" -name libpinyinime.so -print -quit 2>/dev/null)"
+    _pfd_cli="$(find "$PFD_DIR" -path '*/bin/pinyin_ime_cli' -print -quit 2>/dev/null)"
+    _pfd_conf="$(find "$PFD_DIR" -path '*/fcitx5/addon/pinyinime.conf' -print -quit 2>/dev/null)"
+    # PAYLOAD_FROM_DEB 就是「统一来源」的意思，优先级最高（显式传的 ADDON_SO/CLI 让位）。
+    # 用 if 而不是 `[ -n ] && VAR=` ——后者在 set -e 下遇到空值会直接把脚本退出。
+    if [ -n "$_pfd_so" ]; then ADDON_SO="$_pfd_so"; fi
+    if [ -n "$_pfd_cli" ]; then CLI="$_pfd_cli"; fi
+    if [ -n "$_pfd_conf" ]; then ADDON_CONF="$_pfd_conf"; fi
+    echo "  PAYLOAD_FROM_DEB：载荷取自 deb（一次编译、三种封装）"
+    echo "    so   $(basename "$ADDON_SO")  $(stat -c%s "$ADDON_SO" 2>/dev/null)B"
+    echo "    cli  $(basename "$CLI")  $(stat -c%s "$CLI" 2>/dev/null)B"
+fi
+
 for f in "$ADDON_SO" "$ADDON_CONF" "$CONF_TPL" "$INPUTMETHOD" "$CLI" "$README_FILE" "$CHAR_LM" "$LEXICON" "$CLASSICUI_CONF" "$FONT_FILE" "$FONT_LICENSE" "$FONT_COPYRIGHT" "$PACKAGE_COPYRIGHT" "$PROJECT_LICENSE"; do
     [ -f "$f" ] || { echo "!! 缺文件: $f（先编译 addon/CLI；数据文件用 DATA_DIR 或 LM/DICT 指定）"; exit 1; }
 done
+# v0.9.644：PAYLOAD_FROM_DEB 必须真的换掉了二进制，否则「以为一致其实没换」——静默失败的老病。
+# 以路径是否变化为准，不看内容（宏展开、cwd 写法都可能让字符串比较骗人）。
+if [ -n "${PAYLOAD_FROM_DEB:-}" ]; then
+    if [ "$ADDON_SO" = "$PFD_DEFAULT_SO" ] || [ "$CLI" = "$PFD_DEFAULT_CLI" ]; then
+        echo "!! PAYLOAD_FROM_DEB 已给出，但载荷仍是裸编译产物（so=$ADDON_SO / cli=$CLI）" >&2
+        echo "   说明 deb 里没找到 libpinyinime.so 或 pinyin_ime_cli——检查是不是传错了包（要主包 + cli 包两个）" >&2
+        exit 1
+    fi
+fi
 # v0.9.190：数据文件仅在「自带数据」的模式（runtime，或 BUNDLE_DATA=1）下必需。
 # rpm/deb 改为依赖发行版 libime-data，避免与 /usr/share/libime/sc.dict 撞文件。
 BUNDLE_RPM_DEB="${BUNDLE_DATA:-0}"

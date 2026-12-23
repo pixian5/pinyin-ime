@@ -1,3 +1,23 @@
+## v0.9.644（2026-12-23）
+
+- **一次编译、三种封装**：三条通道此前是**两套编译**。deb 走 `dpkg-buildpackage`
+  （`hardening=+all` → `-D_FORTIFY_SOURCE`、`-fstack-protector-strong`、`-Wl,-z,relro/now`，
+  并摘掉 Ubuntu 默认的 `-Wl,-Bsymbolic-functions` 以便性能探针抢占符号），
+  rpm / 便携 tar 走裸 `cmake -DCMAKE_BUILD_TYPE=Release`。同一版本三种包的二进制因此**必然不同**，
+  实测 0.9.643：`libpinyinime.so` 在 deb 里 1216768B（stripped）、在 rpm/tar 里 1468296B（not stripped），
+  `.text` 差 61KB、`.plt` 差 2.6KB——**strip 抹不平，是编译参数不同**。
+  用户能感知两点：① 同版本混装 `dpkg -V`/`rpm -V` 互报 md5 不符；② 从 tar/rpm 装的人**拿不到
+  FORTIFY / stack-protector**，安全基线比 deb 用户低。
+- 修法不是「给 rpm/tar 补一套同样的 flags」（那仍是两份知识、早晚漂移），而是**只编一次**：
+  `build_packages.sh` 新增 `PAYLOAD_FROM_DEB="<主包deb> <cli包deb>"`，从 deb 里解出
+  `pinyin_ime_cli` / `libpinyinime.so` / addon 描述复用，版本不符直接报错；
+  载荷没真换上（仍是裸编译路径）同样报错——防「以为一致其实没换」。
+- 新增 `scripts/build_channels.sh`：deb 构建 → rpm/tar 复用 → 三条通道同源断言，一条命令跑完。
+- 新增 `packaging/channel_consistency_smoke.sh`（**6 条断言**）：把三条通道的 `so` / `cli` / `conf`
+  各取出来比 md5，并打印「体积 / strip 状态 / md5」对照表。对 0.9.643 实测 **1 通过 / 5 失败**
+  （正是负向证据：它真的能抓出两套编译）。
+- 产品行为未改动（源码同一份；变的是 rpm/tar 里那份二进制现在与 deb 同源，且首次带上 hardening）。
+
 ## v0.9.643（2026-12-23）
 
 - **rpm 侧混合安装守卫**。v0.9.642 只覆盖了 dpkg 侧，rpm 用户（dnf/zypper 装过官方包、

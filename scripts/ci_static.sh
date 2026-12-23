@@ -935,7 +935,7 @@ check "mixed_install 断言恢复后 dpkg -V 干净" grep -qF '恢复后 dpkg -V
 check "mixed_install 自带复原 trap" grep -qF 'trap restore_state EXIT' packaging/mixed_install_smoke.sh
 check "mixed_install 不用进程替换（chroot 无 /dev/fd）" bash -c '! grep -v "^[[:space:]]*#" packaging/mixed_install_smoke.sh | grep -qF "< <("'
 check "preflight 接混合安装步骤（dpkg 侧）" grep -qF 'packaging/mixed_install_smoke.sh && env VERSION_OVERRIDE' scripts/preflight.sh
-check "混合安装是可选步骤" bash -c 'grep -qF "OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan dir_claim mixed_install" scripts/preflight.sh'
+check "混合安装是可选步骤" bash -c 'grep -qF "dir_claim mixed_install real_app_matrix" scripts/preflight.sh'
 check "混合安装有别名 mixed/mix" grep -qF 'mixed|mixed_install|mixedinstall|mix)' scripts/preflight.sh
 # v0.9.643：rpm 侧混合态。rpm 的校验语义与 dpkg 不同（依赖噪声、%doc、%config 的 mtime），
 # 必须单独一份夹具、单独一套口径，不能把 dpkg 侧的行数直接搬过来。
@@ -958,6 +958,31 @@ check "rpm_mixed 自带复原 trap" grep -qF 'trap restore_state EXIT' packaging
 check "rpm_mixed 不用进程替换（chroot 无 /dev/fd）" bash -c '! grep -v "^[[:space:]]*#" packaging/rpm_mixed_install_smoke.sh | grep -qF "< <("'
 check "preflight 接混合安装步骤（rpm 侧）" grep -qF 'bash packaging/rpm_mixed_install_smoke.sh' scripts/preflight.sh
 check "preflight 前置校验旧版 rpm" grep -qF 'pinyin-ime-0.9.243-1.x86_64.rpm' scripts/preflight.sh
+# v0.9.644：三条通道二进制同源。此前 deb（dpkg-buildpackage，hardening=+all）与 rpm/tar（裸 cmake）
+# 是两套编译：同版本 so 差 251KB、strip 状态都不同 → 混装互报 md5、tar/rpm 用户拿不到 FORTIFY。
+check "channel 夹具存在且可执行" test -x packaging/channel_consistency_smoke.sh
+check "channel 夹具产物名来自清单" grep -qF 'ra_names_kind tar' packaging/channel_consistency_smoke.sh
+check "channel 校验清单结构（2 deb）" grep -qF '${#DEBS[@]}" -ne 2' packaging/channel_consistency_smoke.sh
+check "channel 比 so 的 md5" grep -qF 'deb 与 rpm 的 so 相同' packaging/channel_consistency_smoke.sh
+check "channel 比 cli 的 md5" grep -qF 'deb 与 rpm 的 cli 相同' packaging/channel_consistency_smoke.sh
+check "channel 比 strip 状态" grep -qF '三条通道的 so strip 状态一致' packaging/channel_consistency_smoke.sh
+check "channel 比 addon 描述文本" grep -qF '三条通道的 pinyinime.conf 相同' packaging/channel_consistency_smoke.sh
+check "channel 缺 rpm2cpio 时给出去 chroot 跑的命令" grep -qF '本机缺 rpm2cpio / cpio' packaging/channel_consistency_smoke.sh
+check "channel 夹具不用进程替换（chroot 无 /dev/fd）" bash -c '! grep -v "^[[:space:]]*#" packaging/channel_consistency_smoke.sh | grep -qF "< <("'
+check "preflight 接 channel_consistency 步骤" grep -qF 'channel_consistency_smoke.sh (三条通道二进制同源)' scripts/preflight.sh
+check "channel_consistency 是可选步骤且排在 release_dir 后" bash -c 'grep -qF "OPTIONAL_STEPS=(all_smoke release_dir channel_consistency" scripts/preflight.sh'
+check "channel_consistency 有别名 channels" grep -qF 'channels|channel|channel_consistency)' scripts/preflight.sh
+check "channel_consistency 排在 release_dir 之后（片段顺序）" bash -c 'a=$(grep -n "should_run release_dir" scripts/preflight.sh | cut -d: -f1); b=$(grep -n "should_run channel_consistency" scripts/preflight.sh | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$b" -gt "$a" ]'
+# build_packages 的「一次编译、三种封装」
+check "build_packages 支持 PAYLOAD_FROM_DEB" grep -qF 'PAYLOAD_FROM_DEB' scripts/build_packages.sh
+check "build_packages 校验载荷版本与 VERSION 一致" grep -qF '与 VERSION=$VERSION 不一致（先重打 deb）' scripts/build_packages.sh
+check "build_packages 载荷没真换上就报错（防静默）" grep -qF '载荷仍是裸编译产物' scripts/build_packages.sh
+check "build_packages 用 if 不用 [ -n ] && （set -e 会退出）" bash -c '! grep -q "^    \[ -n \"\$_pfd_" scripts/build_packages.sh'
+check "build_channels 入口存在且可执行" test -x scripts/build_channels.sh
+check "build_channels 先 deb 后 rpm/tar" bash -c 'a=$(grep -n "deb_build_smoke.sh" scripts/build_channels.sh | head -1 | cut -d: -f1); b=$(grep -n "build_packages.sh \$mode" scripts/build_channels.sh | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$b" -gt "$a" ]'
+check "build_channels 传 PAYLOAD_FROM_DEB" grep -qF 'PAYLOAD_FROM_DEB=' scripts/build_channels.sh
+check "build_channels 逐个模式打（不做多参数）" grep -qF 'for mode in rpm runtime' scripts/build_channels.sh
+check "build_channels 末尾跑同源断言" grep -qF 'packaging/channel_consistency_smoke.sh' scripts/build_channels.sh
 check "release 目录产物与清单一一对应" bash -c 'v=$(tr -d "[:space:]" < VERSION); d=release/$v; [ ! -d "$d" ] && exit 0; a=$(cd "$d" && ls -1 *.deb *.rpm *.tar.gz 2>/dev/null | sort | tr "\n" ","); b=$(VERSION=$v bash -c ". scripts/lib_release_artifacts.sh; printf \"%s\\n\" \"\${RA_NAMES[@]}\"" | sort | tr "\n" ","); [ "$a" = "$b" ]'
 # v0.9.640：产物流转。此前四条 install -D 少一条就静默 SKIP（门禁绿、夹具没跑）。
 check "make_release_dir 把产物同步进 chroot" grep -qF '已同步 $synced 个产物进 chroot' scripts/make_release_dir.sh
