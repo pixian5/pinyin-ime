@@ -15,9 +15,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan dir_claim real_app_matrix release_artifacts)
+STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
-OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan dir_claim real_app_matrix release_artifacts)
+OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan dir_claim mixed_install real_app_matrix release_artifacts)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -25,10 +25,10 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
-    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、dir_claim（系统包占着目录时卸便携包不许误删）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、dir_claim（系统包占着目录时卸便携包不许误删）、mixed_install（先 apt 装再便携覆盖装的混合态）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
-    printf '别名: docs -> docs_paths, allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
+    printf '别名: docs -> docs_paths, allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke, mixed/mix -> mixed_install\n'
 }
 
 normalize_step() {
@@ -102,6 +102,9 @@ normalize_step() {
         longspan|longspan_upgrade|upgrade_long)
             printf '%s\n' longspan
             ;;
+        mixed|mixed_install|mixedinstall|mix)
+            printf '%s\n' mixed_install
+            ;;
         dir_claim|dirclaim|claim)
             printf '%s\n' dir_claim
             ;;
@@ -113,7 +116,7 @@ normalize_step() {
 
 show_steps() {
     printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
-    printf '别名: docs -> docs_paths, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n' >&2
+    printf '别名: docs -> docs_paths, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke, mixed/mix -> mixed_install\n' >&2
 }
 
 unknown_step() {
@@ -920,6 +923,58 @@ if should_run dir_claim; then
                 "cd $DC_REPO && env VERSION_OVERRIDE=$DC_VER bash packaging/dir_claim_smoke.sh && \
                  env VERSION_OVERRIDE=$DC_VER bash packaging/rpm_dir_claim_smoke.sh"
         fi
+    fi
+fi
+
+
+# v0.9.642：可选步骤——混合安装（先 apt 装官方包，再用便携包覆盖装到 /）。
+# 为什么必须单独验：这是最常见的用户路径之一（apt 装过、后来直接下 tar 覆盖），
+# 而 0.9.638-0.9.641 只验了「占着目录时卸便携包不许误删」，没验过混合态本身：
+# 混装后还能不能用、卸掉便携包算不算回到官方包。实测结论（见 mixed_install_smoke.sh 头注释）：
+# 混装可用；dpkg -V 报内容不符但无 missing；**卸载 ≠ 回到官方包**（二进制仍是便携版内容，
+# dpkg -l 与 --version 会打架）；重装一次官方包即恢复。
+# 必须排在 dir_claim 之后：两者都真装 /usr，本步骤自带清场与复原（trap EXIT）。
+if should_run mixed_install; then
+    MI_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    MI_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    MI_VER="$(tr -d '[:space:]' < VERSION)"
+    MI_SRC="$ROOT/release/$MI_VER"
+    MI_OK=1; MI_WHY=""
+    MI_NAMES=()
+    while IFS= read -r _min; do [ -n "$_min" ] && MI_NAMES+=("$_min"); done < <(VERSION="$MI_VER" bash -c 'source "$1/scripts/lib_release_artifacts.sh"; printf "%s\n" "${RA_NAMES[@]}"' _ "$ROOT" 2>/dev/null)
+    if [ "${#MI_NAMES[@]}" -eq 0 ]; then
+        MI_OK=0; MI_WHY="读不到产物清单（packaging/release_artifacts.list）"
+    elif [ ! -d "$MI_CHROOT" ]; then
+        MI_OK=0; MI_WHY="缺 chroot $MI_CHROOT"
+    elif [ ! -f "$ROOT/release/0.9.243/pinyin-ime_0.9.243_amd64.deb" ]; then
+        MI_OK=0; MI_WHY="缺官方旧版包 release/0.9.243/pinyin-ime_0.9.243_amd64.deb"
+    else
+        for _min in "${MI_NAMES[@]}"; do
+            [ -f "$MI_SRC/$_min" ] || { MI_OK=0; MI_WHY="缺 release/$MI_VER 的 $_min（先跑 release_dir 步骤）"; break; }
+        done
+    fi
+    if [ "$MI_OK" -eq 0 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] mixed install smoke ===\n' "$step" "$TOTAL"
+        logf 'SKIP: %s\n' "$MI_WHY"
+        record_step "mixed_install" 1 0 1
+        logf '=== [%d/%d] mixed install smoke SKIP (no seed, 0s) ===\n' "$step" "$TOTAL"
+    else
+        # 把当前源码与 release 产物同步进 chroot（夹具要用最新的 install.sh/uninstall.sh 与三件产物）
+        sudo -n rsync -a --delete --exclude '.git' --exclude 'cpp/build' \
+            --exclude 'fcitx5-addon/build' --exclude 'dist' --exclude 'release' \
+            "$ROOT/" "$MI_CHROOT$MI_REPO/" >/dev/null 2>&1 || true
+        sudo -n mkdir -p "$MI_CHROOT$MI_REPO/release/$MI_VER" >/dev/null 2>&1 || true
+        sudo -n mkdir -p "$MI_CHROOT$MI_REPO/release/0.9.243" >/dev/null 2>&1 || true
+        sudo -n cp -f "$ROOT/release/0.9.243/pinyin-ime_0.9.243_amd64.deb" \
+            "$MI_CHROOT$MI_REPO/release/0.9.243/" >/dev/null 2>&1 || true
+        for _min in "${MI_NAMES[@]}"; do
+            sudo -n test -f "$MI_CHROOT$MI_REPO/release/$MI_VER/$_min" && continue
+            sudo -n install -D -m 644 "$MI_SRC/$_min" "$MI_CHROOT$MI_REPO/release/$MI_VER/$_min" >/dev/null 2>&1 || true
+        done
+        run_step "mixed_install_smoke.sh (先 apt 装再便携覆盖装的混合态)" "mixed_install" \
+            sudo -n chroot "$MI_CHROOT" /bin/bash -lc \
+            "cd $MI_REPO && env VERSION_OVERRIDE=$MI_VER bash packaging/mixed_install_smoke.sh"
     fi
 fi
 

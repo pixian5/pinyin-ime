@@ -1,3 +1,23 @@
+## v0.9.642（2026-12-23）
+
+- **混合安装实测与守卫**。社区最常见的路径之一是「先 `apt install` 官方 deb，后来直接下 runtime tar
+  跑 `install.sh` 覆盖到 `/usr`」，此前门禁只验了「系统包占着目录时卸便携包不许误删」，**没验过混合态本身**。
+  本轮补 `packaging/mixed_install_smoke.sh`（22 条断言，chroot 内真装真卸、`trap` 保证复原），
+  把三件事钉死：
+  1. 混合态**可用**：`--check-install` 仍 ok、`nihao` 照常出「你好」；
+  2. `dpkg -V pinyin-ime` 报 **2~4 个**文件内容不符（`libpinyinime.so`、`pinyin_ime_cli`；
+     跨大版本时再加 `/usr/share/fcitx5/{addon,conf}/pinyinime.conf`），但**没有 missing**
+     ——删的是「没有」，不是「别人的文件」；
+  3. **卸载 ≠ 回到官方包**：`uninstall.sh` 跳过 dpkg 认领的文件（实测 19 个路径一个不少），
+     但被覆盖的那几个文件**仍是便携版内容** → `dpkg -l` 说 0.9.243、`pinyin-ime --version` 说 0.9.641；
+     重装一次官方 deb 即恢复（版本回正、`dpkg -V` 干净、能出字）。
+- preflight 新增可选步骤 `mixed_install`（排在 `dir_claim` 之后，别名 `mixed`/`mix`），
+  步骤数 24 → **25**；缺 chroot/缺产物/缺 0.9.243 旧包时如实 SKIP。
+- `INSTALL.md` 新增「已经用 apt 装过，又想试便携包？（混装须知）」一节（含恢复命令）；
+  `packaging/release/KNOWN-LIMITS.md` 同步记入这条边界。
+- `ci_static` 966 → **980** 条（+14，含反向断言「夹具不许用进程替换——chroot 的 /dev 里没有 fd」）。
+- 产品行为未改动（只加夹具/文档/门禁步骤）。
+
 ## v0.9.641（2026-12-23）
 
 - **发布产物名单一来源**。包名这份知识曾同时写在六处：`make_release_dir.sh` 的 `need` 校验与

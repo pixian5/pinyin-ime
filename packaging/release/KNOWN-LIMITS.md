@@ -45,6 +45,15 @@ v0.9.615 起性能门是**真在跑的**，v0.9.616 起连「装进系统的 add
   属于一次性驻留（词典/候选缓存），不是泄漏。
 - 0.9.617 实测：启动 69,648kB、输入后 107,024kB、addon 684kB、冷 5.647ms、热 4.624ms、gate 229 样本。
 
+## 与官方包混装（便携包覆盖 deb）
+
+先 `apt install` 官方包、再用 runtime tar 的 `install.sh` 覆盖装到 `/usr`，会进入「混合态」：
+两个二进制（`libpinyinime.so`、`pinyin_ime_cli`）与（跨大版本时）两个 `pinyinime.conf` 的内容
+被换成本版本，`dpkg -V pinyin-ime` 会报这几项内容不符，但**没有 missing**；卸载便携包**不会**
+把内容还原成 deb 版，于是 `dpkg -l` 与 `pinyin-ime --version` 会报不同版本。
+回到官方包只需重装一次官方 deb（`apt install --reinstall` 或 `dpkg -i`），详见 `INSTALL.md`。
+发版门禁 `mixed_install` 步骤（22 条断言）覆盖这条路径，`bash packaging/mixed_install_smoke.sh` 可单跑。
+
 ## 门禁覆盖不到的地方
 
 - 没有任何一条自动化用例覆盖真实输入法客户端的**长时输入**（连续输入数小时的内存增长）。

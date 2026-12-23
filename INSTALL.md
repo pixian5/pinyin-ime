@@ -56,6 +56,39 @@ sudo dpkg -i ./pinyin-ime_<ver>-1_amd64.deb && sudo dpkg -i ./pinyin-ime-cli_<ve
 四条路径可用 `bash packaging/deb_upgrade_smoke.sh` 在任何 chroot 里复跑（脚本会造一个 0.9.332 形态的假包，
 逐条断言 apt / `--auto-deconfigure` / 先主后 cli 三条成功路径，以及「无 `--auto-deconfigure` 时必须被 Breaks 拦住」的负对照）。
 
+## 已经用 apt 装过，又想试便携包？（混装须知）
+
+可以，但请先知道会发生什么——这是最常见的路径，也是唯一会留下「包记录与文件内容不一致」的操作。
+
+```bash
+tar xzf pinyin-ime-runtime-<ver>-x86_64.tar.gz
+cd pinyin-ime-runtime-<ver>-x86_64
+sudo ./install.sh      # 覆盖到 /usr，与 deb 装的是同一批路径
+fcitx5 -r
+```
+
+这时系统进入「混合态」。实测行为（`bash packaging/mixed_install_smoke.sh` 每次发版都重跑，
+22 条断言）：
+
+| 现象 | 实测结果 |
+| --- | --- |
+| 输入法还能不能用 | 能：`--check-install` 仍 ok，`nihao` 照常出「你好」 |
+| `dpkg -V pinyin-ime` | 报 2~4 个文件内容不符（`libpinyinime.so`、`pinyin_ime_cli`；跨大版本时还有两个 `pinyinime.conf`），但**没有 missing**——deb 的文件一个没被删 |
+| 卸掉便携包（`sudo ./uninstall.sh`）| 不会误删 deb 的文件（实测 19 个路径一个不少），但**被覆盖的那几个文件仍是便携版内容**：`dpkg -l` 说旧版、`pinyin-ime --version` 说便携版 |
+
+也就是说：**卸掉便携包不等于回到官方包**。要真正回到官方包，重装一次即可（不必先卸干净）：
+
+```bash
+sudo apt install --reinstall ./pinyin-ime_<ver>-1_amd64.deb ./pinyin-ime-cli_<ver>-1_amd64.deb
+# 或：sudo dpkg -i ./pinyin-ime_<ver>-1_amd64.deb ./pinyin-ime-cli_<ver>-1_amd64.deb
+
+pinyin_ime_cli --check-install     # RESULT ok
+dpkg -V pinyin-ime                 # 应无输出（干净）
+```
+
+想彻底避免混合态：要么只用 deb、升级也走 deb（能 `apt` 装新 deb 就直接覆盖），要么只用便携包、
+先 `sudo ./uninstall.sh` 再装新便携包。
+
 ## 历史通道（S3，0.9.77 期，openEuler 22.03 aarch64）
 
 > **这不是当前版本的分发方式。** 当前版本只走上面三种通道：deb（Debian/Ubuntu）、rpm、便携 tar，

@@ -921,6 +921,22 @@ check "rpm 夹具产物名来自清单" grep -qF 'ra_names_kind rpm' packaging/r
 check "rpm 夹具不再写死 rpm 名" bash -c '! grep -qF "pick_artifact \"pinyin-ime-\${VERSION}" packaging/rpm_dir_claim_smoke.sh'
 check "preflight 的 DC_NAMES 来自清单" grep -qF 'source "$1/scripts/lib_release_artifacts.sh"' scripts/preflight.sh
 check "preflight 不再写死 DC_NAMES 列表" bash -c '! grep -qF "DC_NAMES=\"pinyin-ime_" scripts/preflight.sh'
+# v0.9.642：混合安装（先 apt 装官方包、再用便携包覆盖装）。此前只验了「占着目录时卸便携包
+# 不许误删」，没验混合态本身：能不能用、卸载算不算回到官方包。实测三个结论都成了断言。
+check "mixed_install 夹具存在且可执行" test -x packaging/mixed_install_smoke.sh
+check "mixed_install 产物名来自清单" grep -qF 'ra_names_kind tar' packaging/mixed_install_smoke.sh
+check "mixed_install 校验清单结构（2 deb）" grep -qF '${#NEW_DEBS[@]}" -ne 2' packaging/mixed_install_smoke.sh
+check "mixed_install 断言核心二进制被替换" grep -qF '含 libpinyinime.so 与 pinyin_ime_cli' packaging/mixed_install_smoke.sh
+check "mixed_install 断言无 missing" grep -qF '混装后无 missing' packaging/mixed_install_smoke.sh
+check "mixed_install 断言卸载后 dpkg 路径全在" grep -qF '个路径卸载后全在' packaging/mixed_install_smoke.sh
+check "mixed_install 复现「卸载 ≠ 回到官方包」" grep -qF '卸载不会还原被覆盖的文件内容' packaging/mixed_install_smoke.sh
+check "mixed_install 断言恢复后版本回正" grep -qF '恢复后 CLI 自报回' packaging/mixed_install_smoke.sh
+check "mixed_install 断言恢复后 dpkg -V 干净" grep -qF '恢复后 dpkg -V 干净' packaging/mixed_install_smoke.sh
+check "mixed_install 自带复原 trap" grep -qF 'trap restore_state EXIT' packaging/mixed_install_smoke.sh
+check "mixed_install 不用进程替换（chroot 无 /dev/fd）" bash -c '! grep -v "^[[:space:]]*#" packaging/mixed_install_smoke.sh | grep -qF "< <("'
+check "preflight 接混合安装步骤" grep -qF 'mixed_install_smoke.sh (先 apt 装再便携覆盖装的混合态)' scripts/preflight.sh
+check "混合安装是可选步骤" bash -c 'grep -qF "OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan dir_claim mixed_install" scripts/preflight.sh'
+check "混合安装有别名 mixed/mix" grep -qF 'mixed|mixed_install|mixedinstall|mix)' scripts/preflight.sh
 check "release 目录产物与清单一一对应" bash -c 'v=$(tr -d "[:space:]" < VERSION); d=release/$v; [ ! -d "$d" ] && exit 0; a=$(cd "$d" && ls -1 *.deb *.rpm *.tar.gz 2>/dev/null | sort | tr "\n" ","); b=$(VERSION=$v bash -c ". scripts/lib_release_artifacts.sh; printf \"%s\\n\" \"\${RA_NAMES[@]}\"" | sort | tr "\n" ","); [ "$a" = "$b" ]'
 # v0.9.640：产物流转。此前四条 install -D 少一条就静默 SKIP（门禁绿、夹具没跑）。
 check "make_release_dir 把产物同步进 chroot" grep -qF '已同步 $synced 个产物进 chroot' scripts/make_release_dir.sh
