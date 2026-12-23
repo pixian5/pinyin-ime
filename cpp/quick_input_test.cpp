@@ -575,6 +575,39 @@ int main() {
               !result.empty() && result[0] == "我的自定义快捷词");
     }
 
+    // v0.9.648：用户短语表缓存必须随文件变化失效，且合并语义不变
+    {
+        // 1) 文件改名换内容（size 也变）→ 必须立刻读到新值，不能吃旧缓存
+        FILE *fp = std::fopen(TP("test_cache_phrases.txt"), "w");
+        if (fp) {
+            std::fputs("zzab=第一版\n", fp);
+            std::fclose(fp);
+        }
+        auto v1 = custom_phrase_lookup_ext("zzab", TP("test_cache_phrases.txt"));
+        check("短语缓存 v1 读到第一版", !v1.empty() && v1[0] == "第一版");
+        // 重复查一次走缓存，结果必须一致（不能因为缓存变成空）
+        auto v1b = custom_phrase_lookup_ext("zzab", TP("test_cache_phrases.txt"));
+        check("短语缓存 二次查询一致", v1b == v1);
+        // 2) 同路径改内容 → size 不同 → 缓存失效，读到第二版
+        fp = std::fopen(TP("test_cache_phrases.txt"), "w");
+        if (fp) {
+            std::fputs("zzab=第二版也更长\n", fp);
+            std::fclose(fp);
+        }
+        auto v2 = custom_phrase_lookup_ext("zzab", TP("test_cache_phrases.txt"));
+        check("短语缓存 v2 改文件后失效", !v2.empty() && v2[0] == "第二版也更长");
+        // 3) 用户短语覆盖内置同 abbr：内置 addr 必须被覆盖而不是追加一份
+        fp = std::fopen(TP("test_override_phrases.txt"), "w");
+        if (fp) {
+            std::fputs("addr=我的地址\n", fp);
+            std::fclose(fp);
+        }
+        auto ov = custom_phrase_lookup_ext("addr", TP("test_override_phrases.txt"));
+        int hits = 0;
+        for (auto &v : ov) if (v == "我的地址") ++hits;
+        check("用户短语覆盖内置 addr（不重复追加）", hits == 1);
+    }
+
     // english_autocomplete
     {
         auto ac = english_autocomplete("hel");

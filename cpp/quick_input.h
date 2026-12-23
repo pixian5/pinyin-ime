@@ -18,6 +18,7 @@
 #pragma once
 
 #include <ctime>
+#include <mutex>   // v0.9.648：用户短语表缓存要加锁（fcitx5 addon 可能多线程）
 #include <string>
 #include <vector>
 #include <cmath>

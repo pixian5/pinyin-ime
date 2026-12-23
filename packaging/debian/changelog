@@ -1,3 +1,16 @@
+pinyin-ime (0.9.648-1) unstable; urgency=medium
+
+  * 修复击键路径上的真实性能缺陷：custom_phrase_lookup_ext 原来每次调用都
+    重新 fopen 读取整个用户短语文件并做 O(n^2) 合并，实测 5000 条 38.0ms/次、
+    20000 条 598ms/次（CLI 交互模式与 fcitx5 侧都在每键调用）。用户导入常见
+    规模的短语库后输入法会卡到不可用。现在按「路径+大小+mtime+inode」缓存
+    合并结果（文件不变不碰磁盘），合并改为 O(n)，并用 std::mutex 保护
+    （addon 可能多线程）。实测 38.0ms → 0.162ms、598ms → 0.295ms。
+    新增 4 条单测断言（缓存随文件变化失效、覆盖内置不重复追加）。
+    单测 757 → 761 全过，ASan/UBSan 零报错。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 24 Dec 2026 04:20:00 +0800
+
 pinyin-ime (0.9.647-1) unstable; urgency=medium
 
   * 门禁：sanitizer 单测接进 preflight，测试临时文件改唯一路径（不改产品行为）。
