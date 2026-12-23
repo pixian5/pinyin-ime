@@ -1680,6 +1680,10 @@ check "make_release_dir 只校当前版本（VERSION_OVERRIDE 放过历史版）
 check "make_release_dir 用 chroot 内源码算指纹（防 rsync 没同步假绿）" \
     grep -qF 'channel_src_fingerprint .' scripts/make_release_dir.sh
 check "make_release_dir 校指纹失败不装配" grep -qF '产物不齐或不对版，未生成' scripts/make_release_dir.sh
+# 编译参数（hardening/优化级/LTO）一变，打字延迟可能跟着变——这条闸门要能量出来。
+check "A/B 性能对比脚本存在" test -x packaging/ab_perf_channels.sh
+check "A/B 脚本有「单轮太快=没读到 stdin」自检" grep -qF '低得不像真的' packaging/ab_perf_channels.sh
+check "A/B 脚本判据是 5% 才 WARN（不判红，避免噪声门禁）" grep -qF 'abs(pct) > 5' packaging/ab_perf_channels.sh
 
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
