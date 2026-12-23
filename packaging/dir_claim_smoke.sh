@@ -46,6 +46,9 @@ DEB_MAIN="$(pick_artifact "$(ra_names_kind deb | sed -n 1p)" || true)"
 DEB_CLI="$(pick_artifact "$(ra_names_kind deb | sed -n 2p)" || true)"
 TARBALL="$(pick_artifact "$(ra_names_kind tar)" || true)"
 WORK=${DIR_CLAIM_WORK:-/tmp/dir-claim-smoke}
+# 本夹具的断言与字体缓存无关，而 %post/%postrm 的 `fc-cache -f` 在本机单次 14s（见 lib 注释）。
+source "$(dirname "${BASH_SOURCE[0]}")/lib_empty_fontconfig.sh"
+pinyin_ime_speedup_fc_cache
 
 ok_n=0; fail_n=0
 ok()  { ok_n=$((ok_n+1));  printf '  ok   %s\n' "$1"; }

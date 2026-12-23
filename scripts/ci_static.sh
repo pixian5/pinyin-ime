@@ -890,6 +890,11 @@ check "longspan 断言真 root 目录零残留" grep -qF '真 root 上卸载后�
 check "dir_claim 夹具已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*dir_claim" scripts/preflight.sh'
 check "dir_claim 是可选步骤（不拖慢日常提交）" bash -c 'grep -q "^OPTIONAL_STEPS=.*dir_claim" scripts/preflight.sh'
 check "dir_claim 排在 longspan 之后" bash -c 'grep -q "^STEP_NAMES=.*longspan dir_claim" scripts/preflight.sh'
+# 2026-12-24：四个「真装→清场→复原」夹具统一让 fc-cache 走空配置（单次 14s → 0.4s）。
+# 三条守卫：lib 在、四个夹具真的调了、逃生口还在（想复现真实字体缓存开销时能关掉提速）。
+check "fc-cache 提速库存在且有逃生口" bash -c 'grep -q PINYIN_IME_REAL_FC_CACHE packaging/lib_empty_fontconfig.sh'
+check "dir_claim 夹具用 fc-cache 提速" bash -c 'grep -q pinyin_ime_speedup_fc_cache packaging/dir_claim_smoke.sh && grep -q pinyin_ime_speedup_fc_cache packaging/rpm_dir_claim_smoke.sh'
+check "mixed 夹具用 fc-cache 提速" bash -c 'grep -q pinyin_ime_speedup_fc_cache packaging/mixed_install_smoke.sh && grep -q pinyin_ime_speedup_fc_cache packaging/rpm_mixed_install_smoke.sh'
 check "dir_claim 夹具要求真 root" grep -qF '需要 root（要真装到 /usr 并动 dpkg）' packaging/dir_claim_smoke.sh
 check "dir_claim 夹具先确认目录真有 dpkg 归属" grep -qF 'dpkg -S "$d"' packaging/dir_claim_smoke.sh
 check "dir_claim 断言卸便携包后 dpkg 文件一个没少" grep -qF '官方包原有 $PRESENT_N 个文件一个没少' packaging/dir_claim_smoke.sh
