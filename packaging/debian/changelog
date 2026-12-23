@@ -1,3 +1,13 @@
+pinyin-ime (0.9.638-1) unstable; urgency=medium
+
+  * 新增目录归属夹具：先装官方 deb 让 dpkg 认领 /usr/share/libime 等目录，
+    再用便携包覆盖装到 / 并卸载，断言别人的目录与文件一个不少、
+    --check-install 仍 ok、卸载日志确有「跳过 N 个由系统包管理的文件」。
+  * preflight 新增可选步骤 dir_claim（排在 longspan 之后，自带 dpkg 复原）。
+  * 产品行为未改动。
+
+ -- pixian <pixian@localhost>  Wed, 23 Dec 2026 20:10:00 +0800
+
 pinyin-ime (0.9.637-1) unstable; urgency=medium
 
   * 便携包卸载补全目录清理：改为从安装清单反推目录、深度优先 rmdir，

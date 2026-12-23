@@ -15,9 +15,9 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan real_app_matrix release_artifacts)
+STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan dir_claim real_app_matrix release_artifacts)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
-OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan real_app_matrix release_artifacts)
+OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan dir_claim real_app_matrix release_artifacts)
 
 usage() {
     printf '用法: bash scripts/preflight.sh [--json] [--skip-bench] [--only <step>[,<step>...]] [--from <step>]\n'
@@ -25,7 +25,7 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
-    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、dir_claim（系统包占着目录时卸便携包不许误删）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
     printf '别名: docs -> docs_paths, allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
@@ -101,6 +101,9 @@ normalize_step() {
             ;;
         longspan|longspan_upgrade|upgrade_long)
             printf '%s\n' longspan
+            ;;
+        dir_claim|dirclaim|claim)
+            printf '%s\n' dir_claim
             ;;
         *)
             return 1
@@ -837,6 +840,50 @@ if should_run longspan; then
         run_step "longspan_upgrade.sh (0.9.243 -> 当前版)" "longspan" \
             sudo -n chroot "$LS_CHROOT" /bin/bash -lc \
             "cd $LS_REPO && exec bash packaging/longspan_upgrade.sh"
+    fi
+fi
+
+
+# v0.9.638：可选步骤——目录归属（系统包已占着目录时，卸便携包不许误删别人的目录与文件）。
+# 0.9.637 给 uninstall.sh 加的「真装到 / 时 dpkg/rpm 占用的目录不动」保护一直没被单独验过：
+# tar_smoke 用 DESTDIR 装到临时前缀，那里没有包数据库，整段 guard 被跳过；发布页复验验的是
+# 官方包自己的装卸，没有「系统包已占用」这个前提。现实里这个前提很常见（先装仓库 deb、
+# 再用便携包覆盖装一遍），一旦误删 /usr/share/libime 这类别人的目录就是把系统搞坏。
+# 必须排在 longspan 之后：两者都真装到 chroot /usr，脚本自带 dpkg 复原。
+if should_run dir_claim; then
+    DC_CHROOT="${PINYIN_IME_BENCH_CHROOT:-/home/user/chroots/noble24}"
+    DC_REPO="${PINYIN_IME_BENCH_CHROOT_REPO:-/src347}"
+    DC_VER="$(tr -d '[:space:]' < VERSION)"
+    DC_SRC="$ROOT/release/$DC_VER"
+    DC_OK=1; DC_WHY=""
+    if [ ! -d "$DC_CHROOT" ]; then
+        DC_OK=0; DC_WHY="缺 chroot $DC_CHROOT"
+    elif [ ! -f "$DC_SRC/pinyin-ime_${DC_VER}-1_amd64.deb" ] \
+        || [ ! -f "$DC_SRC/pinyin-ime-cli_${DC_VER}-1_amd64.deb" ] \
+        || [ ! -f "$DC_SRC/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" ]; then
+        DC_OK=0; DC_WHY="缺 release/$DC_VER 的三件产物（先跑 release_dir 步骤）"
+    fi
+    if [ "$DC_OK" -eq 0 ]; then
+        step=$((step + 1))
+        logf '\n=== [%d/%d] dir claim smoke ===\n' "$step" "$TOTAL"
+        logf 'SKIP: %s\n' "$DC_WHY"
+        record_step "dir_claim" 1 0 1
+        logf '=== [%d/%d] dir claim smoke SKIP (no seed, 0s) ===\n' "$step" "$TOTAL"
+    else
+        # 产物放进 chroot 仓库的 release/<ver>/（rsync 会排除 release，必须显式搬）
+        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime_${DC_VER}-1_amd64.deb" \
+            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime_${DC_VER}-1_amd64.deb" >/dev/null 2>&1 || true
+        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime-cli_${DC_VER}-1_amd64.deb" \
+            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-cli_${DC_VER}-1_amd64.deb" >/dev/null 2>&1 || true
+        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" \
+            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" >/dev/null 2>&1 || true
+        # 先同步当前源码（要用最新的 install.sh / uninstall.sh 逻辑）
+        sudo -n rsync -a --delete --exclude '.git' --exclude 'cpp/build' \
+            --exclude 'fcitx5-addon/build' --exclude 'dist' --exclude 'release' \
+            "$ROOT/" "$DC_CHROOT$DC_REPO/" >/dev/null 2>&1 || true
+        run_step "dir_claim_smoke.sh (系统包占目录时卸便携包)" "dir_claim" \
+            sudo -n chroot "$DC_CHROOT" /bin/bash -lc \
+            "cd $DC_REPO && exec env VERSION_OVERRIDE=$DC_VER bash packaging/dir_claim_smoke.sh"
     fi
 fi
 

@@ -1,3 +1,15 @@
+## v0.9.638（2026-12-23）
+
+- 新增 `packaging/dir_claim_smoke.sh`：0.9.637 加的「真装到 / 时被 dpkg/rpm 占用的目录不动」保护
+  此前从未被单独验过（`tar_smoke` 用 DESTDIR，那里没有包数据库，整段 guard 被跳过）。
+  夹具在 chroot 里建立真实前提：先装官方 deb 两件让 dpkg 认领
+  `/usr/share/fcitx5/addon`、`/usr/share/libime`、`/usr/share/fonts/truetype`、`/usr/share/pinyin-ime`，
+  再用便携包覆盖装到 `/`、跑便携包 `uninstall.sh`，断言 dpkg 认领的目录与 `dpkg -L` 的每个文件都还在、
+  `--check-install` 仍 ok、卸载日志确实报了「跳过 N 个由系统包管理的文件」（N>0，guard 真跑过）。
+- preflight 新增可选步骤 `dir_claim`（`--with-packages` 或 `--only dir_claim`），排在 longspan 之后，
+  自带 dpkg 状态复原；缺 chroot 或缺 `release/<ver>` 三件产物时如实 SKIP。
+- 产品行为未改动。
+
 ## v0.9.637 (2026-12-23)
 
 - **便携包卸载只删文件、不删目录**：`uninstall.sh` 只 rmdir 一串**硬编码**路径，

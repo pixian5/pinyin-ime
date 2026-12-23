@@ -879,6 +879,19 @@ check "longspan 装/卸有硬超时" grep -qF 'timeout -k 10 300 sh "$script"' p
 check "longspan 三个装/卸都走统一封装" bash -c '[ "$(grep -c "run_pkg_script \"\$WORK/" packaging/longspan_upgrade.sh)" -eq 3 ]'
 check "longspan 断言真 root 目录零残留" grep -qF '真 root 上卸载后目录零残留' packaging/longspan_upgrade.sh
 
+# v0.9.638：目录归属夹具。0.9.637 的「被 dpkg/rpm 占用的目录不动」保护此前从没被单独验过
+# （tar_smoke 用 DESTDIR 没有包数据库，发布页复验没有「系统包已占住」这个前提）。
+check "dir_claim 夹具已接入 preflight" bash -c 'grep -q "^STEP_NAMES=.*dir_claim" scripts/preflight.sh'
+check "dir_claim 是可选步骤（不拖慢日常提交）" bash -c 'grep -q "^OPTIONAL_STEPS=.*dir_claim" scripts/preflight.sh'
+check "dir_claim 排在 longspan 之后" bash -c 'grep -q "^STEP_NAMES=.*longspan dir_claim" scripts/preflight.sh'
+check "dir_claim 夹具要求真 root" grep -qF '需要 root（要真装到 /usr 并动 dpkg）' packaging/dir_claim_smoke.sh
+check "dir_claim 夹具先确认目录真有 dpkg 归属" grep -qF 'dpkg -S "$d"' packaging/dir_claim_smoke.sh
+check "dir_claim 断言卸便携包后 dpkg 文件一个没少" grep -qF '官方包原有 $PRESENT_N 个文件一个没少' packaging/dir_claim_smoke.sh
+check "dir_claim 认「跳过 N 个由系统包管理的文件」为 guard 生效证据" grep -qF '个由系统包管理的文件' packaging/dir_claim_smoke.sh
+check "dir_claim 用装前快照避开 path-exclude 假红" grep -qF 'present-before.txt' packaging/dir_claim_smoke.sh
+check "dir_claim 卸完仍 --check-install ok" grep -qF 'RESULT' packaging/dir_claim_smoke.sh
+check "dir_claim 塞无主探针验「别人的文件不许删」" grep -qF '__dir_claim_probe' packaging/dir_claim_smoke.sh
+
 # v0.9.637：`script -qec` 要等所有占着 pts 的进程退出才返回。矩阵留下的客户端进程
 # （那些「窗口未出现」的）挂着 pty，于是矩阵跑完 111s、进程却在原地空等——门禁第 23 步
 # 实测卡了 20+ 分钟，日志一行不动。修法：setsid + 看门狗（先 TERM 后 KILL），

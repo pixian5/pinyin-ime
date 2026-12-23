@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.637`
+当前源码版本：`0.9.638`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -42,8 +42,9 @@ tar xzf pinyin-ime-runtime-<ver>-x86_64.tar.gz && cd pinyin-ime-runtime-<ver>-x8
 
 ## 本地门禁与失败归因（托管 CI 段落已作废）
 
-> **当前口径（0.9.633）**：托管 CI 已移除（commit `3581e28`），所有门禁只在云电脑本地跑
-> `sudo -n bash scripts/preflight.sh --with-packages`，**共 23 步**（第 2 步 `docs_paths` 检查上手文档），
+> **当前口径（0.9.638）**：托管 CI 已移除（commit `3581e28`），所有门禁只在云电脑本地跑
+> `sudo -n bash scripts/preflight.sh --with-packages`，**共 24 步**（第 2 步 `docs_paths` 检查上手文档，
+> 末段 `dir_claim` 验目录归属），
 > 末行 `PREFLIGHT OK` 即全过；`--only` / `--from` 可裁步骤。
 > 本节下面关于 GitHub Actions、`npm run history:sync`、`preflight-summary.js`、「完整 6 步」的描述
 > **都是托管 CI 还在时的历史记录**，保留是为了能读懂 `bench/perf-history.tsv` 里的老数据，不要再照它执行。
@@ -63,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **目录归属夹具：别人占着目录时卸便携包不许误删（0.9.638）**：0.9.637 加的「真装到 `/` 时被 dpkg/rpm 占用的目录不动」保护**从没被单独验过**——`tar_smoke` 用 `DESTDIR` 装到临时前缀（那里没有包数据库，整段 guard 被跳过），发布页复验验的是官方包自己的装卸（前提是目录无主）。本轮补 `packaging/dir_claim_smoke.sh`：在 chroot 里先装官方 deb 两件让 dpkg 认领 `/usr/share/fcitx5/addon`、`/usr/share/libime`、`/usr/share/fonts/truetype`、`/usr/share/pinyin-ime`（4/4 有主），再放 3 枚**无主**探针（用户自己也会往 libime/addon/conf 放东西），然后用便携包覆盖装到 `/`、跑 `uninstall.sh`，断言日志确有「跳过 **17** 个由系统包管理的文件」、4 个目录 + 30 个盘上实存文件 + 3 个无主探针一个没少、`--check-install` 仍 ok —— **13/13 ok**。顺带踩到一个假红：拿 `dpkg -L` 全量比对会撞上 Ubuntu 默认 `path-exclude=/usr/share/doc/*`（dpkg 自己就没放那些 doc 文件），报 6 条莫须有的 FAIL，口径改成「装后快照 vs 卸后盘面」。preflight 新增可选步骤 `dir_claim`（排在 `longspan` 之后，自带 dpkg 复原，缺 chroot/缺 `release/<ver>` 三件产物如实 SKIP），`ci_static` +10 条守卫。详见 [正文](docs/20261223-1839-目录归属夹具-豆包.md) · [当前开发进度](docs/20261223-1839-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1839-下一步待实现-豆包.md)。
 - **便携包卸载：文件删干净了、目录整片留着（0.9.637）**：`uninstall.sh` 的目录清理是一串**硬编码** `rmdir`，而那串是 0.9.x 早期布局（`usr/share/fcitx5/addon`、`usr/share/libime`…），与现在的安装树（`usr/share/pinyin-ime/scripts`、`usr/share/fonts/truetype/pinyin-ime`、`usr/lib/<triplet>/fcitx5`）对不上——实测装进空前缀再卸掉，文件一条不剩，`usr/share/pinyin-ime{,/scripts}`、`fonts/truetype/pinyin-ime`、`doc/pinyin-ime` 四片空目录全留着；而「零残留」断言只核清单里的**文件**，天然看不见这一半。改为从清单反推各级 `dirname`、深度优先 `rmdir`、只删空的，并显式给出系统目录停止表（fcitx5/字体/libime 数据/etc），真装到 `/` 时再叠 `dpkg -S`/`rpm -qf` 占用判断。`tar_smoke` 加 4 条目录断言 + 「扫描到 0 个目录算失败」+ 2 条「别人的文件不许删」+ 一条**负对照**（把 `rmdir` 关掉，四条目录断言必须 4/4 变红，否则断言就是恒绿）。详见 [正文](docs/20261223-1640-便携包卸载目录零残留-豆包.md) · [当前开发进度](docs/20261223-1640-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1640-下一步待实现-豆包.md)。
 - **包名现在也是命令（0.9.636）**：包叫 `pinyin-ime`、命令叫 `pinyin_ime_cli`，用户第一反应就是敲 `pinyin-ime --check-install`（0.9.632 之前的手册正是这么写的）。现在三条通道都装 `/usr/bin/pinyin-ime` —— 指向 `pinyin_ime_cli` 的符号链接（不是拷贝，否则升级后两份二进制会各老各的）。顺带挖出一个卸载漏洞：便携 tar 的清单只收 `-type f`，**符号链接不进清单**，于是装了却卸不掉、留一个悬空链接；而残留核对用的 `[ -e ]` 对悬空链接判 false，连冒烟都看不见。清单改 `-type f -o -type l`、卸载与核对改 `-L` 判。详见 [正文](docs/20261223-1530-包名当命令与符号链接卸载漏洞-豆包.md) · [当前开发进度](docs/20261223-1530-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1530-下一步待实现-豆包.md)。
 - **rpm / 便携 tar 的文档命令也进复验（0.9.635）**：上一版把 deb 的 `apt-get install` 接进了发布页复验，可另外两条通道的用户路径其实都没被真跑过——`rpm_smoke` 用 `rpm --root` 隔离 + `--noscripts`（隔离 root 没有 `/bin/sh`，`%post` 从来不执行，而它干的是 `fc-cache -f` 刷字体缓存），`tar_smoke` 用 `DESTDIR` 装到临时前缀（从不写真实 `/usr`）。现在两条都按 README 原样在真 root 各跑一遍：`rpm -Uvh ./*.rpm`（只加 `--nodeps`，因为 Ubuntu 的 rpmdb 里没有 glibc 的 Provide，原样跑必然刷一屏 `is needed by`——那是测试环境不是包；依赖声明另用 `rpm -qpR` 断言 `libime-data`/`fcitx5`）与 `tar xzf … && ./install.sh`（装完自检 + 出字 + `./uninstall.sh` 断言零残留）。失败 exit 10 / 11。详见 [正文](docs/20261223-2055-rpm与tar文档命令真跑-豆包.md) · [当前开发进度](docs/20261223-2055-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-2055-下一步待实现-豆包.md)。
