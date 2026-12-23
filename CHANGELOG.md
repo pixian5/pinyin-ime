@@ -1,3 +1,14 @@
+## v0.9.632 (2026-12-23)
+
+- 新 `scripts/check_docs_paths.sh`：上手文档（INSTALL / QUICKSTART / TROUBLESHOOTING）里的
+  仓库内路径、相对链接、命令名必须真的存在；`--self-test` 用正负样本自证有效
+  （坏路径 / 坏命令名 / 坏链接三种都必须判红）。
+- `preflight` 新增第 2 步 `docs_paths`（1s 级，别名 `docs`），`ci_static` 新增 6 条守卫。
+- 修上手文档真实错误：① 自检命令写成包名 `pinyin-ime --check-install`（实为 `pinyin_ime_cli`）；
+  ② 自检项数「五项」→ 实际八项；③ 构建脚本指向不存在的 `build_native.sh` / `build_cpp.sh`；
+  ④ S3 段标注为 0.9.77 期历史通道，并指向当前 deb/rpm/tar 三通道。
+- 产品行为无改动（未改任何 C++/addon 代码）。
+
 ## v0.9.631 (2026-12-23)
 
 - 新 `scripts/xvfb_util.py`：起 Xvfb 的公共实现（逐个号真起一次、起不来换号、失败带出 Xvfb 自己的最后一行）。

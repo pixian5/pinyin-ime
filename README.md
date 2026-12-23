@@ -1,7 +1,7 @@
 # pinyin-ime
 
 ## 当前版本
-当前源码版本：`0.9.631`
+当前源码版本：`0.9.632`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -54,6 +54,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 ## 【当前开发进度】【下一步待实现】
 - **发布通道落地：v0.9.619 起有正式下载入口（0.9.620）**：此前「发版」只到「装配 `release/<ver>/` + sha256 自检」，谁都拿不到——最后一个 tag 停在 `v0.9.252`，之后 360+ 个版本没有出口。新增 `scripts/publish_release.sh`（校验 SHA256SUMS 全过 → 打 tag → `gh release create` → 上传 4 产物 + SHA256SUMS + INSTALL/KNOWN-LIMITS，幂等、支持 `--dry-run`/`--force`），v0.9.619 已发出并实测「下载回来 sha256 对得上」。同时修 `INSTALL.md` 两处文案：deb 段补「先确认 `libime-data` 在 + `--check-install`」的可复制命令；更正 runtime 包「不含词典」的过时说法（实测自包含 `sc.dict`/`zh_CN.lm`）。详见 [正文](docs/20261223-0435-发布通道落地与INSTALL文案修实-豆包.md) · [当前开发进度](docs/20261223-0435-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0435-下一步待实现-豆包.md)。
 
+- **上手文档当测试跑（0.9.632）**：INSTALL.md 让人跑 `pinyin-ime --check-install`——可执行文件其实叫 `pinyin_ime_cli`（`pinyin-ime` 只是包名），用户第一条命令就 command not found；同一份文档还让人跑 `scripts/build_native.sh` / `scripts/build_cpp.sh`，这两个文件不存在；自检项数写「五项」实际八项；S3 段还停 0.9.77。这类错误没有任何门禁会红，所以新增 `scripts/check_docs_paths.sh`（路径/链接/命令名三查 + `--self-test` 正负样本），接成 preflight 第 2 步 `docs_paths`（1s 级）。详见 [正文](docs/20261223-1210-上手文档当测试跑-豆包.md) · [当前开发进度](docs/20261223-1210-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1210-下一步待实现-豆包.md)。
 - **Xvfb 公共实现（0.9.631）**：6 个脚本各写一遍「`find_display()` → `Popen(Xvfb)` → 等 socket」，收编成 `scripts/xvfb_util.py`；判定归属改成比对 socket 的 inode/mtime（只看「socket 在 + 进程活着」会**把别人的 display 当成自己的**，自测已复现）。顺带修掉两个长期红着的手工工具：GTK 真桌面基线刷新 + 抖动用例换稳定长句（**5/5**）、Qt（**3/3**）、字体回归在 chroot 缺 `stalonetray` 时不再崩。详见 [正文](docs/20261223-1125-Xvfb公共实现-豆包.md) · [当前开发进度](docs/20261223-1125-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1125-下一步待实现-豆包.md)。
 - **便携 tar 升级复验（0.9.630）**：`tar_smoke` 早有 `--old-tar`，但发布页复验没喂它——它只能挑 chroot 里本机构建的旧包。现在把发布页上一版的 runtime tar 也下下来当起点，日志打「tar 升级断言起点」。至此 deb / rpm / tar 三条通道的升级断言全部以发布页附件为起点。详见 [正文](docs/20261223-1030-便携tar升级复验-豆包.md) · [当前开发进度](docs/20261223-1030-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1030-下一步待实现-豆包.md)。
 - **发布包 fcitx5 真加载复验（0.9.629）**：`--check-install` 与 CLI 出字都不经过 fcitx5，而用户装完第一件事是面板里看到「拼音」并打字。现在装完 deb 立刻跑 `addon_runtime_smoke.sh`（`SMOKE_SO` 指向已装的 `.so`），断言 fcitx5 真加载 addon 并注册输入法；失败 exit 8。踩到的坑：该段原来放在 `dpkg -r` 之后，addon 已被删，必红——`ci_static` 加了位置守卫。详见 [正文](docs/20261223-0940-发布包fcitx5真加载-豆包.md) · [当前开发进度](docs/20261223-0940-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0940-下一步待实现-豆包.md)。
@@ -118,7 +119,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 - **deb 打包链真 bug（0.9.570）**：真跑 `dpkg-buildpackage` 发现 `debian/compat` 内容错（自 v0.9.139）、`control` 缺 `debhelper`、CMake 生成器冲突，均已修；`changelog` 从 0.9.332 追到 0.9.570。详见 [正文](docs/20261221-2200-deb打包链真bug-豆包.md) · [当前开发进度](docs/20261221-2200-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2200-下一步待实现-豆包.md)。
 - **冒烟补词库/重排断言（0.9.569）**：`addon_runtime_smoke.sh` 追加 `bundled lexicon loaded words>=1` 与 `char rerank model vocab>=1000`（当前 3929），把「文件在」推进到「内容真被读入」；`startup warmup` 仅观测。详见 [正文](docs/20261221-2143-冒烟补词库与重排断言-豆包.md) · [当前开发进度](docs/20261221-2143-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2143-下一步待实现-豆包.md)。
 - **addon 运行期冒烟（0.9.568）**：`scripts/addon_runtime_smoke.sh` 用 Xvfb + dbus 起无头 fcitx5，断言 addon 真的被 `Loaded`、`pinyinime: loaded lm=`、`DATA | lm`、输入法已注册；默认用刚编出的 `.so` 替换后冒烟（跑完恢复），门禁 11 → **12 步**（12s）。详见 [正文](docs/20261221-2137-addon运行期冒烟-豆包.md) · [当前开发进度](docs/20261221-2137-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2137-下一步待实现-豆包.md)。
-- **自检 JSON 出口（0.9.567）**：`pinyin-ime --check-install --json` 输出单行 JSON（`result` / `exit` / `reasons[]` / `items[]` 含 `hint`），`exit` 与真实退出码一致，装机脚本可直接 `| jq -r .result`；文本输出与 0.9.566 逐字不变。详见 [正文](docs/20261221-2111-自检JSON机器可读-豆包.md) · [当前开发进度](docs/20261221-2111-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2111-下一步待实现-豆包.md)。
+- **自检 JSON 出口（0.9.567）**：`pinyin_ime_cli --check-install --json` 输出单行 JSON（`result` / `exit` / `reasons[]` / `items[]` 含 `hint`），`exit` 与真实退出码一致，装机脚本可直接 `| jq -r .result`；文本输出与 0.9.566 逐字不变。详见 [正文](docs/20261221-2111-自检JSON机器可读-豆包.md) · [当前开发进度](docs/20261221-2111-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2111-下一步待实现-豆包.md)。
 - **自检提示可执行化（0.9.566）**：`--check-install` 每个原因词后跟一行 `HINT | <code>: <动作>`（装哪个包/复制到哪/重启 fcitx5）；新增 `PINYIN_IME_SHARE_DIR` / `PINYIN_ADDON_DIR` 覆盖，消除 `/usr/local`、chroot、自编译场景的假 miss。详见 [正文](docs/20261221-2056-自检HINT与目录覆盖-豆包.md) · [当前开发进度](docs/20261221-2056-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2056-下一步待实现-豆包.md)。
 - **自检进门禁 + 写进安装文档（0.9.565）**：`scripts/install_selftest.sh` 在 chroot 内跑 `--check-install` 并断言 `RESULT ok`，preflight 10 → **11 步**（1s）；`INSTALL.md`/`QUICKSTART.md` 把自检写成「装完第一条命令」。详见 [正文](docs/20261221-2037-安装自检入门禁与安装文档-豆包.md) · [当前开发进度](docs/20261221-2037-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2037-下一步待实现-豆包.md)。
 - **安装自检 `--check-install`（0.9.564）**：一条只读命令检查「数据新旧 / 词典 / addon / 补充词库 / 字符重排」五项，`RESULT` 行汇总 + 退出码 0/1/2。装完先跑这条，能把「打字不准」直接归因到旧数据或缺文件。与旧 `--doctor` 并存。详见 [正文](docs/20261221-2027-CLI安装自检check-install-豆包.md) · [当前开发进度](docs/20261221-2027-当前开发进度-豆包.md) · [下一步待实现](docs/20261221-2027-下一步待实现-豆包.md)。

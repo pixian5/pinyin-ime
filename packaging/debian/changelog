@@ -1,3 +1,14 @@
+pinyin-ime (0.9.632-1) unstable; urgency=medium
+
+  * 新 scripts/check_docs_paths.sh：上手文档（INSTALL/QUICKSTART/TROUBLESHOOTING）的
+    仓库内路径、相对链接、命令名必须真的存在；自带 --self-test 正负样本
+  * preflight 新增第 2 步 docs_paths（1s 级），ci_static 新增 6 条守卫
+  * 修上手文档真实错误：自检命令名写成包名 pinyin-ime（实为 pinyin_ime_cli）、
+    自检项数「五项」→ 八项、构建脚本指向不存在的 build_native.sh/build_cpp.sh、
+    S3 段标注为 0.9.77 期历史通道
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 12:10:00 +0800
+
 pinyin-ime (0.9.631-1) unstable; urgency=medium
 
   * 新 scripts/xvfb_util.py：起 Xvfb 的公共实现（真起一次-换号重试-带出 Xvfb 自己的最后一行）

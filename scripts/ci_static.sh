@@ -830,6 +830,15 @@ done
 check "字体回归缺托盘不崩" grep -qF 'stalonetray 未安装' scripts/font_regression_252.py
 check "真桌面基线用稳定长句" grep -qF 'jintiantianqihenhao' scripts/real_desktop_249.py
 
+# v0.9.632：上手文档必须能被照抄执行（0.9.631 前 INSTALL.md 让人跑 `pinyin-ime --check-install`，
+# 可执行文件其实叫 pinyin_ime_cli；还让人跑两个根本不存在的构建脚本）。
+check "上手文档路径/链接/命令名巡检" bash scripts/check_docs_paths.sh
+check "巡检自测覆盖正负样本" bash scripts/check_docs_paths.sh --self-test
+check "INSTALL 用真实自检命令名" grep -qF 'pinyin_ime_cli --check-install' INSTALL.md
+check "QUICKSTART 用真实自检命令名" grep -qF 'pinyin_ime_cli --check-install' QUICKSTART.md
+check "INSTALL 不再指向不存在的构建脚本" bash -c '! grep -qE "bash scripts/build_(native|cpp)\.sh" INSTALL.md'
+check "INSTALL 的 S3 段已标注历史" grep -qF '历史通道（S3' INSTALL.md
+
 check "门禁采样前接入机型校验" grep -q 'check_host_model.py' scripts/gate-stable.sh
 check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gate-decode.sh
 check "门禁稳定入口读统一阈值" grep -q 'perf_thresholds.py' scripts/gate-stable.sh

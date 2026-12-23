@@ -3,11 +3,17 @@
 ## 装完先自检（推荐第一条命令）
 
 ```bash
-pinyin-ime --check-install
+pinyin_ime_cli --check-install
 ```
 
-五项一起看：语言模型/词典（大小、日期、是否 `AGE=old`）、addon 是否在 fcitx5 addondir、
-`lexicon.txt`（补充词库）、`char_trigram.bin`（字符重排）。
+> 命令名是 **`pinyin_ime_cli`**（下划线，无连字符）；`pinyin-ime` 是**软件包名**，不是可执行文件。
+> 0.9.632 前的本文档把这条命令写成了「包名 + `--check-install`」（`pinyin-ime` 是**包名**），
+> 照抄会得到 command not found。
+
+八项一起看（每项一行 `DOCTOR | <名字> <路径> size= mtime=`，最后一行 `DOCTOR | RESULT ...`）：
+`lm` 语言模型、`dict` 词典（大小、日期，数据过旧会标 `AGE=old`）、`addon` 是否在 fcitx5 addondir、
+`lexicon.txt` 补充词库、`char_trigram.bin` 字符重排、`font` / `font_match` 候选窗字体与匹配结果、
+`user_dict.py` 用户词库脚本。
 
 - `RESULT ok` → 装齐了，退出码 0；
 - `RESULT warn data-old,…` → 数据是旧版（实测旧数据比参考数据低约 11pp），建议升级 libime-data；
@@ -50,7 +56,13 @@ sudo dpkg -i ./pinyin-ime_<ver>-1_amd64.deb && sudo dpkg -i ./pinyin-ime-cli_<ve
 四条路径可用 `bash packaging/deb_upgrade_smoke.sh` 在任何 chroot 里复跑（脚本会造一个 0.9.332 形态的假包，
 逐条断言 apt / `--auto-deconfigure` / 先主后 cli 三条成功路径，以及「无 `--auto-deconfigure` 时必须被 Breaks 拦住」的负对照）。
 
-## 快速安装（从 S3 下载预构建产物）
+## 历史通道（S3，0.9.77 期，openEuler 22.03 aarch64）
+
+> **这不是当前版本的分发方式。** 当前版本只走上面三种通道：deb（Debian/Ubuntu）、rpm、便携 tar，
+> 产物在 GitHub Release `v0.9.6xx` 页，并用 `scripts/verify_release_artifacts.sh` 逐版真装复验。
+> 下面这一节保留给「当年那台 openEuler aarch64 机器」的人，内容和命令都停在 0.9.77，不再更新；
+> `scripts/download_from_s3.sh` / `scripts/upload_to_s3.sh` 也仍在（未删），但默认路径里没有新版本。
+
 
 > 适用于 openEuler 22.03 aarch64，已预构建好的二进制可直接下载使用。
 > 最新版本：**v0.9.77**（含 fcitx5 桌面集成 + Web 演示 + 纠错模块）
@@ -194,12 +206,15 @@ source ./setup_env.sh
 ### 3. 构建
 
 ```bash
-# 构建 fcitx5 + libime (首次，约30分钟)
-bash scripts/build_native.sh
+# 构建 fcitx5 + libime (首次，约30分钟；conda-forge 工具链，x86_64)
+bash scripts/build_native_x86_64.sh
 
-# 构建 CLI + addon
-bash scripts/build_cpp.sh
+# 只要 CLI + addon（依赖系统已装 fcitx5/libime 开发包）
+bash scripts/addon_build_test.sh && bash scripts/rebuild_gate_cli.sh
 ```
+
+> 0.9.632 前的本文档写的是 build_native.sh / build_cpp.sh（无 `scripts/` 前缀），这两个文件**不存在**。
+> 另有 `scripts/build_full_source.sh` 是不依赖 conda 的从零编译路径（早期 aarch64 期用过，现状见其文件头注释）。
 
 ### 4. 预热学习数据
 
@@ -322,7 +337,7 @@ pip install pypinyin
 which gcc cmake ninja micromamba
 
 # 重新构建
-bash scripts/build_native.sh 2>&1 | tee build.log
+bash scripts/build_native_x86_64.sh 2>&1 | tee build.log
 ```
 
 ## 性能

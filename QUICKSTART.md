@@ -27,7 +27,7 @@ fcitx5 自启、默认输入法就是 pinyinime，Ctrl+Space 即可打中文。
 ## 装完第一条命令：自检
 
 ```bash
-pinyin-ime --check-install
+pinyin_ime_cli --check-install
 # DOCTOR | lm … size=… mtime=… [AGE=old]
 # DOCTOR | addon … / not-found
 # DOCTOR | lexicon.txt … / missing

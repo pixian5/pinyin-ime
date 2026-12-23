@@ -15,7 +15,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-STEP_NAMES=(ci_static test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan real_app_matrix release_artifacts)
+STEP_NAMES=(ci_static docs_paths test_changelog_sequence test_version_mirrors classifier_unit_tests cpp_unit_tests addon_build addon_smoke install_selftest probe_fixture bench_snapshot peak30 path_consistency file_matrix_self_test addon_prefix share_dir tar_smoke all_smoke release_dir deb_perf longspan real_app_matrix release_artifacts)
 # v0.9.596：可选步骤（--with-packages 才跑，或 --only 显式点名）。
 OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan real_app_matrix release_artifacts)
 
@@ -28,13 +28,16 @@ usage() {
     printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
-    printf '别名: allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
+    printf '别名: docs -> docs_paths, allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n'
 }
 
 normalize_step() {
     case "$1" in
         ci_static|ci_static.sh)
             printf '%s\n' ci_static
+            ;;
+        docs_paths|docs|docspaths)
+            printf '%s\n' docs_paths
             ;;
         test_changelog_sequence|changelog_sequence|changelog)
             printf '%s\n' test_changelog_sequence
@@ -107,7 +110,7 @@ normalize_step() {
 
 show_steps() {
     printf '可用步骤: %s\n' "${STEP_NAMES[*]}" >&2
-    printf '别名: version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n' >&2
+    printf '别名: docs -> docs_paths, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke\n' >&2
 }
 
 unknown_step() {
@@ -464,6 +467,11 @@ preflight_ensure_gate_cli
 
 if should_run ci_static; then
     run_step "ci_static.sh" "ci_static" bash scripts/ci_static.sh
+fi
+if should_run docs_paths; then
+    # v0.9.632：上手文档必须能被照抄执行（路径/链接/命令名）。1s 级，独立成步而不是塞进
+    # ci_static，是为了坏文档时一眼看出「是文档错了」而不是「代码守卫挂了一堆」。
+    run_step "check_docs_paths.sh" "docs_paths" bash scripts/check_docs_paths.sh
 fi
 if should_run test_changelog_sequence; then
     run_step "test_changelog_sequence.sh" "test_changelog_sequence" \
