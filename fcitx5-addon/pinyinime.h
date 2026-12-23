@@ -405,6 +405,10 @@ private:
     std::mutex cloudMutex_;
     std::unordered_set<std::string> cloudInFlight_;
     std::string userHistPath_, userDictPath_;
+    // v0.9.649：用户自定义快捷词文件（CLI --phrase-add/--phrase-del 维护的那个）。
+    // 之前 addon 只查内置 26 条内置短语，用户自己加的短语在真实输入法里**完全不生效**，
+    // 只有 CLI 交互模式能用 —— 维护工具和使用入口之间断了。这里补上，路径与 CLI 完全一致。
+    std::string userPhrasePath_;
     // v0.9.248：大文本词库后台 mmap/扫描，首键不被 50 万词阻塞。
     std::shared_ptr<MmapTextDict> extraText_;
     std::mutex extraTextMutex_;

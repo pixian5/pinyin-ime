@@ -1,3 +1,21 @@
+pinyin-ime (0.9.649-1) unstable; urgency=medium
+
+  * 修复功能断链：用户自定义快捷词在 fcitx5 里完全不生效。
+    CLI 有 --phrase-add/--phrase-del/--phrase-list 维护
+    $UserDataDir/custom_phrases.txt，但 addon 只调 custom_phrase_lookup()
+    （只查 26 条内置短语），从不读该文件 —— 用户加的词只有 CLI 交互模式能用，
+    真实输入法里查不到。现在 addon 改走 custom_phrase_lookup_ext(
+    compactRaw, userPhrasePath_)，路径与 CLI 完全一致，两个入口共用一份短语表；
+    文件改动立刻生效（缓存按 mtime/size/inode 失效）。
+  * custom_phrase_lookup_ext 增加「abbr 首字节」位图预筛：addon 侧每次按键都会
+    调它，首字节对不上直接返回，避免用户短语库大时每键都付全表遍历。
+  * 门禁：ci_static 新增 5 条守卫（调用形态/传参/不许回退/路径字面量与 CLI
+    一致/挂在 UserDataDir 下）；addon_build 新增产物级断言
+    （libpinyinime.so 必须含 custom_phrases.txt 与 |missing 两个字面量）。
+  * 单测 761 → 765（新增首字节预筛 4 条），ASan/UBSan 零报错。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 24 Dec 2026 05:55:00 +0800
+
 pinyin-ime (0.9.648-1) unstable; urgency=medium
 
   * 修复击键路径上的真实性能缺陷：custom_phrase_lookup_ext 原来每次调用都

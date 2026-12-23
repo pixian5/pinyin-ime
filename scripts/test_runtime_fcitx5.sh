@@ -126,6 +126,17 @@ except Exception as e:
 PY
 fi
 
+# v0.9.649：端到端验「用户自定义快捷词在 fcitx5 里真的生效」。
+# 设置 PINYINIME_TEST_CUSTOM_PHRASE="addr=我的地址" 时，启动 fcitx5 前把这条写进
+# $HOME/.local/share/pinyin-ime/custom_phrases.txt（addon 的 UserDataDir 默认值）。
+# 用途：v0.9.648 及之前 addon 只查内置 26 条内置短语，用户用 CLI --phrase-add 加的短语
+# 在真实输入法里查不到（维护工具与使用入口断链），这个开关是那条链路的回归守卫。
+if [ -n "${PINYINIME_TEST_CUSTOM_PHRASE:-}" ]; then
+    mkdir -p "$HOME_DIR/.local/share/pinyin-ime"
+    printf '%s\n' "$PINYINIME_TEST_CUSTOM_PHRASE" \
+        > "$HOME_DIR/.local/share/pinyin-ime/custom_phrases.txt"
+fi
+
 # 真实上屏参数：默认仍是 nihao→你好；可用环境变量做多短语验收。
 TYPE_INPUT="${PINYINIME_TEST_INPUT:-nihao}"
 TYPE_EXPECT="${PINYINIME_TEST_EXPECT:-你好}"

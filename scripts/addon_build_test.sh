@@ -61,5 +61,17 @@ if [ -z "$SO" ] || [ ! -s "$SO" ]; then
     exit 3
 fi
 SIZE=$(stat -c %s "$SO" 2>/dev/null || echo 0)
-echo "ADDON BUILD | OK libpinyinime.so size=$SIZE"
+# v0.9.649：产物级守卫——用户自定义快捷词那条链路必须真的编进 addon。
+# 「custom_phrases.txt」是 addon 自己拼路径的字面量；「|missing」只出现在
+# quick_input_typing.h 的 custom_phrase_lookup_ext 里（缓存 key 的缺失分支），
+# 它出现在 .so 里就证明那个 inline 函数确实被 addon 内联进来了。
+# 这两条能抓住「源码改了但编出来的 so 还是旧路径/旧函数」这类假绿。
+MISSING_STR=$(strings "$SO" 2>/dev/null | grep -c '^|missing$' || true)
+PHRASE_STR=$(strings "$SO" 2>/dev/null | grep -c 'custom_phrases.txt' || true)
+if [ "${PHRASE_STR:-0}" -lt 1 ] || [ "${MISSING_STR:-0}" -lt 1 ]; then
+    echo "ADDON BUILD | 产物缺用户短语链路：custom_phrases.txt=${PHRASE_STR:-0} |missing=${MISSING_STR:-0}" >&2
+    echo "  （期望都 >=1：说明 addon 没调 custom_phrase_lookup_ext，或 so 是旧的）" >&2
+    exit 3
+fi
+echo "ADDON BUILD | OK libpinyinime.so size=$SIZE（短语链路 custom_phrases.txt=${PHRASE_STR} |missing=${MISSING_STR}）"
 exit 0

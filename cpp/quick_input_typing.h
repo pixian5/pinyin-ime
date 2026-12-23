@@ -226,9 +226,16 @@ merge_custom_phrases(const std::string &user_file = "") {
 inline std::vector<std::string>
 custom_phrase_lookup_ext(const std::string &input,
                           const std::string &user_file = "") {
+    // v0.9.649：缓存里加一张「abbr 首字节」位图。起因是 addon 侧现在也走这个函数（用户短语
+    // 在输入法里第一次真的生效），而它在**每一次按键**上跑；用户短语库两万条时两遍全表遍历
+    // 约 0.3ms，敲普通拼音也要付。首字节对不上就绝不可能匹配，先弹掉绝大多数按键。
+    struct Cache {
+        std::string key;
+        std::vector<std::pair<std::string, std::string>> phrases;
+        bool first_byte[256] = {};   // abbr 第一个字节是否出现过
+    };
     static std::mutex mu;
-    static std::string cached_key;
-    static std::vector<std::pair<std::string, std::string>> cached;
+    static Cache cache;
     std::lock_guard<std::mutex> lk(mu);
     std::string key = user_file;
     if (!user_file.empty()) {
@@ -241,15 +248,31 @@ custom_phrase_lookup_ext(const std::string &input,
             key += "|missing";
         }
     }
-    if (key != cached_key) {
-        cached = merge_custom_phrases(user_file);
-        cached_key = key;
+    if (key != cache.key) {
+        cache.phrases = merge_custom_phrases(user_file);
+        cache.key = key;
+        for (bool &b : cache.first_byte) b = false;
+        for (const auto &p : cache.phrases) {
+            if (!p.first.empty()) {
+                cache.first_byte[static_cast<unsigned char>(p.first[0])] = true;
+            }
+        }
     }
     std::vector<std::string> result;
-    for (auto &p : cached) {
+    // 空输入保持原语义（把所有非空 abbr 都当前缀匹配列出来），不做预筛。
+    if (input.empty()) {
+        for (auto &p : cache.phrases) {
+            if (!p.first.empty()) result.push_back(p.second);
+        }
+        return result;
+    }
+    if (!cache.first_byte[static_cast<unsigned char>(input[0])]) {
+        return result;   // 首字节不在短语表里，必然无命中
+    }
+    for (auto &p : cache.phrases) {
         if (p.first == input) result.push_back(p.second);
     }
-    for (auto &p : cached) {
+    for (auto &p : cache.phrases) {
         if (p.first.size() > input.size() &&
             p.first.compare(0, input.size(), input) == 0) {
             result.push_back(p.second);

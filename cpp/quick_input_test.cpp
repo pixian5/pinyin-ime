@@ -608,6 +608,27 @@ int main() {
         check("用户短语覆盖内置 addr（不重复追加）", hits == 1);
     }
 
+    // v0.9.649：addon 侧也走 custom_phrase_lookup_ext，多了「首字节预筛」这一层。
+    // 预筛只允许加速、不允许改变结果：命中的必须一样，不命中的必须仍然为空。
+    {
+        FILE *fp = std::fopen(TP("test_prescreen_phrases.txt"), "w");
+        if (fp) {
+            std::fputs("qqab=预筛测试词\n", fp);
+            std::fclose(fp);
+        }
+        auto hit = custom_phrase_lookup_ext("qqab", TP("test_prescreen_phrases.txt"));
+        check("首字节预筛 命中仍在", !hit.empty() && hit[0] == "预筛测试词");
+        // 首字节不在表里（内置里没有以 '0' 开头的 abbr）→ 必须空，且不能崩
+        auto miss = custom_phrase_lookup_ext("0abc", TP("test_prescreen_phrases.txt"));
+        check("首字节预筛 不命中返回空", miss.empty());
+        // 同首字节但不同 abbr → 走完两遍遍历也应空
+        auto miss2 = custom_phrase_lookup_ext("qqzz", TP("test_prescreen_phrases.txt"));
+        check("同首字节不同 abbr 返回空", miss2.empty());
+        // 内置 addr 仍能被命中（预筛位图必须覆盖内置短语）
+        auto builtin = custom_phrase_lookup_ext("addr", "");
+        check("首字节预筛 内置 addr 仍在", !builtin.empty());
+    }
+
     // english_autocomplete
     {
         auto ac = english_autocomplete("hel");

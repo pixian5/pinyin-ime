@@ -1,3 +1,44 @@
+## v0.9.649（2026-12-24）— 修功能断链：用户自定义快捷词在 fcitx5 里不生效
+
+**这是一个「功能根本没接上」的缺陷，不是性能问题。**
+
+CLI 一直有维护自定义快捷词的命令：
+
+```
+pinyin_ime_cli --phrase-add addr=我的地址
+pinyin_ime_cli --phrase-del addr
+pinyin_ime_cli --phrase-list
+```
+
+它们写 `$UserDataDir/custom_phrases.txt`。但 `fcitx5-addon/pinyinime.cpp` 里那处
+「自定义快捷词」只调了 `custom_phrase_lookup(compactRaw)` —— **不带 user_file 的版本，
+只查 26 条内置短语**。也就是说：
+
+| 场景 | 修复前 | 修复后 |
+|---|---|---|
+| CLI 交互模式输入 `addr` | 出用户的地址 | 出用户的地址 |
+| **真实输入法（fcitx5）输入 `addr`** | **出内置的「北京市海淀区中关村南大街」** | 出用户的地址 |
+| 用户新增的非内置 abbr | 输入法里查不到 | 生效 |
+
+用户在 CLI 里加的每一个词，在真正使用的输入法里都查不到 —— 维护工具和使用入口之间断了。
+
+修法：
+- `pinyinime.h` 增成员 `userPhrasePath_`；初始化处 `userPhrasePath_ = userDir + "/custom_phrases.txt"`
+  （与 CLI 的 `userDataDir + "/custom_phrases.txt"` 同一路径，两个入口共用一份短语表）。
+- 调用点改为 `custom_phrase_lookup_ext(compactRaw, userPhrasePath_)`。因为上一版给它加了
+  「路径+size+mtime+inode」缓存，这个补全不会把每键延迟抬回去，而且**用户改完文件立刻生效**。
+- `custom_phrase_lookup_ext` 增加 abbr **首字节位图预筛**：addon 侧每次按键都会调它，
+  首字节对不上就直接返回，用户短语库两万条时普通拼音按键不再付全表遍历（实测 0.25ms → 0）。
+
+多层守卫（本轮一并加上，不然这类「改了没接上」下次还会复发）：
+- `ci_static` +5 条：addon 走带用户文件的版本、必须传 `userPhrasePath_`、不许再用只查内置的
+  `custom_phrase_lookup(compactRaw)`、路径字面量与 CLI 一致、路径挂在 UserDataDir 下。
+- `addon_build_test.sh` 产物级断言：`libpinyinime.so` 必须同时含 `custom_phrases.txt` 与
+  `|missing` 两个字面量（后者只在 `custom_phrase_lookup_ext` 的缓存 key 缺失分支里）。
+  负向实测：把调用回退成旧版 → `|missing=0`，addon_build 直接红。
+- 单测 **761 → 765**（首字节预筛 4 条：命中仍在 / 不命中返回空 / 同首字节不同 abbr 返回空 /
+  内置 addr 仍在）。ASan/UBSan 零报错。
+
 ## v0.9.648（2026-12-24）— 修击键路径 O(n²)：用户短语表缓存 + 线性合并
 
 **这是一个真实用户问题，不是门禁优化。** `custom_phrase_lookup_ext(input, user_file)` 原来

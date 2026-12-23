@@ -1387,6 +1387,24 @@ check "build_packages 安装补充词典" grep -q 'LEXICON' scripts/build_packag
 check "addon 加载随包补充词典" grep -q 'loadBundledLexicon' fcitx5-addon/pinyinime.cpp
 check "addon 补充词走 UserDict 逐条合并" grep -q 'PinyinDictionary::UserDict' fcitx5-addon/pinyinime.cpp
 
+# v0.9.649：用户自定义快捷词必须在 addon 侧生效。
+# v0.9.648 及之前 addon 只调 custom_phrase_lookup()（只查 26 条内置短语），**从不读**
+# $UserDataDir/custom_phrases.txt —— CLI --phrase-add 维护的词在输入法里查不到，
+# 维护工具与使用入口断链。这六条守卫锁住：调用形态、传参、不许回退、路径字面量与 CLI 一致、挂在 UserDataDir 下、两个入口的默认目录一致。
+check "addon 自定义短语走带用户文件的版本" \
+    grep -q 'custom_phrase_lookup_ext(' fcitx5-addon/pinyinime.cpp
+check "addon 自定义短语传 userPhrasePath_" \
+    bash -c "grep -A2 'custom_phrase_lookup_ext(' fcitx5-addon/pinyinime.cpp | grep -q 'userPhrasePath_'"
+check "addon 不再用只查内置的 custom_phrase_lookup(" \
+    bash -c "! grep -qE 'custom_phrase_lookup\(compactRaw\)' fcitx5-addon/pinyinime.cpp"
+check "addon 短语文件路径与 CLI 同一字面量" \
+    bash -c 'grep -q "/custom_phrases.txt" fcitx5-addon/pinyinime.cpp && grep -q "/custom_phrases.txt" cpp/pinyin_ime_cli.cpp'
+check "addon 短语文件挂在 UserDataDir 下" \
+    bash -c 'grep -q "userPhrasePath_ = userDir + \"/custom_phrases.txt\"" fcitx5-addon/pinyinime.cpp'
+# 两个入口的默认用户目录必须一致，否则「CLI 加的词 addon 去别处找」——等于没接上。
+check "CLI 与 addon 默认用户目录同一字面量" \
+    bash -c 'grep -q ".local/share/pinyin-ime" cpp/pinyin_ime_cli.cpp && grep -q "~/.local/share/pinyin-ime" fcitx5-addon/pinyinime.h'
+
 echo "=== 发布工程守卫（v0.9.187）==="
 # 架构必须由 uname -m 推导，spec 走 @ARCH@ 占位符：写死 aarch64 会让 x86_64
 # 机器上 rpmbuild 直接报 "No compatible architectures found for build"，

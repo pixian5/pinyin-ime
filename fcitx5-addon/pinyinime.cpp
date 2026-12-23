@@ -2304,6 +2304,8 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     std::filesystem::create_directories(userDir, ec);
     userHistPath_ = userDir + "/user.history";
     userDictPath_ = userDir + "/user.dict";
+    // v0.9.649：与 pinyin_ime_cli.cpp 的 phraseFile 保持同一路径，两个入口共用一份短语表。
+    userPhrasePath_ = userDir + "/custom_phrases.txt";
     try {
         if (fileExists(userHistPath_)) {
             std::ifstream fin(userHistPath_);
@@ -3138,8 +3140,13 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
                 }
             }
             // v0.9.128: 自定义快捷词（addr→地址, todo→【待办】...）
+            // v0.9.649：改走带用户文件的版本。此前只查内置短语，用户用 CLI --phrase-add
+            // 加的短语在输入法里查不到（功能断链）。userPhrasePath_ 与 CLI 同一路径；
+            // custom_phrase_lookup_ext 内部按「路径+size+mtime+inode」缓存，文件不变不碰磁盘，
+            // 所以这个补全不会把每键延迟抬回去，而且用户改完文件立刻生效（缓存自动失效）。
             {
-                auto customResults = pinyin_ime::custom_phrase_lookup(compactRaw);
+                auto customResults = pinyin_ime::custom_phrase_lookup_ext(
+                    compactRaw, userPhrasePath_);
                 if (!customResults.empty()) {
                     state->commitText(customResults[0]);
                     state->reset();
