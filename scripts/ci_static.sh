@@ -849,6 +849,11 @@ check "uninstall 用 -L 判链接" grep -qF '[ -f "$t" ] || [ -L "$t" ] || conti
 check "残留核对用 -L 判悬空链接" grep -qF 'if [ -e "$DEST$rel" ] || [ -L "$DEST$rel" ]; then' packaging/tar_smoke.sh
 check "矩阵摘掉链接目标" grep -qF "s# -> .*\$##" packaging/file_matrix.sh
 check "INSTALL 说明包名也能当命令" grep -qF '0.9.636 起 `pinyin-ime` 也能用' INSTALL.md
+check "复验断言包名当命令（deb）" grep -qF '包名当命令 OK（pinyin-ime --check-install 与 pinyin_ime_cli 等价）' scripts/verify_release_artifacts.sh
+check "复验断言包名当命令（rpm）" grep -qF 'rpm 包名当命令 OK' scripts/verify_release_artifacts.sh
+check "复验断言包名当命令（tar）" grep -qF 'tar 包名当命令 OK' scripts/verify_release_artifacts.sh
+check "矩阵豁免 deb 的 /etc 设计差异" grep -qF 'debA:etc/xdg/fcitx5/conf/classicui.conf' packaging/file_matrix.sh
+check "文档巡检规则跟随别名事实" grep -qF 'ALIAS_SHIPPED' scripts/check_docs_paths.sh
 
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py

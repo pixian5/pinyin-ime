@@ -207,6 +207,16 @@ if [ "$DOC_INSTALL" -eq 1 ]; then
         [ "$KEEP" -eq 1 ] || cleanup_pkgs
         exit 9
     fi
+    # v0.9.636：包名当命令。INSTALL/README 现在写着「pinyin-ime 也能当命令用」，
+    # 那就得在真装好的机器上跑一次——否则又是一条「文档说能跑、其实不行」。
+    if chroot "$CHROOT" bash -lc 'command -v pinyin-ime >/dev/null && pinyin-ime --check-install 2>/dev/null | grep -q "^DOCTOR | RESULT ok"'; then
+        log "包名当命令 OK（pinyin-ime --check-install 与 pinyin_ime_cli 等价）"
+    else
+        echo "!! 文档说 pinyin-ime 也能当命令用，但装完跑不通（链接没进包？）" >&2
+        chroot "$CHROOT" bash -lc 'ls -l /usr/bin/pinyin-ime; pinyin-ime --check-install 2>&1 | tail -5' >&2 || true
+        [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 9
+    fi
 fi
 
 # 候选冒烟：候选恒空（缺 libime-data）或首候选错，都会在这里露出来
@@ -443,6 +453,13 @@ if [ "$DOC_INSTALL" -eq 1 ]; then
         exit 10
     fi
     log "  rpm 出字 ok  nihao → 你好"
+    if chroot "$CHROOT" bash -lc 'command -v pinyin-ime >/dev/null && pinyin-ime --check-install 2>/dev/null | grep -q "^DOCTOR | RESULT ok"'; then
+        log "  rpm 包名当命令 OK（pinyin-ime 可用）"
+    else
+        echo "!! rpm 装完 pinyin-ime 命令用不了（%files 或链接有问题）" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 10
+    fi
     # rpm -e 之后 rpmdb 里必须没有记录，否则下次装会走错分支
     if chroot "$CHROOT" bash -lc 'rpm -e pinyin-ime' >"$_TMPD/rpm_e.log" 2>&1 \
             && ! chroot "$CHROOT" bash -lc 'rpm -q pinyin-ime >/dev/null 2>&1'; then
@@ -481,6 +498,13 @@ if [ "$DOC_INSTALL" -eq 1 ]; then
         exit 11
     fi
     log "  tar 出字 ok  nihao → 你好"
+    if chroot "$CHROOT" bash -lc 'command -v pinyin-ime >/dev/null && pinyin-ime --check-install 2>/dev/null | grep -q "^DOCTOR | RESULT ok"'; then
+        log "  tar 包名当命令 OK（pinyin-ime 可用）"
+    else
+        echo "!! tar 装完 pinyin-ime 命令用不了（清单/链接没进包）" >&2
+        _un_doc_alt; [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 11
+    fi
     # 装到真实 / 之后卸载必须干净：用户在真机上会自己 ./uninstall.sh
     if chroot "$CHROOT" bash -lc 'cd /tmp/verify-doc/pinyin-ime-runtime-*/ && ./uninstall.sh' \
             >"$_TMPD/tar_un.log" 2>&1; then
