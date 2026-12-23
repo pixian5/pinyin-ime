@@ -952,7 +952,9 @@ check "rpm_mixed 复现「卸载 ≠ 回到官方包」" grep -qF '卸载不还�
 check "rpm_mixed 断言 rpm -e 干净卸载" grep -qF 'rpm -e 卸载成功（rpm 不会因内容被改而拒绝）' packaging/rpm_mixed_install_smoke.sh
 # 本文件是「守卫要单独验」的第六层：同版本 rpm 与便携 tar 的二进制必须同源（实测 md5 相同）。
 # 一旦有人在某条通道单独改构建（比如只给 tar 加 strip），这里立刻红。
-check "rpm_mixed 用同版本对照守住「rpm 与 tar 同源」" grep -qF 'rpm 与 tar 的二进制已不同源' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 用同版本对照守住「rpm 与 tar 同源」" grep -qF 'rpm 与 tar 已不同源' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 同源口径只看二进制（不被 doc 文本拖着红）" grep -qF 'BIN_BAD=' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed doc 差异只提示不判红" grep -qF '文档不同步，不影响二进制同源' packaging/rpm_mixed_install_smoke.sh
 check "rpm_mixed 判 rpmdb 用退出码不判 stdout" bash -c '! grep -v "^[[:space:]]*#" packaging/rpm_mixed_install_smoke.sh | grep -qF "rpm -q pinyin-ime 2>/dev/null)"'
 check "rpm_mixed 自带复原 trap" grep -qF 'trap restore_state EXIT' packaging/rpm_mixed_install_smoke.sh
 check "rpm_mixed 不用进程替换（chroot 无 /dev/fd）" bash -c '! grep -v "^[[:space:]]*#" packaging/rpm_mixed_install_smoke.sh | grep -qF "< <("'

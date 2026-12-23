@@ -205,10 +205,19 @@ N_SAME="$(printf '%s' "$SAME_LINES" | grep -c . || true)"
 # 实测只有 1 行：`.......T.  c /etc/xdg/fcitx5/conf/classicui.conf`（只有 mtime 变）
 # 这正是「rpm 包与便携 tar 的二进制字节相同」的证据——若哪天变成 S.5 之类的 size/md5 差异，
 # 说明两条通道的构建又分叉了，必须当场红。
-if printf '%s' "$SAME_LINES" | grep -qE '^S|\.5|5\.'; then
-    bad "同版本混装出现 size/md5 差异（rpm 与 tar 的二进制已不同源）：$(printf '%s' "$SAME_LINES" | tr '\n' ' ')"
+# v0.9.644：口径收窄到**二进制**。这条要守的是「rpm 与 tar 里的 so/CLI 是不是同一份字节」，
+# 不该被 %doc 文本（README.md）拖着红——文档每次改版都会让 tar 与 rpm 的 doc 不同步，
+# 那是内容同步问题，不是「二进制分叉」。doc 差异如实打印，但不判红。
+BIN_BAD="$(printf '%s\n' "$SAME_LINES" | awk '/\.so$/ || /\/bin\/pinyin/ { a=substr($0,1,9); if (a ~ /S/ || a ~ /5/) print }')"
+DOC_DIFF="$(printf '%s\n' "$SAME_LINES" | awk '/\/share\/doc\// { print }')"
+if [ -n "$BIN_BAD" ]; then
+    bad "同版本混装的二进制出现 size/md5 差异（rpm 与 tar 已不同源）：$(printf '%s' "$BIN_BAD" | tr '\n' ' ')"
 else
-    ok "同版本混装无 size/md5 差异（rpm 与 tar 的二进制同源；$N_SAME 行为 mtime 类）"
+    ok "同版本混装的 so/CLI 无 size/md5 差异（rpm 与 tar 的二进制同源）"
+fi
+if [ -n "$DOC_DIFF" ]; then
+    printf '   注意：%s 行 %s 差异（文档不同步，不影响二进制同源）\n' \
+        "$(printf '%s' "$DOC_DIFF" | grep -c .)" "doc"
 fi
 ( cd "$PORT_DIR" && env -u DISPLAY -u WAYLAND_DISPLAY sh uninstall.sh >/dev/null 2>&1 )
 rpm -e pinyin-ime >/dev/null 2>&1 || true

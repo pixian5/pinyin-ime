@@ -100,9 +100,25 @@ if ! as_check_artifacts; then
         echo "[ALL SMOKE] 产物缺失，ALL_SMOKE_BUILD=1 → 在 chroot 内重建（约 40s）"
         # 注意：build_packages.sh 只认 $1 一个模式（多给会被静默忽略，历史上因此漏建过 rpm），
         # 所以这里必须逐个模式单独调，不能写成 "runtime rpm"。
+        # v0.9.644：重建 rpm/tar 时必须走统一载荷（deb 里那份二进制），否则会把
+        # build_channels.sh 打好的同源产物覆盖成裸编译版——实测就是这样让 channel_consistency 红的。
+        # 同版本 deb 不在时如实退回裸编译（并在日志里留一句）。
+        as_pfd() {
+            local d1="$CHROOT/tmp/debbuild/pinyin-ime_${AS_V}-1_amd64.deb"
+            local d2="$CHROOT/tmp/debbuild/pinyin-ime-cli_${AS_V}-1_amd64.deb"
+            if [ -f "$d1" ] && [ -f "$d2" ]; then
+                echo "/tmp/debbuild/pinyin-ime_${AS_V}-1_amd64.deb /tmp/debbuild/pinyin-ime-cli_${AS_V}-1_amd64.deb"
+            fi
+        }
         as_build() {  # <模式>
+            local _pfd; _pfd="$(as_pfd)"
+            if [ -n "$_pfd" ]; then
+                echo "   .. $1：载荷源 deb（$AS_V），保证三通道同源"
+            else
+                echo "   .. $1：未找到 $AS_V 的 deb，退回裸编译（可能与 deb 通道不同源）"
+            fi
             $SUDO chroot "$CHROOT" bash -lc \
-                "cd $SRC_CHROOT && ADDON_SO=/tmp/addon_build_ci/libpinyinime.so \
+                "cd $SRC_CHROOT && PAYLOAD_FROM_DEB='$_pfd' ADDON_SO=/tmp/addon_build_ci/libpinyinime.so \
                  ADDON_CONF=/tmp/addon_build_ci/pinyinime.conf bash scripts/build_packages.sh $1" \
                 >> "$LOGDIR/build_artifacts.log" 2>&1
         }

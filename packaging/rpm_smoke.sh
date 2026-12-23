@@ -67,7 +67,22 @@ NEW_RPM="${NEW_RPM:-$REPO_DIR/dist/pinyin-ime-${VERSION}-1.${ARCH_RPM}.rpm}"
 
 # ---------- 1. 构建 ----------
 if [ "$DO_BUILD" = 1 ]; then
+    # v0.9.644：三条通道必须同源。本脚本默认会「重建 rpm」，若照旧用裸 ADDON_SO/CLI，
+    # 就会把 build_channels.sh 刚打好的统一产物**覆盖回**裸编译版——实测就是这里把
+    # dist 里 0.9.644 的 rpm 换成了 0.9.643 那套 1468296B 的 so，导致下游 channel_consistency 红。
+    # 所以：只要同版本 deb 在，就让它当载荷源；没有才退回裸编译（并明确说出来）。
+    PFD=""
+    _deb_dir="${DEB_DIR:-/tmp/debbuild}"
+    _d1="$_deb_dir/pinyin-ime_${VERSION}-1_amd64.deb"
+    _d2="$_deb_dir/pinyin-ime-cli_${VERSION}-1_amd64.deb"
+    if [ -f "$_d1" ] && [ -f "$_d2" ]; then
+        PFD="$_d1 $_d2"
+        log "载荷源：deb（$VERSION）——rpm 复用 deb 的二进制，保证三通道同源"
+    else
+        log "未找到 $VERSION 的 deb，rpm 将用裸编译产物（与 deb 通道可能不同源）"
+    fi
     log "构建 RPM（scripts/build_packages.sh rpm）"
+    PAYLOAD_FROM_DEB="$PFD" \
     ADDON_SO="${ADDON_SO:-$(pick_addon so)}" \
     ADDON_CONF="${ADDON_CONF:-$(pick_addon conf)}" \
     CLI="${CLI:-$REPO_DIR/cpp/build/pinyin_ime_cli}" \
