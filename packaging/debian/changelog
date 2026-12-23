@@ -1,3 +1,11 @@
+pinyin-ime (0.9.627-1) unstable; urgency=medium
+
+  * verify_release_artifacts.sh 增加升级路径：先装上一发布版的 deb，再 dpkg -i 本版，断言仍能出字
+  * 新增 --no-upgrade；升级段用 gh api 查上一 tag（gh 2.4 无 release list --json）
+  * ci_static 三条守卫
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 08:30:00 +0800
+
 pinyin-ime (0.9.626-1) unstable; urgency=medium
 
   * verify_release_artifacts.sh 扩展到 rpm 与便携 tar：把下载下来的那个包喂给 rpm_smoke / tar_smoke 真装真跑

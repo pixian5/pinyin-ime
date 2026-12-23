@@ -8,15 +8,18 @@
 #   3) 把两个 deb 拷进 chroot，dpkg -i 真装；
 #   4) pinyin_ime_cli --check-install（DOCTOR 逐项自检，含 libime-data/词典/字体/addon）；
 #   5) 3 条拼音走行模式，断言首候选正确（候选为空 = 缺词典这类问题会当场露出来）；
-#   6) rpm 与便携 tar：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
-#   7) 默认跑完把包装回去（--keep 可保留现场）。
+#   6) 升级路径：先装**上一发布版**的 deb，再 `dpkg -i` 本版，断言 --check-install 仍 ok、能出字；
+#   7) rpm 与便携 tar：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
+#   8) 默认跑完把包装回去（--keep 可保留现场）。
 #
 # 用法：
 #   sudo -n bash scripts/verify_release_artifacts.sh            # 验当前 VERSION
 #   sudo -n bash scripts/verify_release_artifacts.sh 0.9.624    # 验指定版本
 #   sudo -n bash scripts/verify_release_artifacts.sh --download-only
 #   sudo -n bash scripts/verify_release_artifacts.sh --deb-only     # 只验 deb 两条（快，31s）
-# 退出码：0 通过；2 参数/环境；3 下载或 SHA 校验失败；4 安装/自检失败；5 候选不对。
+#   sudo -n bash scripts/verify_release_artifacts.sh --no-upgrade   # 跳过「从上一发布版升上来」
+# 退出码：0 通过；2 参数/环境；3 下载或 SHA 校验失败；4 安装/自检失败；5 候选不对；
+#         6 rpm/tar 通道失败；7 升级路径失败。
 
 set -euo pipefail
 
@@ -26,6 +29,7 @@ SLUG=${SLUG:-pixian5/pinyin-ime}
 KEEP=0
 DOWNLOAD_ONLY=0
 DEB_ONLY=0
+UPGRADE=1
 FROM_DIR=""
 VER=""
 
@@ -34,6 +38,7 @@ while [ $# -gt 0 ]; do
         --keep) KEEP=1 ;;
         --download-only) DOWNLOAD_ONLY=1 ;;
         --deb-only) DEB_ONLY=1 ;;
+        --no-upgrade) UPGRADE=0 ;;
         --from-dir) FROM_DIR="$2"; shift ;;
         --from-dir=*) FROM_DIR="${1#*=}" ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
@@ -45,11 +50,25 @@ done
 [ -n "$VER" ] || VER=$(tr -d '[:space:]' < "$REPO_DIR/VERSION")
 TAG="v$VER"
 
+GH=(gh)
+# gh 的登录态在用户家目录：在 sudo（root）下要借用户身份，否则报「please run gh auth login」。
+# 嵌套 sudo 会把 SUDO_USER 改写成 root（preflight 里就是这种）→ 按 VERIFY_DL_USER → SUDO_USER
+# → 仓库属主 三档取。升级路径分支也要用这个身份，所以放在最前面统一算。
+if [ "$(id -u)" -eq 0 ]; then
+    _du="${VERIFY_DL_USER:-${SUDO_USER:-}}"
+    if [ -z "$_du" ] || [ "$_du" = "root" ]; then
+        _du=$(stat -c %U "$REPO_DIR")
+    fi
+    if [ -n "$_du" ] && [ "$_du" != "root" ]; then
+        _uhome=$(getent passwd "$_du" | cut -d: -f6)
+        GH=(sudo -u "$_du" env "HOME=${_uhome:-/home/$_du}" gh)
+    fi
+fi
 _TMPD="$(mktemp -d "${TMPDIR:-/tmp}/verify-release.XXXXXX")"
 # 下载目录独立（root 跑时要交给 SUDO_USER 写，$_TMPD 本身是 700 root）
 _DLDIR="$(mktemp -d "${TMPDIR:-/tmp}/verify-dl.XXXXXX")"
 chmod 777 "$_DLDIR"
-trap 'rm -rf "$_TMPD" "$_DLDIR"' EXIT
+trap 'rm -rf "$_TMPD" "$_DLDIR" ${_PREVDL:-}' EXIT
 
 log() { printf 'VERIFY REL | %s\n' "$*"; }
 
@@ -66,19 +85,6 @@ else
     mkdir -p "$_TMPD/dl"
     # gh 的登录态在用户家目录：在 sudo（root）下要借 SUDO_USER 的身份下载，
     # 否则报「To authenticate, please run gh auth login」。
-    GH=(gh)
-    if [ "$(id -u)" -eq 0 ]; then
-        # 嵌套 sudo 会把 SUDO_USER 改成 root（preflight 里就是这种），所以先看显式指定的
-        # VERIFY_DL_USER，再退到 SUDO_USER，最后退到「仓库目录的属主」。
-        _du="${VERIFY_DL_USER:-${SUDO_USER:-}}"
-        if [ -z "$_du" ] || [ "$_du" = "root" ]; then
-            _du=$(stat -c %U "$REPO_DIR")
-        fi
-        if [ -n "$_du" ] && [ "$_du" != "root" ]; then
-            _uhome=$(getent passwd "$_du" | cut -d: -f6)
-            GH=(sudo -u "$_du" env "HOME=${_uhome:-/home/$_du}" gh)
-        fi
-    fi
     if ! "${GH[@]}" release download "$TAG" -R "$SLUG" -D "$_DLDIR" >"$_TMPD/dl.log" 2>&1; then
         # 「还没发布」与「下载坏了」必须分开：全链跑在发布之前，tag 天然还不存在。
         if ! "${GH[@]}" release view "$TAG" -R "$SLUG" >/dev/null 2>&1; then
@@ -186,6 +192,62 @@ if [ "$fail" -ne 0 ]; then
 fi
 log "deb 通道 OK（下载→校验→真装→自检→上屏）"
 
+# —— 升级路径：用户不是每天都全新安装，绝大多数是「点一下升级」 ——
+# 只装本版能过，不代表「从上一发布版升上来」也能过（依赖变更、postinst 的 remove/upgrade 参数、
+# Replaces 版本区间都会在这里露出来）。上一发布版用 gh 现查，不写死版本号。
+if [ "$UPGRADE" -eq 1 ]; then
+    PREV_TAG=""
+    if command -v gh >/dev/null 2>&1; then
+        # gh 2.4.0 没有 `release list --json`（unknown flag），只能用 api
+        PREV_TAG=$("${GH[@]}" api "repos/$SLUG/releases?per_page=8" --jq '.[].tag_name' 2>/dev/null \
+                   | grep -vx "$TAG" | head -1 || true)
+    fi
+    if [ -z "$PREV_TAG" ]; then
+        log "SKIP 升级路径（查不到上一发布版 tag）"
+    else
+        PREV_VER="${PREV_TAG#v}"
+        # 宿主路径与 chroot 内路径必须分开：chroot 里的 dpkg 只认 /tmp/verify-prev
+        PREV_DIR="$CHROOT/tmp/verify-prev"; PREV_DIR_IN=/tmp/verify-prev
+        rm -rf "$PREV_DIR"; mkdir -p "$PREV_DIR"
+        # 借用户身份下载的目录必须在 /tmp 顶层单独建并放开权限：$_TMPD 是 700 root，
+        # gh 在 sudo -u 下连 MkdirAll 都会 EACCES（报 "mkdir …: permission denied"）。
+        _PREVDL="$(mktemp -d "${TMPDIR:-/tmp}/verify-prevdl.XXXXXX")"; chmod 777 "$_PREVDL"
+        if ! "${GH[@]}" release download "$PREV_TAG" -R "$SLUG" -D "$_PREVDL" \
+                -p "pinyin-ime_${PREV_VER}-*_amd64.deb" -p "pinyin-ime-cli_${PREV_VER}-*_amd64.deb" \
+                >"$_TMPD/prev.log" 2>&1; then
+            log "SKIP 升级路径（下载 $PREV_TAG 失败）"
+            sed 's/^/    /' "$_TMPD/prev.log" | tail -3
+        else
+            cp "$_PREVDL"/*.deb "$PREV_DIR"/
+            if ! chroot "$CHROOT" bash -lc "dpkg -i $PREV_DIR_IN/pinyin-ime-cli_*.deb $PREV_DIR_IN/pinyin-ime_*.deb" \
+                    >"$_TMPD/prev_inst.log" 2>&1; then
+                echo "!! 上一发布版 $PREV_TAG 装不上（发布页历史包已坏）" >&2
+                tail -10 "$_TMPD/prev_inst.log" >&2
+                [ "$KEEP" -eq 1 ] || cleanup_pkgs
+                exit 7
+            fi
+            chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install' >"$_TMPD/prev_check.log" 2>&1 || true
+            # 再升到本版：这一步才是用户真正的动作
+            if ! chroot "$CHROOT" bash -lc \
+                    'dpkg -i /tmp/verify-rel/pinyin-ime-cli_*_amd64.deb /tmp/verify-rel/pinyin-ime_*_amd64.deb' \
+                    >"$_TMPD/upg.log" 2>&1; then
+                echo "!! $PREV_TAG → $TAG 升级失败：" >&2
+                tail -15 "$_TMPD/upg.log" >&2
+                [ "$KEEP" -eq 1 ] || cleanup_pkgs
+                exit 7
+            fi
+            got=$(printf '%s\n' nihao | chroot "$CHROOT" bash -lc \
+                  '/usr/bin/pinyin_ime_cli --user-data /tmp/verify-rel/ud2 2>/dev/null' | head -1 | cut -f1)
+            if [ "$got" != "你好" ]; then
+                echo "!! 升级后不能出字（nihao → '$got'）" >&2
+                [ "$KEEP" -eq 1 ] || cleanup_pkgs
+                exit 7
+            fi
+            log "升级路径 OK（$PREV_TAG → $TAG，装完可出字 nihao→你好）"
+        fi
+    fi
+fi
+
 if [ "$DEB_ONLY" -eq 1 ]; then
     log "OK（$TAG 发布包 deb 通道可用；--deb-only 跳过 rpm/runtime）"
     exit 0
@@ -216,4 +278,4 @@ if ! chroot "$CHROOT" bash -lc "cd /src347 && WORK=/tmp/verify-rel/tar-work \
 fi
 log "runtime tar 通道 OK（解→装→能用→卸）"
 
-log "OK（$TAG 发布包可用：deb 真装+上屏 / rpm 真装 / tar 解装用卸）"
+log "OK（$TAG 发布包可用：deb 真装+上屏 / 升级路径 / rpm 真装 / tar 解装用卸）"

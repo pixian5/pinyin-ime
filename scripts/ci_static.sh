@@ -686,6 +686,10 @@ check "rpm_smoke 支持 NEW_RPM 覆盖" grep -q 'NEW_RPM="${NEW_RPM:-' packaging
 # v0.9.626：Xvfb 残留（死 socket / 抽象 socket / .X*-lock）会让回归只剩一句「启动超时」。
 check "回归 Xvfb 起不来会换号" grep -q '试过 10 个 display' scripts/input_regression_252.py
 check "find_display 跳过带锁的号" grep -q '\.X{n}-lock' scripts/eval_addon_batch.py
+# v0.9.627：升级路径复验。只验全新安装看不出 Replaces 区间 / postinst upgrade 分支的问题。
+check "发布包复验含升级路径" grep -q '升级路径 OK' scripts/verify_release_artifacts.sh
+check "升级段用 gh api 查上一 tag" grep -q 'releases?per_page' scripts/verify_release_artifacts.sh
+check "升级段可关闭" grep -q -- '--no-upgrade' scripts/verify_release_artifacts.sh
 # v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
 # 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
 check "9 个主力脚本日志落私有临时目录" bash -c '

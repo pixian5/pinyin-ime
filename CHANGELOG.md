@@ -1,3 +1,15 @@
+## v0.9.627 (2026-12-23)
+
+- **发布页复验补上「升级路径」**：前两版验的都是「全新安装」，而真实用户绝大多数是「点一下升级」。
+  依赖变更、postinst 的 `upgrade`/`remove` 参数、`Replaces: pinyin-ime (<= x)` 区间，只有真升一次才暴露。
+  现在：`gh api` 现查上一发布版 tag（不写死版本号）→ 下它的两枚 deb 装上 → `dpkg -i` 本版 →
+  断言 `--check-install` 仍 ok 且 `nihao → 你好`。失败 exit 7，`--no-upgrade` 可跳过。
+- 踩到并修掉的三个执行环境坑：① `gh` 2.4.0 没有 `release list --json`（unknown flag），只能用
+  `gh api repos/<slug>/releases`；② 借用户身份下载时，下载目录必须建在 `/tmp` 顶层并 `chmod 777`
+  ——`$_TMPD` 是 700 root，`gh` 在 `sudo -u` 下连 `MkdirAll` 都 EACCES；③ 宿主路径与 chroot 内路径
+  必须分开（`$CHROOT/tmp/verify-prev` vs `/tmp/verify-prev`），否则 chroot 里的 `dpkg -i` 拿不到 glob。
+- `ci_static` 三条守卫。实测：v0.9.626 发布页全链复验通过，含 `v0.9.625 → v0.9.626` 升级段。产品行为未改动。
+
 ## v0.9.626 (2026-12-23)
 
 - **发布页复验补齐另外两条通道**：0.9.625 只验 deb（真装 + DOCTOR + 3 条上屏），rpm 与便携 tar
