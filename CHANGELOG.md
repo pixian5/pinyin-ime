@@ -1,3 +1,12 @@
+## v0.9.633 (2026-12-23)
+
+- README 顶部上手区加 `<!-- docs-check:begin -->` / `<!-- docs-check:end -->` 锚点。
+- `scripts/check_docs_paths.sh` 扫描范围增加 README 锚点段；`--self-test` 增加范围负对照
+  （锚点内坏路径必抓、锚点外必放过），`DOCS_PATHS_README` 可指向临时文件供自测。
+- README 的「CI 预检与失败归因」标注为历史（托管 CI 已移除），给出当前本地 23 步口径。
+- `ci_static` 新增 5 条守卫（README 两个锚点存在且顺序正确、巡检确实扫了 README 段、CI 段已标注历史）。
+- 产品行为无改动。
+
 ## v0.9.632 (2026-12-23)
 
 - 新 `scripts/check_docs_paths.sh`：上手文档（INSTALL / QUICKSTART / TROUBLESHOOTING）里的

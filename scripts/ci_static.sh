@@ -838,6 +838,14 @@ check "INSTALL 用真实自检命令名" grep -qF 'pinyin_ime_cli --check-instal
 check "QUICKSTART 用真实自检命令名" grep -qF 'pinyin_ime_cli --check-install' QUICKSTART.md
 check "INSTALL 不再指向不存在的构建脚本" bash -c '! grep -qE "bash scripts/build_(native|cpp)\.sh" INSTALL.md'
 check "INSTALL 的 S3 段已标注历史" grep -qF '历史通道（S3' INSTALL.md
+# v0.9.633：README 的「照着抄」区域用显式锚点圈出，巡检只扫锚点内（不用「前 N 行」，行号会漂）。
+check "README 有巡检起始锚点" grep -qF 'docs-check:begin' README.md
+check "README 有巡检结束锚点" grep -qF 'docs-check:end' README.md
+check "README 锚点顺序正确" bash -c '[ "$(grep -nF "docs-check:begin" README.md | head -1 | cut -d: -f1)" -lt "$(grep -nF "docs-check:end" README.md | head -1 | cut -d: -f1)" ]'
+# 注意：这里不能用 `bash scripts/check_docs_paths.sh | grep -q`——本脚本开了 pipefail，
+# grep -q 命中后立刻关闭管道会让左侧收到 SIGPIPE，整条管道返回 141（0.9.608 踩过的同款坑）。
+check "巡检能扫 README 段" bash -c 'out=$(bash scripts/check_docs_paths.sh 2>&1 || true); case "$out" in *"README 第"*) exit 0;; *) exit 1;; esac'
+check "README 的 CI 段已标注历史" grep -qF '托管 CI 段落已作废' README.md
 
 check "门禁采样前接入机型校验" grep -q 'check_host_model.py' scripts/gate-stable.sh
 check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gate-decode.sh
