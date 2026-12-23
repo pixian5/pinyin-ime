@@ -1419,6 +1419,13 @@ check "快照期望含当前版本" grep -q "^# cli snapshot v$version" bench/sn
 check "警告门禁脚本存在" test -x scripts/warnings_check.sh
 check "覆盖率脚本存在" test -x scripts/coverage.sh
 check "Sanitizer 脚本存在" test -x scripts/sanitizer_test.sh
+# v0.9.646：ASan 在无 /proc 的 chroot 里曾整块失效——原来的判据是「有没有 /proc」，
+# 但需要 /proc 的只是 LSan；结果门禁（全在 chroot 跑）只做 UBSan，越界/悬垂一个不查。
+# 现在用实测探针判据 + LSan 关闭钩子，下面 4 条锁住这个事实，防止退回旧写法。
+check "ASan 探针判据仍在（不许只按 /proc 猜）" grep -q 'ASAN_OK=0' scripts/sanitizer_test.sh
+check "LSan 关闭钩子存在且返回 1" grep -q 'int __lsan_is_turned_off(void) { return 1; }' scripts/sanitizer_lsan_off.c
+check "ASan 构建链接 LSan 钩子" grep -q 'lsan_off.o' scripts/sanitizer_test.sh
+check "LSan 钩子不进发布产物" bash -c '! grep -q sanitizer_lsan_off packaging/release_artifacts.list'
 check "CLI 功能回归脚本存在" test -x scripts/cli_features_test.sh
 check "addon 多短语验收脚本存在" test -x scripts/test_addon_phrases.sh
 # v0.9.443：长句重试判定抽成独立库并单测，防止阈值/尝试次数被改坏。
