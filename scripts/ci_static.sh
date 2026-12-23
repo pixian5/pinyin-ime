@@ -879,6 +879,16 @@ check "longspan 装/卸有硬超时" grep -qF 'timeout -k 10 300 sh "$script"' p
 check "longspan 三个装/卸都走统一封装" bash -c '[ "$(grep -c "run_pkg_script \"\$WORK/" packaging/longspan_upgrade.sh)" -eq 3 ]'
 check "longspan 断言真 root 目录零残留" grep -qF '真 root 上卸载后目录零残留' packaging/longspan_upgrade.sh
 
+# v0.9.637：`script -qec` 要等所有占着 pts 的进程退出才返回。矩阵留下的客户端进程
+# （那些「窗口未出现」的）挂着 pty，于是矩阵跑完 111s、进程却在原地空等——门禁第 23 步
+# 实测卡了 20+ 分钟，日志一行不动。修法：setsid + 看门狗（先 TERM 后 KILL），
+# 且「JSON 一落就收尾」，不必干等超时（第一版只看超时，白等 600s）。
+check "矩阵包装没有裸 exec script" bash -c '! grep -q "^exec script -qec" scripts/run_real_app_matrix_proot.sh'
+check "矩阵包装有看门狗" grep -qF 'watchdog: ' scripts/run_real_app_matrix_proot.sh
+check "矩阵看门狗先 TERM 后 KILL" grep -qF 'kill -KILL -- "-$MATRIX_PID"' scripts/run_real_app_matrix_proot.sh
+check "矩阵 JSON 落盘即收尾" grep -qF '矩阵已落 JSON' scripts/run_real_app_matrix_proot.sh
+check "矩阵跑前先删陈旧 JSON" grep -qF 'rm -f "$MATRIX_JSON" 2>/dev/null || true' scripts/run_real_app_matrix_proot.sh
+
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py
 check "公共实现导出 start_xvfb" grep -qF 'def start_xvfb(' scripts/xvfb_util.py

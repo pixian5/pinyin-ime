@@ -150,4 +150,74 @@ CMD="$PROOT_BIN -r $ROOT \
  -b /dev/shm:/dev/shm -b /tmp:/tmp $EXTRA_BINDS -w /src \
  /bin/bash /src/scripts/test_real_app_matrix.sh"
 
-exec script -qec "$CMD" /dev/null
+
+# v0.9.637：矩阵跑完却退不出去，整条门禁静默挂死（实测第 23 步卡了 20+ 分钟，
+# 日志停在「=== [23/23] real app matrix ===」，看不出是在跑还是死了）。
+# 根因：`script -qec` 要等**所有占用这个 pts 的进程**都退出才返回，而矩阵留下的
+# 客户端进程（gedit / gtk4-demo / nedit / xterm 这些「窗口未出现」的）还挂在 pty 上，
+# 于是一直等。矩阵本体早在 111s 时就把 JSON 写完了，之后全是空等。
+# 修法：setsid + 看门狗——到点先 TERM 再 KILL 整个进程组；只要矩阵本轮真的产出了
+# JSON，就按矩阵自己的结论（它一向返回 0，2/7 属既有已知项）判定，不让「退不出去」
+# 冒充「没跑完」。
+MATRIX_JSON=/tmp/real_app_matrix.json
+MATRIX_TIMEOUT=${REAL_APP_TIMEOUT:-600}
+MATRIX_KILLED=""
+MATRIX_START=$(date +%s)
+
+# 先删旧结果：否则「文件存在」会被上次跑的 JSON 骗过去（同 0.9.5xx 踩过的陈旧文件坑）
+rm -f "$MATRIX_JSON" 2>/dev/null || true
+
+setsid script -qec "$CMD" /dev/null &
+MATRIX_PID=$!
+kill_group() {   # $1=原因
+    echo "watchdog: $1，强杀进程组（残留客户端占着 pts）" >&2
+    kill -TERM -- "-$MATRIX_PID" 2>/dev/null || kill -TERM "$MATRIX_PID" 2>/dev/null
+    sleep 5
+    kill -KILL -- "-$MATRIX_PID" 2>/dev/null || kill -KILL "$MATRIX_PID" 2>/dev/null
+    echo "$1" > /tmp/real_app_matrix.watchdog
+}
+(
+    waited=0
+    while kill -0 "$MATRIX_PID" 2>/dev/null; do
+        sleep 2; waited=$((waited + 2))
+        # 结果文件一落就说明矩阵本体跑完了，剩下的只是「退不出去」——立刻收尾，
+        # 不必干等到超时（第一版只看超时，实测白等 600s，矩阵本身只要 110s）。
+        if [ -s "$MATRIX_JSON" ] && [ "$(stat -c %Y "$MATRIX_JSON" 2>/dev/null || echo 0)" -ge "$MATRIX_START" ]; then
+            sleep 3   # 让 stdout 把最后一行 JSON 刷完
+            kill_group "矩阵已落 JSON、${waited}s 仍未退出"
+            break
+        fi
+        if [ "$waited" -ge "$MATRIX_TIMEOUT" ]; then
+            kill_group "${MATRIX_TIMEOUT}s 到点还没退出"
+            break
+        fi
+    done
+) &
+WATCHDOG_PID=$!
+wait "$MATRIX_PID"; MATRIX_RC=$?
+kill "$WATCHDOG_PID" 2>/dev/null || true
+wait "$WATCHDOG_PID" 2>/dev/null || true
+MATRIX_KILLED=""
+if [ -s /tmp/real_app_matrix.watchdog ]; then
+    MATRIX_KILLED="$(cat /tmp/real_app_matrix.watchdog)"
+fi
+rm -f /tmp/real_app_matrix.watchdog 2>/dev/null || true
+
+# 本轮有结果文件 = 矩阵跑完过；kill 只影响了「退场」，不改结论。
+if [ -s "$MATRIX_JSON" ] && [ "$(stat -c %Y "$MATRIX_JSON" 2>/dev/null || echo 0)" -ge "$MATRIX_START" ]; then
+    if [ -n "$MATRIX_KILLED" ]; then
+        echo "real_app_matrix: 矩阵本体已跑完并落了 JSON，但进程没自己退出（看门狗：$MATRIX_KILLED）；按矩阵结论判定" >&2
+    fi
+    rc=0
+    # 把结果摘要再打一遍，方便日志里一眼看到几过几（JSON 是单行，可能很长）
+    python3 - "$MATRIX_JSON" <<'PYEOF' 2>/dev/null || true
+import json, sys
+d = json.load(open(sys.argv[1]))
+print(f"real_app_matrix 汇总：passed {d.get('passed')}/{d.get('total')} "
+      f"duration {d.get('duration_s')}s ready={d.get('ready_methods')}", file=sys.stderr)
+PYEOF
+    exit "$rc"
+fi
+
+echo "real_app_matrix: 没拿到本轮结果（rc=$MATRIX_RC，JSON 缺失或过期）" >&2
+exit "${MATRIX_RC:-1}"

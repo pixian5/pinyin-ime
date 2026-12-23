@@ -20,6 +20,13 @@
   `longspan_upgrade.sh` 装/卸统一走 `run_pkg_script`（`env -u DISPLAY -u WAYLAND_DISPLAY` 让老包的
   「有显示才重启」守卫失效 + `timeout -k 10 300` 兜底，超时判 FAIL 且带原因）；
   `longspan` 顺带新增「真 `/` 上卸载后目录零残留」断言（dpkg 目录占用判断只有真 root 才走到）。
+- **第二处静默挂死：第 23 步真实应用矩阵**。`run_real_app_matrix_proot.sh` 结尾是
+  `exec script -qec …`，而 `script` 要等**所有占着这个 pts 的进程**退出才返回——矩阵本体
+  111s 就把 JSON 写完了，可它留下的客户端进程（gedit / gtk4-demo 这些「窗口未出现」的）
+  还挂在 pty 上，于是进程原地空等，门禁卡了 20+ 分钟、日志一行不动。
+  改成 `setsid` + 看门狗：**JSON 一落盘就收尾**（先 TERM 后 KILL 整个进程组），
+  超时只作为兜底；只要本轮有 JSON 就按矩阵自己的结论判定，不让「退不出去」冒充「没跑完」。
+  实测该步由「挂死 / 600s 兜底」降到 **114s**，矩阵本身 5/7（gedit/gtk4-demo 仍窗口未出现，既有已知项）。
 
 ## v0.9.636 (2026-12-23)
 
