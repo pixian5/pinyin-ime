@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.633`
+当前源码版本：`0.9.634`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 ## 【当前开发进度】【下一步待实现】
 - **发布通道落地：v0.9.619 起有正式下载入口（0.9.620）**：此前「发版」只到「装配 `release/<ver>/` + sha256 自检」，谁都拿不到——最后一个 tag 停在 `v0.9.252`，之后 360+ 个版本没有出口。新增 `scripts/publish_release.sh`（校验 SHA256SUMS 全过 → 打 tag → `gh release create` → 上传 4 产物 + SHA256SUMS + INSTALL/KNOWN-LIMITS，幂等、支持 `--dry-run`/`--force`），v0.9.619 已发出并实测「下载回来 sha256 对得上」。同时修 `INSTALL.md` 两处文案：deb 段补「先确认 `libime-data` 在 + `--check-install`」的可复制命令；更正 runtime 包「不含词典」的过时说法（实测自包含 `sc.dict`/`zh_CN.lm`）。详见 [正文](docs/20261223-0435-发布通道落地与INSTALL文案修实-豆包.md) · [当前开发进度](docs/20261223-0435-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0435-下一步待实现-豆包.md)。
 
+- **文档命令真跑（0.9.634）**：README/INSTALL 让用户跑 `apt-get install ./pinyin-ime_<ver>.deb ./pinyin-ime-cli_<ver>.deb`（主包在前），而发布复验一直用 `dpkg -i`（cli 包在前）——用户抄的那行从来没被真跑过。现在复验在 dpkg 之后**按文档原样再装一遍**，断言 rc=0 且 `--check-install` 仍 ok，失败 exit 9（`--no-doc-install` 可跳过）。详见 [正文](docs/20261223-1405-文档命令真跑-豆包.md) · [当前开发进度](docs/20261223-1405-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1405-下一步待实现-豆包.md)。
 - **README 上手段也进巡检（0.9.633）**：0.9.632 的巡检只扫 INSTALL / QUICKSTART / TROUBLESHOOTING，README 因为后半是历史 changelog 一直没扫——可它顶部才是「普通用户从这里开始」。现在用 `<!-- docs-check:begin/end -->` 显式锚点圈出上手段（不用「前 N 行」，行号会随文档增长漂），巡检只扫锚点内；自测加了一条范围负对照：锚点内插坏路径必须被抓、锚点外插入必须放过。README 的「CI 预检与失败归因」也标明托管 CI 已移除、当前口径是本地 23 步。详见 [正文](docs/20261223-1335-README上手段进巡检-豆包.md) · [当前开发进度](docs/20261223-1335-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1335-下一步待实现-豆包.md)。
 - **上手文档当测试跑（0.9.632）**：INSTALL.md 让人跑 `pinyin-ime --check-install`——可执行文件其实叫 `pinyin_ime_cli`（`pinyin-ime` 只是包名），用户第一条命令就 command not found；同一份文档还让人跑 `scripts/build_native.sh` / `scripts/build_cpp.sh`，这两个文件不存在；自检项数写「五项」实际八项；S3 段还停 0.9.77。这类错误没有任何门禁会红，所以新增 `scripts/check_docs_paths.sh`（路径/链接/命令名三查 + `--self-test` 正负样本），接成 preflight 第 2 步 `docs_paths`（1s 级）。详见 [正文](docs/20261223-1210-上手文档当测试跑-豆包.md) · [当前开发进度](docs/20261223-1210-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1210-下一步待实现-豆包.md)。
 - **Xvfb 公共实现（0.9.631）**：6 个脚本各写一遍「`find_display()` → `Popen(Xvfb)` → 等 socket」，收编成 `scripts/xvfb_util.py`；判定归属改成比对 socket 的 inode/mtime（只看「socket 在 + 进程活着」会**把别人的 display 当成自己的**，自测已复现）。顺带修掉两个长期红着的手工工具：GTK 真桌面基线刷新 + 抖动用例换稳定长句（**5/5**）、Qt（**3/3**）、字体回归在 chroot 缺 `stalonetray` 时不再崩。详见 [正文](docs/20261223-1125-Xvfb公共实现-豆包.md) · [当前开发进度](docs/20261223-1125-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1125-下一步待实现-豆包.md)。

@@ -1,3 +1,12 @@
+## v0.9.634 (2026-12-23)
+
+- `scripts/verify_release_artifacts.sh` 增加「文档命令复跑」：按 README/INSTALL 给用户的那条
+  `apt-get install ./pinyin-ime_<ver>.deb ./pinyin-ime-cli_<ver>.deb`（主包在前）原样再装一遍，
+  断言 rc=0 且 `--check-install` 仍 ok；失败 `exit 9`，`--no-doc-install` 可跳过。
+- 背景：复验此前只用 `dpkg -i`（且 cli 包在前），用户真正抄的那行从未被执行过。
+- `ci_static` 新增 5 条守卫。
+- 产品行为无改动。
+
 ## v0.9.633 (2026-12-23)
 
 - README 顶部上手区加 `<!-- docs-check:begin -->` / `<!-- docs-check:end -->` 锚点。

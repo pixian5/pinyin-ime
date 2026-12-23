@@ -813,6 +813,12 @@ check "标定配对校验 attempt" grep -Fq 'block["attempt"] == att' scripts/ga
 check "标定拉取逐 artifact 落盘" grep -Fq 'for art in "${ARTS[@]}"' scripts/pull-ci-calib.sh
 # v0.9.630：便携 tar 的升级断言必须从发布页附件起（--old-tar 指向下载目录）。
 check "tar 通道带上一版做升级断言" grep -q 'PREV_TAR_ARG="--old-tar /tmp/verify-rel/' scripts/verify_release_artifacts.sh
+# v0.9.634：发布复验要按**文档里给用户的那条命令**再装一遍（apt-get install ./主包 ./cli 包）。
+check "复验跑文档命令 apt install" grep -qF 'apt-get install -y ./pinyin-ime_*_amd64.deb ./pinyin-ime-cli_*_amd64.deb' scripts/verify_release_artifacts.sh
+check "文档命令段可跳过" grep -qF -- '--no-doc-install) DOC_INSTALL=0' scripts/verify_release_artifacts.sh
+check "文档命令失败 exit 9" grep -qF 'exit 9' scripts/verify_release_artifacts.sh
+check "文档命令装完复查自检" grep -qF '文档命令装完 --check-install 仍 ok' scripts/verify_release_artifacts.sh
+check "README 安装命令用主包在前" grep -qF 'apt-get install ./pinyin-ime_<ver>-1_amd64.deb ./pinyin-ime-cli_<ver>-1_amd64.deb' README.md
 
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py

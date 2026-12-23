@@ -6,6 +6,8 @@
 #   1) gh release download 拉某个 tag 的全部附件（默认 = VERSION）；
 #   2) sha256sum -c SHA256SUMS，逐个核对；
 #   3) 把两个 deb 拷进 chroot，dpkg -i 真装；
+#   3b) 再按**文档里给用户的那条命令**原样装一遍（apt-get install ./主包 ./cli 包，主包在前），
+#      断言 rc=0 且 --check-install ok——「文档命令」从来没被真跑过，而它才是用户抄的那行；
 #   4) pinyin_ime_cli --check-install（DOCTOR 逐项自检，含 libime-data/词典/字体/addon）；
 #   5) 3 条拼音走行模式，断言首候选正确（候选为空 = 缺词典这类问题会当场露出来）；
 #   6) fcitx5 真的把装进去的 addon 加载起来并出字（addon_runtime_smoke.sh，验 GLIBC/ABI/依赖）；先装**上一发布版**的 deb，再 `dpkg -i` 本版，断言 --check-install 仍 ok、能出字；
@@ -19,8 +21,9 @@
 #   sudo -n bash scripts/verify_release_artifacts.sh --deb-only     # 只验 deb 两条（快，31s）
 #   sudo -n bash scripts/verify_release_artifacts.sh --no-upgrade   # 跳过「从上一发布版升上来」
 #   sudo -n bash scripts/verify_release_artifacts.sh --no-fcitx     # 跳过 fcitx5 加载冒烟
+#   sudo -n bash scripts/verify_release_artifacts.sh --no-doc-install  # 跳过「文档命令」复跑
 # 退出码：0 通过；2 参数/环境；3 下载或 SHA 校验失败；4 安装/自检失败；5 候选不对；
-#         6 rpm/tar 通道失败；7 升级路径失败；8 fcitx5 加载失败。
+#         6 rpm/tar 通道失败；7 升级路径失败；8 fcitx5 加载失败；9 文档命令（apt install）失败。
 
 set -euo pipefail
 
@@ -32,6 +35,7 @@ DOWNLOAD_ONLY=0
 DEB_ONLY=0
 UPGRADE=1
 FCITX_SMOKE=1
+DOC_INSTALL=1
 FROM_DIR=""
 VER=""
 
@@ -42,6 +46,7 @@ while [ $# -gt 0 ]; do
         --deb-only) DEB_ONLY=1 ;;
         --no-upgrade) UPGRADE=0 ;;
         --no-fcitx) FCITX_SMOKE=0 ;;
+        --no-doc-install) DOC_INSTALL=0 ;;
         --from-dir) FROM_DIR="$2"; shift ;;
         --from-dir=*) FROM_DIR="${1#*=}" ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
@@ -172,6 +177,32 @@ if ! chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install' \
     exit 4
 fi
 log "--check-install OK（$(grep -c '^DOCTOR | ' "$_TMPD/check.log") 项）"
+
+# —— 文档命令复跑（v0.9.634）——
+# README/INSTALL 让用户跑的是 `sudo apt-get install ./pinyin-ime_<ver>.deb ./pinyin-ime-cli_<ver>.deb`
+# （**主包在前**），而上面 dpkg -i 用的是更硬的「cli 包在前」。两者都通过，才说明用户抄的那行真的行。
+# apt 在 chroot 里离线也能装本地 .deb（依赖都在镜像里），实测 12s 左右。
+if [ "$DOC_INSTALL" -eq 1 ]; then
+    chroot "$CHROOT" bash -lc 'rm -rf /tmp/verify-doc && mkdir -p /tmp/verify-doc' >/dev/null 2>&1 || true
+    cp "$REL_DIR"/pinyin-ime_*_amd64.deb "$REL_DIR"/pinyin-ime-cli_*_amd64.deb "$CHROOT/tmp/verify-doc/" 2>/dev/null || true
+    [ "$KEEP" -eq 1 ] || cleanup_pkgs
+    if chroot "$CHROOT" bash -lc             'cd /tmp/verify-doc && DEBIAN_FRONTEND=noninteractive apt-get install -y ./pinyin-ime_*_amd64.deb ./pinyin-ime-cli_*_amd64.deb'             >"$_TMPD/apt.log" 2>&1; then
+        log "文档命令 OK（apt-get install ./主包 ./cli 包，主包在前）"
+    else
+        echo "!! 文档里那条 apt-get install 命令失败（用户照抄就会踩）：" >&2
+        tail -20 "$_TMPD/apt.log" >&2
+        [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 9
+    fi
+    if chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install >/dev/null 2>&1'; then
+        log "文档命令装完 --check-install 仍 ok"
+    else
+        echo "!! 文档命令装完 --check-install 不通过" >&2
+        chroot "$CHROOT" bash -lc '/usr/bin/pinyin_ime_cli --check-install' 2>&1 | tail -12 >&2
+        [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 9
+    fi
+fi
 
 # 候选冒烟：候选恒空（缺 libime-data）或首候选错，都会在这里露出来
 CASES=$'jintiantianqihenhao\t今天天气很好\nnihao\t你好\nwoxihuanshurufa\t我喜欢输入法'

@@ -1,3 +1,11 @@
+pinyin-ime (0.9.634-1) unstable; urgency=medium
+
+  * verify_release_artifacts.sh：按文档命令原样再装一遍（apt-get install ./主包 ./cli 包，主包在前），
+    断言 rc=0 且 --check-install 仍 ok；失败 exit 9，--no-doc-install 可跳过
+  * 文档里那条命令此前从未被真跑过（复验一直用 dpkg -i，且 cli 包在前）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 14:05:00 +0800
+
 pinyin-ime (0.9.633-1) unstable; urgency=medium
 
   * README 顶部「照着抄」区域用 <!-- docs-check:begin/end --> 显式锚点圈出
