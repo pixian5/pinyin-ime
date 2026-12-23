@@ -184,6 +184,13 @@ EXEMPT=(
   "*:usr/lib/x86_64-linux-gnu/fcitx5/|deb 的 multiarch 路径，rpm/Fedora 不使用"
   # ---- 文档布局 ----
   "*:usr/share/doc/|deb 为 .gz 压缩且按包拆分，rpm 走 %doc 未压缩——内容一致、路径不同"
+  # ---- deb 的 /etc 由 postinst 现造，不进包（0.9.609 起）----
+  # 0.9.609 之前 deb 直接把 classicui.conf 装进 /etc；之后改成「随包只带模板
+  # /usr/share/pinyin-ime/classicui.conf，装的时候 postinst 在文件不存在时创建」——
+  # 因为 /etc 下的文件会被 dpkg 当 conffile，机器上已有一个同名的非本包文件时**非交互安装直接失败**。
+  # 所以 debA 里没有 etc/xdg/fcitx5/conf/classicui.conf 不是漏装，是设计；装完它一定在（由
+  # deb_lifecycle_smoke 断言）。这条豁免 0.9.636 才补上——矩阵是手工工具、没进门禁，设计改了没人发现。
+  "debA:etc/xdg/fcitx5/conf/classicui.conf|0.9.609 起 deb 只随包带模板，/etc 下这份由 postinst 现造"
   # ---- CLI 拆包结构：A 通道 CLI 在独立 deb 里，矩阵已把 cli 包合并统计 ----
   "debB:usr/bin/pinyin_ime_cli|A/B 双包结构差异，矩阵已合并 cli 包统计"
 )
