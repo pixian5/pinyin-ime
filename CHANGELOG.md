@@ -1,3 +1,14 @@
+## v0.9.646（2026-12-24）
+
+- **装配前校产物指纹**：`make_release_dir.sh` 在拷包之前读 `dist/.channel_stamp` 并与 chroot 内
+  源码指纹比对，不符/缺失即拒绝装配（`产物不齐或不对版，未生成 release/<ver>`）。
+  门禁里 `channel_consistency` 排在 `release_dir` **之后**能兜，但那是门禁不是装配——手工装配
+  仍可能把旧包搬进 `release/<ver>` 再发出去。
+- `VERSION_OVERRIDE`（装历史版）与 `SKIP_STAMP_CHECK=1` 显式放过；用 **chroot 内**源码算指纹，
+  防「宿主有源码、chroot 没同步」时假绿。
+- `ci_static` **1032 → 1036**（+4 条）。
+- 产品行为未改动。
+
 ## v0.9.645（2026-12-23）
 
 - **产物陈旧不再能静默通过门禁**：新增 `scripts/lib_channel_stamp.sh`——对 `VERSION` + `cpp/` +

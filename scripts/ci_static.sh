@@ -1674,6 +1674,12 @@ check "all_smoke 把不符判成陈旧（STALE=1）" grep -qF 'STALE=1' packagin
 check "all_smoke 陈旧时两个模式都重打（不留半新半旧）" bash -c '[ "$(grep -c "\[ \"\$STALE\" = 1 \]" packaging/all_smoke.sh)" -ge 2 ]'
 check "channel 夹具第 7 条对「产物 vs 源码」" grep -qF '产物与当前源码不对版' packaging/channel_consistency_smoke.sh
 check "channel 夹具不自己算指纹（只 source 库）" grep -qF '. scripts/lib_channel_stamp.sh' packaging/channel_consistency_smoke.sh
+# 装配是发布前最后一道手闸：门禁排在它后面能兜，但人手工跑装配时没人兜。
+check "make_release_dir 装配前校产物指纹" grep -qF 'rpm/tar 与当前源码不对版' scripts/make_release_dir.sh
+check "make_release_dir 只校当前版本（VERSION_OVERRIDE 放过历史版）" grep -qF 'z "${VERSION_OVERRIDE:-}"' scripts/make_release_dir.sh
+check "make_release_dir 用 chroot 内源码算指纹（防 rsync 没同步假绿）" \
+    grep -qF 'channel_src_fingerprint .' scripts/make_release_dir.sh
+check "make_release_dir 校指纹失败不装配" grep -qF '产物不齐或不对版，未生成' scripts/make_release_dir.sh
 
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"

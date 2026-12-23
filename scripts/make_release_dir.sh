@@ -93,7 +93,29 @@ hint_of(){  # <产物名> → 缺了该先跑哪个构建
 for n in "${RA_NAMES[@]}"; do
     need "$(srcdir_of "$n")/$n" "$n（$(hint_of "$n")）" || true
 done
-[ "$fail" -eq 0 ] || { bad "产物不齐，未生成 $OUT"; exit 2; }
+
+# v0.9.646：装配前校「dist 里的 rpm/tar 是当前源码编的吗」。
+# 门禁里 channel_consistency 排在 release_dir **之后**能兜住，但那是门禁、不是装配——
+# 手工跑装配仍可能把旧包搬进 release/<ver> 再发出去（0.9.645 之前就出过「门禁绿着验旧包」）。
+# 只有装配当前 VERSION 才校：VERSION_OVERRIDE 装历史版本时，dist 里当然没有那版 stamp。
+# 用**chroot 内**源码算指纹（产物就是在那里编的）：万一 rsync 没同步，宿主算会假绿。
+if [ -z "${VERSION_OVERRIDE:-}" ] && [ "${SKIP_STAMP_CHECK:-0}" != 1 ]; then
+    _stamp="$($SUDO cat "$DIST_DIR/.channel_stamp" 2>/dev/null | head -1 | tr -d '[:space:]')"
+    _src="$($SUDO chroot "$CHROOT" bash -lc \
+        "cd $SRC_CHROOT && . scripts/lib_channel_stamp.sh && channel_src_fingerprint ." \
+        2>/dev/null | tr -d '[:space:]')"
+    if [ -z "$_src" ]; then
+        bad "算不出 chroot 内源码指纹（$SRC_CHROOT/scripts/lib_channel_stamp.sh 没同步过去？）"; fail=1
+    elif [ -z "$_stamp" ]; then
+        bad "dist/ 没有 .channel_stamp：无法证明 rpm/tar 是当前源码编的（先跑 bash scripts/build_channels.sh）"; fail=1
+    elif [ "$_src" != "$_stamp" ]; then
+        bad "rpm/tar 与当前源码不对版（dist 记 ${_stamp:0:8}… vs 源码 ${_src:0:8}…）：先跑 bash scripts/build_channels.sh"; fail=1
+    else
+        log "rpm/tar 对版当前源码（指纹 ${_src:0:8}…）"
+    fi
+fi
+
+[ "$fail" -eq 0 ] || { bad "产物不齐或不对版，未生成 $OUT"; exit 2; }
 
 mkdir -p "$OUT"
 for n in "${RA_NAMES[@]}"; do $SUDO cp -f "$(srcdir_of "$n")/$n" "$OUT/$n"; done
