@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.635`
+当前源码版本：`0.9.636`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -15,6 +15,7 @@
 sudo apt-get install ./pinyin-ime_<ver>-1_amd64.deb ./pinyin-ime-cli_<ver>-1_amd64.deb
 sudo apt-get install -y libime-data          # 词典/语言模型；dpkg -i 直装或离线机器必须手动补
 pinyin_ime_cli --check-install               # 期望：数据/词典/addon/补充词库/重排模型/字体 全部 ok
+# 0.9.636 起 `pinyin-ime` 也是同一个命令（包名当命令的符号链接），两条随便用
 fcitx5 -r                                    # 重启输入法后添加「拼音（pinyin-ime）」
 
 # Fedora / openEuler 等
@@ -62,6 +63,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **包名现在也是命令（0.9.636）**：包叫 `pinyin-ime`、命令叫 `pinyin_ime_cli`，用户第一反应就是敲 `pinyin-ime --check-install`（0.9.632 之前的手册正是这么写的）。现在三条通道都装 `/usr/bin/pinyin-ime` —— 指向 `pinyin_ime_cli` 的符号链接（不是拷贝，否则升级后两份二进制会各老各的）。顺带挖出一个卸载漏洞：便携 tar 的清单只收 `-type f`，**符号链接不进清单**，于是装了却卸不掉、留一个悬空链接；而残留核对用的 `[ -e ]` 对悬空链接判 false，连冒烟都看不见。清单改 `-type f -o -type l`、卸载与核对改 `-L` 判。详见 [正文](docs/20261223-1530-包名当命令与符号链接卸载漏洞-豆包.md) · [当前开发进度](docs/20261223-1530-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-1530-下一步待实现-豆包.md)。
 - **rpm / 便携 tar 的文档命令也进复验（0.9.635）**：上一版把 deb 的 `apt-get install` 接进了发布页复验，可另外两条通道的用户路径其实都没被真跑过——`rpm_smoke` 用 `rpm --root` 隔离 + `--noscripts`（隔离 root 没有 `/bin/sh`，`%post` 从来不执行，而它干的是 `fc-cache -f` 刷字体缓存），`tar_smoke` 用 `DESTDIR` 装到临时前缀（从不写真实 `/usr`）。现在两条都按 README 原样在真 root 各跑一遍：`rpm -Uvh ./*.rpm`（只加 `--nodeps`，因为 Ubuntu 的 rpmdb 里没有 glibc 的 Provide，原样跑必然刷一屏 `is needed by`——那是测试环境不是包；依赖声明另用 `rpm -qpR` 断言 `libime-data`/`fcitx5`）与 `tar xzf … && ./install.sh`（装完自检 + 出字 + `./uninstall.sh` 断言零残留）。失败 exit 10 / 11。详见 [正文](docs/20261223-2055-rpm与tar文档命令真跑-豆包.md) · [当前开发进度](docs/20261223-2055-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-2055-下一步待实现-豆包.md)。
 - **发布通道落地：v0.9.619 起有正式下载入口（0.9.620）**：此前「发版」只到「装配 `release/<ver>/` + sha256 自检」，谁都拿不到——最后一个 tag 停在 `v0.9.252`，之后 360+ 个版本没有出口。新增 `scripts/publish_release.sh`（校验 SHA256SUMS 全过 → 打 tag → `gh release create` → 上传 4 产物 + SHA256SUMS + INSTALL/KNOWN-LIMITS，幂等、支持 `--dry-run`/`--force`），v0.9.619 已发出并实测「下载回来 sha256 对得上」。同时修 `INSTALL.md` 两处文案：deb 段补「先确认 `libime-data` 在 + `--check-install`」的可复制命令；更正 runtime 包「不含词典」的过时说法（实测自包含 `sc.dict`/`zh_CN.lm`）。详见 [正文](docs/20261223-0435-发布通道落地与INSTALL文案修实-豆包.md) · [当前开发进度](docs/20261223-0435-当前开发进度-豆包.md) · [下一步待实现](docs/20261223-0435-下一步待实现-豆包.md)。
 

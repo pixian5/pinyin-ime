@@ -836,6 +836,20 @@ check "README tar 安装命令与复验一致" grep -qF 'tar xzf pinyin-ime-runt
 # 当年少一句 mkdir，重入后 dl/ 不存在、cp 静默失败 → 整个复验 exit 3。守卫钉住「mkdir 在 if 之前」。
 check "复验 from-dir 重入前先建下载目录" bash -c 'a=$(grep -n "mkdir -p \"\$_TMPD/dl\"" scripts/verify_release_artifacts.sh | head -1 | cut -d: -f1); b=$(grep -n "if \[ -n \"\$FROM_DIR\" \]" scripts/verify_release_artifacts.sh | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
 
+# v0.9.636：包名当命令。三条通道都要装 /usr/bin/pinyin-ime（指向 pinyin_ime_cli 的符号链接）。
+check "stage 树建 pinyin-ime 别名" grep -qF 'ln -sfn pinyin_ime_cli "$root/usr/bin/pinyin-ime"' scripts/build_packages.sh
+check "deb 建 pinyin-ime 别名" grep -qF 'ln -sfn pinyin_ime_cli $(CURDIR)/debian/tmp/usr/bin/pinyin-ime' packaging/debian/rules
+check "deb cli 包持有别名" grep -qxF 'usr/bin/pinyin-ime' packaging/debian/pinyin-ime-cli.install
+check "rpm %files 含别名" grep -qxF '/usr/bin/pinyin-ime' packaging/pinyin-ime.spec
+check "rpm 冒烟断言别名是链接" grep -qF 'usr/bin/pinyin-ime 是符号链接' packaging/rpm_smoke.sh
+check "tar 冒烟断言别名是链接" grep -qF '符号链接 usr/bin/pinyin-ime -> pinyin_ime_cli' packaging/tar_smoke.sh
+# 清单必须收符号链接：`-type f` 会把链接漏在清单外，装了却卸不掉（0.9.636 实测）。
+check "tar 清单收符号链接" grep -qF "find usr etc \\( -type f -o -type l \\)" scripts/build_packages.sh
+check "uninstall 用 -L 判链接" grep -qF '[ -f "$t" ] || [ -L "$t" ] || continue' scripts/build_packages.sh
+check "残留核对用 -L 判悬空链接" grep -qF 'if [ -e "$DEST$rel" ] || [ -L "$DEST$rel" ]; then' packaging/tar_smoke.sh
+check "矩阵摘掉链接目标" grep -qF "s# -> .*\$##" packaging/file_matrix.sh
+check "INSTALL 说明包名也能当命令" grep -qF '0.9.636 起 `pinyin-ime` 也能用' INSTALL.md
+
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py
 check "公共实现导出 start_xvfb" grep -qF 'def start_xvfb(' scripts/xvfb_util.py

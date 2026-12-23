@@ -65,6 +65,9 @@ override_dh_auto_install:
 	install -Dm755 scripts/benchmark.py $(CURDIR)/debian/tmp/usr/share/pinyin-ime/scripts/benchmark.py
 	install -Dm755 scripts/user_dict.py $(CURDIR)/debian/tmp/usr/share/pinyin-ime/scripts/user_dict.py
 	install -Dm755 scripts/user_dict_import.py $(CURDIR)/debian/tmp/usr/share/pinyin-ime/scripts/user_dict_import.py
+	# v0.9.636：/usr/bin/pinyin-ime -> pinyin_ime_cli（包名当命令）。归 cli 包，
+	# 因为只有装了 CLI 才有意义；主包不装 CLI（0.9.571 起的双包结构）。
+	ln -sfn pinyin_ime_cli $(CURDIR)/debian/tmp/usr/bin/pinyin-ime
 	# v0.9.563：数据文件此前漏装（rpm 与 tar 包都有，只有 deb 缺），
 	# 导致 deb 用户没有补充词典（addon 的 bundled lexicon 不加载）
 	# 也没有字符 trigram 重排模型（启动日志 char_trigram.bin not found, rerank disabled）。

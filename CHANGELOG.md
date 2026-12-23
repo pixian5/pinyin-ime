@@ -1,3 +1,15 @@
+## v0.9.636 (2026-12-23)
+
+- **包名当命令**：三条通道（deb / rpm / 便携 tar）都在 `/usr/bin/pinyin-ime` 装一个指向
+  `pinyin_ime_cli` 的符号链接。用户拿到 `pinyin-ime` 这个包，第一反应就是敲
+  `pinyin-ime --check-install`——0.9.632 之前的手册正是这么写的，照抄得到 command not found。
+  deb 侧链接归 `pinyin-ime-cli` 包（只有装了 CLI 才有意义），rpm 进 `%files`，tar 随 `usr/` 树。
+- **修一个卸载漏洞**：便携 tar 的安装清单只收 `-type f`，**符号链接不进清单** → 装进去却卸不掉，
+  卸载后留悬空链接；而残留核对用 `[ -e ]`，对悬空链接判 false，连冒烟都看不见。
+  清单改 `-type f -o -type l`，卸载用 `-f || -L`，残留核对用 `-e || -L`。
+- 文件集合矩阵：`dpkg-deb -c` 的符号链接行带 ` -> target`，归一化时摘掉，否则矩阵会误报差异。
+- 产品行为未改动。
+
 ## v0.9.635 (2026-12-23)
 
 - `scripts/verify_release_artifacts.sh` 把 rpm 与便携 tar 的**文档命令**也在真 root 各跑一遍：

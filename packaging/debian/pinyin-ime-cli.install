@@ -2,3 +2,5 @@
 # pinyin-ime-cli 变成只有 changelog/copyright 的**空包**（用户 apt install 后什么都没有）。
 # 这里让 cli 包真正持有命令行程序。
 usr/bin/pinyin_ime_cli
+# v0.9.636：包名当命令的符号链接（与其他两条通道一致）
+usr/bin/pinyin-ime

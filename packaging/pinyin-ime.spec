@@ -70,6 +70,8 @@ cp -a usr %{buildroot}/usr
 %defattr(-,root,root,-)
 %config(noreplace) /etc/xdg/fcitx5/conf/classicui.conf
 /usr/bin/pinyin_ime_cli
+# v0.9.636：包名当命令（指向 pinyin_ime_cli 的符号链接）
+/usr/bin/pinyin-ime
 /usr/lib64/fcitx5/libpinyinime.so
 /usr/share/fcitx5/addon/pinyinime.conf
 /usr/share/fcitx5/conf/pinyinime.conf

@@ -1,3 +1,15 @@
+pinyin-ime (0.9.636-1) unstable; urgency=medium
+
+  * 包名当命令：三条通道都装 /usr/bin/pinyin-ime（指向 pinyin_ime_cli 的符号链接）。
+    用户拿到 `pinyin-ime` 这个包，第一反应就是敲 `pinyin-ime --check-install`
+    （0.9.632 之前的手册正是这么写的，照抄得 command not found）。
+  * 顺带修一个卸载漏洞：便携 tar 的安装清单只收 `-type f`，**符号链接不会进清单**，
+    于是装了却卸不掉，留一个悬空链接；残留核对用的 `[ -e ]` 对悬空链接判 false，
+    这条漏洞连冒烟都看不见。清单改为 `-type f -o -type l`，核对改 `-e || -L`。
+  * 产品行为未改动。
+
+ -- pixian <pixian@localhost>  Wed, 24 Dec 2026 15:20:00 +0800
+
 pinyin-ime (0.9.635-1) unstable; urgency=medium
 
   * verify_release_artifacts.sh：rpm 与便携 tar 的「文档命令」也在真 root 各复跑一遍——

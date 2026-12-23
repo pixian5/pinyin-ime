@@ -169,6 +169,10 @@ stage_rootfs() {
     install -D -m644 "$CLASSICUI_CONF" "$root/usr/share/pinyin-ime/classicui.conf"
     install -D -m644 "$FONT_FILE" "$root/usr/share/fonts/truetype/pinyin-ime/wqy-microhei.ttc"
     install -D -m755 "$CLI"        "$root/usr/bin/pinyin_ime_cli"
+    # v0.9.636：包名 = 命令。用户拿到 `pinyin-ime` 这个包，第一反应就是敲 `pinyin-ime --check-install`
+    # （0.9.632 之前的手册正是这么写的，照抄得到 command not found）。加一个符号链接，
+    # 让「包名当命令」也能用；`pinyin_ime_cli` 仍是正式名，两者等价。
+    ln -sfn pinyin_ime_cli "$root/usr/bin/pinyin-ime"
     # 打包输入统一时间戳；否则 install/cp 的当前时间会进 RPM/DEB 元数据。
     find "$root" -exec touch -h -d "@$SOURCE_DATE_EPOCH" {} +
 }
@@ -326,7 +330,10 @@ mkdir -p "$DEST/usr/share/doc/pinyin-ime"
 NEWLIST=$(mktemp)
 # v0.9.595：包里有 usr **和 etc**（classicui.conf），清单却只收 usr ——
 # 结果是 /etc 下的文件卸载时永远删不掉，而「零残留」断言只核清单里的条目，测不出来。
-find usr etc -type f 2>/dev/null | sed 's#^#/#' > "$NEWLIST"
+# v0.9.636：清单必须连**符号链接**一起收。此前只收 `-type f`，而我们刚加的
+# /usr/bin/pinyin-ime 是链接——它会被 tar 拷进去、却永远不在清单里，于是卸载后留一个
+# 指向不存在文件的悬空链接（0.9.595「etc 没进清单」是同一个坑的另一种形状）。
+find usr etc \( -type f -o -type l \) 2>/dev/null | sed 's#^#/#' > "$NEWLIST"
 # v0.9.610：上面「保留用户的 etc 配置」时那几行不能留在清单里，否则 uninstall 会删用户的文件。
 if [ -n "${KEPT_ETC:-}" ]; then
     for rel in $KEPT_ETC; do
@@ -381,7 +388,9 @@ LIST="$DEST/usr/share/doc/pinyin-ime/installed-files.txt"
 skipped=0
 while read -r f; do
     t="$DEST$f"
-    [ -f "$t" ] || continue
+    # v0.9.636：符号链接要用 -L 判（[ -f ] 会跟随链接；指向已消失的目标时判 false，
+    # 悬空链接就永远删不掉）。
+    [ -f "$t" ] || [ -L "$t" ] || continue
     # libime 的 LM/词典是发行版共享数据，runtime 即使在无 libime-data 的系统里
     # 装过，也不能在卸载时删掉（v0.9.197 安装矩阵实测：chroot 里 dpkg/rpm 不认领，
     # 旧逻辑会把 sc.dict 删除）。统一视为共享数据，永远保留。

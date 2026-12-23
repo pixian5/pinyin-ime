@@ -6,9 +6,9 @@
 pinyin_ime_cli --check-install
 ```
 
-> 命令名是 **`pinyin_ime_cli`**（下划线，无连字符）；`pinyin-ime` 是**软件包名**，不是可执行文件。
-> 0.9.632 前的本文档把这条命令写成了「包名 + `--check-install`」（`pinyin-ime` 是**包名**），
-> 照抄会得到 command not found。
+> 命令名是 **`pinyin_ime_cli`**（下划线，无连字符）。**0.9.636 起 `pinyin-ime` 也能用**——包内装了一个
+> 指向 `pinyin_ime_cli` 的符号链接，所以「包名当命令」（`pinyin-ime --check-install`）同样成立。
+> 0.9.632～0.9.635 之间这条命令只能用 `pinyin_ime_cli`（那时还没有链接，写包名会 command not found）。
 
 八项一起看（每项一行 `DOCTOR | <名字> <路径> size= mtime=`，最后一行 `DOCTOR | RESULT ...`）：
 `lm` 语言模型、`dict` 词典（大小、日期，数据过旧会标 `AGE=old`）、`addon` 是否在 fcitx5 addondir、

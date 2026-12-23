@@ -100,7 +100,7 @@ list_deb() {
     local p; p=$(stage_for_chroot "$f") || return 1
     sudo chroot "$CHROOT" dpkg-deb -c "$p" 2>/dev/null \
         | awk '{ $1=$2=$3=$4=$5=""; sub(/^ +/,""); print }' \
-        | sed 's#^\./##' | grep -v '/$' | sort
+        | sed 's#^\./##; s# -> .*$##' | grep -v '/$' | sort
 }
 
 # rpm：rpm -qlp 绝对路径，去前导 /

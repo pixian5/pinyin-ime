@@ -95,6 +95,8 @@ LIST="$(rpm -qlp "$NEW_RPM" 2>/dev/null)"
 # 与 packaging/pinyin-ime.spec 的 %files 保持一致
 REQUIRED_FILES=(
     /usr/bin/pinyin_ime_cli
+    # v0.9.636：包名当命令（指向 pinyin_ime_cli 的符号链接）
+    /usr/bin/pinyin-ime
     /usr/lib64/fcitx5/libpinyinime.so
     /usr/share/fcitx5/addon/pinyinime.conf
     /usr/share/fcitx5/conf/pinyinime.conf
@@ -210,6 +212,12 @@ for f in "${REQUIRED_FILES[@]}"; do
     if [ -e "$ROOT$f" ]; then ok "落地 $f"; else bad "缺文件 $f"; fi
 done
 # 关键文件非空（防止 0 字节占位）
+# v0.9.636：/usr/bin/pinyin-ime 必须是**符号链接**（不是拷贝），否则升级后两份二进制会各老各的。
+if [ -L "$ROOT/usr/bin/pinyin-ime" ]; then
+    ok "usr/bin/pinyin-ime 是符号链接 -> $(readlink "$ROOT/usr/bin/pinyin-ime")"
+else
+    bad "usr/bin/pinyin-ime 不是符号链接（包名当命令那条路会随升级变旧二进制）"
+fi
 for f in /usr/bin/pinyin_ime_cli /usr/lib64/fcitx5/libpinyinime.so /usr/share/pinyin-ime/char_trigram.bin; do
     if [ -s "$ROOT$f" ]; then ok "非空 $f（$(stat -c%s "$ROOT$f") 字节）"; else bad "空文件 $f"; fi
 done

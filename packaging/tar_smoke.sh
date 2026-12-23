@@ -89,6 +89,16 @@ for rel in usr/bin/pinyin_ime_cli \
            usr/share/fcitx5/addon/pinyinime.conf; do
     if [ -s "$DEST/$rel" ]; then ok "落地 $rel"; else bad "缺/空 $rel"; fi
 done
+# v0.9.636：包名当命令的符号链接。/usr/bin/pinyin-ime 必须存在、且真的指向 CLI。
+if [ -L "$DEST/usr/bin/pinyin-ime" ]; then
+    if [ "$(readlink "$DEST/usr/bin/pinyin-ime")" = "pinyin_ime_cli" ]; then
+        ok "符号链接 usr/bin/pinyin-ime -> pinyin_ime_cli"
+    else
+        bad "usr/bin/pinyin-ime 指向 $(readlink "$DEST/usr/bin/pinyin-ime")，期望 pinyin_ime_cli"
+    fi
+else
+    bad "缺 usr/bin/pinyin-ime（包名当命令用不了）"
+fi
 cp "$DEST/usr/share/doc/pinyin-ime/installed-files.txt" "$WORK/installed-files.copy" 2>/dev/null || true
 INSTALLED_N=$(grep -c . "$WORK/installed-files.copy" 2>/dev/null || echo 0)
 [ "$INSTALLED_N" -gt 10 ] && ok "安装清单记录了 $INSTALLED_N 个文件" \
@@ -100,6 +110,13 @@ if grep -qx '/etc/xdg/fcitx5/conf/classicui.conf' "$WORK/installed-files.copy" 2
     ok "安装清单含 etc 下的配置文件（卸载能删到）"
 else
     bad "安装清单缺 /etc/xdg/fcitx5/conf/classicui.conf —— 卸载会漏删"
+fi
+# v0.9.636：清单只收 `-type f` 时，符号链接会被漏掉——装了却卸不掉，留一个悬空链接。
+# 判据用 grep（清单是文本），别用 test -e（悬空链接 test 会骗人）。
+if grep -qx '/usr/bin/pinyin-ime' "$WORK/installed-files.copy" 2>/dev/null; then
+    ok "安装清单含符号链接 /usr/bin/pinyin-ime（卸载能删到）"
+else
+    bad "安装清单缺 /usr/bin/pinyin-ime —— 卸载后留悬空链接"
 fi
 
 # ---------- 3. 解出来真能用：--check-install ----------
@@ -340,7 +357,9 @@ if [ -f "$WORK/installed-files.copy" ]; then
     while read -r rel; do
         [ -z "$rel" ] && continue
         case "$rel" in /usr/share/libime/*) continue ;; esac
-        if [ -e "$DEST$rel" ]; then LEFT=$((LEFT+1)); LEFT_LIST="$LEFT_LIST $rel"; fi
+        # v0.9.636：`-e` 对**悬空符号链接**判 false —— 链接还在、目标已删时这条残留核对
+        # 会静默放过。必须 `-e || -L` 才算真的「这个路径不剩东西」。
+        if [ -e "$DEST$rel" ] || [ -L "$DEST$rel" ]; then LEFT=$((LEFT+1)); LEFT_LIST="$LEFT_LIST $rel"; fi
     done < "$WORK/installed-files.copy"
     if [ "$LEFT" -eq 0 ]; then
         ok "卸载后包内文件零残留（$(grep -c . "$WORK/installed-files.copy") 条清单逐项核对）"
@@ -354,6 +373,11 @@ if [ -s "$DEST/usr/share/libime/zh_CN.lm" ] && [ -s "$DEST/usr/share/libime/sc.d
     ok "libime 共享数据保留（zh_CN.lm / sc.dict 未删）"
 else
     bad "libime 共享数据被卸载删掉了（0.9.197 的既定行为被破坏）"
+fi
+if [ -L "$DEST/usr/bin/pinyin-ime" ] || [ -e "$DEST/usr/bin/pinyin-ime" ]; then
+    bad "卸载后仍留着 usr/bin/pinyin-ime（符号链接没清掉）"
+else
+    ok "卸载后符号链接 usr/bin/pinyin-ime 已清掉"
 fi
 if [ -e "$DEST/usr/share/doc/pinyin-ime/installed-files.txt" ]; then
     bad "卸载后安装清单仍在"
