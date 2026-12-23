@@ -1,3 +1,17 @@
+## v0.9.645（2026-12-23）
+
+- **产物陈旧不再能静默通过门禁**：新增 `scripts/lib_channel_stamp.sh`——对 `VERSION` + `cpp/` +
+  `fcitx5-addon/` + `data/` 的**内容**（不含 mtime、不含 README/docs）算一枚 md5 指纹；
+  `scripts/build_channels.sh` 结束前把它写进 `dist/.channel_stamp`。
+- `all_smoke.sh`：以前只在产物**缺失**时重建，产物**陈旧**却照用（全链绿着跑旧包、二进制其实
+  与 deb 不同源）。现在先比指纹，缺失/不符都算陈旧 → `ALL_SMOKE_BUILD=1` 时重打两个模式
+  （只补一个会留下「rpm 新、tar 旧」），没设则直接 FAIL 并提示 `scripts/build_channels.sh`。
+- `channel_consistency_smoke.sh` 第 **7** 条（6 → 7）：上面的六条只能证明三条通道**彼此**一致，
+  三条都拿旧源码编照样全绿；这条独立对「产物 vs 当前源码」，不一致即红。
+- `ci_static` 加 8 条守卫（指纹库存在、只收进二进制的输入、不收 README、两个调用点都读同一枚
+  指纹、all_smoke 陈旧分支、channel 第 7 条等）。
+- 产品行为未改动；纯门禁加固。
+
 ## v0.9.644（2026-12-23）
 
 - **一次编译、三种封装**：三条通道此前是**两套编译**。deb 走 `dpkg-buildpackage`

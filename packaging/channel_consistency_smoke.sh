@@ -145,6 +145,31 @@ else
     bad "有一条通道缺 pinyinime.conf"
 fi
 
+# v0.9.645：第 7 条——这堆产物到底是不是「当前这份源码」编出来的。
+# 上面六条只能证明三条通道**彼此**一致；三条通道都拿旧源码编、照样会全绿。
+# 所以还要一条独立的「产物 vs 源码」对了。指纹来源只有一处：scripts/lib_channel_stamp.sh。
+log "产物与源码对不对版（三条都一致 ≠ 对得上现在的源码）"
+STAMP_FILE="${DIST:-dist}/.channel_stamp"
+if [ ! -f "$STAMP_FILE" ]; then
+    bad "dist/ 没有 .channel_stamp——无法证明这套产物是当前源码编的（先跑 scripts/build_channels.sh）"
+else
+    RECORDED="$(head -1 "$STAMP_FILE" | tr -d '[:space:]')"
+    if [ -f scripts/lib_channel_stamp.sh ]; then
+        # shellcheck disable=SC1091
+        . scripts/lib_channel_stamp.sh
+        CURRENT="$(channel_src_fingerprint .)"
+    else
+        CURRENT=""
+    fi
+    if [ -z "$CURRENT" ]; then
+        bad "算不出当前源码指纹（scripts/lib_channel_stamp.sh 缺失或失败）"
+    elif [ "$RECORDED" = "$CURRENT" ]; then
+        ok "产物对版当前源码（指纹 ${CURRENT:0:8}…）"
+    else
+        bad "产物与当前源码不对版：dist 记 ${RECORDED:0:8}… vs 当前源码 ${CURRENT:0:8}…（源码改过但没重打包）"
+    fi
+fi
+
 echo
 if [ "$fail_n" -eq 0 ]; then
     printf '[CHANNEL] 全部 %d 条断言通过（v%s：三条通道的二进制与 addon 描述同源）\n' "$ok_n" "$VERSION"

@@ -1,3 +1,9 @@
+pinyin-ime (0.9.645-1) unstable; urgency=medium
+
+  * 门禁加固：dist 产物记源码指纹，陈旧产物不再静默通过（不改产品行为）。
+
+ -- pixian <pixian@users.noreply.github.com>  Tue, 23 Dec 2026 23:59:00 +0800
+
 pinyin-ime (0.9.644-1) unstable; urgency=medium
 
   * 一次编译、三种封装：build_packages.sh 新增 PAYLOAD_FROM_DEB，rpm/tar 复用 deb 的二进制。

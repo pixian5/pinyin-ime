@@ -95,9 +95,46 @@ as_check_artifacts() {  # 打印缺失项；返回 0=齐 1=缺
     return $miss
 }
 
+# v0.9.645：产物**存在但陈旧**曾经能静默通过——dist/ 里是旧源码编的 rpm/tar，门禁照样绿，
+# 二进制就与 deb 不同源。现在把「这套产物是当前源码编的吗」变成必答项：
+#   指纹 = scripts/lib_channel_stamp.sh 对 VERSION + cpp/ + fcitx5-addon/ + data/ 算的 md5，
+#   build_channels.sh 结束时写进 dist/.channel_stamp。缺失或与当前源码不符 = 陈旧。
+as_fingerprint() {  # 输出：chroot 内当前源码的指纹（空=算不出）
+    $SUDO chroot "$CHROOT" bash -lc \
+        "cd $SRC_CHROOT && . scripts/lib_channel_stamp.sh && channel_src_fingerprint ." \
+        2>/dev/null | tr -d '[:space:]'
+}
+as_stamp_file() {   # 输出：dist/.channel_stamp 里记的指纹（空=没记过）
+    $SUDO cat "$AS_DIST/.channel_stamp" 2>/dev/null | head -1 | tr -d '[:space:]'
+}
+
+NEED_BUILD=0
+STALE=0
+REASON=""
 if ! as_check_artifacts; then
+    NEED_BUILD=1; REASON="产物缺失"
+fi
+if [ "$NEED_BUILD" = 0 ]; then
+    AS_WANT="$(as_fingerprint)"
+    AS_GOT="$(as_stamp_file)"
+    if [ -z "$AS_WANT" ]; then
+        echo "!! 算不出 chroot 内源码指纹（scripts/lib_channel_stamp.sh 没同步过去？）" >&2
+        exit 2
+    fi
+    if [ -z "$AS_GOT" ]; then
+        NEED_BUILD=1; STALE=1
+        REASON="dist/ 没有 .channel_stamp，无法证明产物是当前源码编的"
+    elif [ "$AS_WANT" != "$AS_GOT" ]; then
+        NEED_BUILD=1; STALE=1
+        REASON="产物陈旧（dist 指纹 ${AS_GOT:0:8}… ≠ 当前源码 ${AS_WANT:0:8}…）"
+    else
+        echo "[ALL SMOKE] 产物指纹与当前源码一致（${AS_WANT:0:8}…），复用 dist/"
+    fi
+fi
+
+if [ "$NEED_BUILD" = 1 ]; then
     if [ "${ALL_SMOKE_BUILD:-0}" = 1 ]; then
-        echo "[ALL SMOKE] 产物缺失，ALL_SMOKE_BUILD=1 → 在 chroot 内重建（约 40s）"
+        echo "[ALL SMOKE] $REASON，ALL_SMOKE_BUILD=1 → 在 chroot 内重建（约 40s）"
         # 注意：build_packages.sh 只认 $1 一个模式（多给会被静默忽略，历史上因此漏建过 rpm），
         # 所以这里必须逐个模式单独调，不能写成 "runtime rpm"。
         # v0.9.644：重建 rpm/tar 时必须走统一载荷（deb 里那份二进制），否则会把
@@ -123,11 +160,12 @@ if ! as_check_artifacts; then
                 >> "$LOGDIR/build_artifacts.log" 2>&1
         }
         : > "$LOGDIR/build_artifacts.log"
-        if needs_ch tar && ! glob_has "$AS_DIST/pinyin-ime-runtime-$AS_V-*.tar.gz"; then
+        # 陈旧时两个模式都要重打：只补一个会留下「rpm 新、tar 旧」的半新半旧态。
+        if needs_ch tar && { [ "$STALE" = 1 ] || ! glob_has "$AS_DIST/pinyin-ime-runtime-$AS_V-*.tar.gz"; }; then
             echo "   .. 重建 runtime"
             as_build runtime || { echo "!! 重建 runtime 失败（$LOGDIR/build_artifacts.log）" >&2; exit 2; }
         fi
-        if needs_ch rpm && ! glob_has "$AS_DIST/pinyin-ime-$AS_V-*.rpm"; then
+        if needs_ch rpm && { [ "$STALE" = 1 ] || ! glob_has "$AS_DIST/pinyin-ime-$AS_V-*.rpm"; }; then
             echo "   .. 重建 rpm"
             as_build rpm || { echo "!! 重建 rpm 失败（$LOGDIR/build_artifacts.log）" >&2; exit 2; }
         fi
@@ -136,8 +174,15 @@ if ! as_check_artifacts; then
             tail -5 "$LOGDIR/build_artifacts.log" | sed 's/^/   /' >&2
             exit 2
         fi
+        # 重建后把指纹刷新成当前源码，下次不用再打
+        if [ -n "${AS_WANT:-}" ]; then
+            printf '%s\n' "$AS_WANT" | $SUDO tee "$AS_DIST/.channel_stamp" >/dev/null \
+                || { echo "!! 写 $AS_DIST/.channel_stamp 失败" >&2; exit 2; }
+            echo "   .. 源码指纹已更新：${AS_WANT:0:8}…"
+        fi
     else
-        echo "[ALL SMOKE] 产物前置校验未通过（VERSION=$AS_V）：" >&2
+        echo "[ALL SMOKE] $REASON，前置校验未通过（VERSION=$AS_V）：" >&2
+        echo "  首选：bash scripts/build_channels.sh   # 一次编译三种封装，并记源码指纹" >&2
         echo "  带 ALL_SMOKE_BUILD=1 重跑本脚本可自动在 chroot 内重建（约 40s），或手工：" >&2
         echo "  sudo -n chroot $CHROOT bash -lc 'cd $SRC_CHROOT && \\" >&2
         echo "    ADDON_SO=/tmp/addon_build_ci/libpinyinime.so ADDON_CONF=/tmp/addon_build_ci/pinyinime.conf \\" >&2

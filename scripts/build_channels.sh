@@ -78,6 +78,20 @@ for f in "$DEB_MAIN" "$DEB_CLI" \
          "$CHROOT$SRC_CHROOT/dist/pinyin-ime-runtime-${VER}-x86_64.tar.gz"; do
     [ -f "$f" ] && sudo -n cp -f "$f" "$CHROOT$SRC_CHROOT/release/$VER/"
 done
+# ---------- 5.1 记下「这套产物是用哪份源码编的」 ----------
+# v0.9.645：把「产物是否是当前源码编的」变成可判定的事实，写进 dist/.channel_stamp。
+# 以前 all_smoke 只在产物**缺失**时重建，产物**陈旧**却照用——全链绿着跑旧包，
+# 二进制与 deb 不同源也发现不了。现在 all_smoke / channel_consistency 都读这枚指纹。
+. "$ROOT/scripts/lib_channel_stamp.sh"
+STAMP="$(channel_src_fingerprint "$ROOT")"
+if [ -n "$STAMP" ]; then
+    printf '%s\n' "$STAMP" | sudo -n tee "$CHROOT$SRC_CHROOT/dist/.channel_stamp" >/dev/null \
+        || die "写 $CHROOT$SRC_CHROOT/dist/.channel_stamp 失败" 2
+    log "源码指纹已记：$STAMP"
+else
+    die "算不出源码指纹（scripts/lib_channel_stamp.sh）" 2
+fi
+
 if sudo -n chroot "$CHROOT" /bin/bash -lc \
     "cd $SRC_CHROOT && bash packaging/channel_consistency_smoke.sh"; then
     log "完成：v$VER 三条通道同源，产物在 $CHROOT$SRC_CHROOT/dist/"

@@ -1658,6 +1658,23 @@ if ! check_changelog_sequence "$ROOT"; then
     fail=1
 fi
 
+# ---- 0.9.645：产物指纹（「这套包是不是当前源码编的」） ----
+# 这三条守的是一件事：产物与源码对版的判断只有**一处**来源，且它能抓到陈旧。
+check "指纹库存在" test -f scripts/lib_channel_stamp.sh
+check "指纹只收会进二进制的输入（C++ 源/头/CMake）" grep -qF -- "-name '*.cpp'" scripts/lib_channel_stamp.sh
+check "指纹收 data 目录（字典/配置变了二进制也会变）" grep -qF 'find cpp fcitx5-addon data' scripts/lib_channel_stamp.sh
+# 反向：指纹不该被文档拖着变（否则改一个 README 就要重编 400s，人就会去绕过门禁）
+# 反向断言要盯着**真正决定收不收**的那行（find 的路径列表），
+# 而不是整个文件——文件里的中文注释本身就要解释「为什么不收 README/docs」。
+check "反向：指纹的 find 不吃 README/docs" bash -c '! grep -qE "find[^|]*(README|docs/)" scripts/lib_channel_stamp.sh'
+check "build_channels 用同一枚指纹并落盘" grep -qF 'channel_src_fingerprint "$ROOT"' scripts/build_channels.sh
+check "build_channels 把指纹写进 dist/.channel_stamp" grep -qF 'dist/.channel_stamp' scripts/build_channels.sh
+check "all_smoke 读 dist/.channel_stamp" grep -qF 'as_stamp_file' packaging/all_smoke.sh
+check "all_smoke 把不符判成陈旧（STALE=1）" grep -qF 'STALE=1' packaging/all_smoke.sh
+check "all_smoke 陈旧时两个模式都重打（不留半新半旧）" bash -c '[ "$(grep -c "\[ \"\$STALE\" = 1 \]" packaging/all_smoke.sh)" -ge 2 ]'
+check "channel 夹具第 7 条对「产物 vs 源码」" grep -qF '产物与当前源码不对版' packaging/channel_consistency_smoke.sh
+check "channel 夹具不自己算指纹（只 source 库）" grep -qF '. scripts/lib_channel_stamp.sh' packaging/channel_consistency_smoke.sh
+
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
 fi
