@@ -934,9 +934,30 @@ check "mixed_install 断言恢复后版本回正" grep -qF '恢复后 CLI 自报
 check "mixed_install 断言恢复后 dpkg -V 干净" grep -qF '恢复后 dpkg -V 干净' packaging/mixed_install_smoke.sh
 check "mixed_install 自带复原 trap" grep -qF 'trap restore_state EXIT' packaging/mixed_install_smoke.sh
 check "mixed_install 不用进程替换（chroot 无 /dev/fd）" bash -c '! grep -v "^[[:space:]]*#" packaging/mixed_install_smoke.sh | grep -qF "< <("'
-check "preflight 接混合安装步骤" grep -qF 'mixed_install_smoke.sh (先 apt 装再便携覆盖装的混合态)' scripts/preflight.sh
+check "preflight 接混合安装步骤（dpkg 侧）" grep -qF 'packaging/mixed_install_smoke.sh && env VERSION_OVERRIDE' scripts/preflight.sh
 check "混合安装是可选步骤" bash -c 'grep -qF "OPTIONAL_STEPS=(all_smoke release_dir deb_perf longspan dir_claim mixed_install" scripts/preflight.sh'
 check "混合安装有别名 mixed/mix" grep -qF 'mixed|mixed_install|mixedinstall|mix)' scripts/preflight.sh
+# v0.9.643：rpm 侧混合态。rpm 的校验语义与 dpkg 不同（依赖噪声、%doc、%config 的 mtime），
+# 必须单独一份夹具、单独一套口径，不能把 dpkg 侧的行数直接搬过来。
+check "rpm_mixed 夹具存在且可执行" test -x packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 产物名来自清单" grep -qF 'ra_names_kind tar' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 校验清单结构（2 deb）" grep -qF '${#NEW_DEBS[@]}" -ne 2' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 过滤 rpm -V 的依赖噪声" grep -qF "'^[.SM5DLUGTP?c]{9}'" packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 断言核心二进制被替换" grep -qF '混装后 rpm -V 报出 pinyin_ime_cli' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 行数口径不写死（1~6）" grep -qF '混装后 rpm -V 文件差异 $N_MIX 行（1~6' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 断言无 missing" grep -qF '混装后 rpm -V 无 missing' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 断言卸载跳过 N>0" grep -qF '个由 rpm 管理的文件（没误删）' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 断言 rpm 认领路径全在" grep -qF '个路径卸载后全在（误删 0 个）' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 复现「卸载 ≠ 回到官方包」" grep -qF '卸载不还原被覆盖内容' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 断言 rpm -e 干净卸载" grep -qF 'rpm -e 卸载成功（rpm 不会因内容被改而拒绝）' packaging/rpm_mixed_install_smoke.sh
+# 本文件是「守卫要单独验」的第六层：同版本 rpm 与便携 tar 的二进制必须同源（实测 md5 相同）。
+# 一旦有人在某条通道单独改构建（比如只给 tar 加 strip），这里立刻红。
+check "rpm_mixed 用同版本对照守住「rpm 与 tar 同源」" grep -qF 'rpm 与 tar 的二进制已不同源' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 判 rpmdb 用退出码不判 stdout" bash -c '! grep -v "^[[:space:]]*#" packaging/rpm_mixed_install_smoke.sh | grep -qF "rpm -q pinyin-ime 2>/dev/null)"'
+check "rpm_mixed 自带复原 trap" grep -qF 'trap restore_state EXIT' packaging/rpm_mixed_install_smoke.sh
+check "rpm_mixed 不用进程替换（chroot 无 /dev/fd）" bash -c '! grep -v "^[[:space:]]*#" packaging/rpm_mixed_install_smoke.sh | grep -qF "< <("'
+check "preflight 接混合安装步骤（rpm 侧）" grep -qF 'bash packaging/rpm_mixed_install_smoke.sh' scripts/preflight.sh
+check "preflight 前置校验旧版 rpm" grep -qF 'pinyin-ime-0.9.243-1.x86_64.rpm' scripts/preflight.sh
 check "release 目录产物与清单一一对应" bash -c 'v=$(tr -d "[:space:]" < VERSION); d=release/$v; [ ! -d "$d" ] && exit 0; a=$(cd "$d" && ls -1 *.deb *.rpm *.tar.gz 2>/dev/null | sort | tr "\n" ","); b=$(VERSION=$v bash -c ". scripts/lib_release_artifacts.sh; printf \"%s\\n\" \"\${RA_NAMES[@]}\"" | sort | tr "\n" ","); [ "$a" = "$b" ]'
 # v0.9.640：产物流转。此前四条 install -D 少一条就静默 SKIP（门禁绿、夹具没跑）。
 check "make_release_dir 把产物同步进 chroot" grep -qF '已同步 $synced 个产物进 chroot' scripts/make_release_dir.sh

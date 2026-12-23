@@ -25,7 +25,7 @@ usage() {
     printf '  --skip-bench  跳过 bench_snapshot / peak30 / path_consistency（CLI 未构建或只需快速检查时）\n'
     printf '  --only        只跑指定步骤，逗号分隔可多个；按固定顺序执行\n'
     printf '  --from        从指定步骤跑到尾\n'
-    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、dir_claim（系统包占着目录时卸便携包不许误删）、mixed_install（先 apt 装再便携覆盖装的混合态）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
+    printf '  --with-packages  追加 all_smoke（tar/rpm/deb）、release_dir（装配 release/<ver>）、deb_perf（装出来的 addon 跑真实输入）、longspan（0.9.243→当前版升级）、dir_claim（系统包占着目录时卸便携包不许误删）、mixed_install（先系统包装再便携覆盖装的混合态，dpkg 与 rpm 两侧各验一遍）、real_app_matrix（7 个真实客户端矩阵），默认关闭\n'
     printf '步骤: %s\n' "${STEP_NAMES[*]}"
     printf '可选步骤: %s（仅 --with-packages 或 --only 时运行）\n' "${OPTIONAL_STEPS[*]}"
     printf '别名: docs -> docs_paths, allsmoke -> all_smoke, longspan_upgrade -> longspan, version_mirrors -> test_version_mirrors, bench -> bench_snapshot, phrases -> peak30, consistency -> path_consistency, addon_prefix -> addonprefix, share_dir -> sharedir, tar -> tar_smoke, mixed/mix -> mixed_install\n'
@@ -948,6 +948,8 @@ if should_run mixed_install; then
         MI_OK=0; MI_WHY="缺 chroot $MI_CHROOT"
     elif [ ! -f "$ROOT/release/0.9.243/pinyin-ime_0.9.243_amd64.deb" ]; then
         MI_OK=0; MI_WHY="缺官方旧版包 release/0.9.243/pinyin-ime_0.9.243_amd64.deb"
+    elif [ ! -f "$ROOT/release/0.9.243/pinyin-ime-0.9.243-1.x86_64.rpm" ]; then
+        MI_OK=0; MI_WHY="缺官方旧版 rpm release/0.9.243/pinyin-ime-0.9.243-1.x86_64.rpm"
     else
         for _min in "${MI_NAMES[@]}"; do
             [ -f "$MI_SRC/$_min" ] || { MI_OK=0; MI_WHY="缺 release/$MI_VER 的 $_min（先跑 release_dir 步骤）"; break; }
@@ -968,13 +970,18 @@ if should_run mixed_install; then
         sudo -n mkdir -p "$MI_CHROOT$MI_REPO/release/0.9.243" >/dev/null 2>&1 || true
         sudo -n cp -f "$ROOT/release/0.9.243/pinyin-ime_0.9.243_amd64.deb" \
             "$MI_CHROOT$MI_REPO/release/0.9.243/" >/dev/null 2>&1 || true
+        sudo -n cp -f "$ROOT/release/0.9.243/pinyin-ime-0.9.243-1.x86_64.rpm" \
+            "$MI_CHROOT$MI_REPO/release/0.9.243/" >/dev/null 2>&1 || true
         for _min in "${MI_NAMES[@]}"; do
             sudo -n test -f "$MI_CHROOT$MI_REPO/release/$MI_VER/$_min" && continue
             sudo -n install -D -m 644 "$MI_SRC/$_min" "$MI_CHROOT$MI_REPO/release/$MI_VER/$_min" >/dev/null 2>&1 || true
         done
-        run_step "mixed_install_smoke.sh (先 apt 装再便携覆盖装的混合态)" "mixed_install" \
+        # 两侧都跑：dpkg 通道（apt 装过再便携覆盖）与 rpm 通道（rpm 装过再便携覆盖）。
+        # 两者校验语义不同（rpm -V 会混进依赖噪声、会报 %doc/%config），口径各自独立，
+        # 详见两个夹具脚本的头注释。任一失败即本步骤失败。
+        run_step "mixed_install_smoke.sh + rpm_mixed_install_smoke.sh (dpkg/rpm 两侧混合态)" "mixed_install" \
             sudo -n chroot "$MI_CHROOT" /bin/bash -lc \
-            "cd $MI_REPO && env VERSION_OVERRIDE=$MI_VER bash packaging/mixed_install_smoke.sh"
+            "cd $MI_REPO && env VERSION_OVERRIDE=$MI_VER bash packaging/mixed_install_smoke.sh && env VERSION_OVERRIDE=$MI_VER bash packaging/rpm_mixed_install_smoke.sh"
     fi
 fi
 

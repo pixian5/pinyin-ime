@@ -1,3 +1,26 @@
+## v0.9.643（2026-12-23）
+
+- **rpm 侧混合安装守卫**。v0.9.642 只覆盖了 dpkg 侧，rpm 用户（dnf/zypper 装过官方包、
+  后来直接下 tar 覆盖）走的是同一条路，但 rpm 的校验与卸载语义和 dpkg **不一样**，本轮实测钉清：
+  1. `rpm -V` 在非 Fedora 环境里恒喷**依赖未满足**（rpmdb 里没有 glibc/fcitx5 的 Provide，基线 48 行），
+     必须按行首 9 个属性字符过滤成「文件属性行」才能断言；
+  2. rpm 会额外报 `%doc` 文件与 `%config` 的 **mtime**（`.......T.  c …`），dpkg -V 不报这些；
+  3. 跨版本混装（0.9.243 → 0.9.643）文件差异 **4 行**、同版本只要 **1 行 mtime**；
+  4. 卸便携包跳过 **8** 个 rpm 认领文件，`rpm -ql` 的 9 个路径一个不少；
+  5. **`rpm -e` 在文件内容被覆盖后仍能干净卸载**（rc=0、rpmdb 无记录、按记录删掉自己的二进制）。
+  新增 `packaging/rpm_mixed_install_smoke.sh`（**27 条断言**），并入 `mixed_install` 步骤同跑。
+- **同版本对照守住「rpm 与 tar 同源」**。实测同版本 rpm 包与便携 tar 里的二进制 md5 **完全一致**，
+  混装只报一个 `classicui.conf` 的 mtime；夹具把这条写成判红口径——若哪天某条通道单独改构建，
+  这里立刻红，不再靠人记得。
+- **踩坑两条**：① `rpm -q` 在未安装时把 `package … is not installed` 打到 **stdout**，
+  `$(rpm -q … 2>/dev/null)` 判空会假红，只认退出码；② 依赖噪声行过滤不能用 `^[.SM5]` 之类窄式，
+  必须含 `c`（config 标记）与 `d`（doc 标记）。
+- **未做（需用户拍板）**：三通道二进制**不同源**已确认——deb 由 `dpkg-buildpackage` 构建
+  （`libpinyinime.so` 1216768B），rpm/tar 由 `build_packages.sh` 另建（1468296B），
+  手工 `strip --strip-unneeded` 后仍与 deb 不一致（1340216B），说明差在构建链而非 strip。
+  统一需改打包顺序（tar/rpm 改为复用 deb 构建产物），会改变发布体积（约 −260KB），留待决定。
+- 产品行为未改动。
+
 ## v0.9.642（2026-12-23）
 
 - **混合安装实测与守卫**。社区最常见的路径之一是「先 `apt install` 官方 deb，后来直接下 runtime tar
