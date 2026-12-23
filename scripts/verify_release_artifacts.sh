@@ -83,6 +83,10 @@ trap 'rm -rf "$_TMPD" "$_DLDIR" ${_PREVDL:-}' EXIT
 log() { printf 'VERIFY REL | %s\n' "$*"; }
 
 log "目标 $TAG（$SLUG）"
+# 两条分支都要落在这个目录里：非 root 下载完会 `exec sudo -n … --from-dir <dl>` 重入，
+# 重入时走的就是 FROM_DIR 分支——这里少一句 mkdir，重入后 dl/ 不存在、cp 静默失败，
+# 整个复验会以「缺 SHA256SUMS」exit 3 收场（0.9.635 实测踩到，preflight 是 root 直跑所以一直没露）。
+mkdir -p "$_TMPD/dl"
 if [ -n "$FROM_DIR" ]; then
     # 已在普通用户身份下下载好（gh 的登录态在用户家目录，sudo 下没有）
     cp "$FROM_DIR"/* "$_TMPD/dl/" 2>/dev/null || true
@@ -92,7 +96,6 @@ else
         echo "!! 缺 gh（GitHub CLI），无法下载发布附件" >&2
         exit 2
     fi
-    mkdir -p "$_TMPD/dl"
     # gh 的登录态在用户家目录：在 sudo（root）下要借 SUDO_USER 的身份下载，
     # 否则报「To authenticate, please run gh auth login」。
     if ! "${GH[@]}" release download "$TAG" -R "$SLUG" -D "$_DLDIR" >"$_TMPD/dl.log" 2>&1; then

@@ -832,6 +832,9 @@ check "rpm 文档命令失败 exit 10" grep -qF 'exit 10' scripts/verify_release
 check "tar 文档命令失败 exit 11" grep -qF 'exit 11' scripts/verify_release_artifacts.sh
 check "README rpm 安装命令与复验一致" grep -qF 'sudo rpm -Uvh pinyin-ime-<ver>-1.x86_64.rpm' README.md
 check "README tar 安装命令与复验一致" grep -qF 'tar xzf pinyin-ime-runtime-<ver>-x86_64.tar.gz && cd pinyin-ime-runtime-<ver>-x86_64 && sudo ./install.sh' README.md
+# v0.9.635 实测踩到：非 root 下载后会 `exec sudo -n … --from-dir` 重入，而 FROM_DIR 分支
+# 当年少一句 mkdir，重入后 dl/ 不存在、cp 静默失败 → 整个复验 exit 3。守卫钉住「mkdir 在 if 之前」。
+check "复验 from-dir 重入前先建下载目录" bash -c 'a=$(grep -n "mkdir -p \"\$_TMPD/dl\"" scripts/verify_release_artifacts.sh | head -1 | cut -d: -f1); b=$(grep -n "if \[ -n \"\$FROM_DIR\" \]" scripts/verify_release_artifacts.sh | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
 
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py
