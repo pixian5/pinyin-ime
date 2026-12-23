@@ -36,9 +36,17 @@ LOAD1="${LOAD1:-unknown}"
 # 例如 chroot 里未挂载实时 /proc 时，cpuinfo/uptime 可能停留在旧宿主，
 # 导致 host-key 阈值匹配到另一台机器。PINYIN_IME_EXPECT_CPU/
 # PINYIN_IME_EXPECT_CORES 可再钉死期望机型。
+# v0.9.646：允许显式放宽 /proc/uptime 偏差（PINYIN_IME_MAX_UPTIME_SKEW，默认不动=120s）。
+# 用途只有一个：在 **chroot 内**采样（chroot 不重启内核，/proc/uptime 必然是静态副本，
+# 偏差恒超 120s → 永远 exit 3，chroot 侧从此没法记趋势）。放宽是**显式**的：设了这个变量
+# 就等于承认「我接受 /proc 可能是副本」，而不是让脚本自己猜。宿主机上不要设。
+SKEW_ARGS=()
+if [ -n "${PINYIN_IME_MAX_UPTIME_SKEW:-}" ]; then
+  SKEW_ARGS=(--max-uptime-skew "$PINYIN_IME_MAX_UPTIME_SKEW")
+fi
 if ! MODEL_LINE="$(python3 "$ROOT/scripts/check_host_model.py" \
     --cpu "$HOST_CPU_MODEL" --cores "$HOST_NPROC" --mem "$HOST_MEMTOTAL" \
-    --host-fp "$HOST_FP" 2>&1)"; then
+    --host-fp "$HOST_FP" ${SKEW_ARGS[@]+"${SKEW_ARGS[@]}"} 2>&1)"; then
   echo "GATE STABLE FAIL: 机型校验未通过，拒绝采样 | $MODEL_LINE" >&2
   exit 3
 fi

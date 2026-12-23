@@ -10,3 +10,4 @@ version	timestamp	env	host_cpu	cores	host_name	load1	thr_ms	p50_ms	p95_min_ms	p9
 0.9.383	2026-12-11T14:32:59+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-yymz7m8i0x-dcdpfeo2sq04ah01pp9g-sandbox	0.16	3.574	2.637	3.339	3.439	3.598	2.82	3.76	10	run 20261211T063202Z	2	ratio	unknown
 0.9.391	2026-12-11T22:35:06+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-8rnz44j2-rkiy1h1fbf-dce067g2ao5rrf09tca0-sandbox	0.35	3.671	2.178	3.003	3.063	3.100	1.02	16.55	10	run 20261211T143415Z	0	ratio	chroot
 0.9.539	2026-12-21T14:27:46+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-huf53m4u-nqpfasnhmh-dck010o2npdi68hd2chg-sandbox	0.69	3.597	2.279	3.012	3.229	3.394	3.95	10.24	10	run 20261221T062652Z	0	ratio	chroot
+0.9.646	2026-12-24T01:37:51+08:00	local	AMD EPYC 9Y24 96-Core Processor	2	vefaas-ujuojcg1-fvjkb8acz9-dcm05a04hqlb1cbqh7eg-sandbox	0.23	3.671	2.220	3.003	3.075	3.176	1.55	16.24	10	run 20261223T173652Z	0	ratio	chroot

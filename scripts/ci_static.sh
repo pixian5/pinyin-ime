@@ -1684,6 +1684,10 @@ check "make_release_dir 校指纹失败不装配" grep -qF '产物不齐或不�
 check "A/B 性能对比脚本存在" test -x packaging/ab_perf_channels.sh
 check "A/B 脚本有「单轮太快=没读到 stdin」自检" grep -qF '低得不像真的' packaging/ab_perf_channels.sh
 check "A/B 脚本判据是 5% 才 WARN（不判红，避免噪声门禁）" grep -qF 'abs(pct) > 5' packaging/ab_perf_channels.sh
+# chroot 里 /proc/uptime 必然是静态副本（不重启内核）→ 机型校验恒超 120s、趋势从此没法记。
+# 放宽必须是显式的；默认行为一点不改，宿主机上不要设。
+check "gate-stable 支持显式放宽 uptime 偏差（默认不改）" grep -qF 'PINYIN_IME_MAX_UPTIME_SKEW' scripts/gate-stable.sh
+check "gate-stable 的 skew 参数默认传空（不悄悄放宽）" grep -qF 'SKEW_ARGS=()' scripts/gate-stable.sh
 
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
