@@ -8,9 +8,9 @@
 #   3) 把两个 deb 拷进 chroot，dpkg -i 真装；
 #   4) pinyin_ime_cli --check-install（DOCTOR 逐项自检，含 libime-data/词典/字体/addon）；
 #   5) 3 条拼音走行模式，断言首候选正确（候选为空 = 缺词典这类问题会当场露出来）；
-#   6) 升级路径：先装**上一发布版**的 deb，再 `dpkg -i` 本版，断言 --check-install 仍 ok、能出字；
-#   7) rpm 与便携 tar：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
-#   8) 默认跑完把包装回去（--keep 可保留现场）。
+#   6) fcitx5 真的把装进去的 addon 加载起来并出字（addon_runtime_smoke.sh，验 GLIBC/ABI/依赖）；先装**上一发布版**的 deb，再 `dpkg -i` 本版，断言 --check-install 仍 ok、能出字；
+#   7) 升级路径：：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
+#   8) rpm 与便携 tar（--keep 可保留现场）。
 #
 # 用法：
 #   sudo -n bash scripts/verify_release_artifacts.sh            # 验当前 VERSION
@@ -18,8 +18,9 @@
 #   sudo -n bash scripts/verify_release_artifacts.sh --download-only
 #   sudo -n bash scripts/verify_release_artifacts.sh --deb-only     # 只验 deb 两条（快，31s）
 #   sudo -n bash scripts/verify_release_artifacts.sh --no-upgrade   # 跳过「从上一发布版升上来」
+#   sudo -n bash scripts/verify_release_artifacts.sh --no-fcitx     # 跳过 fcitx5 加载冒烟
 # 退出码：0 通过；2 参数/环境；3 下载或 SHA 校验失败；4 安装/自检失败；5 候选不对；
-#         6 rpm/tar 通道失败；7 升级路径失败。
+#         6 rpm/tar 通道失败；7 升级路径失败；8 fcitx5 加载失败。
 
 set -euo pipefail
 
@@ -30,6 +31,7 @@ KEEP=0
 DOWNLOAD_ONLY=0
 DEB_ONLY=0
 UPGRADE=1
+FCITX_SMOKE=1
 FROM_DIR=""
 VER=""
 
@@ -39,6 +41,7 @@ while [ $# -gt 0 ]; do
         --download-only) DOWNLOAD_ONLY=1 ;;
         --deb-only) DEB_ONLY=1 ;;
         --no-upgrade) UPGRADE=0 ;;
+        --no-fcitx) FCITX_SMOKE=0 ;;
         --from-dir) FROM_DIR="$2"; shift ;;
         --from-dir=*) FROM_DIR="${1#*=}" ;;
         -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
@@ -185,6 +188,31 @@ while IFS=$'\t' read -r pinyin expect; do
     fi
 done <<< "$CASES"
 
+
+# —— fcitx5 真的加载起来：`--check-install` 与 CLI 出字都不经过 fcitx5 ——
+# 用户装了包，第一步是面板里看到「拼音」并能打字。GLIBC/ABI 不匹配、Library 名写错、
+# addon 目录放错、Depends 缺项，都只在这一步才露出来（历史事故：候选恒空 = 缺 libime-data）。
+if [ "$FCITX_SMOKE" -eq 1 ]; then
+    # 偶发失败来自上一个 fcitx5 还没退干净（冒烟脚本自己会 pkill，但要给内核一点时间）：
+    # 只在第一次 rc!=0 时等 3s 重试一次，避免把「环境没清干净」记成「包坏了」。
+    _fcitx_try() {
+        CHROOT="$CHROOT" SMOKE_SO=/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so \
+            bash "$REPO_DIR/scripts/addon_runtime_smoke.sh" >"$_TMPD/fcitx.log" 2>&1
+    }
+    if _fcitx_try || { sleep 3; _fcitx_try; }; then
+        if grep -q 'ADDON SMOKE | SKIP' "$_TMPD/fcitx.log"; then
+            log "SKIP fcitx5 加载冒烟（$(grep -m1 'ADDON SMOKE | SKIP' "$_TMPD/fcitx.log" | sed 's/.*SKIP//;s/（//;s/）$//')）"
+        else
+            log "fcitx5 加载冒烟 OK（装进去的 addon 被真加载并注册为输入法）"
+        fi
+    else
+        echo "!! fcitx5 加载冒烟失败（包装上了但面板里用不了）：" >&2
+        tail -12 "$_TMPD/fcitx.log" | sed 's/^/    /' >&2
+        [ "$KEEP" -eq 1 ] || cleanup_pkgs
+        exit 8
+    fi
+fi
+
 [ "$KEEP" -eq 1 ] || cleanup_pkgs
 if [ "$fail" -ne 0 ]; then
     echo "!! 候选冒烟未通过（发布包可能缺词典或装错版本）" >&2
@@ -294,4 +322,4 @@ if ! chroot "$CHROOT" bash -lc "cd /src347 && WORK=/tmp/verify-rel/tar-work \
 fi
 log "runtime tar 通道 OK（解→装→能用→卸）"
 
-log "OK（$TAG 发布包可用：deb 真装+上屏 / 升级路径 / rpm 真装 / tar 解装用卸）"
+log "OK（$TAG 发布包可用：deb 真装+上屏 / fcitx5 加载 / 升级路径 / rpm 真装 / tar 解装用卸）"

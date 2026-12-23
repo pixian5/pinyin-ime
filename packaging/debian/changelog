@@ -1,3 +1,12 @@
+pinyin-ime (0.9.629-1) unstable; urgency=medium
+
+  * verify_release_artifacts.sh 增加 fcitx5 真加载冒烟（装进去的 addon 在面板里可用），失败 exit 8
+  * 该冒烟必须在卸包之前跑（首版放在 cleanup 之后，addon 已被删，必红）
+  * 新增 --no-fcitx；偶发 fcitx5 未退干净时重试一次
+  * ci_static 两条守卫
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 09:40:00 +0800
+
 pinyin-ime (0.9.628-1) unstable; urgency=medium
 
   * verify_release_artifacts.sh：rpm 通道也带上一发布版做 rpm -U 升级断言；上一版附件下载失败重试一次

@@ -1,3 +1,14 @@
+## v0.9.629 (2026-12-23)
+
+- **发布页复验补上「面板里真的能用」**：`--check-install` 与 CLI 出字都不经过 fcitx5，而用户装完的第一件事
+  是面板里看到「拼音」并打字。现在装完 deb 立刻跑 `addon_runtime_smoke.sh`（`SMOKE_SO` 指向**已装**的那份
+  `.so`，不自我复制），断言 `Loaded addon pinyinime` / 数据解析 / 输入法注册；失败 exit 8，`--no-fcitx` 可跳过。
+- **踩坑并修掉**：第一版把这段放在 `cleanup_pkgs`（`dpkg -r`）**之后**，addon 已被删，fcitx5 报
+  `Could not locate library libpinyinime.so` ——「顺序即正确性」，门禁脚本里卸载与断言的先后必须显式想清楚。
+- 偶发失败（上一个 fcitx5 没退干净）时等 3s 重试一次；失败时输出冒烟日志末 12 行，不再只给一句话。
+- `ci_static` 两条守卫。实测 v0.9.628 发布包：deb 真装+3 条上屏 / **fcitx5 真加载** / 升级 v0.9.627→v0.9.628 /
+  rpm 71 项含升级 / tar 解装用卸，一条命令全过。产品行为未改动。
+
 ## v0.9.628 (2026-12-23)
 
 - **rpm 侧也补上升级断言**：deb 走 `dpkg -i` 覆盖安装；rpm 的升级语义不同（`rpm -U` 自带先装新再删旧），

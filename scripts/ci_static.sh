@@ -693,6 +693,12 @@ check "升级段可关闭" grep -q -- '--no-upgrade' scripts/verify_release_arti
 # v0.9.628：rpm 的升级语义（rpm -U 先装新再删旧）与 deb 不同，必须单独真升一次。
 check "rpm 通道带上一版做升级断言" grep -q 'OLD_RPM=/tmp/verify-rel/' scripts/verify_release_artifacts.sh
 check "上一版附件下载失败会重试" grep -q 'sleep 2; _prev_dl' scripts/verify_release_artifacts.sh
+# v0.9.629：装完包还要在 fcitx5 里真加载一次——CLI 出字不经过 fcitx5。
+check "发布包复验含 fcitx5 加载" grep -q 'addon_runtime_smoke.sh' scripts/verify_release_artifacts.sh
+check "fcitx5 加载冒烟在卸包之前" bash -c '
+    a=$(grep -n "addon_runtime_smoke.sh" scripts/verify_release_artifacts.sh | head -1 | cut -d: -f1)
+    b=$(grep -n "if \[ \"\$fail\" -ne 0 \]" scripts/verify_release_artifacts.sh | head -1 | cut -d: -f1)
+    [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
 # v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
 # 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
 check "9 个主力脚本日志落私有临时目录" bash -c '
