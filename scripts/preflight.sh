@@ -872,25 +872,49 @@ if should_run dir_claim; then
         record_step "dir_claim" 1 0 1
         logf '=== [%d/%d] dir claim smoke SKIP (no seed, 0s) ===\n' "$step" "$TOTAL"
     else
-        # 产物放进 chroot 仓库的 release/<ver>/（rsync 会排除 release，必须显式搬）
-        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime_${DC_VER}-1_amd64.deb" \
-            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime_${DC_VER}-1_amd64.deb" >/dev/null 2>&1 || true
-        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime-cli_${DC_VER}-1_amd64.deb" \
-            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-cli_${DC_VER}-1_amd64.deb" >/dev/null 2>&1 || true
-        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" \
-            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" >/dev/null 2>&1 || true
-        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime-${DC_VER}-1.x86_64.rpm" \
-            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-${DC_VER}-1.x86_64.rpm" >/dev/null 2>&1 || true
-        # 先同步当前源码（要用最新的 install.sh / uninstall.sh 逻辑）
-        sudo -n rsync -a --delete --exclude '.git' --exclude 'cpp/build' \
-            --exclude 'fcitx5-addon/build' --exclude 'dist' --exclude 'release' \
-            "$ROOT/" "$DC_CHROOT$DC_REPO/" >/dev/null 2>&1 || true
-        # v0.9.639：两侧都跑。dpkg 侧与 rpm 侧的分支在 uninstall.sh 里是「先 dpkg -S 再 rpm -qf」，
-        # 所以 rpm 侧夹具必须先把 dpkg 两个包卸掉，否则永远命中 dpkg 分支——测了但没测到。
-        run_step "dir_claim_smoke.sh + rpm_dir_claim_smoke.sh (系统包占目录时卸便携包)" "dir_claim" \
-            sudo -n chroot "$DC_CHROOT" /bin/bash -lc \
-            "cd $DC_REPO && env VERSION_OVERRIDE=$DC_VER bash packaging/dir_claim_smoke.sh && \
-             env VERSION_OVERRIDE=$DC_VER bash packaging/rpm_dir_claim_smoke.sh"
+        # v0.9.640：产物同步点收进 make_release_dir.sh（装配成功即写进 chroot 的 release/<ver>/）。
+        # 这里不再四条 install -D 硬搬，而是「先核对、缺了才补搬、补完仍缺就 FAIL」：
+        # 四条硬搬的毛病不是多几行，而是**少一条就静默 SKIP**——门禁绿着、夹具其实没跑，
+        # 0.9.638 首次接入时就是这样。现在缺产物会明确打 WARN + 补搬，补不上就报红。
+        DC_NAMES="pinyin-ime_${DC_VER}-1_amd64.deb pinyin-ime-cli_${DC_VER}-1_amd64.deb pinyin-ime-${DC_VER}-1.x86_64.rpm pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz"
+        dc_missing=""
+        for n in $DC_NAMES; do
+            sudo -n test -f "$DC_CHROOT$DC_REPO/release/$DC_VER/$n" || dc_missing="$dc_missing $n"
+        done
+        if [ -n "$dc_missing" ]; then
+            logf 'WARN: chroot 缺 release/%s 产物:%s（release_dir 应已同步，说明同步没生效）→ 从本机 release 补搬\n' "$DC_VER" "$dc_missing"
+            for n in $dc_missing; do
+                sudo -n install -D -m 644 "$DC_SRC/$n" "$DC_CHROOT$DC_REPO/release/$DC_VER/$n" >/dev/null 2>&1 || true
+            done
+            dc_still=""
+            for n in $dc_missing; do
+                sudo -n test -f "$DC_CHROOT$DC_REPO/release/$DC_VER/$n" || dc_still="$dc_still $n"
+            done
+            if [ -n "$dc_still" ]; then
+                # 与前段「缺产物」不同：这里是 --with-packages 全链里 release_dir 之后的硬失败，
+                # 不该再 SKIP（那正是 0.9.638 静默不跑的老毛病）。按 run_step 的失败口径收尾。
+                step=$((step + 1))
+                logf '\n=== [%d/%d] dir claim smoke ===\n' "$step" "$TOTAL"
+                logf 'FAIL: chroot 内仍缺产物:%s（无法建立夹具前提）\n' "$dc_still"
+                record_step "dir_claim" 0 0 0
+                FAILED_STEP="dir_claim"
+                FAILED_RC=2
+                printf '\nPREFLIGHT FAIL: dir claim smoke (chroot 缺产物, exit 2, 0s)\n' >&2
+                finish
+            fi
+        fi
+        if [ "$DC_OK" -eq 1 ]; then
+            # 先同步当前源码（要用最新的 install.sh / uninstall.sh 逻辑）
+            sudo -n rsync -a --delete --exclude '.git' --exclude 'cpp/build' \
+                --exclude 'fcitx5-addon/build' --exclude 'dist' --exclude 'release' \
+                "$ROOT/" "$DC_CHROOT$DC_REPO/" >/dev/null 2>&1 || true
+            # v0.9.639：两侧都跑。dpkg 侧与 rpm 侧的分支在 uninstall.sh 里是「先 dpkg -S 再 rpm -qf」，
+            # 所以 rpm 侧夹具必须先把 dpkg 两个包卸掉，否则永远命中 dpkg 分支——测了但没测到。
+            run_step "dir_claim_smoke.sh + rpm_dir_claim_smoke.sh (系统包占目录时卸便携包)" "dir_claim" \
+                sudo -n chroot "$DC_CHROOT" /bin/bash -lc \
+                "cd $DC_REPO && env VERSION_OVERRIDE=$DC_VER bash packaging/dir_claim_smoke.sh && \
+                 env VERSION_OVERRIDE=$DC_VER bash packaging/rpm_dir_claim_smoke.sh"
+        fi
     fi
 fi
 

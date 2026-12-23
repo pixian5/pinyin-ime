@@ -901,6 +901,13 @@ check "rpm_dir_claim 断言 rpm -e 后 db 干净" grep -qF 'rpmdb 无记录' pac
 check "rpm_dir_claim 目录口径只认 rpm 自有目录" bash -c 'grep -qF "CLAIMED_DIRS=\"/usr/share/pinyin-ime /usr/share/pinyin-ime/scripts /usr/share/doc/pinyin-ime\"" packaging/rpm_dir_claim_smoke.sh'
 check "preflight 的 dir_claim 两侧同跑" grep -qF 'bash packaging/rpm_dir_claim_smoke.sh' scripts/preflight.sh
 check "preflight 的 dir_claim 要求 rpm 产物" grep -qF '缺 release/$DC_VER 的 rpm' scripts/preflight.sh
+# v0.9.640：产物流转。此前四条 install -D 少一条就静默 SKIP（门禁绿、夹具没跑）。
+check "make_release_dir 把产物同步进 chroot" grep -qF '已同步 $synced 个产物进 chroot' scripts/make_release_dir.sh
+check "make_release_dir 缺 chroot 如实说明" grep -qF '未同步产物进 chroot' scripts/make_release_dir.sh
+check "make_release_dir 支持 SKIP_CHROOT_SYNC" grep -qF 'SKIP_CHROOT_SYNC' scripts/make_release_dir.sh
+check "preflight dir_claim 不再四条硬搬（改为核对+补搬）" bash -c '! grep -qF "sudo -n install -D -m 644 \"\$DC_SRC/pinyin-ime_\${DC_VER}-1_amd64.deb\"" scripts/preflight.sh'
+check "preflight dir_claim 补搬失败必须 FAIL 而不是 SKIP" grep -qF 'FAILED_STEP="dir_claim"' scripts/preflight.sh
+check "preflight dir_claim 缺产物先 WARN" grep -qF 'WARN: chroot 缺 release/%s 产物' scripts/preflight.sh
 
 # v0.9.637：`script -qec` 要等所有占着 pts 的进程退出才返回。矩阵留下的客户端进程
 # （那些「窗口未出现」的）挂着 pty，于是矩阵跑完 111s、进程却在原地空等——门禁第 23 步

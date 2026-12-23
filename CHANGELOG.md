@@ -1,3 +1,17 @@
+## v0.9.640（2026-12-23）
+
+- 产物同步点收进 `scripts/make_release_dir.sh`：装配成功后直接把 4 个产物写进
+  `$CHROOT$SRC_CHROOT/release/<ver>/`（缺 chroot / 没 root / `SKIP_CHROOT_SYNC=1` 时如实跳过并说明）。
+  此前靠 preflight 里四条 `install -D` 手工搬，毛病不是多几行，而是**少一条就静默 SKIP**——
+  门禁绿着、夹具其实没跑（0.9.638 首次接入时就是这样）。
+- `dir_claim` 步骤改成「先核对、缺了才补搬、补完仍缺就 FAIL」：核对通过说明同步生效；
+  缺产物会明确打 WARN 并从本机 `release/<ver>/` 补搬；补不上按 `run_step` 的失败口径收尾
+  （`record_step 0` + `FAILED_STEP` + PREFLIGHT FAIL），不再退化成 SKIP。
+- 实测两条路径：① 删掉 chroot 里的 runtime tar 后跑 `--only release_dir,dir_claim` → release_dir
+  当场重新同步、dir_claim 直接 4 件齐；② 只跑 `--only dir_claim` → 打印
+  「WARN: chroot 缺 …（release_dir 应已同步，说明同步没生效）→ 从本机 release 补搬」，随后夹具 OK。
+- 产品行为未改动。
+
 ## v0.9.639（2026-12-23）
 
 - 新增 `packaging/rpm_dir_claim_smoke.sh`：`uninstall.sh` 的「被系统包占用的文件/目录不动」是两条分支

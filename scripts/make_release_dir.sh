@@ -290,6 +290,38 @@ else
     log "提示：缺 packaging/release/KNOWN-LIMITS.md，未生成 KNOWN-LIMITS.md"
 fi
 
+# v0.9.640：把 4 个产物顺手同步进 chroot 的 release/<ver>/。
+# 为什么：preflight 的 dir_claim 步骤要用 chroot 里的现成产物，此前靠四条 `install -D` 手工搬，
+# 少一条就静默 SKIP——门禁绿着，新夹具其实根本没跑（0.9.638 首次接入时就是这样）。
+# 同步点收在「装配成功」这一刻，产物落盘即到位，没人需要记得再搬一次。
+# 缺 chroot / 没 root / 显式 SKIP_CHROOT_SYNC=1 时如实跳过并说明，绝不假装同步过。
+if [ "${SKIP_CHROOT_SYNC:-0}" = 1 ]; then
+    log "SKIP_CHROOT_SYNC=1：不同步产物进 chroot"
+elif [ ! -d "$CHROOT" ]; then
+    log "提示：缺 chroot $CHROOT，未同步产物进 chroot（dir_claim 等步骤会自行 SKIP）"
+else
+    dst="$CHROOT$SRC_CHROOT/release/$VERSION"
+    synced=0; missing=""
+    for f in "$OUT"/pinyin-ime_"$VERSION"-1_amd64.deb \
+             "$OUT"/pinyin-ime-cli_"$VERSION"-1_amd64.deb \
+             "$OUT"/pinyin-ime-"$VERSION"-1.x86_64.rpm \
+             "$OUT"/pinyin-ime-runtime-"$VERSION"-x86_64.tar.gz; do
+        if [ ! -f "$f" ]; then missing="$missing $(basename "$f")"; continue; fi
+        if $SUDO mkdir -p "$dst" 2>/dev/null \
+           && $SUDO cp -f "$f" "$dst/" 2>/dev/null; then
+            synced=$((synced+1))
+        else
+            log "!! 无法写入 $dst（需要 root）；未同步进 chroot"
+            synced=-1; break
+        fi
+    done
+    if [ "$synced" -gt 0 ]; then
+        log "已同步 $synced 个产物进 chroot：$dst"
+    elif [ "$synced" -eq 0 ]; then
+        log "提示：没有可同步的产物进 chroot（缺:${missing:-无}）"
+    fi
+fi
+
 echo
 log "release 目录就绪：$OUT"
 ( cd "$OUT" && ls -la --block-size=K | sed -n '2,20p' )

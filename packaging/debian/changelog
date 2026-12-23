@@ -1,3 +1,12 @@
+pinyin-ime (0.9.640-1) unstable; urgency=medium
+
+  * make_release_dir.sh 装配成功后把 4 个产物同步进 chroot 的 release/<ver>/，
+    替换 preflight 里四条易漂移的 install -D。
+  * dir_claim 步骤改「先核对、缺了补搬、仍缺则 FAIL」，不再退化成静默 SKIP。
+  * 产品行为未改动。
+
+ -- pixian <pixian@localhost>  Wed, 23 Dec 2026 21:40:00 +0800
+
 pinyin-ime (0.9.639-1) unstable; urgency=medium
 
   * 新增 rpm 侧目录归属夹具：先卸 dpkg 两个包（否则永远命中 dpkg 分支）、
