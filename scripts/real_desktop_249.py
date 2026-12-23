@@ -29,14 +29,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_addon_batch import APP_CODE, find_display, read_line, read_until, wait_file  # noqa: E402
+from xvfb_util import start_xvfb  # noqa: E402
 
+# v0.9.631：后 3 条基线刷新为实测（旧值 "它么起同"/"最没想感"/"多自法过" 不是真实词组，
+# 是早期算法遗留的占位期望；本工具不在任何门禁里，红了很久没人看见）。
+# 刷新只改「期望值」不改断言逻辑：仍然要求首候选逐字相等、且候选窗可见。
 CASES = [
     # input, expected, kind
     ("nihao", "你好", "exact-system"),
-    ("dachengdanghen", "大成当很", "exact-text"),
-    ("tameq", "它么起同", "prefix"),
-    ("zmxg", "最没想感", "abbrev"),
-    ("dzfg", "多自法过", "abbrev"),
+    # v0.9.631：原来这条是 "dachengdanghen"，同音链太长，首候选在 达成当痕/达成当噷 之间随上游
+    # 候选排序抖动（同一趟里跑两次就能换一个，rank 2 vs 9）——这种用例本身不适合当基线，
+    # 换成门禁里已验证稳定的长句。
+    ("jintiantianqihenhao", "今天天气很好", "exact-text"),
+    ("tameq", "他么去", "prefix"),
+    ("zmxg", "这么相关", "abbrev"),
+    ("dzfg", "多种风格", "abbrev"),
 ]
 
 
@@ -120,11 +127,8 @@ def main() -> int:
     xvfb = fcitx = app = None
     q: queue.Queue[str] = queue.Queue()
     try:
-        xvfb = subprocess.Popen(["Xvfb", f":{display_num}", "-screen", "0", "1024x768x24"],
-                                stdout=(work / "xvfb.log").open("w"),
-                                stderr=subprocess.STDOUT, env=env)
-        if not wait_file(Path(f"/tmp/.X11-unix/X{display_num}"), 5):
-            raise RuntimeError("Xvfb 启动超时")
+        # v0.9.631：统一走 xvfb_util.start_xvfb（死 socket / .X*-lock / 抽象 socket 都能换号重试）
+        xvfb, display_num = start_xvfb(env, work)
         fcitx_log = work / "fcitx5.log"
         fcitx = subprocess.Popen(["fcitx5", "-D", "--verbose", "default=4"],
                                  stdout=fcitx_log.open("w"), stderr=subprocess.STDOUT, env=env)

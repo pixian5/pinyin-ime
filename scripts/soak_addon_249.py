@@ -29,6 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_addon_batch import APP_CODE, find_display, read_line, read_until, wait_file  # noqa: E402
+from xvfb_util import start_xvfb  # noqa: E402
 
 SENTENCES = [
     "nihao", "zhongguo", "dachengdanghen", "tameq",
@@ -106,11 +107,8 @@ def main() -> int:
     xvfb = fcitx = app = None
     q: queue.Queue[str] = queue.Queue()
     try:
-        xvfb = subprocess.Popen(["Xvfb", f":{display_num}", "-screen", "0", "1024x768x24"],
-                                stdout=(work / "xvfb.log").open("w"),
-                                stderr=subprocess.STDOUT, env=env)
-        if not wait_file(Path(f"/tmp/.X11-unix/X{display_num}"), 5):
-            raise RuntimeError("Xvfb 启动超时")
+        # v0.9.631：统一走 xvfb_util.start_xvfb
+        xvfb, display_num = start_xvfb(env, work)
         fcitx_log = work / "fcitx5.log"
         fcitx_args = ["fcitx5", "-D"]
         if args.no_classicui:

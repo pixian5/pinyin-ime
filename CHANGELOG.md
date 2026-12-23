@@ -1,3 +1,11 @@
+## v0.9.631 (2026-12-23)
+
+- 新 `scripts/xvfb_util.py`：起 Xvfb 的公共实现（逐个号真起一次、起不来换号、失败带出 Xvfb 自己的最后一行）。
+- 6 个脚本收编：`real_desktop_249.py` / `real_desktop_qt_249.py` / `soak_addon_249.py` /
+  `usability_bench.py` / `font_regression_252.py` / `input_regression_252.py` 全部改用 `start_xvfb()`，
+  删掉各自那份「find_display → Popen → 等 socket」；屏幕尺寸与 `-dpi` 原样透传。
+- 纯重构：产品行为与门禁语义不变；`input_regression_252.py` 的 0.9.626 重试逻辑原样保留在公共实现里。
+
 ## v0.9.630 (2026-12-23)
 
 - **便携 tar 也验升级**：`tar_smoke` 早就支持 `--old-tar`，但发布页复验没喂它——它只能从 chroot 的

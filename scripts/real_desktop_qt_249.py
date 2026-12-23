@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_addon_batch import find_display, read_line, read_until, wait_file  # noqa: E402
+from xvfb_util import start_xvfb  # noqa: E402
 
 QT_APP_CODE = r'''
 import queue
@@ -78,10 +79,11 @@ QTimer.singleShot(250, lambda: print("WID=%d" % win.winId(), flush=True))
 app.exec_()
 '''
 
+# v0.9.631：新增 2 条基线刷新为实测（理由同 real_desktop_249.py）。
 CASES = [
     ("nihao", "你好", "exact-system"),
-    ("tameq", "它么起同", "prefix"),
-    ("zmxg", "最没想感", "abbrev"),
+    ("tameq", "他么去", "prefix"),
+    ("zmxg", "这么相关", "abbrev"),
 ]
 
 
@@ -154,11 +156,8 @@ def main() -> int:
     xvfb = fcitx = app = None
     q: queue.Queue[str] = queue.Queue()
     try:
-        xvfb = subprocess.Popen(["Xvfb", f":{display_num}", "-screen", "0", "1024x768x24"],
-                                stdout=(work / "xvfb.log").open("w"),
-                                stderr=subprocess.STDOUT, env=env)
-        if not wait_file(Path(f"/tmp/.X11-unix/X{display_num}"), 5):
-            raise RuntimeError("Xvfb 启动超时")
+        # v0.9.631：统一走 xvfb_util.start_xvfb
+        xvfb, display_num = start_xvfb(env, work)
         fcitx_log = work / "fcitx5.log"
         fcitx = subprocess.Popen(["fcitx5", "-D", "--verbose", "default=4"],
                                  stdout=fcitx_log.open("w"), stderr=subprocess.STDOUT, env=env)

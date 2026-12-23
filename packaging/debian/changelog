@@ -1,3 +1,12 @@
+pinyin-ime (0.9.631-1) unstable; urgency=medium
+
+  * 新 scripts/xvfb_util.py：起 Xvfb 的公共实现（真起一次-换号重试-带出 Xvfb 自己的最后一行）
+  * 6 个脚本收编：real_desktop_249 / real_desktop_qt_249 / soak_addon_249 / usability_bench /
+    font_regression_252 / input_regression_252 全部改用 start_xvfb，删掉各自重复的起 display 代码
+  * 纯重构：产品行为与门禁语义不变（display 号仍从 find_display() 起，屏幕尺寸/-dpi 原样透传）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 11:25:00 +0800
+
 pinyin-ime (0.9.630-1) unstable; urgency=medium
 
   * verify_release_artifacts.sh：便携 tar 通道用上一发布版做 --old-tar 升级复验

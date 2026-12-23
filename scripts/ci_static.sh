@@ -684,7 +684,9 @@ check "发布包复验真装 rpm" grep -q 'rpm_smoke.sh --skip-build' scripts/ve
 check "发布包复验真装便携 tar" grep -qF 'tar_smoke.sh $PREV_TAR_ARG --tar' scripts/verify_release_artifacts.sh
 check "rpm_smoke 支持 NEW_RPM 覆盖" grep -q 'NEW_RPM="${NEW_RPM:-' packaging/rpm_smoke.sh
 # v0.9.626：Xvfb 残留（死 socket / 抽象 socket / .X*-lock）会让回归只剩一句「启动超时」。
-check "回归 Xvfb 起不来会换号" grep -q '试过 10 个 display' scripts/input_regression_252.py
+# v0.9.631：换号重试已收编到 scripts/xvfb_util.py（input_regression_252.py 只是调用方）。
+check "回归 Xvfb 起不来会换号" grep -q '个 display）：' scripts/xvfb_util.py
+check "回归脚本走公共 start_xvfb" grep -qF 'start_xvfb(env, work, screen="1280x800x24"' scripts/input_regression_252.py
 check "find_display 跳过带锁的号" grep -q '\.X{n}-lock' scripts/eval_addon_batch.py
 # v0.9.627：升级路径复验。只验全新安装看不出 Replaces 区间 / postinst upgrade 分支的问题。
 check "发布包复验含升级路径" grep -q '升级路径 OK' scripts/verify_release_artifacts.sh
@@ -811,6 +813,22 @@ check "标定配对校验 attempt" grep -Fq 'block["attempt"] == att' scripts/ga
 check "标定拉取逐 artifact 落盘" grep -Fq 'for art in "${ARTS[@]}"' scripts/pull-ci-calib.sh
 # v0.9.630：便携 tar 的升级断言必须从发布页附件起（--old-tar 指向下载目录）。
 check "tar 通道带上一版做升级断言" grep -q 'PREV_TAR_ARG="--old-tar /tmp/verify-rel/' scripts/verify_release_artifacts.sh
+
+# v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
+check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py
+check "公共实现导出 start_xvfb" grep -qF 'def start_xvfb(' scripts/xvfb_util.py
+check "公共实现按 socket inode 判定归属" grep -qF '(st.st_ino, st.st_mtime_ns)' scripts/xvfb_util.py
+check "公共实现失败带出 Xvfb 末行" grep -qF '个 display）：' scripts/xvfb_util.py
+check "公共实现可执行自测脚本" test -x scripts/selftest_xvfb_util.sh
+check "自测覆盖换号" grep -qF 'start_xvfb 从 :90 起换到' scripts/selftest_xvfb_util.sh
+for f in real_desktop_249 real_desktop_qt_249 soak_addon_249 usability_bench font_regression_252 input_regression_252; do
+    check "$f 用公共 start_xvfb" grep -qF 'from xvfb_util import start_xvfb' "scripts/$f.py"
+    # 收编后这些脚本里不许再自己 Popen Xvfb（注意：前置依赖检查里的 ("Xvfb", "fcitx5", ...) 是
+    # 「Xvfb 装了没」的 which 类检查，必须保留，所以只禁 Popen 调用形态）
+    check "$f 不再自起 Xvfb" test 0 -eq "$(grep -cF 'Popen(["Xvfb"' "scripts/$f.py")"
+done
+check "字体回归缺托盘不崩" grep -qF 'stalonetray 未安装' scripts/font_regression_252.py
+check "真桌面基线用稳定长句" grep -qF 'jintiantianqihenhao' scripts/real_desktop_249.py
 
 check "门禁采样前接入机型校验" grep -q 'check_host_model.py' scripts/gate-stable.sh
 check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gate-decode.sh

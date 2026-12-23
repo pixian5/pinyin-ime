@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_addon_batch import APP_CODE, find_display, read_line, wait_file  # noqa: E402
+from xvfb_util import start_xvfb  # noqa: E402
 
 
 def run(cmd, env, **kw):
@@ -111,13 +112,16 @@ def main() -> int:
     result = {"label": args.label, "font": args.font, "dpi": args.dpi,
               "theme": args.theme, "screen": [sw, sh], "out": str(args.out)}
     try:
-        xvfb = subprocess.Popen(
-            ["Xvfb", f":{display_num}", "-screen", "0", f"{args.screen}x24",
-             "-dpi", str(args.dpi)],
-            stdout=(work / "xvfb.log").open("w"), stderr=subprocess.STDOUT, env=env)
-        if not wait_file(Path(f"/tmp/.X11-unix/X{display_num}"), 5):
-            raise RuntimeError("Xvfb 启动超时")
-        tray = subprocess.Popen(
+        # v0.9.631：统一走 xvfb_util.start_xvfb（-dpi 透传）
+        xvfb, display_num = start_xvfb(env, work, screen=f"{args.screen}x24",
+                                       extra=("-dpi", str(args.dpi)))
+        # v0.9.631：chroot 里通常没装 stalonetray，以前直接 FileNotFoundError 崩掉，
+        # 连字体断言都跑不到。缺就当作 --no-tray，并在结果里写明原因。
+        no_tray = args.no_tray or shutil.which("stalonetray") is None
+        if no_tray and not args.no_tray:
+            result["tray_skipped"] = "stalonetray 未安装"
+            print("FONT | stalonetray 未安装，跳过托盘段（等同 --no-tray）")
+        tray = None if no_tray else subprocess.Popen(
             ["stalonetray", "--geometry", "3x1+0+0", "--icon-size", "24",
              "--background", "#202020", "--kludges", "force_icons_size"],
             stdout=(work / "tray.log").open("w"), stderr=subprocess.STDOUT, env=env)
@@ -136,7 +140,7 @@ def main() -> int:
             raise RuntimeError("fcitx5 未加载 pinyinime")
 
         # 先做托盘：等 tray icon 注册，再右键菜单。输入焦点会干扰 tray，故先截。
-        if not args.no_tray:
+        if not no_tray:
             tray_geom = None
             for _ in range(30):
                 tray_geom = geom_for(windows(env), "Fcitx5 Tray Window")

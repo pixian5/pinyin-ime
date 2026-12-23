@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from eval_addon_batch import (  # noqa: E402
     APP_CODE, find_display, read_line, read_until, wait_file,
 )
+from xvfb_util import start_xvfb  # noqa: E402
 
 
 def percentile(values, p):
@@ -179,11 +180,8 @@ def main() -> int:
                 scen["long_ui"].append(ms)
 
     try:
-        xvfb = subprocess.Popen(["Xvfb", f":{display_num}", "-screen", "0", "1024x768x24"],
-                                stdout=(work / "xvfb.log").open("w"),
-                                stderr=subprocess.STDOUT, env=env)
-        if not wait_file(Path(f"/tmp/.X11-unix/X{display_num}"), 5):
-            raise RuntimeError("Xvfb 启动超时")
+        # v0.9.631：统一走 xvfb_util.start_xvfb
+        xvfb, display_num = start_xvfb(env, work)
 
         cold = []
         for _ in range(max(1, args.cold_starts)):
