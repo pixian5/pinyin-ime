@@ -32,6 +32,25 @@ ok()  { ok_n=$((ok_n+1));   printf '  ok   %s\n' "$1"; }
 bad() { fail_n=$((fail_n+1)); printf '  FAIL %s\n' "$1"; }
 log() { printf '\n[LONGSPAN] %s\n' "$1"; }
 
+# v0.9.637：装/卸脚本一律「不给显示环境 + 外层硬超时」地跑。
+# 两版 install.sh 结尾都会 `timeout 5 fcitx5 -r`（重启输入法）；fcitx5 在 dbus 半死时
+# 收下 SIGTERM 却不退，而 `timeout 5` 只发 TERM 就一直等——门禁里实测卡死 22 分钟，
+# 日志停在「装老包」一行，整个 preflight 无声挂住。老包改不了，就从调用侧兜：
+#   1) env -u DISPLAY -u WAYLAND_DISPLAY：老包的守卫是「有显示才重启」，没有就不调；
+#   2) timeout -k 10 300：万一还挂，SIGKILL 兜底，并把「超时」判成 FAIL 而不是静默。
+run_pkg_script() {   # $1=目录 $2=脚本 $3=日志 $4=人话
+    local dir="$1" script="$2" logfile="$3" what="$4" rc=0
+    ( cd "$dir" && env -u DISPLAY -u WAYLAND_DISPLAY \
+        timeout -k 10 300 sh "$script" >"$logfile" 2>&1 ) || rc=$?
+    if [ "$rc" -eq 0 ]; then
+        return 0
+    fi
+    if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+        bad "$what 超时（>300s，疑似 fcitx5 -r 挂住；日志 $logfile）"
+    fi
+    return "$rc"
+}
+
 [ -f "$OLD_TGZ" ] || { echo "!! 缺老包 $OLD_TGZ" >&2; exit 2; }
 [ -f "$NEW_TGZ" ] || { echo "!! 缺新包 $NEW_TGZ（先 bash scripts/build_packages.sh）" >&2; exit 2; }
 OLD_VER="$(printf '%s' "$OLD_TGZ" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
@@ -102,7 +121,7 @@ trap restore_dpkg EXIT
 
 # ---------- 1. 装老包（真装到 /usr） ----------
 log "装老包 $OLD_VER 到 /usr（0.9.243 时代的 install.sh 只支持真装）"
-if ( cd "$WORK/old" && sh install.sh >"$WORK/old_install.log" 2>&1 ); then
+if run_pkg_script "$WORK/old" install.sh "$WORK/old_install.log" "老包安装"; then
     ok "老包安装成功"
 else
     bad "老包安装失败（$WORK/old_install.log）"; tail -5 "$WORK/old_install.log"
@@ -136,7 +155,7 @@ fi
 
 # ---------- 2. 新包覆盖装 ----------
 log "装新包 $VERSION（覆盖老包）"
-if ( cd "$WORK/new" && sh install.sh >"$WORK/new_install.log" 2>&1 ); then
+if run_pkg_script "$WORK/new" install.sh "$WORK/new_install.log" "新包覆盖安装"; then
     ok "新包覆盖安装成功"
 else
     bad "新包覆盖安装失败（$WORK/new_install.log）"; tail -5 "$WORK/new_install.log"
@@ -170,7 +189,7 @@ while read -r f; do [ -e "$f" ] || { miss=$((miss+1)); printf '  ..   缺 %s\n' 
 
 # ---------- 3. 卸载（按升级后的新清单） ----------
 log "卸载（uninstall.sh，按升级后的清单）"
-if ( cd "$WORK/new" && sh uninstall.sh >"$WORK/uninstall.log" 2>&1 ); then
+if run_pkg_script "$WORK/new" uninstall.sh "$WORK/uninstall.log" "新版卸载"; then
     ok "uninstall.sh 成功"
 else
     bad "uninstall.sh 失败（$WORK/uninstall.log）"; tail -5 "$WORK/uninstall.log"
@@ -184,6 +203,16 @@ while read -r f; do
 done < "$WORK/new.list"
 [ "$left" -eq 0 ] && ok "卸载后包内文件零残留（$NEW_N 条清单逐项核对）" || bad "卸载后残留 $left 个文件"
 [ -f /usr/share/doc/pinyin-ime/installed-files.txt ] && bad "安装清单未删除" || ok "安装清单已删除"
+
+# v0.9.637：目录残留，且这次是在真 `/` 上。
+# tar_smoke 只在 DESTDIR 前缀里查目录，那里没有 dpkg/rpm 数据库，
+# 「目录被系统包占用就不许删」这条判断只有真 root 才走到。
+dir_left=0
+for rel in /usr/share/pinyin-ime/scripts /usr/share/pinyin-ime \
+           /usr/share/fonts/truetype/pinyin-ime /usr/share/doc/pinyin-ime; do
+    if [ -d "$rel" ]; then dir_left=$((dir_left+1)); printf '  ..   留着目录 %s\n' "$rel"; fi
+done
+[ "$dir_left" -eq 0 ] && ok "真 root 上卸载后目录零残留" || bad "真 root 上留下 $dir_left 个空目录"
 
 # ---------- 4. 复原 ----------
 log "复原 dpkg 包"

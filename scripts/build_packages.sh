@@ -361,7 +361,10 @@ mv "$NEWLIST" "$LIST"
 if [ -z "$DEST" ]; then
     # v0.9.194：headless（容器/CI）里没有 DISPLAY 时 fcitx5 -r 会挂住，不能无条件调用
     if [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
-        timeout 5 fcitx5 -r >/dev/null 2>&1 || true
+        # v0.9.637：必须带 `-k`。fcitx5 -r 在 dbus 半死时会把 SIGTERM 收下然后卡住不退，
+        # 而 `timeout 5` 只发 TERM 就一直等——门禁里实测卡了 22 分钟，日志一行不动。
+        # `-k 5` 在 TERM 后 5s 补 SIGKILL，才真的是「最多等 10s」。
+        timeout -k 5 5 fcitx5 -r >/dev/null 2>&1 || true
     fi
     echo "安装完成。若 fcitx5 正在运行，请重启输入法（fcitx5 -r）后添加 pinyin-ime。"
 else
@@ -459,7 +462,7 @@ rm -f "$DIRS"
 if [ "$rmoved" -gt 0 ]; then echo "已清掉 $rmoved 个空目录"; fi
 # 同样避免 headless 下 fcitx5 -r 挂住（DESTDIR 模式不重启系统输入法）
 if [ -z "$DEST" ] && { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; }; then
-    timeout 5 fcitx5 -r >/dev/null 2>&1 || true
+    timeout -k 5 5 fcitx5 -r >/dev/null 2>&1 || true   # v0.9.637：同 install.sh，缺 -k 会挂死
 fi
 echo "已卸载 pinyin-ime（runtime 包安装的文件）。"
 EOF

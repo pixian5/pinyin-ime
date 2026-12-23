@@ -13,6 +13,13 @@
   再叠一层 `dpkg -S` / `rpm -qf` 判占用——卸载绝不能把别人的目录或文件带走。
 - `tar_smoke` 新增两条断言：停止表之外不许有空目录残留；预置的「别人的」`zzz-other.conf`
   与 `other-app.conf` 卸载后必须还在。产品行为未改动。
+- **顺带挖出「门禁静默挂死 22 分钟」**：`install.sh` / `uninstall.sh` 结尾都是 `timeout 5 fcitx5 -r`
+  （重启输入法）。fcitx5 在 dbus 半死时会收下 SIGTERM 却不退出，而 `timeout 5` 只发 TERM 就一直等——
+  根本不起超时作用。preflight 跑到「装老包 0.9.243」时就这样挂住，日志一行不动、没有任何报错。
+  三处修：包内 install/uninstall 改 `timeout -k 5 5`（TERM 后 5s 补 SIGKILL）；
+  `longspan_upgrade.sh` 装/卸统一走 `run_pkg_script`（`env -u DISPLAY -u WAYLAND_DISPLAY` 让老包的
+  「有显示才重启」守卫失效 + `timeout -k 10 300` 兜底，超时判 FAIL 且带原因）；
+  `longspan` 顺带新增「真 `/` 上卸载后目录零残留」断言（dpkg 目录占用判断只有真 root 才走到）。
 
 ## v0.9.636 (2026-12-23)
 

@@ -868,6 +868,17 @@ check "tar 冒烟有目录断言负对照" grep -qF '负对照：关掉目录清
 # 断言不许用进程替换：受限 shell 里 /dev/fd 不可用时循环一次都不跑，断言变恒绿（本版踩过）。
 check "tar 冒烟目录扫描不用进程替换" bash -c '! grep -qF "done < <(find \"\$DEST\"" packaging/tar_smoke.sh'
 
+# v0.9.637：`timeout N` 不等于超时。fcitx5 -r 在 dbus 半死时收下 SIGTERM 却不退，
+# 而 timeout 只发 TERM 就一直等 —— 门禁实测卡死 22 分钟、日志一行不动。
+# 所以 fcitx5 -r 一律要 `-k`（TERM 后再补 SIGKILL）。
+check "install/uninstall 的 fcitx5 -r 带 -k" bash -c '[ "$(grep -c "timeout -k 5 5 fcitx5 -r" scripts/build_packages.sh)" -eq 2 ]'
+# 老包（0.9.243）的 install.sh 改不了，只能从调用侧兜：剥离显示环境（老包「有显示才重启」）
+# + 外层硬超时（万一还挂，SIGKILL 并把超时判 FAIL，而不是让整条门禁静默挂住）。
+check "longspan 剥离显示环境" grep -qF 'env -u DISPLAY -u WAYLAND_DISPLAY' packaging/longspan_upgrade.sh
+check "longspan 装/卸有硬超时" grep -qF 'timeout -k 10 300 sh "$script"' packaging/longspan_upgrade.sh
+check "longspan 三个装/卸都走统一封装" bash -c '[ "$(grep -c "run_pkg_script \"\$WORK/" packaging/longspan_upgrade.sh)" -eq 3 ]'
+check "longspan 断言真 root 目录零残留" grep -qF '真 root 上卸载后目录零残留' packaging/longspan_upgrade.sh
+
 # v0.9.631：Xvfb 起 display 收编成一份公共实现，6 个脚本不许再各写一遍。
 check "Xvfb 公共实现存在" test -s scripts/xvfb_util.py
 check "公共实现导出 start_xvfb" grep -qF 'def start_xvfb(' scripts/xvfb_util.py
