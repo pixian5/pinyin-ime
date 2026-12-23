@@ -42,10 +42,17 @@ pick_artifact() {
     done
     return 1
 }
-RPM_PKG="$(pick_artifact "pinyin-ime-${VERSION}-1.x86_64.rpm" || true)"
-TARBALL="$(pick_artifact "pinyin-ime-runtime-${VERSION}-x86_64.tar.gz" || true)"
-DEB_MAIN="$(pick_artifact "pinyin-ime_${VERSION}-1_amd64.deb" || true)"
-DEB_CLI="$(pick_artifact "pinyin-ime-cli_${VERSION}-1_amd64.deb" || true)"
+# v0.9.641：产物名从 packaging/release_artifacts.list 取，不再写死
+. "$REPO_DIR/scripts/lib_release_artifacts.sh"
+if [ "$(ra_names_kind deb | wc -l)" -ne 2 ] || [ "$(ra_names_kind rpm | wc -l)" -ne 1 ] \
+   || [ "$(ra_names_kind tar | wc -l)" -ne 1 ]; then
+    echo "!! 产物清单结构与本夹具假设不符（需要 2 个 deb + 1 个 rpm + 1 个 tar），先同步改 packaging/rpm_dir_claim_smoke.sh" >&2
+    exit 2
+fi
+RPM_PKG="$(pick_artifact "$(ra_names_kind rpm)" || true)"
+TARBALL="$(pick_artifact "$(ra_names_kind tar)" || true)"
+DEB_MAIN="$(pick_artifact "$(ra_names_kind deb | sed -n 1p)" || true)"
+DEB_CLI="$(pick_artifact "$(ra_names_kind deb | sed -n 2p)" || true)"
 WORK=${RPM_DIR_CLAIM_WORK:-/tmp/rpm-dir-claim}
 
 ok_n=0; fail_n=0

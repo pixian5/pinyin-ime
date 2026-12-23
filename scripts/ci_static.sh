@@ -900,7 +900,28 @@ check "rpm_dir_claim 断言 rpm 分支留痕" grep -qF 'rpm 分支真跑过' pac
 check "rpm_dir_claim 断言 rpm -e 后 db 干净" grep -qF 'rpmdb 无记录' packaging/rpm_dir_claim_smoke.sh
 check "rpm_dir_claim 目录口径只认 rpm 自有目录" bash -c 'grep -qF "CLAIMED_DIRS=\"/usr/share/pinyin-ime /usr/share/pinyin-ime/scripts /usr/share/doc/pinyin-ime\"" packaging/rpm_dir_claim_smoke.sh'
 check "preflight 的 dir_claim 两侧同跑" grep -qF 'bash packaging/rpm_dir_claim_smoke.sh' scripts/preflight.sh
-check "preflight 的 dir_claim 要求 rpm 产物" grep -qF '缺 release/$DC_VER 的 rpm' scripts/preflight.sh
+# v0.9.641：产物名单一来源。这份知识曾同时写在六处（make_release_dir 的 need 校验与同步循环、
+# preflight 的前置校验与 DC_NAMES、两个夹具的 pick_artifact），加附件要改六处、漏一处静默 SKIP。
+check "产物清单存在且 4 行有效" bash -c '[ "$(grep -cEv "^[[:space:]]*(#|$)" packaging/release_artifacts.list)" = 4 ]'
+check "产物清单 kind 只有 deb/rpm/tar" bash -c '! grep -Ev "^[[:space:]]*(#|$)" packaging/release_artifacts.list | cut -d"|" -f2 | tr -d " \t" | grep -qvE "^(deb|rpm|tar)$"'
+check "产物清单全部用 @VERSION@ 占位" bash -c '[ "$(grep -cF "@VERSION@" packaging/release_artifacts.list)" -ge 4 ]'
+check "产物清单读取库可执行" bash -n scripts/lib_release_artifacts.sh
+check "读取库能按 VERSION 展开" bash -c 'VERSION=9.9.9 bash -c ". scripts/lib_release_artifacts.sh; printf \"%s\\n\" \"\${RA_NAMES[@]}\"" | grep -q "9.9.9"'
+check "读取库按 kind 过滤（deb+tar=3）" bash -c '[ "$(bash -c ". scripts/lib_release_artifacts.sh; ra_names_kind deb tar" | wc -l)" = 3 ]'
+check "读取库未知 kind 返回非零" bash -c '! bash -c ". scripts/lib_release_artifacts.sh; ra_kind nope.deb"'
+check "make_release_dir 产物名来自清单" grep -qF 'ra_names_kind deb | sed -n 1p' scripts/make_release_dir.sh
+check "make_release_dir 校验清单结构 2/1/1" grep -qF '清单结构变为 deb/rpm/tar=' scripts/make_release_dir.sh
+check "make_release_dir 不再写死 deb 名" bash -c '! grep -qF "\"pinyin-ime_\${VERSION}-1_amd64.deb\"" scripts/make_release_dir.sh'
+check "make_release_dir 同步由清单驱动" grep -qF 'for f in "${RA_NAMES[@]/#/$OUT/}"' scripts/make_release_dir.sh
+check "SHA256SUMS 覆盖清单全部产物" grep -qF 'sha256sum "${RA_NAMES[@]}" > SHA256SUMS' scripts/make_release_dir.sh
+check "dpkg 夹具产物名来自清单" grep -qF 'ra_names_kind deb | sed -n 1p' packaging/dir_claim_smoke.sh
+check "dpkg 夹具校验清单结构" grep -qF '产物清单结构与本夹具假设不符' packaging/dir_claim_smoke.sh
+check "dpkg 夹具不再写死 deb 名" bash -c '! grep -qF "pick_artifact \"pinyin-ime_\${VERSION}" packaging/dir_claim_smoke.sh'
+check "rpm 夹具产物名来自清单" grep -qF 'ra_names_kind rpm' packaging/rpm_dir_claim_smoke.sh
+check "rpm 夹具不再写死 rpm 名" bash -c '! grep -qF "pick_artifact \"pinyin-ime-\${VERSION}" packaging/rpm_dir_claim_smoke.sh'
+check "preflight 的 DC_NAMES 来自清单" grep -qF 'source "$1/scripts/lib_release_artifacts.sh"' scripts/preflight.sh
+check "preflight 不再写死 DC_NAMES 列表" bash -c '! grep -qF "DC_NAMES=\"pinyin-ime_" scripts/preflight.sh'
+check "release 目录产物与清单一一对应" bash -c 'v=$(tr -d "[:space:]" < VERSION); d=release/$v; [ ! -d "$d" ] && exit 0; a=$(cd "$d" && ls -1 *.deb *.rpm *.tar.gz 2>/dev/null | sort | tr "\n" ","); b=$(VERSION=$v bash -c ". scripts/lib_release_artifacts.sh; printf \"%s\\n\" \"\${RA_NAMES[@]}\"" | sort | tr "\n" ","); [ "$a" = "$b" ]'
 # v0.9.640：产物流转。此前四条 install -D 少一条就静默 SKIP（门禁绿、夹具没跑）。
 check "make_release_dir 把产物同步进 chroot" grep -qF '已同步 $synced 个产物进 chroot' scripts/make_release_dir.sh
 check "make_release_dir 缺 chroot 如实说明" grep -qF '未同步产物进 chroot' scripts/make_release_dir.sh

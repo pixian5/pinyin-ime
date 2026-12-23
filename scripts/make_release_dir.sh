@@ -46,27 +46,59 @@ SUDO=""
 log(){ printf '\033[36m[release]\033[0m %s\n' "$*"; }
 bad(){ printf '\033[31m[release] %s\033[0m\n' "$*" >&2; }
 
-DEB1="pinyin-ime_${VERSION}-1_amd64.deb"
-DEB2="pinyin-ime-cli_${VERSION}-1_amd64.deb"
-RPM="pinyin-ime-${VERSION}-1.x86_64.rpm"
-TAR="pinyin-ime-runtime-${VERSION}-x86_64.tar.gz"
+# v0.9.641：包名不再写在这里，一律来自 packaging/release_artifacts.list。
+# 加一个附件只改清单；若清单结构与下面的装配逻辑对不上（比如 deb 变成 3 个），这里直接报红——
+# 绝不允许「清单加了、脚本没跟上」的静默漏（那正是 0.9.638-640 连修三次的病）。
+. "$ROOT/scripts/lib_release_artifacts.sh"
+n_deb=0; n_rpm=0; n_tar=0; bad_kind=""
+for k in "${RA_KINDS[@]}"; do
+    case "$k" in
+        deb) n_deb=$((n_deb + 1)) ;;
+        rpm) n_rpm=$((n_rpm + 1)) ;;
+        tar) n_tar=$((n_tar + 1)) ;;
+        *)   bad_kind="$bad_kind $k" ;;
+    esac
+done
+if [ "${#RA_NAMES[@]}" -eq 0 ]; then bad "产物清单为空或不可读：$RA_LIST"; exit 2; fi
+if [ -n "$bad_kind" ]; then bad "清单里有本脚本不认识的 kind:$bad_kind（先补装配逻辑，见 $RA_LIST）"; exit 2; fi
+if [ "$n_deb" -ne 2 ] || [ "$n_rpm" -ne 1 ] || [ "$n_tar" -ne 1 ]; then
+    bad "清单结构变为 deb/rpm/tar=$n_deb/$n_rpm/$n_tar，本脚本按 2/1/1 装配（元数据核对、INSTALL 命令都按此写）；先同步改装配逻辑与夹具"
+    exit 2
+fi
+
+DEB1="$(ra_names_kind deb | sed -n 1p)"
+DEB2="$(ra_names_kind deb | sed -n 2p)"
+RPM="$(ra_names_kind rpm)"
+TAR="$(ra_names_kind tar)"
 
 fail=0
 need(){  # <源路径> <说明>
     if ! $SUDO test -f "$1"; then bad "缺 $2：$1"; fail=1; return 1; fi
     return 0
 }
-need "$DEB_DIR/$DEB1" "deb 主包（先跑 packaging/deb_build_smoke.sh）" || true
-need "$DEB_DIR/$DEB2" "deb CLI 包（先跑 packaging/deb_build_smoke.sh）" || true
-need "$DIST_DIR/$RPM" "rpm 包（先跑 scripts/build_packages.sh rpm）" || true
-need "$DIST_DIR/$TAR" "runtime 包（先跑 scripts/build_packages.sh runtime）" || true
+srcdir_of(){  # <产物名> → 该产物应该在的源目录
+    case "$(ra_kind "$1")" in
+        deb) printf '%s\n' "$DEB_DIR" ;;
+        rpm|tar) printf '%s\n' "$DIST_DIR" ;;
+        *) return 1 ;;
+    esac
+}
+hint_of(){  # <产物名> → 缺了该先跑哪个构建
+    case "$(ra_kind "$1")" in
+        deb) printf '%s\n' "先跑 packaging/deb_build_smoke.sh" ;;
+        rpm) printf '%s\n' "先跑 scripts/build_packages.sh rpm" ;;
+        tar) printf '%s\n' "先跑 scripts/build_packages.sh runtime" ;;
+    esac
+}
+for n in "${RA_NAMES[@]}"; do
+    need "$(srcdir_of "$n")/$n" "$n（$(hint_of "$n")）" || true
+done
 [ "$fail" -eq 0 ] || { bad "产物不齐，未生成 $OUT"; exit 2; }
 
 mkdir -p "$OUT"
-for f in "$DEB1" "$DEB2"; do $SUDO cp -f "$DEB_DIR/$f" "$OUT/$f"; done
-for f in "$RPM" "$TAR"; do $SUDO cp -f "$DIST_DIR/$f" "$OUT/$f"; done
+for n in "${RA_NAMES[@]}"; do $SUDO cp -f "$(srcdir_of "$n")/$n" "$OUT/$n"; done
 $SUDO chown "$(id -u):$(id -g)" "$OUT"/* 2>/dev/null || true
-log "已复制 4 个产物 → $OUT"
+log "已复制 ${#RA_NAMES[@]} 个产物（清单 $RA_LIST）→ $OUT"
 
 if [ "${SKIP_VERIFY:-0}" != 1 ]; then
     # deb：Version 必须是 <ver>-1，Architecture 必须是 amd64，Package 名要对得上
@@ -112,9 +144,9 @@ if [ "${SKIP_VERIFY:-0}" != 1 ]; then
     [ "$fail" -eq 0 ] || { bad "核对未通过，SHA256SUMS 未生成"; exit 1; }
 fi
 
-# SHA256SUMS：只覆盖 4 个产物，文件名相对（在 release/<ver>/ 里直接 sha256sum -c）
-( cd "$OUT" && sha256sum "$DEB1" "$DEB2" "$RPM" "$TAR" > SHA256SUMS )
-log "SHA256SUMS 已生成（4 项）"
+# SHA256SUMS：覆盖清单里的全部产物（v0.9.641 起不再固定 4 项），文件名相对，release/<ver>/ 里直接 -c
+( cd "$OUT" && sha256sum "${RA_NAMES[@]}" > SHA256SUMS )
+log "SHA256SUMS 已生成（${#RA_NAMES[@]} 项）"
 
 # INSTALL.md：安装命令 + 从 deb 清单里自动摘出的关键路径（不写死，避免文档与包内实际不一致）
 key_paths="$(dpkg-deb -c "$OUT/$DEB1" 2>/dev/null \
@@ -290,7 +322,7 @@ else
     log "提示：缺 packaging/release/KNOWN-LIMITS.md，未生成 KNOWN-LIMITS.md"
 fi
 
-# v0.9.640：把 4 个产物顺手同步进 chroot 的 release/<ver>/。
+# v0.9.640：把产物顺手同步进 chroot 的 release/<ver>/（v0.9.641 起由清单驱动，不再固定 4 个）。
 # 为什么：preflight 的 dir_claim 步骤要用 chroot 里的现成产物，此前靠四条 `install -D` 手工搬，
 # 少一条就静默 SKIP——门禁绿着，新夹具其实根本没跑（0.9.638 首次接入时就是这样）。
 # 同步点收在「装配成功」这一刻，产物落盘即到位，没人需要记得再搬一次。
@@ -302,10 +334,8 @@ elif [ ! -d "$CHROOT" ]; then
 else
     dst="$CHROOT$SRC_CHROOT/release/$VERSION"
     synced=0; missing=""
-    for f in "$OUT"/pinyin-ime_"$VERSION"-1_amd64.deb \
-             "$OUT"/pinyin-ime-cli_"$VERSION"-1_amd64.deb \
-             "$OUT"/pinyin-ime-"$VERSION"-1.x86_64.rpm \
-             "$OUT"/pinyin-ime-runtime-"$VERSION"-x86_64.tar.gz; do
+    # 清单驱动，不再手抄四条路径：加附件只改清单
+    for f in "${RA_NAMES[@]/#/$OUT/}"; do
         if [ ! -f "$f" ]; then missing="$missing $(basename "$f")"; continue; fi
         if $SUDO mkdir -p "$dst" 2>/dev/null \
            && $SUDO cp -f "$f" "$dst/" 2>/dev/null; then

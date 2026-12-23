@@ -1,3 +1,19 @@
+## v0.9.641（2026-12-23）
+
+- **发布产物名单一来源**。包名这份知识曾同时写在六处：`make_release_dir.sh` 的 `need` 校验与
+  「同步进 chroot」的 `for` 循环、`preflight.sh` 的 dir_claim 前置校验与 `DC_NAMES`、
+  `dir_claim_smoke.sh` 与 `rpm_dir_claim_smoke.sh` 的 `pick_artifact`。加一个附件（比如 arm64 deb）
+  要改六处，漏一处就静默 SKIP——门禁绿着、夹具一次没跑，正是 0.9.638/639/640 连修三次的病。
+  现在清单只有 `packaging/release_artifacts.list` 一份（`<模板>|<kind>|<说明>`，`@VERSION@` 运行时展开），
+  读取入口是 `scripts/lib_release_artifacts.sh`。
+- **清单与实现不一致时显式报红**：`make_release_dir` 与两个夹具都校验「清单结构 = 2 deb + 1 rpm + 1 tar」，
+  不符即 `exit 2` 并提示先同步改装配逻辑——不允许「清单加了行、脚本没跟上」的静默漏。
+  出现未知 kind 同样报红。
+- `SHA256SUMS` 与 chroot 产物同步都改为遍历清单，不再固定 4 项。
+- `ci_static` 945 → **965** 条（+20，含反向断言：四个消费方不再写死包名字面量、清单与 `release/<ver>/`
+  里的实际产物一一对应）。
+- 产品行为未改动（只动门禁与装配脚本）。
+
 ## v0.9.640（2026-12-23）
 
 - 产物同步点收进 `scripts/make_release_dir.sh`：装配成功后直接把 4 个产物写进

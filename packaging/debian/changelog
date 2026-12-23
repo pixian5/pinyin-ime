@@ -1,3 +1,12 @@
+pinyin-ime (0.9.641-1) unstable; urgency=medium
+
+  * 发布产物名单一来源：新增 packaging/release_artifacts.list 与 scripts/lib_release_artifacts.sh，
+    make_release_dir / preflight / dpkg 侧与 rpm 侧夹具一律从清单取包名，不再各写一份。
+  * 清单结构与装配逻辑不符时显式报红（不再「加了行没人处理」）。
+  * 产品行为未改动。
+
+ -- pixian <pixian@localhost>  Wed, 23 Dec 2026 21:55:00 +0800
+
 pinyin-ime (0.9.640-1) unstable; urgency=medium
 
   * make_release_dir.sh 装配成功后把 4 个产物同步进 chroot 的 release/<ver>/，

@@ -36,9 +36,15 @@ pick_artifact() {
     done
     return 1
 }
-DEB_MAIN="$(pick_artifact "pinyin-ime_${VERSION}-1_amd64.deb" || true)"
-DEB_CLI="$(pick_artifact "pinyin-ime-cli_${VERSION}-1_amd64.deb" || true)"
-TARBALL="$(pick_artifact "pinyin-ime-runtime-${VERSION}-x86_64.tar.gz" || true)"
+# v0.9.641：产物名从 packaging/release_artifacts.list 取，不再写死（写死六处、漏一处就静默 SKIP）
+. "$REPO_DIR/scripts/lib_release_artifacts.sh"
+if [ "$(ra_names_kind deb | wc -l)" -ne 2 ] || [ "$(ra_names_kind tar | wc -l)" -ne 1 ]; then
+    echo "!! 产物清单结构与本夹具假设不符（需要 2 个 deb + 1 个 tar），先同步改 packaging/dir_claim_smoke.sh" >&2
+    exit 2
+fi
+DEB_MAIN="$(pick_artifact "$(ra_names_kind deb | sed -n 1p)" || true)"
+DEB_CLI="$(pick_artifact "$(ra_names_kind deb | sed -n 2p)" || true)"
+TARBALL="$(pick_artifact "$(ra_names_kind tar)" || true)"
 WORK=${DIR_CLAIM_WORK:-/tmp/dir-claim-smoke}
 
 ok_n=0; fail_n=0

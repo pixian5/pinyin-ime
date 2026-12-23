@@ -1,0 +1,21 @@
+# 发布产物清单（单一来源，v0.9.641）
+#
+# 为什么要有这个文件：包名这份知识曾同时写在六处——
+#   scripts/make_release_dir.sh 的 need 校验、同步进 chroot 的 for 循环；
+#   scripts/preflight.sh 的 dir_claim 前置校验、DC_NAMES；
+#   packaging/dir_claim_smoke.sh 与 packaging/rpm_dir_claim_smoke.sh 的 pick_artifact。
+# 加一个附件（比如 arm64 deb）要改六处，漏一处就会静默 SKIP：门禁绿着、夹具一次没跑。
+# v0.9.638 / 0.9.639 / 0.9.640 连修三次的都是这同一个病，这里从根上收掉。
+#
+# 格式：<文件名模板>|<kind>|<说明>
+#   @VERSION@ 由 scripts/lib_release_artifacts.sh 在运行时替换成当前版本；
+#   kind 决定产物来自哪个目录：deb → $CHROOT/tmp/debbuild（dpkg-buildpackage 产出），
+#   rpm / tar → $CHROOT$SRC_CHROOT/dist（build_packages.sh 产出）；
+#   以 # 开头的行与空行忽略。
+#
+# 只列「要被搬进 release/<ver>/ 的包产物」。INSTALL.md / KNOWN-LIMITS.md / RELEASE-NOTES.md /
+# SHA256SUMS / perf-summary.json 是装配时生成的索引文件，不在这里。
+pinyin-ime_@VERSION@-1_amd64.deb|deb|主包（Debian/Ubuntu 完整安装）
+pinyin-ime-cli_@VERSION@-1_amd64.deb|deb|命令行分包
+pinyin-ime-@VERSION@-1.x86_64.rpm|rpm|RPM 包（Fedora/openSUSE）
+pinyin-ime-runtime-@VERSION@-x86_64.tar.gz|tar|便携运行时包（免包管理器）

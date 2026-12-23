@@ -856,14 +856,20 @@ if should_run dir_claim; then
     DC_VER="$(tr -d '[:space:]' < VERSION)"
     DC_SRC="$ROOT/release/$DC_VER"
     DC_OK=1; DC_WHY=""
-    if [ ! -d "$DC_CHROOT" ]; then
+    # v0.9.641：产物名从 packaging/release_artifacts.list 取。此前这里与 DC_NAMES、
+    # make_release_dir 的同步循环、两个夹具各写一份，加附件要改六处、漏一处就静默 SKIP。
+    DC_NAMES=()
+    while IFS= read -r _dcn; do
+        [ -n "$_dcn" ] && DC_NAMES+=("$_dcn")
+    done < <(VERSION="$DC_VER" bash -c 'source "$1/scripts/lib_release_artifacts.sh"; printf "%s\n" "${RA_NAMES[@]}"' _ "$ROOT" 2>/dev/null)
+    if [ "${#DC_NAMES[@]}" -eq 0 ]; then
+        DC_OK=0; DC_WHY="读不到产物清单（packaging/release_artifacts.list 为空或不可读）"
+    elif [ ! -d "$DC_CHROOT" ]; then
         DC_OK=0; DC_WHY="缺 chroot $DC_CHROOT"
-    elif [ ! -f "$DC_SRC/pinyin-ime_${DC_VER}-1_amd64.deb" ] \
-        || [ ! -f "$DC_SRC/pinyin-ime-cli_${DC_VER}-1_amd64.deb" ] \
-        || [ ! -f "$DC_SRC/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" ]; then
-        DC_OK=0; DC_WHY="缺 release/$DC_VER 的三件产物（先跑 release_dir 步骤）"
-    elif [ ! -f "$DC_SRC/pinyin-ime-${DC_VER}-1.x86_64.rpm" ]; then
-        DC_OK=0; DC_WHY="缺 release/$DC_VER 的 rpm（先跑 release_dir 步骤）"
+    else
+        for _dcn in "${DC_NAMES[@]}"; do
+            [ -f "$DC_SRC/$_dcn" ] || { DC_OK=0; DC_WHY="缺 release/$DC_VER 的 $_dcn（先跑 release_dir 步骤）"; break; }
+        done
     fi
     if [ "$DC_OK" -eq 0 ]; then
         step=$((step + 1))
@@ -876,9 +882,8 @@ if should_run dir_claim; then
         # 这里不再四条 install -D 硬搬，而是「先核对、缺了才补搬、补完仍缺就 FAIL」：
         # 四条硬搬的毛病不是多几行，而是**少一条就静默 SKIP**——门禁绿着、夹具其实没跑，
         # 0.9.638 首次接入时就是这样。现在缺产物会明确打 WARN + 补搬，补不上就报红。
-        DC_NAMES="pinyin-ime_${DC_VER}-1_amd64.deb pinyin-ime-cli_${DC_VER}-1_amd64.deb pinyin-ime-${DC_VER}-1.x86_64.rpm pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz"
         dc_missing=""
-        for n in $DC_NAMES; do
+        for n in "${DC_NAMES[@]}"; do
             sudo -n test -f "$DC_CHROOT$DC_REPO/release/$DC_VER/$n" || dc_missing="$dc_missing $n"
         done
         if [ -n "$dc_missing" ]; then
