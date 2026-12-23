@@ -9,7 +9,7 @@
 #   4) pinyin_ime_cli --check-install（DOCTOR 逐项自检，含 libime-data/词典/字体/addon）；
 #   5) 3 条拼音走行模式，断言首候选正确（候选为空 = 缺词典这类问题会当场露出来）；
 #   6) fcitx5 真的把装进去的 addon 加载起来并出字（addon_runtime_smoke.sh，验 GLIBC/ABI/依赖）；先装**上一发布版**的 deb，再 `dpkg -i` 本版，断言 --check-install 仍 ok、能出字；
-#   7) 升级路径：：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
+#   7) rpm 与便携 tar：把「下载下来的那个包」喂给 rpm_smoke / tar_smoke 真装真跑；
 #   8) rpm 与便携 tar（--keep 可保留现场）。
 #
 # 用法：
@@ -244,7 +244,8 @@ if [ "$UPGRADE" -eq 1 ]; then
         _prev_dl() {
             "${GH[@]}" release download "$PREV_TAG" -R "$SLUG" -D "$_PREVDL" \
                 -p "pinyin-ime_${PREV_VER}-*_amd64.deb" -p "pinyin-ime-cli_${PREV_VER}-*_amd64.deb" \
-                -p "pinyin-ime-${PREV_VER}-1.*.rpm" >"$_TMPD/prev.log" 2>&1
+                -p "pinyin-ime-${PREV_VER}-1.*.rpm" -p "pinyin-ime-runtime-${PREV_VER}-*.tar.gz" \
+                >"$_TMPD/prev.log" 2>&1
         }
         # 刚 publish 完立刻跑时偶发一次下载失败（实测重跑即过），这里重试一次再说失败。
         if ! _prev_dl; then sleep 2; _prev_dl || true; fi
@@ -254,6 +255,7 @@ if [ "$UPGRADE" -eq 1 ]; then
         else
             cp "$_PREVDL"/*.deb "$PREV_DIR"/
             cp "$_PREVDL"/*.rpm "$REL_DIR"/ 2>/dev/null || true
+            cp "$_PREVDL"/*.tar.gz "$REL_DIR"/ 2>/dev/null || true
             if ! chroot "$CHROOT" bash -lc "dpkg -i $PREV_DIR_IN/pinyin-ime-cli_*.deb $PREV_DIR_IN/pinyin-ime_*.deb" \
                     >"$_TMPD/prev_inst.log" 2>&1; then
                 echo "!! 上一发布版 $PREV_TAG 装不上（发布页历史包已坏）" >&2
@@ -313,13 +315,21 @@ if ! chroot "$CHROOT" bash -lc "cd /src347 && NEW_RPM=\$(ls /tmp/verify-rel/piny
 fi
 log "rpm 通道 OK（$(grep -c '^  ok' "$_TMPD/rpm.log") 项断言）"
 
+# 上一版 runtime（若有）→ --old-tar：便携包的升级语义是「解新包覆盖旧目录」，
+# 只验新包「解装用卸」不能说明旧目录升级后还能用。
+PREV_TAR_HOST=$(ls "$REL_DIR"/pinyin-ime-runtime-${PREV_VER:-none}-*.tar.gz 2>/dev/null | head -1 || true)
+PREV_TAR_ARG=""
+if [ -n "$PREV_TAR_HOST" ]; then
+    PREV_TAR_ARG="--old-tar /tmp/verify-rel/$(basename "$PREV_TAR_HOST")"
+    log "  tar 升级断言起点：$(basename "$PREV_TAR_HOST")"
+fi
 if ! chroot "$CHROOT" bash -lc "cd /src347 && WORK=/tmp/verify-rel/tar-work \
-        bash packaging/tar_smoke.sh --tar \$(ls /tmp/verify-rel/pinyin-ime-runtime-${VER}-*.tar.gz)" \
+        bash packaging/tar_smoke.sh $PREV_TAR_ARG --tar \$(ls /tmp/verify-rel/pinyin-ime-runtime-${VER}-*.tar.gz)" \
         >"$_TMPD/tar.log" 2>&1; then
     echo "!! 便携 tar 通道复验失败（下载下来的包解不开/装完不能用）：" >&2
     tail -20 "$_TMPD/tar.log" >&2
     exit 6
 fi
-log "runtime tar 通道 OK（解→装→能用→卸）"
+log "runtime tar 通道 OK（解→装→能用→卸$( [ -n "$PREV_TAR_ARG" ] && echo '，含上一版升级' )）"
 
 log "OK（$TAG 发布包可用：deb 真装+上屏 / fcitx5 加载 / 升级路径 / rpm 真装 / tar 解装用卸）"

@@ -681,7 +681,7 @@ check "发布包复验在 sudo 下借用户身份下载" grep -q 'VERIFY_DL_USER
 check "preflight 接发布包复验步骤" grep -q 'verify_release_artifacts.sh' scripts/preflight.sh
 # v0.9.626：三条分发通道都要「真装」。只断言「附件存在 + SHA 对」等于只验了传输，没验可用性。
 check "发布包复验真装 rpm" grep -q 'rpm_smoke.sh --skip-build' scripts/verify_release_artifacts.sh
-check "发布包复验真装便携 tar" grep -q 'tar_smoke.sh --tar' scripts/verify_release_artifacts.sh
+check "发布包复验真装便携 tar" grep -qF 'tar_smoke.sh $PREV_TAR_ARG --tar' scripts/verify_release_artifacts.sh
 check "rpm_smoke 支持 NEW_RPM 覆盖" grep -q 'NEW_RPM="${NEW_RPM:-' packaging/rpm_smoke.sh
 # v0.9.626：Xvfb 残留（死 socket / 抽象 socket / .X*-lock）会让回归只剩一句「启动超时」。
 check "回归 Xvfb 起不来会换号" grep -q '试过 10 个 display' scripts/input_regression_252.py
@@ -809,6 +809,8 @@ check "新标定 TSV 16 列含 run_attempt" grep -q 'run_id\\trun_attempt\\thost
 check "gate-calib 写 run_attempt" grep -Fq 'payload["run_attempt"]' scripts/gate-calib.py
 check "标定配对校验 attempt" grep -Fq 'block["attempt"] == att' scripts/gate-calib-join.py
 check "标定拉取逐 artifact 落盘" grep -Fq 'for art in "${ARTS[@]}"' scripts/pull-ci-calib.sh
+# v0.9.630：便携 tar 的升级断言必须从发布页附件起（--old-tar 指向下载目录）。
+check "tar 通道带上一版做升级断言" grep -q 'PREV_TAR_ARG="--old-tar /tmp/verify-rel/' scripts/verify_release_artifacts.sh
 
 check "门禁采样前接入机型校验" grep -q 'check_host_model.py' scripts/gate-stable.sh
 check "快速门禁接入机型校验" grep -q 'check_host_model.py' scripts/gate-decode.sh

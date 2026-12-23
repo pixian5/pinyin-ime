@@ -1,3 +1,11 @@
+pinyin-ime (0.9.630-1) unstable; urgency=medium
+
+  * verify_release_artifacts.sh：便携 tar 通道用上一发布版做 --old-tar 升级复验
+  * 上一版附件下载增加 runtime tar（发布页到发布页，不用本机 dist 的旧包）
+  * ci_static 一条守卫
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 10:30:00 +0800
+
 pinyin-ime (0.9.629-1) unstable; urgency=medium
 
   * verify_release_artifacts.sh 增加 fcitx5 真加载冒烟（装进去的 addon 在面板里可用），失败 exit 8
