@@ -216,6 +216,27 @@ sudo ./install.sh
 runtime 包是**自包含**的：\`usr/share/libime/sc.dict\` 与 \`usr/share/libime/zh_CN.lm\` 都随包，不需要另装 \`libime-data\`
 （\`libime\` 的 \`.so\` 仍来自系统包）。装完同样建议跑一次 \`pinyin_ime_cli --check-install\`。
 
+## 已经用 apt 装过，又想试便携包？（混装须知）
+
+可以，但要先知道会发生什么。便携包 \`install.sh\` 覆盖的正是 deb 装的那批路径，于是系统进入「混合态」：
+
+- 输入法**照常可用**，\`--check-install\` 仍输出 \`RESULT ok\`；
+- \`dpkg -V pinyin-ime\` 会报若干文件内容不符（addon \`.so\`、\`pinyin_ime_cli\`，跨大版本时还有两个
+  \`pinyinime.conf\`），但**不会有 missing**——deb 的文件一个也没被删；
+- **卸掉便携包不等于回到官方包**：被覆盖的文件仍是便携版内容，\`dpkg -l\` 与
+  \`pinyin-ime --version\` 会报不同版本。
+
+回到官方包只需重装一次（不必先卸干净）：
+
+\`\`\`bash
+sudo apt-get install --reinstall ./$DEB1 ./$DEB2
+dpkg -V pinyin-ime                # 应无输出
+pinyin_ime_cli --check-install    # 期望 RESULT ok
+\`\`\`
+
+想彻底避免混合态：要么只用 deb（升级也走 deb），要么先 \`sudo ./uninstall.sh\` 再装新便携包。
+发版门禁的 \`mixed_install\` 步骤每次都会重跑这条路径（22 条断言）。
+
 ## 校验
 
 \`\`\`bash

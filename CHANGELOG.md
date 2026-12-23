@@ -16,6 +16,10 @@
 - `INSTALL.md` 新增「已经用 apt 装过，又想试便携包？（混装须知）」一节（含恢复命令）；
   `packaging/release/KNOWN-LIMITS.md` 同步记入这条边界。
 - `ci_static` 966 → **980** 条（+14，含反向断言「夹具不许用进程替换——chroot 的 /dev 里没有 fd」）。
+- 全链：静态链 214s（`ci_static` 980 条）；`--only all_smoke,release_dir,longspan,dir_claim,mixed_install`
+  **PREFLIGHT OK 813s**（443/2/78/203/78，`mixed_install` 22/22）；发布页回验 **373s/385s**。
+- 收尾补的缺口：发布页 `INSTALL.md` 是 `make_release_dir.sh` 生成的短版（2621B），第一次发布后附件里
+  「混装须知」是 0 处；已补进生成模板（→ 3756B）并 `--force` 重发核对。
 - 产品行为未改动（只加夹具/文档/门禁步骤）。
 
 ## v0.9.641（2026-12-23）
