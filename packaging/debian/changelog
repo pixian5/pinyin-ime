@@ -1,3 +1,11 @@
+pinyin-ime (0.9.628-1) unstable; urgency=medium
+
+  * verify_release_artifacts.sh：rpm 通道也带上一发布版做 rpm -U 升级断言；上一版附件下载失败重试一次
+  * 修宿主路径/chroot 路径混用（OLD_RPM 必须给 chroot 内路径）
+  * ci_static 两条守卫
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 23 Dec 2026 09:10:00 +0800
+
 pinyin-ime (0.9.627-1) unstable; urgency=medium
 
   * verify_release_artifacts.sh 增加升级路径：先装上一发布版的 deb，再 dpkg -i 本版，断言仍能出字

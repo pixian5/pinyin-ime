@@ -690,6 +690,9 @@ check "find_display 跳过带锁的号" grep -q '\.X{n}-lock' scripts/eval_addon
 check "发布包复验含升级路径" grep -q '升级路径 OK' scripts/verify_release_artifacts.sh
 check "升级段用 gh api 查上一 tag" grep -q 'releases?per_page' scripts/verify_release_artifacts.sh
 check "升级段可关闭" grep -q -- '--no-upgrade' scripts/verify_release_artifacts.sh
+# v0.9.628：rpm 的升级语义（rpm -U 先装新再删旧）与 deb 不同，必须单独真升一次。
+check "rpm 通道带上一版做升级断言" grep -q 'OLD_RPM=/tmp/verify-rel/' scripts/verify_release_artifacts.sh
+check "上一版附件下载失败会重试" grep -q 'sleep 2; _prev_dl' scripts/verify_release_artifacts.sh
 # v0.9.621：把这一整类「固定名 /tmp 日志」按文件逐个守住（主力脚本 + 发布链路），
 # 允许清单只剩 chroot 交接路径与 chroot 内部 flag（同一身份写、不跨身份）。
 check "9 个主力脚本日志落私有临时目录" bash -c '

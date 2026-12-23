@@ -212,13 +212,20 @@ if [ "$UPGRADE" -eq 1 ]; then
         # 借用户身份下载的目录必须在 /tmp 顶层单独建并放开权限：$_TMPD 是 700 root，
         # gh 在 sudo -u 下连 MkdirAll 都会 EACCES（报 "mkdir …: permission denied"）。
         _PREVDL="$(mktemp -d "${TMPDIR:-/tmp}/verify-prevdl.XXXXXX")"; chmod 777 "$_PREVDL"
-        if ! "${GH[@]}" release download "$PREV_TAG" -R "$SLUG" -D "$_PREVDL" \
+        # 顺带把上一版的 rpm 也下下来（0.9.628）：rpm 侧同样只有真升一次才能验 Replaces/脚本段。
+        _prev_dl() {
+            "${GH[@]}" release download "$PREV_TAG" -R "$SLUG" -D "$_PREVDL" \
                 -p "pinyin-ime_${PREV_VER}-*_amd64.deb" -p "pinyin-ime-cli_${PREV_VER}-*_amd64.deb" \
-                >"$_TMPD/prev.log" 2>&1; then
+                -p "pinyin-ime-${PREV_VER}-1.*.rpm" >"$_TMPD/prev.log" 2>&1
+        }
+        # 刚 publish 完立刻跑时偶发一次下载失败（实测重跑即过），这里重试一次再说失败。
+        if ! _prev_dl; then sleep 2; _prev_dl || true; fi
+        if [ -z "$(ls "$_PREVDL"/*.deb 2>/dev/null)" ]; then
             log "SKIP 升级路径（下载 $PREV_TAG 失败）"
             sed 's/^/    /' "$_TMPD/prev.log" | tail -3
         else
             cp "$_PREVDL"/*.deb "$PREV_DIR"/
+            cp "$_PREVDL"/*.rpm "$REL_DIR"/ 2>/dev/null || true
             if ! chroot "$CHROOT" bash -lc "dpkg -i $PREV_DIR_IN/pinyin-ime-cli_*.deb $PREV_DIR_IN/pinyin-ime_*.deb" \
                     >"$_TMPD/prev_inst.log" 2>&1; then
                 echo "!! 上一发布版 $PREV_TAG 装不上（发布页历史包已坏）" >&2
@@ -260,8 +267,17 @@ for f in "$_TMPD"/dl/pinyin-ime-${VER}-1.*.rpm "$_TMPD"/dl/pinyin-ime-runtime-${
     [ -e "$f" ] && cp "$f" "$REL_DIR"/
 done
 
+# 上一版 rpm（若有）当 OLD_RPM：rpm_smoke 里的升级断言会真的 rpm -U 一次
+# 注意：这里在**宿主**上找文件（$REL_DIR 是 $CHROOT/tmp/verify-rel），但喂给 chroot 里
+# 的 rpm_smoke 时必须是 chroot 内路径 /tmp/verify-rel/<file>。
+PREV_RPM_HOST=$(ls "$REL_DIR"/pinyin-ime-${PREV_VER:-none}-1.*.rpm 2>/dev/null | head -1 || true)
+PREV_RPM_ARG=""
+if [ -n "$PREV_RPM_HOST" ]; then
+    PREV_RPM_ARG="OLD_RPM=/tmp/verify-rel/$(basename "$PREV_RPM_HOST")"
+    log "  rpm 升级断言起点：$(basename "$PREV_RPM_HOST")"
+fi
 if ! chroot "$CHROOT" bash -lc "cd /src347 && NEW_RPM=\$(ls /tmp/verify-rel/pinyin-ime-${VER}-1.*.rpm) \
-        RPM_SMOKE_ROOT=/tmp/verify-rel/rpm-root bash packaging/rpm_smoke.sh --skip-build" \
+        $PREV_RPM_ARG RPM_SMOKE_ROOT=/tmp/verify-rel/rpm-root bash packaging/rpm_smoke.sh --skip-build" \
         >"$_TMPD/rpm.log" 2>&1; then
     echo "!! rpm 通道复验失败（下载下来的 rpm 装不上或清单不对）：" >&2
     tail -20 "$_TMPD/rpm.log" >&2
