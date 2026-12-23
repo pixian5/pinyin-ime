@@ -862,6 +862,8 @@ if should_run dir_claim; then
         || [ ! -f "$DC_SRC/pinyin-ime-cli_${DC_VER}-1_amd64.deb" ] \
         || [ ! -f "$DC_SRC/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" ]; then
         DC_OK=0; DC_WHY="缺 release/$DC_VER 的三件产物（先跑 release_dir 步骤）"
+    elif [ ! -f "$DC_SRC/pinyin-ime-${DC_VER}-1.x86_64.rpm" ]; then
+        DC_OK=0; DC_WHY="缺 release/$DC_VER 的 rpm（先跑 release_dir 步骤）"
     fi
     if [ "$DC_OK" -eq 0 ]; then
         step=$((step + 1))
@@ -877,13 +879,18 @@ if should_run dir_claim; then
             "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-cli_${DC_VER}-1_amd64.deb" >/dev/null 2>&1 || true
         sudo -n install -D -m 644 "$DC_SRC/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" \
             "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-runtime-${DC_VER}-x86_64.tar.gz" >/dev/null 2>&1 || true
+        sudo -n install -D -m 644 "$DC_SRC/pinyin-ime-${DC_VER}-1.x86_64.rpm" \
+            "$DC_CHROOT$DC_REPO/release/$DC_VER/pinyin-ime-${DC_VER}-1.x86_64.rpm" >/dev/null 2>&1 || true
         # 先同步当前源码（要用最新的 install.sh / uninstall.sh 逻辑）
         sudo -n rsync -a --delete --exclude '.git' --exclude 'cpp/build' \
             --exclude 'fcitx5-addon/build' --exclude 'dist' --exclude 'release' \
             "$ROOT/" "$DC_CHROOT$DC_REPO/" >/dev/null 2>&1 || true
-        run_step "dir_claim_smoke.sh (系统包占目录时卸便携包)" "dir_claim" \
+        # v0.9.639：两侧都跑。dpkg 侧与 rpm 侧的分支在 uninstall.sh 里是「先 dpkg -S 再 rpm -qf」，
+        # 所以 rpm 侧夹具必须先把 dpkg 两个包卸掉，否则永远命中 dpkg 分支——测了但没测到。
+        run_step "dir_claim_smoke.sh + rpm_dir_claim_smoke.sh (系统包占目录时卸便携包)" "dir_claim" \
             sudo -n chroot "$DC_CHROOT" /bin/bash -lc \
-            "cd $DC_REPO && exec env VERSION_OVERRIDE=$DC_VER bash packaging/dir_claim_smoke.sh"
+            "cd $DC_REPO && env VERSION_OVERRIDE=$DC_VER bash packaging/dir_claim_smoke.sh && \
+             env VERSION_OVERRIDE=$DC_VER bash packaging/rpm_dir_claim_smoke.sh"
     fi
 fi
 

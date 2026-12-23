@@ -891,6 +891,16 @@ check "dir_claim 认「跳过 N 个由系统包管理的文件」为 guard 生�
 check "dir_claim 用装前快照避开 path-exclude 假红" grep -qF 'present-before.txt' packaging/dir_claim_smoke.sh
 check "dir_claim 卸完仍 --check-install ok" grep -qF 'RESULT' packaging/dir_claim_smoke.sh
 check "dir_claim 塞无主探针验「别人的文件不许删」" grep -qF '__dir_claim_probe' packaging/dir_claim_smoke.sh
+# v0.9.639：rpm 侧同一层保护。uninstall.sh 是「先 dpkg -S 再 rpm -qf」两条分支，
+# 0.9.638 只验了 dpkg 那条；rpm 夹具必须先把 dpkg 两个包卸掉，否则永远命中 dpkg 分支。
+check "rpm_dir_claim 夹具存在" test -f packaging/rpm_dir_claim_smoke.sh
+check "rpm_dir_claim 先清 dpkg 两个包（否则测不到 rpm 分支）" bash -c 'grep -qF "dpkg -r pinyin-ime-cli" packaging/rpm_dir_claim_smoke.sh && grep -qF "dpkg -r pinyin-ime" packaging/rpm_dir_claim_smoke.sh'
+check "rpm_dir_claim 走 rpm -Uvh --nodeps 真装" grep -qF 'rpm -Uvh --nodeps "$RPM_PKG"' packaging/rpm_dir_claim_smoke.sh
+check "rpm_dir_claim 断言 rpm 分支留痕" grep -qF 'rpm 分支真跑过' packaging/rpm_dir_claim_smoke.sh
+check "rpm_dir_claim 断言 rpm -e 后 db 干净" grep -qF 'rpmdb 无记录' packaging/rpm_dir_claim_smoke.sh
+check "rpm_dir_claim 目录口径只认 rpm 自有目录" bash -c 'grep -qF "CLAIMED_DIRS=\"/usr/share/pinyin-ime /usr/share/pinyin-ime/scripts /usr/share/doc/pinyin-ime\"" packaging/rpm_dir_claim_smoke.sh'
+check "preflight 的 dir_claim 两侧同跑" grep -qF 'bash packaging/rpm_dir_claim_smoke.sh' scripts/preflight.sh
+check "preflight 的 dir_claim 要求 rpm 产物" grep -qF '缺 release/$DC_VER 的 rpm' scripts/preflight.sh
 
 # v0.9.637：`script -qec` 要等所有占着 pts 的进程退出才返回。矩阵留下的客户端进程
 # （那些「窗口未出现」的）挂着 pty，于是矩阵跑完 111s、进程却在原地空等——门禁第 23 步

@@ -1,3 +1,15 @@
+## v0.9.639（2026-12-23）
+
+- 新增 `packaging/rpm_dir_claim_smoke.sh`：`uninstall.sh` 的「被系统包占用的文件/目录不动」是两条分支
+  （先 `dpkg -S`、再 `rpm -qf`），0.9.638 只验了 dpkg 那条；rpm 那条在 Fedora/openSUSE 用户那里才是主线，
+  而现有 rpm 验证都碰不到（`rpm_smoke` 用 `--root` 隔离 + `--noscripts`，发布页复验的前提是目录无主）。
+  夹具在 chroot 里先卸掉 dpkg 两个包（否则永远命中 dpkg 分支 = 测了但没测到），`rpm -Uvh --nodeps` 真装仓库 rpm，
+  便携包覆盖装到 `/` 再卸载，断言「跳过 20 个由系统包管理的文件」、rpm 自有目录 3/3 + 盘上实有 22 个文件 +
+  3 枚无主探针一个没少、`rpm -e` 后 rpmdb 无记录。**11/11 ok**。
+- 顺带记下一个 rpm 事实：`/usr/lib64/fcitx5`、`/usr/share/fcitx5/addon`、`/usr/share/fonts/truetype/pinyin-ime`
+  是**共享目录**，本包没写 `%dir`、rpm 不认领，目录级保护对它们无效，只能靠文件级断言兜住（夹具如实打印）。
+- preflight 的 `dir_claim` 步骤改为 dpkg/rpm 两侧同跑；产品行为未改动。
+
 ## v0.9.638（2026-12-23）
 
 - 新增 `packaging/dir_claim_smoke.sh`：0.9.637 加的「真装到 / 时被 dpkg/rpm 占用的目录不动」保护
