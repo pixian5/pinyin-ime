@@ -138,7 +138,11 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
         }
     }
     // 11) 句式模板（xw→请问您需要什么帮助？, td→【待办】...）
-    {
+    // v0.9.656：单字符不参与「缩写/短语」判定。`custom_phrase_lookup_ext` 与模板查找都是
+    // 前缀匹配，于是 `a` 命中 `ad=我的地址是`、`e` 命中 `em=我的邮箱是` ——
+    // 用户打单字母想要的是「啊 / 俄」，不是一句地址模板。
+    // （这一条同时消除了 --batch 与行模式统一后对单字母输入的影响。）
+    if (line.size() >= 2) {
         auto tmplResults = sentence_template_lookup(line);
         if (!tmplResults.empty()) {
             out.handled = true;
@@ -147,7 +151,7 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
         }
     }
     // 12) 自定义快捷词（内置 26 条 + 用户 custom_phrases.txt）
-    {
+    if (line.size() >= 2) {
         auto customResults = custom_phrase_lookup_ext(line, phraseFilePath);
         if (!customResults.empty()) {
             out.handled = true;
