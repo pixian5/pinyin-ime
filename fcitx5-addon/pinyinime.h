@@ -421,6 +421,12 @@ private:
     bool userDataDirty_ = false;
     std::chrono::steady_clock::time_point lastKeyTime_{};
     std::chrono::steady_clock::time_point lastUserDataSave_{};
+    // v0.9.654：落盘失败（磁盘满 / 目录只读 / HOME 被 remount 成只读）的状态。
+    // 以前失败也照样清脏标记 → 这批学习数据直接放弃，用户完全无感（日志里的 WARN
+    // 没人看）。现在失败保留脏标记并退避重试，且第一次失败必须明确告警一次。
+    std::chrono::steady_clock::time_point lastUserDataSaveFail_{};
+    std::chrono::steady_clock::time_point lastUserDataFailLog_{};
+    int userDataSaveFailStreak_ = 0;
     // v0.9.248：大文本词库后台 mmap/扫描，首键不被 50 万词阻塞。
     std::shared_ptr<MmapTextDict> extraText_;
     std::mutex extraTextMutex_;

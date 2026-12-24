@@ -1,3 +1,19 @@
+pinyin-ime (0.9.654-1) unstable; urgency=medium
+
+  * 修：落盘失败时既不告警也不重试，用户攒的词被悄悄放弃。
+    真实场景：磁盘满、HOME 被内核 remount 成只读（ext4 出错后的默认行为）、
+    UserDataDir 被配到一个普通文件上。此时 create_directories 的 ec 被完全忽略，
+    saveUserData() 一进来就把脏标记清掉 —— 写失败也照样清，这批学习数据直接放弃；
+    而失败只留一行日志 WARN，用户那边输入法一切正常，攒一个月的自造词一个都没存下来。
+  * 修法：create_directories 失败立刻告警并说清后果（本次会话学到的词不会被保存）；
+    saveUserData() 改成「两个文件都落地才清脏标记」，失败保留脏标记并在 30s 后自动重试；
+    rename 失败也算失败（原来只 WARN 就当成功）；失败告警第 1 次必打、之后每 60s 最多一次。
+  * 门禁：ci_static +12 条守卫；addon_runtime_smoke 18 → 21 条断言，新增第二个 chroot
+    启动用例（UserDataDir 指向普通文件 → 落盘必然失败），真触发断言「目录不可用」「暂未保存」
+    且确实没写出 user.dict。负向实测整份回退 → 12/12 全红。
+
+ -- Doubao <doubao@example.com>  Thu, 24 Dec 2026 14:40:00 +0800
+
 pinyin-ime (0.9.653-1) unstable; urgency=medium
 
   * 修：用户词库/自学习历史加载失败时被静默丢弃，用户毫无察觉。

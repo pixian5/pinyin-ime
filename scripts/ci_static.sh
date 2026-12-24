@@ -1816,6 +1816,34 @@ check "冒烟断言备份内容就是原文件" \
 check "冒烟断言 .tmp 残留被清" \
     grep -qF 'chk "已清理上次异常退出留下的残留"' scripts/addon_runtime_smoke.sh
 
+# v0.9.654：落盘失败必须「失败得看得见」，且不能把这次学的词直接丢掉。
+# 真实场景：磁盘满 / HOME 被 remount 成只读 / UserDataDir 指到普通文件上 ——
+# 以前输入法一切看起来正常，用户攒一个月的自造词一个都没存下来。
+check "create_directories 的 ec 被检查（目录建不出来要告警）" \
+    bash -c 'sed -n "/create_directories(userDir, ec)/,+6p" fcitx5-addon/pinyinime.cpp | grep -q "if (ec)"'
+check "目录不可用的告警说清后果（学到的词不会被保存）" \
+    grep -qF '本次会话学到的词不会被保存' fcitx5-addon/pinyinime.cpp
+check "saveUserData 开局不许清脏标记（成功才清）" \
+    bash -c '! sed -n "/void PinyinIMEEngine::saveUserData()/,/^}/p" fcitx5-addon/pinyinime.cpp | sed -n "1,12p" | grep -q "userDataDirty_ = false"'
+check "两个文件都落地才清脏标记" \
+    bash -c 'sed -n "/if (histOk && dictOk)/,+3p" fcitx5-addon/pinyinime.cpp | grep -q "userDataDirty_ = false"'
+check "失败保留脏标记（下次还能重试）" \
+    grep -qF 'userDataDirty_ = true;  // 保留' fcitx5-addon/pinyinime.cpp
+check "hist rename 失败也算失败" \
+    grep -qF 'histOk = false;  // v0.9.654' fcitx5-addon/pinyinime.cpp
+check "dict rename 失败也算失败" \
+    grep -qF 'dictOk = false;  // v0.9.654' fcitx5-addon/pinyinime.cpp
+check "失败告警降噪（第 1 次必打 + 每 60s 一次）" \
+    grep -qF 'userDataSaveFailStreak_ == 1' fcitx5-addon/pinyinime.cpp
+check "失败后 30s 退避（满盘时不许每键都付失败代价）" \
+    grep -qF 'lastUserDataSaveFail_) < std::chrono::seconds(30)' fcitx5-addon/pinyinime.cpp
+check "冒烟有「不可写 UserDataDir」第二个用例" \
+    grep -qF 'not a directory' scripts/addon_runtime_smoke.sh
+check "冒烟断言目录不可用被告警" \
+    grep -qF "line2 '用户数据目录不可用'" scripts/addon_runtime_smoke.sh
+check "冒烟断言落盘失败被告警" \
+    grep -qF "line2 '本次学习数据暂未保存'" scripts/addon_runtime_smoke.sh
+
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
 fi

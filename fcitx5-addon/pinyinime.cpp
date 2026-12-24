@@ -2346,6 +2346,14 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     const std::string userDir = expandHome(config().userDataDir.value());
     std::error_code ec;
     std::filesystem::create_directories(userDir, ec);
+    // v0.9.654：这条 ec 以前被完全忽略。目录建不出来（磁盘满 / HOME 只读 / UserDataDir
+    // 指到一个普通文件上）时，后面每一次落盘都会失败，而用户看到的是「输入法一切正常」——
+    // 攒一个月的自造词一个都没存下来。这里启动就说清楚。
+    if (ec) {
+        FCITX_WARN() << "pinyinime: 用户数据目录不可用 " << userDir << "（"
+                     << ec.message()
+                     << "）：本次会话学到的词不会被保存。请检查该路径的权限与磁盘空间";
+    }
     userHistPath_ = userDir + "/user.history";
     userDictPath_ = userDir + "/user.dict";
     // v0.9.649：与 pinyin_ime_cli.cpp 的 phraseFile 保持同一路径，两个入口共用一份短语表。
@@ -2452,9 +2460,9 @@ void PinyinIMEEngine::saveUserData() {
     if (!ime_ || userHistPath_.empty()) {
         return;
     }
-    // v0.9.650：落盘完成即清脏标记并记时间，供 saveUserDataIfIdle 判「够久了」。
-    userDataDirty_ = false;
-    lastUserDataSave_ = std::chrono::steady_clock::now();
+    // v0.9.650：落盘完成才清脏标记并记时间，供 saveUserDataIfIdle 判「够久了」。
+    // v0.9.654：**成功才清**。原来一进来就清，写失败（磁盘满 / 目录只读）时这批学习数据
+    // 就被放弃了 —— 而失败只在日志里留一行 WARN，用户那边一切正常。
     const auto saveStart = std::chrono::steady_clock::now();
     // v0.9.651：改成原子写（写同目录 .tmp 再 rename）。
     // 原来直接 ofstream(userHistPath_, trunc) + dict->save(userDictPath_) 覆盖原文件：
@@ -2480,6 +2488,7 @@ void PinyinIMEEngine::saveUserData() {
             FCITX_WARN() << "pinyinime: user.history rename 失败 errno=" << errno
                          << " " << std::strerror(errno) << "（旧文件已保留）";
             std::remove(histTmp.c_str());
+            histOk = false;  // v0.9.654：rename 失败也是失败，要让上层保脏标记
         }
     } else {
         FCITX_WARN() << "pinyinime: user.history 写临时文件失败，旧文件已保留";
@@ -2502,10 +2511,35 @@ void PinyinIMEEngine::saveUserData() {
             FCITX_WARN() << "pinyinime: user.dict rename 失败 errno=" << errno
                          << " " << std::strerror(errno) << "（旧文件已保留）";
             std::remove(dictTmp.c_str());
+            dictOk = false;  // v0.9.654：同上
         }
     } else {
         FCITX_WARN() << "pinyinime: user.dict 写临时文件失败，旧文件已保留";
         std::remove(dictTmp.c_str());
+    }
+
+    // v0.9.654：收尾统一决定脏标记与告警。两个文件都落地才算成功（只要有一个没落地，
+    // 内存里的学习数据就比盘上多，必须留着脏标记下次再试）。
+    const auto saveEnd = std::chrono::steady_clock::now();
+    if (histOk && dictOk) {
+        userDataDirty_ = false;
+        lastUserDataSave_ = saveEnd;
+        userDataSaveFailStreak_ = 0;
+    } else {
+        userDataDirty_ = true;  // 保留：下次按键还能重试，而不是把这次学的词丢掉
+        lastUserDataSaveFail_ = saveEnd;
+        ++userDataSaveFailStreak_;
+        // 降噪：第 1 次必打，之后每分钟最多打一次。磁盘一直满时不能每 10 秒刷一屏。
+        if (userDataSaveFailStreak_ == 1 ||
+            (saveEnd - lastUserDataFailLog_) > std::chrono::seconds(60)) {
+            lastUserDataFailLog_ = saveEnd;
+            FCITX_WARN() << "pinyinime: 本次学习数据暂未保存（第 "
+                         << userDataSaveFailStreak_ << " 次失败，hist="
+                         << (histOk ? "ok" : "fail") << " dict="
+                         << (dictOk ? "ok" : "fail") << "）："
+                         << "目录 " << userHistPath_ << " 所在位置不可写"
+                         << "；稍后会自动重试";
+        }
     }
     // v0.9.650：埋点。用户报「切窗口/退出时卡一下」时，这是唯一能直接看到落盘成本的证据
     // （PINYINIME_PROFILE_INPUT_LAG 打开时写成一行 save_userdata）。
@@ -2525,6 +2559,13 @@ void PinyinIMEEngine::saveUserDataIfIdle() {
         return;
     }
     const auto now = std::chrono::steady_clock::now();
+    // v0.9.654：刚失败过就先别试。磁盘满 / 目录只读时，每按一个键都去写一次会把
+    // 每次击键都拖上几十毫秒的失败代价（open+write 失败也要走系统调用），
+    // 而这段时间里重试几乎不可能成功。30s 退避后自动再试。
+    if (userDataSaveFailStreak_ > 0 &&
+        (now - lastUserDataSaveFail_) < std::chrono::seconds(30)) {
+        return;
+    }
     const bool idle = (now - lastKeyTime_) > std::chrono::milliseconds(800);
     const bool stale = (now - lastUserDataSave_) > std::chrono::seconds(10);
     if (idle || stale) {

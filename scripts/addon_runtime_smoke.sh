@@ -220,6 +220,36 @@ $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     ls -d "$HOME/.config/fcitx5" >/dev/null 2>&1 && echo "CONFIG_CREATED=1" > /tmp/addon_smoke_home_flag || echo "CONFIG_CREATED=0" > /tmp/addon_smoke_home_flag
 ' >/dev/null 2>&1
 
+# v0.9.654：第二个用例 —— 用户数据目录不可写时，落盘必须「失败得看得见」。
+# 真实场景：磁盘满、HOME 被内核 remount 成只读（ext4 出错后的默认行为）、
+# UserDataDir 被配到一个普通文件上。以前这种情形输入法一切看起来正常，
+# 用户攒一个月的自造词一个都没存下来，日志里的 WARN 也没人看。
+# 这里把 UserDataDir 指向一个普通文件（create_directories 必然失败），
+# 再用 PINYINIME_SELFTEST_SAVE 逼它立刻落盘一次。
+SMOKE_HOME2=/tmp/addon_smoke_home_badud
+SMOKE_LOG2=/tmp/addon_smoke_badud.log
+$SUDO timeout -k 5 $((BOOT_SECS + 30)) chroot "$CHROOT" /bin/bash -c '
+    ulimit -c 0 2>/dev/null || true
+    export LC_ALL=C.UTF-8
+    export XDG_RUNTIME_DIR=/tmp/xdg_addon_smoke2
+    mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+    export HOME='"$SMOKE_HOME2"'
+    export PINYINIME_SELFTEST_SAVE=1
+    rm -rf "$HOME"; mkdir -p "$HOME/.config/fcitx5/conf"
+    # 普通文件当目录用：create_directories 必然失败，之后每次落盘也必然失败
+    printf "not a directory\n" > "$HOME/notadir"
+    printf "UserDataDir=%s\n" "$HOME/notadir" > "$HOME/.config/fcitx5/conf/pinyinime.conf"
+    unset XDG_CONFIG_HOME
+    Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
+    XPID=$!
+    sleep 2
+    DISPLAY='"$DISP"' timeout -k 5 $((BOOT_SECS + 15)) dbus-run-session -- \
+        env SMOKE_LOG='"$SMOKE_LOG2"' SMOKE_BOOT_SECS='"$BOOT_SECS"' \
+            bash /tmp/addon_smoke_boot.sh || true
+    kill -9 $XPID 2>/dev/null || true
+    pkill -9 -x fcitx5 2>/dev/null || true
+' >/dev/null 2>&1
+
 # 首装自我举证：配置目录是 fcitx5 自己在空 HOME 里建的（不是我们事先塞进去的）
 HOME_FLAG="$($SUDO cat "$CHROOT/tmp/addon_smoke_home_flag" 2>/dev/null || echo CONFIG_CREATED=?)"
 echo "ADDON SMOKE | 空 HOME 首装：$SMOKE_HOME（$HOME_FLAG，预期 1 = 配置目录由本次启动自建）"
@@ -306,6 +336,30 @@ case "$HOME_FLAG" in
     *1) echo "  ok   空 HOME 首装：~/.config/fcitx5 由本次启动自建" ;;
     *)  echo "  --   空 HOME 首装：未见配置落盘（$HOME_FLAG），不判死" ;;
 esac
+
+# v0.9.654：不可写目录用例的断言（第二个 chroot 启动，见上方准备段）
+line2() { $SUDO grep -i -- "$1" "$CHROOT$SMOKE_LOG2" 2>/dev/null | head -1; }
+echo "ADDON SMOKE | 不可写 UserDataDir 用例：$SMOKE_HOME2（$($SUDO wc -l < "$CHROOT$SMOKE_LOG2" 2>/dev/null || echo 0) 行日志）"
+if [ -n "$(line2 '用户数据目录不可用')" ]; then
+    echo "  ok   启动时就说清「用户数据目录不可用」"
+    echo "       $(line2 '用户数据目录不可用' | cut -c1-170)"
+else
+    echo "  FAIL 启动时没有告警「用户数据目录不可用」（用户会以为一切正常）" >&2
+    fail=1
+fi
+if [ -n "$(line2 '本次学习数据暂未保存')" ]; then
+    echo "  ok   落盘失败时明确告警并说明会自动重试"
+    echo "       $(line2 '本次学习数据暂未保存' | cut -c1-170)"
+else
+    echo "  FAIL 落盘失败没有任何告警（这批学习数据被悄悄放弃）" >&2
+    fail=1
+fi
+if $SUDO test ! -e "$CHROOT$SMOKE_HOME2/notadir/user.dict"; then
+    echo "  ok   确实没写出 user.dict（失败是真的，不是假告警）"
+else
+    echo "  FAIL 不可写路径下居然写出了 user.dict（用例没造对）" >&2
+    fail=1
+fi
 
 # 数值合理性：词表规模为 0 说明读到的是空文件/坏文件（文件存在但内容无效，静态检查看不见）
 lex_line=$(line "bundled lexicon loaded words=")
