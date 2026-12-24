@@ -231,6 +231,11 @@ $100	$100.00
 3.5kg	3.5千克 = 3500克
 admin@x.com	admin@x.com
 www.baidu.com	www.baidu.com
+你好，	你好，
+第3章	第3章
+50%	百分之五十
+1,000	一千
+2月3日	2月3日
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

@@ -509,6 +509,21 @@ int main() {
     check("3:30 → 三点半", clock_time_chinese(3, 30) == "三点半");
     check("3:00 → 三点整", clock_time_chinese(3, 0) == "三点整");
     check("21:05 → 二十一点五分", clock_time_chinese(21, 5) == "二十一点五分");
+
+    std::cout << "\n--- v0.9.658 含中文的行 / 百分号 / 千分位 ---\n";
+    // 含中文的行必须原样透传（此前两条路径都是空行，整句被静默丢弃）
+    check("cjk(你好，)", line_has_cjk("你好，"));
+    check("cjk(第3章)", line_has_cjk("第3章"));
+    check("!cjk(nihao)", !line_has_cjk("nihao"));
+    check("!cjk(1,000)", !line_has_cjk("1,000"));
+    // 千分位
+    bool ok1 = false, ok2 = false, ok3 = false, ok4 = false;
+    check("1,000 → 1000", strip_thousands("1,000", ok1) == "1000" && ok1);
+    check("1,000.50 → 1000.50", strip_thousands("1,000.50", ok2) == "1000.50" && ok2);
+    check("12,34 不是千分位", !ok3 && strip_thousands("12,34", ok3) == "12,34");
+    check("hello,world 不是千分位", !ok4 && strip_thousands("hello,world", ok4) == "hello,world");
+    // 50% 不是算式
+    check("calc(50%) 空", smart_calculator_v173("50%").empty());
     
     std::cout << "\n--- v0.9.127 拼音分词提示 ---\n";
     

@@ -1391,6 +1391,14 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
     // v0.9.657：日期不是算式。`2026-12-24` 会被算成 1990、`12-24` 算成 -12 ——
     // 用户打一个日期，拿到一个不相干的数字，还没有任何提示。这里只放行真正的算式。
     if (looks_like_date_v657(input)) return result;
+    // v0.9.658：`50%` 不是算式（此前被算成 0）。只有带别的运算符时才算。
+    if (!input.empty() && input.back() == '%') {
+        bool otherOp = false;
+        for (char c : input) {
+            if (c == '+' || c == '-' || c == '*' || c == '/' || c == '(' || c == ')') { otherOp = true; break; }
+        }
+        if (!otherOp) return result;
+    }
     std::string expr = input;
     for (auto& c : expr) { if (c == 'x' || c == 'X') c = '*'; }
     size_t pos = 0;

@@ -131,6 +131,54 @@ inline bool clock_time_lookup(const std::string &core, std::string &out) {
     return true;
 }
 
+// ─── v0.9.658：含中文的行不能静默丢弃 ────────────────────────────────
+// 实测：`你好，`、`2月3日`、`第3章`、`一加一` 在两条路径上都是**空行**。
+// 解码器只认拼音，遇到既有中文又没有拼音可切的行就什么也不输出 ——
+// 用户敲的整句话被无声吞掉，比「给错候选」严重得多。这里做原样透传。
+inline bool line_has_cjk(const std::string &line) {
+    for (size_t i = 0; i + 2 < line.size(); ++i) {
+        unsigned char b0 = static_cast<unsigned char>(line[i]);
+        if (b0 >= 0xE4 && b0 <= 0xE9) {  // CJK 统一表意文字主体（U+4E00..U+9FFF）的 UTF-8 首字节
+            unsigned char b1 = static_cast<unsigned char>(line[i + 1]);
+            unsigned char b2 = static_cast<unsigned char>(line[i + 2]);
+            if ((b1 & 0xC0) == 0x80 && (b2 & 0xC0) == 0x80) return true;
+        }
+    }
+    return false;
+}
+
+// 千分位：`1,000` / `1,000.50` 此前被拆段拆成「，000」「，000。50」（逗号还被转成全角）。
+// 结构必须是「1-3 位 + 若干组恰好 3 位」（可选 .小数），否则当普通句子放过。
+inline std::string strip_thousands(const std::string &line, bool &ok) {
+    ok = false;
+    if (line.find(',') == std::string::npos) return line;
+    std::string head = line;
+    std::string frac;
+    size_t dot = line.find('.');
+    if (dot != std::string::npos) {
+        head = line.substr(0, dot);
+        frac = line.substr(dot + 1);
+        if (frac.empty()) return line;
+        for (char c : frac) if (c < '0' || c > '9') return line;
+    }
+    std::vector<std::string> groups;
+    std::string cur;
+    for (char c : head) {
+        if (c == ',') { groups.push_back(cur); cur.clear(); continue; }
+        if (c < '0' || c > '9') return line;
+        cur.push_back(c);
+    }
+    groups.push_back(cur);
+    if (groups.size() < 2) return line;
+    if (groups[0].empty() || groups[0].size() > 3) return line;
+    for (size_t i = 1; i < groups.size(); ++i)
+        if (groups[i].size() != 3) return line;
+    std::string digits;
+    for (auto &g : groups) digits += g;
+    ok = true;
+    return dot != std::string::npos ? digits + "." + frac : digits;
+}
+
 inline CliQuickInput cli_quick_input_core(const std::string &line, const std::string &phraseFilePath) {
     CliQuickInput out;
     if (line.empty()) return out;
@@ -193,6 +241,35 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             out.handled = true;
             out.fields.push_back(std::move(dtResult));
             return out;
+        }
+    }
+    // 6.4) 百分号优先（`50%` 曾掉进计算器被算成 0）
+    if (line.size() >= 2 && line.back() == '%') {
+        // percent_to_chinese 只认尾部 p/P（`50p`）；这里把 % 换成 p 复用它，避免再写一份数字读法
+        std::string pct = percent_to_chinese(line.substr(0, line.size() - 1) + "p");
+        if (!pct.empty()) {
+            out.handled = true;
+            out.fields.push_back(std::move(pct));
+            return out;
+        }
+    }
+    // 6.45) 千分位（1,000 → 一千）
+    {
+        bool thousands = false;
+        std::string plain = strip_thousands(line, thousands);
+        if (thousands) {
+            auto numResults = number_candidates(plain);
+            if (!numResults.empty()) {
+                out.handled = true;
+                out.fields = std::move(numResults);
+                return out;
+            }
+            // 带小数的千分位（1,000.50）：数字读法不支持小数，输出规范化数字而不是被拆成「，000。50」
+            if (plain.find('.') != std::string::npos) {
+                out.handled = true;
+                out.fields.push_back(plain);
+                return out;
+            }
         }
     }
     // 6.5) ISO 日期（2026-12-24 → 2026年12月24日）—— 必须挡在计算器前面
@@ -322,6 +399,11 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     }
     // 18) 拼音分词提示（只打 stderr，不消费该行）
     out.segHint = dp_pinyin_segment_hint(line);
+    // 19) 含中文的行原样透传：解码器只认拼音，此前这类行会输出空行（输入被静默丢弃）
+    if (!out.handled && line_has_cjk(line)) {
+        out.handled = true;
+        out.fields.push_back(line);
+    }
     return out;
 }
 

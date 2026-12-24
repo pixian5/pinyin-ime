@@ -1472,6 +1472,14 @@ check "货币认「元」后缀与符号前缀" \
 check "单位换算认小数数量" \
     bash -c "grep -q 'seenDot' cpp/quick_input_core.h"
 
+# v0.9.658：含中文的行不许静默丢弃（`你好，`、`2月3日`、`第3章` 曾经两条路径都是空行）。
+check "含中文原样透传" \
+    bash -c "grep -q 'line_has_cjk(line)' cpp/cli_quick_input.h"
+check "千分位识别" \
+    bash -c "grep -q 'strip_thousands(line, thousands)' cpp/cli_quick_input.h"
+check "百分号不进计算器" \
+    bash -c "grep -q \"input.back() == '%'\" cpp/quick_input_boost.h"
+
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
 check "选词后不许直接全量落盘" \

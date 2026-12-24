@@ -49,10 +49,15 @@ mode="$mode"
 qin() {
     # 前置货币符号用单引号比字符串，避免 case 模式里 \$ 被两层 heredoc 吃掉
     if [ "\$1" = '\$100' ]; then echo '\$100.00'; return 0; fi
+    if [ "\$1" = '50%' ]; then echo '百分之五十'; return 0; fi
     case "\$1" in
         123) echo "一百二十三" ;;
         50p) echo "百分之五十" ;;
         1km) echo "1千米 = 1000米" ;;
+        你好，) echo "你好，" ;;
+        第3章) echo "第3章" ;;
+        1,000) echo "一千" ;;
+        2月3日) echo "2月3日" ;;
         123rmb) echo "壹佰贰拾叁元" ;;
         yffs) echo "一帆风顺" ;;
         va) echo "ā" ;;
