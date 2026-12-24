@@ -1405,6 +1405,19 @@ check "addon 短语文件挂在 UserDataDir 下" \
 check "CLI 与 addon 默认用户目录同一字面量" \
     bash -c 'grep -q ".local/share/pinyin-ime" cpp/pinyin_ime_cli.cpp && grep -q "~/.local/share/pinyin-ime" fcitx5-addon/pinyinime.h'
 
+# v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
+# 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
+check "选词后不许直接全量落盘" \
+    bash -c '! grep -q "engine_->saveUserData();" fcitx5-addon/pinyinime.cpp'
+check "选词后只置脏标记" \
+    grep -q 'engine_->markUserDataDirty();' fcitx5-addon/pinyinime.cpp
+check "延迟落盘有空闲/超时双判据" \
+    bash -c 'grep -q "saveUserDataIfIdle" fcitx5-addon/pinyinime.cpp && grep -q "milliseconds(800)" fcitx5-addon/pinyinime.cpp && grep -q "seconds(10)" fcitx5-addon/pinyinime.cpp'
+check "按键入口调用延迟落盘" \
+    bash -c "grep -B1 'lastKeyTime_ = std::chrono::steady_clock::now();' fcitx5-addon/pinyinime.cpp | grep -q 'saveUserDataIfIdle();'"
+check "落盘后清脏标记" \
+    bash -c "grep -A6 'void PinyinIMEEngine::saveUserData()' fcitx5-addon/pinyinime.cpp | grep -q 'userDataDirty_ = false;'"
+
 echo "=== 发布工程守卫（v0.9.187）==="
 # 架构必须由 uname -m 推导，spec 走 @ARCH@ 占位符：写死 aarch64 会让 x86_64
 # 机器上 rpmbuild 直接报 "No compatible architectures found for build"，

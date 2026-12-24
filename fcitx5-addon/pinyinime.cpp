@@ -2068,7 +2068,9 @@ void PinyinIMEState::selectCandidate(size_t idx) {
         uiContext().learn();
         refreshUI();
     }
-    engine_->saveUserData();
+    // v0.9.650：只置脏，不在这里全量重写两个文件（每次上屏 17-43ms）。
+    // 真正落盘见 PinyinIMEEngine::saveUserDataIfIdle()。
+    engine_->markUserDataDirty();
 }
 
 void PinyinIMEState::flipPage(int dir) {
@@ -2366,6 +2368,10 @@ void PinyinIMEEngine::saveUserData() {
     if (!ime_ || userHistPath_.empty()) {
         return;
     }
+    // v0.9.650：落盘完成即清脏标记并记时间，供 saveUserDataIfIdle 判「够久了」。
+    userDataDirty_ = false;
+    lastUserDataSave_ = std::chrono::steady_clock::now();
+    const auto saveStart = std::chrono::steady_clock::now();
     {
         std::ofstream fout(userHistPath_, std::ios::trunc);
         if (fout) {
@@ -2374,6 +2380,29 @@ void PinyinIMEEngine::saveUserData() {
     }
     ime_->dict()->save(libime::PinyinDictionary::UserDict,
                        userDictPath_.c_str(), libime::PinyinDictFormat::Binary);
+    // v0.9.650：埋点。用户报「切窗口/退出时卡一下」时，这是唯一能直接看到落盘成本的证据
+    // （PINYINIME_PROFILE_INPUT_LAG 打开时写成一行 save_userdata）。
+    usabilityProfileLog("save_userdata",
+                        std::chrono::duration<double, std::milli>(
+                            std::chrono::steady_clock::now() - saveStart).count(),
+                        0, 0);
+}
+
+// v0.9.650：把「每次选词全量落盘」换成有界的延迟落盘。
+//   - 用户停手 800ms 后的第一个按键 → 落盘（绝大多数场景：打完一句停一下）
+//   - 连续打字不停手 → 最多每 10s 强制落一次（把崩溃时可能丢的学习数据限制在 10s 内）
+//   - deactivate / 析构 → 无条件落盘（原有路径，不动）
+// 实测收益见 pinyinime.h 里 markUserDataDirty 的注释（17.4/21.7/42.7ms → 只在空闲时付一次）。
+void PinyinIMEEngine::saveUserDataIfIdle() {
+    if (!userDataDirty_ || !ime_ || userHistPath_.empty()) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    const bool idle = (now - lastKeyTime_) > std::chrono::milliseconds(800);
+    const bool stale = (now - lastUserDataSave_) > std::chrono::seconds(10);
+    if (idle || stale) {
+        saveUserData();
+    }
 }
 
 void PinyinIMEEngine::startExtraTextLoad(const std::string &path) {
@@ -2550,6 +2579,10 @@ void PinyinIMEEngine::keyEvent(const InputMethodEntry &entry, KeyEvent &event) {
     if (event.isRelease()) {
         return;
     }
+    // v0.9.650：用户数据延迟落盘（只在空闲或够久时真写，见 saveUserDataIfIdle）。
+    // 先判上一次按键是否已经停手（用旧时间戳），再更新本次时间戳。
+    saveUserDataIfIdle();
+    lastKeyTime_ = std::chrono::steady_clock::now();
     // 懒加载：fcitx5 启动时不一定调用 reloadConfig，首次按键前确保引擎与数据就绪。
     ensureDataLoaded();
     if (!ime_) {

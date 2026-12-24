@@ -1,3 +1,18 @@
+pinyin-ime (0.9.650-1) unstable; urgency=medium
+
+  * 修真实性能缺陷：每次选词上屏都全量重写 user.history + user.dict。
+    selectCandidate 末尾直接调 saveUserData()（ofstream truncate 重写两个文件），
+    实测容器盘 1000 词 17.4ms / 1 万词 21.7ms / 5 万词 42.7ms，真实 addon 进程里
+    空用户词典也要 13.6ms —— 正常打字每秒 3-4 次选词，等于每秒白花 40-170ms，
+    而逐键 p95 目标是 3.075ms。
+  * 改为有界延迟落盘：选词只置脏标记，keyEvent 入口在「停手 800ms 后的第一个按键」
+    落盘，连续打字时最多每 10s 强制落一次；deactivate / 析构仍无条件落盘。
+    最坏丢 10 秒学习数据（与 fcitx5 官方延迟保存同思路）。
+  * 新增 save_userdata 埋点（PINYINIME_PROFILE_INPUT_LAG），便于排查「切窗口卡一下」。
+  * ci_static 1057 → 1062（+5 条守卫）。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 24 Dec 2026 08:05:00 +0800
+
 pinyin-ime (0.9.649-1) unstable; urgency=medium
 
   * 修复功能断链：用户自定义快捷词在 fcitx5 里完全不生效。

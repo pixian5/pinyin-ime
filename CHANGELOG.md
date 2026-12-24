@@ -1,3 +1,33 @@
+## v0.9.650（2026-12-24）— 每上屏一个词就全量重写两个文件
+
+`selectCandidate`（选词上屏）末尾有一句 `engine_->saveUserData();`，而它做的是
+`ofstream(userHistPath_, trunc)` 重写 `user.history` + `ime_->dict()->save(UserDict, ...)`
+全量重写 `user.dict`。等于**每上屏一个词就把整个用户词典序列化并重写一遍**。
+
+实测（chroot 容器盘，`/tmp/save_bench.cpp`，循环 20 次取均值）：
+
+| 用户词数 | user.dict | history_save | dict_save | 合计 |
+|---|---|---|---|---|
+| 1000 | 13953 B | 8.286 ms | 9.138 ms | **17.424 ms** |
+| 10000 | 96873 B | 7.951 ms | 13.707 ms | **21.658 ms** |
+| 50000 | 463161 B | 8.155 ms | 34.562 ms | **42.717 ms** |
+
+真实 addon 进程里新加的 `save_userdata` 埋点也量到 **13.59 ms/次**（用户词典为空时）。
+正常打字每秒 3–4 次选词 → 每秒 40–170 ms 白花在写盘上，而逐键 p95 目标是 3.075 ms。
+
+修法（有界延迟落盘）：
+- `selectCandidate` → 只 `markUserDataDirty()`。
+- `keyEvent` 入口 → `saveUserDataIfIdle()`，两条判据满足其一就真写：
+  **距上次按键 > 800ms**（停手了）或 **距上次落盘 > 10s**（连续打字时兜底）。
+- `deactivate` / 析构仍无条件落盘。
+- `saveUserData()` 落盘后清脏标记并记时间，同时打 `save_userdata` 埋点。
+
+取舍明确：**最坏丢 10 秒学习数据**，换来打字期间零写盘。
+
+守卫 `ci_static` 1057 → 1062：不许回退成每次落盘、必须有脏标记、两个判据都在、按键入口真的
+调了、落盘后清标记。`addon_runtime_smoke` OK（空 HOME 首装、补充词库、字符重排 3929 词、
+启动预热 11.99ms）。
+
 ## v0.9.649（2026-12-24）— 修功能断链：用户自定义快捷词在 fcitx5 里不生效
 
 **这是一个「功能根本没接上」的缺陷，不是性能问题。**

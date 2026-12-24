@@ -354,6 +354,14 @@ public:
     }
     // 用户词库 / 自学习历史落盘（destructor 与 deactivate 时调用）。
     void saveUserData();
+    // v0.9.650：选词后不再立刻全量重写两个文件，只置脏标记；真正落盘推迟到「空闲」时。
+    // 起因（实测）：saveUserData() 每次全量写 user.history + user.dict，而它挂在
+    // selectCandidate（每次上屏一个词）上 —— 容器盘实测 1000 词 17.4ms / 1 万词 21.7ms /
+    // 5 万词 42.7ms，而逐键 p95 目标是 3.075ms。用户每上屏一个词顿一下，SSD 也在被反复磨。
+    // 现在的策略：Stop typing 800ms 后的第一个按键落盘；连续打字时最多每 10s 强制落一次
+    // （崩溃最多丢 10s 学习数据，deactivate/destruct 仍无条件落盘，与官方 fcitx5 延迟保存同思路）。
+    void markUserDataDirty() { userDataDirty_ = true; }
+    void saveUserDataIfIdle();
     // v0.9.248：文本大词库查询。空/未就绪返回空，绝不阻塞首键。
     // v0.9.249：allowLoose=true 时支持前缀/简拼；只允许在“非完整拼音”输入上调用，
     // 避免 nihao 这类合法全拼被随机前缀词占首位。
@@ -409,6 +417,10 @@ private:
     // 之前 addon 只查内置 26 条内置短语，用户自己加的短语在真实输入法里**完全不生效**，
     // 只有 CLI 交互模式能用 —— 维护工具和使用入口之间断了。这里补上，路径与 CLI 完全一致。
     std::string userPhrasePath_;
+    // v0.9.650：用户数据延迟落盘的状态位（见 markUserDataDirty 的说明）。
+    bool userDataDirty_ = false;
+    std::chrono::steady_clock::time_point lastKeyTime_{};
+    std::chrono::steady_clock::time_point lastUserDataSave_{};
     // v0.9.248：大文本词库后台 mmap/扫描，首键不被 50 万词阻塞。
     std::shared_ptr<MmapTextDict> extraText_;
     std::mutex extraTextMutex_;
