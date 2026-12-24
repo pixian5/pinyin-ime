@@ -1435,8 +1435,11 @@ check "延迟落盘有空闲/超时双判据" \
     bash -c 'grep -q "saveUserDataIfIdle" fcitx5-addon/pinyinime.cpp && grep -q "milliseconds(800)" fcitx5-addon/pinyinime.cpp && grep -q "seconds(10)" fcitx5-addon/pinyinime.cpp'
 check "按键入口调用延迟落盘" \
     bash -c "grep -B1 'lastKeyTime_ = std::chrono::steady_clock::now();' fcitx5-addon/pinyinime.cpp | grep -q 'saveUserDataIfIdle();'"
-check "落盘后清脏标记" \
-    bash -c "grep -A6 'void PinyinIMEEngine::saveUserData()' fcitx5-addon/pinyinime.cpp | grep -q 'userDataDirty_ = false;'"
+# v0.9.654：清脏标记的位置从「函数开头」挪到了「两个文件都落地之后」。
+# 判据原来绑死「函数开头 6 行」，实现一变它就假红——守卫要守语义（函数里必须清），
+# 位置由下面那条「两个文件都落地才清」单独守。
+check "落盘后清脏标记（函数体内，不绑开局位置）" \
+    bash -c "sed -n '/void PinyinIMEEngine::saveUserData()/,/^}/p' fcitx5-addon/pinyinime.cpp | grep -q 'userDataDirty_ = false;'"
 
 # v0.9.651：用户数据必须原子写。原来 ofstream(userHistPath_, trunc) + dict->save(userDictPath_)
 # 直接覆盖原文件，写一半崩溃/断电/磁盘满就留半截文件，几万词的用户学习数据一次性全丢。
