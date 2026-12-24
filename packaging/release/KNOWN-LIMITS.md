@@ -54,6 +54,34 @@ v0.9.615 起性能门是**真在跑的**，v0.9.616 起连「装进系统的 add
 回到官方包只需重装一次官方 deb（`apt install --reinstall` 或 `dpkg -i`），详见 `INSTALL.md`。
 发版门禁 `mixed_install` 步骤（22 条断言）覆盖这条路径，`bash packaging/mixed_install_smoke.sh` 可单跑。
 
+## 改完配置怎么让它生效
+
+`~/.config/fcitx5/conf/pinyinime.conf` 是**平铺 `key=value`（没有段头）**，与
+`~/.config/fcitx5/conf/` 下其它 addon 的写法一致；文件不存在时用内置默认值。
+
+改完之后，**注意 `fcitx5-remote -r` 不够**：它发的是 `ReloadConfig`，只重载 instance 级
+配置（profile / 全局），**不会重载某个 addon 的配置**。要让 addon 重新读自己的 conf：
+
+```bash
+dbus-send --session --print-reply --dest=org.fcitx.Fcitx5 /controller \
+    org.fcitx.Fcitx.Controller1.ReloadAddonConfig string:pinyinime
+```
+
+（或者直接重启 fcitx5：`fcitx5 -r -d`。）
+
+重载后哪些项立即生效、哪些必须重启：
+
+| 配置项 | 生效方式 |
+|---|---|
+| `NBest` / 模糊音 / 双拼 / 云拼音端点与密钥 | 重载即生效 |
+| `ExtraDictText`（补充词库路径） | 重载即生效（真热换：旧词库引用计数归零后才释放，进行中的查找不被打断） |
+| `DataDir` / `UserDataDir` | **必须重启 fcitx5**。重载时会在日志里明确告警并打出当前仍在用的旧路径 |
+
+`DataDir` / `UserDataDir` 不做热切换是刻意的：换目录要重新加载系统词典与用户词典，
+而 libime 的 `load` 是「追加」还是「替换」没有明确语义 —— 若是替换，当场就清空本次会话学到的
+词；若是追加，两个目录的词会不断混在一起。换语言模型更要重建整个解码器，而它被连发线程与
+多个输入上下文同时持有。这种数据风险不值得为了「少重启一次」去冒。
+
 ## 门禁覆盖不到的地方
 
 - 没有任何一条自动化用例覆盖真实输入法客户端的**长时输入**（连续输入数小时的内存增长）。
