@@ -32,6 +32,14 @@
 快捷输入期望 25 → **31 条**；`ci_static` 1126 → **1129 条**（+3 守卫：
 版本号不进计算器、版本号分支在计算器之前、非 ASCII 行透传）。
 
+实测：`ci_static` **1129 条 396s 全绿**、快照 **55 例 0 差异**、全链 `PREFLIGHT OK` **2403s**、
+发布页回验 **OK 263s**。发布资产：deb 3072194B / cli deb 508256B / rpm 5181041B /
+tar 26924374B / SHA256SUMS 403B。
+
+踩坑记一条：两个重门禁（`build_channels` 与 `release_artifacts` 回验）**不能同时在 chroot 里跑** ——
+两边都用 dpkg 装/卸包，实测互相撞锁（`dpkg frontend lock was locked by another process`）
+并让 tar 卸载检查误报「/usr/bin/pinyin_ime_cli 仍在」。串行重跑回验即 OK 263s。
+
 ## v0.9.658（2026-12-24）— 含中文的行，输入法直接扔掉
 
 继续拿「用户真会敲的输入」打两条路径，这批里最重的一条：**任何含中文的行都输出空行**。
