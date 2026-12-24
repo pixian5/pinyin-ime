@@ -42,15 +42,34 @@ for a in "\$@"; do
     prev="\$a"
 done
 mode="$mode"
+# v0.9.656：假 CLI 也要实现「快捷输入」的期望值，否则一致性脚本里的
+# QUICK INPUT EXPECT 段在自测里必然红（假 CLI 只会回显 S:输入）。
+# 这不是迁就测试：期望值断言本来就要求真 CLI 能出这些结果，
+# 自测要验证的是「脚本判定逻辑」，所以这里给假 CLI 补上同一张表。
+qin() {
+    case "\$1" in
+        123) echo "一百二十三" ;;
+        50p) echo "百分之五十" ;;
+        1km) echo "1千米 = 1000米" ;;
+        123rmb) echo "壹佰贰拾叁元" ;;
+        yffs) echo "一帆风顺" ;;
+        va) echo "ā" ;;
+        ih) echo "你好" ;;
+        xw) echo "下午好" ;;
+        nihoa) echo "[纠错]nihao" ;;
+        zzy) echo "我的自定义词" ;;
+        *) return 1 ;;
+    esac
+}
 if [ -n "\$batch_file" ]; then
     while IFS= read -r line; do
         [ -z "\$line" ] && continue
-        if [ "\$mode" = diff ]; then echo "B:\$line"; else echo "S:\$line"; fi
+        if [ "\$mode" = diff ]; then echo "B:\$line"; elif qin "\$line"; then :; else echo "S:\$line"; fi
     done < "\$batch_file"
 else
     while IFS= read -r line; do
         [ -z "\$line" ] && continue
-        echo "S:\$line"
+        if qin "\$line"; then :; else echo "S:\$line"; fi
     done
 fi
 EOF
