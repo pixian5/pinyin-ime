@@ -325,8 +325,32 @@ if [ "$UPGRADE" -eq 1 ]; then
                 -p "pinyin-ime-${PREV_VER}-1.*.rpm" -p "pinyin-ime-runtime-${PREV_VER}-*.tar.gz" \
                 >"$_TMPD/prev.log" 2>&1
         }
-        # 刚 publish 完立刻跑时偶发一次下载失败（实测重跑即过），这里重试一次再说失败。
-        if ! _prev_dl; then sleep 2; _prev_dl || true; fi
+        # v0.9.652：上一版也优先走直链（同上，gh 走 api.github.com 的 60 次/小时额度）。
+        # 文件名从上一版自己的 SHA256SUMS 里读，别硬编码 release 号（-1/-2 会变）。
+        _prev_dl_direct() {
+            local base="https://github.com/$SLUG/releases/download/$PREV_TAG" sum f
+            curl -fsSL --retry 3 --retry-delay 2 -m 120 \
+                -o "$_PREVDL/SHA256SUMS.prev" "$base/SHA256SUMS" 2>/dev/null || return 1
+            while read -r sum f; do
+                [ -n "$f" ] || continue
+                case "$f" in
+                    "pinyin-ime_${PREV_VER}-"*"_amd64.deb" | \
+                    "pinyin-ime-cli_${PREV_VER}-"*"_amd64.deb" | \
+                    "pinyin-ime-${PREV_VER}-1."*".rpm" | \
+                    "pinyin-ime-runtime-${PREV_VER}-"*".tar.gz")
+                        curl -fsSL --retry 3 --retry-delay 2 -m 900 \
+                            -o "$_PREVDL/$f" "$base/$f" || return 1
+                        ;;
+                esac
+            done < "$_PREVDL/SHA256SUMS.prev"
+            return 0
+        }
+        if _prev_dl_direct; then
+            log "上一版 $PREV_TAG 已按直链下载（$(ls -1 "$_PREVDL"/*.deb 2>/dev/null | wc -l) 个 deb）"
+        elif ! _prev_dl; then
+            # 刚 publish 完立刻跑时偶发一次下载失败（实测重跑即过），这里重试一次再说失败。
+            sleep 2; _prev_dl || true
+        fi
         if [ -z "$(ls "$_PREVDL"/*.deb 2>/dev/null)" ]; then
             log "SKIP 升级路径（下载 $PREV_TAG 失败）"
             sed 's/^/    /' "$_TMPD/prev.log" | tail -3

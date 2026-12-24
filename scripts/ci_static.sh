@@ -714,6 +714,13 @@ check "附件清单以发布页 SHA256SUMS 为准" \
     bash -c 'grep -q "while read -r sum f" scripts/verify_release_artifacts.sh'
 check "直链失败仍有 gh 兜底" \
     bash -c 'grep -q "gh 兜底" scripts/verify_release_artifacts.sh'
+# 上一版附件同理：额度耗尽时它原本只是 SKIP 升级路径，等于「升级验过了」变成「没验」。
+check "上一版附件也优先走直链" \
+    bash -c 'grep -q "_prev_dl_direct" scripts/verify_release_artifacts.sh'
+check "上一版文件名从它自己的 SHA256SUMS 读" \
+    bash -c 'grep -q "SHA256SUMS.prev" scripts/verify_release_artifacts.sh'
+check "上一版直链失败仍退 gh" \
+    bash -c 'grep -q "elif ! _prev_dl" scripts/verify_release_artifacts.sh'
 # v0.9.629：装完包还要在 fcitx5 里真加载一次——CLI 出字不经过 fcitx5。
 check "发布包复验含 fcitx5 加载" grep -q 'addon_runtime_smoke.sh' scripts/verify_release_artifacts.sh
 check "fcitx5 加载冒烟在卸包之前" bash -c '
