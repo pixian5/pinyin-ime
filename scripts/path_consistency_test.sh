@@ -236,6 +236,12 @@ www.baidu.com	www.baidu.com
 50%	百分之五十
 1,000	一千
 2月3日	2月3日
+1.2.3	1.2.3
+192.168.1.1	192.168.1.1
+10:00-11:00	10:00-11:00
+-5	负五
+25℃	25℃
+——	——
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

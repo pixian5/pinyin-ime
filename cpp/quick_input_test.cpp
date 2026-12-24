@@ -2667,6 +2667,27 @@ int main() {
         check("v331 空串非单音节", !is_single_syllable_pinyin(""));
     }
 
+    // v0.9.659：版本号/IP、时间区间、负数、非 ASCII 字符
+    {
+        // 点分隔多段数字 = 版本号/IP，不是算式（此前 `1.2.3` 被算成 1.2）
+        check("v659 1.2.3 是点分隔数字", looks_like_dotted_number_v659("1.2.3"));
+        check("v659 IP 是点分隔数字", looks_like_dotted_number_v659("192.168.1.1"));
+        check("v659 v 前缀版本号", looks_like_dotted_number_v659("v1.0.9"));
+        check("v659 3.5 小数不是版本号", !looks_like_dotted_number_v659("3.5"));
+        check("v659 1+2 不是版本号", !looks_like_dotted_number_v659("1+2"));
+        check("v659 空段不算版本号", !looks_like_dotted_number_v659("1..2"));
+        auto q = [](const std::string &in) {
+            auto r = cli_quick_input(in, TP("v659_phrases.txt"));
+            return r.fields.empty() ? std::string() : r.fields[0];
+        };
+        check("v659 CLI 1.2.3 原样", q("1.2.3") == "1.2.3");
+        check("v659 CLI IP 原样", q("192.168.1.1") == "192.168.1.1");
+        check("v659 CLI v1.0.9 原样", q("v1.0.9") == "v1.0.9");
+        check("v659 CLI 时间区间原样", q("10:00-11:00") == "10:00-11:00");
+        check("v659 CLI -5 读负五", q("-5") == "负五");
+        check("v659 CLI 25℃ 原样", q("25℃") == "25℃");
+        check("v659 CLI 破折号原样", q("——") == "——");
+    }
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

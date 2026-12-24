@@ -1480,6 +1480,15 @@ check "千分位识别" \
 check "百分号不进计算器" \
     bash -c "grep -q \"input.back() == '%'\" cpp/quick_input_boost.h"
 
+# v0.9.659：版本号/IP 被算成 1.2、时间区间被撕成「：00-11：00」、`25℃` 与 `——` 空行、
+# `-5` 输出「-5=-5」。守卫钉「守卫在位 + 分支顺序」，语义由单测/期望值覆盖。
+check "版本号/IP 不进计算器" \
+    bash -c "grep -q 'looks_like_dotted_number_v659(input)' cpp/quick_input_boost.h"
+check "版本号分支在计算器之前" \
+    bash -c "[ \$(grep -n 'looks_like_dotted_number_v659(line)' cpp/cli_quick_input.h | cut -d: -f1) -lt \$(grep -n 'is_calculator_input(line)' cpp/cli_quick_input.h | cut -d: -f1) ]"
+check "非 ASCII 行原样透传" \
+    bash -c "grep -q 'line_has_non_ascii(line)' cpp/cli_quick_input.h"
+
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
 check "选词后不许直接全量落盘" \

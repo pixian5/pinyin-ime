@@ -1377,6 +1377,31 @@ inline bool looks_like_date_v657(const std::string& input) {
     return a >= 1 && a <= 12 && b >= 1 && b <= 31;         // 月-日
 }
 
+// v0.9.659：点分隔的多段数字（`1.2.3`、`192.168.1.1`、`v1.0.9`）不是算式。
+// 此前它们被当算式算成 `1.2` / `192.168` —— 用户打版本号、打 IP，拿到一个不相干的数字，
+// 还带着「输入=结果」的垃圾形式（`1.2.3=1.2`）。
+inline bool looks_like_dotted_number_v659(const std::string& input) {
+    std::string s = input;
+    // 允许一个前导 v（v1.0.9）—— 版本号最常见的写法
+    if (!s.empty() && (s[0] == 'v' || s[0] == 'V')) s = s.substr(1);
+    if (s.size() < 3) return false;
+    int dots = 0;
+    bool digitInSeg = false;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (c == '.') {
+            if (!digitInSeg) return false;  // 段为空（".1" "1..2"）
+            ++dots;
+            digitInSeg = false;
+            continue;
+        }
+        if (c < '0' || c > '9') return false;  // 出现运算符/字母就不是
+        digitInSeg = true;
+    }
+    if (!digitInSeg) return false;   // 结尾是点
+    return dots >= 2;                // 至少三段（`3.5` 这种小数不算）
+}
+
 inline std::vector<std::string> smart_calculator_v173(const std::string& input) {
     std::vector<std::string> result;
     if (input.empty() || input.size() < 3) return result;
@@ -1391,6 +1416,8 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
     // v0.9.657：日期不是算式。`2026-12-24` 会被算成 1990、`12-24` 算成 -12 ——
     // 用户打一个日期，拿到一个不相干的数字，还没有任何提示。这里只放行真正的算式。
     if (looks_like_date_v657(input)) return result;
+    // v0.9.659：版本号 / IP 不是算式（`1.2.3` 曾被算成 1.2、`192.168.1.1` 算成 192.168）
+    if (looks_like_dotted_number_v659(input)) return result;
     // v0.9.658：`50%` 不是算式（此前被算成 0）。只有带别的运算符时才算。
     if (!input.empty() && input.back() == '%') {
         bool otherOp = false;

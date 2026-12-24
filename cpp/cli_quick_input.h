@@ -147,6 +147,16 @@ inline bool line_has_cjk(const std::string &line) {
     return false;
 }
 
+// ─── v0.9.659：非 ASCII 的行同样不能静默丢弃 ──────────────────────────
+// 上一版只认 CJK 主体区（E4–E9），于是 `25℃`（U+2103）、`——`（U+2014）、`°C`、`×`
+// 这些「看着像中文、字节不在 E4–E9」的字符仍被解码器吞成空行。
+// 拼音只可能是 ASCII，行里出现任何非 ASCII 字节就说明它不是拼音 —— 一律原样透传。
+inline bool line_has_non_ascii(const std::string &line) {
+    for (unsigned char c : line)
+        if (c >= 0x80) return true;
+    return false;
+}
+
 // 千分位：`1,000` / `1,000.50` 此前被拆段拆成「，000」「，000。50」（逗号还被转成全角）。
 // 结构必须是「1-3 位 + 若干组恰好 3 位」（可选 .小数），否则当普通句子放过。
 inline std::string strip_thousands(const std::string &line, bool &ok) {
@@ -290,10 +300,43 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             return out;
         }
     }
+    // 6.55) 版本号 / IP（1.2.3、192.168.1.1、v1.0.9）—— 必须挡在计算器前面
+    // 此前被算成 `1.2.3=1.2`、`192.168.1.1=192.168`：用户打版本号、打 IP 拿到垃圾。
+    if (looks_like_dotted_number_v659(line)) {
+        out.handled = true;
+        out.fields.push_back(line);
+        return out;
+    }
+    // 6.65) 时间区间 / 多个冒号（10:00-11:00）不是单个时刻
+    // 此前 batch 输出空行、行模式输出「：00-11：00」（时间被撕成两半）。
+    {
+        size_t colons = 0;
+        for (char c : line) if (c == ':') ++colons;
+        if (colons >= 2) {
+            out.handled = true;
+            out.fields.push_back(line);
+            return out;
+        }
+    }
+    // 6.7) 单个负数（-5）：计算器对它只会原样回显成「-5=-5」，这里读成「负五」。
+    if (line.size() >= 2 && line[0] == '-') {
+        bool restDigits = true;
+        for (size_t i = 1; i < line.size(); ++i)
+            if (line[i] < '0' || line[i] > '9') { restDigits = false; break; }
+        if (restDigits) {
+            auto negNums = number_candidates(line.substr(1));
+            if (!negNums.empty()) {
+                out.handled = true;
+                out.fields.push_back("负" + negNums[0]);
+                return out;
+            }
+        }
+    }
     // 7) 计算器（1+1= → 1+1=2）
     if (is_calculator_input(line)) {
         std::string calcResult = calculator_eval(line);
-        if (!calcResult.empty()) {
+        // v0.9.659：结果与输入相同说明「什么也没算出来」，此时输出 `输入=输入` 是垃圾
+        if (!calcResult.empty() && calcResult != line) {
             out.handled = true;
             out.fields.push_back(line + "=" + calcResult);
             return out;
@@ -400,7 +443,7 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     // 18) 拼音分词提示（只打 stderr，不消费该行）
     out.segHint = dp_pinyin_segment_hint(line);
     // 19) 含中文的行原样透传：解码器只认拼音，此前这类行会输出空行（输入被静默丢弃）
-    if (!out.handled && line_has_cjk(line)) {
+    if (!out.handled && (line_has_cjk(line) || line_has_non_ascii(line))) {
         out.handled = true;
         out.fields.push_back(line);
     }

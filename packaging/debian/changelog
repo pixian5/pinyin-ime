@@ -1,3 +1,13 @@
+pinyin-ime (0.9.659-1) unstable; urgency=medium
+
+  * 修：版本号/IP 被当算式、时间区间被撕成两半、`25℃` 与 `——` 输出空行
+    - `1.2.3` -> 1.2.3（此前 `1.2.3=1.2`）、`192.168.1.1` 同理
+    - `10:00-11:00` -> 原样（此前 batch 空行、行模式「：00-11：00」）
+    - `25℃` / `——` / `°C` 等非 ASCII 行原样透传（此前空行）
+    - `-5` -> 负五（此前 `-5=-5`）
+
+ -- pinyin-ime maintainers <pixian5@users.noreply.github.com>  Thu, 24 Dec 2026 22:40:00 +0800
+
 pinyin-ime (0.9.658-1) unstable; urgency=medium
 
   * 修：含中文的行输出空行（整句被静默丢弃）
