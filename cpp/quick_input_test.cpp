@@ -1,5 +1,5 @@
 // quick_input_test.cpp — 测试搜狗式快速输入功能
-#include "quick_input.h"
+#include "quick_input.h"  // 内含 quick_input_boost.h，不要单独 include（片段无 include guard，会重复定义）
 #include "cli_quick_input.h"  // v0.9.657：时钟/日期等共用判定也要单测
 #include "userdata_durability.h"  // v0.9.662：fsync / 失败标记跨会话
 #include <filesystem>
@@ -2800,6 +2800,51 @@ int main() {
         // 不存在时清也不算错（成功保存会无条件调一次）
         clear_save_failed_marker(dir);
         check("v662 重复清标记安全", read_save_failed_marker(dir).empty());
+    }
+
+    // ── v0.9.665：除以零不再被当成「没算出来」而输出 0 ─────────────────
+    {
+        auto q = [](const std::string &in) {
+            auto r = cli_quick_input(in, TP("v665_phrases.txt"));
+            return r.fields.empty() ? std::string() : r.fields[0];
+        };
+        CalcStatus st = CalcStatus::Syntax;
+        check("v665 1/0 判为除零", calculator_divides_by_zero("1/0"));
+        check("v665 5/0 判为除零", calculator_divides_by_zero("5/0"));
+        check("v665 1/0.0 判为除零", calculator_divides_by_zero("1/0.0"));
+        check("v665 2/(3-3) 判为除零", calculator_divides_by_zero("2/(3-3)"));
+        check("v665 8/2 不算除零", !calculator_divides_by_zero("8/2"));
+        check("v665 1+2 不算除零", !calculator_divides_by_zero("1+2"));
+        check("v665 纯数字不算除零", !calculator_divides_by_zero("10"));
+        // 状态区分：语法错 ≠ 除零（以前两者都是空串，调用方分不出来）
+        calculator_eval_expr("1/0", &st);
+        check("v665 状态：除零", st == CalcStatus::DivZero);
+        calculator_eval_expr("1+", &st);
+        check("v665 状态：语法错", st == CalcStatus::Syntax);
+        calculator_eval_expr("2/3", &st);
+        check("v665 状态：成功", st == CalcStatus::Ok);
+        // 老接口行为不变（失败给空串）
+        check("v665 eval(1/0) 仍是空串", calculator_eval("1/0").empty());
+        check("v665 eval(2/3) 仍是 0.666667", calculator_eval("2/3") == "0.666667");
+        check("v665 eval(20/4) 仍是 5", calculator_eval("20/4") == "5");
+        // CLI 判定：除零原样透传（不再落到解码器输出 0）
+        check("v665 CLI 1/0 原样", q("1/0") == "1/0");
+        check("v665 CLI 5/0 原样", q("5/0") == "5/0");
+        check("v665 CLI 1/0.0 原样", q("1/0.0") == "1/0.0");
+        check("v665 CLI 2/3 仍是算式结果", q("2/3") == "2/3=0.666667");
+        // boost 那条并行链（排在前面的 smart_calculator_v173）以前把 `1/0` 算成 0，
+        // 必须一起改，否则 CLI 判定层再对也白搭
+        check("v665 boost 1/0 不给候选", smart_calculator_v173(std::string("1/0")).empty());
+        check("v665 boost 5/0 不给候选", smart_calculator_v173(std::string("5/0")).empty());
+        check("v665 boost 2/0+1 不给候选", smart_calculator_v173(std::string("2/0+1")).empty());
+        // 注意：这里不要写 `== std::vector<std::string>{"4"}` —— 与 string 形参重载会产生
+        // 二义性调用（initializer_list / string 两条转换路径都可行），编译期报 ambiguous。
+        {
+            const auto b1 = smart_calculator_v173(std::string("8/2"));
+            const auto b2 = smart_calculator_v173(std::string("2/3"));
+            check("v665 boost 8/2 仍给 4", b1.size() == 1 && b1[0] == "4");
+            check("v665 boost 2/3 仍给 0.666667", b2.size() == 1 && b2[0] == "0.666667");
+        }
     }
 
     // ── v0.9.664：坏文件备份保留最近 N 份（不再无限攒） ─────────────────

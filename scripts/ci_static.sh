@@ -1507,6 +1507,19 @@ check "人民币小数读角分" \
     bash -c "grep -q 'cny_jiao_fen_v661' cpp/quick_input_core.h"
 check "括号里只有一个数不进计算器" \
     bash -c "grep -q 'looks_like_parenthesized_number_v661(input)' cpp/quick_input_boost.h && grep -q 'looks_like_parenthesized_number_v661' cpp/quick_input_boost.h"
+# v0.9.665：除以零不许被算成 0。两条链（CLI 的 calculator_eval / boost 的 smart_calculator_v173）
+# 以前一个抛异常给空串、另一个直接 `else v = 0`，最终 `1/0` 输出成孤零零的 `0`。
+check "boost 算式的除零置标记（不许 v=0）" \
+    bash -c "grep -q 'else divZero = true;' cpp/quick_input_boost.h && \
+             ! grep -q 'else v = 0;' cpp/quick_input_boost.h"
+check "boost 除零后不出候选" \
+    bash -c "grep -q 'if (pos == expr.size() \&\& !divZero)' cpp/quick_input_boost.h"
+check "算式状态能区分除零与语法错" \
+    bash -c "grep -q 'enum class CalcStatus' cpp/quick_input_core.h && \
+             grep -q 'CalcStatus::DivZero' cpp/quick_input_core.h"
+check "CLI 除零原样透传（不落到解码器输出 0）" \
+    bash -c "grep -q 'calculator_divides_by_zero(line)' cpp/cli_quick_input.h"
+
 # v0.9.664：坏文件备份必须有上限（v0.9.653 起了 .corrupt-<时间> 的保留策略却没管数量，
 # 词库反复坏时每次启动多一份，一年能攒上百份）。守卫钉「修剪函数在位 + 只清普通文件 + 真被调用」。
 check "坏文件备份修剪函数在位" \

@@ -465,6 +465,14 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             out.fields.push_back(line + "=" + calcResult);
             return out;
         }
+        // v0.9.665：除以零此前「算不出来」继续往下走，最后被解码器输出成孤零零的 `0`
+        // （`1/0` → `0`、`5/0` → `0`、`1/0.0` → `[分词] 1'/'0'.'0`）—— 全是误导。
+        // 这里原样透传用户输入：不改写、不编造结果，用户一眼看出「这式子没算」。
+        if (calculator_divides_by_zero(line)) {
+            out.handled = true;
+            out.fields.push_back(line);
+            return out;
+        }
     }
     // 8) 货币转换（123rmb → 壹佰贰拾叁元）
     {

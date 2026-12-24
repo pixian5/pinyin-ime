@@ -1448,6 +1448,9 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
     }
     std::string expr = input;
     for (auto& c : expr) { if (c == 'x' || c == 'X') c = '*'; }
+    // v0.9.665：除以零必须「明确不算」，不能算成 0。这里以前除数为零时直接把结果置 0，
+    // 于是 `1/0` 变成 0 —— 与 calculator_eval 的语义相反，两条路径都输出一个看着像结果的 0。
+    bool divZero = false;
     size_t pos = 0;
     std::function<double()> parse_expr, parse_term, parse_factor;
     parse_factor = [&]() -> double {
@@ -1462,7 +1465,9 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
         double v = parse_factor();
         while (pos < expr.size() && (expr[pos] == '*' || expr[pos] == '/' || expr[pos] == '%')) {
             char op = expr[pos++]; double r = parse_factor();
-            if (op == '*') v *= r; else if (op == '/') { if (r != 0) v /= r; else v = 0; } else if (op == '%') { if (r != 0) v = (int)v % (int)r; else v = 0; }
+            if (op == '*') v *= r;
+            else if (op == '/') { if (r != 0) v /= r; else divZero = true; }
+            else if (op == '%') { if (r != 0) v = (int)v % (int)r; else divZero = true; }
         }
         return v;
     };
@@ -1476,7 +1481,7 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
     };
     try {
         pos = 0; double val = parse_expr();
-        if (pos == expr.size()) {
+        if (pos == expr.size() && !divZero) {
             if (val == (long long)val) { result.push_back(std::to_string((long long)val)); }
             else {
                 std::ostringstream oss; oss << std::fixed << std::setprecision(6) << val;

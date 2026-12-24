@@ -229,9 +229,19 @@ inline bool is_calculator_input(const std::string &input) {
     return has_digit && has_op;
 }
 
+// v0.9.665：算式求值的「为什么失败」要能区分。以前一律返回空串，调用方无法分辨
+// 「语法不认识」和「除以零」—— 后者被当成「没算出来」继续往下走，最终落到解码器
+// 输出一个孤零零的 `0`（`1/0` → `0`、`5/0` → `0`），用户会以为结果是 0。
+enum class CalcStatus {
+    Ok,      // 算出来了
+    Syntax,  // 不是合法算式（未消费完 / 缺数字 / 括号不配对）
+    DivZero  // 除数为 0（含 0.0、-0）
+};
+
 // 简易表达式求值（支持 + - * / ^ % 和括号、小数）
-// 递归下降解析器；失败返回空串。
-inline std::string calculator_eval(const std::string &expr) {
+// 递归下降解析器；status 非空时回填失败原因。
+inline std::string calculator_eval_expr(const std::string &expr, CalcStatus *status) {
+    if (status) *status = CalcStatus::Syntax;
     // 预处理：× → *, ÷ → /
     std::string s;
     for (size_t i = 0; i < expr.size(); ++i) {
@@ -317,6 +327,7 @@ inline std::string calculator_eval(const std::string &expr) {
         double result = parse_expr();
         skip();
         if (pos != s.size()) return "";  // 未消费完，不算合法算式
+        if (status) *status = CalcStatus::Ok;
         // 格式化：整数不显示小数点
         if (result == std::floor(result) && std::abs(result) < 1e15) {
             char buf[32];
@@ -326,9 +337,27 @@ inline std::string calculator_eval(const std::string &expr) {
         char buf[32];
         std::snprintf(buf, sizeof(buf), "%.6g", result);
         return buf;
+    } catch (const std::runtime_error &e) {
+        // 只有除零这一种运行期错误（其余路径都抛 "syntax" 之外的标记前已返回空）
+        if (status && std::string(e.what()) == "div0") *status = CalcStatus::DivZero;
+        return "";
     } catch (...) {
         return "";
     }
+}
+
+// 老接口：只要结果，失败给空串（行为不变，调用方无需改）
+inline std::string calculator_eval(const std::string &expr) {
+    return calculator_eval_expr(expr, nullptr);
+}
+
+// v0.9.665：算式是不是「合法但除以零」。CLI/addon 用它把 `1/0` 原样透传，
+// 而不是让下游解码器输出一个误导性的 `0`。
+inline bool calculator_divides_by_zero(const std::string &expr) {
+    CalcStatus st = CalcStatus::Syntax;
+    if (!is_calculator_input(expr)) return false;
+    calculator_eval_expr(expr, &st);
+    return st == CalcStatus::DivZero;
 }
 
 // ── 数字转中文大写 ──────────────────────────────────────────────
