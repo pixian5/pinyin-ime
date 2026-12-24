@@ -161,6 +161,9 @@ $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
     # 首装场景：HOME 下面是空的，既没有 ~/.config，也没有 XDG_CONFIG_HOME
     export HOME='"$SMOKE_HOME"'
+    # v0.9.651：让 addon 加载完就落盘一次，才好断言「写 .tmp → rename 覆盖」这条路径
+    # （无头冒烟不会选词，不设这个钩子时 userDataDirty_ 永远 false，原子写代码跑不到）
+    export PINYINIME_SELFTEST_SAVE=1
     rm -rf "$HOME"; mkdir -p "$HOME"
     unset XDG_CONFIG_HOME
     Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
@@ -186,6 +189,23 @@ echo "ADDON SMOKE | 空 HOME 首装：$SMOKE_HOME（$HOME_FLAG，预期 1 = 配�
 line() { $SUDO grep -i -- "$1" "$CHROOT$LOG" 2>/dev/null | head -1; }
 
 fail=0
+# v0.9.651：落盘路径的真行为断言（原子写的核心价值是「不会留下半截文件」）
+UD="$CHROOT$SMOKE_HOME/.local/share/pinyin-ime"
+if $SUDO test -s "$UD/user.history" && $SUDO test -s "$UD/user.dict"; then
+    echo "  ok   自检落盘真的写出了 user.history + user.dict"
+    echo "       history=$($SUDO stat -c %s "$UD/user.history")B dict=$($SUDO stat -c %s "$UD/user.dict")B"
+else
+    echo "  FAIL 自检落盘没写出 user.history / user.dict（$UD）" >&2
+    fail=1
+fi
+TMP_LEFT=$($SUDO sh -c "ls '$UD'/*.tmp 2>/dev/null | wc -l" || echo 0)
+if [ "${TMP_LEFT:-0}" = "0" ]; then
+    echo "  ok   落盘后没有 .tmp 残留（说明 rename 成功）"
+else
+    echo "  FAIL 落盘后残留 $TMP_LEFT 个 .tmp 文件（rename 没成功？）" >&2
+    fail=1
+fi
+
 chk() {
     local pat="$1" name="$2" got
     got=$(line "$pat")
@@ -215,6 +235,7 @@ fi
 # install_selftest 只能证明 lexicon.txt / char_trigram.bin「在磁盘上」，不能证明 addon 真读了它们。
 chk "bundled lexicon loaded words=" "补充词库真的被 addon 读入"
 chk "char rerank model=" "字符重排模型真的被 addon 读入"
+chk "SELFTEST_SAVE 落盘完成" "自检落盘走了一次（写 .tmp → rename）"
 chk "input method(s) in addon pinyinime" "输入法注册成功"
 
 # v0.9.608：首装路径的自我举证。空 HOME 下若三条核心断言仍过，说明「配置目录不存在」

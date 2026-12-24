@@ -1,3 +1,23 @@
+pinyin-ime (0.9.651-1) unstable; urgency=medium
+
+  * 修数据丢失风险：用户词典是非原子写。saveUserData() 原来直接
+    ofstream(userHistPath_, trunc) 截断重写 user.history、dict->save 直接覆盖
+    user.dict，写到一半断电/磁盘满/kill -9 就留下半截文件，下次加载解析失败，
+    用户几个月攒的上万词学习数据整体丢失。
+  * 改成写同目录 .tmp 再 rename(2)：同文件系统内原子，磁盘上要么是旧文件、
+    要么是完整新文件；rename 失败时保留旧文件并 WARN。注意 v0.9.650 把落盘从
+    「每次选词」减到「空闲/10s 一次」后，每次落盘撞上关机的时间窗口反而更集中，
+    所以两件事必须一起做。
+  * 新增门禁钩子 PINYINIME_SELFTEST_SAVE=1：无头冒烟不选词、userDataDirty_ 永远
+    false，原子写代码跑不到；钩子让冒烟真走一次「写 .tmp → rename」并断言
+    user.history/user.dict 都写出来且无 .tmp 残留。不设该变量时产品行为不变。
+  * ci_static +5 条（不许直接覆盖原文件、必须有 .tmp 与 rename、失败要保留旧文件、
+    钩子不许被删）。负向实测：回退到 0.9.650 后 5 条全部报红。
+  * 未加 fsync（记在待实现）：rename 已保证不会出现半截文件，fsync 只影响「刚好
+    断电时丢最后一次落盘」，代价是落盘发生在切窗口/退出时再多几十 ms。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 24 Dec 2026 09:30:00 +0800
+
 pinyin-ime (0.9.650-1) unstable; urgency=medium
 
   * 修真实性能缺陷：每次选词上屏都全量重写 user.history + user.dict。

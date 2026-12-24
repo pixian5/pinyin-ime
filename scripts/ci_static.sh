@@ -1418,6 +1418,19 @@ check "按键入口调用延迟落盘" \
 check "落盘后清脏标记" \
     bash -c "grep -A6 'void PinyinIMEEngine::saveUserData()' fcitx5-addon/pinyinime.cpp | grep -q 'userDataDirty_ = false;'"
 
+# v0.9.651：用户数据必须原子写。原来 ofstream(userHistPath_, trunc) + dict->save(userDictPath_)
+# 直接覆盖原文件，写一半崩溃/断电/磁盘满就留半截文件，几万词的用户学习数据一次性全丢。
+check "用户数据写临时文件再 rename" \
+    bash -c 'grep -q "userHistPath_ + \".tmp\"" fcitx5-addon/pinyinime.cpp && grep -q "userDictPath_ + \".tmp\"" fcitx5-addon/pinyinime.cpp && grep -q "std::rename(" fcitx5-addon/pinyinime.cpp'
+check "不许直接覆盖 user.history 原文件" \
+    bash -c '! grep -q "ofstream fout(userHistPath_" fcitx5-addon/pinyinime.cpp'
+check "不许直接覆盖 user.dict 原文件" \
+    bash -c '! grep -q "userDictPath_.c_str(), libime::PinyinDictFormat::Binary" fcitx5-addon/pinyinime.cpp'
+check "rename 失败要保留旧文件并告警" \
+    bash -c 'grep -q "旧文件已保留" fcitx5-addon/pinyinime.cpp'
+check "addon 冒烟真的验一次落盘（钩子不许被删）" \
+    bash -c 'grep -q "PINYINIME_SELFTEST_SAVE" fcitx5-addon/pinyinime.cpp && grep -q "PINYINIME_SELFTEST_SAVE=1" scripts/addon_runtime_smoke.sh && grep -q "落盘后没有 .tmp 残留" scripts/addon_runtime_smoke.sh'
+
 echo "=== 发布工程守卫（v0.9.187）==="
 # 架构必须由 uname -m 推导，spec 走 @ARCH@ 占位符：写死 aarch64 会让 x86_64
 # 机器上 rpmbuild 直接报 "No compatible architectures found for build"，

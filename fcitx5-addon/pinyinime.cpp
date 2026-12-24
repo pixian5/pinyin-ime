@@ -20,7 +20,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cerrno>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -2339,6 +2342,17 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     } catch (...) {
         FCITX_WARN() << "pinyinime: user data load failed, continue: unknown";
     }
+    // v0.9.651：门禁钩子。PINYINIME_SELFTEST_SAVE=1 时加载完用户数据立刻走一次落盘，
+    // 让 addon_runtime_smoke 能真的观测到「写 .tmp → rename 覆盖」这条路径 —— 否则
+    // 无头冒烟里根本不会选词，userDataDirty_ 永远是 false，原子写代码一次都跑不到。
+    // 不设该变量时完全不执行，产品行为不变。
+    if (const char *selftestSave = std::getenv("PINYINIME_SELFTEST_SAVE");
+        selftestSave && *selftestSave == '1') {
+        markUserDataDirty();
+        saveUserData();
+        FCITX_INFO() << "pinyinime: SELFTEST_SAVE 落盘完成 hist=" << userHistPath_
+                     << " dict=" << userDictPath_;
+    }
     // v0.9.332：用户词库之后合并随包补充词，避免 load(UserDict) 覆盖用户词。
     loadBundledLexicon(ime_.get(), findBundledLexicon(dataDir));
     const std::string extraTextPath = expandHome(config().extraDictText.value());
@@ -2372,14 +2386,57 @@ void PinyinIMEEngine::saveUserData() {
     userDataDirty_ = false;
     lastUserDataSave_ = std::chrono::steady_clock::now();
     const auto saveStart = std::chrono::steady_clock::now();
+    // v0.9.651：改成原子写（写同目录 .tmp 再 rename）。
+    // 原来直接 ofstream(userHistPath_, trunc) + dict->save(userDictPath_) 覆盖原文件：
+    // 写到一半崩溃 / 断电 / 磁盘满，就留下一个半截的 user.history 或 user.dict，
+    // 下次加载可能解析失败 —— 用户攒了几万个词的学习数据一次性全丢。
+    // rename(2) 在同一文件系统内是原子的：失败时原文件原样保留，不会出现「半个文件」。
+    // 代价是多一次 rename（微秒级），且多了 .tmp 这个中间文件（失败时会清掉）。
+    const std::string histTmp = userHistPath_ + ".tmp";
+    const std::string dictTmp = userDictPath_ + ".tmp";
+
+    bool histOk = false;
     {
-        std::ofstream fout(userHistPath_, std::ios::trunc);
+        std::ofstream fout(histTmp, std::ios::trunc | std::ios::binary);
         if (fout) {
             ime_->model()->save(fout);
+            fout.close();
+            histOk = !fout.fail();
         }
     }
-    ime_->dict()->save(libime::PinyinDictionary::UserDict,
-                       userDictPath_.c_str(), libime::PinyinDictFormat::Binary);
+    if (histOk) {
+        if (std::rename(histTmp.c_str(), userHistPath_.c_str()) != 0) {
+            // 换不动就保留旧文件，宁可这次白写也不能把用户数据搞坏
+            FCITX_WARN() << "pinyinime: user.history rename 失败 errno=" << errno
+                         << " " << std::strerror(errno) << "（旧文件已保留）";
+            std::remove(histTmp.c_str());
+        }
+    } else {
+        FCITX_WARN() << "pinyinime: user.history 写临时文件失败，旧文件已保留";
+        std::remove(histTmp.c_str());
+    }
+
+    bool dictOk = false;
+    {
+        // 用 ostream 重载写 .tmp（该重载 libime 有提供），再 rename 覆盖 user.dict
+        std::ofstream fout(dictTmp, std::ios::trunc | std::ios::binary);
+        if (fout) {
+            ime_->dict()->save(libime::PinyinDictionary::UserDict, fout,
+                               libime::PinyinDictFormat::Binary);
+            fout.close();
+            dictOk = !fout.fail();
+        }
+    }
+    if (dictOk) {
+        if (std::rename(dictTmp.c_str(), userDictPath_.c_str()) != 0) {
+            FCITX_WARN() << "pinyinime: user.dict rename 失败 errno=" << errno
+                         << " " << std::strerror(errno) << "（旧文件已保留）";
+            std::remove(dictTmp.c_str());
+        }
+    } else {
+        FCITX_WARN() << "pinyinime: user.dict 写临时文件失败，旧文件已保留";
+        std::remove(dictTmp.c_str());
+    }
     // v0.9.650：埋点。用户报「切窗口/退出时卡一下」时，这是唯一能直接看到落盘成本的证据
     // （PINYINIME_PROFILE_INPUT_LAG 打开时写成一行 save_userdata）。
     usabilityProfileLog("save_userdata",
