@@ -23,8 +23,14 @@
 成本实测（含 write+fsync+rename+dirfsync 一整轮，200 次取中位）：30B/512B **2.0ms**、300KB **2.7ms**、
 2MB **7.6ms** —— 落盘时机是停手 800ms 后 / 每 10s / 切窗口与退出，用户不可感。
 
+实测（全链串行）：`ci_static` **1144 条 282s 全绿**、`build_channels` 指纹 `e04b23a2…`、
+全链 `PREFLIGHT OK` **1427s**、发布页回验 **OK 266s**（deb 3074176B / cli deb 515274B /
+rpm 5192715B / tar 26937807B）—— 已发布 [`v0.9.662`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.662)。
+
 踩坑：第一版把「A 用例的现场」留到最后统一断言，而接着跑的 B 已经成功保存（写出文件、清掉标记），
 两条断言**假红**；改成 A 结束立刻在 chroot 里把现场写进 flag 文件。
+另：`ci_static` 那条老守卫「两个文件都落地才清脏标记」把判据绑死在 `if (histOk && dictOk)` 精确文本上，
+本轮条件加了 `&& dirOk` 就假红 —— 已改成「成功条件行之后 12 行内出现 `userDataDirty_ = false`」的语义判据。
 
 ## v0.9.661（2026-12-25）— 带小数的钱整行空白、人民币只读整数位、括号被吃掉
 
