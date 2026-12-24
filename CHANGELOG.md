@@ -26,8 +26,15 @@
 门禁：`cpp_unit_test` 832 → **851 passed**；快捷输入期望 44 → **50 条**（两条路径各验一遍）；
 `ci_static` 1133 → **1137 条**（+4）；快照 **55 例 0 差异**；路径一致性 **54/54 + 期望 50/50**。
 
+实测（云电脑本地，全链串行）：`ci_static` **1137 条 275s 全绿**、快照 **55 例 0 差异**、
+路径一致性 **54/54 + 期望 50/50**、`build_channels` 指纹 `196eb6aa…`、全链 `PREFLIGHT OK` **1367s**、
+发布页回验 **OK 255s**（deb 3072180B / cli deb 515180B / rpm 5187954B / tar 26932752B）——
+已发布 [`v0.9.661`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.661)。
+
 踩坑：人民币小数只出「壹佰贰拾叁元」时**看起来是对的**，实际金额被改小 ——
 「看起来对」的输出比空白更危险；单测里 `cli_quick_input` 是两参函数、返回结构体（用 `r.fields[0]`）。
+另：`preflight --with-packages` 的 `install_selftest` 需要 `dist/` 里的 runtime tar，
+**必须先跑 `build_channels.sh`**（本次先跑 preflight 直接在第 10 步红）。
 
 ## v0.9.660（2026-12-25）— 小数被吃掉整数部分、速度变「一百公里和」、标识符被乱译
 
