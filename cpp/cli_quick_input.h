@@ -23,6 +23,7 @@
 //   单独列为下一步缺陷候选，避免「重构 + 顺手改语义」混在一起无法定位。
 #pragma once
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -37,7 +38,100 @@ struct CliQuickInput {
     std::string segHint;            // 非空 = 要在 stderr 打「[分词] …」提示（不影响 stdout）
 };
 
-inline CliQuickInput cli_quick_input(const std::string &line, const std::string &phraseFilePath) {
+
+// ─── v0.9.657：行尾标点容忍 ───────────────────────────────────────────
+// 用户敲 `123,`、`50p。`、`yffs.` 时，判定块拿整行做精确匹配必然失败，整条快捷输入哑掉，
+// 甚至回落成拼音解码出乱码。标点对判定没有意义，但**必须原样留在结果后面**，
+// 否则用户敲的逗号句号会凭空消失。
+inline bool is_trailing_ascii_punct(char c) {
+    switch (c) {
+        case ',': case '.': case '?': case '!': case ';': case ':':
+            return true;
+        default:
+            return false;
+    }
+}
+
+// 从行尾剥标点：ASCII 单字节 + 常见全角标点（三字节 UTF-8）。
+inline std::string split_trailing_punct(const std::string &line, std::string &suffix) {
+    suffix.clear();
+    size_t end = line.size();
+    while (end > 0) {
+        char last = line[end - 1];
+        if (is_trailing_ascii_punct(last)) {
+            suffix.insert(suffix.begin(), last);
+            --end;
+            continue;
+        }
+        if (end >= 3) {
+            std::string glyph = line.substr(end - 3, 3);
+            if (glyph == "，" || glyph == "。" || glyph == "？" || glyph == "！" ||
+                glyph == "、" || glyph == "；" || glyph == "：" || glyph == "…") {
+                suffix = glyph + suffix;
+                end -= 3;
+                continue;
+            }
+        }
+        break;
+    }
+    return line.substr(0, end);
+}
+
+// ─── v0.9.657：ISO 日期不是算术式 ─────────────────────────────────────
+// `2026-12-24` 此前掉进计算器分支被算成 1990：用户打日期得到一个不相干的数字，无声无息。
+inline bool iso_date_lookup(const std::string &core, std::string &out) {
+    if (core.size() != 10) return false;
+    int y = 0, m = 0, d = 0;
+    char s1 = 0, s2 = 0;
+    if (std::sscanf(core.c_str(), "%4d%c%2d%c%2d", &y, &s1, &m, &s2, &d) != 5) return false;
+    if (!((s1 == '-' && s2 == '-') || (s1 == '/' && s2 == '/'))) return false;
+    if (y < 1900 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%04d%c%02d%c%02d", y, s1, m, s2, d);
+    if (core != buf) return false;
+    out = std::to_string(y) + "年" + std::to_string(m) + "月" + std::to_string(d) + "日";
+    return true;
+}
+
+// ─── 判定主体（只看核心，不含行尾标点）───────────────────────────────
+// ─── v0.9.657：时钟时间 ───────────────────────────────────────────────
+// `3:30` 此前两条路径都给不出结果（batch 空白、行模式只剩「：30」）——
+// 用户敲时间就丢了输入。这里按搜狗习惯给「三点三十分 / 三点半」。
+inline std::string clock_time_chinese(int h, int m) {
+    static const char *kHour[] = {"零", "一", "二", "三", "四", "五", "六", "七",
+                                  "八", "九", "十", "十一", "十二", "十三", "十四",
+                                  "十五", "十六", "十七", "十八", "十九", "二十",
+                                  "二十一", "二十二", "二十三"};
+    static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+    auto num2cn = [&](int v) -> std::string {
+        if (v < 10) return kDigit[v];
+        if (v < 20) return v == 10 ? std::string("十") : std::string("十") + kDigit[v % 10];
+        std::string r = kDigit[v / 10];
+        r += "十";
+        if (v % 10) r += kDigit[v % 10];
+        return r;
+    };
+    std::string out = (h >= 0 && h <= 23) ? kHour[h] : num2cn(h);
+    out += "点";
+    if (m == 0) out += "整";
+    else if (m == 30) out += "半";
+    else out += num2cn(m) + "分";
+    return out;
+}
+
+inline bool clock_time_lookup(const std::string &core, std::string &out) {
+    int h = 0, m = 0;
+    if (core.size() < 4 || core.size() > 5) return false;
+    if (std::sscanf(core.c_str(), "%2d:%2d", &h, &m) != 2) return false;
+    if (h < 0 || h > 23 || m < 0 || m > 59) return false;
+    char buf[8];
+    std::snprintf(buf, sizeof(buf), "%d:%02d", h, m);
+    if (core != buf) return false;
+    out = clock_time_chinese(h, m);
+    return true;
+}
+
+inline CliQuickInput cli_quick_input_core(const std::string &line, const std::string &phraseFilePath) {
     CliQuickInput out;
     if (line.empty()) return out;
 
@@ -98,6 +192,24 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
         if (!dtResult.empty()) {
             out.handled = true;
             out.fields.push_back(std::move(dtResult));
+            return out;
+        }
+    }
+    // 6.5) ISO 日期（2026-12-24 → 2026年12月24日）—— 必须挡在计算器前面
+    {
+        std::string isoOut;
+        if (iso_date_lookup(line, isoOut)) {
+            out.handled = true;
+            out.fields.push_back(std::move(isoOut));
+            return out;
+        }
+    }
+    // 6.6) 时钟时间（3:30 → 三点半）
+    {
+        std::string clockOut;
+        if (clock_time_lookup(line, clockOut)) {
+            out.handled = true;
+            out.fields.push_back(std::move(clockOut));
             return out;
         }
     }
@@ -194,17 +306,36 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
             out.fields.push_back(std::move(tradText));
             return out;
         }
-        // 17) 网址/邮箱智能识别 —— 原实现写在这个 tf 分支内部，非 tf 行走不到（已记入待修）
-        {
-            auto urlResults = smart_url_lookup(line);
-            if (!urlResults.empty()) {
-                out.handled = true;
-                out.fields = std::move(urlResults);
-                return out;
-            }
+    }
+    // 17) 网址/邮箱智能识别（v0.9.657：从 tf 分支里提出来 —— 原来非 tf 开头根本走不到，
+    //     等于 `admin@x.com`、`www.baidu.com` 永不识别。为免抢拼音，只在输入确实带
+    //     `@`、`.` 或协议前缀时才认；`zhihu` 这种裸词仍然交给拼音解码出「知乎」。)
+    if (line.find('@') != std::string::npos || line.find('.') != std::string::npos ||
+        line.rfind("www.", 0) == 0 || line.rfind("http://", 0) == 0 ||
+        line.rfind("https://", 0) == 0) {
+        auto urlResults = smart_url_lookup(line);
+        if (!urlResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(urlResults);
+            return out;
         }
-        // 18) 拼音分词提示（只打 stderr，不消费该行）
-        out.segHint = dp_pinyin_segment_hint(line);
+    }
+    // 18) 拼音分词提示（只打 stderr，不消费该行）
+    out.segHint = dp_pinyin_segment_hint(line);
+    return out;
+}
+
+// ─── 对外入口：剥尾标点 → 判定核心 → 把标点拼回每个结果 ───────────────
+inline CliQuickInput cli_quick_input(const std::string &line, const std::string &phraseFilePath) {
+    CliQuickInput out;
+    if (line.empty()) return out;
+    std::string tailPunct;
+    const std::string core = split_trailing_punct(line, tailPunct);
+    // 纯标点行（`。` 单独一个）不是快捷输入，交回上层按标点处理
+    if (core.empty()) return out;
+    out = cli_quick_input_core(core, phraseFilePath);
+    if (out.handled && !tailPunct.empty()) {
+        for (auto &f : out.fields) f += tailPunct;
     }
     return out;
 }

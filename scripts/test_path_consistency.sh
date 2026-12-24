@@ -47,6 +47,8 @@ mode="$mode"
 # 这不是迁就测试：期望值断言本来就要求真 CLI 能出这些结果，
 # 自测要验证的是「脚本判定逻辑」，所以这里给假 CLI 补上同一张表。
 qin() {
+    # 前置货币符号用单引号比字符串，避免 case 模式里 \$ 被两层 heredoc 吃掉
+    if [ "\$1" = '\$100' ]; then echo '\$100.00'; return 0; fi
     case "\$1" in
         123) echo "一百二十三" ;;
         50p) echo "百分之五十" ;;
@@ -58,6 +60,15 @@ qin() {
         xw) echo "下午好" ;;
         nihoa) echo "[纠错]nihao" ;;
         zzy) echo "我的自定义词" ;;
+        123,) echo "一百二十三," ;;
+        50p。) echo "百分之五十。" ;;
+        yffs.) echo "一帆风顺." ;;
+        2026-12-24) echo "2026年12月24日" ;;
+        3:30) echo "三点半" ;;
+        100元) echo "壹佰元" ;;
+        3.5kg) echo "3.5千克 = 3500克" ;;
+        admin@x.com) echo "admin@x.com" ;;
+        www.baidu.com) echo "www.baidu.com" ;;
         *) return 1 ;;
     esac
 }

@@ -1,3 +1,15 @@
+pinyin-ime (0.9.657-1) unstable; urgency=medium
+
+  * 修：带符号/带标点的数字输入被吃掉或算错
+    - `123,` / `50p,` / `yffs.` 行尾标点导致快捷输入整条失效（batch 直接空白）
+    - `2026-12-24` 掉进计算器被算成 1990；`12-24` 算成 -12
+    - `3:30` 两条路径都给不出结果
+    - `$100`、`100元` 整行丢成空白
+    - `3.5kg` 数字前缀只吃整数，整行落到拼音解码成「开关」
+    - 网址/邮箱识别嵌在 tf 分支里（死代码），`admin@x.com` 永不识别
+
+ -- pinyin-ime maintainers <pixian5@users.noreply.github.com>  Thu, 24 Dec 2026 20:40:00 +0800
+
 pinyin-ime (0.9.656-1) unstable; urgency=medium
 
   * 修：--batch 完全缺「快捷输入」块，与行模式/交互模式输出不同。

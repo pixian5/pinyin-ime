@@ -1,5 +1,6 @@
 // quick_input_test.cpp — 测试搜狗式快速输入功能
 #include "quick_input.h"
+#include "cli_quick_input.h"  // v0.9.657：时钟/日期等共用判定也要单测
 #include <filesystem>
 #include <fstream>
 #include "abbr_presets.h"
@@ -486,6 +487,28 @@ int main() {
     check("url(hello) empty", smart_url_lookup("hello").empty());
     check("is_smart_url(www)", is_smart_url("www.google.com"));
     check("!is_smart_url(nihao)", !is_smart_url("nihao"));
+
+    std::cout << "\n--- v0.9.657 带符号/带标点的数字输入 ---\n";
+    // 日期不是算式：`2026-12-24` 曾被算成 1990（用户打日期拿到不相干的数字）
+    check("calc(date) 不算算式", smart_calculator_v173("2026-12-24").empty());
+    check("calc(月-日) 不算算式", smart_calculator_v173("12-24").empty());
+    check("calc(算式) 仍可用", !smart_calculator_v173("99*99").empty());
+    check("looks_like_date(2026-12-24)", looks_like_date_v657("2026-12-24"));
+    check("looks_like_date(12/24)", looks_like_date_v657("12/24"));
+    check("!looks_like_date(5-100)", !looks_like_date_v657("5-100"));
+    check("!looks_like_date(1+1)", !looks_like_date_v657("1+1"));
+    // 货币：符号前置与「元」后缀
+    check("$100 有结果", !currency_candidates("$100").empty());
+    check("$100 → $100.00", currency_candidates("$100")[0] == "$100.00");
+    check("100元 有结果", !currency_candidates("100元").empty());
+    check("100元 → 壹佰元", currency_candidates("100元")[0] == "壹佰元");
+    // 单位：小数数量
+    check("3.5kg 有结果", !unit_conversion("3.5kg").empty());
+    check("3.5kg → 3500克", unit_conversion("3.5kg")[0].find("3500克") != std::string::npos);
+    // 时间
+    check("3:30 → 三点半", clock_time_chinese(3, 30) == "三点半");
+    check("3:00 → 三点整", clock_time_chinese(3, 0) == "三点整");
+    check("21:05 → 二十一点五分", clock_time_chinese(21, 5) == "二十一点五分");
     
     std::cout << "\n--- v0.9.127 拼音分词提示 ---\n";
     

@@ -1459,6 +1459,19 @@ check "路径一致性含快捷输入用例" grep -q 'QUICK INPUT EXPECT' script
 check "单字符不参与缩写短语判定" \
     bash -c "[ \$(grep -c 'line.size() >= 2' cpp/cli_quick_input.h) -ge 2 ]"
 
+# v0.9.657：带符号/带标点的数字输入（`123,` 整条失效、`2026-12-24` 被算成 1990、
+# `$100` 空白、`3.5kg` 解码成「开关」）。守卫只钉「修法在不在位」，语义由单测/期望值覆盖。
+check "行尾标点先剥离再判定" \
+    bash -c "grep -q 'split_trailing_punct(line, tailPunct)' cpp/cli_quick_input.h"
+check "日期不进计算器" \
+    bash -c "grep -q 'looks_like_date_v657(input)' cpp/quick_input_boost.h"
+check "ISO 日期/时钟判定在计算器之前" \
+    bash -c "[ \$(grep -n 'clock_time_lookup(line' cpp/cli_quick_input.h | cut -d: -f1) -lt \$(grep -n 'is_calculator_input(line)' cpp/cli_quick_input.h | cut -d: -f1) ]"
+check "货币认「元」后缀与符号前缀" \
+    bash -c "grep -q 'sfx == \"元\"' cpp/quick_input_core.h && grep -q 'kPrefix' cpp/quick_input_core.h"
+check "单位换算认小数数量" \
+    bash -c "grep -q 'seenDot' cpp/quick_input_core.h"
+
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
 check "选词后不许直接全量落盘" \

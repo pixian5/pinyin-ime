@@ -1361,6 +1361,22 @@ inline std::vector<std::string> smart_datetime_v173(const std::string& input) {
 }
 
 // v0.9.173: 计算器模式 — 搜狗式直接输入算式得到结果
+// v0.9.657：判断「纯数字 + - / 分隔」的输入是不是日期写法。
+//   YYYY-M-D / YYYY/M/D / YYYY-M / YYYY/M / M-D / M/D（月日都在合理范围内才算）
+inline bool looks_like_date_v657(const std::string& input) {
+    int a = 0, b = 0, c = 0;
+    int n = std::sscanf(input.c_str(), "%d%*1[-/]%d%*1[-/]%d", &a, &b, &c);
+    if (n < 2) return false;
+    // sscanf 允许尾随垃圾，这里用长度回算严格校验：YYYY-MM-DD / YYYY/MM/DD (10)
+    //   YYYY-MM / YYYY/MM (7) / MM-DD / MM/DD (5)
+    if (input.size() != (n == 3 ? 10u : (a >= 1000 ? 7u : 5u))) return false;
+    if (n == 3) {
+        return a >= 1900 && a <= 2200 && b >= 1 && b <= 12 && c >= 1 && c <= 31;
+    }
+    if (a >= 1000) return a <= 2200 && b >= 1 && b <= 12;  // 年-月
+    return a >= 1 && a <= 12 && b >= 1 && b <= 31;         // 月-日
+}
+
 inline std::vector<std::string> smart_calculator_v173(const std::string& input) {
     std::vector<std::string> result;
     if (input.empty() || input.size() < 3) return result;
@@ -1372,6 +1388,9 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
         else return result;
     }
     if (!has_digit || !has_op) return result;
+    // v0.9.657：日期不是算式。`2026-12-24` 会被算成 1990、`12-24` 算成 -12 ——
+    // 用户打一个日期，拿到一个不相干的数字，还没有任何提示。这里只放行真正的算式。
+    if (looks_like_date_v657(input)) return result;
     std::string expr = input;
     for (auto& c : expr) { if (c == 'x' || c == 'X') c = '*'; }
     size_t pos = 0;

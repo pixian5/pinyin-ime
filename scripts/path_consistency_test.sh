@@ -221,6 +221,16 @@ ih	你好
 xw	下午好
 nihoa	[纠错]nihao
 zzy	我的自定义词
+123,	一百二十三,
+50p。	百分之五十。
+yffs.	一帆风顺.
+2026-12-24	2026年12月24日
+3:30	三点半
+$100	$100.00
+100元	壹佰元
+3.5kg	3.5千克 = 3500克
+admin@x.com	admin@x.com
+www.baidu.com	www.baidu.com
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

@@ -462,6 +462,22 @@ inline std::vector<std::string> number_candidates(const std::string &input) {
 // 输入 "123usd"→ ["123.00美元", "$123.00"]
 inline std::vector<std::string> currency_candidates(const std::string &input) {
     if (input.empty()) return {};
+    // v0.9.657：符号写在前面也算（$100 / ¥100 / €100 / £100）。
+    // 此前只认「数字开头」，`$100`、`100元` 整行被吞成空白 —— 用户敲了钱数什么也没得到。
+    {
+        static const struct { const char *sym; const char *suffix; } kPrefix[] = {
+            {"$", ".00"}, {"¥", ".00"}, {"€", ".00"}, {"£", ".00"},
+        };
+        for (const auto &pfx : kPrefix) {
+            const size_t plen = std::string(pfx.sym).size();
+            if (input.size() <= plen || input.compare(0, plen, pfx.sym) != 0) continue;
+            std::string rest = input.substr(plen);
+            bool allDigits = !rest.empty();
+            for (char c : rest) if (c < '0' || c > '9') { allDigits = false; break; }
+            if (!allDigits) continue;
+            return {std::string(pfx.sym) + rest + pfx.suffix};
+        }
+    }
     // 提取数字前缀和货币后缀
     size_t i = 0;
     while (i < input.size() && input[i] >= '0' && input[i] <= '9') ++i;
@@ -476,7 +492,8 @@ inline std::vector<std::string> currency_candidates(const std::string &input) {
     std::string sfx;
     for (char c : suffix) sfx += static_cast<char>(std::tolower(c));
 
-    if (sfx == "rmb" || sfx == "r") {
+    if (sfx == "rmb" || sfx == "r" || sfx == "元") {
+        // v0.9.657：`100元` 此前整行丢成空白（只认 rmb/r 后缀）
         std::string upper = num_to_chinese_upper(n);
         result.push_back(upper + "元");
         result.push_back(numstr + ".00元");
@@ -507,7 +524,13 @@ inline bool is_currency_input(const std::string &input) {
 inline std::vector<std::string> unit_conversion(const std::string &input) {
     if (input.empty()) return {};
     size_t i = 0;
-    while (i < input.size() && input[i] >= '0' && input[i] <= '9') ++i;
+    // v0.9.657：数量允许小数（`3.5kg` 此前数字前缀只吃整数，整行落到拼音解码成「开关」）
+    bool seenDot = false;
+    while (i < input.size() && ((input[i] >= '0' && input[i] <= '9') ||
+                                (input[i] == '.' && !seenDot && i > 0))) {
+        if (input[i] == '.') seenDot = true;
+        ++i;
+    }
     if (i == 0 || i == input.size()) return {};
     std::string numstr = input.substr(0, i);
     std::string unit = input.substr(i);
