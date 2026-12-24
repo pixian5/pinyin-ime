@@ -701,6 +701,19 @@ check "升级段可关闭" grep -q -- '--no-upgrade' scripts/verify_release_arti
 # v0.9.628：rpm 的升级语义（rpm -U 先装新再删旧）与 deb 不同，必须单独真升一次。
 check "rpm 通道带上一版做升级断言" grep -q 'OLD_RPM=/tmp/verify-rel/' scripts/verify_release_artifacts.sh
 check "上一版附件下载失败会重试" grep -q 'sleep 2; _prev_dl' scripts/verify_release_artifacts.sh
+# v0.9.652：复验下载不许只靠 gh。`gh release download` 全程走 api.github.com，匿名额度
+# 60 次/小时，全链每轮要下当前版 4 个 + 上一版 4 个产物 → 撞 403/503 就把「产物其实是好的」
+# 判成 FAIL（0.9.651 连续两次 exit 3，报的却是「下载失败」，极具误导性）。
+check "复验下载优先走发布页直链（不吃 API 额度）" \
+    bash -c 'grep -q "releases/download" scripts/verify_release_artifacts.sh && grep -q "_dl_direct" scripts/verify_release_artifacts.sh'
+check "直链下载带重试（CDN 偶发 503）" \
+    bash -c 'grep -A3 "_dl_direct()" scripts/verify_release_artifacts.sh | grep -q "\-\-retry 3"'
+check "直链 404 判「尚未发布」而不是失败" \
+    bash -c 'grep -q "尚未发布" scripts/verify_release_artifacts.sh && grep -q "404" scripts/verify_release_artifacts.sh'
+check "附件清单以发布页 SHA256SUMS 为准" \
+    bash -c 'grep -q "while read -r sum f" scripts/verify_release_artifacts.sh'
+check "直链失败仍有 gh 兜底" \
+    bash -c 'grep -q "gh 兜底" scripts/verify_release_artifacts.sh'
 # v0.9.629：装完包还要在 fcitx5 里真加载一次——CLI 出字不经过 fcitx5。
 check "发布包复验含 fcitx5 加载" grep -q 'addon_runtime_smoke.sh' scripts/verify_release_artifacts.sh
 check "fcitx5 加载冒烟在卸包之前" bash -c '

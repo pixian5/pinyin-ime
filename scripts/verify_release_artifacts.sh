@@ -92,24 +92,56 @@ if [ -n "$FROM_DIR" ]; then
     cp "$FROM_DIR"/* "$_TMPD/dl/" 2>/dev/null || true
     log "复用已下载附件 $FROM_DIR"
 else
-    if ! command -v gh >/dev/null 2>&1; then
-        echo "!! 缺 gh（GitHub CLI），无法下载发布附件" >&2
-        exit 2
-    fi
-    # gh 的登录态在用户家目录：在 sudo（root）下要借 SUDO_USER 的身份下载，
-    # 否则报「To authenticate, please run gh auth login」。
-    if ! "${GH[@]}" release download "$TAG" -R "$SLUG" -D "$_DLDIR" >"$_TMPD/dl.log" 2>&1; then
-        # 「还没发布」与「下载坏了」必须分开：全链跑在发布之前，tag 天然还不存在。
-        if ! "${GH[@]}" release view "$TAG" -R "$SLUG" >/dev/null 2>&1; then
-            log "SKIP: $TAG 尚未发布（发布后再跑本步骤即可验发布页）"
-            exit 0
+    # v0.9.652 门禁修正：优先走发布页直链（302 到 CDN），不占用 api.github.com 额度。
+    # 为什么：`gh release download` 全程走 API，匿名额度只有 60 次/小时，而全链每轮要下
+    # 4 个产物 + 上一版 4 个产物，很容易撞 403/503，把「产物其实是好的」判成 FAIL
+    # （0.9.651 回验连续两次都因限流 exit 3，报的却是「下载失败」，极具误导性）。
+    # 直链只需要 github.com/<slug>/releases/download/<tag>/<file>，不吃那份额度。
+    _dl_base="https://github.com/$SLUG/releases/download/$TAG"
+    _dl_direct() {
+        local sum f
+        curl -fsSL --retry 3 --retry-delay 2 -m 120 -o "$_DLDIR/SHA256SUMS" \
+            "$_dl_base/SHA256SUMS" 2>/dev/null || return 1
+        # 附件清单以发布页上的 SHA256SUMS 为准：这样连「少发了一个包」也能被发现
+        while read -r sum f; do
+            [ -n "$f" ] || continue
+            curl -fsSL --retry 3 --retry-delay 2 -m 900 -o "$_DLDIR/$f" "$_dl_base/$f" || return 1
+        done < "$_DLDIR/SHA256SUMS"
+        return 0
+    }
+    _dl_how=""
+    if command -v curl >/dev/null 2>&1 && _dl_direct; then
+        _dl_how="直链"
+    else
+        # 直链拿不到 SHA256SUMS：先区分「还没发布」与「网络/发布页异常」
+        _code="000"
+        if command -v curl >/dev/null 2>&1; then
+            _code="$(curl -s -o /dev/null -m 30 -w '%{http_code}' "$_dl_base/SHA256SUMS" 2>/dev/null || echo 000)"
+            if [ "$_code" = "404" ]; then
+                log "SKIP: $TAG 尚未发布（发布后再跑本步骤即可验发布页）"
+                exit 0
+            fi
         fi
-        echo "!! 下载失败：$TAG" >&2
-        tail -5 "$_TMPD/dl.log" >&2
-        exit 3
+        if ! command -v gh >/dev/null 2>&1; then
+            echo "!! 直链不通（HTTP $_code）且缺 gh（GitHub CLI），无法下载发布附件" >&2
+            exit 2
+        fi
+        # gh 的登录态在用户家目录：在 sudo（root）下要借 SUDO_USER 的身份下载，
+        # 否则报「To authenticate, please run gh auth login」。
+        if ! "${GH[@]}" release download "$TAG" -R "$SLUG" -D "$_DLDIR" >"$_TMPD/dl.log" 2>&1; then
+            # 「还没发布」与「下载坏了」必须分开：全链跑在发布之前，tag 天然还不存在。
+            if ! "${GH[@]}" release view "$TAG" -R "$SLUG" >/dev/null 2>&1; then
+                log "SKIP: $TAG 尚未发布（发布后再跑本步骤即可验发布页）"
+                exit 0
+            fi
+            echo "!! 下载失败：$TAG（直链 HTTP $_code，gh 兜底也失败）" >&2
+            tail -5 "$_TMPD/dl.log" >&2
+            exit 3
+        fi
+        _dl_how="gh 兜底"
     fi
     cp "$_DLDIR"/* "$_TMPD/dl/" 2>/dev/null || true
-    log "已下载 $(ls -1 "$_TMPD/dl" | wc -l) 个附件"
+    log "已按$_dl_how下载 $(ls -1 "$_TMPD/dl" | wc -l) 个附件"
 fi
 
 if [ ! -f "$_TMPD/dl/SHA256SUMS" ]; then
