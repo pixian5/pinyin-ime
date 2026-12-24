@@ -1,3 +1,12 @@
+pinyin-ime (0.9.658-1) unstable; urgency=medium
+
+  * 修：含中文的行输出空行（整句被静默丢弃）
+    - `你好，` / `第3章` / `2月3日` / `下午3点` 两条路径都是空行 -> 原样透传
+    - `50%` 被计算器算成 0 -> 百分之五十
+    - `1,000` 被拆成「，000」 -> 一千；`1,000.50` -> 1000.50
+
+ -- pinyin-ime maintainers <pixian5@users.noreply.github.com>  Thu, 24 Dec 2026 21:10:00 +0800
+
 pinyin-ime (0.9.657-1) unstable; urgency=medium
 
   * 修：带符号/带标点的数字输入被吃掉或算错
