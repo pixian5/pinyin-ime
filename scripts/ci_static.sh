@@ -1450,6 +1450,20 @@ check "rename 失败要保留旧文件并告警" \
     bash -c 'grep -q "旧文件已保留" fcitx5-addon/pinyinime.cpp'
 check "addon 冒烟真的验一次落盘（钩子不许被删）" \
     bash -c 'grep -q "PINYINIME_SELFTEST_SAVE" fcitx5-addon/pinyinime.cpp && grep -q "PINYINIME_SELFTEST_SAVE=1" scripts/addon_runtime_smoke.sh && grep -q "落盘后没有 .tmp 残留" scripts/addon_runtime_smoke.sh'
+# v0.9.652：三个「目录/词库」配置项以前改完保存完全没反应（只在 ensureDataLoaded 读一次），
+# 用户会以为改坏了。下面锁住「必须对比快照」「能热更新的真热更新」「不能的必须明确告警」。
+check "reloadConfig 对比三项配置快照" \
+    bash -c 'grep -q "loadedDataDir_" fcitx5-addon/pinyinime.cpp && grep -q "loadedUserDataDir_" fcitx5-addon/pinyinime.cpp && grep -q "loadedExtraDictText_" fcitx5-addon/pinyinime.cpp'
+check "ExtraDictText 真热更新（applyExtraTextChange）" \
+    bash -c 'grep -q "void PinyinIMEEngine::applyExtraTextChange" fcitx5-addon/pinyinime.cpp && grep -q "applyExtraTextChange(wantExtra)" fcitx5-addon/pinyinime.cpp'
+check "换目录不热切换但要有明确告警（DataDir/UserDataDir 各一条）" \
+    bash -c 'grep -c "NOT hot-reloaded" fcitx5-addon/pinyinime.cpp | grep -qx 2 && grep -c "to take effect (still using" fcitx5-addon/pinyinime.cpp | grep -qx 2'
+check "reloadConfig 里不许偷偷热重载系统/用户词库" \
+    bash -c 'a=$(grep -n "void PinyinIMEEngine::reloadConfig" fcitx5-addon/pinyinime.cpp | cut -d: -f1); b=$(awk -v s="$a" "NR>s && /^}/ {print NR; exit}" fcitx5-addon/pinyinime.cpp); sed -n "${a},${b}p" fcitx5-addon/pinyinime.cpp | grep -qE "dict\(\)->load|model\(\)->load" && exit 1 || exit 0'
+check "冒烟真触发 addon 配置重载（ReloadAddonConfig）" \
+    bash -c 'grep -q "ReloadAddonConfig" scripts/addon_runtime_smoke.sh && grep -q "ExtraDictText changed, hot reload" scripts/addon_runtime_smoke.sh'
+check "换补充词库前必须 join 旧加载线程（否则 terminate）" \
+    bash -c 'grep -q "extraTextThread_.joinable()" fcitx5-addon/pinyinime.cpp && grep -q "旧加载线程必须先 join" fcitx5-addon/pinyinime.cpp'
 
 echo "=== 发布工程守卫（v0.9.187）==="
 # 架构必须由 uname -m 推导，spec 走 @ARCH@ 占位符：写死 aarch64 会让 x86_64

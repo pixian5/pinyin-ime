@@ -1,3 +1,25 @@
+pinyin-ime (0.9.652-1) unstable; urgency=medium
+
+  * 修：DataDir / UserDataDir / ExtraDictText 三个配置项改完保存完全没反应。
+    它们只在 ensureDataLoaded() 里读一次，而 reloadConfig() 只热更新了
+    NBest / 模糊音 / 双拼 / 云拼音四类；用户改完发现毫无效果，且没有任何日志提示。
+  * 修法：ensureDataLoaded() 记下「真正生效」的三项快照，reloadConfig() 对比：
+    ExtraDictText 变了就真热更新（applyExtraTextChange）；DataDir / UserDataDir
+    变了打明确 WARN「restart fcitx5 to take effect (still using '旧值')」。
+  * 为什么 DataDir/UserDataDir 不热切换：换目录要重新 load(SystemDict/UserDict)，
+    而 libime 的 load 是「追加」还是「替换」没有定论，热切最坏会把当前会话学到的词
+    冲掉 —— 数据风险，按保守口径不做。
+  * ExtraDictText 能安全热更新的依据：extraText_ 是 shared_ptr，读取侧锁内拷贝后出锁
+    使用，reset() 不会打断进行中的查找；换之前必须 join 旧加载线程（直接给 joinable
+    的 thread 赋值会 terminate），且 join 必须在锁外（否则和旧线程抢 extraTextMutex_ 死锁）。
+  * 冒烟新增真触发：空 HOME 首装 → 写 conf → dbus ReloadAddonConfig string:pinyinime
+    → 断言日志出现「ExtraDictText changed, hot reload」。顺带查明 fcitx5-remote -r
+    （ReloadConfig）不重载 addon 配置，必须用 ReloadAddonConfig。
+  * ci_static +6 条（快照对比 / 真热更新 / 两处告警 / 不许偷偷热重载词库 / 冒烟真触发 /
+    join 旧线程）。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 24 Dec 2026 11:20:00 +0800
+
 pinyin-ime (0.9.651-1) unstable; urgency=medium
 
   * 修数据丢失风险：用户词典是非原子写。saveUserData() 原来直接

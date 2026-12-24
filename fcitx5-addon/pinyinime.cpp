@@ -2355,6 +2355,11 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     }
     // v0.9.332：用户词库之后合并随包补充词，避免 load(UserDict) 覆盖用户词。
     loadBundledLexicon(ime_.get(), findBundledLexicon(dataDir));
+    // v0.9.652：记下「这一次真正生效」的三项，供 reloadConfig 做变更对比。
+    // 存原始配置值（不是 expandHome 之后的），这样和用户改完看到的字符串可比。
+    loadedDataDir_ = config().dataDir.value();
+    loadedUserDataDir_ = config().userDataDir.value();
+    loadedExtraDictText_ = config().extraDictText.value();
     const std::string extraTextPath = expandHome(config().extraDictText.value());
     if (!extraTextPath.empty()) startExtraTextLoad(extraTextPath);
     charLM_ = pinyin_ime::CharLM::findDefault();
@@ -2489,6 +2494,32 @@ void PinyinIMEEngine::startExtraTextLoad(const std::string &path) {
     });
 }
 
+// v0.9.652：ExtraDictText 热更新（DataDir/UserDataDir 不做，原因见 reloadConfig 注释）。
+// 安全性依据：extraText_ 是 shared_ptr，读取侧在锁内拷一份就出锁使用，所以 reset() 不会
+// 打断正在进行的查找（旧 mmap 等最后一个引用释放才 munmap）。
+// 旧加载线程必须先 join 掉：startExtraTextLoad 里是直接给 extraTextThread_ 赋新值，
+// 对着 joinable 的 thread 对象赋值会直接 std::terminate。
+// join 必须放在锁外 —— 旧线程收尾时要拿 extraTextMutex_，持锁 join 就是死锁。
+void PinyinIMEEngine::applyExtraTextChange(const std::string &newPath) {
+    {
+        std::lock_guard<std::mutex> lk(extraTextMutex_);
+        extraText_.reset();
+        extraTextReady_ = false;
+        extraTextLoading_ = false;
+    }
+    if (extraTextThread_.joinable()) {
+        // 旧线程只活在 open()（mmap）期间，通常 <100ms；大文件最坏几百 ms。
+        extraTextThread_.join();
+    }
+    if (newPath.empty()) {
+        FCITX_INFO() << "pinyinime: ExtraDictText 已清空，补充词库已卸载";
+        return;
+    }
+    const std::string path = expandHome(newPath);
+    startExtraTextLoad(path);
+    FCITX_INFO() << "pinyinime: ExtraDictText 热更新加载中 path=" << path;
+}
+
 std::vector<std::string> PinyinIMEEngine::extraTextCandidates(
     const std::string &input, size_t limit, bool allowLoose) {
     std::shared_ptr<MmapTextDict> dict;
@@ -2570,6 +2601,37 @@ void PinyinIMEEngine::reloadConfig() {
             FCITX_INFO() << "pinyinime: cloud pinyin disabled";
         }
         cloud_ = nullptr;
+    }
+
+    // v0.9.652：三个「目录/词库」项以前改完保存**完全没反应**（只在 ensureDataLoaded 里读
+    // 一次），用户会以为改坏了。这里对比快照：能安全热更新的立刻换，不能的明确告警。
+    if (ime_) {
+        const std::string wantExtra = config().extraDictText.value();
+        if (wantExtra != loadedExtraDictText_) {
+            FCITX_INFO() << "pinyinime: ExtraDictText changed, hot reload '"
+                         << loadedExtraDictText_ << "' -> '" << wantExtra << "'";
+            loadedExtraDictText_ = wantExtra;
+            applyExtraTextChange(wantExtra);
+        }
+        // DataDir / UserDataDir **故意不热切换**：换目录要重新 load(SystemDict/UserDict)，
+        // 而 libime 的 load 是「追加」还是「替换」没有定论，热切最坏会把当前会话学到的词
+        // 冲掉 —— 这是数据风险，不做。但必须让用户知道「要重启才生效」，别静默无效。
+        const std::string wantData = config().dataDir.value();
+        if (wantData != loadedDataDir_) {
+            FCITX_WARN() << "pinyinime: DataDir changed to '" << wantData
+                         << "' but system dict/LM are NOT hot-reloaded; restart fcitx5 "
+                            "to take effect (still using '"
+                         << loadedDataDir_ << "')";
+            loadedDataDir_ = wantData;
+        }
+        const std::string wantUser = config().userDataDir.value();
+        if (wantUser != loadedUserDataDir_) {
+            FCITX_WARN() << "pinyinime: UserDataDir changed to '" << wantUser
+                         << "' but user dict/history are NOT hot-reloaded; restart fcitx5 "
+                            "to take effect (still using '"
+                         << loadedUserDataDir_ << "')";
+            loadedUserDataDir_ = wantUser;
+        }
     }
 }
 

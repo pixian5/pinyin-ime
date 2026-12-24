@@ -140,6 +140,33 @@ while [ "$SECONDS" -lt "$end" ]; do
 done
 if [ "$ready" = 1 ]; then
     sleep 1            # 让 fcitx5 把 ~/.config 与剩余日志落盘
+    # v0.9.652：真跑一次「改配置 → 重载 → 热更新」。三个「目录/词库」项以前改完保存
+    # 毫无反应（只在 ensureDataLoaded 里读一次），所以这条路径必须被冒烟走到，否则
+    # reloadConfig 里的快照对比永远没被执行过。
+    # 指向不存在的文件是刻意的：不需要真词库，只要 reloadConfig 真的比到变化并走了
+    # applyExtraTextChange（日志会打 hot reload；随后 extra text dict failed 也属预期）。
+    if [ -n "$SMOKE_EXTRA" ]; then
+        _conf="$HOME/.config/fcitx5/conf/pinyinime.conf"
+        mkdir -p "$(dirname "$_conf")"
+        printf 'ExtraDictText=%s\n' "$SMOKE_EXTRA" > "$_conf"
+        # 触发重载：fcitx5-remote -r 与 dbus 直调都试（5.1.7 上实测 -r 不一定把
+        # addon 的 conf 重新读一遍），两条都把输出留到 flag 文件，失败时一眼能看出卡在哪。
+        {
+            echo "PATH=$_conf"
+            fcitx5-remote -r 2>&1; echo "fcitx5-remote rc=$?"
+            # ReloadConfig 只重载 instance 级（profile/global），不重读 addon 的 conf；
+            # addon 要按名字重载，才是 fcitx5 的 reloadAddonConfig(AddonName) 这条。
+            for _m in ReloadAddonConfig; do
+                dbus-send --session --print-reply --dest=org.fcitx.Fcitx5 \
+                    /controller "org.fcitx.Fcitx.Controller1.$_m" string:pinyinime 2>&1 | tail -2
+                echo "$_m rc=$?"
+            done
+        } > /tmp/addon_smoke_reload_flag 2>&1
+        for _ in $(seq 1 30); do
+            grep -q 'ExtraDictText changed, hot reload' "$LOG" 2>/dev/null && break
+            sleep 0.1
+        done
+    fi
 fi
 kill -TERM "$FPID" 2>/dev/null
 for _ in $(seq 1 30); do
@@ -154,6 +181,8 @@ BOOTEOF
 $SUDO chmod 755 "$CHROOT$BOOT_SH"
 
 SMOKE_HOME=/tmp/addon_smoke_home
+# v0.9.652：热重载用例用的「故意不存在」的词库路径（见 boot 脚本里的说明）
+SMOKE_EXTRA=/tmp/addon_smoke_hot_reload_missing.txt
 $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     ulimit -c 0 2>/dev/null || true
     export LC_ALL=C.UTF-8
@@ -175,7 +204,8 @@ $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     # 一直不出现则退化成原来的满 BOOT_SECS 等待，判据与失败信息完全不变与不丢。
     # stdbuf 必须加：否则日志块缓冲，被 kill 时最后几行会丢，断言会假红。
     DISPLAY='"$DISP"' timeout -k 5 $((BOOT_SECS + 20)) dbus-run-session -- \
-        env SMOKE_LOG='"$LOG"' SMOKE_BOOT_SECS='"$BOOT_SECS"' bash /tmp/addon_smoke_boot.sh || true
+        env SMOKE_LOG='"$LOG"' SMOKE_BOOT_SECS='"$BOOT_SECS"' \
+            SMOKE_EXTRA='"$SMOKE_EXTRA"' bash /tmp/addon_smoke_boot.sh || true
     kill -9 $XPID 2>/dev/null || true
     pkill -9 -x fcitx5 2>/dev/null || true
     # 把「首装后配置是否真的被自建出来」留在现场，供下面的断言与排查使用
@@ -236,6 +266,9 @@ fi
 chk "bundled lexicon loaded words=" "补充词库真的被 addon 读入"
 chk "char rerank model=" "字符重排模型真的被 addon 读入"
 chk "SELFTEST_SAVE 落盘完成" "自检落盘走了一次（写 .tmp → rename）"
+chk "ExtraDictText changed, hot reload" "改了用户可见配置真的热更新（不是静默无效）"
+RELOAD_FLAG="$($SUDO cat "$CHROOT/tmp/addon_smoke_reload_flag" 2>/dev/null || echo none)"
+echo "ADDON SMOKE | 重载触发情况：$(printf '%s' "$RELOAD_FLAG" | tr '\n' ' ' | cut -c1-220)"
 chk "input method(s) in addon pinyinime" "输入法注册成功"
 
 # v0.9.608：首装路径的自我举证。空 HOME 下若三条核心断言仍过，说明「配置目录不存在」

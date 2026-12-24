@@ -429,6 +429,12 @@ private:
     std::atomic<bool> extraTextStop_{false};
     bool extraTextLoading_ = false;
     void startExtraTextLoad(const std::string &path);
+    // v0.9.652：三项「目录/词库」配置只在 ensureDataLoaded() 里读一次，改完保存此前
+    // 毫无反应（用户会以为改坏了）。这里存下「真正生效的值」，reloadConfig 才能对比。
+    std::string loadedDataDir_;
+    std::string loadedUserDataDir_;
+    std::string loadedExtraDictText_;
+    void applyExtraTextChange(const std::string &newPath);
     FactoryFor<PinyinIMEState> factory_{
         [this](InputContext &ic) {
             // 关键：InputContext 创建时会为所有已注册 factory 建 property，

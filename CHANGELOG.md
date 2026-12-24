@@ -1,3 +1,50 @@
+## v0.9.652（2026-12-24）— 改配置保存后一点反应都没有
+
+`conf/pinyinime.conf` 里这三个项，用户改完保存**什么都不会发生**：
+
+- `DataDir`（libime 数据目录）
+- `UserDataDir`（自学习历史 / 用户词库）
+- `ExtraDictText`（大文本补充词库）
+
+它们只在 `ensureDataLoaded()` 里读**一次**；`reloadConfig()` 只热更新了 `NBest` / 模糊音 /
+双拼 / 云拼音四类。三者都没有任何日志、任何提示 —— 用户改完只会以为「这软件有 bug」。
+
+修法：`ensureDataLoaded()` 记下「真正生效」的三项快照，`reloadConfig()` 对比：
+- `ExtraDictText` 变了 → **真热更新**
+- `DataDir` / `UserDataDir` 变了 → 明确 WARN 并打出「当前仍用哪个值」：
+  `… NOT hot-reloaded; restart fcitx5 to take effect (still using '/old/path')`
+
+**为什么不给 DataDir/UserDataDir 做热切换**：换目录要重新 `load(SystemDict/UserDict)`，
+而 libime 的 load 是「追加」还是「替换」没有定论 —— 替换就当场清空当前会话学的词，追加就
+越换越脏。这是数据风险，按保守口径不做。
+
+**ExtraDictText 为什么能安全热更**：`extraText_` 是 `shared_ptr`，读取侧锁内拷一份出锁用，
+`reset()` 不会打断进行中的查找（旧 mmap 等最后一个引用释放才 munmap）；异步加载不阻塞 UI；
+语义本就是「替换整个词库」。两个坑：换之前必须 `join()` 旧加载线程（直接给 joinable 的
+thread 赋值会 `std::terminate`），且 `join()` 必须在锁外（持锁 join 会和旧线程抢
+`extraTextMutex_` 死锁）。
+
+**门禁这次靠真触发**（静态守卫只能证明「代码在」）：空 HOME 首装 → 写 conf → 重载 → 断言：
+
+```
+ok   改了用户可见配置真的热更新（不是静默无效）
+     pinyinime: ExtraDictText changed, hot reload '' -> '/tmp/addon_smoke_hot_reload_missing.txt'
+```
+
+顺带查明：**`fcitx5-remote -r`（`ReloadConfig`）不重载 addon 配置**，只重载 instance 级
+（profile/global）；要重载 addon 必须
+
+```
+dbus-send --session --dest=org.fcitx.Fcitx5 /controller \
+    org.fcitx.Fcitx.Controller1.ReloadAddonConfig string:pinyinime
+```
+
+这对用户也有意义：改完 conf 想立即生效，`fcitx5-remote -r` 是不够的。
+
+`ci_static` +6 条（快照对比 / 真热更新 / 两处告警各 2 条 / reloadConfig 里不许出现
+`dict()->load`（防未来有人硬做）/ 冒烟真触发 / join 旧线程）。`addon_runtime_smoke`
+**13 条断言全过**。
+
 ## v0.9.651（2026-12-24）— 用户词典是「写一半就毁」的
 
 `saveUserData()` 直接覆盖原文件：`ofstream(userHistPath_, trunc)` 先把
