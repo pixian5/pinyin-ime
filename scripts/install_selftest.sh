@@ -114,6 +114,48 @@ if ! printf '%s' "$JOUT" | grep -q '"result":"ok"'; then
     echo "INSTALL SELFTEST | --json 分支未给出 result=ok：$JOUT" >&2
     exit 3
 fi
+# v0.9.666：混装与「用户数据目录不可写」两条负例必须真的被自检抓出来。
+# 这两类问题用户自己极难发现：混装时 fcitx5 只加载其中一份（改了配置没反应），
+# 目录不可写时输入法一切正常但自造词每次启动都白学。只写代码不验 = 等于没做。
+MIX_LIB=/usr/local/lib/fcitx5/libpinyinime.so
+# 这一段跑在 ADDON_SO 赋值之前，自己解析一次已装 addon 路径（别依赖后面的变量）
+MIX_SRC=${ADDON_SO:-$($SUDO chroot "$CHROOT" dpkg -L pinyin-ime 2>/dev/null | grep -m1 '/libpinyinime\.so$' || true)}
+MIX_SRC=${MIX_SRC:-/usr/lib/x86_64-linux-gnu/fcitx5/libpinyinime.so}
+if ! $SUDO test -f "$CHROOT$MIX_SRC"; then
+    echo "INSTALL SELFTEST | 混装负例需要已装 addon，但找不到 $MIX_SRC" >&2
+    exit 3
+fi
+$SUDO mkdir -p "$CHROOT/usr/local/lib/fcitx5" 2>/dev/null || true
+$SUDO cp -f "$CHROOT$MIX_SRC" "$CHROOT$MIX_LIB" 2>/dev/null || true
+MIX_OUT=$($SUDO chroot "$CHROOT" "$CLI" "$LM" "$DICT" --check-install 2>&1)
+MIX_RC=$?
+$SUDO rm -f "$CHROOT$MIX_LIB" 2>/dev/null || true
+$SUDO rmdir "$CHROOT/usr/local/lib/fcitx5" 2>/dev/null || true
+if [ "$MIX_RC" -eq 1 ] && printf '%s\n' "$MIX_OUT" | grep -q '^DOCTOR | RESULT warn .*mixed-install'; then
+    echo "  ok   混装（系统包 + /usr/local 一份）被自检标成 mixed-install（rc=1）"
+else
+    echo "INSTALL SELFTEST | 混装没被抓出来（rc=$MIX_RC）：$(printf '%s\n' "$MIX_OUT" | grep '^DOCTOR | RESULT' | tail -1)" >&2
+    exit 3
+fi
+if printf '%s\n' "$MIX_OUT" | grep -q '^DOCTOR | addon_all .*|.*libpinyinime\.so'; then
+    echo "  ok   addon_all 列出了两份路径（用户能照着删）"
+else
+    echo "INSTALL SELFTEST | addon_all 没列出两份路径" >&2
+    printf '%s\n' "$MIX_OUT" | grep '^DOCTOR | addon_all' >&2 || true
+    exit 3
+fi
+# 用户数据目录不可写：把 HOME 指到一个「路径被同名普通文件占住」的地方
+$SUDO chroot "$CHROOT" bash -lc 'rm -rf /tmp/ud_bad; mkdir -p /tmp/ud_bad/.local/share; : > /tmp/ud_bad/.local/share/pinyin-ime' >/dev/null 2>&1
+UD_OUT=$($SUDO chroot "$CHROOT" bash -lc "HOME=/tmp/ud_bad $CLI $LM $DICT --check-install" 2>&1)
+UD_RC=$?
+$SUDO chroot "$CHROOT" rm -rf /tmp/ud_bad >/dev/null 2>&1
+if [ "$UD_RC" -eq 1 ] && printf '%s\n' "$UD_OUT" | grep -q '^DOCTOR | RESULT warn .*userdata-unwritable'; then
+    echo "  ok   用户数据目录被文件占住时自检报 userdata-unwritable（rc=1）"
+else
+    echo "INSTALL SELFTEST | 数据目录不可写没被抓出来（rc=$UD_RC）：$(printf '%s\n' "$UD_OUT" | grep '^DOCTOR | RESULT' | tail -1)" >&2
+    exit 3
+fi
+
 # v0.9.612：前面这些断言看的都是「文件在不在」，addon 能不能被 fcitx5 真正加载从来没在这一步串过。
 # addon_runtime_smoke.sh 一直支持 SMOKE_SO=已装路径（不替换、直接冒烟），但门禁里只拿它跑
 # 「刚编出来的 .so」。于是存在一个空档：包里的 .so 因为我们打包/落位的问题坏掉时，两步各自全绿。

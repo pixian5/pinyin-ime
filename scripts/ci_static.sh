@@ -1507,6 +1507,18 @@ check "人民币小数读角分" \
     bash -c "grep -q 'cny_jiao_fen_v661' cpp/quick_input_core.h"
 check "括号里只有一个数不进计算器" \
     bash -c "grep -q 'looks_like_parenthesized_number_v661(input)' cpp/quick_input_boost.h && grep -q 'looks_like_parenthesized_number_v661' cpp/quick_input_boost.h"
+# v0.9.666：--check-install 要把「混装」与「用户数据目录不可写」这两类静默故障点出来。
+# 它们都属于「装了但没生效」：混装时 fcitx5 只加载其中一份、配置对不上；目录不可写时
+# 输入法一切正常但自造词每次启动白学。只写代码不验等效于没做，所以连负例一起钉。
+check "自检会列所有 addon（混装可见）" \
+    bash -c "grep -q 'find_all_addon_sos' cpp/pinyin_ime_cli.cpp && grep -q '\"mixed-install\"' cpp/pinyin_ime_cli.cpp"
+check "混装与目录不可写都有修法提示" \
+    bash -c "grep -q 'reason == \"mixed-install\"' cpp/data_fingerprint.h && grep -q 'reason == \"userdata-unwritable\"' cpp/data_fingerprint.h"
+check "自检探测用户数据目录可写性" \
+    bash -c "grep -q 'userdata-unwritable' cpp/pinyin_ime_cli.cpp && grep -q 'access(udDir.c_str(), W_OK)' cpp/pinyin_ime_cli.cpp"
+check "装机自检含两条负例（混装/目录不可写必被抓）" \
+    bash -c "grep -q 'mixed-install' scripts/install_selftest.sh && grep -q 'userdata-unwritable' scripts/install_selftest.sh"
+
 # v0.9.665：除以零不许被算成 0。两条链（CLI 的 calculator_eval / boost 的 smart_calculator_v173）
 # 以前一个抛异常给空串、另一个直接 `else v = 0`，最终 `1/0` 输出成孤零零的 `0`。
 check "boost 算式的除零置标记（不许 v=0）" \

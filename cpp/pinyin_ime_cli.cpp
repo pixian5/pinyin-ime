@@ -1299,6 +1299,44 @@ std::string find_addon_in_prefix(const std::string &prefix) {
     return "";
 }
 
+// v0.9.666：把「所有找得到的 libpinyinime.so」列出来（去重）。`--check-install` 用它发现
+// 「系统包 + 便携包/自编译」混装：两份都装时 fcitx5 只加载其中一份，用户改的配置常常对不上
+// 实际生效的那份，症状是「改了没反应」。以前自检只报「找到的那一份 ok」，混装完全看不出来。
+std::vector<std::string> find_all_addon_sos() {
+    std::vector<std::string> out;
+    auto add = [&out](const std::string &p) {
+        if (p.empty()) return;
+        for (const auto &e : out) if (e == p) return;
+        out.push_back(p);
+    };
+    add(find_addon_in_prefix(share_prefix()));
+    const char *kPreferred[] = {"/usr/lib/x86_64-linux-gnu/fcitx5",
+                                "/usr/lib/aarch64-linux-gnu/fcitx5",
+                                "/usr/lib/arm-linux-gnueabihf/fcitx5",
+                                "/usr/lib/riscv64-linux-gnu/fcitx5",
+                                "/usr/lib64/fcitx5",
+                                "/usr/lib/fcitx5",
+                                "/usr/local/lib/fcitx5",
+                                "/usr/local/lib64/fcitx5"};
+    for (const char *d : kPreferred) {
+        std::string found;
+        if (has_addon_so(d, found)) add(found);
+    }
+    const char *kLibRoots[] = {"/usr/lib", "/usr/lib64", "/usr/local/lib", "/usr/local/lib64"};
+    for (const char *root : kLibRoots) {
+        std::error_code ec;
+        if (!std::filesystem::is_directory(root, ec) || ec) continue;
+        for (auto it = std::filesystem::directory_iterator(root, ec);
+             !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
+            std::error_code ec2;
+            if (!it->is_directory(ec2) || ec2) continue;
+            std::string found;
+            if (has_addon_so(it->path().string() + "/fcitx5", found)) add(found);
+        }
+    }
+    return out;
+}
+
 // 先按 env 反推的前缀找，再按常见前缀顺序找（快），miss 了再在 lib 根下遍历一层。
 std::string find_addon_so() {
     {
@@ -2218,6 +2256,61 @@ int main(int argc, char **argv) {
         } else {
             push_item("user_dict.py", toolFile,
                       "missing（可选件：README 宣传的用户词典管理工具）", false, "");
+        }
+
+        // v0.9.666：混装检测（系统包 + 便携包/自编译同时存在）
+        {
+            const std::vector<std::string> all = addonprobe::find_all_addon_sos();
+            if (all.size() > 1) {
+                std::string list;
+                for (size_t i = 0; i < all.size(); ++i) {
+                    if (i) list += " | ";
+                    list += all[i];
+                }
+                push_item("addon_all", list,
+                          "发现 " + std::to_string(all.size()) + " 份 addon：" + list,
+                          false, "mixed-install");
+            } else if (all.size() == 1) {
+                push_item("addon_all", all[0], "只有一份（未混装）", true, "");
+            } else {
+                push_item("addon_all", "", "跳过（没找到任何 addon）", true, "");
+            }
+        }
+        // v0.9.666：用户数据目录可写性（默认 $HOME/.local/share/pinyin-ime）。
+        // 不可写时输入法看起来一切正常，自造词/词频却每次启动都白学 —— 正是「装了但没生效」
+        // 里最难自己发现的一类。只在「存在但不是目录」「存在但不可写」「父目录都不可写」时报。
+        {
+            const char *xdg = std::getenv("XDG_DATA_HOME");
+            std::string udDir;
+            if (xdg && *xdg) udDir = std::string(xdg) + "/pinyin-ime";
+            else {
+                const char *home = std::getenv("HOME");
+                udDir = std::string(home && *home ? home : "/root") + "/.local/share/pinyin-ime";
+            }
+            std::error_code ec;
+            if (std::filesystem::exists(udDir, ec) && !std::filesystem::is_directory(udDir, ec)) {
+                push_item("user_data_dir", udDir,
+                          "路径被同名文件占用（不是目录），学习数据无法写入", false,
+                          "userdata-unwritable");
+            } else if (std::filesystem::is_directory(udDir, ec)) {
+                const bool wr = ::access(udDir.c_str(), W_OK) == 0;
+                push_item("user_data_dir", udDir,
+                          wr ? "可写" : "目录存在但当前用户不可写（自造词/词频会白学）",
+                          wr, wr ? "" : "userdata-unwritable");
+            } else {
+                // 目录还不存在：找最近的已存在祖先判可写（首次安装就是这个状态，不该报错）
+                std::string probe = udDir;
+                while (!probe.empty() && !std::filesystem::exists(probe, ec)) {
+                    const auto cut = probe.find_last_of('/');
+                    if (cut == std::string::npos || cut == 0) break;
+                    probe = probe.substr(0, cut);
+                }
+                const bool wr = !probe.empty() && ::access(probe.c_str(), W_OK | X_OK) == 0;
+                push_item("user_data_dir", udDir,
+                          wr ? ("尚未创建（首次启动自动建，父目录 " + probe + " 可写）")
+                             : ("尚未创建且父目录不可写：" + probe),
+                          wr, wr ? "" : "userdata-unwritable");
+            }
         }
 
         std::string joined = "ok";

@@ -118,6 +118,13 @@ inline std::string install_hint(const std::string &reason) {
     if (reason == "lexicon-missing")
         return "补充词库缺失：0.9.563 之前的 deb 会漏装，升级包即可；"
                "手工装请把仓库 data/lexicon.txt 复制到 /usr/share/pinyin-ime/";
+    // v0.9.666：两种「装了但让人莫名其妙」的真实场景
+    if (reason == "mixed-install")
+        return "同时装了两份 pinyin-ime（系统包 + 便携包/自编译）：fcitx5 只会加载其中一份，"
+               "用户改的配置也对不上。用 dpkg -S libpinyinime.so 找出它们，只留一份后 fcitx5 -r";
+    if (reason == "userdata-unwritable")
+        return "用户数据目录不可写：自造词/词频每次都白学。检查磁盘空间与目录权限"
+               "（chown 回自己，或删掉挡路的同名普通文件），也可在 conf 里改 UserDataDir";
     if (reason == "charlm-missing")
         return "字符重排模型缺失（同 deb 漏装问题）：升级包，或把 data/char_trigram.bin 复制到 /usr/share/pinyin-ime/";
     return "";
