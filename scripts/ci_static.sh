@@ -1425,6 +1425,17 @@ check "addon 短语文件挂在 UserDataDir 下" \
 check "CLI 与 addon 默认用户目录同一字面量" \
     bash -c 'grep -q ".local/share/pinyin-ime" cpp/pinyin_ime_cli.cpp && grep -q "~/.local/share/pinyin-ime" fcitx5-addon/pinyinime.h'
 
+# v0.9.655：短语缓存的失效 key 只取 st_mtime 时精度是**秒**，于是「同一秒内改文件、
+# 新内容字节数又与旧内容完全相同」→ key 一模一样 → 缓存不失效 → 用户改的词不生效且无提示。
+# 真实场景：`--phrase-del 张三` 紧跟 `--phrase-add 李四`（UTF-8 各 6 字节）、脚本一秒内改多次。
+# 三条：key 里必须带纳秒；不许退回秒级；单测必须覆盖这个边界（否则改动被静默回退也没人发现）。
+# 注意：不能只 grep 'st_mtim.tv_nsec' —— 注释里也提到这个词，退回秒级后依然命中（恒真）。
+# 断言必须咬住赋值表达式本身。
+check "短语缓存 key 带纳秒精度" grep -qF 'st.st_mtim.tv_sec) * 1000000000LL' cpp/quick_input_typing.h
+check "短语缓存不退回秒级 mtime" \
+    bash -c "grep -q 'custom_phrase_lookup_ext' cpp/quick_input_typing.h && ! grep -q 'st_mtime)' cpp/quick_input_typing.h"
+check "短语缓存纳秒边界有单测" grep -q '同 size 同秒不同纳秒' cpp/quick_input_test.cpp
+
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
 check "选词后不许直接全量落盘" \

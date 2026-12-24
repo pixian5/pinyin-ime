@@ -12,6 +12,10 @@
 #include <chrono>
 #include <cstdlib>
 #include <string>
+#include <fcntl.h>      // v0.9.655：utimensat（短语缓存纳秒精度用例）
+#include <sys/stat.h>
+#include <ctime>
+#include <cerrno>
 
 // v0.9.647：测试的临时文件不再用固定名。
 // 本机（云电脑容器）root 缺 CAP_DAC_OVERRIDE，而 /tmp 带 sticky 位：sudo 跑门禁留下的 644 文件，
@@ -596,6 +600,32 @@ int main() {
         }
         auto v2 = custom_phrase_lookup_ext("zzab", TP("test_cache_phrases.txt"));
         check("短语缓存 v2 改文件后失效", !v2.empty() && v2[0] == "第二版也更长");
+        // 2b) v0.9.655：同 size、同一秒、纳秒不同 → 缓存必须失效。
+        //     这是真实场景：`--phrase-del 张三` 紧跟 `--phrase-add 李四`（UTF-8 各 6 字节），
+        //     或脚本一秒内改多次。旧实现只比 st_mtime（秒），key 一模一样 → 用户改的词不生效
+        //     且无任何提示。这里用 utimensat 把两次写的秒设成同一个、纳秒设成不同，
+        //     size/inode 全相同，旧实现必然吃旧缓存。
+        {
+            const std::string f = TP("test_cache_ns_phrases.txt");
+            auto writeAt = [&](const char *content, long nsec) {
+                FILE *w = std::fopen(f.c_str(), "w");
+                if (!w) return false;
+                std::fputs(content, w);
+                std::fclose(w);
+                struct timespec ts[2];
+                ts[0].tv_sec = 1700000000; ts[0].tv_nsec = nsec;
+                ts[1].tv_sec = 1700000000; ts[1].tv_nsec = nsec;
+                return ::utimensat(AT_FDCWD, f.c_str(), ts, 0) == 0;
+            };
+            // 两个词表都是「qqq= + 3 个汉字 + 换行」，字节数完全相同
+            const bool ok1 = writeAt("qqq=甲乙丙\n", 100000000);
+            auto n1 = custom_phrase_lookup_ext("qqq", f);
+            const bool ok2 = writeAt("qqq=丁戊己\n", 200000000);
+            auto n2 = custom_phrase_lookup_ext("qqq", f);
+            check("纳秒精度：两次写入都成功（夹具有效）", ok1 && ok2);
+            check("纳秒精度：同 size 同秒不同纳秒 → 缓存失效",
+                  !n1.empty() && n1[0] == "甲乙丙" && !n2.empty() && n2[0] == "丁戊己");
+        }
         // 3) 用户短语覆盖内置同 abbr：内置 addr 必须被覆盖而不是追加一份
         fp = std::fopen(TP("test_override_phrases.txt"), "w");
         if (fp) {

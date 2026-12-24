@@ -1,3 +1,18 @@
+pinyin-ime (0.9.655-1) unstable; urgency=medium
+
+  * 修：短语缓存只按「秒级 mtime」判定失效，同一秒内改文件且字节数不变时缓存不失效。
+    真实场景：`--phrase-del 张三` 紧跟 `--phrase-add 李四`（UTF-8 各 6 字节，size 完全相同）；
+    批量脚本一秒内改多次；NFS / FAT 上 mtime 精度本身就低。旧 key = path|size|秒|ino
+    → 改完词表再查，拿到的还是旧词，而且没有任何提示，用户只会觉得「这输入法不听话」。
+  * 修法：key 里的时间戳改成纳秒（st_mtim.tv_sec * 1e9 + st_mtim.tv_nsec）；
+    精度退化到秒时 tv_nsec 恒 0，行为与改前完全一致，不会更差。
+  * 门禁：ci_static +3 条守卫（key 必须咬住纳秒赋值表达式、不许退回秒级、单测必须覆盖该边界）；
+    quick_input_test 新增 2 条断言（用 utimensat 把两次写的秒都设成 1700000000、
+    纳秒分别 100000000 / 200000000，两版词表字节数完全相同），765 → 767 passed；
+    负向实测把纳秒改回秒级 → 该用例 766 passed / 1 failed，证明不是恒真断言。
+
+ -- Doubao <doubao@example.com>  Thu, 24 Dec 2026 16:20:00 +0800
+
 pinyin-ime (0.9.654-1) unstable; urgency=medium
 
   * 修：落盘失败时既不告警也不重试，用户攒的词被悄悄放弃。

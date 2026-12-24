@@ -241,8 +241,16 @@ custom_phrase_lookup_ext(const std::string &input,
     if (!user_file.empty()) {
         struct stat st;
         if (::stat(user_file.c_str(), &st) == 0) {
+            // v0.9.655：时间戳用**纳秒**。原来只取 st_mtime（秒），于是「同一秒内改文件、
+            // 新内容字节数与旧内容完全相同」时 key 一模一样，缓存不失效 —— 用户改的词不生效，
+            // 而且没有任何提示。这不是理论问题：`--phrase-del 张三` 紧跟 `--phrase-add 李四`
+            // 就是同字节数（各 6 字节 UTF-8）；批量脚本一秒内改多次更常见；NFS / FAT 上的
+            // mtime 精度本来就低，问题更明显。st_mtim.tv_nsec 在 Linux 上总是有值，
+            // 精度退化到秒时 tv_nsec 恒 0，行为与改前完全一致（不会更差）。
+            long long mtimeNs = static_cast<long long>(st.st_mtim.tv_sec) * 1000000000LL +
+                                static_cast<long long>(st.st_mtim.tv_nsec);
             key += "|" + std::to_string(static_cast<long long>(st.st_size)) + "|" +
-                   std::to_string(static_cast<long long>(st.st_mtime)) + "|" +
+                   std::to_string(mtimeNs) + "|" +
                    std::to_string(static_cast<long long>(st.st_ino));
         } else {
             key += "|missing";
