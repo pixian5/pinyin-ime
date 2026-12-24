@@ -1455,6 +1455,9 @@ check "行模式快捷输入也是同一打印口径" \
 check "output_line 只在终端清行" \
     bash -c "grep -A3 '^void output_line' cpp/pinyin_ime_cli.cpp | grep -q 'isatty(STDOUT_FILENO)'"
 check "路径一致性含快捷输入用例" grep -q 'QUICK INPUT EXPECT' scripts/path_consistency_test.sh
+# 单字符不许触发「缩写/短语」前缀命中：a 会命中 ad=我的地址是、e 会命中 em=我的邮箱是。
+check "单字符不参与缩写短语判定" \
+    bash -c "[ \$(grep -c 'line.size() >= 2' cpp/cli_quick_input.h) -ge 2 ]"
 
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
