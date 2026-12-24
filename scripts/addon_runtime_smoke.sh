@@ -194,6 +194,14 @@ $SUDO timeout -k 5 $((BOOT_SECS + 40)) chroot "$CHROOT" /bin/bash -c '
     # （无头冒烟不会选词，不设这个钩子时 userDataDirty_ 永远 false，原子写代码跑不到）
     export PINYINIME_SELFTEST_SAVE=1
     rm -rf "$HOME"; mkdir -p "$HOME"
+    # v0.9.653：预置「坏用户词库 + 上次异常退出的 .tmp 残留」，验 addon 不会把它们静默丢掉。
+    # 以前这两者共用一个 try + 只打一行 WARN：坏文件留在原地、下次启动照样失败，用户的词库
+    # 永久丢失且屏幕上没有任何提示。现在必须：① 识别并改名成 user.dict.corrupt-<时间> 保留；
+    # ② 明确告警并打出备份路径；③ 清掉 .tmp 残留；④ 以空词库正常启动（后续还能写出新文件）。
+    mkdir -p "$HOME/.local/share/pinyin-ime"
+    printf 'GARBAGE-NOT-A-LIBIME-DICT\n' > "$HOME/.local/share/pinyin-ime/user.dict"
+    printf 'GARBAGE-NOT-A-HISTORY\n' > "$HOME/.local/share/pinyin-ime/user.history"
+    printf 'leftover-from-kill9\n' > "$HOME/.local/share/pinyin-ime/user.dict.tmp"
     unset XDG_CONFIG_HOME
     Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
     XPID=$!
@@ -265,6 +273,26 @@ fi
 # install_selftest 只能证明 lexicon.txt / char_trigram.bin「在磁盘上」，不能证明 addon 真读了它们。
 chk "bundled lexicon loaded words=" "补充词库真的被 addon 读入"
 chk "char rerank model=" "字符重排模型真的被 addon 读入"
+# v0.9.653：坏用户词库不许静默丢弃（真触发：启动前已预置坏文件，见上方 chroot 内的准备段）
+chk "user.dict 加载失败" "坏 user.dict 被识别（不是静默 continue）"
+chk "user.history 加载失败" "坏 user.history 被识别（两者各自 catch）"
+chk "坏文件已保留为" "坏文件被改名保留（用户还能找回）"
+chk "已清理上次异常退出留下的残留" "启动时清掉 .tmp 残留"
+CORRUPT_N=$($SUDO sh -c "ls '$UD'/*.corrupt-* 2>/dev/null | wc -l" || echo 0)
+if [ "${CORRUPT_N:-0}" -ge 2 ]; then
+    echo "  ok   两份坏文件都留下了备份（实测 $CORRUPT_N 份）"
+    echo "       $($SUDO sh -c "ls '$UD'/*.corrupt-* 2>/dev/null | tr '\n' ' '")"
+    if $SUDO sh -c "grep -q 'GARBAGE-NOT-A-LIBIME-DICT' '$UD'/user.dict.corrupt-* 2>/dev/null"; then
+        echo "  ok   备份内容就是原始坏文件（没被新数据覆盖）"
+    else
+        echo "  FAIL 备份内容对不上（不是把原文件改了名，而是另写了东西）" >&2
+        fail=1
+    fi
+else
+    echo "  FAIL 坏文件备份份数不足：$CORRUPT_N（预期 >= 2：user.dict + user.history）" >&2
+    fail=1
+fi
+
 chk "SELFTEST_SAVE 落盘完成" "自检落盘走了一次（写 .tmp → rename）"
 chk "ExtraDictText changed, hot reload" "改了用户可见配置真的热更新（不是静默无效）"
 RELOAD_FLAG="$($SUDO cat "$CHROOT/tmp/addon_smoke_reload_flag" 2>/dev/null || echo none)"

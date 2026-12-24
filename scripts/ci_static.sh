@@ -1785,6 +1785,37 @@ check "A/B 脚本判据是 5% 才 WARN（不判红，避免噪声门禁）" grep
 check "gate-stable 支持显式放宽 uptime 偏差（默认不改）" grep -qF 'PINYIN_IME_MAX_UPTIME_SKEW' scripts/gate-stable.sh
 check "gate-stable 的 skew 参数默认传空（不悄悄放宽）" grep -qF 'SKEW_ARGS=()' scripts/gate-stable.sh
 
+# v0.9.653：用户词库坏了不许静默丢弃。以前的写法是「hist + dict 共用一个大 try，catch 里
+# 只打一行 WARN」——坏文件留在原地，下次启动照样失败，等于用户的词永久丢失，屏幕上还没有
+# 任何提示。下面这一组守住「识别 + 改名保留 + 告警带路径 + 清 .tmp」四件事，并禁止回退。
+check "addon 有坏文件隔离函数 quarantineCorruptFile" \
+    grep -qF 'bool quarantineCorruptFile(' fcitx5-addon/pinyinime.cpp
+check "坏文件是改名保留、不是删除" \
+    grep -qF 'std::filesystem::rename(path, backup, ec);' fcitx5-addon/pinyinime.cpp
+check "坏文件隔离函数里不许出现 remove(（删了就真没了）" \
+    bash -c 'grep -qF "bool quarantineCorruptFile(" fcitx5-addon/pinyinime.cpp && ! sed -n "/bool quarantineCorruptFile(/,/^}/p" fcitx5-addon/pinyinime.cpp | grep -q "filesystem::remove"'
+# 否定式守卫必须先证明「函数真的在」，否则函数被整块删掉时它恒真（v0.9.653 负向实测抓到过）
+# 判据限定在隔离函数体内：只在别处留一句文案不算数（函数在、没人调是另一种「没被走到」）
+check "隔离函数体里的告警带出备份路径（用户能照着找）" \
+    bash -c 'sed -n "/bool quarantineCorruptFile(/,/^}/p" fcitx5-addon/pinyinime.cpp | grep -qF "坏文件已保留为"' 
+check "user.dict 与 user.history 各自 try（不许共用一个大 try）" \
+    bash -c '[ "$(grep -c "quarantineCorruptFile(user" fcitx5-addon/pinyinime.cpp)" -ge 2 ]'
+check "旧的「只打一行 WARN 继续」文案已消失（防回退）" \
+    bash -c '! grep -qF "user data load failed, continue" fcitx5-addon/pinyinime.cpp'
+check "启动时清 .tmp 残留（两个路径都覆盖）" \
+    grep -qF 'for (const std::string &tmp : {userHistPath_ + ".tmp",' fcitx5-addon/pinyinime.cpp
+check "清残留只删 *.tmp（不碰正式文件）" \
+    grep -qF 'userDictPath_ + ".tmp"' fcitx5-addon/pinyinime.cpp
+# 冒烟必须真的把坏文件喂进去，否则上面这些守卫只能证明「代码在文件里」
+check "冒烟预置坏 user.dict（真触发）" \
+    grep -qF 'GARBAGE-NOT-A-LIBIME-DICT' scripts/addon_runtime_smoke.sh
+check "冒烟断言坏文件被识别" \
+    grep -qF 'chk "user.dict 加载失败"' scripts/addon_runtime_smoke.sh
+check "冒烟断言备份内容就是原文件" \
+    grep -qF '备份内容就是原始坏文件' scripts/addon_runtime_smoke.sh
+check "冒烟断言 .tmp 残留被清" \
+    grep -qF 'chk "已清理上次异常退出留下的残留"' scripts/addon_runtime_smoke.sh
+
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
 fi

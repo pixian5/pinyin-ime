@@ -1,3 +1,20 @@
+pinyin-ime (0.9.653-1) unstable; urgency=medium
+
+  * 修：用户词库/自学习历史加载失败时被静默丢弃，用户毫无察觉。
+    user.history 与 user.dict 共用一个大 try，catch 里只打一行 WARN 然后继续；
+    坏文件留在原地，下次启动照样失败 —— 等于用户积累的词永久丢失，屏幕上没有
+    任何提示，用户只会觉得「我打的词又忘了」。而 user.dict 是唯一无法重建的数据。
+  * 修法：两者各自 try；加载失败时把坏文件改名成 <原名>.corrupt-<本地时间> 保留在
+    原目录，并告警打出备份路径（不删 —— 坏文件里往往还有能救的部分）；改名失败也
+    只告警继续启动，不把输入法拖死。启动时先清掉上次 kill -9 / 断电留下的 *.tmp 残留。
+  * 门禁：ci_static 加 13 条守卫（含 1 条否定式守卫的前置条件修正 —— 函数被整块删掉
+    时否定式判据会恒真，负向实测抓到）；addon_runtime_smoke 从 13 条加到 18 条断言，
+    真触发路径为「启动前预置坏 user.dict + 坏 user.history + 一个 .tmp 残留」，
+    断言识别 / 备份 2 份 / 备份内容就是原文件 / .tmp 被清 / 之后仍能正常落盘。
+  * 负向实测：cpp 与冒烟脚本整体回退到 0.9.652，13 条守卫 13/13 全红。
+
+ -- Doubao <doubao@example.com>  Thu, 24 Dec 2026 12:50:00 +0800
+
 pinyin-ime (0.9.652-1) unstable; urgency=medium
 
   * 修：DataDir / UserDataDir / ExtraDictText 三个配置项改完保存完全没反应。

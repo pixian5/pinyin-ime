@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <fstream>
@@ -67,6 +68,44 @@ bool fileExists(const std::string &path) {
     }
     std::error_code ec;
     return std::filesystem::is_regular_file(path, ec);
+}
+
+// v0.9.653：坏文件备份用的时间戳（本地时间 YYYYMMDD-HHMMSS）。
+// 只用于拼备份文件名，不参与任何逻辑判断。
+std::string corruptStamp() {
+    const std::time_t now = std::time(nullptr);
+    std::tm tmv{};
+    if (localtime_r(&now, &tmv) == nullptr) {
+        return "00000000-000000";
+    }
+    char buf[32] = {0};
+    if (std::strftime(buf, sizeof(buf), "%Y%m%d-%H%M%S", &tmv) == 0) {
+        return "00000000-000000";
+    }
+    return buf;
+}
+
+// v0.9.653：加载失败的坏文件不删、不覆盖，改名成 <原名>.corrupt-<时间> 留在原目录。
+// 为什么改名而不是删掉：user.dict 是用户唯一无法重建的数据，坏文件里往往还有能救出的
+// 部分（比如截断在最后几个词），用户/维护者还能拿它做手工恢复；直接删才是真的没了。
+// 返回 true 表示确实改名成功（日志里会打新路径，用户能照着找）。
+bool quarantineCorruptFile(const std::string &path, const std::string &stamp,
+                           const char *what, const char *why) {
+    const std::string backup = path + ".corrupt-" + stamp;
+    std::error_code ec;
+    std::filesystem::rename(path, backup, ec);
+    if (ec) {
+        // 备份失败也只能继续启动：加载失败不该把整个输入法拖死。
+        FCITX_WARN() << "pinyinime: " << what
+                     << " 加载失败（" << why << "），且无法改名为 " << backup
+                     << "：" << ec.message()
+                     << "；原文件保留在原处，下次启动仍会尝试加载它";
+        return false;
+    }
+    FCITX_WARN() << "pinyinime: " << what << " 加载失败（" << why
+                 << "），坏文件已保留为 " << backup
+                 << "；本次以空词库启动，新学的词会写入 " << path;
+    return true;
 }
 
 // v0.9.332：随包安装的小型补充词典（data/lexicon.txt）。
@@ -2311,18 +2350,49 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     userDictPath_ = userDir + "/user.dict";
     // v0.9.649：与 pinyin_ime_cli.cpp 的 phraseFile 保持同一路径，两个入口共用一份短语表。
     userPhrasePath_ = userDir + "/custom_phrases.txt";
-    try {
+    // v0.9.653：加载前先清掉上次异常退出（kill -9 / 断电）留下的 .tmp 残留。
+    // v0.9.651 的原子写保证「不会出现半截正式文件」，但 rename 之前被打断就会留下
+    // user.dict.tmp；它不会被任何代码读到，纯粹占盘（用户词库大时可达数百 KB），
+    // 清掉是安全的：.tmp 只在 saveUserData() 内部短暂存在，进程启动时它必然是废的。
+    for (const std::string &tmp : {userHistPath_ + ".tmp",
+                                   userDictPath_ + ".tmp"}) {
+        std::error_code tmpEc;
+        if (std::filesystem::exists(tmp, tmpEc)) {
+            std::filesystem::remove(tmp, tmpEc);
+            FCITX_INFO() << "pinyinime: 已清理上次异常退出留下的残留 " << tmp;
+        }
+    }
+    // v0.9.653：历史与用户词库**分别**加 try，且失败时把坏文件改名保留 + 明确告警。
+    // 原来两者共用一个 try、catch 里只打一行 WARN：坏文件留在原地，下次启动照样失败，
+    // 等于用户的词库永久丢失，而屏幕上没有任何提示——用户只会觉得「我打的词又忘了」。
+    // user.dict 是唯一无法重建的数据（系统词典能重装），必须让用户看得见它在哪。
+    {
+        // 崩溃备份名用本地时间，便于用户自己在文件管理器里找；失败则不备份（不能因为
+        // 备份不动就把「加载失败」变成「启动失败」）。
+        const std::string stamp = corruptStamp();
         if (fileExists(userHistPath_)) {
-            std::ifstream fin(userHistPath_);
-            if (fin) {
-                ime_->model()->load(fin);
+            try {
+                std::ifstream fin(userHistPath_);
+                if (fin) {
+                    ime_->model()->load(fin);
+                }
+            } catch (const std::exception &e) {
+                quarantineCorruptFile(userHistPath_, stamp, "user.history", e.what());
+            } catch (...) {
+                quarantineCorruptFile(userHistPath_, stamp, "user.history", "unknown");
             }
         }
         const auto userDictStart = std::chrono::steady_clock::now();
         if (fileExists(userDictPath_)) {
-            ime_->dict()->load(libime::PinyinDictionary::UserDict,
-                               userDictPath_.c_str(),
-                               libime::PinyinDictFormat::Binary);
+            try {
+                ime_->dict()->load(libime::PinyinDictionary::UserDict,
+                                   userDictPath_.c_str(),
+                                   libime::PinyinDictFormat::Binary);
+            } catch (const std::exception &e) {
+                quarantineCorruptFile(userDictPath_, stamp, "user.dict", e.what());
+            } catch (...) {
+                quarantineCorruptFile(userDictPath_, stamp, "user.dict", "unknown");
+            }
         }
         {
             const double userMs = std::chrono::duration<double, std::milli>(
@@ -2336,11 +2406,6 @@ bool PinyinIMEEngine::ensureDataLoaded() {
                                 sizeEc ? 0 : static_cast<size_t>(userBytes),
                                 fileExists(userDictPath_) ? 1 : 0);
         }
-    } catch (const std::exception &e) {
-        FCITX_WARN() << "pinyinime: user data load failed, continue: "
-                     << e.what();
-    } catch (...) {
-        FCITX_WARN() << "pinyinime: user data load failed, continue: unknown";
     }
     // v0.9.651：门禁钩子。PINYINIME_SELFTEST_SAVE=1 时加载完用户数据立刻走一次落盘，
     // 让 addon_runtime_smoke 能真的观测到「写 .tmp → rename 覆盖」这条路径 —— 否则
