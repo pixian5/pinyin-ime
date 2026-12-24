@@ -644,6 +644,10 @@ inline const std::vector<TypoCorrection>& common_typos() {
 
 inline std::vector<std::string> typo_correction_lookup(const std::string &input) {
     if (input.empty() || input.size() < 3) return {};
+    // v0.9.660：只纠正「纯小写拼音」。此前 `No.3` 被相邻交换成 `oN.3`、`@user` 变 `u@ser` ——
+    // 大写 N、符号 @ 不在合法声母表里，被当成「打错了」，输出 `[纠错]oN.3` 这种垃圾。
+    for (char c : input)
+        if (c < 'a' || c > 'z') return {};
     std::vector<std::string> result;
     for (const auto &t : common_typos()) {
         if (t.wrong == input && t.correct != input) {

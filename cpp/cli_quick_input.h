@@ -189,6 +189,82 @@ inline std::string strip_thousands(const std::string &line, bool &ok) {
     return dot != std::string::npos ? digits + "." + frac : digits;
 }
 
+// ─── v0.9.660：小数 ───────────────────────────────────────────────────
+// `3.14` 此前 batch 空行、行模式「。14」（整数部分被解码器吃掉），`0.5` → 「。5」，
+// `1.0` → 「1.0=1」。这里按搜狗口径读「三点一四 / 负三点五」，小数位逐位读。
+inline bool decimal_lookup_v660(const std::string &line, std::string &out) {
+    size_t i = 0;
+    bool neg = false;
+    if (i < line.size() && (line[i] == '-' || line[i] == '+')) {
+        neg = (line[i] == '-');
+        ++i;
+    }
+    size_t intStart = i;
+    while (i < line.size() && line[i] >= '0' && line[i] <= '9') ++i;
+    if (i == intStart || i >= line.size() || line[i] != '.') return false;
+    std::string intPart = line.substr(intStart, i - intStart);
+    ++i;
+    size_t fracStart = i;
+    while (i < line.size() && line[i] >= '0' && line[i] <= '9') ++i;
+    if (i == fracStart || i != line.size()) return false;
+    auto nums = number_candidates(intPart);
+    if (nums.empty()) return false;
+    static const char *kLegal[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+    std::string s = nums[0];
+    s += "点";
+    for (size_t k = fracStart; k < line.size(); ++k) s += kLegal[line[k] - '0'];
+    out = (neg ? "负" : "") + s;
+    return true;
+}
+
+// ─── v0.9.660：速度写法 ───────────────────────────────────────────────
+// `100km/h` 此前输出「一百公里和」（数字+量词转换只吃了 `km`，剩下的 `/h` 交给解码器当拼音）、
+// `100m/s` → 「模式」、`100kmh` → 「一百公里和」。这里把常见速度单位整体读出来。
+inline bool speed_lookup_v660(const std::string &line, std::string &out) {
+    size_t i = 0;
+    while (i < line.size() && ((line[i] >= '0' && line[i] <= '9') || line[i] == '.')) ++i;
+    if (i == 0 || i >= line.size()) return false;
+    std::string num = line.substr(0, i);
+    if (num.front() == '.' || num.back() == '.') return false;
+    std::string unit = line.substr(i);
+    if (unit == "km/h" || unit == "km/hour" || unit == "km/hr" || unit == "kmh") {
+        out = num + "公里每小时";
+        return true;
+    }
+    if (unit == "m/s") {
+        out = num + "米每秒";
+        return true;
+    }
+    return false;
+}
+
+// ─── v0.9.660：不是拼音的行不能交给解码器乱译 ─────────────────────────
+// `abc123` → 「啊保持」、`No.3` → `[纠错]oN.3`、`@user` → `[纠错]u@ser`、
+// `x=1` → 「新」、`C++`/`#1`/`5'10"` → 空行、`10:30pm` → 「排名」/「：30pm」。
+// 判据只收「明确不是拼音」的：技术符号、或字母数字混排且字母不构成拼音。
+// `woyao3gepingguo`（字母是拼音）不会被这条拦，仍然走数字+量词转换。
+inline bool line_looks_non_pinyin_v660(const std::string &line) {
+    bool hasDigit = false, hasLetter = false;
+    for (char c : line) {
+        if (c >= '0' && c <= '9') hasDigit = true;
+        else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) hasLetter = true;
+    }
+    // 注意：撇号 `'` 不算技术符号 —— `xi'an`、`qi'an` 是标准拼音隔音符写法，
+    // 误拦会让 55 例快照里两例从「西安/奇案」退回原样（v0.9.660 实测踩到）。
+    for (char c : line) {
+        if (c == '@' || c == '#' || c == '=' || c == '+' || c == '"') return true;
+    }
+    if (hasDigit && hasLetter) {
+        std::string letters;
+        for (char c : line) {
+            if (c >= 'a' && c <= 'z') letters.push_back(c);
+            else if (c >= 'A' && c <= 'Z') letters.push_back(static_cast<char>(c - 'A' + 'a'));
+        }
+        if (!pinyin_fully_segmentable(letters)) return true;
+    }
+    return false;
+}
+
 inline CliQuickInput cli_quick_input_core(const std::string &line, const std::string &phraseFilePath) {
     CliQuickInput out;
     if (line.empty()) return out;
@@ -282,6 +358,24 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             }
         }
     }
+    // 6.46) 小数（3.14 → 三点一四、-3.5 → 负三点五）—— 此前整数部分被解码器吃掉
+    {
+        std::string decimalOut;
+        if (decimal_lookup_v660(line, decimalOut)) {
+            out.handled = true;
+            out.fields.push_back(std::move(decimalOut));
+            return out;
+        }
+    }
+    // 6.47) 速度（100km/h → 100公里每小时、100m/s → 100米每秒）
+    {
+        std::string speedOut;
+        if (speed_lookup_v660(line, speedOut)) {
+            out.handled = true;
+            out.fields.push_back(std::move(speedOut));
+            return out;
+        }
+    }
     // 6.5) ISO 日期（2026-12-24 → 2026年12月24日）—— 必须挡在计算器前面
     {
         std::string isoOut;
@@ -333,7 +427,8 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
         }
     }
     // 7) 计算器（1+1= → 1+1=2）
-    if (is_calculator_input(line)) {
+    // v0.9.660：带前导 + 的号码（+86）不是算式 —— 此前输出 `+86=86`，交给末尾原样透传
+    if (is_calculator_input(line) && !(line.size() >= 2 && line[0] == '+')) {
         std::string calcResult = calculator_eval(line);
         // v0.9.659：结果与输入相同说明「什么也没算出来」，此时输出 `输入=输入` 是垃圾
         if (!calcResult.empty() && calcResult != line) {
@@ -443,7 +538,8 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     // 18) 拼音分词提示（只打 stderr，不消费该行）
     out.segHint = dp_pinyin_segment_hint(line);
     // 19) 含中文的行原样透传：解码器只认拼音，此前这类行会输出空行（输入被静默丢弃）
-    if (!out.handled && (line_has_cjk(line) || line_has_non_ascii(line))) {
+    if (!out.handled && (line_has_cjk(line) || line_has_non_ascii(line) ||
+                         line_looks_non_pinyin_v660(line))) {
         out.handled = true;
         out.fields.push_back(line);
     }

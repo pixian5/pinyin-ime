@@ -1489,6 +1489,16 @@ check "版本号分支在计算器之前" \
 check "非 ASCII 行原样透传" \
     bash -c "grep -q 'line_has_non_ascii(line)' cpp/cli_quick_input.h"
 
+# v0.9.660：小数（3.14→「。14」）、速度（100km/h→「一百公里和」）、技术符号/标识符（abc123→「啊保持」）
+check "小数分支在计算器之前" \
+    bash -c "[ \$(grep -n 'decimal_lookup_v660(line' cpp/cli_quick_input.h | cut -d: -f1) -lt \$(grep -n 'is_calculator_input(line)' cpp/cli_quick_input.h | cut -d: -f1) ]"
+check "速度写法单独识别" \
+    bash -c "grep -q 'speed_lookup_v660(line' cpp/cli_quick_input.h"
+check "非拼音行原样透传" \
+    bash -c "grep -q 'line_looks_non_pinyin_v660(line)' cpp/cli_quick_input.h"
+check "错音纠正只认纯小写拼音" \
+    bash -c "grep -q '只纠正「纯小写拼音」' cpp/quick_input_modes.h"
+
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
 check "选词后不许直接全量落盘" \

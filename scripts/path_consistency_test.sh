@@ -242,6 +242,19 @@ www.baidu.com	www.baidu.com
 -5	负五
 25℃	25℃
 ——	——
+100km/h	100公里每小时
+100m/s	100米每秒
+3.14	三点一四
+0.05	零点零五
+-3.5	负三点五
+abc123	abc123
+No.3	No.3
+@user	@user
+C++	C++
+x=1	x=1
+10:30pm	10:30pm
+v2.0	v2.0
++86	+86
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

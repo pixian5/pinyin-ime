@@ -1382,8 +1382,9 @@ inline bool looks_like_date_v657(const std::string& input) {
 // 还带着「输入=结果」的垃圾形式（`1.2.3=1.2`）。
 inline bool looks_like_dotted_number_v659(const std::string& input) {
     std::string s = input;
-    // 允许一个前导 v（v1.0.9）—— 版本号最常见的写法
-    if (!s.empty() && (s[0] == 'v' || s[0] == 'V')) s = s.substr(1);
+    // 允许一个前导 v（v1.0.9 / v2.0）—— 版本号最常见的写法
+    bool hadV = false;
+    if (!s.empty() && (s[0] == 'v' || s[0] == 'V')) { s = s.substr(1); hadV = true; }
     if (s.size() < 3) return false;
     int dots = 0;
     bool digitInSeg = false;
@@ -1399,7 +1400,8 @@ inline bool looks_like_dotted_number_v659(const std::string& input) {
         digitInSeg = true;
     }
     if (!digitInSeg) return false;   // 结尾是点
-    return dots >= 2;                // 至少三段（`3.5` 这种小数不算）
+    // v0.9.660：带 v 前缀的版本号允许两段（v2.0）；裸小数（3.5）仍不算
+    return hadV ? dots >= 1 : dots >= 2;
 }
 
 inline std::vector<std::string> smart_calculator_v173(const std::string& input) {

@@ -1,3 +1,13 @@
+pinyin-ime (0.9.660-1) unstable; urgency=medium
+
+  * 修：小数被吃掉整数部分、速度写法变「一百公里和」、标识符被乱译
+    - `3.14` -> 三点一四（此前 batch 空行 / 行模式「。14」）、`0.05` -> 零点零五
+    - `-3.5` -> 负三点五、`1.0` -> 一点零（此前 `1.0=1`）
+    - `100km/h` -> 100公里每小时、`100m/s` -> 100米每秒（此前「一百公里和」/「模式」）
+    - `abc123`/`No.3`/`@user`/`C++`/`x=1`/`10:30pm`/`+86`/`v2.0` 原样透传
+
+ -- pinyin-ime maintainers <pixian5@users.noreply.github.com>  Thu, 25 Dec 2026 00:50:00 +0800
+
 pinyin-ime (0.9.659-1) unstable; urgency=medium
 
   * 修：版本号/IP 被当算式、时间区间被撕成两半、`25℃` 与 `——` 输出空行

@@ -2688,6 +2688,42 @@ int main() {
         check("v659 CLI 25℃ 原样", q("25℃") == "25℃");
         check("v659 CLI 破折号原样", q("——") == "——");
     }
+    // v0.9.660：小数、速度、技术符号/标识符原样
+    {
+        auto q = [](const std::string &in) {
+            auto r = cli_quick_input(in, TP("v660_phrases.txt"));
+            return r.fields.empty() ? std::string() : r.fields[0];
+        };
+        check("v660 3.14 三点一四", q("3.14") == "三点一四");
+        check("v660 0.05 零点零五", q("0.05") == "零点零五");
+        check("v660 12.5 十二点五", q("12.5") == "十二点五");
+        check("v660 1.0 一点零", q("1.0") == "一点零");
+        check("v660 -3.5 负三点五", q("-3.5") == "负三点五");
+        check("v660 100km/h 速度", q("100km/h") == "100公里每小时");
+        check("v660 50km/h 速度", q("50km/h") == "50公里每小时");
+        check("v660 100m/s 速度", q("100m/s") == "100米每秒");
+        check("v660 abc123 原样", q("abc123") == "abc123");
+        check("v660 No.3 原样", q("No.3") == "No.3");
+        check("v660 @user 原样", q("@user") == "@user");
+        check("v660 C++ 原样", q("C++") == "C++");
+        check("v660 x=1 原样", q("x=1") == "x=1");
+        check("v660 5'10\" 原样", q("5'10\"") == "5'10\"");
+        check("v660 10:30pm 原样", q("10:30pm") == "10:30pm");
+        check("v660 v2.0 原样", q("v2.0") == "v2.0");
+        check("v660 +86 原样", q("+86") == "+86");
+        // 不能误伤：拼音 + 数字量词、单位换算、时钟、日期仍按原样工作
+        check("v660 不误伤 3.5kg", q("3.5kg") == "3.5千克 = 3500克");
+        check("v660 不误伤 3:30", q("3:30") == "三点半");
+        check("v660 不误伤 2026-12-24", q("2026-12-24") == "2026年12月24日");
+        check("v660 不误伤 50%", q("50%") == "百分之五十");
+        check("v660 typo 仅小写拼音：No.3 不纠错", typo_correction_lookup("No.3").empty());
+        check("v660 typo 仅小写拼音：@user 不纠错", typo_correction_lookup("@user").empty());
+        check("v660 typo 仍纠正 nihoa", !typo_correction_lookup("nihoa").empty());
+        // 撇号不算技术符号：xi'an / qi'an 是标准拼音隔音符写法，不能误拦
+        check("v660 不误伤 xi'an", !line_looks_non_pinyin_v660("xi'an"));
+        check("v660 不误伤 qi'an", !line_looks_non_pinyin_v660("qi'an"));
+        check("v660 5'10\" 判为非拼音", line_looks_non_pinyin_v660("5'10\""));
+    }
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }
