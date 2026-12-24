@@ -13,13 +13,18 @@
 #pragma once
 
 #include <cerrno>
+#include <utility>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <dirent.h>
 #include <fstream>
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace pinyin_ime {
@@ -97,6 +102,45 @@ inline std::string read_save_failed_marker(const std::string &userDataDir) {
     std::string line;
     std::getline(fin, line);
     return line;
+}
+
+
+// v0.9.664：坏文件备份要有上限。v0.9.653 起了「加载失败就改名成 <原名>.corrupt-<时间戳>」
+// 的做法（保留是为了让用户还能救数据），但没管数量：如果词库反复坏（磁盘满、并发写、
+// 老版本残留格式），每次启动都会多一份，一年多下来能攒上百份同名同前缀的文件，
+// 既占盘又让人分不清哪份最新。
+// 这里只保留最近 keep 份（按 mtime，同 mtime 按文件名，都降序），更旧的删掉。
+// 只动「<baseName>.corrupt-」开头且是普通文件的条目；目录、符号链接、其他文件一律不碰。
+// 返回删除个数（删失败也算进「尝试过」的计数，失败不抛异常）。
+inline size_t prune_corrupt_backups(const std::string &dir, const std::string &baseName,
+                                    size_t keep) {
+    if (dir.empty() || baseName.empty()) return 0;
+    const std::string prefix = baseName + ".corrupt-";
+    std::vector<std::pair<long long, std::string>> found;  // (mtime 秒, 路径)
+    DIR *d = ::opendir(dir.c_str());
+    if (d == nullptr) return 0;
+    while (struct dirent *ent = ::readdir(d)) {
+        const std::string name = ent->d_name;
+        if (name.size() <= prefix.size() || name.compare(0, prefix.size(), prefix) != 0) {
+            continue;
+        }
+        const std::string full = dir + "/" + name;
+        struct stat st {};
+        if (::stat(full.c_str(), &st) != 0) continue;
+        if (!S_ISREG(st.st_mode)) continue;  // 只清普通文件
+        found.emplace_back(static_cast<long long>(st.st_mtime), full);
+    }
+    ::closedir(d);
+    if (found.size() <= keep) return 0;
+    std::sort(found.begin(), found.end(), [](const auto &a, const auto &b) {
+        if (a.first != b.first) return a.first > b.first;  // 新的在前
+        return a.second > b.second;                        // 同秒按名字，稳定可复现
+    });
+    size_t removed = 0;
+    for (size_t i = keep; i < found.size(); ++i) {
+        if (::unlink(found[i].second.c_str()) == 0) ++removed;
+    }
+    return removed;
 }
 
 inline void clear_save_failed_marker(const std::string &userDataDir) {

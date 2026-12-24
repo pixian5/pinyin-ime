@@ -44,7 +44,7 @@
 #include "abbr_presets.h"
 #include "data_fingerprint.h"
 #include "quick_input.h"
-#include "userdata_durability.h"  // v0.9.662：fsync + 落盘失败标记（跨会话）
+#include "userdata_durability.h"  // v0.9.662：fsync + 落盘失败标记（跨会话）；v0.9.664 加坏文件备份修剪
 
 namespace fcitx {
 
@@ -70,6 +70,9 @@ bool fileExists(const std::string &path) {
     std::error_code ec;
     return std::filesystem::is_regular_file(path, ec);
 }
+
+// v0.9.664：坏文件备份保留份数（超出按 mtime 从旧到新删）。
+constexpr size_t kCorruptKeep = 5;
 
 // v0.9.653：坏文件备份用的时间戳（本地时间 YYYYMMDD-HHMMSS）。
 // 只用于拼备份文件名，不参与任何逻辑判断。
@@ -106,6 +109,15 @@ bool quarantineCorruptFile(const std::string &path, const std::string &stamp,
     FCITX_WARN() << "pinyinime: " << what << " 加载失败（" << why
                  << "），坏文件已保留为 " << backup
                  << "；本次以空词库启动，新学的词会写入 " << path;
+    // v0.9.664：备份留最近 5 份就够（够救数据、够对比），反复坏文件不再无限攒。
+    // 目录/文件名拆开传给 prune：只清 "<原名>.corrupt-*" 且是普通文件的条目。
+    const std::filesystem::path p(path);
+    const size_t pruned = pinyin_ime::prune_corrupt_backups(
+        p.parent_path().string(), p.filename().string(), kCorruptKeep);
+    if (pruned > 0) {
+        FCITX_WARN() << "pinyinime: 旧坏文件备份已清理 " << pruned
+                     << " 份（保留最近 " << kCorruptKeep << " 份）";
+    }
     return true;
 }
 

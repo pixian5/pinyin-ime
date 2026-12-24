@@ -1,3 +1,19 @@
+## v0.9.664（2026-12-25）— 坏文件备份不再无限攒
+
+v0.9.653 的策略是「坏词库/历史不删，改名成 `<原名>.corrupt-<时间戳>` 保留」——方向对，但**没设上限**。
+词库反复坏（磁盘满、remount 只读、并发写、升级后旧二进制格式被拒）时，每启动一次多一份，
+一年能攒上百份：占盘、用户分不清哪份最新、维护者看不出坏了多少次。
+
+修法：
+- `cpp/userdata_durability.h` 新增 `prune_corrupt_backups(dir, baseName, keep)`：只收
+  `<baseName>.corrupt-` 前缀且 `S_ISREG` 的条目，按 mtime 降序（同 mtime 按文件名）留 `keep` 份；
+  目录、符号链接、其他前缀一律不碰。
+- `pinyinime.cpp`：`quarantineCorruptFile()` 改名成功后按 `kCorruptKeep = 5` 修剪，
+  WARN 出「旧坏文件备份已清理 N 份」。
+
+门禁：`cpp_unit_test` 896 → **906**、`addon_runtime_smoke` 28 → **35 条断言**（预置坏 history + 7 份
+不同 mtime 备份 + 干扰项，真启动 fcitx5 走隔离路径）、`ci_static` 1148 → **1152 条**、负向 **4/4 全红**。
+
 ## v0.9.663（2026-12-25）— 技术型数字被当拼音、`.5` 出垃圾、batch 吞掉 `#FF`
 
 第四批探针（技术写法）挖到一批「用户真会敲、但被静默改坏」的输入：

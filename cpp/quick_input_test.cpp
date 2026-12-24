@@ -16,6 +16,7 @@
 #include <string>
 #include <fcntl.h>      // v0.9.655：utimensat（短语缓存纳秒精度用例）
 #include <sys/stat.h>
+#include <utime.h>    // v0.9.664：utime 固定坏文件备份的 mtime
 #include <ctime>
 #include <cerrno>
 
@@ -2799,6 +2800,55 @@ int main() {
         // 不存在时清也不算错（成功保存会无条件调一次）
         clear_save_failed_marker(dir);
         check("v662 重复清标记安全", read_save_failed_marker(dir).empty());
+    }
+
+    // ── v0.9.664：坏文件备份保留最近 N 份（不再无限攒） ─────────────────
+    {
+        const std::string dir = tmp_dir() + "/v664_corrupt";
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+        // 造 8 份备份：mtime 递增，文件名也递增（真实场景就是这样）
+        for (int i = 1; i <= 8; ++i) {
+            char name[64] = {0};
+            std::snprintf(name, sizeof(name), "user.dict.corrupt-20261225-0300%02d", i);
+            const std::string f = dir + "/" + name;
+            { std::ofstream fout(f, std::ios::trunc); fout << "x"; }
+            // 显式设置 mtime，避免同秒/乱序导致断言不稳
+            struct utimbuf tb {};
+            tb.actime = 1000000 + i * 10;
+            tb.modtime = 1000000 + i * 10;
+            ::utime(f.c_str(), &tb);
+        }
+        // 干扰项：前缀不合 / 目录 / 其他文件名，都不许被删
+        { std::ofstream fout(dir + "/other.dict.corrupt-20261225-030001", std::ios::trunc); fout << "x"; }
+        { std::ofstream fout(dir + "/user.dict", std::ios::trunc); fout << "x"; }
+        std::filesystem::create_directories(dir + "/user.dict.corrupt-20261225-030099");
+
+        const size_t removed = prune_corrupt_backups(dir, "user.dict", 5);
+        check("v664 超出 3 份被清掉", removed == 3);
+        size_t left = 0;
+        for (const auto &e : std::filesystem::directory_iterator(dir)) {
+            const std::string n = e.path().filename().string();
+            if (n.rfind("user.dict.corrupt-20261225-0300", 0) == 0 && e.is_regular_file()) ++left;
+        }
+        check("v664 只剩 5 份备份", left == 5);
+        check("v664 最新一份还在",
+              std::filesystem::exists(dir + "/user.dict.corrupt-20261225-030008"));
+        check("v664 中间一份还在",
+              std::filesystem::exists(dir + "/user.dict.corrupt-20261225-030004"));
+        check("v664 最旧一份已删",
+              !std::filesystem::exists(dir + "/user.dict.corrupt-20261225-030001"));
+        check("v664 不误删别的文件的备份",
+              std::filesystem::exists(dir + "/other.dict.corrupt-20261225-030001"));
+        check("v664 不误删本体", std::filesystem::exists(dir + "/user.dict"));
+        check("v664 不误删同名目录",
+              std::filesystem::is_directory(dir + "/user.dict.corrupt-20261225-030099"));
+        // 恰好等于上限时不动手
+        check("v664 未超上限返回 0（再跑一次）",
+              prune_corrupt_backups(dir, "user.dict", 5) == 0);
+        // 目录不存在不该崩
+        check("v664 目录不存在安全返回 0",
+              prune_corrupt_backups(dir + "/nope", "user.dict", 5) == 0);
     }
 
     // ── v0.9.663：技术型数字 / 前导点小数 / # 开头不是注释 ──────────────

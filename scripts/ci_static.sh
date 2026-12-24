@@ -1507,6 +1507,18 @@ check "人民币小数读角分" \
     bash -c "grep -q 'cny_jiao_fen_v661' cpp/quick_input_core.h"
 check "括号里只有一个数不进计算器" \
     bash -c "grep -q 'looks_like_parenthesized_number_v661(input)' cpp/quick_input_boost.h && grep -q 'looks_like_parenthesized_number_v661' cpp/quick_input_boost.h"
+# v0.9.664：坏文件备份必须有上限（v0.9.653 起了 .corrupt-<时间> 的保留策略却没管数量，
+# 词库反复坏时每次启动多一份，一年能攒上百份）。守卫钉「修剪函数在位 + 只清普通文件 + 真被调用」。
+check "坏文件备份修剪函数在位" \
+    bash -c "grep -q 'inline size_t prune_corrupt_backups' cpp/userdata_durability.h"
+check "修剪只清普通文件（不碰目录/链接）" \
+    bash -c "grep -q 'S_ISREG(st.st_mode)' cpp/userdata_durability.h"
+check "隔离坏文件后真的调了修剪（保留份数常量化）" \
+    bash -c "grep -q 'kCorruptKeep = 5' fcitx5-addon/pinyinime.cpp && \
+             [ \$(grep -n 'prune_corrupt_backups' fcitx5-addon/pinyinime.cpp | cut -d: -f1) -gt \$(grep -n 'std::filesystem::rename(path, backup' fcitx5-addon/pinyinime.cpp | cut -d: -f1) ]"
+check "冒烟里有「备份只剩 N 份」断言（修剪被真跑过）" \
+    bash -c "grep -q '备份只剩 5 份' scripts/addon_runtime_smoke.sh"
+
 # v0.9.663：技术型数字（1e3/0x10/1_000）被当拼音解码或算成 0；`.5` 输出 `.5=0.5`；
 # `#FF` 在 --batch 被当注释整行吞掉（stdin 却原样）。守卫钉「分支在位 + 顺序 + batch 注释规则」。
 check "技术型数字原样透传（科学计数法/进制/下划线）" \

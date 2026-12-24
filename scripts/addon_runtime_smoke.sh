@@ -292,6 +292,48 @@ $SUDO chroot "$CHROOT" /bin/bash -c '
 ' >/dev/null 2>&1
 run_fsync_case 0 "$SMOKE_LOG4"   # B：同一 HOME 再启动一次（不注入）
 
+# v0.9.664：坏文件备份要有上限。造一个坏 user.history + 7 份历史备份（mtime 各不相同），
+# 启动必须：① 把坏文件改名保留 ② 只保留最近 5 份备份（删 3 份旧的）③ 不碰别的文件。
+SMOKE_HOME4=/tmp/addon_smoke_home_corrupt
+SMOKE_LOG5=/tmp/addon_smoke_corrupt.log
+$SUDO rm -rf "$CHROOT$SMOKE_HOME4" 2>/dev/null || true
+$SUDO chroot "$CHROOT" /bin/bash -c '
+    UD='"$SMOKE_HOME4"'/.local/share/pinyin-ime
+    mkdir -p "$UD"
+    # 坏历史：libime 的 text 历史读不成「拼音<TAB>词」这种行，必然抛异常
+    printf "NOT_A_VALID_HISTORY\x01\x02garbage\n" > "$UD/user.history"
+    for i in 1 2 3 4 5 6 7; do
+        f="$UD/user.history.corrupt-20260101-00000$i"
+        printf "old\n" > "$f"
+        touch -d "2026-01-01 00:00:0$i" "$f"
+    done
+    # 干扰项：不同前缀的备份、本体文件，都必须原样保留
+    printf "keep\n" > "$UD/other.dict.corrupt-20260101-000001"
+' >/dev/null 2>&1
+$SUDO timeout -k 5 $((BOOT_SECS + 30)) chroot "$CHROOT" /bin/bash -c '
+    ulimit -c 0 2>/dev/null || true
+    export LC_ALL=C.UTF-8
+    export XDG_RUNTIME_DIR=/tmp/xdg_addon_corrupt
+    mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+    export HOME='"$SMOKE_HOME4"'
+    unset XDG_CONFIG_HOME
+    Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
+    XPID=$!
+    sleep 2
+    DISPLAY='"$DISP"' timeout -k 5 $((BOOT_SECS + 15)) dbus-run-session --         env SMOKE_LOG='"$SMOKE_LOG5"' SMOKE_BOOT_SECS='"$BOOT_SECS"'             bash /tmp/addon_smoke_boot.sh || true
+    kill -9 $XPID 2>/dev/null || true
+    pkill -9 -x fcitx5 2>/dev/null || true
+' >/dev/null 2>&1
+$SUDO chroot "$CHROOT" /bin/bash -c '
+    UD='"$SMOKE_HOME4"'/.local/share/pinyin-ime
+    {
+        echo "BACKUPS=$(ls "$UD"/user.history.corrupt-* 2>/dev/null | wc -l)"
+        echo "NEWEST_IS_NEW=$([ -e "$UD/user.history" ] && echo 0 || echo 1)"
+        echo "OTHER_KEPT=$([ -e "$UD/other.dict.corrupt-20260101-000001" ] && echo 1 || echo 0)"
+        echo "OLDEST_GONE=$([ -e "$UD/user.history.corrupt-20260101-000001" ] && echo 0 || echo 1)"
+    } > /tmp/addon_smoke_corrupt_flag
+' >/dev/null 2>&1
+
 # 首装自我举证：配置目录是 fcitx5 自己在空 HOME 里建的（不是我们事先塞进去的）
 HOME_FLAG="$($SUDO cat "$CHROOT/tmp/addon_smoke_home_flag" 2>/dev/null || echo CONFIG_CREATED=?)"
 echo "ADDON SMOKE | 空 HOME 首装：$SMOKE_HOME（$HOME_FLAG，预期 1 = 配置目录由本次启动自建）"
@@ -452,6 +494,43 @@ if $SUDO test ! -e "$UD3/.save-failed"; then
     echo "  ok   成功保存后失败标记被清掉"
 else
     echo "  FAIL 成功保存后 .save-failed 还在（下次启动会误报）" >&2
+    fail=1
+fi
+
+# v0.9.664：坏文件备份上限
+line5() { $SUDO grep -i -- "$1" "$CHROOT$SMOKE_LOG5" 2>/dev/null | head -1; }
+echo "ADDON SMOKE | 坏文件备份上限用例：$SMOKE_HOME4（$($SUDO wc -l < "$CHROOT$SMOKE_LOG5" 2>/dev/null || echo 0) 行日志）"
+FLAG5="$($SUDO cat "$CHROOT/tmp/addon_smoke_corrupt_flag" 2>/dev/null || echo "BACKUPS=?")"
+flag5() { printf '%s\n' "$FLAG5" | sed -n "s/^$1=//p" | head -1; }
+if [ -n "$(line5 '坏文件已保留为')" ]; then
+    echo "  ok   坏的 user.history 被改名保留（不是静默丢掉）"
+    echo "       $(line5 '坏文件已保留为' | cut -c1-170)"
+else
+    echo "  FAIL 坏 user.history 没被隔离（下次启动还会失败）" >&2
+    fail=1
+fi
+if [ -n "$(line5 '旧坏文件备份已清理')" ]; then
+    echo "  ok   超出上限的旧备份被清理（$(line5 '旧坏文件备份已清理' | cut -c1-120)）"
+else
+    echo "  FAIL 日志里没有备份清理记录（备份仍在无限攒）" >&2
+    fail=1
+fi
+if [ "$(flag5 BACKUPS)" = "5" ]; then
+    echo "  ok   备份只剩 5 份（含本次新增）"
+else
+    echo "  FAIL 备份份数为 $(flag5 BACKUPS)（预期 5）" >&2
+    fail=1
+fi
+if [ "$(flag5 OLDEST_GONE)" = "1" ]; then
+    echo "  ok   最旧的一份已删（删的是旧的，不是新的）"
+else
+    echo "  FAIL 最旧的一份还在（可能删错了方向）" >&2
+    fail=1
+fi
+if [ "$(flag5 OTHER_KEPT)" = "1" ]; then
+    echo "  ok   别的前缀备份没被误删"
+else
+    echo "  FAIL 误删了 other.dict 的备份（修剪范围过宽）" >&2
     fail=1
 fi
 
