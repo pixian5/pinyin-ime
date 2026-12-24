@@ -1507,6 +1507,21 @@ check "人民币小数读角分" \
     bash -c "grep -q 'cny_jiao_fen_v661' cpp/quick_input_core.h"
 check "括号里只有一个数不进计算器" \
     bash -c "grep -q 'looks_like_parenthesized_number_v661(input)' cpp/quick_input_boost.h && grep -q 'looks_like_parenthesized_number_v661' cpp/quick_input_boost.h"
+# v0.9.662：落盘补 fsync（rename 只保证不出半截文件，不保证内容落盘）+ 失败标记跨会话
+check "写临时文件后 fsync 文件（两个文件各一条）" \
+    bash -c 'grep -q "fsync_file_durable(histTmp)" fcitx5-addon/pinyinime.cpp && grep -q "fsync_file_durable(dictTmp)" fcitx5-addon/pinyinime.cpp'
+check "rename 之后 fsync 目录" \
+    bash -c "grep -q 'fsync_dir_of(userDictPath_)' fcitx5-addon/pinyinime.cpp"
+check "落盘失败写跨会话标记" \
+    bash -c "grep -q 'write_save_failed_marker(userDataDir_' fcitx5-addon/pinyinime.cpp"
+check "成功落盘清失败标记" \
+    bash -c "grep -q 'clear_save_failed_marker(userDataDir_)' fcitx5-addon/pinyinime.cpp"
+check "启动读上次失败标记并告警" \
+    bash -c "grep -q '上次运行有学习数据没保存成功' fcitx5-addon/pinyinime.cpp && grep -q 'read_save_failed_marker' fcitx5-addon/pinyinime.cpp"
+check "冒烟用故障注入真触发 fsync 失败" \
+    bash -c "grep -q 'PINYINIME_SELFTEST_FSYNC_FAIL=1' scripts/addon_runtime_smoke.sh && grep -q 'fsyncFailInjected' cpp/userdata_durability.h"
+check "fsync 失败不许 rename（代码顺序）" \
+    bash -c "[ \$(grep -n 'fsync_file_durable(histTmp)' fcitx5-addon/pinyinime.cpp | cut -d: -f1) -lt \$(grep -n 'std::rename(histTmp.c_str()' fcitx5-addon/pinyinime.cpp | cut -d: -f1) ]"
 check "括号分支在计算器之前" \
     bash -c "[ \$(grep -n '6.75) v0.9.661' cpp/cli_quick_input.h | cut -d: -f1) -lt \$(grep -n 'is_calculator_input(line)' cpp/cli_quick_input.h | cut -d: -f1) ]"
 
@@ -1914,7 +1929,7 @@ check "目录不可用的告警说清后果（学到的词不会被保存）" \
 check "saveUserData 开局不许清脏标记（成功才清）" \
     bash -c '! sed -n "/void PinyinIMEEngine::saveUserData()/,/^}/p" fcitx5-addon/pinyinime.cpp | sed -n "1,12p" | grep -q "userDataDirty_ = false"'
 check "两个文件都落地才清脏标记" \
-    bash -c 'sed -n "/if (histOk && dictOk)/,+3p" fcitx5-addon/pinyinime.cpp | grep -q "userDataDirty_ = false"'
+    bash -c 'a=$(grep -n "if (histOk && dictOk" fcitx5-addon/pinyinime.cpp | head -1 | cut -d: -f1); b=$(grep -n "userDataDirty_ = false" fcitx5-addon/pinyinime.cpp | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$b" -gt "$a" ] && [ $((b-a)) -le 12 ]'
 check "失败保留脏标记（下次还能重试）" \
     grep -qF 'userDataDirty_ = true;  // 保留' fcitx5-addon/pinyinime.cpp
 check "hist rename 失败也算失败" \

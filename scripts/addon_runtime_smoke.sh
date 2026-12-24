@@ -250,6 +250,48 @@ $SUDO timeout -k 5 $((BOOT_SECS + 30)) chroot "$CHROOT" /bin/bash -c '
     pkill -9 -x fcitx5 2>/dev/null || true
 ' >/dev/null 2>&1
 
+# v0.9.662：fsync 失败必须按「写失败」处理（不 rename、保留脏标记），且失败要跨会话可见。
+# 两次启动同一个 HOME：
+#   A）PINYINIME_SELFTEST_FSYNC_FAIL=1 逼 fsync 失败 → 不许出现 user.dict/user.history，
+#      必须留下 .save-failed 标记；
+#   B）不注入 → 启动时必须读到标记并告警，随后这次保存成功 → 标记被清、文件落地。
+SMOKE_HOME3=/tmp/addon_smoke_home_fsync
+SMOKE_LOG3=/tmp/addon_smoke_fsync_fail.log
+SMOKE_LOG4=/tmp/addon_smoke_fsync_recover.log
+run_fsync_case() { # $1=注入(1/0) $2=日志文件名
+    $SUDO timeout -k 5 $((BOOT_SECS + 30)) chroot "$CHROOT" /bin/bash -c '
+        ulimit -c 0 2>/dev/null || true
+        export LC_ALL=C.UTF-8
+        export XDG_RUNTIME_DIR=/tmp/xdg_addon_fsync
+        mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+        export HOME='"$SMOKE_HOME3"'
+        export PINYINIME_SELFTEST_SAVE=1
+        if [ "'"$1"'" = "1" ]; then export PINYINIME_SELFTEST_FSYNC_FAIL=1; fi
+        unset XDG_CONFIG_HOME
+        Xvfb '"$DISP"' -screen 0 1280x1024x24 -nolisten tcp >/dev/null 2>&1 &
+        XPID=$!
+        sleep 2
+        DISPLAY='"$DISP"' timeout -k 5 $((BOOT_SECS + 15)) dbus-run-session --             env SMOKE_LOG='"$2"' SMOKE_BOOT_SECS='"$BOOT_SECS"'                 bash /tmp/addon_smoke_boot.sh || true
+        kill -9 $XPID 2>/dev/null || true
+        pkill -9 -x fcitx5 2>/dev/null || true
+    ' >/dev/null 2>&1
+}
+$SUDO rm -rf "$CHROOT$SMOKE_HOME3" 2>/dev/null || true
+run_fsync_case 1 "$SMOKE_LOG3"   # A：fsync 必然失败
+# A 之后必须立刻把现场取出来：接着跑的 B 会成功保存、把标记清掉、把文件写出来，
+# 到最后统一断言时 A 的状态已经不在了（第一版就踩了这个坑，「没写文件/有标记」两条假红）。
+$SUDO chroot "$CHROOT" /bin/bash -c '
+    UD='"$SMOKE_HOME3"'/.local/share/pinyin-ime
+    {
+        echo "HAS_DICT=$([ -e "$UD/user.dict" ] && echo 1 || echo 0)"
+        echo "HAS_HIST=$([ -e "$UD/user.history" ] && echo 1 || echo 0)"
+        echo "HAS_TMP=$(ls "$UD"/*.tmp 2>/dev/null | wc -l)"
+        echo "MARKER=$([ -s "$UD/.save-failed" ] && echo 1 || echo 0)"
+        echo "MARKER_TEXT=$(cat "$UD/.save-failed" 2>/dev/null | tr "\t" " ")"
+    } > /tmp/addon_smoke_fsync_flag
+' >/dev/null 2>&1
+run_fsync_case 0 "$SMOKE_LOG4"   # B：同一 HOME 再启动一次（不注入）
+
 # 首装自我举证：配置目录是 fcitx5 自己在空 HOME 里建的（不是我们事先塞进去的）
 HOME_FLAG="$($SUDO cat "$CHROOT/tmp/addon_smoke_home_flag" 2>/dev/null || echo CONFIG_CREATED=?)"
 echo "ADDON SMOKE | 空 HOME 首装：$SMOKE_HOME（$HOME_FLAG，预期 1 = 配置目录由本次启动自建）"
@@ -358,6 +400,58 @@ if $SUDO test ! -e "$CHROOT$SMOKE_HOME2/notadir/user.dict"; then
     echo "  ok   确实没写出 user.dict（失败是真的，不是假告警）"
 else
     echo "  FAIL 不可写路径下居然写出了 user.dict（用例没造对）" >&2
+    fail=1
+fi
+
+# v0.9.662：fsync 失败 / 跨会话失败标记
+line3() { $SUDO grep -i -- "$1" "$CHROOT$SMOKE_LOG3" 2>/dev/null | head -1; }
+line4() { $SUDO grep -i -- "$1" "$CHROOT$SMOKE_LOG4" 2>/dev/null | head -1; }
+UD3="$CHROOT$SMOKE_HOME3/.local/share/pinyin-ime"
+echo "ADDON SMOKE | fsync 失败用例：$SMOKE_HOME3（A $($SUDO wc -l < "$CHROOT$SMOKE_LOG3" 2>/dev/null || echo 0) 行 / B $($SUDO wc -l < "$CHROOT$SMOKE_LOG4" 2>/dev/null || echo 0) 行日志）"
+if [ -n "$(line3 'fsync 失败')" ]; then
+    echo "  ok   fsync 失败被明确告警（不是静默 rename）"
+    echo "       $(line3 'fsync 失败' | cut -c1-170)"
+else
+    echo "  FAIL 注入 fsync 失败后日志里没有告警（fsync 返回值被忽略）" >&2
+    fail=1
+fi
+FLAG3="$($SUDO cat "$CHROOT/tmp/addon_smoke_fsync_flag" 2>/dev/null || echo "HAS_DICT=?")"
+flag3() { printf '%s\n' "$FLAG3" | sed -n "s/^$1=//p" | head -1; }
+if [ "$(flag3 HAS_DICT)" = "0" ] && [ "$(flag3 HAS_HIST)" = "0" ]; then
+    echo "  ok   fsync 失败时没有 rename（旧文件/无文件状态保留，不会留半截或空文件）"
+else
+    echo "  FAIL fsync 失败居然还是把文件换上去了（HAS_DICT=$(flag3 HAS_DICT) HAS_HIST=$(flag3 HAS_HIST)）" >&2
+    fail=1
+fi
+if [ "$(flag3 HAS_TMP)" = "0" ]; then
+    echo "  ok   fsync 失败的 .tmp 被清掉（不占盘、不留残骸）"
+else
+    echo "  FAIL fsync 失败留下了 $(flag3 HAS_TMP) 个 .tmp" >&2
+    fail=1
+fi
+if [ "$(flag3 MARKER)" = "1" ]; then
+    echo "  ok   失败标记 .save-failed 已落盘（内容：$(flag3 MARKER_TEXT | cut -c1-90)）"
+else
+    echo "  FAIL 失败标记 .save-failed 没写出来（跨会话提示会失效）" >&2
+    fail=1
+fi
+if [ -n "$(line4 '上次运行有学习数据没保存成功')" ]; then
+    echo "  ok   下次启动读到上次的失败标记并告警（跨会话可见）"
+    echo "       $(line4 '上次运行有学习数据没保存成功' | cut -c1-170)"
+else
+    echo "  FAIL 重启后没有提示上次保存失败（用户以为词都在）" >&2
+    fail=1
+fi
+if $SUDO test -s "$UD3/user.dict" && $SUDO test -s "$UD3/user.history"; then
+    echo "  ok   恢复后这次保存真的写出了两个文件"
+else
+    echo "  FAIL 不注入时保存仍然失败（fsync 恢复路径有问题）" >&2
+    fail=1
+fi
+if $SUDO test ! -e "$UD3/.save-failed"; then
+    echo "  ok   成功保存后失败标记被清掉"
+else
+    echo "  FAIL 成功保存后 .save-failed 还在（下次启动会误报）" >&2
     fail=1
 fi
 

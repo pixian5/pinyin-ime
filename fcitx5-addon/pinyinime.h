@@ -413,6 +413,8 @@ private:
     std::mutex cloudMutex_;
     std::unordered_set<std::string> cloudInFlight_;
     std::string userHistPath_, userDictPath_;
+    // v0.9.662：用户数据目录（落盘失败标记 .save-failed 放在这里，跨会话提示用）
+    std::string userDataDir_;
     // v0.9.649：用户自定义快捷词文件（CLI --phrase-add/--phrase-del 维护的那个）。
     // 之前 addon 只查内置 26 条内置短语，用户自己加的短语在真实输入法里**完全不生效**，
     // 只有 CLI 交互模式能用 —— 维护工具和使用入口之间断了。这里补上，路径与 CLI 完全一致。

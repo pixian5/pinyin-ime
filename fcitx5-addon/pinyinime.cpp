@@ -44,6 +44,7 @@
 #include "abbr_presets.h"
 #include "data_fingerprint.h"
 #include "quick_input.h"
+#include "userdata_durability.h"  // v0.9.662：fsync + 落盘失败标记（跨会话）
 
 namespace fcitx {
 
@@ -2356,6 +2357,18 @@ bool PinyinIMEEngine::ensureDataLoaded() {
     }
     userHistPath_ = userDir + "/user.history";
     userDictPath_ = userDir + "/user.dict";
+    userDataDir_ = userDir;
+    // v0.9.662：上次会话的落盘失败必须让用户看见。以前「上次保存失败」只活在内存里，
+    // 重启后完全消失 —— 用户以为词都在，其实那批学习数据早就没了。
+    // 标记由 saveUserData() 写、成功落盘后清；这里只读不删（还没成功保存过）。
+    {
+        const std::string lastFail = pinyin_ime::read_save_failed_marker(userDir);
+        if (!lastFail.empty()) {
+            FCITX_WARN() << "pinyinime: 上次运行有学习数据没保存成功（" << lastFail
+                         << "）：那批词可能已经丢失。请检查磁盘空间与 " << userDir
+                         << " 的写权限；本次落盘成功后这条提示会自动消失";
+        }
+    }
     // v0.9.649：与 pinyin_ime_cli.cpp 的 phraseFile 保持同一路径，两个入口共用一份短语表。
     userPhrasePath_ = userDir + "/custom_phrases.txt";
     // v0.9.653：加载前先清掉上次异常退出（kill -9 / 断电）留下的 .tmp 残留。
@@ -2423,8 +2436,11 @@ bool PinyinIMEEngine::ensureDataLoaded() {
         selftestSave && *selftestSave == '1') {
         markUserDataDirty();
         saveUserData();
+        // v0.9.662：配合 PINYINIME_SELFTEST_FSYNC_FAIL=1 时这里其实是「失败」，
+        // 打 completion 字样会误导门禁判读，所以带上是否还脏（脏 = 没保存成功）。
         FCITX_INFO() << "pinyinime: SELFTEST_SAVE 落盘完成 hist=" << userHistPath_
-                     << " dict=" << userDictPath_;
+                     << " dict=" << userDictPath_
+                     << " dirty=" << (userDataDirty_ ? "1" : "0");
     }
     // v0.9.332：用户词库之后合并随包补充词，避免 load(UserDict) 覆盖用户词。
     loadBundledLexicon(ime_.get(), findBundledLexicon(dataDir));
@@ -2482,6 +2498,14 @@ void PinyinIMEEngine::saveUserData() {
             histOk = !fout.fail();
         }
     }
+    // v0.9.662：rename 只保证「不会出现半截文件」，不保证内容已经落盘。
+    // 写 .tmp 后必须 fsync 文件本身，否则 rename 之后立即断电可能留下 0 长度文件。
+    if (histOk && !pinyin_ime::fsync_file_durable(histTmp)) {
+        FCITX_WARN() << "pinyinime: user.history fsync 失败 errno=" << errno << " "
+                     << std::strerror(errno) << "（不 rename，旧文件已保留）";
+        std::remove(histTmp.c_str());
+        histOk = false;
+    }
     if (histOk) {
         if (std::rename(histTmp.c_str(), userHistPath_.c_str()) != 0) {
             // 换不动就保留旧文件，宁可这次白写也不能把用户数据搞坏
@@ -2506,6 +2530,12 @@ void PinyinIMEEngine::saveUserData() {
             dictOk = !fout.fail();
         }
     }
+    if (dictOk && !pinyin_ime::fsync_file_durable(dictTmp)) {
+        FCITX_WARN() << "pinyinime: user.dict fsync 失败 errno=" << errno << " "
+                     << std::strerror(errno) << "（不 rename，旧文件已保留）";
+        std::remove(dictTmp.c_str());
+        dictOk = false;
+    }
     if (dictOk) {
         if (std::rename(dictTmp.c_str(), userDictPath_.c_str()) != 0) {
             FCITX_WARN() << "pinyinime: user.dict rename 失败 errno=" << errno
@@ -2520,11 +2550,22 @@ void PinyinIMEEngine::saveUserData() {
 
     // v0.9.654：收尾统一决定脏标记与告警。两个文件都落地才算成功（只要有一个没落地，
     // 内存里的学习数据就比盘上多，必须留着脏标记下次再试）。
-    const auto saveEnd = std::chrono::steady_clock::now();
+    // v0.9.662：rename 的目录项也要落盘，否则「换了文件名」这件事本身可能没生效。
+    bool dirOk = false;
     if (histOk && dictOk) {
+        dirOk = pinyin_ime::fsync_dir_of(userDictPath_);
+        if (!dirOk) {
+            FCITX_WARN() << "pinyinime: 用户数据目录 fsync 失败 errno=" << errno << " "
+                         << std::strerror(errno) << "（文件已写入，但目录项可能没落盘）";
+        }
+    }
+    const auto saveEnd = std::chrono::steady_clock::now();
+    if (histOk && dictOk && dirOk) {
         userDataDirty_ = false;
         lastUserDataSave_ = saveEnd;
         userDataSaveFailStreak_ = 0;
+        // v0.9.662：成功落盘 = 上次会话留下的失败标记可以清了
+        if (!userDataDir_.empty()) pinyin_ime::clear_save_failed_marker(userDataDir_);
     } else {
         userDataDirty_ = true;  // 保留：下次按键还能重试，而不是把这次学的词丢掉
         lastUserDataSaveFail_ = saveEnd;
@@ -2536,9 +2577,17 @@ void PinyinIMEEngine::saveUserData() {
             FCITX_WARN() << "pinyinime: 本次学习数据暂未保存（第 "
                          << userDataSaveFailStreak_ << " 次失败，hist="
                          << (histOk ? "ok" : "fail") << " dict="
-                         << (dictOk ? "ok" : "fail") << "）："
+                         << (dictOk ? "ok" : "fail") << " dir="
+                         << (dirOk ? "ok" : "fail") << "）："
                          << "目录 " << userHistPath_ << " 所在位置不可写"
                          << "；稍后会自动重试";
+        }
+        // v0.9.662：把失败记到盘上（跨会话），下次启动会主动告警
+        if (!userDataDir_.empty()) {
+            pinyin_ime::write_save_failed_marker(userDataDir_,
+                                                 histOk ? "ok" : "fail",
+                                                 dictOk ? "ok" : "fail",
+                                                 userDataSaveFailStreak_);
         }
     }
     // v0.9.650：埋点。用户报「切窗口/退出时卡一下」时，这是唯一能直接看到落盘成本的证据

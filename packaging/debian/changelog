@@ -1,3 +1,10 @@
+pinyin-ime (0.9.662-1) unstable; urgency=medium
+
+  * v0.9.662：用户数据落盘补 fsync（rename 只保证不出半截文件，不保证内容落盘），
+    落盘失败写 .save-failed 标记并在下次启动告警（「上次保存失败」不再随进程消失）。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 25 Dec 2026 03:20:00 +0800
+
 pinyin-ime (0.9.661-1) unstable; urgency=medium
 
   * v0.9.661：带小数的钱与小数百分比不再被吞（`$1,234.56`/`99.5%` 此前整行空白），

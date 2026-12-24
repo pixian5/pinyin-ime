@@ -1,6 +1,7 @@
 // quick_input_test.cpp — 测试搜狗式快速输入功能
 #include "quick_input.h"
 #include "cli_quick_input.h"  // v0.9.657：时钟/日期等共用判定也要单测
+#include "userdata_durability.h"  // v0.9.662：fsync / 失败标记跨会话
 #include <filesystem>
 #include <fstream>
 #include "abbr_presets.h"
@@ -2763,6 +2764,43 @@ int main() {
         check("v661 拒绝 12,,3", !parse_amount_v661("12,,3", ip, fr));
         check("v661 拒绝两个小数点", !parse_amount_v661("1.2.3", ip, fr));
     }
+    // ── v0.9.662：用户数据落盘的耐久性（fsync + 失败标记跨会话） ──────────
+    {
+        const std::string file = tmp_dir() + "/v662_durable.dat";
+        {
+            std::ofstream fout(file, std::ios::trunc | std::ios::binary);
+            fout << "hello-durable";
+        }
+        check("v662 fsync 正常文件成功", fsync_file_durable(file));
+        check("v662 fsync 不存在的文件失败", !fsync_file_durable(tmp_dir() + "/v662_missing.dat"));
+        check("v662 fsync 所在目录成功", fsync_dir_of(file));
+        check("v662 fsync 不存在目录失败", !fsync_dir_of("/tmp/v662_no_such_dir_xyz/a.dat"));
+
+        // 故障注入：fsync 必须真的失败（证明门禁注入这条路能逼出失败）
+        setenv("PINYINIME_SELFTEST_FSYNC_FAIL", "1", 1);
+        check("v662 注入后 fsync 文件失败", !fsync_file_durable(file));
+        check("v662 注入后 fsync 目录失败", !fsync_dir_of(file));
+        unsetenv("PINYINIME_SELFTEST_FSYNC_FAIL");
+        check("v662 撤销注入后 fsync 恢复", fsync_file_durable(file));
+
+        // 失败标记：写 → 读 → 清
+        const std::string dir = tmp_dir() + "/v662_ud";
+        std::filesystem::create_directories(dir);
+        check("v662 无标记时读到空", read_save_failed_marker(dir).empty());
+        check("v662 写失败标记成功",
+              write_save_failed_marker(dir, "fail", "ok", 3));
+        const std::string marker = read_save_failed_marker(dir);
+        check("v662 标记含 hist=fail", marker.find("hist=fail") != std::string::npos);
+        check("v662 标记含 dict=ok", marker.find("dict=ok") != std::string::npos);
+        check("v662 标记含失败次数", marker.find("streak=3") != std::string::npos);
+        check("v662 标记含时间戳", marker.find(":") != std::string::npos);
+        clear_save_failed_marker(dir);
+        check("v662 清标记后读到空", read_save_failed_marker(dir).empty());
+        // 不存在时清也不算错（成功保存会无条件调一次）
+        clear_save_failed_marker(dir);
+        check("v662 重复清标记安全", read_save_failed_marker(dir).empty());
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

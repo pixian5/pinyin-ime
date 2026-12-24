@@ -1,3 +1,31 @@
+## v0.9.662（2026-12-25）— 落盘少了 fsync（断电丢最后一次）、保存失败不跨会话
+
+两个数据安全缺口，都是「用户看不见、丢了才知道」的那类：
+
+1. **`rename` 不等于落盘**。v0.9.651 的原子写只保证「不出半截文件」：`.tmp` 内容可能还在页缓存，
+   rename 后立即断电会得到 **0 长度文件**，或者目录项没落盘导致 rename「没发生」。
+2. **「上次保存失败」只活在内存**。v0.9.654 只做到失败时 WARN + 保脏 + 退避，进程一退这条状态就消失，
+   重启后用户完全不知道上一批学习数据没存下来。
+
+修法：
+- 新增 `cpp/userdata_durability.h`：`fsync_file_durable`（写 `.tmp` 后刷文件，**失败则不 rename**）、
+  `fsync_dir_of`（rename 后刷目录项）、失败标记 `write/read/clear_save_failed_marker`。
+- `fcitx5-addon/pinyinime.cpp`：落盘改成「写 tmp → fsync → rename → fsync 目录」；
+  失败写 `<UserDataDir>/.save-failed`（时间 + hist/dict + 连续次数），**成功才清**；
+  启动读一次并把上次失败原样打进 WARN。
+- 故障注入钩子 `PINYINIME_SELFTEST_FSYNC_FAIL=1`（共享 helper 里判 env，`fsync` 直接失败）。
+
+门禁（真触发）：`addon_runtime_smoke` 跑**两次同一个 HOME** —— A（注入）断言 fsync 失败告警 /
+不许 rename / 无 `.tmp` 残骸 / 标记落盘；B（不注入）断言启动读到上次标记并告警 / 本次写出两个文件 /
+标记被清。断言 21 → **28**；`cpp_unit_test` 851 → **866 passed**；`ci_static` 1137 → **1144 条**，
+新守卫负向 **6/6 全红**。
+
+成本实测（含 write+fsync+rename+dirfsync 一整轮，200 次取中位）：30B/512B **2.0ms**、300KB **2.7ms**、
+2MB **7.6ms** —— 落盘时机是停手 800ms 后 / 每 10s / 切窗口与退出，用户不可感。
+
+踩坑：第一版把「A 用例的现场」留到最后统一断言，而接着跑的 B 已经成功保存（写出文件、清掉标记），
+两条断言**假红**；改成 A 结束立刻在 chroot 里把现场写进 flag 文件。
+
 ## v0.9.661（2026-12-25）— 带小数的钱整行空白、人民币只读整数位、括号被吃掉
 
 第五批探针（23 行「带小数的金额/百分比/括号」的真实输入）挖到：
