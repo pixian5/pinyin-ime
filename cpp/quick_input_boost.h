@@ -1434,6 +1434,8 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
     if (looks_like_date_v657(input)) return result;
     // v0.9.661：`(3)` 不是算式（括号被丢掉，只剩 3）
     if (looks_like_parenthesized_number_v661(input)) return result;
+    // v0.9.663：`0x10` 被 x 当乘号算成 0、`1e3` 落去解码成「俄」——技术型数字不是算式
+    if (looks_like_tech_number_v663(input)) return result;
     // v0.9.659：版本号 / IP 不是算式（`1.2.3` 曾被算成 1.2、`192.168.1.1` 算成 192.168）
     if (looks_like_dotted_number_v659(input)) return result;
     // v0.9.658：`50%` 不是算式（此前被算成 0）。只有带别的运算符时才算。

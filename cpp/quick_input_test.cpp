@@ -2801,6 +2801,51 @@ int main() {
         check("v662 重复清标记安全", read_save_failed_marker(dir).empty());
     }
 
+    // ── v0.9.663：技术型数字 / 前导点小数 / # 开头不是注释 ──────────────
+    {
+        // 形状判定
+        check("v663 1e3 是技术型数字", looks_like_tech_number_v663("1e3"));
+        check("v663 1.5e3 是技术型数字", looks_like_tech_number_v663("1.5e3"));
+        check("v663 1e-3 是技术型数字", looks_like_tech_number_v663("1e-3"));
+        check("v663 3.14e 是技术型数字", looks_like_tech_number_v663("3.14e"));
+        check("v663 2E5 是技术型数字", looks_like_tech_number_v663("2E5"));
+        check("v663 0x10 是技术型数字", looks_like_tech_number_v663("0x10"));
+        check("v663 0X1F 是技术型数字", looks_like_tech_number_v663("0X1F"));
+        check("v663 0b101 是技术型数字", looks_like_tech_number_v663("0b101"));
+        check("v663 1_000 是技术型数字", looks_like_tech_number_v663("1_000"));
+        // 不能误伤：拼音、普通数字、算式、小数都不是
+        check("v663 ne 不是技术型数字", !looks_like_tech_number_v663("ne"));
+        check("v663 he 不是技术型数字", !looks_like_tech_number_v663("he"));
+        check("v663 123 不是技术型数字", !looks_like_tech_number_v663("123"));
+        check("v663 2x10 不是技术型数字", !looks_like_tech_number_v663("2x10"));
+        check("v663 3.14 不是技术型数字", !looks_like_tech_number_v663("3.14"));
+        check("v663 0x 不是技术型数字", !looks_like_tech_number_v663("0x"));
+        check("v663 0xzz 不是技术型数字", !looks_like_tech_number_v663("0xzz"));
+        check("v663 wo3 不是技术型数字", !looks_like_tech_number_v663("wo3"));
+
+        auto q = [](const std::string &in) {
+            auto r = cli_quick_input(in, TP("v663_phrases.txt"));
+            return r.fields.empty() ? std::string() : r.fields[0];
+        };
+        check("v663 CLI 1e3 原样", q("1e3") == "1e3");
+        check("v663 CLI 1.5e3 原样", q("1.5e3") == "1.5e3");
+        check("v663 CLI 0x10 原样", q("0x10") == "0x10");
+        check("v663 CLI 1_000 原样", q("1_000") == "1_000");
+        check("v663 CLI 2E5 原样", q("2E5") == "2E5");
+        check("v663 CLI .5 读零点五", q(".5") == "零点五");
+        check("v663 CLI .05 读零点零五", q(".05") == "零点零五");
+        check("v663 CLI -.5 读负零点五", q("-.5") == "负零点五");
+        check("v663 CLI #FF 原样（不当注释）", q("#FF") == "#FF");
+        // 不能误伤
+        // 2x10 在 CLI 判定层不处理（原样返回），真正的算式结果由 boost_v11 在这之前给出；
+        // 这里只钉「技术数字判定没把它抢走」
+        check("v663 不误伤 2x10 算式", q("2x10") == "2x10");
+        check("v663 不误伤 3.14", q("3.14") == "三点一四");
+        check("v663 不误伤 50%", q("50%") == "百分之五十");
+        // wo3 是「拼音+声调数字」，必须继续交给解码器（判定层不处理 = 返回空）
+        check("v663 不误伤 wo3（交给解码器）", q("wo3").empty());
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

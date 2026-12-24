@@ -201,16 +201,22 @@ inline bool decimal_lookup_v660(const std::string &line, std::string &out) {
     }
     size_t intStart = i;
     while (i < line.size() && line[i] >= '0' && line[i] <= '9') ++i;
-    if (i == intStart || i >= line.size() || line[i] != '.') return false;
+    // v0.9.663：允许前导点（`.5`、`-.5`）—— 此前 `.5` 落进计算器输出 `.5=0.5`（垃圾形式）
+    if (i >= line.size() || line[i] != '.') return false;
     std::string intPart = line.substr(intStart, i - intStart);
     ++i;
     size_t fracStart = i;
     while (i < line.size() && line[i] >= '0' && line[i] <= '9') ++i;
     if (i == fracStart || i != line.size()) return false;
-    auto nums = number_candidates(intPart);
-    if (nums.empty()) return false;
     static const char *kLegal[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
-    std::string s = nums[0];
+    std::string s;
+    if (intPart.empty()) {
+        s = "零";  // `.5` → 零点五（整数段没写就是零，别让计算器先接走）
+    } else {
+        auto nums = number_candidates(intPart);
+        if (nums.empty()) return false;
+        s = nums[0];
+    }
     s += "点";
     for (size_t k = fracStart; k < line.size(); ++k) s += kLegal[line[k] - '0'];
     out = (neg ? "负" : "") + s;
@@ -375,6 +381,13 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             out.fields.push_back(std::move(speedOut));
             return out;
         }
+    }
+    // 6.44) v0.9.663：技术型数字（科学计数法 `1e3` / 进制前缀 `0x10` / 下划线 `1_000`）原样透传
+    // 此前 `1e3` 被解码成「俄」、`0x10` 被算成 0、`1_000` 与 `2E5` 整行空白。
+    if (looks_like_tech_number_v663(line)) {
+        out.handled = true;
+        out.fields.push_back(line);
+        return out;
     }
     // 6.5) ISO 日期（2026-12-24 → 2026年12月24日）—— 必须挡在计算器前面
     {

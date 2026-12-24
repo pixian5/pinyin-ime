@@ -3144,7 +3144,11 @@ int main(int argc, char **argv) {
         size_t currentNBest = g_charLM ? std::max<size_t>(nbest, 45)
                                        : static_cast<size_t>(nbest);
         while (std::getline(bf, line)) {
-            if (line.empty() || line[0] == '#') {
+            // v0.9.663：`#` 必须后跟空白才算注释行。此前任何 `#` 开头的行都被当注释吞成空行 ——
+            // `#FF`（颜色码）、`#123` 在 --batch 里输出空，而 stdin 路径原样输出：
+            // 同一输入两条路径结果不同，评测走 batch 就看不见这个问题。
+            if (line.empty() || line == "#" || line.rfind("# ", 0) == 0 ||
+                line.rfind("#\t", 0) == 0) {
                 if (jsonOutput) std::cout << "[]\n";
                 else std::cout << "\n";
                 continue;

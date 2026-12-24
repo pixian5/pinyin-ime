@@ -1,3 +1,10 @@
+pinyin-ime (0.9.663-1) unstable; urgency=medium
+
+  * v0.9.663：技术型数字（1e3 / 0x10 / 1_000 / 2E5）被当拼音解码或算成 0，现在原样透传；
+    `.5` 不再输出 `.5=0.5` 而是读「零点五」；`#FF` 在 --batch 不再被当注释整行吞掉。
+
+ -- pixian <pixian@users.noreply.github.com>  Thu, 25 Dec 2026 04:30:00 +0800
+
 pinyin-ime (0.9.662-1) unstable; urgency=medium
 
   * v0.9.662：用户数据落盘补 fsync（rename 只保证不出半截文件，不保证内容落盘），

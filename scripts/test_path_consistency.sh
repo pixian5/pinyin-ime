@@ -53,6 +53,11 @@ qin() {
     if [ "\$1" = '¥99.9' ]; then echo '¥99.90'; return 0; fi
     if [ "\$1" = '(3)' ]; then echo '(3)'; return 0; fi
     if [ "\$1" = '99.5%' ]; then echo '百分之九十九点五'; return 0; fi
+    # v0.9.663：技术型数字 / 前导点小数 / # 开头的颜色码
+    if [ "\$1" = '1e3' ]; then echo '1e3'; return 0; fi
+    if [ "\$1" = '0x10' ]; then echo '0x10'; return 0; fi
+    if [ "\$1" = '2E5' ]; then echo '2E5'; return 0; fi
+    if [ "\$1" = '#FF' ]; then echo '#FF'; return 0; fi
     # 前置货币符号用单引号比字符串，避免 case 模式里 \$ 被两层 heredoc 吃掉
     if [ "\$1" = '\$100' ]; then echo '\$100.00'; return 0; fi
     if [ "\$1" = '50%' ]; then echo '百分之五十'; return 0; fi
@@ -64,6 +69,8 @@ qin() {
         第3章) echo "第3章" ;;
         1,000) echo "一千" ;;
         12,345.67元) echo "壹万贰仟叁佰肆拾伍元陆角柒分" ;;
+        .5) echo "零点五" ;;
+        1_000) echo "1_000" ;;
         123.45元) echo "壹佰贰拾叁元肆角伍分" ;;
         2月3日) echo "2月3日" ;;
         1.2.3) echo "1.2.3" ;;

@@ -457,6 +457,65 @@ inline std::vector<std::string> number_candidates(const std::string &input) {
 }
 
 // ── v0.9.123 货币转换 ──────────────────────────────────────────
+// ── v0.9.663：技术型数字（科学计数法 / 进制前缀 / 下划线分隔） ──────────
+// `1e3`、`1.5e3`、`3.14e` 被当拼音解码（`1e3` → 「俄」，行模式 `3.14e` → 「。14e」）；
+// `0x10` 更被计算器把 x 当乘号算成 0 —— 用户打型号、科学值、寄存器地址，拿到汉字或 0；
+// `1_000` / `2E5` 两条路径都整行空白。这些都有明确「技术写法」形状，原样放行最安全。
+inline bool looks_like_tech_number_v663(const std::string &s) {
+    if (s.empty()) return false;
+    // 进制前缀：0x1F / 0X1f / 0b101（必须真有数字，光 `0x` 不算）
+    if (s.size() >= 3 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X')) {
+        bool any = false;
+        for (size_t i = 2; i < s.size(); ++i) {
+            const char c = s[i];
+            if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') ||
+                (c >= 'A' && c <= 'F')) {
+                any = true;
+                continue;
+            }
+            return false;
+        }
+        return any;
+    }
+    if (s.size() >= 3 && s[0] == '0' && (s[1] == 'b' || s[1] == 'B')) {
+        bool any = false;
+        for (size_t i = 2; i < s.size(); ++i) {
+            if (s[i] == '0' || s[i] == '1') {
+                any = true;
+                continue;
+            }
+            return false;
+        }
+        return any;
+    }
+    // 下划线分隔的数字：1_000 / 4_294_967_296
+    // 注意：这里**不能**在遇到别的字符时 return false —— `1e3` 的第一个非数字是 e，
+    // 直接返回会把后面的科学计数法判断整段跳过（第一版就这么错，`1e3` 仍旧被解码成「俄」）。
+    {
+        bool allNumericSep = !s.empty();
+        bool hasDigit = false, hasUnderscore = false;
+        for (char c : s) {
+            if (c >= '0' && c <= '9') hasDigit = true;
+            else if (c == '_') hasUnderscore = true;
+            else { allNumericSep = false; break; }
+        }
+        if (allNumericSep && hasDigit && hasUnderscore) return true;
+    }
+    // 科学计数法：只要「含数字 + 含 e/E + 只由 [0-9.eE+-] 组成」就按技术写法放行
+    // （`3.14e`、`5.e3` 是节流/敲到一半的写法，也不该落进拼音解码）
+    {
+        bool hasDigit = false, hasE = false;
+        for (char c : s) {
+            if (c >= '0' && c <= '9') { hasDigit = true; continue; }
+            if (c == 'e' || c == 'E') { hasE = true; continue; }
+            if (c == '.' || c == '+' || c == '-') continue;
+            return false;
+        }
+        if (hasDigit && hasE) return true;
+    }
+    return false;
+}
+
 // ── v0.9.661：金额数字解析 ─────────────────────────────────────
 // `$1,234.56`、`¥99.9`、`99.5%` 此前整行被吞成空白 —— 货币与百分号都只吃「纯整数」。
 // 这里把「千分位 + 一个小数点」统一解析成「整数位串 + 小数位串」，供两处复用。

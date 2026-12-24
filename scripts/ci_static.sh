@@ -1507,6 +1507,17 @@ check "人民币小数读角分" \
     bash -c "grep -q 'cny_jiao_fen_v661' cpp/quick_input_core.h"
 check "括号里只有一个数不进计算器" \
     bash -c "grep -q 'looks_like_parenthesized_number_v661(input)' cpp/quick_input_boost.h && grep -q 'looks_like_parenthesized_number_v661' cpp/quick_input_boost.h"
+# v0.9.663：技术型数字（1e3/0x10/1_000）被当拼音解码或算成 0；`.5` 输出 `.5=0.5`；
+# `#FF` 在 --batch 被当注释整行吞掉（stdin 却原样）。守卫钉「分支在位 + 顺序 + batch 注释规则」。
+check "技术型数字原样透传（科学计数法/进制/下划线）" \
+    bash -c "grep -q 'looks_like_tech_number_v663(line)' cpp/cli_quick_input.h"
+check "技术型数字不进计算器（0x10 不许算成 0）" \
+    bash -c "grep -q 'looks_like_tech_number_v663(input)' cpp/quick_input_boost.h"
+check "技术型数字分支在计算器之前" \
+    bash -c "[ \$(grep -n 'looks_like_tech_number_v663(line)' cpp/cli_quick_input.h | cut -d: -f1) -lt \$(grep -n 'is_calculator_input(line)' cpp/cli_quick_input.h | cut -d: -f1) ]"
+check "batch 的 # 注释必须带空白（#FF 是数据不是注释）" \
+    bash -c 'grep -q '\''line.rfind("# ", 0) == 0'\'' cpp/pinyin_ime_cli.cpp && ! grep -q "if (line.empty() || line\[0\] == '\''#'\'') {" cpp/pinyin_ime_cli.cpp'
+
 # v0.9.662：落盘补 fsync（rename 只保证不出半截文件，不保证内容落盘）+ 失败标记跨会话
 check "写临时文件后 fsync 文件（两个文件各一条）" \
     bash -c 'grep -q "fsync_file_durable(histTmp)" fcitx5-addon/pinyinime.cpp && grep -q "fsync_file_durable(dictTmp)" fcitx5-addon/pinyinime.cpp'
