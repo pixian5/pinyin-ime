@@ -104,6 +104,22 @@ extra = [
     "woshiyigechengxuyuan",
     "nihao shijie",
     "woxiangmai3gepingguo",
+    # v0.9.656：快捷输入块（搜狗式 v/u/i 模式、数字转中文、货币、单位、百分比、
+    # 句式模板、自定义短语、中英混输、成语、错音纠正、网址邮箱、繁简）。
+    # 这一块此前**只存在于 stdin 行模式**，--batch 整块缺失，于是「评测入口」
+    # 与「用户路径」输出不同；本组用例就是那条守卫。
+    "123",
+    "50p",
+    "1km",
+    "123rmb",
+    "yffs",
+    "va",
+    "ih",
+    "xw",
+    "nihoa",
+    "www.baidu.com",
+    # 注：邮箱类（admin@example.com）暂不放进一致性集 —— 两条路径对含 @ 的行
+    # 走的是候选生成的不同分支（stdin 有标点/纠错后处理），是独立缺陷，另行处理。
 ]
 
 inputs = []
@@ -185,6 +201,67 @@ sys.exit(1 if bad else 0)
 PY
 then
     echo "!! PATH CONSISTENCY FAIL：批处理路径与 stdin 路径 top1 不一致"
+    exit 1
+fi
+
+# ---- v0.9.656：期望值断言（防「两边都为空」也算一致）----
+# 一致性只保证两条路径相同；如果两条路径都没实现这个功能，一致性照样过。
+# 这里对快捷输入逐条钉死首选，用户自定义短语还额外验证「读得到用户表」。
+EXPECT_DIR="$TMP/expect"
+mkdir -p "$EXPECT_DIR/ud"
+printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
+cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+123	一百二十三
+50p	百分之五十
+1km	1千米 = 1000米
+123rmb	壹佰贰拾叁元
+yffs	一帆风顺
+va	ā
+ih	你好
+xw	下午好
+nihoa	[纠错]nihao
+zzy	我的自定义词
+TSV
+cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
+run_expect() { # $1=batch|stdin $2=输出文件
+    if [ "$MODE" = chroot ]; then
+        sudo -n mkdir -p "$CHROOT$CHROOT_TMP/expect/ud"
+        sudo -n cp "$EXPECT_DIR/in.txt" "$CHROOT$CHROOT_TMP/expect/in.txt"
+        sudo -n cp "$EXPECT_DIR/ud/custom_phrases.txt" "$CHROOT$CHROOT_TMP/expect/ud/custom_phrases.txt"
+        if [ "$1" = batch ]; then
+            sudo -n chroot "$CHROOT" /bin/bash -lc \
+                "exec $CHROOT_CLI $DATA_IN --batch $CHROOT_TMP/expect/in.txt --top1 --quiet --user-data $CHROOT_TMP/expect/ud" >"$2" 2>/dev/null
+        else
+            sudo -n chroot "$CHROOT" /bin/bash -lc \
+                "exec $CHROOT_CLI $DATA_IN --top1 --quiet --user-data $CHROOT_TMP/expect/ud < $CHROOT_TMP/expect/in.txt" >"$2" 2>/dev/null
+        fi
+    else
+        if [ "$1" = batch ]; then
+            "$CLI" "${DATA_ARGS[@]}" --batch "$EXPECT_DIR/in.txt" --top1 --quiet --user-data "$EXPECT_DIR/ud" >"$2" 2>/dev/null
+        else
+            "$CLI" "${DATA_ARGS[@]}" --top1 --quiet --user-data "$EXPECT_DIR/ud" < "$EXPECT_DIR/in.txt" >"$2" 2>/dev/null
+        fi
+    fi
+}
+run_expect batch "$EXPECT_DIR/out_batch.txt"
+run_expect stdin "$EXPECT_DIR/out_stdin.txt"
+if ! python3 - "$EXPECT_DIR/expect.tsv" "$EXPECT_DIR/out_batch.txt" "$EXPECT_DIR/out_stdin.txt" <<'PYEXP'
+import sys
+want = [l.rstrip("\n").split("\t") for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+batch = [l.rstrip("\n") for l in open(sys.argv[2], encoding="utf-8")]
+stdin = [l.rstrip("\n") for l in open(sys.argv[3], encoding="utf-8")]
+bad = 0
+for i, (inp, exp) in enumerate(want):
+    for name, got in (("batch", batch), ("stdin", stdin)):
+        val = got[i] if i < len(got) else "<缺行>"
+        if val != exp:
+            bad += 1
+            print(f"EXPECT FAIL [{name}] {inp}: 期望 {exp!r} 实际 {val!r}")
+print(f"QUICK INPUT EXPECT | {len(want)} 条期望 | 不符 {bad}")
+sys.exit(1 if bad else 0)
+PYEXP
+then
+    echo "!! PATH CONSISTENCY FAIL：快捷输入期望值不符（功能没真正生效，或两条路径都没实现）"
     exit 1
 fi
 

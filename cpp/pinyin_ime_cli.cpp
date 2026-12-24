@@ -93,6 +93,7 @@
 #define PINYINIME_VERSION "unknown"
 #endif
 #include "quick_input.h"
+#include "cli_quick_input.h"  // v0.9.656：快捷输入块（batch 与行模式共用一份）
 
 #ifdef __unix__
 #include <sys/select.h>
@@ -875,9 +876,58 @@ std::string chinese_punct(char ch) {
 }
 
 // 上屏一行已提交文本（先清掉状态行再打印，保证状态线始终在底部）。
+// v0.9.656：只在**终端**上清行。原来无条件打 "\r\x1b[2K"，于是
+// `cli < in.txt > out.txt` 的每一行都以 \r 开头 —— Python 文本模式的通用换行把 \r
+// 也当行结束符，一行会被读成两行（scripts/path_consistency_test.sh 实测 55 行输入读成 56 行），
+// awk/grep -c 之类的行计数同样错位。管道里必须是纯文本。
 void output_line(const std::string &s) {
-    std::cout << "\r\x1b[2K" << s << "\n";
+    if (::isatty(STDOUT_FILENO)) std::cout << "\r\x1b[2K";
+    std::cout << s << "\n";
     std::cout.flush();
+}
+
+// v0.9.656：快捷输入结果打印（行模式口径：制表符分隔，终端上先清行）。
+void emit_fields(const std::vector<std::string> &fields) {
+    if (::isatty(STDOUT_FILENO)) std::cout << "\r\x1b[2K";
+    for (size_t i = 0; i < fields.size(); ++i) {
+        if (i) std::cout << '\t';
+        std::cout << fields[i];
+    }
+    std::cout << '\n';
+}
+
+// v0.9.656：快捷输入结果打印（批处理口径：与候选分支一致地遵守 --top1 / --top-k / --json）。
+void emit_fields_batch(const std::vector<std::string> &fields, bool top1Only, int topK, bool jsonOutput) {
+    if (top1Only) {
+        if (!fields.empty()) std::cout << fields[0];
+        std::cout << '\n';
+        return;
+    }
+    if (topK > 0) {
+        const size_t limit = std::min(static_cast<size_t>(topK), fields.size());
+        for (size_t i = 0; i < limit; ++i) {
+            if (i) std::cout << '\t';
+            std::cout << fields[i];
+        }
+        std::cout << '\n';
+        return;
+    }
+    if (jsonOutput) {
+        std::cout << '[';
+        for (size_t i = 0; i < fields.size(); ++i) {
+            if (i) std::cout << ',';
+            std::cout << '"';
+            for (char c : fields[i]) {
+                if (c == '"') std::cout << "\\\"";
+                else if (c == '\\') std::cout << "\\\\";
+                else std::cout << c;
+            }
+            std::cout << '"';
+        }
+        std::cout << "]\n";
+        return;
+    }
+    emit_fields(fields);
 }
 
 // ---- 交互模式（termios raw mode，Linux / BSD）----
@@ -3154,6 +3204,20 @@ int main(int argc, char **argv) {
                     continue;
                 }
             }
+            // v0.9.656：批处理也要走同一份快捷输入判定。
+            // 原来这块只有 stdin 行模式有，`--batch` 整块缺失 —— 同一个输入两边结果不同
+            // （`123`：一百二十三 vs 空白；`yffs`：一帆风顺 vs 原样回显），
+            // 而 bench/eval、peak30、路径一致性等评测全走 --batch，等于量错了路径。
+            {
+                const auto quick = pinyin_ime::cli_quick_input(
+                    line, userDataDir + "/custom_phrases.txt");
+                if (quick.handled) {
+                    if (!quick.segHint.empty()) std::cerr << "[分词] " << quick.segHint << "\n";
+                    emit_fields_batch(quick.fields, top1Only, topK, jsonOutput);
+                    continue;
+                }
+                if (!quick.segHint.empty()) std::cerr << "[分词] " << quick.segHint << "\n";
+            }
             // v0.9.113: 若命中 boost 预设（已知中文简拼，如 yyds=永远的神），
             // 不判为英文（yy 双写在 yyds/yy 中是合法简拼，不是英文双写）。
             {
@@ -3915,212 +3979,18 @@ int main(int argc, char **argv) {
                 }
                 ensureFullEngine();
             }
-            // 搜狗式快捷输入：v模式/u模式/Tab补全/日期/时间/计算器/数字转中文
+            // v0.9.656：快捷输入的判定与结果组装搬到 cpp/cli_quick_input.h，
+            // 与 --batch 共用同一份（原来这里 190 行，batch 里整块不存在）。
             {
-                std::string compactRaw;
-                compactRaw.reserve(line.size());
-                for (char c : line) if (c >= 'a' && c <= 'z') compactRaw.push_back(c);
-                // v模式符号（va→āáǎà, vb→【】, vc→♠♥ ...）
-                if (pinyin_ime::is_v_mode(line)) {
-                    std::string sub = line.substr(1);
-                    auto [syms, label] = pinyin_ime::v_mode_lookup(sub);
-                    if (!syms.empty()) {
-                        for (size_t ci = 0; ci < syms.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << syms[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
+                const auto quick = pinyin_ime::cli_quick_input(
+                    line, userDataDir + "/custom_phrases.txt");
+                if (quick.handled) {
+                    // v0.9.656：行模式也要遵守 --top1 / --top-k / --json ——
+                    // 原来这里无条件打全部字段，于是同一条输入在 --top1 下与 --batch 行数/内容都不同。
+                    emit_fields_batch(quick.fields, top1Only, topK, jsonOutput);
+                    continue;
                 }
-                // u模式笔画输入（uhsp→横竖撇→仁亿什...）
-                if (pinyin_ime::is_u_mode(line)) {
-                    std::string strokes = line.substr(1);
-                    auto chars = pinyin_ime::u_mode_lookup(strokes);
-                    if (!chars.empty()) {
-                        for (size_t ci = 0; ci < chars.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << chars[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // i模式快捷短语（ih→你好 ix→谢谢 iz→再见）
-                if (pinyin_ime::is_i_mode(line)) {
-                    std::string abbr = line.substr(1);
-                    auto phrases = pinyin_ime::i_mode_lookup(abbr);
-                    if (!phrases.empty()) {
-                        for (size_t ci = 0; ci < phrases.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << phrases[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // Tab英文补全（至少3字符，且首选不等于输入本身）
-                if (pinyin_ime::is_english_input(line) && line.size() >= 5) {
-                    auto words = pinyin_ime::tab_complete(line);
-                    if (!words.empty() && words[0] != line) {
-                        for (size_t ci = 0; ci < words.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << words[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // 纯数字转中文（123→一百二十三/壹佰贰拾叁）
-                {
-                    auto numResults = pinyin_ime::number_candidates(line);
-                    if (!numResults.empty()) {
-                        for (size_t ci = 0; ci < numResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << numResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // 日期/时间
-                {
-                    std::string dtResult = pinyin_ime::datetime_lookup(compactRaw);
-                    if (!dtResult.empty()) {
-                        output_line(dtResult);
-                        continue;
-                    }
-                }
-                // 计算器
-                if (pinyin_ime::is_calculator_input(line)) {
-                    std::string calcResult = pinyin_ime::calculator_eval(line);
-                    if (!calcResult.empty()) {
-                        output_line(line + "=" + calcResult);
-                        continue;
-                    }
-                }
-                // 货币转换（123rmb → 壹佰贰拾叁元）
-                {
-                    auto curResults = pinyin_ime::currency_candidates(line);
-                    if (!curResults.empty()) {
-                        for (size_t ci = 0; ci < curResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << curResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // 单位换算（1km → 1千米=1000米）
-                {
-                    auto unitResults = pinyin_ime::unit_conversion(line);
-                    if (!unitResults.empty()) {
-                        for (size_t ci = 0; ci < unitResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << unitResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // 百分比转中文（50p → 百分之五十）
-                {
-                    std::string pctResult = pinyin_ime::percent_to_chinese(line);
-                    if (!pctResult.empty()) {
-                        output_line(pctResult);
-                        continue;
-                    }
-                }
-                // v0.9.129: 句式模板（xw→请问您需要什么帮助？, td→【待办】...）
-                {
-                    auto tmplResults = pinyin_ime::sentence_template_lookup(line);
-                    if (!tmplResults.empty()) {
-                        for (size_t ci = 0; ci < tmplResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << tmplResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // v0.9.126: 自定义快捷词（addr→地址, todo→【待办】, main→int main...）
-                {
-                    auto customResults = pinyin_ime::custom_phrase_lookup(line);
-                    if (!customResults.empty()) {
-                        for (size_t ci = 0; ci < customResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << customResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // v0.9.126: 中英文混输（hello→hello, py→python...）
-                {
-                    auto mixedResults = pinyin_ime::mixed_input_lookup(line);
-                    if (!mixedResults.empty()) {
-                        for (size_t ci = 0; ci < mixedResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << mixedResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // v0.9.126: 成语速查（yffs→一帆风顺, mdcg→马到成功...）
-                {
-                    auto idiomResults = pinyin_ime::idiom_lookup(line);
-                    if (!idiomResults.empty()) {
-                        for (size_t ci = 0; ci < idiomResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << idiomResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // v0.9.126: 错音纠正（nihoa→nihao, zhonggu→zhongguo...）
-                {
-                    auto typoResults = pinyin_ime::typo_correction_lookup(line);
-                    if (!typoResults.empty()) {
-                        // 输出纠正后的拼音提示
-                        for (size_t ci = 0; ci < typoResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << "[纠错]" << typoResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // v0.9.126: 繁简转换（输入 tf+简体文本 → 繁体）
-                // 搜狗式：输入 "tf" 前缀触发繁简转换
-                if (line.size() > 2 && line.substr(0, 2) == "tf") {
-                    std::string tradText = pinyin_ime::to_traditional(line.substr(2));
-                    if (!tradText.empty() && tradText != line.substr(2)) {
-                        output_line(tradText);
-                        continue;
-                    }
-                // v0.9.127: 网址/邮箱智能识别（www.baidu.com → 网址, admin@x.com → 邮箱）
-                {
-                    auto urlResults = pinyin_ime::smart_url_lookup(line);
-                    if (!urlResults.empty()) {
-                        for (size_t ci = 0; ci < urlResults.size(); ++ci) {
-                            if (ci > 0) std::cout << "\t";
-                            std::cout << urlResults[ci];
-                        }
-                        std::cout << "\n";
-                        continue;
-                    }
-                }
-                // v0.9.127: 拼音分词提示（长拼音串 → 分词显示）
-                {
-                    auto segHint = pinyin_ime::dp_pinyin_segment_hint(line); // v0.9.153: DP分词
-                    if (!segHint.empty()) {
-                        // 输出分词提示到 stderr，不干扰正常候选
-                        std::cerr << "[分词] " << segHint << "\n";
-                    }
-                }
-                }
+                if (!quick.segHint.empty()) std::cerr << "[分词] " << quick.segHint << "\n";
             }
             // --correct：先纠错再解码（C++ 原生，替换行模式每行 fork Python 的桥接）
             // v0.9.47: 数字→字母预处理（手机键盘误触）

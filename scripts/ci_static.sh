@@ -1436,6 +1436,26 @@ check "短语缓存不退回秒级 mtime" \
     bash -c "grep -q 'custom_phrase_lookup_ext' cpp/quick_input_typing.h && ! grep -q 'st_mtime)' cpp/quick_input_typing.h"
 check "短语缓存纳秒边界有单测" grep -q '同 size 同秒不同纳秒' cpp/quick_input_test.cpp
 
+# v0.9.656：快捷输入块必须两条路径共用一份。此前它只写在 stdin 行模式里，
+# `--batch` 整块缺失（`123` 一边一百二十三、一边空白），而评测全走 --batch。
+check "快捷输入块抽成共用头" test -f cpp/cli_quick_input.h
+check "批处理与行模式都调共用快捷输入" \
+    bash -c "[ \$(grep -c 'pinyin_ime::cli_quick_input(' cpp/pinyin_ime_cli.cpp) -ge 2 ]"
+check "两处调用都传用户短语表" \
+    bash -c "[ \$(grep -A2 'pinyin_ime::cli_quick_input(' cpp/pinyin_ime_cli.cpp | grep -c 'custom_phrases.txt') -ge 2 ]"
+check "共用块的自定义短语走用户表版本" grep -q 'custom_phrase_lookup_ext(' cpp/cli_quick_input.h
+check "共用块不退回只查内置短语" \
+    bash -c "! grep -qE 'custom_phrase_lookup\(' cpp/cli_quick_input.h"
+check "CLI 里不再有第二份快捷输入实现" \
+    bash -c "! grep -q 'is_v_mode(line)' cpp/pinyin_ime_cli.cpp"
+# 行模式/批处理的输出必须尊重 --top1/--json，否则同一输入两边行数与内容都不同。
+check "行模式快捷输入也是同一打印口径" \
+    grep -q 'emit_fields_batch(quick.fields, top1Only, topK, jsonOutput)' cpp/pinyin_ime_cli.cpp
+# 管道输出不许带清行转义（\r 会让 Python 文本模式把一行读成两行）。
+check "output_line 只在终端清行" \
+    bash -c "grep -A3 '^void output_line' cpp/pinyin_ime_cli.cpp | grep -q 'isatty(STDOUT_FILENO)'"
+check "路径一致性含快捷输入用例" grep -q 'QUICK INPUT EXPECT' scripts/path_consistency_test.sh
+
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
 check "选词后不许直接全量落盘" \

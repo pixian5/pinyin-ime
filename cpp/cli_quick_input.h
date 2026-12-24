@@ -1,0 +1,208 @@
+// cli_quick_input.h — CLI 行模式的「搜狗式快捷输入」判定块（v0.9.656 抽出共用）
+//
+// 为什么抽出来：
+//   `pinyin_ime_cli.cpp` 里有两条逐行处理路径 —— stdin 行模式与 `--batch`。快捷输入块
+//   （v/u/i 模式、数字转中文、货币、单位、百分比、日期、计算器、句式模板、自定义短语、
+//   中英混输、成语、错音纠正、繁简、网址/邮箱）此前**只写在 stdin 那条**里。
+//   于是同一个输入在 `--batch` 下完全不同的结果：`123` 在行模式是「一百二十三」，
+//   用 `--batch` 是一行空白；`yffs` 是「一帆风顺」vs 原样回显。
+//   而 `bench/eval.py`、peak30、路径一致性等评测**全走 `--batch`** ——
+//   也就是说评测数字衡量的不是用户真正走的路径（v0.9.548 踩过同族的坑：
+//   0.9.547 的重排只加进 batch，PEAK30 全绿而用户路径没生效）。
+//
+// 设计约束：
+//   - 纯判定 + 返回字段，不直接打印：两条路径各自的输出口径（--top1 / --json / 制表符）不变；
+//   - 分支顺序与原来 stdin 块**逐条一致**，不趁机改语义（顺序变了输出就会变）；
+//   - 自定义短语走 `custom_phrase_lookup_ext(line, phraseFilePath)`：原来用的是只查内置
+//     26 条、不读用户 `custom_phrases.txt` 的版本 —— 用户 `--phrase-add` 加的词
+//     在行模式里同样查不到（v0.9.649 只修了 addon 侧）。
+//
+// 已知遗留（本轮不动，见 docs/20261224-1730-批处理与用户路径不一致-豆包.md）：
+//   `smart_url_lookup` 与 `dp_pinyin_segment_hint` 原来被错写在 `tf` 前缀分支的内部，
+//   非 `tf` 开头的行根本走不到（网址/邮箱识别等于死代码）。本轮按原语义搬过来保持一致，
+//   单独列为下一步缺陷候选，避免「重构 + 顺手改语义」混在一起无法定位。
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "quick_input.h"  // 已在 namespace pinyin_ime 内 include 了 quick_input_rank.h
+
+namespace pinyin_ime {
+
+// 快捷输入判定结果。
+struct CliQuickInput {
+    bool handled = false;           // true = 该行已处理，调用方不要再走拼音解码
+    std::vector<std::string> fields; // 按上屏顺序的结果字段（通常 1 个，候选类多个）
+    std::string segHint;            // 非空 = 要在 stderr 打「[分词] …」提示（不影响 stdout）
+};
+
+inline CliQuickInput cli_quick_input(const std::string &line, const std::string &phraseFilePath) {
+    CliQuickInput out;
+    if (line.empty()) return out;
+
+    std::string compactRaw;
+    compactRaw.reserve(line.size());
+    for (char c : line)
+        if (c >= 'a' && c <= 'z') compactRaw.push_back(c);
+
+    // 1) v 模式符号（va→āáǎà, vb→【】, vc→♠♥ ...）
+    if (is_v_mode(line)) {
+        auto [syms, label] = v_mode_lookup(line.substr(1));
+        (void)label;
+        if (!syms.empty()) {
+            out.handled = true;
+            out.fields = std::move(syms);
+            return out;
+        }
+    }
+    // 2) u 模式笔画输入（uhsp→横竖撇→仁亿什...）
+    if (is_u_mode(line)) {
+        auto chars = u_mode_lookup(line.substr(1));
+        if (!chars.empty()) {
+            out.handled = true;
+            out.fields = std::move(chars);
+            return out;
+        }
+    }
+    // 3) i 模式快捷短语（ih→你好 ix→谢谢 iz→再见）
+    if (is_i_mode(line)) {
+        auto phrases = i_mode_lookup(line.substr(1));
+        if (!phrases.empty()) {
+            out.handled = true;
+            out.fields = std::move(phrases);
+            return out;
+        }
+    }
+    // 4) Tab 英文补全（至少 5 字符，且首选不等于输入本身）
+    if (is_english_input(line) && line.size() >= 5) {
+        auto words = tab_complete(line);
+        if (!words.empty() && words[0] != line) {
+            out.handled = true;
+            out.fields = std::move(words);
+            return out;
+        }
+    }
+    // 5) 纯数字转中文（123→一百二十三/壹佰贰拾叁）
+    {
+        auto numResults = number_candidates(line);
+        if (!numResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(numResults);
+            return out;
+        }
+    }
+    // 6) 日期/时间（用只含 a-z 的 compactRaw，date→日期这类拼音缩写靠它）
+    {
+        std::string dtResult = datetime_lookup(compactRaw);
+        if (!dtResult.empty()) {
+            out.handled = true;
+            out.fields.push_back(std::move(dtResult));
+            return out;
+        }
+    }
+    // 7) 计算器（1+1= → 1+1=2）
+    if (is_calculator_input(line)) {
+        std::string calcResult = calculator_eval(line);
+        if (!calcResult.empty()) {
+            out.handled = true;
+            out.fields.push_back(line + "=" + calcResult);
+            return out;
+        }
+    }
+    // 8) 货币转换（123rmb → 壹佰贰拾叁元）
+    {
+        auto curResults = currency_candidates(line);
+        if (!curResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(curResults);
+            return out;
+        }
+    }
+    // 9) 单位换算（1km → 1千米 = 1000米）
+    {
+        auto unitResults = unit_conversion(line);
+        if (!unitResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(unitResults);
+            return out;
+        }
+    }
+    // 10) 百分比转中文（50p → 百分之五十）
+    {
+        std::string pctResult = percent_to_chinese(line);
+        if (!pctResult.empty()) {
+            out.handled = true;
+            out.fields.push_back(std::move(pctResult));
+            return out;
+        }
+    }
+    // 11) 句式模板（xw→请问您需要什么帮助？, td→【待办】...）
+    {
+        auto tmplResults = sentence_template_lookup(line);
+        if (!tmplResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(tmplResults);
+            return out;
+        }
+    }
+    // 12) 自定义快捷词（内置 26 条 + 用户 custom_phrases.txt）
+    {
+        auto customResults = custom_phrase_lookup_ext(line, phraseFilePath);
+        if (!customResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(customResults);
+            return out;
+        }
+    }
+    // 13) 中英文混输（hello→hello, py→python...）
+    {
+        auto mixedResults = mixed_input_lookup(line);
+        if (!mixedResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(mixedResults);
+            return out;
+        }
+    }
+    // 14) 成语速查（yffs→一帆风顺, mdcg→马到成功...）
+    {
+        auto idiomResults = idiom_lookup(line);
+        if (!idiomResults.empty()) {
+            out.handled = true;
+            out.fields = std::move(idiomResults);
+            return out;
+        }
+    }
+    // 15) 错音纠正（nihoa→nihao, zhonggu→zhongguo...）
+    {
+        auto typoResults = typo_correction_lookup(line);
+        if (!typoResults.empty()) {
+            out.handled = true;
+            for (auto &t : typoResults) out.fields.push_back("[纠错]" + t);
+            return out;
+        }
+    }
+    // 16) 繁简转换（tf 前缀 + 简体文本 → 繁体）
+    if (line.size() > 2 && line.substr(0, 2) == "tf") {
+        std::string tradText = to_traditional(line.substr(2));
+        if (!tradText.empty() && tradText != line.substr(2)) {
+            out.handled = true;
+            out.fields.push_back(std::move(tradText));
+            return out;
+        }
+        // 17) 网址/邮箱智能识别 —— 原实现写在这个 tf 分支内部，非 tf 行走不到（已记入待修）
+        {
+            auto urlResults = smart_url_lookup(line);
+            if (!urlResults.empty()) {
+                out.handled = true;
+                out.fields = std::move(urlResults);
+                return out;
+            }
+        }
+        // 18) 拼音分词提示（只打 stderr，不消费该行）
+        out.segHint = dp_pinyin_segment_hint(line);
+    }
+    return out;
+}
+
+}  // namespace pinyin_ime

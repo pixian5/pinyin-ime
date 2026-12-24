@@ -1,3 +1,23 @@
+pinyin-ime (0.9.656-1) unstable; urgency=medium
+
+  * 修：--batch 完全缺「快捷输入」块，与行模式/交互模式输出不同。
+    数字转中文、百分比、货币、单位、日期、计算器、句式模板、自定义短语、中英混输、
+    成语、错音纠正、繁简、v/u/i 模式此前只写在 stdin 行模式里，--batch 整块不存在：
+    同一个 `123` 行模式出「一百二十三」、--batch 出空白；`yffs` 是「一帆风顺」vs 原样回显。
+    而 bench/eval、peak30、路径一致性等评测全走 --batch —— 评测衡量的不是用户走的路径。
+  * 修：自定义短语在行模式下只查内置 26 条、不读 $UserDataDir/custom_phrases.txt，
+    `--phrase-add` 加的词在行模式里查不到（v0.9.649 只修了 addon 侧）。
+  * 修：output_line 无条件输出清行转义 "\r\x1b[2K"，管道/重定向输出被污染：
+    `cli < in.txt > out.txt` 每行以 \r 开头，Python 文本模式把 \r 当行结束符，
+    55 行输入被读成 56 行。改为只在终端（isatty）清行。
+  * 修法：把 190 行快捷输入判定抽到 cpp/cli_quick_input.h，两条路径共用一份；
+    分支顺序逐条保持原样，只把打印换成返回字段（各自输出口径不变）。
+  * 门禁：path_consistency_test 增加 11 条快捷输入用例（原先只有拼音句），
+    修复前实测把 55 行输入读成 56 行 + top1 不一致，修复后逐行一致；
+    ci_static 增加守卫锁住「两条路径都调同一函数」。
+
+ -- Doubao <doubao@example.com>  Thu, 24 Dec 2026 17:40:00 +0800
+
 pinyin-ime (0.9.655-1) unstable; urgency=medium
 
   * 修：短语缓存只按「秒级 mtime」判定失效，同一秒内改文件且字节数不变时缓存不失效。
