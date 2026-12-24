@@ -457,6 +457,63 @@ inline std::vector<std::string> number_candidates(const std::string &input) {
 }
 
 // ── v0.9.123 货币转换 ──────────────────────────────────────────
+// ── v0.9.661：金额数字解析 ─────────────────────────────────────
+// `$1,234.56`、`¥99.9`、`99.5%` 此前整行被吞成空白 —— 货币与百分号都只吃「纯整数」。
+// 这里把「千分位 + 一个小数点」统一解析成「整数位串 + 小数位串」，供两处复用。
+// 千分位严格校验（首段 1-3 位、后续每组恰好 3 位），避免把 `1,2,3` 当成 123。
+inline bool parse_amount_v661(const std::string &s, std::string &intDigits, std::string &frac) {
+    intDigits.clear();
+    frac.clear();
+    if (s.empty()) return false;
+    size_t dot = s.find('.');
+    if (dot != std::string::npos && s.find('.', dot + 1) != std::string::npos) return false;
+    std::string left = dot == std::string::npos ? s : s.substr(0, dot);
+    std::string right = dot == std::string::npos ? std::string() : s.substr(dot + 1);
+    if (left.empty()) return false;
+    // 左半：按逗号分组校验
+    std::vector<std::string> groups;
+    std::string cur;
+    for (char c : left) {
+        if (c == ',') { groups.push_back(cur); cur.clear(); continue; }
+        if (c < '0' || c > '9') return false;
+        cur.push_back(c);
+    }
+    groups.push_back(cur);
+    if (groups[0].empty() || groups[0].size() > 3) return false;
+    for (size_t i = 1; i < groups.size(); ++i)
+        if (groups[i].size() != 3) return false;
+    for (auto &g : groups) intDigits += g;
+    // 右半：全是数字（小数位，最多保留 4 位，够金额/百分比用）
+    if (right.size() > 4) return false;
+    for (char c : right)
+        if (c < '0' || c > '9') return false;
+    frac = right;
+    return true;
+}
+
+// v0.9.661：金额统一格式化 —— 整数位按用户原样（保留千分位），小数补齐两位
+inline std::string money_amount_str_v661(const std::string &rawNum, const std::string &frac) {
+    std::string left = rawNum;
+    const size_t dot = left.find('.');
+    if (dot != std::string::npos) left = left.substr(0, dot);
+    std::string f = frac;
+    if (f.size() > 2) f = f.substr(0, 2);
+    while (f.size() < 2) f.push_back('0');
+    return left + "." + f;
+}
+
+// v0.9.661：人民币角分读法 —— 带小数的钱此前只读整数位（`12,345.67元` 丢掉 6 角 7 分）
+inline std::string cny_jiao_fen_v661(const std::string &frac) {
+    static const char *kUpper[] = {"零", "壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖"};
+    std::string f = frac;
+    while (f.size() < 2) f.push_back('0');
+    const int jiao = f[0] - '0', fen = f[1] - '0';
+    std::string out;
+    if (jiao) out += std::string(kUpper[jiao]) + "角";
+    if (fen) out += std::string(jiao ? "" : "零") + kUpper[fen] + "分";
+    return out;
+}
+
 // 输入 "123rmb" → ["壹佰贰拾叁元", "123.00元"]
 // 输入 "123$"  → ["$123.00"]
 // 输入 "123usd"→ ["123.00美元", "$123.00"]
@@ -472,18 +529,23 @@ inline std::vector<std::string> currency_candidates(const std::string &input) {
             const size_t plen = std::string(pfx.sym).size();
             if (input.size() <= plen || input.compare(0, plen, pfx.sym) != 0) continue;
             std::string rest = input.substr(plen);
-            bool allDigits = !rest.empty();
-            for (char c : rest) if (c < '0' || c > '9') { allDigits = false; break; }
-            if (!allDigits) continue;
-            return {std::string(pfx.sym) + rest + pfx.suffix};
+            // v0.9.661：允许千分位与小数（`$1,234.56` 此前整行空白、`¥99.9` 原样不识别）
+            std::string intDigits, frac;
+            if (!parse_amount_v661(rest, intDigits, frac)) continue;
+            return {std::string(pfx.sym) + money_amount_str_v661(rest, frac)};
         }
     }
-    // 提取数字前缀和货币后缀
+    // 提取数字前缀和货币后缀（v0.9.661：数字前缀允许千分位与小数）
     size_t i = 0;
-    while (i < input.size() && input[i] >= '0' && input[i] <= '9') ++i;
+    while (i < input.size() && ((input[i] >= '0' && input[i] <= '9') || input[i] == ',' ||
+                                (input[i] == '.' && input.find('.', i + 1) == std::string::npos)))
+        ++i;
     if (i == 0 || i == input.size()) return {};
     std::string numstr = input.substr(0, i);
     std::string suffix = input.substr(i);
+    std::string intDigits661, frac661;
+    if (!parse_amount_v661(numstr, intDigits661, frac661)) return {};
+    numstr = intDigits661 + (frac661.empty() ? std::string() : "." + frac661);
     long long n = std::atoll(numstr.c_str());
     if (n > 999999999999LL) return {};
 
@@ -492,23 +554,27 @@ inline std::vector<std::string> currency_candidates(const std::string &input) {
     std::string sfx;
     for (char c : suffix) sfx += static_cast<char>(std::tolower(c));
 
+    // v0.9.661：金额里的小数参与输出（整数金额的输出保持不变）
+    const std::string rawNum = input.substr(0, i);
+    const std::string amt = money_amount_str_v661(rawNum, frac661);
+    const std::string jiaoFen = cny_jiao_fen_v661(frac661);
     if (sfx == "rmb" || sfx == "r" || sfx == "元") {
         // v0.9.657：`100元` 此前整行丢成空白（只认 rmb/r 后缀）
         std::string upper = num_to_chinese_upper(n);
-        result.push_back(upper + "元");
-        result.push_back(numstr + ".00元");
+        result.push_back(jiaoFen.empty() ? upper + "元" : upper + "元" + jiaoFen);
+        result.push_back(amt + "元");
     } else if (suffix == "$" || sfx == "usd") {
-        result.push_back("$" + numstr + ".00");
-        if (sfx == "usd") result.push_back(numstr + ".00美元");
+        result.push_back("$" + amt);
+        if (sfx == "usd") result.push_back(amt + "美元");
     } else if (suffix == "€" || sfx == "eur") {
-        result.push_back("€" + numstr + ".00");
-        if (sfx == "eur") result.push_back(numstr + ".00欧元");
+        result.push_back("€" + amt);
+        if (sfx == "eur") result.push_back(amt + "欧元");
     } else if (suffix == "¥" || sfx == "jpy") {
-        result.push_back("¥" + numstr + ".00");
-        if (sfx == "jpy") result.push_back(numstr + ".00日元");
+        result.push_back("¥" + amt);
+        if (sfx == "jpy") result.push_back(amt + "日元");
     } else if (suffix == "£" || sfx == "gbp") {
-        result.push_back("£" + numstr + ".00");
-        if (sfx == "gbp") result.push_back(numstr + ".00英镑");
+        result.push_back("£" + amt);
+        if (sfx == "gbp") result.push_back(amt + "英镑");
     }
     return result;
 }
@@ -581,13 +647,23 @@ inline bool is_unit_conversion(const std::string &input) {
 inline std::string percent_to_chinese(const std::string &input) {
     if (input.empty()) return "";
     size_t i = 0;
-    while (i < input.size() && input[i] >= '0' && input[i] <= '9') ++i;
+    while (i < input.size() && ((input[i] >= '0' && input[i] <= '9') || input[i] == '.')) ++i;
     if (i == 0 || i >= input.size()) return "";
     if (input[i] != 'p' && input[i] != 'P') return "";
     if (i + 1 != input.size()) return "";
-    long long n = std::atoll(input.substr(0, i).c_str());
+    // v0.9.661：允许小数（`99.5%` 此前整行空白）。整数位走中文读法，小数位逐位读。
+    std::string intDigits, frac;
+    if (!parse_amount_v661(input.substr(0, i), intDigits, frac)) return "";
+    if (intDigits.size() > 6) return "";
+    long long n = std::atoll(intDigits.c_str());
     if (n > 999999) return "";
-    return "百分之" + num_to_chinese_lower(n);
+    std::string out = "百分之" + num_to_chinese_lower(n);
+    if (!frac.empty()) {
+        static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        out += "点";
+        for (char c : frac) out += kDigit[c - '0'];
+    }
+    return out;
 }
 
 inline bool is_percent_input(const std::string &input) {

@@ -1499,6 +1499,17 @@ check "非拼音行原样透传" \
 check "错音纠正只认纯小写拼音" \
     bash -c "grep -q '只纠正「纯小写拼音」' cpp/quick_input_modes.h"
 
+# v0.9.661：带小数的钱（$1,234.56 整行空白、12,345.67元 丢角分）、小数百分比（99.5% 整行空白）、
+# 括号里只有一个数（(3) 掉括号）。守卫钉「新分支在位 + 顺序 + 千分位严格校验」。
+check "货币/百分比共用金额解析（千分位+小数）" \
+    bash -c "grep -q 'parse_amount_v661' cpp/quick_input_core.h"
+check "人民币小数读角分" \
+    bash -c "grep -q 'cny_jiao_fen_v661' cpp/quick_input_core.h"
+check "括号里只有一个数不进计算器" \
+    bash -c "grep -q 'looks_like_parenthesized_number_v661(input)' cpp/quick_input_boost.h && grep -q 'looks_like_parenthesized_number_v661' cpp/quick_input_boost.h"
+check "括号分支在计算器之前" \
+    bash -c "[ \$(grep -n '6.75) v0.9.661' cpp/cli_quick_input.h | cut -d: -f1) -lt \$(grep -n 'is_calculator_input(line)' cpp/cli_quick_input.h | cut -d: -f1) ]"
+
 # v0.9.650：用户数据落盘不许挂在「每次选词」上（实测每次全量重写 17-43ms）。
 # 这四条锁住：选词只置脏、空闲才落盘、按键入口真的调了、落盘后清标记。
 check "选词后不许直接全量落盘" \

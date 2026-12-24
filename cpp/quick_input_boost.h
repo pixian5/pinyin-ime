@@ -1404,6 +1404,20 @@ inline bool looks_like_dotted_number_v659(const std::string& input) {
     return hadV ? dots >= 1 : dots >= 2;
 }
 
+// v0.9.661：`(3)`、`(3.5)` 这种「括号里只有一个数」不是算式 —— 此前括号被吃掉只剩 `3`，
+// 用户打的是带括号的编号/单位，结果括号没了。整串只有一对括号包一个数，就交给后面的透传。
+inline bool looks_like_parenthesized_number_v661(const std::string& input) {
+    if (input.size() < 3 || input.front() != '(' || input.back() != ')') return false;
+    bool sawDot = false, sawDigit = false;
+    for (size_t i = 1; i + 1 < input.size(); ++i) {
+        char c = input[i];
+        if (c >= '0' && c <= '9') { sawDigit = true; continue; }
+        if (c == '.' && !sawDot) { sawDot = true; continue; }
+        return false;
+    }
+    return sawDigit;
+}
+
 inline std::vector<std::string> smart_calculator_v173(const std::string& input) {
     std::vector<std::string> result;
     if (input.empty() || input.size() < 3) return result;
@@ -1418,6 +1432,8 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
     // v0.9.657：日期不是算式。`2026-12-24` 会被算成 1990、`12-24` 算成 -12 ——
     // 用户打一个日期，拿到一个不相干的数字，还没有任何提示。这里只放行真正的算式。
     if (looks_like_date_v657(input)) return result;
+    // v0.9.661：`(3)` 不是算式（括号被丢掉，只剩 3）
+    if (looks_like_parenthesized_number_v661(input)) return result;
     // v0.9.659：版本号 / IP 不是算式（`1.2.3` 曾被算成 1.2、`192.168.1.1` 算成 192.168）
     if (looks_like_dotted_number_v659(input)) return result;
     // v0.9.658：`50%` 不是算式（此前被算成 0）。只有带别的运算符时才算。

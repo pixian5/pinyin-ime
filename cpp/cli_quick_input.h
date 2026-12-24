@@ -426,6 +426,22 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             }
         }
     }
+    // 6.75) v0.9.661：`(3)`、`(3.5)` —— 括号里只有一个数不是算式，此前括号被吃掉只剩 `3`
+    if (line.size() >= 3 && line.front() == '(' && line.back() == ')') {
+        bool innerOk = true, sawDot = false;
+        for (size_t i = 1; i + 1 < line.size(); ++i) {
+            char c = line[i];
+            if (c >= '0' && c <= '9') continue;
+            if (c == '.' && !sawDot) { sawDot = true; continue; }
+            innerOk = false;
+            break;
+        }
+        if (innerOk) {
+            out.handled = true;
+            out.fields.push_back(line);
+            return out;
+        }
+    }
     // 7) 计算器（1+1= → 1+1=2）
     // v0.9.660：带前导 + 的号码（+86）不是算式 —— 此前输出 `+86=86`，交给末尾原样透传
     if (is_calculator_input(line) && !(line.size() >= 2 && line[0] == '+')) {

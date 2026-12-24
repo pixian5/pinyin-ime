@@ -2724,6 +2724,45 @@ int main() {
         check("v660 不误伤 qi'an", !line_looks_non_pinyin_v660("qi'an"));
         check("v660 5'10\" 判为非拼音", line_looks_non_pinyin_v660("5'10\""));
     }
+
+    // ── v0.9.661：小数金额 / 小数百分比 / 括号里只有一个数 ──────────────
+    {
+        auto q = [](const std::string &in) {
+            auto r = cli_quick_input(in, TP("v661_phrases.txt"));
+            return r.fields.empty() ? std::string() : r.fields[0];
+        };
+
+        // 带小数的钱：`$1,234.56` 此前整行空白、`99.5%` 此前整行空白
+        check("v661 $1,234.56 保留千分位", currency_candidates("$1,234.56")[0] == "$1,234.56");
+        check("v661 ¥99.9 补两位", currency_candidates("¥99.9")[0] == "¥99.90");
+        check("v661 ¥1,000 保留千分位", currency_candidates("¥1,000")[0] == "¥1,000.00");
+        // 人民币带小数要读出角分，此前只读整数位（`12,345.67元` → 丢 6 角 7 分）
+        check("v661 12,345.67元 读角分",
+              currency_candidates("12,345.67元")[0] == "壹万贰仟叁佰肆拾伍元陆角柒分");
+        check("v661 123.45元 读角分", currency_candidates("123.45元")[0] == "壹佰贰拾叁元肆角伍分");
+        check("v661 100.00元 仍读整数", currency_candidates("100.00元")[0] == "壹佰元");
+        // 不能误伤：整数金额与原有写法输出不变
+        check("v661 不误伤 $100", currency_candidates("$100")[0] == "$100.00");
+        check("v661 不误伤 100元", currency_candidates("100元")[0] == "壹佰元");
+
+        // 小数百分比
+        check("v661 99.5p 读小数", percent_to_chinese("99.5p") == "百分之九十九点五");
+        check("v661 不误伤 50p", percent_to_chinese("50p") == "百分之五十");
+        check("v661 99.5% 整行走百分比", q("99.5%") == "百分之九十九点五");
+
+        // 括号里只有一个数不是算式（此前括号被吃掉只剩 3）
+        check("v661 (3) 保留括号", q("(3)") == "(3)");
+        check("v661 (3.5) 保留括号", q("(3.5)") == "(3.5)");
+        check("v661 不误伤 (1+2)*3", q("(1+2)*3") == "(1+2)*3=9");
+        check("v661 (约3个) 原样", q("(约3个)") == "(约3个)");
+
+        // 金额解析：千分位必须严格分组，避免把 1,2,3 当成 123
+        std::string ip, fr;
+        check("v661 解析 1,234.56", parse_amount_v661("1,234.56", ip, fr) && ip == "1234" && fr == "56");
+        check("v661 拒绝 1,2,3", !parse_amount_v661("1,2,3", ip, fr));
+        check("v661 拒绝 12,,3", !parse_amount_v661("12,,3", ip, fr));
+        check("v661 拒绝两个小数点", !parse_amount_v661("1.2.3", ip, fr));
+    }
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }
