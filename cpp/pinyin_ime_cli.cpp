@@ -902,19 +902,24 @@ inline std::string normalize_punct_v684(const std::string &in) {
     return out;
 }
 
+// 只处理**行尾**连续标点：从尾部往前剥，剥到第一个非标点字符为止。
+// 为什么不管中间：`nihao,jintian` 用户想打「你好，今天」，逗号若吸收后续内容，
+// 后面那段 `jintian` 就不再解码（实测退化成 `你好，jintian`，bench 快照当场红）。
+// 行尾标点才是不解自明会被吞掉的那一类（`nihao。` → 「你好」）。
 // 返回 true 表示「纯标点行」（拼音部分为空）—— 调用方直接上屏 punctOut。
 inline bool split_punct_suffix_v684(const std::string &in, std::string &pinyinOut,
                                     std::string &punctOut) {
     pinyinOut.clear();
     punctOut.clear();
     const std::string line = normalize_punct_v684(in);
-    bool inPunct = false;
-    for (char c : line) {
-        std::string p = chinese_punct(c);
-        if (!p.empty()) { inPunct = true; punctOut += p; }
-        else if (!inPunct) pinyinOut.push_back(c);
-        else punctOut.push_back(c);  // 标点后的非标点字符也归标点部分（如引号内容）
+    size_t cut = line.size();
+    while (cut > 0) {
+        std::string p = chinese_punct(line[cut - 1]);
+        if (p.empty()) break;
+        punctOut.insert(0, p);  // 保序：从尾部往前剥，往头部插
+        --cut;
     }
+    pinyinOut = line.substr(0, cut);
     return pinyinOut.empty() && !punctOut.empty();
 }
 

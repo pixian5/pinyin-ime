@@ -1929,6 +1929,8 @@ check "全角标点归一表齐全（11 个）" \
     bash -c 'grep -qF "normalize_punct_v684" cpp/pinyin_ime_cli.cpp && for c in "。" "，" "！" "？" "；" "：" "、" "（" "）" "【" "】"; do grep -qF "{\"$c\"" cpp/pinyin_ime_cli.cpp || exit 1; done'
 check "标点拆分只有一份实现（两条路径共用）" \
     bash -c 'grep -qF "split_punct_suffix_v684" cpp/pinyin_ime_cli.cpp && [ "$(grep -c "split_punct_suffix_v684(line, pinyinPart, punctPart)" cpp/pinyin_ime_cli.cpp)" -eq 2 ]'
+check "只剥行尾标点（中间标点不吸收后续，nihao,jintian 仍解码）" \
+    bash -c 'grep -qF "只处理**行尾**连续标点" cpp/pinyin_ime_cli.cpp && grep -qF "punctOut.insert(0, p)" cpp/pinyin_ime_cli.cpp && grep -qE "nihao,jintian" bench/snapshots/cli_cases.txt'
 check "batch 三条输出分支都拼行尾标点" \
     bash -c 'q=$(printf "\042"); n=$(grep -c "_line_punct_suffix" cpp/pinyin_ime_cli.cpp); [ "$n" -ge 8 ]'
 check "英文短路也拼标点（不再只打 line）" \
