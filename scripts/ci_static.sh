@@ -1919,6 +1919,22 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.683：`12/25` 是除法也是 12 月 25 日、`10-20` 是减法也是 10 到 20 —— 此前只有算式一条路。
+# 修法是「只追加备选、绝不动首列」，所以最怕两件事：①有人手滑把备选插到首位（改产品行为）；
+# ②两层（boost_v11 算小数字 / cli_quick_input 算大数字）只改了一层，行为割裂。
+# 守四件事：①helper 在公共头 core 里（两层都能用）；②两层都调了 alt_reading_v683；
+# ③幂等：备选绝不等于首列；④保守负例（25/12、12/32、01/02、8-3）一条都不许加。
+check "另一种读法的 helper 放在公共头（boost 与 cli 都能用）" \
+    bash -c "grep -qF 'alt_reading_v683' cpp/quick_input_core.h && grep -qF 'numeric_pair_v683' cpp/quick_input_core.h && grep -qF 'numeric_triple_v683' cpp/quick_input_core.h"
+check "两层都接了备选（boost_v11 与 cli_quick_input）" \
+    bash -c "grep -qF 'alt_reading_v683(input)' cpp/quick_input_boost.h && grep -qF 'alt_reading_v683(core)' cpp/cli_quick_input.h"
+check "备选只 push_back 到末尾（不许插首位）" \
+    bash -c "grep -qF 'out.fields.push_back(alt)' cpp/cli_quick_input.h && grep -qF 'calc.push_back(alt)' cpp/quick_input_boost.h"
+check "保守负例钉住（月份/日期越界、前导零、非范围一律不加）" \
+    bash -c "grep -qF 'v683 25/12 无备选' cpp/quick_input_test.cpp && grep -qF 'v683 12/32 无备选' cpp/quick_input_test.cpp && grep -qF 'v683 01/02 无备选' cpp/quick_input_test.cpp && grep -qF 'v683 8-3 无备选' cpp/quick_input_test.cpp"
+check "首列不变钉住（top1 期望仍是算式结果）" \
+    bash -c "grep -qE '12/25.12/25=0.48' scripts/path_consistency_test.sh && grep -qE '10-20.10-20=-10' scripts/path_consistency_test.sh"
+
 # v0.9.682：`1,234.56km`（千分位 + 单位）整行透传 —— 同内容不写逗号能换算，写了逗号反而废。
 # 根因是两个函数各管一半：`strip_thousands` 要整行纯数字、`unit_conversion` 不认逗号。
 # 守三件事：①`strip_thousands_units` 存在且只切尾部字母；②分支 6.455 在 6.46 之前（先于小数）；

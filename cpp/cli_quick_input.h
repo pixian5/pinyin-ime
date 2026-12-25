@@ -946,6 +946,16 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     // 纯标点行（`。` 单独一个）不是快捷输入，交回上层按标点处理
     if (core.empty()) return out;
     out = cli_quick_input_core(core, phraseFilePath);
+    // v0.9.683：只给算式类结果追加另一种读法（日期 / 范围），首列一字不动。
+    if (out.handled && !out.fields.empty()) {
+        // 门禁用「输入本身是不是算式形态」：算式分支的输出来路有三种
+        // （`12/25=0.48` 带原样前缀、`3/4`→`0.75` 裸小数、`10-20`→`-10` 裸负数），
+        // 按输出形态匹配会漏掉后两种。
+        if (is_calculator_input(core)) {
+            std::string alt = alt_reading_v683(core);
+            if (!alt.empty() && alt != out.fields.front()) out.fields.push_back(alt);
+        }
+    }
     if (out.handled && !tailPunct.empty()) {
         for (auto &f : out.fields) f += tailPunct;
     }

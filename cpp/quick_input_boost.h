@@ -1709,6 +1709,11 @@ inline void boost_v11(const std::string& input, std::vector<std::string>& cands,
     // 2. 计算器
     auto calc = smart_calculator_v173(input);
     if (!calc.empty()) {
+        // v0.9.683：boost 在 quick_input 之前就早退（`3/4`→`0.75`、`3-5`→`-2`、`100-200`→`-100`），
+        // 而 `12/25`/`10-20` 走的是 quick_input 那条路 —— 同一个产品出现「小数字没备选、
+        // 大数字有备选」的割裂。这里给 calc 追加同一条备选（首列仍是算式结果，既有输出不动）。
+        std::string alt = alt_reading_v683(input);
+        if (!alt.empty()) calc.push_back(alt);
         insert_v11(calc);
         return;
     }

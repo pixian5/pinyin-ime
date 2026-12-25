@@ -1102,3 +1102,82 @@ inline std::vector<std::string> quick_candidates(const std::string &input) {
     if (!nums.empty()) return nums;
     return {};
 }
+
+// ─── v0.9.683：书写形式的「另一种读法」────────────────────────────────
+// `12/25` 是除法算式，也是 12 月 25 日；`10-20` 是减法，也是 10 到 20。此前只有算式一条路
+// （`12/25`→`12/25=0.48`、`10-20`→`10-20=-10`），用户想写日期/范围**没有任何入口**。
+// 做法是**只追加备选、绝不改首列**：首列仍是算好的结果（既有输出一字不动，`--top1` 口径与
+// 期望表全部不受影响），日期/范围放第 2 候选，用户要就选。
+//
+// 保守门禁（宁可不给，也不猜错）：
+//   - 只认「纯 a/b」「纯 a-b」「纯 a/b/c」三种形态（每段 1-4 位十进制，无符号、无小数点、无括号）；
+//   - `a/b` 当月/日：月 1-12、日 1-31；`a-b` 当范围：两端 0-9999 且 b > a；
+//   - `a/b/c` 当年/月/日：年 1900-2100、月 1-12、日 1-31；
+//   - 任意一段有前导零（`01/02`）不当日期 —— 更像编号，不猜。
+inline bool numeric_pair_v683(const std::string &s, std::string &a, std::string &b, char &sep) {
+    a.clear();
+    b.clear();
+    sep = 0;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char c = s[i];
+        if (c >= '0' && c <= '9') {
+            if (sep == 0) a.push_back(c); else b.push_back(c);
+            if ((sep == 0 ? a.size() : b.size()) > 4) return false;
+        } else if ((c == '/' || c == '-') && sep == 0 && !a.empty()) {
+            sep = c;
+        } else {
+            return false;
+        }
+    }
+    return sep != 0 && !a.empty() && !b.empty();
+}
+
+inline bool numeric_triple_v683(const std::string &s, std::string &a, std::string &b, std::string &c) {
+    a.clear();
+    b.clear();
+    c.clear();
+    int part = 0;
+    for (size_t i = 0; i < s.size(); ++i) {
+        char ch = s[i];
+        if (ch >= '0' && ch <= '9') {
+            std::string &dst = (part == 0 ? a : (part == 1 ? b : c));
+            dst.push_back(ch);
+            if (dst.size() > 4) return false;
+        } else if (ch == '/' && part < 2 && !(part == 0 ? a : b).empty()) {
+            ++part;
+        } else {
+            return false;
+        }
+    }
+    return part == 2 && !a.empty() && !b.empty() && !c.empty();
+}
+
+// 返回追加的候选（空串表示「不追加」）。
+inline std::string alt_reading_v683(const std::string &core) {
+    // 年/月/日：2026/12/25
+    {
+        std::string y, m, d;
+        if (numeric_triple_v683(core, y, m, d) && y.size() == 4) {
+            if (y[0] == '0') return std::string();
+            int yi = std::stoi(y), mi = std::stoi(m), di = std::stoi(d);
+            if (yi >= 1900 && yi <= 2100 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31)
+                return y + "年" + std::to_string(mi) + "月" + std::to_string(di) + "日";
+            return std::string();
+        }
+    }
+    std::string a, b;
+    char sep = 0;
+    if (!numeric_pair_v683(core, a, b, sep)) return std::string();
+    if (a.size() > 1 && a[0] == '0') return std::string();
+    if (b.size() > 1 && b[0] == '0') return std::string();
+    int ai = std::stoi(a), bi = std::stoi(b);
+    if (sep == '/') {
+        // 月/日。`3/4` 这类「分子小于分母」的分数写法同样可能是 3 月 4 日，一并给备选。
+        if (ai >= 1 && ai <= 12 && bi >= 1 && bi <= 31 && b.size() <= 2)
+            return a + "月" + b + "日";
+        return std::string();
+    }
+    // 范围：`10-20` → 10 到 20（b 必须大于 a，否则不是范围）
+    if (bi > ai) return a + "到" + b;
+    return std::string();
+}

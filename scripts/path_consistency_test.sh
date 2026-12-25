@@ -211,6 +211,11 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+12/25	12/25=0.48
+10-20	10-20=-10
+3/4	0.75
+3-5	-2
+2026/12/25	2026年12月25日
 1,234.56km	1234.56千米 = 1234560米
 1,234.5km	1234.5千米 = 1234500米
 12,345.6kg	12345.6千克 = 12345600克

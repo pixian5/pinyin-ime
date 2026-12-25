@@ -3372,10 +3372,11 @@ int main(int argc, char **argv) {
                 std::vector<std::string> v9Cands;
                 pinyin_ime::boost_v11(line, v9Cands);
                 if (!v9Cands.empty()) {
-                    std::cout << v9Cands[0];
-                    for (size_t i = 1; i < v9Cands.size() && i < static_cast<size_t>(nbest); ++i)
-                        std::cout << '\t' << v9Cands[i];
-                    std::cout << '\n';
+                    // v0.9.683：boost 短路路径原来自己手写打印，**完全不看 --top1 / --top-k / --json**
+                    // （quick_input 那条路走的是 emit_fields_batch，三条都遵守）。以前 boost 只给
+                    // 一个候选所以看不出来；`3/4` 开始给「算式结果 + 日期备选」两列，--top1 下
+                    // 仍打两列的问题当场暴露。统一交给 emit_fields_batch。
+                    emit_fields_batch(v9Cands, top1Only, topK, jsonOutput);
                     continue;
                 }
             }
@@ -4138,11 +4139,8 @@ int main(int argc, char **argv) {
                 pinyin_ime::boost_v11(line, v9Cands);
 
                 if (!v9Cands.empty()) {
-                    for (size_t ci = 0; ci < v9Cands.size() && ci < static_cast<size_t>(nbest); ++ci) {
-                        if (ci > 0) std::cout << '\t';
-                        std::cout << v9Cands[ci];
-                    }
-                    std::cout << '\n';
+                    // v0.9.683：同 batch 路径 —— 统一遵守 --top1 / --top-k / --json
+                    emit_fields_batch(v9Cands, top1Only, topK, jsonOutput);
                     continue;
                 }
             }
