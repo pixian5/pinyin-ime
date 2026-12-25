@@ -643,6 +643,23 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             out.fields.push_back(line);
         }
     }
+    // 18.55) v0.9.673：带百分号的算式残渣（`1/2%`、`2/3%`）—— 计算器不认 `%`，百分号分支不认 `/`，
+    // 两条分支都判定失败，最后只剩空行（输入被静默丢弃，用户以为输入法没反应）。
+    // 只收「含 `%` 且每个字符都在 `0-9 , . : / %` 里」的行：不碰纯算式（`1/2` → 0.5、
+    // `1/2/3` → 0.166667 由计算器分支接走），也不碰任何含字母/汉字的行。
+    if (!out.handled && line.find('%') != std::string::npos) {
+        bool pctExprOnly = !line.empty();
+        for (char c : line) {
+            if (!((c >= '0' && c <= '9') || c == ',' || c == '.' || c == ':' || c == '/' || c == '%')) {
+                pctExprOnly = false;
+                break;
+            }
+        }
+        if (pctExprOnly) {
+            out.handled = true;
+            out.fields.push_back(line);
+        }
+    }
     // 19) 含中文的行原样透传：解码器只认拼音，此前这类行会输出空行（输入被静默丢弃）
     if (!out.handled && (line_has_cjk(line) || line_has_non_ascii(line) ||
                          line_looks_non_pinyin_v660(line))) {

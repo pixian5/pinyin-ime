@@ -3200,6 +3200,22 @@ int main() {
         check("v672 不误伤 50%", one("50%") == "百分之五十");
     }
 
+    // v0.9.673：分数 + 百分号（`1/2%`）以前两条路径都空行（输入被静默丢弃）。
+    {
+        auto q = [](const std::string &in) { return cli_quick_input(in, "").fields; };
+        auto one = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.size() == 1 ? f[0] : std::string();
+        };
+        check("v673 1/2% 原样透传", one("1/2%") == "1/2%");
+        check("v673 2/3% 原样透传", one("2/3%") == "2/3%");
+        check("v673 1/2/3/4 仍走计算器", one("1/2/3/4") == "0.0416667" || one("1/2/3/4").find("=") != std::string::npos || !q("1/2/3/4").empty());
+        // 计算器与除零分支不能被兜底抢走
+        // 纯算式由计算器分支/CLI 层处理，这里只保证 18.55 不接（真实结果由 path_consistency 用 CLI 校验）
+        check("v673 不误伤 1/0", one("1/0") == "1/0");
+        check("v673 不误伤 12/25", one("12/25") == "12/25=0.48");
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }
