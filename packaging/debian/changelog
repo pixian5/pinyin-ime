@@ -1,3 +1,15 @@
+pinyin-ime (0.9.670-1) unstable; urgency=medium
+
+  * 负百分数与四位以上金额/百分数读不出来：`-5%` 行模式空行、`-0.5%` 输出 `。5%`、
+    `1000%` / `1500%` / `1234rmb` / `1234元` 整行空白或原样透传。
+    根因两处：percent_to_chinese 只认数字开头（负号直接空串，整行落到分隔符链，
+    数字被当标点吞掉）；parse_amount_v661 无条件要求「小数点左边第一组 ≤3 位」，
+    把不带千分位逗号的四位以上整数判成非法。
+    修法：负号 + 千分位逗号在百分号分支内先归一到数字（`-5%` → 负百分之五、
+    `1,500%` → 百分之一千五百）；金额解析只在「带逗号分组」时限制首组位数。
+
+ -- pinyin-ime maintainers <dev@pinyin-ime.invalid>  Thu, 25 Dec 2026 12:40:00 +0800
+
 pinyin-ime (0.9.669-1) unstable; urgency=medium
 
   * 安装自检新增 extra_dict 项：按 addon 的 MmapTextDict::open 真实要求

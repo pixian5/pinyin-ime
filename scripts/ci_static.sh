@@ -1894,6 +1894,15 @@ echo "=== 双通道内容对齐守卫（v0.9.577）==="
 # 效果必须一致。0.9.577 实测 A 多 3 个 py 工具、B 缺字体/配置模板/classicui，
 # 而 README 把 user_dict.py 当功能宣传——两条通道谁缺谁就是「README 说谎」。
 check "packaging/deb_lifecycle_smoke.sh 存在且可执行"     test -x packaging/deb_lifecycle_smoke.sh
+# v0.9.670：四位数以上金额/百分数曾被 parse_amount_v661 的「首组超 3 位即非法」挡掉，
+# `1000%` / `1234rmb` 整行空白或原样透传。守的是「只在带千分位逗号时才限首组位数」这一形态。
+check "金额解析不再无条件拒绝 4 位以上整数（仅千分位分组时限首组）" \
+    grep -qF 'if (groups.size() > 1 && groups[0].size() > 3) return false;' cpp/quick_input_core.h
+# v0.9.670：负百分数（`-5%` / `-0.5%`）曾空行或输出 `。5%`（数字被分隔符链吞掉）。
+# 守的是「负号 + 百分号先合成 负百分之…」这一分支存在，且不是靠改 percent_to_chinese 的早退糊过去。
+check "负百分数单独成支（负+百分之…，不再落到分隔符链）" \
+    bash -c 'grep -qF "neg ? \"负\" + pct : pct" cpp/cli_quick_input.h && grep -qF "if (!body.empty() && body[0] == '"'"'-'"'"')" cpp/cli_quick_input.h'
+
 check "用户词典工具两条通道都装（A: rules / B: build_packages）"     bash -c 'grep -q "user_dict.py" packaging/debian/rules && grep -q "user_dict.py" scripts/build_packages.sh'
 check "classicui.conf 与字体在 A 通道同时安装"     bash -c 'grep -q "classicui.conf" packaging/debian/rules && grep -q "wqy-microhei.ttc" packaging/debian/rules'
 check "classicui.conf 与字体在 B 通道同时安装"     bash -c 'grep -q "classicui.conf" scripts/build_packages.sh && grep -q "wqy-microhei.ttc" scripts/build_packages.sh'

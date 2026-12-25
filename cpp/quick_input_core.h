@@ -567,7 +567,11 @@ inline bool parse_amount_v661(const std::string &s, std::string &intDigits, std:
         cur.push_back(c);
     }
     groups.push_back(cur);
-    if (groups[0].empty() || groups[0].size() > 3) return false;
+    if (groups[0].empty()) return false;
+    // v0.9.670：只有「带千分位逗号」时才要求首组 1–3 位；不带逗号的四位以上整数（1000、1234）
+    // 以前被这里挡掉 —— `1000%` / `1500%` / `1234rmb` / `1234元` 整行空白或原样透传，
+    // 用户打金额、涨幅全是常见输入。位数上限仍由各调用方自己把关（百分比 ≤6 位、金额另判）。
+    if (groups.size() > 1 && groups[0].size() > 3) return false;
     for (size_t i = 1; i < groups.size(); ++i)
         if (groups[i].size() != 3) return false;
     for (auto &g : groups) intDigits += g;

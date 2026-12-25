@@ -345,6 +345,49 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             return out;
         }
     }
+    // 6.41) v0.9.670：带负号 / 带千分位逗号的百分数（`-5%`、`-0.5%`、`1,500%`）。
+    // 6.4 的 percent_to_chinese 只认「数字开头」，负号一律返回空串 —— 整行于是继续往下走，
+    // 最后被分隔符/标点那条链处理：`-0.5%` 输出 `。5%`、`1,500%` 输出 `，500%`（数字被吞掉，
+    // 只剩标点 + 尾巴，两条路径还各坏一种：`-5%` 行模式空行、batch 空）。跌幅（-0.5%）是真实
+    // 高频输入，这里按「负 + 百分之…」读，与 `-5` → `负五` 口径一致；逗号按千分位去掉（`1,500%`
+    // → 百分之一千五百），分组规不规整都归一到数字上，不再把数字丢掉当标点上屏。
+    if (line.size() >= 2 && line.back() == '%') {
+        std::string body = line.substr(0, line.size() - 1);
+        bool neg = false;
+        if (!body.empty() && body[0] == '-') {
+            neg = true;
+            body.erase(0, 1);
+        }
+        std::string digits;
+        int dots = 0;
+        bool bodyOk = !body.empty();
+        for (char c : body) {
+            if (c >= '0' && c <= '9') {
+                digits.push_back(c);
+                continue;
+            }
+            if (c == ',') {  // 千分位分隔符：只允许夹在数字之间
+                if (digits.empty()) { bodyOk = false; break; }
+                continue;
+            }
+            if (c == '.') {
+                if (++dots > 1) { bodyOk = false; break; }
+                if (digits.empty()) digits = "0";  // `-.5%` 这类前导点
+                digits.push_back('.');
+                continue;
+            }
+            bodyOk = false;  // 出现别的字符：不是百分数，交回后面的链
+            break;
+        }
+        if (bodyOk && !digits.empty() && digits.back() != '.') {
+            const std::string pct = percent_to_chinese(digits + "p");
+            if (!pct.empty()) {
+                out.handled = true;
+                out.fields.push_back(neg ? "负" + pct : pct);
+                return out;
+            }
+        }
+    }
     // 6.45) 千分位（1,000 → 一千）
     {
         bool thousands = false;
