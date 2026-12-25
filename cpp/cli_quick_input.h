@@ -850,6 +850,24 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
 // v0.9.674 的全角归一遇到汉字就整行放弃，于是「从 PDF 复制的 `１２３４块钱`」零智能；
 // 而写成半角 `1234块钱` 有读法（v0.9.675 起的 9.5 分支）。这里补上「数量单位汉字」这族：
 // 只放行 万/亿/千/百/元/块/钱，其余汉字（个、公、里…）照旧放弃，绝不改写用户正文。
+// v0.9.686：全角人民币符号 `￥`(U+FFE5) → 半角 `¥`(U+00A5)。
+//
+// 缺陷：`¥100` 出 `¥100.00`，而 `￥100` 原样透传 —— 两个字符视觉几乎一样，
+// 中文输入法打出来的**恰好是全角 U+FFE5**，于是最常用的写法反而零智能。
+// 归一是无条件的（不看整行结构）：只替换这一个字符，其余字节原样，
+// 归一后必然走与 `¥100` 完全相同的那条既有分支，输出不会出现新格式。
+inline std::string normalize_yen_sign_v686(const std::string &in) {
+    static const char kFull[] = "\xEF\xBF\xA5";  // U+FFE5 ￥
+    static const char kHalf[] = "\xC2\xA5";       // U+00A5 ¥
+    std::string out;
+    out.reserve(in.size());
+    for (size_t i = 0; i < in.size();) {
+        if (in.compare(i, 3, kFull) == 0) { out += kHalf; i += 3; }
+        else out.push_back(in[i++]);
+    }
+    return out;
+}
+
 inline bool normalize_fullwidth_amount_v676(const std::string &in, std::string &out) {
     out.clear();
     if (in.empty()) return false;
@@ -942,6 +960,8 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     std::string fw;
     // v0.9.676：先试「全角数字 + 数量单位汉字」（`１２３４块钱`），再试纯数字族
     if (normalize_fullwidth_amount_v676(line, fw) || normalize_fullwidth_numeric_v674(line, fw)) src = fw;
+    // v0.9.686：全角 ￥ 先归一为半角 ¥（无条件，只换这一个字符）
+    src = normalize_yen_sign_v686(src);
     const std::string core = split_trailing_punct(src, tailPunct);
     // 纯标点行（`。` 单独一个）不是快捷输入，交回上层按标点处理
     if (core.empty()) return out;

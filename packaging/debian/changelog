@@ -1,3 +1,12 @@
+pinyin-ime (0.9.686-1) unstable; urgency=medium
+
+  * 全角 ￥ 与币种代码前缀：中文输入法打出来的 `￥`(U+FFE5) 与 `¥`(U+00A5) 看着一样，
+    但前者整行原样透传（`￥100` 不变成 `¥100.00`），`￥1000`/`￥1,234.5`/`50￥` 同族；
+    `100USD` 能读成 `$100.00`、`USD100` 却整行透传。修法：入口无条件归一这一个码位，
+    币种代码前缀改写成后缀形式递归复用既有分支，两条写法必然同读。
+
+ -- pinyin-ime maintainers <dev@pinyin-ime.local>  Sat, 26 Dec 2026 00:00:00 +0800
+
 pinyin-ime (0.9.685-1) unstable; urgency=medium
 
   * 大写英文整族零输出：`OK`/`NO`/`PLS`/`THX` 输出空行（敲 OK 拿到空），`Yes` 被吃成「恶神」，

@@ -3423,6 +3423,21 @@ int main() {
             return f.size() == 1 ? f[0] : std::string();
         };
         // 缺陷本体：1,234.56km 曾整行透传，而 1234.56km 能读
+        // v0.9.686：币种代码写在前面此前整行透传，而写后面能读（100USD → $100.00）
+        // usd 后缀会同时给「$100.00」和「100美元」两条，所以看首列不看「唯一候选」
+        auto first = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.empty() ? std::string() : f[0];
+        };
+        check("v686 USD100 与 100USD 同读", first("USD100") == first("100USD"));
+        check("v686 USD100 首列美元", first("USD100") == "$100.00");
+        check("v686 RMB100 与 100RMB 同读", first("RMB100") == first("100RMB"));
+        check("v686 RMB100 首列壹佰元", first("RMB100") == "壹佰元");
+        check("v686 usd100 大小写不敏感", first("usd100") == "$100.00");
+        check("v686 Usd99.9 小数也认", first("Usd99.9") == "$99.90");
+        check("v686 RMB1,234.56 千分位也认（与 100RMB 口径一致）",
+              first("RMB1,234.56") == first("1,234.56RMB"));
+        check("v686 EURO100 不接管（未列入代码表）", first("EURO100") == "EURO100");
         check("v682 1,234.56km 读千分位千米", one("1,234.56km") == "1234.56千米 = 1234560米");
         check("v682 1,234.5km 一位小数也认", one("1,234.5km") == "1234.5千米 = 1234500米");
         check("v682 12,345.6kg 重量也认", one("12,345.6kg") == "12345.6千克 = 12345600克");

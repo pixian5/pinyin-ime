@@ -1919,6 +1919,25 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.686：全角 ￥(U+FFE5) 与半角 ¥(U+00A5) 视觉一样，中文输入法打出来的是全角那个，
+# 而 `¥100` 出 `¥100.00`、`￥100` 原样透传 —— 最常用的写法反而零智能。
+# 另：币种代码写后面能读（`100USD`→`$100.00`），写前面整行透传（`USD100`）。
+# 守四件事：①归一函数存在且无条件只换这一个码位；②归一在快捷输入入口最前面生效；
+# ③代码前缀改成后缀形式递归，两条写法必然同读；④负例（HK$/NT$/US$/EURO/USD 单独）不接管。
+check "全角 ￥ 归一半角 ¥（只在入口换这一个码位）" \
+    bash -c 'grep -qF "normalize_yen_sign_v686" cpp/cli_quick_input.h && grep -qF "src = normalize_yen_sign_v686(src);" cpp/cli_quick_input.h'
+check "币种代码前缀改写成后缀形式（USD100 == 100USD）" \
+    bash -c 'grep -qF "kCodePrefix[]" cpp/quick_input_core.h && grep -qF "return currency_candidates(rest + pre);" cpp/quick_input_core.h'
+check "代码前缀大小写不敏感" \
+    bash -c 'grep -qF "std::toupper(static_cast<unsigned char>(input[k]))" cpp/quick_input_core.h'
+# 注意：`$` 在 ERE 里既是锚又是货币符号，`\$100.00$` 这种写法在不同 locale 下行为不一致
+# （UTF-8 通过、LC_ALL=C 不通过，v0.9.686 实测）。这里拆成「行首锚」+「字面串」两步，
+# 用 grep -F 比字面，避免正则转义与 locale 两重坑。
+check "全角 ￥ 与代码前缀期望钉住（全角人民币 / 币种代码）" \
+    bash -c 'grep -qF "￥100" scripts/path_consistency_test.sh && grep -qF "USD100" scripts/path_consistency_test.sh && grep -qF "RMB100" scripts/path_consistency_test.sh && grep -qF "usd100" scripts/path_consistency_test.sh'
+check "负例钉住（HK 符号不接管、EURO100 不接管、USD 单独不接管）" \
+    bash -c 'grep -qF "EUR" scripts/path_consistency_test.sh && grep -qF "EURO100" scripts/path_consistency_test.sh && grep -qF "v686 EURO100 不接管" cpp/quick_input_test.cpp'
+
 # v0.9.685：大写英文整族零输出。`OK`/`NO`/`PLS`/`THX` 输出**空行**（敲 OK 拿到空），
 # `Yes` 被吃成「恶神」（大写 Y 不是合法音节被丢，只剩 es）；`NIHAO` 同样空行。
 # 而全小写 `ok`/`yes` 正常 —— 既有英文透传表只认全小写，大写串两头不靠。

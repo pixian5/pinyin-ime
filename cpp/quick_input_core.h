@@ -611,6 +611,26 @@ inline std::string cny_jiao_fen_v661(const std::string &frac) {
 // 输入 "123usd"→ ["123.00美元", "$123.00"]
 inline std::vector<std::string> currency_candidates(const std::string &input) {
     if (input.empty()) return {};
+    // v0.9.686：币种代码写在**前面**（USD100 / RMB100 / CNY100 …）。
+    // 缺陷：写后面能读（`100USD`→`$100.00`、`100RMB`→`壹佰元`），写前面整行透传 ——
+    // 19 年财务报表式的写法反而零智能。做法是把前缀改写成等价的后缀形式再走下面同一段逻辑，
+    // 两条写法（`USD100` 与 `100USD`）输出必然一致，不会引入新格式。
+    {
+        static const char *kCodePrefix[] = {"USD", "RMB", "CNY", "EUR", "GBP", "JPY"};
+        for (const char *pre : kCodePrefix) {
+            const size_t n = std::string(pre).size();  // 不引入 <cstring> 依赖
+            if (input.size() <= n) continue;
+            bool match = true;
+            for (size_t k = 0; k < n; ++k) {
+                if (std::toupper(static_cast<unsigned char>(input[k])) != pre[k]) { match = false; break; }
+            }
+            if (!match) continue;
+            const std::string rest = input.substr(n);
+            std::string intD, fr;
+            if (!parse_amount_v661(rest, intD, fr)) continue;  // 后面不是完整金额就不接管
+            return currency_candidates(rest + pre);            // 改写成后缀形式复用既有分支
+        }
+    }
     // v0.9.657：符号写在前面也算（$100 / ¥100 / €100 / £100）。
     // 此前只认「数字开头」，`$100`、`100元` 整行被吞成空白 —— 用户敲了钱数什么也没得到。
     {

@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.685`
+当前源码版本：`0.9.686`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **v0.9.686**：全角 ￥ 原样透传、币种代码写前面不认 —— 中文输入法打出来的「￥」是全角 U+FFE5，而货币分支只认半角 U+00A5，`￥100`/`￥1000`/`￥1,234.5`/`50￥` 整行透传（半角 `¥100` 却正常）；`100USD` 能读成 `$100.00`、`USD100` 整行不认，`RMB100`/`usd100` 同族。修法：入口 `normalize_yen_sign_v686()` 无条件归一这一个码位（归一后走已验证的既有分支）+ `currency_candidates()` 开头 `kCodePrefix[]` 前缀循环，匹配后 `return currency_candidates(rest + pre);` 改写成后缀形式递归复用（两条写法必然同读）。门禁 `cpp_unit_test` **1161**、快照 55 例 0 差异、期望 169 → **178 条**（diff 0）、`ci_static` 1228 → **1233 条**；指纹 `b5b410c5…`、全链 **PREFLIGHT OK 1435s**、回验 **OK 262s SKIP=0**（draft=false/7 附件）；已发布 [`v0.9.686`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.686)；详见 [正文](docs/20261226-0305-全角人民币与币种代码-豆包.md) · [当前开发进度](docs/20261226-0305-当前开发进度-豆包.md) · [下一步待实现](docs/20261226-0305-下一步待实现-豆包.md)。
 - **v0.9.685**：大写英文整族零输出 —— `OK`/`NO`/`PLS`/`THX`/`NIHAO` 输出空行（敲 OK 拿到空），`Yes` 被吃成「恶神」（大写 Y 被丢只剩 es）；既有英文透传表只认全小写，大写串两头不靠。修法：含大写的纯字母行若转小写切不出拼音则原样透传（全小写路径一字不动）+ 空候选兜底（只在 cands 为空时接管）+ 尾空格容忍。门禁 `cpp_unit_test` **1153**、快照 55 例 0 差异、期望 158 → **169 条**（diff 0）、`ci_static` 1222 → **1228 条**；指纹 `b392df1c…`、回验 **OK 255s SKIP=0**（另修一个夹具选包缺陷：4 个夹具改 release 优先于 dist），已发布 [`v0.9.685`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.685)；详见 [正文](docs/20261226-0128-大写英文输出空行-豆包.md) · [当前开发进度](docs/20261226-0128-当前开发进度-豆包.md) · [下一步待实现](docs/20261226-0128-下一步待实现-豆包.md)。
 - **v0.9.684**：行尾标点被静默吃掉 —— `nihao。`/`nihao，`/`nihao！`/`nihao？`/`nihao、`/`nihao：` 两条路径都只出「你好」，半角 `nihao!` 在 `--batch` 上也丢（同输入两路径不一致）。根因：`chinese_punct(char)` 只认单字节半角（中文标点 3 字节必落空）、`--batch` 根本没有标点处理块、三条输出分支不拼标点后缀。修法：新增 `normalize_punct_v684()`（11 条全角映射）+ `split_punct_suffix_v684()`（唯一一份实现，stdin 与 batch 共用），batch 三分支与两处英文短路补后缀。门禁 `cpp_unit_test` **1153**、期望 148 → **158 条**（diff 0）、快照 55 例 0 差异、`ci_static` 1216 → **1222 条**；指纹 `b392df1c…`、全链 **PREFLIGHT OK 1402s**、回验 **OK 259s SKIP=0**，已发布 [`v0.9.684`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.684)。详见 [正文](docs/20261226-0013-行尾标点被静默吃掉-豆包.md) · [当前开发进度](docs/20261226-0013-当前开发进度-豆包.md) · [下一步待实现](docs/20261226-0013-下一步待实现-豆包.md)。
 - **v0.9.683**：日期与范围写法没有入口 —— `12/25` 是除法也是 12 月 25 日、`10-20` 是减法也是 10 到 20，此前只有算式一条路（`12/25=0.48`、`10-20=-10`）。修法：新增 `alt_reading_v683()`（`quick_input_core.h`，boost 与 cli 两层共用），**只追加备选、绝不动首列**，`--top1` 与既有期望表一字不变；顺带修 `--top1`/`--top-k`/`--json` 对 `boost_v11` 短路路径完全不生效的既有 bug。门禁 `cpp_unit_test` 1130 → **1153**、期望 143 → **148 条**（diff 0）、`ci_static` 1211 → **1216 条**；指纹 `b3691571…`、全链 **PREFLIGHT OK 1447s**、回验 **OK 265s**，已发布 [`v0.9.683`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.683)。详见 [正文](docs/20261225-2345-日期与范围写法没有入口-豆包.md) · [当前开发进度](docs/20261225-2345-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-2345-下一步待实现-豆包.md)。
