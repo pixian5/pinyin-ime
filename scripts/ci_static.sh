@@ -1919,6 +1919,20 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.677：`1块5`（口语金额省略）、`10块`（单字「块」）、`3千5`（数量省略末位）以前全族透传。
+# 守三件事：①口语金额分支存在且在含中文透传之前；②`1块5毛` 的「先撞毛/角后缀不能直接放弃」
+# 这条坑有注释钉住；③负例 `2块砖`/`蓝牙模块` 被单测钉住（防白名单放宽后改写正文）。
+check "口语金额分支存在且排在含中文透传之前" \
+    bash -c "grep -qF 'colloquial_money_v677' cpp/cli_quick_input.h && python3 -S -c \"
+import io,sys
+s=io.open('cpp/cli_quick_input.h',encoding='utf-8').read()
+sys.exit(0 if 0 <= s.find('// 9.6) v0.9.677') < s.find('// 19)') else 1)\""
+check "块分位后缀（毛/角）先撞时不得直接放弃（1块5毛 的坑）" \
+    bash -c "grep -qF '这里不能 return false' cpp/quick_input_core.h && grep -qF '1块5毛' cpp/quick_input_test.cpp"
+check "数量省略末位分支存在（3千5 → 三千五）" \
+    bash -c "grep -qF 'unit_ellipsis_v677' cpp/cli_quick_input.h && grep -qF '// 9.65) v0.9.677' cpp/cli_quick_input.h"
+check "口语金额负例钉住（不改写正文）" \
+    bash -c "grep -qF 'v677 2块砖 原样透传' cpp/quick_input_test.cpp && grep -qF 'v677 蓝牙模块 原样透传' cpp/quick_input_test.cpp"
 # v0.9.676：`１２３４块钱`（全角数字 + 汉字数量单位）以前整行原样透传；`1000000%`（7 位）
 # 因百分数上限 6 位静默落空。守「归一函数存在且入口先试它」「白名单只放 7 个数量单位汉字」
 # 「百分数上限放宽到 9 位」三件事 —— 白名单被扩到「个/公/里」这类正文汉字，就会改写用户输入。

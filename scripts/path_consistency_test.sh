@@ -211,6 +211,16 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+1块5	一块五
+1块5毛	一块五毛
+1块05	一块零五
+10块	十块
+3块8毛	三块八毛
+1毛5	一毛五
+1元5	一元五
+3千5	三千五
+1万5	一万五
+2块砖	2块砖
 １万	一万
 １２３４块钱	一千二百三十四块钱
 １．５万元	一点五万元

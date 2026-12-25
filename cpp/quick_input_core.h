@@ -875,6 +875,154 @@ inline bool chinese_unit_amount_v675(const std::string &in, std::string &out) {
     return true;
 }
 
+// ─── v0.9.677：口语金额「块/毛/角」与省略读法（`10块` / `1块5` / `1块05` / `3块8毛`）──
+// `1234块钱` 自 v0.9.675 能读，但单字「块」「毛」「角」全族都还在原样透传 —— 而这些恰恰是
+// 口语里最常敲的写法。读法按口语直读、**不改数值**：`1块5` → 一块五（不补「毛」）、
+// `1块05` → 一块零五、`1块半` → 一块半。
+// 只认「数字开头」的行：`一块`/`两块八`（汉字数字）本就是中文，透传即正确。
+inline std::string read_num_v677(const std::string &digits) {
+    std::string intDigits, frac;
+    if (!parse_amount_v661(digits, intDigits, frac)) return "";
+    if (intDigits.size() > 7) return "";
+    const long long n = std::atoll(intDigits.c_str());
+    std::string out = num_to_chinese_lower(n);
+    if (out.empty()) return "";
+    if (!frac.empty()) {
+        static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        out += "点";
+        for (char c : frac) out += kDigit[c - '0'];
+    }
+    return out;
+}
+
+inline bool colloquial_money_v677(const std::string &in, std::string &out) {
+    out.clear();
+    if (in.size() < 4) return false;
+    // 只认数字开头的行（可带负号）；汉字开头交给原样透传
+    if (!((in[0] >= '0' && in[0] <= '9') || in[0] == '-')) return false;
+
+    static const std::string kKuai = "块";
+    static const std::string kMao = "毛";
+    static const std::string kJiao = "角";
+    static const std::string kHalf = "半";
+
+    // 1) `<num>毛` / `<num>角`
+    for (const std::string *u : {&kMao, &kJiao}) {
+        if (in.size() > u->size() && in.compare(in.size() - u->size(), u->size(), *u) == 0) {
+            const std::string head = in.substr(0, in.size() - u->size());
+            const std::string num = read_num_v677(head);
+            // 坑：这里不能 return false —— `1块5毛` 也以「毛」结尾，但「毛」属于块的分位，
+            // 必须继续往下由「块」分支处理，否则整行退回原样透传。
+            if (!num.empty()) {
+                out = num + *u;
+                return true;
+            }
+            break;
+        }
+    }
+
+    // 1.5) `<num>毛<num>` / `<num>角<num>` / `<num>元<num>`：省略分位，口语 `1毛5` = 一毛五
+    for (const std::string *u : {&kMao, &kJiao}) {
+        const size_t up = in.find(*u);
+        if (up != std::string::npos && up > 0 && up + u->size() < in.size()) {
+            const std::string headNum = read_num_v677(in.substr(0, up));
+            const std::string tailDigits = in.substr(up + u->size());
+            if (!headNum.empty() && tailDigits.size() == 1 && tailDigits[0] >= '0' && tailDigits[0] <= '9') {
+                static const char *kDigit2[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+                out = headNum + *u + kDigit2[tailDigits[0] - '0'];
+                return true;
+            }
+        }
+    }
+
+    // 1.8) `<num>元<digit>`：省略角位，`1元5` → 一元五（`1234元` 已在 8) 货币分支接走，不会到这）
+    {
+        const std::string kYuan = "元";
+        const size_t yp = in.find(kYuan);
+        if (yp != std::string::npos && yp > 0 && yp + kYuan.size() + 1 == in.size()) {
+            const char d = in[in.size() - 1];
+            if (d >= '0' && d <= '9') {
+                const std::string headNum = read_num_v677(in.substr(0, yp));
+                if (!headNum.empty()) {
+                    static const char *kDigit3[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+                    out = headNum + kYuan + kDigit3[d - '0'];
+                    return true;
+                }
+            }
+        }
+    }
+
+    // 2) 必须含「块」，且「块」不能在开头
+    const size_t kp = in.find(kKuai);
+    if (kp == std::string::npos || kp == 0) return false;
+    const std::string left = in.substr(0, kp);
+    const std::string rest = in.substr(kp + kKuai.size());
+    const std::string leftNum = read_num_v677(left);
+    if (leftNum.empty()) return false;
+
+    if (rest.empty()) {  // `<num>块`
+        out = leftNum + kKuai;
+        return true;
+    }
+    if (rest == kHalf) {  // `<num>块半`
+        out = leftNum + kKuai + kHalf;
+        return true;
+    }
+    if (rest.size() == kMao.size() && rest.compare(0, kMao.size(), kMao) == 0) {
+        out = leftNum + kKuai + kMao;  // `<num>块毛`（少见，按字面读）
+        return true;
+    }
+    // 3) `<num>块<num>[毛|角]` 或 `<num>块<num>`
+    std::string mid = rest;
+    std::string unitTail;
+    if (mid.size() > kMao.size() && mid.compare(mid.size() - kMao.size(), kMao.size(), kMao) == 0) {
+        unitTail = kMao;
+        mid = mid.substr(0, mid.size() - kMao.size());
+    } else if (mid.size() > kJiao.size() && mid.compare(mid.size() - kJiao.size(), kJiao.size(), kJiao) == 0) {
+        unitTail = kJiao;
+        mid = mid.substr(0, mid.size() - kJiao.size());
+    }
+    if (mid.empty()) return false;
+    // mid 必须是 1-2 位纯数字（角位/分位），`1块5` / `1块05`
+    if (mid.size() > 2) return false;
+    for (char c : mid)
+        if (c < '0' || c > '9') return false;
+    static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+    std::string midText;
+    if (mid.size() == 2 && mid[0] == '0') {
+        midText = "零";
+        midText += kDigit[mid[1] - '0'];  // `1块05` → 零五
+    } else {
+        for (char c : mid) midText += kDigit[c - '0'];
+    }
+    out = leftNum + kKuai + midText + unitTail;
+    return true;
+}
+
+// ─── v0.9.677：数量单位省略末位（`3千5` = 三千五 / `1万5` = 一万五 / `1百5` = 一百五）──
+// 口语里「三千五」「一万五」几乎不说完整位；以前整行原样透传，而 `3500`/`15000` 能读。
+inline bool unit_ellipsis_v677(const std::string &in, std::string &out) {
+    out.clear();
+    if (in.size() < 5) return false;
+    if (!(in[0] >= '0' && in[0] <= '9') && in[0] != '-') return false;
+    // 末尾 1 位数字，且它前面紧跟数量单位汉字
+    const char last = in[in.size() - 1];
+    if (last < '0' || last > '9') return false;
+    static const char *kUnits[] = {"千", "百", "万", "亿"};
+    for (const char *u : kUnits) {
+        const std::string us(u);
+        const size_t up = in.size() - 1 - us.size();
+        if (up == 0) continue;
+        if (in.compare(up, us.size(), us) != 0) continue;
+        const std::string headNum = read_num_v677(in.substr(0, up));
+        if (headNum.empty()) continue;
+        static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        out = headNum + us + kDigit[last - '0'];
+        return true;
+    }
+    return false;
+}
+
 inline bool is_percent_input(const std::string &input) {
     return !percent_to_chinese(input).empty();
 }

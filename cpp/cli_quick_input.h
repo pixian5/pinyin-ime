@@ -563,6 +563,25 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             return out;
         }
     }
+    // 9.6) v0.9.677：口语金额（`10块` / `1块5` / `1块05` / `3块8毛` / `1块半` / `8毛`）
+    // `1234块钱` 自 0.9.675 能读，单字「块/毛/角」全族却还在透传 —— 口语里反而更常敲。
+    {
+        std::string money;
+        if (colloquial_money_v677(line, money)) {
+            out.handled = true;
+            out.fields.push_back(money);
+            return out;
+        }
+    }
+    // 9.65) v0.9.677：数量单位省略末位（`3千5` → 三千五 / `1万5` → 一万五）
+    {
+        std::string ell;
+        if (unit_ellipsis_v677(line, ell)) {
+            out.handled = true;
+            out.fields.push_back(ell);
+            return out;
+        }
+    }
     // 10) 百分比转中文（50p → 百分之五十）
     {
         std::string pctResult = percent_to_chinese(line);
