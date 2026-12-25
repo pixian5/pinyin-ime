@@ -62,6 +62,17 @@ qin() {
     if [ "\$1" = '\$100' ]; then echo '\$100.00'; return 0; fi
     if [ "\$1" = '50%' ]; then echo '百分之五十'; return 0; fi
     case "\$1" in
+        # v0.9.684：行尾标点（全角半角都要保留，batch 原来全丢）
+        nihao。) echo "你好。" ;;
+        nihao.) echo "你好。" ;;
+        nihao，) echo "你好，" ;;
+        nihao,) echo "你好，" ;;
+        nihao！) echo "你好！" ;;
+        nihao\?) echo "你好？" ;;
+        nihao、) echo "你好、" ;;
+        nihao：) echo "你好：" ;;
+        hello.) echo "hello." ;;
+        。) echo "。" ;;
         123) echo "一百二十三" ;;
         50p) echo "百分之五十" ;;
         1km) echo "1千米 = 1000米" ;;

@@ -1,3 +1,9 @@
+pinyin-ime (0.9.684-1) unstable; urgency=medium
+
+  * 行尾标点丢失：`nihao。` 只出「你好」，全角标点被静默吃掉；`--batch` 连半角也丢。
+    修法是全角标点归一半角 + 一份共用拆分实现（stdin 与 batch 同用），
+    并给 batch 三条输出分支与英文短路补上「行尾标点后缀」。
+
 pinyin-ime (0.9.683-1) unstable; urgency=medium
 
   * 算式结果的「另一种读法」：`12/25` 既是除法也是 12 月 25 日、`10-20` 既是减法也是 10 到 20。

@@ -1919,6 +1919,23 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.684：行尾标点丢失。`chinese_punct(char)` 只认单字节半角，中文标点 `。，！？；：、`
+# 是 3 字节 UTF-8，逐字节判断必然落空 → 被塞进拼音部分解码后静默吃掉（`nihao。`→「你好」）；
+# `--batch` 更彻底，那条路径根本没有标点处理块，半角也丢。加上 4–5 份重复的 top1/topK/json
+# 打印实现里只有 else 分支拼后缀，于是 `--top1` 丢标点。守五件事：
+# ①全角归一表齐全；②拆分实现只有一份、两条路径都调；③batch 三条输出分支都拼后缀；
+# ④英文短路也拼后缀（`OK！` 曾变成光秃秃的「！」）；⑤两路径期望一致。
+check "全角标点归一表齐全（11 个）" \
+    bash -c 'grep -qF "normalize_punct_v684" cpp/pinyin_ime_cli.cpp && for c in "。" "，" "！" "？" "；" "：" "、" "（" "）" "【" "】"; do grep -qF "{\"$c\"" cpp/pinyin_ime_cli.cpp || exit 1; done'
+check "标点拆分只有一份实现（两条路径共用）" \
+    bash -c 'grep -qF "split_punct_suffix_v684" cpp/pinyin_ime_cli.cpp && [ "$(grep -c "split_punct_suffix_v684(line, pinyinPart, punctPart)" cpp/pinyin_ime_cli.cpp)" -eq 2 ]'
+check "batch 三条输出分支都拼行尾标点" \
+    bash -c 'q=$(printf "\042"); n=$(grep -c "_line_punct_suffix" cpp/pinyin_ime_cli.cpp); [ "$n" -ge 8 ]'
+check "英文短路也拼标点（不再只打 line）" \
+    bash -c 'grep -qF "std::cout << line << _line_punct_suffix" cpp/pinyin_ime_cli.cpp'
+check "两路径标点期望一致（10 条）" \
+    bash -c 'grep -qE "nihao。.你好。" scripts/path_consistency_test.sh && grep -qE "nihao..你好。" scripts/path_consistency_test.sh && grep -qE "nihao！.你好！" scripts/path_consistency_test.sh && grep -qE "hello..hello." scripts/path_consistency_test.sh'
+
 # v0.9.683：`12/25` 是除法也是 12 月 25 日、`10-20` 是减法也是 10 到 20 —— 此前只有算式一条路。
 # 修法是「只追加备选、绝不动首列」，所以最怕两件事：①有人手滑把备选插到首位（改产品行为）；
 # ②两层（boost_v11 算小数字 / cli_quick_input 算大数字）只改了一层，行为割裂。

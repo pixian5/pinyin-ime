@@ -876,6 +876,49 @@ std::string chinese_punct(char ch) {
     }
 }
 
+// v0.9.684：全角标点归一 + 行尾标点拆分（stdin 与 --batch 共用）
+//
+// 缺陷：`chinese_punct(char)` 只认单字节半角字符（`, . ; : ? ! ( ) [ ] \`），
+// 而中文标点 `。，！？；：、（）【】` 是 3 字节 UTF-8 —— 逐字节判断必然落空，
+// 于是整段被塞进「拼音部分」送去解码，被静默吃掉。用户打 `nihao。` 得到「你好」，
+// 句号直接没了；打 `nihao，` 也一样。`nihao!`（半角）反而正常，因为半角是单字节。
+//
+// `--batch` 更彻底：那条路径**根本没有标点处理块**，于是连半角标点也丢。
+// 这里抽出一份共用实现，两条路径共用，避免出现第 5 份各写一遍的判定。
+inline std::string normalize_punct_v684(const std::string &in) {
+    static const struct { const char *fw; char hw; } kMap[] = {
+        {"。", '.'}, {"，", ','}, {"！", '!'}, {"？", '?'}, {"；", ';'},
+        {"：", ':'}, {"、", '\\'}, {"（", '('}, {"）", ')'}, {"【", '['}, {"】", ']'},
+    };
+    std::string out;
+    for (size_t i = 0; i < in.size();) {
+        bool hit = false;
+        for (const auto &m : kMap) {
+            size_t n = std::strlen(m.fw);
+            if (in.compare(i, n, m.fw) == 0) { out.push_back(m.hw); i += n; hit = true; break; }
+        }
+        if (!hit) out.push_back(in[i++]);
+    }
+    return out;
+}
+
+// 返回 true 表示「纯标点行」（拼音部分为空）—— 调用方直接上屏 punctOut。
+inline bool split_punct_suffix_v684(const std::string &in, std::string &pinyinOut,
+                                    std::string &punctOut) {
+    pinyinOut.clear();
+    punctOut.clear();
+    const std::string line = normalize_punct_v684(in);
+    bool inPunct = false;
+    for (char c : line) {
+        std::string p = chinese_punct(c);
+        if (!p.empty()) { inPunct = true; punctOut += p; }
+        else if (!inPunct) pinyinOut.push_back(c);
+        else punctOut.push_back(c);  // 标点后的非标点字符也归标点部分（如引号内容）
+    }
+    return pinyinOut.empty() && !punctOut.empty();
+}
+
+
 // 上屏一行已提交文本（先清掉状态行再打印，保证状态线始终在底部）。
 // v0.9.656：只在**终端**上清行。原来无条件打 "\r\x1b[2K"，于是
 // `cli < in.txt > out.txt` 的每一行都以 \r 开头 —— Python 文本模式的通用换行把 \r
@@ -3446,7 +3489,9 @@ int main(int argc, char **argv) {
                      compact.find("yy") != std::string::npos ||
                      compact.find("zz") != std::string::npos);
                 if (englishLineDoubled) {
-                    std::cout << line << "\n";
+                    // v0.9.684：英文短路原来只打 line，丢掉行尾标点 —— `OK！` 变成光秃秃的「！」
+                    std::cout << line << _line_punct_suffix << "\n";
+                    _line_punct_suffix.clear();
                     continue;
                 }
             }
@@ -3462,6 +3507,18 @@ int main(int argc, char **argv) {
                     fixed = pinyin_corrector::correct_to_string(line);
                     if (!fixed.empty()) line = fixed;
                 }
+            }
+            // v0.9.684：`--batch` 原来**完全没有标点处理块**，行尾标点一律丢
+            // （`nihao。`/`nihao.`/`nihao!` 全变「你好」），而 stdin 只认半角。
+            // 这里与 stdin 共用同一份实现。
+            {
+                std::string pinyinPart, punctPart;
+                if (split_punct_suffix_v684(line, pinyinPart, punctPart)) {
+                    std::cout << punctPart << "\n";  // 纯标点行
+                    continue;
+                }
+                line = pinyinPart;
+                _line_punct_suffix = punctPart;
             }
             line = disambiguate_if_needed(line);
             // v0.9.85: 空格分隔 → 分段解码再拼接（"nihao shijie" → "你好"+"世界"）
@@ -3512,13 +3569,19 @@ int main(int argc, char **argv) {
             }
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
-                std::cout << "\n";
+                // v0.9.684：这三条分支原来都不拼 `_line_punct_suffix`，只有最后的 else 拼，
+                // 于是 `--top1 --batch` 下 `nihao!` 丢感叹号（stdin 却保留）—— 两路径不一致。
+                std::cout << _line_punct_suffix;
+                _line_punct_suffix.clear();
+                std::cout << '\n';
             } else if (topK > 0) {
                 size_t limit = std::min(static_cast<size_t>(topK), cands.size());
                 for (size_t i = 0; i < limit; ++i) {
                     if (i) std::cout << '\t';
                     std::cout << cands[i];
                 }
+                std::cout << _line_punct_suffix;
+                _line_punct_suffix.clear();
                 std::cout << '\n';
             } else if (jsonOutput) {
                 std::cout << '[';
@@ -3532,7 +3595,9 @@ int main(int argc, char **argv) {
                     }
                     std::cout << '"';
                 }
-                std::cout << "]\n";
+                std::cout << ']';
+                _line_punct_suffix.clear();
+                std::cout << '\n';
             } else {
                 for (size_t i = 0; i < cands.size(); ++i) {
                     if (i) std::cout << '\t';
@@ -4236,7 +4301,9 @@ int main(int argc, char **argv) {
                      compact.find("yy") != std::string::npos ||
                      compact.find("zz") != std::string::npos);
                 if (englishLineDoubled) {
-                    std::cout << line << "\n";
+                    // v0.9.684：英文短路原来只打 line，丢掉行尾标点 —— `OK！` 变成光秃秃的「！」
+                    std::cout << line << _line_punct_suffix << "\n";
+                    _line_punct_suffix.clear();
                     continue;
                 }
             }
@@ -4289,33 +4356,13 @@ int main(int argc, char **argv) {
             // 纯标点行 → 直接输出中文标点
             // 拼音+标点 → 先解码拼音，再追加中文标点
             {
+                // v0.9.684：改用共用实现（原来这份逐字节判 `chinese_punct`，全角标点全部落空）
                 std::string pinyinPart, punctPart;
-                bool inPunct = false;
-                for (char c : line) {
-                    std::string p = chinese_punct(c);
-                    if (!p.empty()) {
-                        inPunct = true;
-                        punctPart += p;
-                    } else if (!inPunct) {
-                        pinyinPart += c;
-                    } else {
-                        // 标点后的非标点字符，也作为标点部分（如引号内容）
-                        punctPart += c;
-                    }
-                }
-                if (pinyinPart.empty() && !punctPart.empty()) {
-                    // 纯标点行
-                    if (top1Only) {
-                        std::cout << punctPart << "\n";
-                    } else {
-                        std::cout << punctPart << "\n";
-                    }
+                if (split_punct_suffix_v684(line, pinyinPart, punctPart)) {
+                    std::cout << punctPart << "\n";  // 纯标点行
                     continue;
                 }
-                // 有标点部分时，先解码拼音部分，再追加标点
-                // 保存标点部分供后面使用
                 line = pinyinPart;
-                // 标点部分存在全局变量供输出时追加
                 _line_punct_suffix = punctPart;
             }
             line = disambiguate_if_needed(line);

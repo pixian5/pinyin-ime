@@ -211,6 +211,16 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+nihao。	你好。
+nihao.	你好。
+nihao，	你好，
+nihao,	你好，
+nihao！	你好！
+nihao?	你好？
+nihao、	你好、
+nihao：	你好：
+hello.	hello.
+。	。
 12/25	12/25=0.48
 10-20	10-20=-10
 3/4	0.75
