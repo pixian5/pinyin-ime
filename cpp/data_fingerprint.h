@@ -127,6 +127,11 @@ inline std::string install_hint(const std::string &reason) {
         return "用户数据目录不可写：自造词/词频每次都白学。用 df -h 看磁盘是否满，"
                "再用 ls -ld 看目录属主与权限，chown 回自己的账号（或删掉挡路的同名普通文件），"
                "也可在 ~/.config/fcitx5/conf/pinyinime.conf 里改 UserDataDir 指向可写目录";
+    if (reason == "extra-dict-missing")
+        return "补充词库（ExtraDictText）指向的文件不存在、不是普通文件、是空文件或不可读："
+               "addon 加载失败时只打一行 INFO 日志，候选里不会出现任何补充词。"
+               "用 ls -l 看那一行配置的路径与大小，把 conf 里的 ExtraDictText 改成真实存在的"
+               "词库文件（或 chmod +r 让它可读），然后 fcitx5 -r";
     if (reason == "charlm-missing")
         return "字符重排模型缺失（同 deb 漏装问题）：升级包，或把 data/char_trigram.bin 复制到 /usr/share/pinyin-ime/";
     return "";

@@ -1,3 +1,11 @@
+pinyin-ime (0.9.669-1) unstable; urgency=medium
+
+  * 安装自检新增 extra_dict 项：按 addon 的 MmapTextDict::open 真实要求
+    （存在 + 普通文件 + size>0 + 当前用户可读）判 ExtraDictText。
+    配错的补充词库以前只留一行 INFO 日志，用户看到的是「配了但候选里没有」。
+
+ -- pinyin-ime maintainers <pinyin-ime@example.com>  Fri, 25 Dec 2026 11:25:00 +0800
+
 pinyin-ime (0.9.668-1) unstable; urgency=medium
 
   * 安装自检补两项口径：①system 级 conf（/etc/xdg/fcitx5/conf/pinyinime.conf）

@@ -2369,6 +2369,28 @@ int main(int argc, char **argv) {
             }
         }
 
+        // v0.9.669：ExtraDictText（补充词库）自检。
+        // addon 侧失败只留一行 INFO 日志，用户看到的是「配了补充词库但候选里没有」。
+        // 这里按 MmapTextDict::open 的真实要求（存在 + 普通文件 + size>0 + 可读）判一遍。
+        {
+            std::string extraRaw, extraSrc;
+            const bool hasExtra = pinyin_ime::read_fcitx5_conf_key("ExtraDictText", &extraRaw, &extraSrc);
+            const auto probe = pinyin_ime::probe_extra_dict(hasExtra ? extraRaw : std::string());
+            if (!probe.configured) {
+                push_item("extra_dict", "", "未配置 ExtraDictText（不启用补充词库）", true, "");
+            } else if (probe.ok) {
+                push_item("extra_dict", probe.path,
+                          std::to_string(probe.size) + "B，可读（来自 " + extraSrc +
+                              "）；addon 会把它作为补充词库加载",
+                          true, "");
+            } else {
+                push_item("extra_dict", probe.path,
+                          probe.reason + "（配置来自 " + extraSrc +
+                              "）：addon 只会打一行 INFO 日志，候选里不会出现任何补充词",
+                          false, "extra-dict-missing");
+            }
+        }
+
         std::string joined = "ok";
         if (!warns.empty()) {
             joined.clear();

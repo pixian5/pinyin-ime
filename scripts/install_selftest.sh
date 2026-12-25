@@ -174,6 +174,23 @@ else
     exit 3
 fi
 
+# v0.9.669：ExtraDictText 配错时 addon 只留一行 INFO 日志（用户看不到），候选里一个补充词都没有。
+# 这里把 conf 的 ExtraDictText 指到一个**空文件**（open 一定 failed），断言自检报 extra-dict-missing 并点名来源。
+$SUDO chroot "$CHROOT" bash -lc 'rm -rf /tmp/ed_bad; mkdir -p /tmp/ed_bad/.config/fcitx5/conf; : > /tmp/ed_bad/empty.txt' >/dev/null 2>&1
+$SUDO chroot "$CHROOT" bash -lc 'printf "ExtraDictText=/tmp/ed_bad/empty.txt\n" > /tmp/ed_bad/.config/fcitx5/conf/pinyinime.conf' >/dev/null 2>&1
+ED_OUT=$($SUDO chroot "$CHROOT" bash -lc "HOME=/tmp/ed_bad $CLI $LM $DICT --check-install" 2>&1)
+ED_RC=$?
+$SUDO chroot "$CHROOT" rm -rf /tmp/ed_bad >/dev/null 2>&1
+if [ "$ED_RC" -eq 1 ] &&
+   printf '%s\n' "$ED_OUT" | grep -q '^DOCTOR | RESULT warn .*extra-dict-missing' &&
+   printf '%s\n' "$ED_OUT" | grep -q '^DOCTOR | extra_dict .*pinyinime\.conf' &&
+   printf '%s\n' "$ED_OUT" | grep -q '空'; then
+    echo "  ok   空补充词库被自检标成 extra-dict-missing（点名 conf 与原因）"
+else
+    echo "INSTALL SELFTEST | 空 ExtraDictText 没被抓出来（rc=$ED_RC）：$(printf '%s\n' "$ED_OUT" | grep -E '^DOCTOR \| (extra_dict|RESULT)' | tr '\n' ' ')" >&2
+    exit 3
+fi
+
 # v0.9.612：前面这些断言看的都是「文件在不在」，addon 能不能被 fcitx5 真正加载从来没在这一步串过。
 # addon_runtime_smoke.sh 一直支持 SMOKE_SO=已装路径（不替换、直接冒烟），但门禁里只拿它跑
 # 「刚编出来的 .so」。于是存在一个空档：包里的 .so 因为我们打包/落位的问题坏掉时，两步各自全绿。

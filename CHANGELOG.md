@@ -1,3 +1,15 @@
+## v0.9.669（2026-12-25）— 补充词库（ExtraDictText）配错不再静默
+
+addon 的补充词库走 `startExtraTextLoad` → `MmapTextDict::open`，失败时的全部痕迹是一行
+`INFO extra text dict failed`（默认日志级别看不到），用户只能看到「补充词库的词一个都不出现」。
+常见触发：路径拼错、conf 里指到目录、`touch` 出来的空文件、root 建的 600 文件。
+
+修法：`install_probe.h` 新增 `ExtraDictProbe` / `probe_extra_dict()`，按 mmap 的真实要求
+（存在 + 普通文件 + `size>0` + `R_OK`）判并给出中文原因；`--check-install` 新增 `extra_dict` 项，
+失败置 `extra-dict-missing`（`install_hint()` 给 `ls -l` / 改路径 / `chmod +r` / `fcitx5 -r` 的修法）。
+
+门禁：`cpp_unit_test` 963 → **971**；`install_selftest.sh` 新增空补充词库负例；`ci_static` 1168 → **1170 条**。
+
 ## v0.9.668（2026-12-25）— 自检覆盖系统级 conf，并报出「实际加载哪份 LM/dict」
 
 两项口径补齐（都不改产品行为）：

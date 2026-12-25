@@ -3069,6 +3069,57 @@ int main() {
         unsetenv("XDG_CONFIG_HOME");
     }
 
+    // v0.9.669：ExtraDictText（补充词库）自检 —— addon 侧失败只有一行 INFO 日志，
+    // 用户侧表现是「配了补充词库但候选里什么都没有」。
+    {
+        const std::string d = tmp_dir() + "/extra669";
+        std::filesystem::create_directories(d);
+        // 1) 没配 → configured=false，不报
+        {
+            const auto r = probe_extra_dict("");
+            check("v669 未配置不报错", !r.configured && !r.ok && r.path.empty());
+        }
+        // 2) 配了但不存在的文件
+        {
+            const auto r = probe_extra_dict(d + "/nope.txt");
+            check("v669 文件不存在判失败", r.configured && !r.ok && r.reason.find("不存在") != std::string::npos);
+        }
+        // 3) 配成目录（addon 的 mmap 也会失败）
+        {
+            std::filesystem::create_directories(d + "/dir");
+            const auto r = probe_extra_dict(d + "/dir");
+            check("v669 目录判失败", r.configured && !r.ok && r.reason.find("普通文件") != std::string::npos);
+        }
+        // 4) 空文件（MmapTextDict::open 里 st_size <= 0 直接 false）
+        {
+            std::ofstream(d + "/empty.txt").put('\0');
+            // put 会写 1 字节，这里再清空
+            std::filesystem::resize_file(d + "/empty.txt", 0);
+            const auto r = probe_extra_dict(d + "/empty.txt");
+            check("v669 空文件判失败", r.configured && !r.ok && r.reason.find("空") != std::string::npos);
+        }
+        // 5) 正常文件
+        {
+            std::ofstream(d + "/good.txt") << "nihao\t你好\n";
+            const auto r = probe_extra_dict(d + "/good.txt");
+            check("v669 正常文件判成功", r.configured && r.ok && r.size > 0);
+            // 不写死字节数（"你好" 是 2×3 字节，加 nihao\t 与 \n 共 13 —— 第一版按 15 算，假红）
+            check("v669 正常文件带路径与大小",
+                  r.path == d + "/good.txt" && r.size == 13);
+        }
+        // 6) ~ 展开
+        {
+            setenv("HOME", "/home/tester669", 1);
+            const auto r = probe_extra_dict("~/extra.txt");
+            check("v669 ~ 被展开", r.path == "/home/tester669/extra.txt" && !r.ok);
+        }
+        // 7) 路径为空串以外的空白值：configured=true 但路径不存在（不崩）
+        {
+            const auto r = probe_extra_dict("/proc/self/mem");
+            check("v669 非常规路径不崩（/proc/self/mem 非普通文件）", r.configured && !r.ok);
+        }
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

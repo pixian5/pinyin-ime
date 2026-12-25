@@ -1551,6 +1551,14 @@ check "自检的 LM/dict 候选顺序与 addon 同源" \
 check "自检报告 addon 实际会加载的 LM/dict" \
     bash -c "grep -q 'addon 实际加载' cpp/pinyin_ime_cli.cpp && grep -q 'first_existing_file' cpp/pinyin_ime_cli.cpp"
 
+# v0.9.669：ExtraDictText 配错只在 addon 里留一行 INFO 日志，用户完全看不到。
+# 守卫钉「自检按 MmapTextDict::open 的真实要求判」（存在/普通文件/size>0/可读），
+# 并钉住「不允许只看文件在不在」（否则空文件、目录都能过）。
+check "自检按 mmap 的真实要求判补充词库（含 size>0）" \
+    bash -c "grep -q 'probe_extra_dict' cpp/pinyin_ime_cli.cpp && grep -q 'r.size <= 0' cpp/install_probe.h && grep -q 'R_OK' cpp/install_probe.h"
+check "补充词库配错有修法提示" \
+    bash -c "grep -q 'reason == \"extra-dict-missing\"' cpp/data_fingerprint.h && grep -q 'extra-dict-missing' scripts/install_selftest.sh"
+
 # v0.9.665：除以零不许被算成 0。两条链（CLI 的 calculator_eval / boost 的 smart_calculator_v173）
 # 以前一个抛异常给空串、另一个直接 `else v = 0`，最终 `1/0` 输出成孤零零的 `0`。
 check "boost 算式的除零置标记（不许 v=0）" \

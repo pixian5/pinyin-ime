@@ -23,6 +23,7 @@
 #include <system_error>
 #include <filesystem>
 #include <vector>
+#include <unistd.h>   // access(R_OK)
 
 namespace pinyin_ime {
 
@@ -200,6 +201,52 @@ inline std::string first_existing_file(const std::vector<std::string> &paths) {
         if (!p.empty() && std::filesystem::is_regular_file(p, ec)) return p;
     }
     return std::string();
+}
+
+// ExtraDictText（addon 的「补充词库」附加文本词典）探测结果。
+// 为什么需要：addon 侧是 startExtraTextLoad → MmapTextDict::open，失败时只打一行
+// `extra text dict failed` 的 INFO 日志（fcitx5 默认日志级别下用户看不到），
+// 表现为「配了补充词库但候选里一个都没有」，没有任何可自查的线索。
+struct ExtraDictProbe {
+    bool configured = false;   // conf 里是否配了 ExtraDictText（空值 = 没配）
+    std::string path;          // 展开 ~ 之后的路径
+    long long size = 0;        // 字节数（不存在/不是普通文件时为 0）
+    bool ok = false;           // addon 会不会真的加载成功（存在+普通文件+非空+可读）
+    std::string reason;        // ok=false 时的原因短语（中文，直接进 detail）
+};
+
+// 按 addon 的 MmapTextDict::open 的实际要求判定：能 open、是普通文件、size>0。
+// 这里再补一条「当前用户可读」——open 失败最常见的原因就是权限（比如 root 建的文件 600）。
+inline ExtraDictProbe probe_extra_dict(const std::string &rawValue) {
+    ExtraDictProbe r;
+    if (rawValue.empty()) return r;
+    r.configured = true;
+    r.path = expand_home_path(rawValue);
+    std::error_code ec;
+    if (!std::filesystem::exists(r.path, ec)) {
+        r.reason = "文件不存在";
+        return r;
+    }
+    if (!std::filesystem::is_regular_file(r.path, ec)) {
+        r.reason = "不是普通文件（目录/管道/设备都不行）";
+        return r;
+    }
+    const auto sz = std::filesystem::file_size(r.path, ec);
+    if (ec) {
+        r.reason = "读不到文件大小（权限不足？）";
+        return r;
+    }
+    r.size = static_cast<long long>(sz);
+    if (r.size <= 0) {
+        r.reason = "文件是空的（addon 的 mmap 直接判 failed）";
+        return r;
+    }
+    if (::access(r.path.c_str(), R_OK) != 0) {
+        r.reason = "文件不可读（权限不足）";
+        return r;
+    }
+    r.ok = true;
+    return r;
 }
 
 }  // namespace pinyin_ime
