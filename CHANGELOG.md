@@ -1,3 +1,19 @@
+## v0.9.668（2026-12-25）— 自检覆盖系统级 conf，并报出「实际加载哪份 LM/dict」
+
+两项口径补齐（都不改产品行为）：
+
+1. **系统级 conf 参与覆盖**：fcitx5 是「系统级 `/etc/xdg/fcitx5/conf/pinyinime.conf` + 用户级
+   `~/.config/fcitx5/conf/pinyinime.conf`，用户级优先」。v0.9.667 只读用户级，
+   发行版/管理员在系统级设的 `UserDataDir`/`DataDir` 看不到。新增
+   `read_fcitx5_conf_key()`：用户 conf → 系统 conf，**逐键**覆盖（不是整文件覆盖）。
+2. **`data_dir` 项**：以前 `lm`/`dict` 只答「包内文件在不在」，不答「打字会有候选吗」。
+   addon 的 `ensureDataLoaded()` 是先试 `DataDir` 下的候选、再回落系统路径。用户把 `DataDir`
+   指到别处但那里没有 `zh_CN.lm` 时，addon 静默用系统那份（自检全绿、用户以为自定义生效）。
+   新项按 addon 完全相同的候选顺序算一遍，detail 直接写「addon 实际加载 X + Y」；
+   只有全部候选都缺（真的引擎禁用）才报 `data-missing`；便携/DESTDIR 前缀也进候选。
+
+门禁：`cpp_unit_test` 950 → **963**；`ci_static` 1165 → **1168 条**。
+
 ## v0.9.667（2026-12-25）— 自检按 addon 的真实口径判用户数据目录
 
 `--check-install` 的 `user_data_dir` 项以前判的是「`$XDG_DATA_HOME`（优先）否则 `$HOME/.local/share/pinyin-ime`」，

@@ -3016,6 +3016,59 @@ int main() {
         }
     }
 
+    // v0.9.668：自检要能回答「addon 实际会加载哪个 LM/dict」，且要认系统级 conf 的覆盖顺序。
+    {
+        std::string v, src;
+        // 1) 系统 conf 生效（用户 conf 没有该键时）
+        const std::string cfg = tmp_dir() + "/cfg668";
+        std::filesystem::create_directories(cfg + "/fcitx5/conf");
+        std::ofstream(cfg + "/fcitx5/conf/pinyinime.conf") << "NBest=45\n";
+        // 系统 conf 路径是编译期固定 /etc/xdg/...，测试不去写它（会污染机器）：
+        // 只钉「路径常量对」「用户 conf 有键时优先于系统 conf」这两件的可判部分。
+        check("v668 系统 conf 路径固定为 /etc/xdg",
+              fcitx5_system_conf_path() == "/etc/xdg/fcitx5/conf/pinyinime.conf");
+        setenv("XDG_CONFIG_HOME", cfg.c_str(), 1);
+        // 注意：这里要带上 NBest —— 下面第 2 组断言读的就是它（第一版把它覆盖掉了，假红一条）
+        std::ofstream(cfg + "/fcitx5/conf/pinyinime.conf")
+            << "NBest=45\nUserDataDir=/user/dir\nDataDir=/user/data\n";
+        std::string ud, dd, udSrc, ddSrc;
+        check("v668 用户 conf 的 UserDataDir 生效",
+              read_fcitx5_user_data_dir(&ud, &udSrc) && ud == "/user/dir" &&
+                  udSrc == cfg + "/fcitx5/conf/pinyinime.conf");
+        check("v668 用户 conf 的 DataDir 生效",
+              read_fcitx5_data_dir(&dd, &ddSrc) && dd == "/user/data");
+        // 2) 通用键读取：别的键也能取，且大小写敏感（fcitx5 的键名是精确匹配）
+        check("v668 通用键读取取到 NBest",
+              read_fcitx5_conf_key("NBest", &v, &src) && v == "45");
+        check("v668 键名大小写敏感（nbest 取不到）",
+              !read_fcitx5_conf_key("nbest", &v, &src));
+        check("v668 不存在的键返回 false", !read_fcitx5_conf_key("NoSuchKey", &v, &src));
+        // 3) addon 的候选顺序：DataDir 下的排最前，与 addon 的 ensureDataLoaded 一致
+        {
+            const auto lm = addon_lm_candidates("/d");
+            const auto dc = addon_dict_candidates("/d");
+            check("v668 LM 候选首项是 DataDir/libime",
+                  lm.size() >= 2 && lm[0] == "/d/libime/zh_CN.lm" && lm[1] == "/d/zh_CN.lm");
+            check("v668 dict 候选首项是 DataDir/sc.dict",
+                  dc.size() >= 2 && dc[0] == "/d/sc.dict" && dc[1] == "/d/libime/sc.dict");
+            check("v668 LM 候选含系统回落路径",
+                  std::find(lm.begin(), lm.end(), "/usr/share/libime/zh_CN.lm") != lm.end());
+            check("v668 dict 候选含系统回落路径",
+                  std::find(dc.begin(), dc.end(), "/usr/share/libime/sc.dict") != dc.end());
+        }
+        // 4) first_existing_file：跳过不存在的，按顺序取第一个真文件；都没有给空串
+        {
+            const std::string f = tmp_dir() + "/only668";
+            std::ofstream(f) << "x";
+            check("v668 取第一个存在的文件",
+                  first_existing_file({tmp_dir() + "/nope668", f}) == f);
+            check("v668 都不存在给空串",
+                  first_existing_file({tmp_dir() + "/nope668a", tmp_dir() + "/nope668b"}).empty());
+            check("v668 空路径不误判", first_existing_file({"", f}) == f);
+        }
+        unsetenv("XDG_CONFIG_HOME");
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

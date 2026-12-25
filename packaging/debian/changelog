@@ -1,3 +1,12 @@
+pinyin-ime (0.9.668-1) unstable; urgency=medium
+
+  * 安装自检补两项口径：①system 级 conf（/etc/xdg/fcitx5/conf/pinyinime.conf）
+    参与覆盖顺序（用户 conf 优先）；②新增 data_dir 项，按 addon 的
+    ensureDataLoaded 候选顺序算出「实际会加载哪份 zh_CN.lm / sc.dict」，
+    用户自定义 DataDir 没生效时不再静默回落到系统路径。
+
+ -- pinyin-ime maintainers <pinyin-ime@example.com>  Fri, 25 Dec 2026 10:20:00 +0800
+
 pinyin-ime (0.9.667-1) unstable; urgency=medium
 
   * 安装自检按 addon 真实口径判用户数据目录：新增 cpp/install_probe.h，

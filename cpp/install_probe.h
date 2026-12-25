@@ -22,6 +22,7 @@
 #include <string>
 #include <system_error>
 #include <filesystem>
+#include <vector>
 
 namespace pinyin_ime {
 
@@ -88,6 +89,12 @@ inline bool parse_fcitx5_conf_user_data_dir(const std::string &text,
     return false;
 }
 
+// fcitx5 系统级配置（便携包会装这一份；只算路径，不保证存在）。
+// 覆盖顺序与 fcitx5 一致：用户 conf 有该键就以用户为准，没有才看系统 conf。
+inline std::string fcitx5_system_conf_path() {
+    return "/etc/xdg/fcitx5/conf/pinyinime.conf";
+}
+
 // fcitx5 用户配置文件路径（只算路径，不保证存在）：
 // `$XDG_CONFIG_HOME/fcitx5/conf/pinyinime.conf`，否则 `$HOME/.config/fcitx5/conf/pinyinime.conf`。
 inline std::string fcitx5_user_conf_path() {
@@ -98,21 +105,101 @@ inline std::string fcitx5_user_conf_path() {
            "/.config/fcitx5/conf/pinyinime.conf";
 }
 
-// 读 conf 取 UserDataDir。命中返回 true 并写 `*out`（**未展开 ~**）、`*confPath` 写来源文件；
-// 没有文件 / 没有键返回 false（调用方回落到 default_user_data_dir）。
-inline bool read_fcitx5_user_data_dir(std::string *out, std::string *confPath) {
-    const std::string path = fcitx5_user_conf_path();
+// 从单个 conf 文件里取任意键的值（内部用）。
+inline bool read_conf_key_from_file(const std::string &path, const std::string &key,
+                                    std::string *out) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(path, ec)) return false;
     std::ifstream in(path);
     if (!in) return false;
     std::string text((std::istreambuf_iterator<char>(in)),
                      std::istreambuf_iterator<char>());
-    std::string val;
-    if (!parse_fcitx5_conf_user_data_dir(text, &val)) return false;
-    if (out) *out = val;
-    if (confPath) *confPath = path;
-    return true;
+    // 复用同一个解析器：把 key 名替换掉即可（解析器按 "UserDataDir" 硬判，这里单独实现一遍更直观）
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        size_t nl = text.find('\n', pos);
+        if (nl == std::string::npos) nl = text.size();
+        std::string line = text.substr(pos, nl - pos);
+        pos = nl + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' ||
+                                 line.back() == '\t')) {
+            line.pop_back();
+        }
+        size_t b = 0;
+        while (b < line.size() && (line[b] == ' ' || line[b] == '\t')) ++b;
+        line = line.substr(b);
+        if (line.empty() || line[0] == '#' || line[0] == ';' || line[0] == '[') continue;
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string k = line.substr(0, eq);
+        while (!k.empty() && (k.back() == ' ' || k.back() == '\t')) k.pop_back();
+        if (k != key) continue;
+        std::string val = line.substr(eq + 1);
+        size_t vb = 0;
+        while (vb < val.size() && (val[vb] == ' ' || val[vb] == '\t')) ++vb;
+        val = val.substr(vb);
+        if (val.size() >= 2 && (val.front() == '"' || val.front() == '\'') &&
+            val.back() == val.front()) {
+            val = val.substr(1, val.size() - 2);
+        }
+        if (val.empty()) continue;
+        if (out) *out = val;
+        return true;
+    }
+    return false;
+}
+
+// 按 fcitx5 的覆盖顺序读某个键：用户 conf 优先，其次系统 conf（/etc/xdg）。
+// 命中返回 true，`*out` 是**未展开 ~** 的原始值，`*srcPath` 是命中的文件。
+inline bool read_fcitx5_conf_key(const std::string &key, std::string *out,
+                                 std::string *srcPath) {
+    const std::string paths[2] = {fcitx5_user_conf_path(), fcitx5_system_conf_path()};
+    for (const auto &p : paths) {
+        std::string val;
+        if (read_conf_key_from_file(p, key, &val)) {
+            if (out) *out = val;
+            if (srcPath) *srcPath = p;
+            return true;
+        }
+    }
+    return false;
+}
+
+// 读 conf 取 UserDataDir（用户 conf 优先，其次系统 conf）。命中返回 true 并写 `*out`
+// （**未展开 ~**）、`*confPath` 写来源文件；没有文件 / 没有键返回 false（调用方回落默认）。
+inline bool read_fcitx5_user_data_dir(std::string *out, std::string *confPath) {
+    return read_fcitx5_conf_key("UserDataDir", out, confPath);
+}
+
+// 读 conf 取 DataDir（addon 用它找 zh_CN.lm / sc.dict，找不到再回落系统路径）。
+inline bool read_fcitx5_data_dir(std::string *out, std::string *confPath) {
+    return read_fcitx5_conf_key("DataDir", out, confPath);
+}
+
+// addon 找 LM / dict 的候选路径（与 fcitx5-addon/pinyinime.cpp 的 ensureDataLoaded 同序同源）。
+// 自检要回答「它实际会加载哪个文件」，就不能另编一套顺序。
+inline std::vector<std::string> addon_lm_candidates(const std::string &dataDir) {
+    return {dataDir + "/libime/zh_CN.lm", dataDir + "/zh_CN.lm",
+            "/usr/lib/libime/zh_CN.lm", "/usr/lib64/libime/zh_CN.lm",
+            "/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm",
+            "/usr/lib/aarch64-linux-gnu/libime/zh_CN.lm",
+            "/usr/share/libime/zh_CN.lm", "/usr/share/libime/sc.lm"};
+}
+inline std::vector<std::string> addon_dict_candidates(const std::string &dataDir) {
+    return {dataDir + "/sc.dict", dataDir + "/libime/sc.dict",
+            "/usr/share/libime/sc.dict", "/usr/lib/libime/sc.dict",
+            "/usr/lib64/libime/sc.dict",
+            "/usr/lib/x86_64-linux-gnu/libime/sc.dict",
+            "/usr/lib/aarch64-linux-gnu/libime/sc.dict"};
+}
+
+// 按候选顺序返回第一个「存在的普通文件」；都没有返回空串。
+inline std::string first_existing_file(const std::vector<std::string> &paths) {
+    std::error_code ec;
+    for (const auto &p : paths) {
+        if (!p.empty() && std::filesystem::is_regular_file(p, ec)) return p;
+    }
+    return std::string();
 }
 
 }  // namespace pinyin_ime

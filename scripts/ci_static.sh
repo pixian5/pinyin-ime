@@ -1541,6 +1541,16 @@ check "自检不再自己猜 XDG_DATA_HOME 目录" \
 check "自检默认目录与 addon 默认值同源（~/.local/share/pinyin-ime）" \
     bash -c "grep -q 'default_user_data_dir' cpp/install_probe.h && grep -q '\"~/.local/share/pinyin-ime\"' cpp/install_probe.h && grep -q '\"~/.local/share/pinyin-ime\"' fcitx5-addon/pinyinime.h"
 
+# v0.9.668：①system 级 conf 必须参与覆盖顺序（便携包真的会装 /etc/xdg 那份，用户也可能改它）；
+# ②自检要回答「addon 实际加载哪份 LM/dict」—— 候选顺序必须抄 addon 的 ensureDataLoaded，
+# 自己另编一套就会得出「包内文件齐全」但 addon 加载系统那份的错误结论。
+check "自检按用户 conf → 系统 conf 的顺序取值" \
+    bash -c "grep -q 'fcitx5_system_conf_path' cpp/install_probe.h && grep -q '/etc/xdg/fcitx5/conf/pinyinime.conf' cpp/install_probe.h && grep -q 'read_fcitx5_data_dir' cpp/pinyin_ime_cli.cpp"
+check "自检的 LM/dict 候选顺序与 addon 同源" \
+    bash -c "grep -q 'addon_lm_candidates' cpp/install_probe.h && grep -q 'dataDir + \"/libime/zh_CN.lm\", dataDir + \"/zh_CN.lm\"' cpp/install_probe.h && grep -q 'dataDir + \"/sc.dict\", dataDir + \"/libime/sc.dict\"' cpp/install_probe.h"
+check "自检报告 addon 实际会加载的 LM/dict" \
+    bash -c "grep -q 'addon 实际加载' cpp/pinyin_ime_cli.cpp && grep -q 'first_existing_file' cpp/pinyin_ime_cli.cpp"
+
 # v0.9.665：除以零不许被算成 0。两条链（CLI 的 calculator_eval / boost 的 smart_calculator_v173）
 # 以前一个抛异常给空串、另一个直接 `else v = 0`，最终 `1/0` 输出成孤零零的 `0`。
 check "boost 算式的除零置标记（不许 v=0）" \

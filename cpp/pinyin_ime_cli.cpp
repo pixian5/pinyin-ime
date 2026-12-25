@@ -2331,6 +2331,44 @@ int main(int argc, char **argv) {
             }
         }
 
+        // v0.9.668：addon 实际会加载哪份 LM / dict。
+        // 以前 lm/dict 两项只看「装到包内的路径在不在」，回答的是「包装对了吗」；
+        // 但用户真正关心的是「打字会不会有候选」—— addon 是先试 DataDir 下的候选、
+        // 再回落系统路径（见 ensureDataLoaded），所以 DataDir 指错目录时包内文件齐全、
+        // 自检全绿，而 addon 加载的是**系统那份**（用户换的自定义 LM 根本没生效）。
+        // 这里按 addon 完全相同的顺序算一遍，把结论写进 detail，不新增失败语义。
+        {
+            std::string dataDirRaw, dataSrc;
+            const bool hasDataDir = pinyin_ime::read_fcitx5_data_dir(&dataDirRaw, &dataSrc);
+            const std::string dataDir = hasDataDir ? pinyin_ime::expand_home_path(dataDirRaw)
+                                                   : std::string();
+            std::vector<std::string> lmCand = pinyin_ime::addon_lm_candidates(dataDir);
+            std::vector<std::string> dictCand = pinyin_ime::addon_dict_candidates(dataDir);
+            // 便携/DESTDIR 前缀也当候选（tar_smoke 在 /tmp/tar-smoke/root 下自检，
+            // 那里没有系统 /usr/share/libime 的对应物时，不能因为「不在系统路径」就判红）
+            const std::string prefix = addonprobe::share_prefix();
+            if (!prefix.empty()) {
+                lmCand.push_back(prefix + "/share/libime/zh_CN.lm");
+                lmCand.push_back(prefix + "/share/libime/sc.lm");
+                dictCand.push_back(prefix + "/share/libime/sc.dict");
+            }
+            const std::string lm = pinyin_ime::first_existing_file(lmCand);
+            const std::string dict = pinyin_ime::first_existing_file(dictCand);
+            std::string src = hasDataDir ? ("DataDir=" + dataDir + "（来自 " + dataSrc + "）")
+                                         : std::string("未配置 DataDir（回落系统路径）");
+            if (!lm.empty() && !dict.empty()) {
+                push_item("data_dir", lm, src + "；addon 实际加载 " + lm + " + " + dict, true, "");
+            } else {
+                std::string miss;
+                if (lm.empty()) miss += "zh_CN.lm ";
+                if (dict.empty()) miss += "sc.dict ";
+                push_item("data_dir", hasDataDir ? dataDir : prefix,
+                          src + "；找不到 " + miss + "→ 输入法会禁用拼音引擎（装 libime 数据包，"
+                          "或在 conf 的 DataDir 下放这两个文件）",
+                          false, "data-missing");
+            }
+        }
+
         std::string joined = "ok";
         if (!warns.empty()) {
             joined.clear();
