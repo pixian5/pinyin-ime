@@ -694,6 +694,57 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
 // 而同样的半角写法都有中文读法 —— 这类行没有任何「保留原样更对」的理由。
 // 只归一「整行恰好都是全角数字/全角逗号/全角点/全角百分号/全角负号」的行：
 // 含任何汉字、字母、或半角字符混排一律不动（混排时 3 字节对齐也会断，直接放弃最保守）。
+// ─── v0.9.676：全角数字 + 汉字数量单位（`１万` / `１２３４块钱` / `１．５万元`）──
+// v0.9.674 的全角归一遇到汉字就整行放弃，于是「从 PDF 复制的 `１２３４块钱`」零智能；
+// 而写成半角 `1234块钱` 有读法（v0.9.675 起的 9.5 分支）。这里补上「数量单位汉字」这族：
+// 只放行 万/亿/千/百/元/块/钱，其余汉字（个、公、里…）照旧放弃，绝不改写用户正文。
+inline bool normalize_fullwidth_amount_v676(const std::string &in, std::string &out) {
+    out.clear();
+    if (in.empty()) return false;
+    static const char *kUnits[] = {"万", "亿", "千", "百", "元", "块", "钱"};
+    bool hasUnit = false;
+    for (size_t i = 0; i < in.size();) {
+        if (static_cast<unsigned char>(in[i]) == 0xEF && i + 2 < in.size() &&
+            static_cast<unsigned char>(in[i + 1]) == 0xBC) {
+            const unsigned char b2 = static_cast<unsigned char>(in[i + 2]);
+            if (b2 >= 0x90 && b2 <= 0x99) {  // ０-９
+                out.push_back(static_cast<char>('0' + (b2 - 0x90)));
+                i += 3;
+                continue;
+            }
+            switch (b2) {
+                case 0x8C: out.push_back(','); break;  // ，
+                case 0x8E: out.push_back('.'); break;  // ．
+                case 0x85: out.push_back('%'); break;  // ％
+                case 0x8D: out.push_back('-'); break;  // －
+                default: return false;
+            }
+            i += 3;
+            continue;
+        }
+        const char c = in[i];
+        if ((c >= '0' && c <= '9') || c == ',' || c == '.' || c == '%' || c == '-') {
+            out.push_back(c);
+            ++i;
+            continue;
+        }
+        bool unitHit = false;
+        for (const char *u : kUnits) {
+            const std::string us(u);
+            if (in.compare(i, us.size(), us) == 0) {
+                out += us;
+                i += us.size();
+                hasUnit = true;
+                unitHit = true;
+                break;
+            }
+        }
+        if (unitHit) continue;
+        return false;  // 表外字符（个/公/里/字母…）：不归一
+    }
+    return hasUnit && !out.empty();
+}
+
 inline bool normalize_fullwidth_numeric_v674(const std::string &in, std::string &out) {
     out.clear();
     if (in.empty()) return false;
@@ -737,7 +788,8 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     std::string src = line;
     // v0.9.674：整行全角数字族先归一为半角，再走同一条判定链（输出都是中文，不会改写用户符号）
     std::string fw;
-    if (normalize_fullwidth_numeric_v674(line, fw)) src = fw;
+    // v0.9.676：先试「全角数字 + 数量单位汉字」（`１２３４块钱`），再试纯数字族
+    if (normalize_fullwidth_amount_v676(line, fw) || normalize_fullwidth_numeric_v674(line, fw)) src = fw;
     const std::string core = split_trailing_punct(src, tailPunct);
     // 纯标点行（`。` 单独一个）不是快捷输入，交回上层按标点处理
     if (core.empty()) return out;

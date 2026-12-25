@@ -746,9 +746,12 @@ inline std::string percent_to_chinese(const std::string &input) {
     // v0.9.661：允许小数（`99.5%` 此前整行空白）。整数位走中文读法，小数位逐位读。
     std::string intDigits, frac;
     if (!parse_amount_v661(input.substr(0, i), intDigits, frac)) return "";
-    if (intDigits.size() > 6) return "";
+    // v0.9.676：上限从 6 位/999999 放宽到 9 位/999999999 —— `1000000%`（一百万个百分点）
+    // 以前静默落空、整行原样透传，而同族的 `999999%` 能读，纯属边界巧合。
+    // 再大（≥10 位）仍放弃，交给原样透传，不猜。
+    if (intDigits.size() > 9) return "";
     long long n = std::atoll(intDigits.c_str());
-    if (n > 999999) return "";
+    if (n > 999999999) return "";
     std::string out = "百分之" + num_to_chinese_lower(n);
     if (!frac.empty()) {
         static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};

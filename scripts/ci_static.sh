@@ -1919,6 +1919,17 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.676：`１２３４块钱`（全角数字 + 汉字数量单位）以前整行原样透传；`1000000%`（7 位）
+# 因百分数上限 6 位静默落空。守「归一函数存在且入口先试它」「白名单只放 7 个数量单位汉字」
+# 「百分数上限放宽到 9 位」三件事 —— 白名单被扩到「个/公/里」这类正文汉字，就会改写用户输入。
+check "全角数字+数量单位归一存在且入口先试它" \
+    bash -c "grep -qF 'normalize_fullwidth_amount_v676' cpp/cli_quick_input.h && grep -qF 'normalize_fullwidth_amount_v676(line, fw) ||' cpp/cli_quick_input.h"
+check "全角数量单位白名单只放 7 个汉字（不放行 个/公/里 等正文汉字）" \
+    bash -c "grep -qF '\"万\", \"亿\", \"千\", \"百\", \"元\", \"块\", \"钱\"' cpp/cli_quick_input.h && grep -qF '表外字符（个/公/里/字母…）：不归一' cpp/cli_quick_input.h"
+check "百分数上限放宽到 9 位（1000000% 能读，10 位仍透传）" \
+    bash -c "grep -qF 'if (intDigits.size() > 9) return \"\";' cpp/quick_input_core.h && grep -qF 'n > 999999999' cpp/quick_input_core.h"
+check "全角单位归一有单测与两路径期望（含 １万个 不归一的负例）" \
+    bash -c "grep -qF 'v676 １２３４块钱' cpp/quick_input_test.cpp && grep -qF 'v676 １万个 原样透传' cpp/quick_input_test.cpp && grep -qE '１万.一万' scripts/path_consistency_test.sh"
 # v0.9.675：`5‰`（千分号）与 `1万`/`3万元`/`1.5万元`（中文数量单位）以前整行原样透传。
 # 守三件事：①千分号有独立读法且分支在百分号之前；②中文数量单位分支排在「含中文透传」之前；
 # ③「不换算」口径（1.5万元 → 一点五万元，不改写成一万五千元）由单测钉住。
