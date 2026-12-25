@@ -1933,6 +1933,19 @@ check "代码前缀大小写不敏感" \
 # 注意：`$` 在 ERE 里既是锚又是货币符号，`\$100.00$` 这种写法在不同 locale 下行为不一致
 # （UTF-8 通过、LC_ALL=C 不通过，v0.9.686 实测）。这里拆成「行首锚」+「字面串」两步，
 # 用 grep -F 比字面，避免正则转义与 locale 两重坑。
+# v0.9.687：全角运算符补齐。既有只认 － × ÷，＋ 与 ／ 整行透传（同一套全角符号三个认、
+# 两个不认，而这两个恰恰最常敲）。守三件事：①两条归一函数（v674 纯数字族 / v676 带单位族）
+# 都补了 ＋ 与 ／；②半角放行集同步放行 + 与 /，否则归一出来的行仍会被判「表外字符」；
+# ③负例（含字母不归一、＝ 有意不归一 —— 算式分支不认等号，归一反而会把 `1+2=3` 送进解码器）。
+check "全角 ＋ 与 ／ 两条归一函数都补了" \
+    bash -c '[ "$(grep -cF "// ＋" cpp/cli_quick_input.h)" -ge 2 ] && [ "$(grep -cF "// ／" cpp/cli_quick_input.h)" -ge 2 ]'
+check "半角放行集同步放行 + 与 /（两处）" \
+    bash -c '[ "$(grep -cF "归一后要能整行通过" cpp/cli_quick_input.h)" -ge 2 ]'
+check "全角加号/斜杠期望钉住（1＋2 / 6／3 / １＋２）" \
+    bash -c 'grep -qF "1＋2" scripts/path_consistency_test.sh && grep -qF "1+2=3" scripts/path_consistency_test.sh && grep -qF "6／3" scripts/path_consistency_test.sh && grep -qF "6/3=2" scripts/path_consistency_test.sh && grep -qF "１／２" scripts/path_consistency_test.sh'
+check "全角运算符负例（1＋a 不归一、＝ 不归一）" \
+    bash -c 'grep -qF "v687 1＋a 不接管" cpp/quick_input_test.cpp && grep -qF "v687 ＝ 不归一" cpp/quick_input_test.cpp'
+
 check "全角 ￥ 与代码前缀期望钉住（全角人民币 / 币种代码）" \
     bash -c 'grep -qF "￥100" scripts/path_consistency_test.sh && grep -qF "USD100" scripts/path_consistency_test.sh && grep -qF "RMB100" scripts/path_consistency_test.sh && grep -qF "usd100" scripts/path_consistency_test.sh'
 check "负例钉住（HK 符号不接管、EURO100 不接管、USD 单独不接管）" \

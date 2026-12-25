@@ -887,13 +887,19 @@ inline bool normalize_fullwidth_amount_v676(const std::string &in, std::string &
                 case 0x8E: out.push_back('.'); break;  // ．
                 case 0x85: out.push_back('%'); break;  // ％
                 case 0x8D: out.push_back('-'); break;  // －
+                // v0.9.687：全角运算符补齐。既有实现只认 － × ÷（＋ 与 ／ 整行透传），
+                // 同一套全角符号三个认、两个不认 —— 而 ＋ 与 ／ 恰恰是用户最常敲的两个
+                // （`1＋2` 算不出来、`12／25` 连日期都不给）。
+                case 0x8B: out.push_back('+'); break;  // ＋U+FF0B
+                case 0x8F: out.push_back('/'); break;  // ／U+FF0F
                 default: return false;
             }
             i += 3;
             continue;
         }
         const char c = in[i];
-        if ((c >= '0' && c <= '9') || c == ',' || c == '.' || c == '%' || c == '-') {
+        if ((c >= '0' && c <= '9') || c == ',' || c == '.' || c == '%' || c == '-' ||
+            c == '+' || c == '/') {  // v0.9.687：＋ ／ 归一后要能整行通过
             out.push_back(c);
             ++i;
             continue;
@@ -934,13 +940,16 @@ inline bool normalize_fullwidth_numeric_v674(const std::string &in, std::string 
                 case 0x8E: out.push_back('.'); break;  // ．U+FF0E
                 case 0x85: out.push_back('%'); break;  // ％U+FF05
                 case 0x8D: out.push_back('-'); break;  // －U+FF0D
+                case 0x8B: out.push_back('+'); break;  // ＋U+FF0B（v0.9.687）
+                case 0x8F: out.push_back('/'); break;  // ／U+FF0F（v0.9.687）
                 default: return false;                 // 其他全角字符（含冒号）：不归一
             }
             i += 3;
             continue;
         }
         const char c = in[i];
-        if ((c >= '0' && c <= '9') || c == ',' || c == '.' || c == '%' || c == '-') {
+        if ((c >= '0' && c <= '9') || c == ',' || c == '.' || c == '%' || c == '-' ||
+            c == '+' || c == '/') {  // v0.9.687：＋ ／ 归一后要能整行通过
             out.push_back(c);
             ++i;
             continue;
