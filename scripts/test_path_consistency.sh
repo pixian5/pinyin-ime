@@ -59,6 +59,10 @@ qin() {
     if [ "\$1" = '\$100元' ]; then echo '\$100元'; return 0; fi
     if [ "\$1" = '¥100abc' ]; then echo '¥100abc'; return 0; fi
     if [ "\$1" = '¥100元整' ]; then echo '¥100元整'; return 0; fi
+    # v0.9.689：两位年份三段日期（只追加备选，首列仍是算式结果）
+    if [ "\$1" = '26/12/26' ]; then echo '0.083333'; return 0; fi
+    if [ "\$1" = '99/1/1' ]; then echo '99'; return 0; fi
+    if [ "\$1" = '12/12/26' ]; then echo '0.038462'; return 0; fi
     # v0.9.661：小数金额 / 小数百分比 / 括号里只有一个数
     if [ "\$1" = '\$1,234.56' ]; then echo '\$1,234.56'; return 0; fi
     if [ "\$1" = '¥99.9' ]; then echo '¥99.90'; return 0; fi

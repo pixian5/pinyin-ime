@@ -1941,6 +1941,18 @@ check "代码前缀大小写不敏感" \
 # 整行恰好是 `¥金额单位` 时剥掉，走既有金额分支。守四件事：①函数存在且在 v686 归一之后调用；
 # ②万元/亿元 必须排在「元」前面（循环顺序试，长的先试）；③美元/欧元/英镑不剥（不丢币种）；
 # ④带尾巴（`¥100元整`）先不动。守卫一律用中文注释串，避开 `$` 与单引号在 shell 里的三重坑。
+# v0.9.689：两位年份三段日期。`2026/12/25` 首列是日期、`12/25` 有备选，唯独 `26/12/26`
+# 落到算式只给 0.083333。守三件事：①三日期分支改成「先判三段、再分位数」而不是写死 4 位；
+# ②世纪补法（POSIX 惯例）与「首段 >12 才接管」的歧义保护都在；③负例钉住，防以后放宽误伤。
+check "三日期分支改成先判三段再分位数（不再写死 4 位年份）" \
+    bash -c 'grep -qF "v0.9.689：两位年份的" cpp/quick_input_core.h && grep -qF "世纪按 POSIX 惯例" cpp/quick_input_core.h'
+check "歧义保护在（首段 ≤12 不接管）" \
+    bash -c 'grep -qF "只在**首段 > 12** 时接管" cpp/quick_input_core.h'
+check "两位年份日期期望钉住（26/12/26 首列仍是算式结果）" \
+    bash -c 'grep -qF "26/12/26" scripts/path_consistency_test.sh && grep -qF "0.083333" scripts/path_consistency_test.sh'
+check "两位年份日期负例（12/12/26 歧义不接管、13 月不接管）" \
+    bash -c 'grep -qF "v689 12/12/26 不接管" cpp/quick_input_test.cpp && grep -qF "v689 26/13/26 不接管" cpp/quick_input_test.cpp'
+
 check "`¥金额单位` 剥符号函数存在且在归一之后调用" \
     bash -c 'grep -qF "strip_yuan_symbol_v688" cpp/cli_quick_input.h && grep -qF "src = strip_yuan_symbol_v688(src);" cpp/cli_quick_input.h'
 check "剥符号的单位表把万元/亿元排在元前面" \

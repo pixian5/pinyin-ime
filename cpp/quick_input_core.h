@@ -1177,11 +1177,28 @@ inline std::string alt_reading_v683(const std::string &core) {
     // 年/月/日：2026/12/25
     {
         std::string y, m, d;
-        if (numeric_triple_v683(core, y, m, d) && y.size() == 4) {
-            if (y[0] == '0') return std::string();
-            int yi = std::stoi(y), mi = std::stoi(m), di = std::stoi(d);
-            if (yi >= 1900 && yi <= 2100 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31)
-                return y + "年" + std::to_string(mi) + "月" + std::to_string(di) + "日";
+        if (numeric_triple_v683(core, y, m, d)) {
+            if (y.size() == 4) {
+                if (y[0] == '0') return std::string();
+                int yi = std::stoi(y), mi = std::stoi(m), di = std::stoi(d);
+                if (yi >= 1900 && yi <= 2100 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31)
+                    return y + "年" + std::to_string(mi) + "月" + std::to_string(di) + "日";
+                return std::string();
+            }
+            // v0.9.689：两位年份的 `26/12/26`。以前只有 4 位年份分支，`26/12/26` 落到算式分支
+            // 输出裸小数 `0.083333`（`--top1` 就是这个，对用户毫无意义，而且没有日期备选）。
+            // 三段数字既不是分数也不是范围，按年/月/日读是唯一合理的第二读法。
+            // 只在**首段 > 12** 时接管：`12/12/26` 里 12 既可能是月也可能是年（2012），
+            // 歧义时不猜，保持原样（宁可少给，不给错的）。
+            if (y.size() <= 2 && m.size() <= 2 && d.size() <= 2) {
+                const int yy = std::stoi(y), mi = std::stoi(m), di = std::stoi(d);
+                if (yy > 12 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31) {
+                    // 世纪按 POSIX 惯例：0–49 → 20xx，50–99 → 19xx
+                    const int year = (yy <= 49) ? 2000 + yy : 1900 + yy;
+                    return std::to_string(year) + "年" + std::to_string(mi) + "月" +
+                           std::to_string(di) + "日";
+                }
+            }
             return std::string();
         }
     }
