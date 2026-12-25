@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.673`
+当前源码版本：`0.9.674`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,10 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **v0.9.674**：全角数字族零智能 —— `５０％`/`１２３４`/`３．１４`/`－５`（以及与半角 `%` 混排的 `５０%`）
+  以前全原样透传。入口新增归一化：整行只由全角数字/逗号/点/百分号/负号组成时转半角再判定，
+  含汉字/字母的行不动。门禁 `cpp_unit_test` 1013 → **1022**、期望 72 → **75 条**、`ci_static` 1177 → **1178 条**。
+  详见 [正文](docs/20261225-1454-全角数字零智能原样透传-豆包.md) · [当前开发进度](docs/20261225-1454-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-1454-下一步待实现-豆包.md)。
 - **v0.9.673**：分数 + 百分号被静默丢弃 —— `1/2%`、`2/3%` 两条路径都空行（计算器不认 `%`、
   百分号分支不认 `/`）。新增分支 18.55 只收「含 `%` 的算式残渣」原样透传，纯算式（`3/4` → 0.75）不受影响。
   门禁 `cpp_unit_test` 1008 → **1013**、期望 68 → **72 条**、`ci_static` 1176 → **1177 条**；

@@ -1,3 +1,13 @@
+pinyin-ime (0.9.674-1) unstable; urgency=medium
+
+  * 全角数字族零智能：`５０％`、`１２３４`、`３．１４`、`－５`（全角数字，含与半角 `%` 混排）
+    以前整行原样透传，而同样写法的半角版都有中文读法。
+    修法：`cli_quick_input()` 入口新增 `normalize_fullwidth_numeric_v674()` —— 整行只由
+    全角数字/全角逗号/全角点/全角百分号/全角负号（可混半角同类字符）组成时归一为半角再走判定链；
+    含汉字、字母、全角冒号等一律不归一（不改写用户正文）。
+
+ -- pinyin-ime maintainers <dev@pinyin-ime.invalid>  Thu, 25 Dec 2026 15:10:00 +0800
+
 pinyin-ime (0.9.673-1) unstable; urgency=medium
 
   * 分数 + 百分号（`1/2%`、`2/3%`）两条路径都只剩空行：计算器不认 `%`、百分号分支不认 `/`，

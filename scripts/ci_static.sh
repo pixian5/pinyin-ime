@@ -1461,8 +1461,10 @@ check "单字符不参与缩写短语判定" \
 
 # v0.9.657：带符号/带标点的数字输入（`123,` 整条失效、`2026-12-24` 被算成 1990、
 # `$100` 空白、`3.5kg` 解码成「开关」）。守卫只钉「修法在不在位」，语义由单测/期望值覆盖。
+# v0.9.674 起入口会先把整行全角数字族归一成 `src`，剥离的对象随之变成 `src`；
+# 守卫要钉的是「剥离发生在判定之前」，不是某个具体变量名，所以两种形态都算在位。
 check "行尾标点先剥离再判定" \
-    bash -c "grep -q 'split_trailing_punct(line, tailPunct)' cpp/cli_quick_input.h"
+    bash -c "grep -qE 'split_trailing_punct\((line|src), tailPunct\)' cpp/cli_quick_input.h"
 check "日期不进计算器" \
     bash -c "grep -q 'looks_like_date_v657(input)' cpp/quick_input_boost.h"
 check "ISO 日期/时钟判定在计算器之前" \
@@ -1908,6 +1910,9 @@ check "负百分数单独成支（负+百分之…，不再落到分隔符链）
 # v0.9.672：比分/非法时刻（`1:2`、`25:00`）曾输出 `：2`，全角 `％` 完全不认。
 # 守「兜底字符集含冒号」与「行尾全角百分号先归一为半角」两件事的实现形态。
 # v0.9.673：`1/2%`（分数 + 百分号）以前两条路径都空行 —— 输入被静默丢弃。守「兜底字符集含斜杠」。
+# v0.9.674：`５０％`/`１２３４`（全角数字）以前零智能原样透传。守「归一化 helper 存在且只在入口用」。
+check "全角数字族归一（只认整行全角数字/符号）" \
+    bash -c "grep -qF 'normalize_fullwidth_numeric_v674' cpp/cli_quick_input.h && grep -qF '0xEF' cpp/cli_quick_input.h && grep -qF '0xBC' cpp/cli_quick_input.h"
 check "含百分号的算式残渣单独兜底（不抢计算器）" \
     bash -c "grep -qF 'pctExprOnly' cpp/cli_quick_input.h && grep -qF '// 18.55) v0.9.673' cpp/cli_quick_input.h"
 check "兜底字符集含冒号（比分/非法时刻不吞数字）" \

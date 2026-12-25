@@ -669,12 +669,56 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     return out;
 }
 
+// ─── v0.9.674：全角数字族归一 ─────────────────────────────────────────
+// 用户从 PDF / 网页 / 聊天里复制来的 `５０％`、`１２３４`、`１，２３４` 以前整行原样透传（零智能），
+// 而同样的半角写法都有中文读法 —— 这类行没有任何「保留原样更对」的理由。
+// 只归一「整行恰好都是全角数字/全角逗号/全角点/全角百分号/全角负号」的行：
+// 含任何汉字、字母、或半角字符混排一律不动（混排时 3 字节对齐也会断，直接放弃最保守）。
+inline bool normalize_fullwidth_numeric_v674(const std::string &in, std::string &out) {
+    out.clear();
+    if (in.empty()) return false;
+    // 逐字符扫描：全角 3 字节字符按表映射，半角数字/符号直接放行（支持 `５０%` 这种混排），
+    // 遇到表外的字符（汉字、字母、全角冒号…）立刻放弃 —— 绝不改写用户正文。
+    for (size_t i = 0; i < in.size();) {
+        if (static_cast<unsigned char>(in[i]) == 0xEF && i + 2 < in.size() + 0 &&
+            static_cast<unsigned char>(in[i + 1]) == 0xBC) {
+            const unsigned char b2 = static_cast<unsigned char>(in[i + 2]);
+            if (b2 >= 0x90 && b2 <= 0x99) {  // ０-９
+                out.push_back(static_cast<char>('0' + (b2 - 0x90)));
+                i += 3;
+                continue;
+            }
+            switch (b2) {
+                case 0x8C: out.push_back(','); break;  // ，U+FF0C
+                case 0x8E: out.push_back('.'); break;  // ．U+FF0E
+                case 0x85: out.push_back('%'); break;  // ％U+FF05
+                case 0x8D: out.push_back('-'); break;  // －U+FF0D
+                default: return false;                 // 其他全角字符（含冒号）：不归一
+            }
+            i += 3;
+            continue;
+        }
+        const char c = in[i];
+        if ((c >= '0' && c <= '9') || c == ',' || c == '.' || c == '%' || c == '-') {
+            out.push_back(c);
+            ++i;
+            continue;
+        }
+        return false;
+    }
+    return !out.empty();
+}
+
 // ─── 对外入口：剥尾标点 → 判定核心 → 把标点拼回每个结果 ───────────────
 inline CliQuickInput cli_quick_input(const std::string &line, const std::string &phraseFilePath) {
     CliQuickInput out;
     if (line.empty()) return out;
     std::string tailPunct;
-    const std::string core = split_trailing_punct(line, tailPunct);
+    std::string src = line;
+    // v0.9.674：整行全角数字族先归一为半角，再走同一条判定链（输出都是中文，不会改写用户符号）
+    std::string fw;
+    if (normalize_fullwidth_numeric_v674(line, fw)) src = fw;
+    const std::string core = split_trailing_punct(src, tailPunct);
     // 纯标点行（`。` 单独一个）不是快捷输入，交回上层按标点处理
     if (core.empty()) return out;
     out = cli_quick_input_core(core, phraseFilePath);

@@ -3216,6 +3216,27 @@ int main() {
         check("v673 不误伤 12/25", one("12/25") == "12/25=0.48");
     }
 
+    // v0.9.674：整行全角数字族归一（仅纯数字/逗号/点/百分号/负号，含汉字的行不动）
+    {
+        auto q = [](const std::string &in) { return cli_quick_input(in, "").fields; };
+        auto one = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.size() == 1 ? f[0] : std::string();
+        };
+        check("v674 ５０％ 读百分之五十", one("５０％") == "百分之五十");
+        check("v674 １２３４ 读一千二百三十四", !q("１２３４").empty() && q("１２３４")[0] == "一千二百三十四");
+        check("v674 ３．１４ 读三点一四", one("３．１４") == "三点一四");
+        check("v674 －５ 读负五", one("－５") == "负五");
+        check("v674 ５０% 读百分之五十（全角数字+半角百分号）", one("５０%") == "百分之五十");
+        // 带汉字/字母的行不归一（不改写用户正文）
+        check("v674 １，２３４元 原样透传", one("１，２３４元") == "１，２３４元");
+        check("v674 １：２ 原样透传（全角冒号不在归一集）", one("１：２") == "１：２");
+        // 半角不受影响
+        check("v674 不误伤 50%", one("50%") == "百分之五十");
+        check("v674 不误伤 1234rmb", !q("1234rmb").empty() &&
+                                     q("1234rmb")[0].find("壹仟贰佰叁拾肆元") != std::string::npos);
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }
