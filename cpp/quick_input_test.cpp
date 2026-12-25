@@ -3384,6 +3384,34 @@ int main() {
         check("v680 不误伤 5gal", one("5gal") == "5加仑 ≈ 18.9升");
     }
 
+    // v0.9.681：英文时间单位（min / sec / hr / h / ms）——第一次修「单位被拼音吞掉」
+    {
+        auto q = [](const std::string &in) { return cli_quick_input(in, "").fields; };
+        auto one = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.size() == 1 ? f[0] : std::string();
+        };
+        // 缺陷本体：90min 曾整行进拼音解码，行模式「九十米能」、batch「九十米你」
+        check("v681 90min 读九十分钟（不再被拼音吞）", one("90min") == "90分钟 = 1.5小时");
+        check("v681 30min 读三十分钟", one("30min") == "30分钟 = 0.5小时");
+        check("v681 45min 读四十五分钟", one("45min") == "45分钟 = 0.75小时");
+        check("v681 5sec 读五秒", one("5sec") == "5秒 = 0.0833分钟");
+        check("v681 120sec 读一百二十秒", one("120sec") == "120秒 = 2分钟");
+        check("v681 2hr 读二小时", one("2hr") == "2小时 = 120分钟");
+        check("v681 1h 读一小时", one("1h") == "1小时 = 60分钟");
+        check("v681 1.5h 小数小时", one("1.5h") == "1.5小时 = 90分钟");
+        check("v681 500ms 读五百毫秒", one("500ms") == "500毫秒 = 0.5秒");
+        // 有意保留：中文单位 / 纯拼音音节照旧
+        check("v681 min 单独仍走拼音（不误伤）", q("min").size() > 1 || one("min").empty());
+        check("v681 5分钟 原样透传（已是中文单位）", one("5分钟") == "5分钟");
+        check("v681 90分钟 原样透传", one("90分钟") == "90分钟");
+        check("v681 2小时 原样透传", one("2小时") == "2小时");
+        // 不误伤既有单位族
+        check("v681 不误伤 3L", one("3L") == "3升 = 3000毫升");
+        check("v681 不误伤 100ml", one("100ml") == "100毫升 = 0.1升");
+        check("v681 不误伤 3m", one("3m") == "3米 = 300厘米");
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

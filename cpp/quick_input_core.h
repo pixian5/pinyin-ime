@@ -732,6 +732,21 @@ inline std::vector<std::string> unit_conversion(const std::string &input) {
         result.push_back(numstr + "升 = " + fmt(n * 1000) + "毫升");
     } else if (unitLower == "ml" || unitLower == "milliliter" || unitLower == "millilitre") {
         result.push_back(numstr + "毫升 = " + fmt(n / 1000.0) + "升");
+    } else if (unitLower == "min" || unitLower == "mins" || unitLower == "minute" ||
+               unitLower == "minutes") {
+        // v0.9.681：`min` 是**合法拼音音节**（民/敏），于是 `90min` 被整行当拼音解码，
+        // 行模式出「九十米能」、batch 出「九十米你」—— 用户敲 90 分钟拿到一句乱码，且两条路径
+        // 还不一致。同族的 `sec`/`hr`/`h`/`ms` 不是合法音节所以只是透传，但不修就把这一族
+        // 修成「一半能读一半不能」（与 v0.9.679 的 +5%/-5% 同类问题），这里一并补全。
+        result.push_back(numstr + "分钟 = " + fmt(n / 60.0) + "小时");
+    } else if (unitLower == "sec" || unitLower == "secs" || unitLower == "second" ||
+               unitLower == "seconds") {
+        result.push_back(numstr + "秒 = " + fmt(n / 60.0) + "分钟");
+    } else if (unitLower == "h" || unitLower == "hr" || unitLower == "hrs" ||
+               unitLower == "hour" || unitLower == "hours") {
+        result.push_back(numstr + "小时 = " + fmt(n * 60) + "分钟");
+    } else if (unitLower == "ms" || unitLower == "millisecond" || unitLower == "milliseconds") {
+        result.push_back(numstr + "毫秒 = " + fmt(n / 1000.0) + "秒");
     } else if (unit == "C" || unit == "celsius") {
         result.push_back(numstr + "°C = " + fmt(n * 9.0 / 5.0 + 32) + "°F");
     } else if (unit == "F" || unit == "fahrenheit") {

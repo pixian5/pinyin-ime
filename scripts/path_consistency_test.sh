@@ -211,6 +211,14 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+90min	90分钟 = 1.5小时
+30min	30分钟 = 0.5小时
+1.5h	1.5小时 = 90分钟
+1h	1小时 = 60分钟
+2hr	2小时 = 120分钟
+5sec	5秒 = 0.0833分钟
+500ms	500毫秒 = 0.5秒
+90分钟	90分钟
 3L	3升 = 3000毫升
 100ml	100毫升 = 0.1升
 500mL	500毫升 = 0.5升

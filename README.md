@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.680`
+当前源码版本：`0.9.681`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **v0.9.681**：英文时间单位被拼音吞掉 —— `90min`/`30min`/`45min` 以前**被整行当拼音解码**（`min` 是合法拼音音节：民/敏），行模式出「九十米能」、batch 出「九十米你」，同一输入两条路径给不同乱码；`5sec`/`2hr`/`1h`/`500ms` 是安全透传但属同一族。修法：`unit_conversion()` 补时间单位整族（min/sec/hr/h/ms，小写副本 `unitLower` 匹配）。门禁 `cpp_unit_test` 1103 → **1119**、期望 128 → **136 条**（diff 0）、`ci_static` 1201 → **1206 条**；指纹 `0e06e78c…`、全链 **PREFLIGHT OK 1431s**、回验 **OK 255s**，已发布 [`v0.9.681`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.681)。详见 [正文](docs/20261225-2140-英文时间单位被拼音吞掉-豆包.md) · [当前开发进度](docs/20261225-2140-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-2140-下一步待实现-豆包.md)。
 - **v0.9.680**：体积单位换算整族缺失 —— `3L`/`100ml`/`1.5L`/`500mL` 以前原样透传（长度/重量/速度/加仑都能换算）。修法：`unit_conversion()` 补 L/ml 两条（大小写不敏感，`3L`→3升 = 3000毫升），既有单位仍原始精确匹配。门禁 `cpp_unit_test` 1093 → **1103**、期望 122 → **128 条**（diff 0）、`ci_static` 1198 → **1201 条**；`ci_static` **1201 条 229s** 全绿、指纹 `638714e0…`、全链 **PREFLIGHT OK 1473s**、回验 **OK 265s**，已发布 [`v0.9.680`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.680)。详见 [正文](docs/20261225-2050-体积单位换算缺失-豆包.md) · [当前开发进度](docs/20261225-2050-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-2050-下一步待实现-豆包.md)。
 - **v0.9.679**：正号百分数、千分位小数半成品、成数与折扣 —— `+5%`（涨幅）以前透传而 `-5%` 能读；`1,234.56` 只输出裸数字 `1234.56`；`3成`/`2折` 无读法。修法：6.41 吃正号、6.45 交 `decimal_lookup_v660`、新增 `cheng_zhe_v679()` + 分支 9.7。门禁 `cpp_unit_test` 1082 → **1093**、期望 114 → **122 条**（diff 0）、`ci_static` 1194 → **1198 条**；`ci_static` **1198 条 233s** 全绿、指纹 `b74cdffb…`、全链 **PREFLIGHT OK 1492s**、回验 **OK 262s**，已发布 [`v0.9.679`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.679)。详见 [正文](docs/20261225-1955-正号百分数千分位小数与折扣-豆包.md) · [当前开发进度](docs/20261225-1955-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-1955-下一步待实现-豆包.md)。
 - **v0.9.678**：时间口语、手机号误读、波浪号范围空行 —— `3点半`/`9点整`/`10点05分` 以前全族透传（`3:30` 却能读）；`13800138000` 被读成「一百三十八亿…」；`10~20` 两条路径**空行**。修法：`clock_spoken_lookup_v678()` + 分支 6.61（复用 `clock_time_chinese`，`3点30` 与 `3:30` 必然一致）、手机号分支 4.9（11 位 1 开头透传）、兜底字符集加 `~`。门禁 `cpp_unit_test` 1068 → **1082**、期望 104 → **114 条**（diff 0）、`ci_static` 1190 → **1194 条**；`ci_static` **1194 条 233s** 全绿、指纹 `fdc506e9…`、全链 **PREFLIGHT OK 1458s**、回验 **OK 262s**，已发布 [`v0.9.678`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.678)。详见 [正文](docs/20261225-1850-时间口语手机号与波浪号范围-豆包.md) · [当前开发进度](docs/20261225-1850-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-1850-下一步待实现-豆包.md)。

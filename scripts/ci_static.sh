@@ -1919,6 +1919,29 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.681：`90min`/`30min`（英文时间单位）被整行当拼音解码 —— `min` 恰好是合法拼音音节
+# （民/敏），于是行模式出「九十米能」、batch 出「九十米你」，用户敲 90 分钟拿到乱码且两路径还不一致。
+# 守四件事：①时间单位分支齐全（min/sec/hr/h/ms）；②排在体积分支之后、仍在 unit_conversion 内；
+# ③负例：单独 `min` 仍走拼音、`90分钟`/`2小时`（中文单位）透传；④既有单位族未受影响。
+check "英文时间单位分支齐全（min/sec/hr/h/ms）" \
+    bash -c "grep -qF 'unitLower == \"min\"' cpp/quick_input_core.h && grep -qF 'unitLower == \"sec\"' cpp/quick_input_core.h && grep -qF 'unitLower == \"hr\"' cpp/quick_input_core.h && grep -qF 'unitLower == \"ms\"' cpp/quick_input_core.h"
+# 坑：python -c 里再嵌双引号会被 bash 折掉（v0.9.675 同款转义坑），改用 chr(34) 拼，
+# 整段不出现内层双引号。
+check "时间单位排在体积单位之后（同函数内，顺序即优先级）" \
+    bash -c "python3 -S -c \"
+import io,sys
+q=chr(34)
+s=io.open('cpp/quick_input_core.h',encoding='utf-8').read()
+a=s.find('unitLower == '+q+'ml'+q)
+b=s.find('unitLower == '+q+'min'+q)
+sys.exit(0 if 0 <= a < b else 1)\""
+check "min 不再被拼音吞掉（缺陷本体钉住）" \
+    bash -c "grep -qF 'v681 90min 读九十分钟' cpp/quick_input_test.cpp && grep -qE '90min.90分钟 = 1.5小时' scripts/path_consistency_test.sh"
+check "时间单位负例钉住（min 单独仍拼音 / 中文单位透传）" \
+    bash -c "grep -qF 'v681 min 单独仍走拼音' cpp/quick_input_test.cpp && grep -qF 'v681 90分钟 原样透传' cpp/quick_input_test.cpp && grep -qF 'v681 2小时 原样透传' cpp/quick_input_test.cpp"
+check "体积/长度单位族未被时间单位改动（3L/100ml/3m 仍在）" \
+    bash -c "grep -qF 'v681 不误伤 3L' cpp/quick_input_test.cpp && grep -qF 'v681 不误伤 3m' cpp/quick_input_test.cpp"
+
 # v0.9.680：`3L`/`100ml`（体积单位）整族没有入口 —— 长度/重量/速度/加仑都能换算，体积却原样透传。
 # 守三件事：①体积分支存在且大小写不敏感；②既有单位仍走原始精确匹配（不复用 unitLower，防误伤）；
 # ③负例 `2升`（中文单位）/`1L水`（含正文汉字）被单测钉住。
