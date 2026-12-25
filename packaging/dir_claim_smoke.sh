@@ -30,7 +30,13 @@ cd "$REPO_DIR" || exit 1
 # VERSION_OVERRIDE 只给「拿历史版本的现成包先练夹具」用，发布路径默认跟着 VERSION 走。
 VERSION="${VERSION_OVERRIDE:-$(tr -d '[:space:]' < VERSION)}"
 pick_artifact() {
-    for d in "${ARTIFACT_DIR:-}" "$REPO_DIR/dist" "$REPO_DIR/release/$VERSION"; do
+    # v0.9.686：release/<ver> 优先于 dist。
+    # dist 是历史堆积（0.9.232…0.9.636 的旧包都躺在里面），独立的 --only 跑法没有
+    # all_smoke 先重建 deb，于是夹具会拿**旧版本**的包装进系统，再对**当前版**下断言：
+    # v0.9.685 实测 dir_claim 拿着 0.9.636 的 cli deb（那版没有 /usr/bin/pinyin-ime），
+    # 于是「--check-install 仍 ok」失败 —— 看起来像产品缺陷，其实是夹具选错了包。
+    # 优先当前版本的发布目录，dist 只作兜底；channel_consistency 早已是这个顺序。
+    for d in "${ARTIFACT_DIR:-}" "$REPO_DIR/release/$VERSION" "$REPO_DIR/dist"; do
         [ -n "$d" ] || continue
         if [ -f "$d/$1" ]; then printf '%s\n' "$d/$1"; return 0; fi
     done
