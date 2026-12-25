@@ -211,6 +211,18 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+5‰	千分之五
+12.5‰	千分之十二点五
+-0.5‰	负千分之零点五
+1万	一万
+10万	十万
+100万	一百万
+1亿	一亿
+3万元	三万元
+1.5万元	一点五万元
+2千万	二千万
+1234块钱	一千二百三十四块钱
+-3万元	负三万元
 123	一百二十三
 50p	百分之五十
 1km	1千米 = 1000米

@@ -343,6 +343,15 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     if (pctLine.size() >= 3 && pctLine.compare(pctLine.size() - 3, 3, "％") == 0) {
         pctLine.replace(pctLine.size() - 3, 3, "%");
     }
+    // 6.395) v0.9.675：千分号 ‰（`5‰` / `12.5‰` / `-0.5‰`）—— 与 `%` 同源符号，以前整行原样透传。
+    {
+        const std::string permille = permille_to_chinese(pctLine);
+        if (!permille.empty()) {
+            out.handled = true;
+            out.fields.push_back(permille);
+            return out;
+        }
+    }
     // 6.4) 百分号优先（`50%` 曾掉进计算器被算成 0）
     if (pctLine.size() >= 2 && pctLine.back() == '%') {
         // percent_to_chinese 只认尾部 p/P（`50p`）；这里把 % 换成 p 复用它，避免再写一份数字读法
@@ -540,6 +549,17 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
         if (!unitResults.empty()) {
             out.handled = true;
             out.fields = std::move(unitResults);
+            return out;
+        }
+    }
+    // 9.5) v0.9.675：中文数量单位（1万 / 10万 / 3万元 / 1.5万元 / 2千万 / 1234块钱）
+    // 含汉字的行以前统一走「原样透传」，于是「用户敲 1万 不如敲 10000」。
+    // 只认「数字 + 万/亿/千/百/千万/百万 + 可选 元/钱」这一族，其余含汉字行照旧透传。
+    {
+        std::string unitAmount;
+        if (chinese_unit_amount_v675(line, unitAmount)) {
+            out.handled = true;
+            out.fields.push_back(unitAmount);
             return out;
         }
     }

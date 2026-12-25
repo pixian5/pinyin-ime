@@ -758,6 +758,120 @@ inline std::string percent_to_chinese(const std::string &input) {
     return out;
 }
 
+// ─── v0.9.675：千分号 ‰（U+2030）─────────────────────────────────────
+// `5‰` / `12.5‰` / `-0.5‰` 以前整行原样透传 —— 与 `5%` 同源的符号，一套读法缺一半。
+// 复用百分比的数字解析（parse_amount_v661）与中文读法，只换前缀「千分之」。
+inline std::string permille_to_chinese(const std::string &input) {
+    static const std::string kMark = "‰";  // 3 字节
+    if (input.size() <= kMark.size()) return "";
+    if (input.compare(input.size() - kMark.size(), kMark.size(), kMark) != 0) return "";
+    const std::string body = input.substr(0, input.size() - kMark.size());
+    if (body.empty()) return "";
+    std::string sign;
+    std::string digits = body;
+    if (digits[0] == '-' || digits[0] == '+') {
+        if (digits[0] == '-') sign = "负";
+        digits = digits.substr(1);
+    }
+    if (digits.empty()) return "";
+    std::string intDigits, frac;
+    if (!parse_amount_v661(digits, intDigits, frac)) return "";
+    if (intDigits.size() > 6) return "";
+    const long long n = std::atoll(intDigits.c_str());
+    if (n > 999999) return "";
+    std::string out = sign + "千分之" + num_to_chinese_lower(n);
+    if (!frac.empty()) {
+        static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        out += "点";
+        for (char c : frac) out += kDigit[c - '0'];
+    }
+    return out;
+}
+
+// ─── v0.9.675：中文数量单位（1万 / 10万 / 3万元 / 1.5万元 / 2千万 / 1234块钱）───
+// 这些是中文里最高频的数量写法（金额、人口、播放量、距离），以前整行原样透传：
+// 用户敲 `1万` 拿不到「一万」，而敲 `10000` 反而能拿到。这里按用户写的单位直读，
+// **不做换算**（`1.5万元` → 一点五万元，不是一万五千元），避免改写用户表达。
+inline bool chinese_unit_amount_v675(const std::string &in, std::string &out) {
+    out.clear();
+    if (in.size() < 4) return false;  // 至少「1万」（"万" 3 字节）
+    // 1) 拆后缀：长的优先（千万/百万 要先于 万 匹配，否则 `2千万` 会被读成「两千」）
+    std::string tail, unitText, matched;
+    long long scale = 1;
+    static const char *kTail[] = {"千万", "百万", "万", "亿", "千", "百"};
+    static const char *kMoney[] = {"块钱", "万元", "亿元", "元"};
+    // 钱类后缀：数字 + 单位 + 元/块钱，单位文本原样拼回（3万元 → 三万 + 元）
+    for (const char *t : kMoney) {
+        const std::string ts(t);
+        if (in.size() > ts.size() && in.compare(in.size() - ts.size(), ts.size(), ts) == 0) {
+            tail = ts;
+            matched = ts;
+            break;
+        }
+    }
+    if (!tail.empty()) {
+        if (tail == "万元") {
+            unitText = "万元";
+            tail = "万";
+        } else if (tail == "亿元") {
+            unitText = "亿元";
+            tail = "亿";
+        } else {
+            unitText = tail;  // 元 / 块钱
+            tail.clear();
+        }
+    } else {
+        for (const char *t : kTail) {
+            const std::string ts(t);
+            if (in.size() > ts.size() && in.compare(in.size() - ts.size(), ts.size(), ts) == 0) {
+                tail = ts;
+                matched = ts;
+                break;
+            }
+        }
+        if (tail == "千万") {
+            tail = "千";      // 数字 *1000，再挂「万」
+            scale = 1000;
+            unitText = "万";
+        } else if (tail == "百万") {
+            tail = "百";      // 数字 *100，再挂「万」
+            scale = 100;
+            unitText = "万";
+        } else if (!tail.empty()) {
+            unitText = tail;
+            tail.clear();
+        }
+    }
+    if (unitText.empty()) return false;
+    // head 的边界按「原始命中的后缀长度」切，不能用 unitText+tail 反推
+    // （`3万元` 的 unitText 已是「万元」，再减 tail 会把数字吃掉 → head 为空）
+    if (matched.empty()) matched = unitText;
+    std::string head = in.substr(0, in.size() - matched.size());
+    if (head.empty()) return false;
+    // 2) 头部必须是（可带负号的）数字，可含千分位逗号与一个小数点
+    std::string sign;
+    if (head[0] == '-') {
+        sign = "负";
+        head = head.substr(1);
+    }
+    if (head.empty()) return false;
+    std::string intDigits, frac;
+    if (!parse_amount_v661(head, intDigits, frac)) return false;
+    if (intDigits.size() > 7) return false;  // 再大就不猜，原样透传更安全
+    const long long n = std::atoll(intDigits.c_str());
+    // 3) 拼读法：数字（乘 scale）+ 单位；「元/块钱」不乘 scale
+    std::string numText = num_to_chinese_lower(n * scale);
+    if (numText.empty()) return false;
+    std::string text = sign + numText;
+    if (!frac.empty()) {
+        static const char *kDigit[] = {"零", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+        text += "点";
+        for (char c : frac) text += kDigit[c - '0'];
+    }
+    out = text + unitText;
+    return true;
+}
+
 inline bool is_percent_input(const std::string &input) {
     return !percent_to_chinese(input).empty();
 }

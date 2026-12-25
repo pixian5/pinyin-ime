@@ -3237,6 +3237,33 @@ int main() {
                                      q("1234rmb")[0].find("壹仟贰佰叁拾肆元") != std::string::npos);
     }
 
+    // v0.9.675：千分号与中文数量单位（以前都原样透传）
+    {
+        auto q = [](const std::string &in) { return cli_quick_input(in, "").fields; };
+        auto one = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.size() == 1 ? f[0] : std::string();
+        };
+        check("v675 5‰ 读千分之五", one("5‰") == "千分之五");
+        check("v675 12.5‰ 读千分之十二点五", one("12.5‰") == "千分之十二点五");
+        check("v675 -0.5‰ 读负千分之零点五", one("-0.5‰") == "负千分之零点五");
+        check("v675 1万 读一万", one("1万") == "一万");
+        check("v675 10万 读十万", one("10万") == "十万");
+        check("v675 100万 读一百万", one("100万") == "一百万");
+        check("v675 1亿 读一亿", one("1亿") == "一亿");
+        check("v675 3万元 读三万元", one("3万元") == "三万元");
+        check("v675 1.5万元 读一点五万元", one("1.5万元") == "一点五万元");
+        check("v675 2千万 读二千万（与 2000万 同口径）", one("2千万") == "二千万");
+        check("v675 2000万 读二千万", one("2000万") == "二千万");
+        check("v675 1234块钱 读一千二百三十四块钱", one("1234块钱") == "一千二百三十四块钱");
+        check("v675 -3万元 读负三万元", one("-3万元") == "负三万元");
+        // 不误伤既有分支
+        check("v675 不误伤 50%", one("50%") == "百分之五十");
+        check("v675 不误伤 1234元（货币读法优先）", !q("1234元").empty() &&
+                                                  q("1234元")[0].find("壹仟贰佰叁拾肆元") != std::string::npos);
+        check("v675 不误伤 你好", one("你好") == "你好");
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

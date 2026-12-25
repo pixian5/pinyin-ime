@@ -1919,6 +1919,20 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.675：`5‰`（千分号）与 `1万`/`3万元`/`1.5万元`（中文数量单位）以前整行原样透传。
+# 守三件事：①千分号有独立读法且分支在百分号之前；②中文数量单位分支排在「含中文透传」之前；
+# ③「不换算」口径（1.5万元 → 一点五万元，不改写成一万五千元）由单测钉住。
+check "千分号 ‰ 有独立读法（千分之…）且分支靠前" \
+    bash -c "grep -qF 'permille_to_chinese' cpp/quick_input_core.h && grep -qF '// 6.395) v0.9.675' cpp/cli_quick_input.h && grep -qF '千分之' cpp/quick_input_core.h"
+check "中文数量单位分支存在且排在含中文透传之前" \
+    bash -c "grep -qF 'chinese_unit_amount_v675' cpp/cli_quick_input.h && python3 -S -c \"
+import io,sys
+s=io.open('cpp/cli_quick_input.h',encoding='utf-8').read()
+sys.exit(0 if s.find('// 9.5) v0.9.675') >= 0 and 0 <= s.find('// 9.5) v0.9.675') < s.find('// 19)') else 1)\""
+check "中文数量单位不换算（1.5万元 → 一点五万元）" \
+    bash -c "grep -qF '一点五万元' cpp/quick_input_test.cpp && grep -qF '一点五万元' scripts/path_consistency_test.sh"
+check "数量单位头部边界按原始后缀长度切（不吃掉数字）" \
+    bash -c "grep -qF 'matched' cpp/quick_input_core.h && grep -qF 'in.size() - matched.size()' cpp/quick_input_core.h"
 check "纯数字标点行兜底原样透传（不落分隔符链）" \
     bash -c 'grep -qF "onlyDigitsPunct" cpp/cli_quick_input.h && grep -qF "// 18.5) v0.9.671" cpp/cli_quick_input.h'
 check "兜底透传有单测与两路径期望" \
