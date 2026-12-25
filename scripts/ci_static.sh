@@ -1903,7 +1903,7 @@ check "金额解析不再无条件拒绝 4 位以上整数（仅千分位分组�
 # v0.9.670：负百分数（`-5%` / `-0.5%`）曾空行或输出 `。5%`（数字被分隔符链吞掉）。
 # 守的是「负号 + 百分号先合成 负百分之…」这一分支存在，且不是靠改 percent_to_chinese 的早退糊过去。
 check "负百分数单独成支（负+百分之…，不再落到分隔符链）" \
-    bash -c 'grep -qF "neg ? \"负\" + pct : pct" cpp/cli_quick_input.h && grep -qF "if (!body.empty() && body[0] == '"'"'-'"'"')" cpp/cli_quick_input.h'
+    bash -c 'grep -qF "neg ? \"负\" + pct : pct" cpp/cli_quick_input.h && grep -qE "body\[0\] == .-. \)?(\|\| body\[0\] == .\+.)?" cpp/cli_quick_input.h'
 
 # v0.9.671：`1,2345` 这类「只由数字/逗号/点组成但没人认」的行，曾被下层分隔符链吞成 `，2345`。
 # 守的是兜底分支存在且判的是字符集，不是某条具体输入。
@@ -1919,6 +1919,20 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.679：`+5%`（涨幅）与 `-5%` 不对称、`1,234.56` 只输出去逗号的裸数字（半成品）、
+# `3成`/`2折` 无读法。守三件事：①正号在百分数分支里也被吃掉；②千分位小数走 decimal_lookup；
+# ③成数/折扣分支存在且排在含中文透传之前。
+check "百分数分支同时吃正负号（+5% 与 -5% 对称）" \
+    bash -c "grep -qF \"body[0] == '-' || body[0] == '+'\" cpp/cli_quick_input.h && grep -qF 'v679 +5% 读百分之五' cpp/quick_input_test.cpp"
+check "千分位小数交给小数读法（不再只输出裸数字）" \
+    bash -c "grep -qF 'v679 1,234.56 读一千二百三十四点五六' cpp/quick_input_test.cpp && grep -qE '1,234.56.一千二百三十四点五六' scripts/path_consistency_test.sh"
+check "成数/折扣分支存在且在含中文透传之前" \
+    bash -c "grep -qF 'cheng_zhe_v679' cpp/cli_quick_input.h && python3 -S -c \"
+import io,sys
+s=io.open('cpp/cli_quick_input.h',encoding='utf-8').read()
+sys.exit(0 if 0 <= s.find('// 9.7) v0.9.679') < s.find('// 19)') else 1)\""
+check "成数/折扣负例钉住（八折透传、-3成透传）" \
+    bash -c "grep -qF 'v679 八折 原样透传' cpp/quick_input_test.cpp && grep -qF 'v679 -3成 原样透传' cpp/quick_input_test.cpp"
 # v0.9.678：`3点半`/`9点整`/`10点05分`（时间口语）全族透传；`13800138000`（手机号）被读成
 # 一百三十八亿；`10~20` 两条路径**空行**（输入被静默丢弃）。守四件事：①时间口语 helper 与分支存在；
 # ②时间口语的「整」必须与 `9:00` 同读；③手机号分支只认 11 位 1 开头；④兜底字符集含波浪号。

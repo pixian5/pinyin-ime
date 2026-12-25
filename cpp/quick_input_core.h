@@ -1023,6 +1023,26 @@ inline bool unit_ellipsis_v677(const std::string &in, std::string &out) {
     return false;
 }
 
+// ─── v0.9.679：成数 / 折扣（`3成` / `2折` / `7.5折`）──────────────────
+// 只认「数字 + 成|折」这一最简形态：数字按中文读、单位原样拼回，不改数值
+// （`7.5折` → 七点五折，不换算成七五折或七五成）。
+inline bool cheng_zhe_v679(const std::string &in, std::string &out) {
+    out.clear();
+    if (in.size() < 4) return false;  // 「3成」= 1+3 字节
+    std::string unit;
+    if (in.compare(in.size() - 3, 3, "成") == 0) unit = "成";
+    else if (in.compare(in.size() - 3, 3, "折") == 0) unit = "折";
+    else return false;
+    const std::string head = in.substr(0, in.size() - 3);
+    if (head.empty()) return false;
+    if (!((head[0] >= '0' && head[0] <= '9') || head[0] == '-')) return false;
+    const std::string num = read_num_v677(head);
+    if (num.empty()) return false;
+    if (head[0] == '-') return false;  // 负折/负成无意义，交给原样透传
+    out = num + unit;
+    return true;
+}
+
 inline bool is_percent_input(const std::string &input) {
     return !percent_to_chinese(input).empty();
 }

@@ -3343,6 +3343,28 @@ int main() {
         check("v678 不误伤 3:30", one("3:30") == "三点半");
     }
 
+    // v0.9.679：正号百分数 / 千分位小数读法 / 成数与折扣
+    {
+        auto q = [](const std::string &in) { return cli_quick_input(in, "").fields; };
+        auto one = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.size() == 1 ? f[0] : std::string();
+        };
+        check("v679 +5% 读百分之五（与 -5% 对称）", one("+5%") == "百分之五");
+        check("v679 +0.5% 读百分之零点五", one("+0.5%") == "百分之零点五");
+        check("v679 不误伤 -5%", one("-5%") == "负百分之五");
+        check("v679 1,234.56 读一千二百三十四点五六（不再输出裸数字）",
+              one("1,234.56") == "一千二百三十四点五六");
+        check("v679 1,000.50 读一千点五零", one("1,000.50") == "一千点五零");
+        check("v679 不误伤 1,234.56元（货币读法）", !q("1,234.56元").empty() &&
+                                                    q("1,234.56元")[0].find("壹仟贰佰叁拾肆元伍角陆分") != std::string::npos);
+        check("v679 3成 读三成", one("3成") == "三成");
+        check("v679 2折 读二折", one("2折") == "二折");
+        check("v679 7.5折 读七点五折", one("7.5折") == "七点五折");
+        check("v679 八折 原样透传（已是中文）", one("八折") == "八折");
+        check("v679 -3成 原样透传（负折无意义）", one("-3成") == "-3成");
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

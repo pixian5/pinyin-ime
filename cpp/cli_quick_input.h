@@ -433,8 +433,10 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     if (pctLine.size() >= 2 && pctLine.back() == '%') {
         std::string body = pctLine.substr(0, pctLine.size() - 1);
         bool neg = false;
-        if (!body.empty() && body[0] == '-') {
-            neg = true;
+        // v0.9.679：正号也要吃掉 —— `-5%` 能读「负百分之五」，而 `+5%`（涨幅）此前整行原样透传，
+        // 同一族符号一半有读法一半没有。`+5%` 读「百分之五」（不加「正」，与 `+5` → 五 一致）。
+        if (!body.empty() && (body[0] == '-' || body[0] == '+')) {
+            neg = body[0] == '-';
             body.erase(0, 1);
         }
         std::string digits;
@@ -478,8 +480,16 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
                 out.fields = std::move(numResults);
                 return out;
             }
-            // 带小数的千分位（1,000.50）：数字读法不支持小数，输出规范化数字而不是被拆成「，000。50」
+            // 带小数的千分位（1,000.50）—— v0.9.679：以前只输出去掉逗号的裸数字 `1000.50`，
+            // 既不是中文读法也不是原样，属半成品；而同样内容不写逗号（`1000.50`）能读「一千点五」。
+            // 这里直接交给小数读法，与不写逗号的输入口径一致。
             if (plain.find('.') != std::string::npos) {
+                std::string decOut;
+                if (decimal_lookup_v660(plain, decOut)) {
+                    out.handled = true;
+                    out.fields.push_back(std::move(decOut));
+                    return out;
+                }
                 out.handled = true;
                 out.fields.push_back(plain);
                 return out;
@@ -652,6 +662,17 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
         if (unit_ellipsis_v677(line, ell)) {
             out.handled = true;
             out.fields.push_back(ell);
+            return out;
+        }
+    }
+    // 9.7) v0.9.679：成数与折扣（`3成` → 三成、`2折` → 二折）。
+    // 电商/生活里「打几折」「涨几成」是高频写法，此前整行原样透传；`八折` 这类汉字写法
+    // 本就无需处理，照旧透传。
+    {
+        std::string cn;
+        if (cheng_zhe_v679(line, cn)) {
+            out.handled = true;
+            out.fields.push_back(std::move(cn));
             return out;
         }
     }
