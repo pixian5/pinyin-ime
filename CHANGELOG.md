@@ -12,7 +12,11 @@
 `nIhao` 这类有候选的输出一个字不动。
 
 门禁：`cpp_unit_test` **1153 passed**、快照 **55 例 0 差异**、期望 158 → **169 条**（diff 0）、
-自测 8/8、`ci_static` 1222 → **1228 条** 234s。
+自测 8/8、`ci_static` 1222 → **1228 条** 234s；指纹 `b392df1c…`、回验 **OK 255s SKIP=0**。
+
+同版顺带修一个夹具缺陷：`dir_claim`/`mixed_install`/`rpm_dir_claim`/`rpm_mixed_install` 的
+`pick_artifact` 把历史堆积的 `dist` 排在 `release/<ver>` 之前，独立 `--only` 跑法下会拿
+0.9.636 旧包装机再对当前版断言（`--check-install` 必失败）。改为 `release/<ver>` 优先。
 
 ## v0.9.684（2026-12-26）— 行尾标点被静默吃掉
 
@@ -32,7 +36,7 @@
 两处英文短路（`std::cout << line`）也补后缀 —— 否则 `OK！` 会只剩「！」（内容没了，比丢标点更糟）。
 
 门禁：`cpp_unit_test` **1153 passed**、期望 148 → **158 条**（diff 0）、自测 8/8、
-快照 55 例 0 差异、`ci_static` 1216 → **1222 条** 235s；指纹 `222b4a42…`、
+快照 55 例 0 差异、`ci_static` 1216 → **1222 条** 235s；指纹 `b392df1c…`、
 全链 **PREFLIGHT OK 1402s**、回验 **OK 259s SKIP=0**。
 
 ## v0.9.683（2026-12-25）— 日期与范围写法没有入口
