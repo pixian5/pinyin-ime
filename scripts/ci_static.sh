@@ -1953,6 +1953,21 @@ check "两位年份日期期望钉住（26/12/26 首列仍是算式结果）" \
 check "两位年份日期负例（12/12/26 歧义不接管、13 月不接管）" \
     bash -c 'grep -qF "v689 12/12/26 不接管" cpp/quick_input_test.cpp && grep -qF "v689 26/13/26 不接管" cpp/quick_input_test.cpp'
 
+# v0.9.690：票据金额 `100元整`。`100元`→`壹佰元` 能读，加个「整」就整行透传，
+# 而「元整」是发票/收据/合同大写金额的标准结尾。守三件事：①剥「整」的函数存在且在
+# 剥 ¥ 符号之前被调用（`¥100元整` 要连剥两层）；②只剥末尾「整」且前面必须是 元/块 + 数字
+# （`壹佰元整`、`元整`、`100元整abc` 一律不接管）；③读出来要把「整」拼回每个字段。
+check "票据「元整」剥后缀函数存在且在剥 ¥ 之前调用" \
+    bash -c 'grep -qF "split_zheng_suffix_v690" cpp/cli_quick_input.h && grep -qF "core = strip_yuan_symbol_v688(zhengCore);" cpp/cli_quick_input.h'
+check "「整」只在末尾、且前面是 元/块 + ASCII 数字时才剥" \
+    bash -c 'grep -qF "票据写法加个「整」就整行透传" cpp/cli_quick_input.h && grep -qF "没有数字，不接管" cpp/cli_quick_input.h'
+check "读出来把「整」拼回每个字段" \
+    bash -c 'grep -qF "out.handled && hasZheng" cpp/cli_quick_input.h && grep -qF "out.fields) f +=" cpp/cli_quick_input.h'
+check "元整期望钉住（100元整 / 100块整 / ¥100元整）" \
+    bash -c 'grep -qF "v690 100元整 出 壹佰元整" cpp/quick_input_test.cpp && grep -qF "v690 100块整 出 一百块整" cpp/quick_input_test.cpp && grep -qF "v690 ¥100元整（先剥整再剥符号）" cpp/quick_input_test.cpp'
+check "元整负例（壹佰元整 / 元整 / 100元整abc 都不接管）" \
+    bash -c 'grep -qF "v690 壹佰元整 不接管" cpp/quick_input_test.cpp && grep -qF "v690 元整 不接管" cpp/quick_input_test.cpp && grep -qF "v690 100元整abc 不接管" cpp/quick_input_test.cpp'
+
 check "`¥金额单位` 剥符号函数存在且在归一之后调用" \
     bash -c 'grep -qF "strip_yuan_symbol_v688" cpp/cli_quick_input.h && grep -qF "src = strip_yuan_symbol_v688(src);" cpp/cli_quick_input.h'
 check "剥符号的单位表把万元/亿元排在元前面" \
@@ -1960,7 +1975,7 @@ check "剥符号的单位表把万元/亿元排在元前面" \
 check "剥符号期望钉住（¥100元 / ¥1,234.5元 / ¥100万元）" \
     bash -c 'grep -qF "¥100元" scripts/path_consistency_test.sh && grep -qF "壹佰元" scripts/path_consistency_test.sh && grep -qF "¥1,234.5元" scripts/path_consistency_test.sh && grep -qF "¥100万元" scripts/path_consistency_test.sh'
 check "剥符号负例（美元不剥、带尾巴不动）" \
-    bash -c 'grep -qF "不剥（剥了会丢币种）" cpp/quick_input_test.cpp && grep -qF "v688 ¥100元整 不动" cpp/quick_input_test.cpp'
+    bash -c 'grep -qF "不剥（剥了会丢币种）" cpp/quick_input_test.cpp && grep -qF "v688 ¥100元abc 不动" cpp/quick_input_test.cpp'
 
 check "全角 ＋ 与 ／ 两条归一函数都补了" \
     bash -c '[ "$(grep -cF "// ＋" cpp/cli_quick_input.h)" -ge 2 ] && [ "$(grep -cF "// ／" cpp/cli_quick_input.h)" -ge 2 ]'

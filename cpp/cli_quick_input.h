@@ -903,6 +903,36 @@ inline std::string strip_yuan_symbol_v688(const std::string &in) {
     return in;
 }
 
+// ─── v0.9.690：票据金额 `100元整` / `100块整` / `¥100元整` ─────────────────
+// 缺陷：`100元` → `壹佰元`、`100块` → `一百块` 都能读，但**票据写法加个「整」就整行透传**
+// （`100元整`、`1000元整`、`100块整`、`¥100元整` 全都不认）。而「元整」正是发票、收据、
+// 合同大写金额的标准结尾 —— 用户从票据上抄数字进来，恰恰都是带「整」的。
+// 修法：只剥末尾那个「整」，读法与你已经验证过的 `100元`/`100块` 完全一致，读出来再把
+// 「整」拼回去（与行尾标点的处理同构：剥掉 → 读 → 拼回）。
+// 只在「整」前面是 `元`/`块` 且更前面至少有一位 ASCII 数字时才剥：
+//   · `壹佰元整`（已经是中文）不剥 —— 没有数字，透传；
+//   · `元整`（没有金额）不剥；
+//   · `100元整abc` / `100元 整`（有空格）不剥。
+inline bool split_zheng_suffix_v690(const std::string &in, std::string &core) {
+    static const char kZheng[] = "整";  // 3 字节
+    if (in.size() < 7) return false;    // 最少 `1元整` = 1 + 3 + 3
+    if (in.compare(in.size() - 3, 3, kZheng) != 0) return false;
+    const std::string head = in.substr(0, in.size() - 3);
+    static const char *kUnits[] = {"元", "块"};
+    for (const char *u : kUnits) {
+        const std::string us(u);
+        if (head.size() <= us.size()) continue;
+        if (head.compare(head.size() - us.size(), us.size(), us) != 0) continue;
+        bool hasDigit = false;
+        for (char c : head)
+            if (c >= '0' && c <= '9') { hasDigit = true; break; }
+        if (!hasDigit) continue;  // `壹佰元整` / `元整`：没有数字，不接管
+        core.assign(head);
+        return true;
+    }
+    return false;
+}
+
 inline bool normalize_fullwidth_amount_v676(const std::string &in, std::string &out) {
     out.clear();
     if (in.empty()) return false;
@@ -1008,10 +1038,18 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     src = normalize_yen_sign_v686(src);
     // v0.9.688：`¥100元` 剥掉冗余的人民币符号，走既有「数字+元」分支（不改那条分支）
     src = strip_yuan_symbol_v688(src);
-    const std::string core = split_trailing_punct(src, tailPunct);
+    std::string core = split_trailing_punct(src, tailPunct);
     // 纯标点行（`。` 单独一个）不是快捷输入，交回上层按标点处理
     if (core.empty()) return out;
+    // v0.9.690：票据写法 `100元整` —— 先剥「整」，剥完可能还要剥 ¥ 符号（`¥100元整`），
+    // 读出来再把「整」拼回（与行尾标点同构：剥掉 → 读 → 拼回）。
+    std::string zhengCore;
+    const bool hasZheng = split_zheng_suffix_v690(core, zhengCore);
+    if (hasZheng) core = strip_yuan_symbol_v688(zhengCore);
     out = cli_quick_input_core(core, phraseFilePath);
+    if (out.handled && hasZheng) {
+        for (auto &f : out.fields) f += "整";
+    }
     // v0.9.683：只给算式类结果追加另一种读法（日期 / 范围），首列一字不动。
     if (out.handled && !out.fields.empty()) {
         // 门禁用「输入本身是不是算式形态」：算式分支的输出来路有三种

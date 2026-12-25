@@ -49,8 +49,8 @@ mode="$mode"
 qin() {
     if [ "\$1" = 'HK\$100' ]; then echo 'HK\$100'; return 0; fi
     if [ "\$1" = '+86' ]; then echo '+86'; return 0; fi
-    # v0.9.688：`¥ + 金额 + 元/块/钱` 剥符号。case 模式里 `$` 与单引号会被 heredoc 二次展开
-    # （v0.9.686 的 HK$100 已踩过同一坑），这里一律用 if + 单引号字符串比。
+    # v0.9.688：¥ + 金额 + 元/块/钱 剥符号。反引号在无引号 heredoc 里会触发命令替换，
+    # 所以这里注释一律不加反引号，值一律用 if + 单引号字符串比。
     if [ "\$1" = '¥100元' ]; then echo '壹佰元'; return 0; fi
     if [ "\$1" = '¥1,234.5元' ]; then echo '壹仟贰佰叁拾肆元伍角'; return 0; fi
     if [ "\$1" = '¥100块' ]; then echo '一百块'; return 0; fi
@@ -58,11 +58,19 @@ qin() {
     if [ "\$1" = '¥1.5亿元' ]; then echo '一点五亿元'; return 0; fi
     if [ "\$1" = '\$100元' ]; then echo '\$100元'; return 0; fi
     if [ "\$1" = '¥100abc' ]; then echo '¥100abc'; return 0; fi
-    if [ "\$1" = '¥100元整' ]; then echo '¥100元整'; return 0; fi
     # v0.9.689：两位年份三段日期（只追加备选，首列仍是算式结果）
     if [ "\$1" = '26/12/26' ]; then echo '0.083333'; return 0; fi
     if [ "\$1" = '99/1/1' ]; then echo '99'; return 0; fi
     if [ "\$1" = '12/12/26' ]; then echo '0.038462'; return 0; fi
+    # v0.9.690：票据写法 100元整（剥「整」→ 读 → 拼回）
+    if [ "\$1" = '100元整' ]; then echo '壹佰元整'; return 0; fi
+    if [ "\$1" = '1000元整' ]; then echo '壹仟元整'; return 0; fi
+    if [ "\$1" = '100块整' ]; then echo '一百块整'; return 0; fi
+    if [ "\$1" = '¥100元整' ]; then echo '壹佰元整'; return 0; fi
+    if [ "\$1" = '100元整。' ]; then echo '壹佰元整。'; return 0; fi
+    if [ "\$1" = '1,234元整' ]; then echo '壹仟贰佰叁拾肆元整'; return 0; fi
+    if [ "\$1" = '壹佰元整' ]; then echo '壹佰元整'; return 0; fi
+    if [ "\$1" = '元整' ]; then echo '元整'; return 0; fi
     # v0.9.661：小数金额 / 小数百分比 / 括号里只有一个数
     if [ "\$1" = '\$1,234.56' ]; then echo '\$1,234.56'; return 0; fi
     if [ "\$1" = '¥99.9' ]; then echo '¥99.90'; return 0; fi
@@ -87,7 +95,7 @@ qin() {
         USD100) echo '\$100.00' ;;
         RMB100) echo "壹佰元" ;;
         usd100) echo '\$100.00' ;;
-        # case 模式里 `$100` 会被再展开一次，HK$ 只能用 if 形式按单引号字符串比
+        # case 模式里 美元符号加 100 会被 heredoc 二次展开一次，HK$ 只能用 if 形式按单引号字符串比
 
         EURO100) echo "EURO100" ;;
         '1＋2') echo '1+2=3' ;;
