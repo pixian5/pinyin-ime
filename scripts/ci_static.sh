@@ -1518,6 +1518,15 @@ check "自检探测用户数据目录可写性" \
     bash -c "grep -q 'userdata-unwritable' cpp/pinyin_ime_cli.cpp && grep -q 'access(udDir.c_str(), W_OK)' cpp/pinyin_ime_cli.cpp"
 check "装机自检含两条负例（混装/目录不可写必被抓）" \
     bash -c "grep -q 'mixed-install' scripts/install_selftest.sh && grep -q 'userdata-unwritable' scripts/install_selftest.sh"
+# 混装口径是 v0.9.666 首版就踩过的坑：拿「找到的 addon 份数 >1」当混装，会把
+# DESTDIR/便携包解到 /tmp/xxx 的正常场景（系统里另有一份）判红，tar_smoke 直接挂。
+# 正确口径 = 只统计 /usr/… 系统路径族里的多份；便携前缀与本机系统份并存不算冲突。
+check "混装只统计 /usr/ 系统路径族（DESTDIR 不误判）" \
+    bash -c 'grep -q "systemOnes" cpp/pinyin_ime_cli.cpp && grep -q "a.rfind(\"/usr/\", 0) == 0" cpp/pinyin_ime_cli.cpp'
+# rpm 侧两份 .so 并存（/usr/lib64 + multiarch）是真实陷阱：Fedora 系 fcitx5 只扫 /usr/lib64，
+# 用户以为升级了其实还在跑旧 rpm 那份。门禁必须钉「这种情况要报 mixed-install」，不许退回报 ok。
+check "rpm 混装态门禁要求报 mixed-install（不是 ok）" \
+    bash -c "grep -q 'RESULT.*mixed-install' packaging/rpm_mixed_install_smoke.sh && grep -q '/usr/lib64/fcitx5/libpinyinime.so' packaging/rpm_mixed_install_smoke.sh"
 
 # v0.9.665：除以零不许被算成 0。两条链（CLI 的 calculator_eval / boost 的 smart_calculator_v173）
 # 以前一个抛异常给空串、另一个直接 `else v = 0`，最终 `1/0` 输出成孤零零的 `0`。

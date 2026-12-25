@@ -2259,19 +2259,30 @@ int main(int argc, char **argv) {
         }
 
         // v0.9.666：混装检测（系统包 + 便携包/自编译同时存在）
+        // 口径（重要）：只把**都装在系统路径族**（/usr/…）的两份算混装。
+        // DESTDIR/便携包解到 /tmp/xxx 或 /opt/xxx 时，系统里那份是「另一套安装」而不是冲突 ——
+        // tar_smoke 的 DESTDIR 场景就是这种，按「>1 就报」会把它判红（v0.9.666 首版实测踩到）。
         {
             const std::vector<std::string> all = addonprobe::find_all_addon_sos();
-            if (all.size() > 1) {
-                std::string list;
-                for (size_t i = 0; i < all.size(); ++i) {
-                    if (i) list += " | ";
-                    list += all[i];
-                }
-                push_item("addon_all", list,
-                          "发现 " + std::to_string(all.size()) + " 份 addon：" + list,
+            std::vector<std::string> systemOnes;
+            for (const auto &a : all) {
+                if (a.rfind("/usr/", 0) == 0) systemOnes.push_back(a);
+            }
+            std::string sysList;
+            for (size_t i = 0; i < systemOnes.size(); ++i) {
+                if (i) sysList += " | ";
+                sysList += systemOnes[i];
+            }
+            if (systemOnes.size() > 1) {
+                push_item("addon_all", sysList,
+                          "系统路径下发现 " + std::to_string(systemOnes.size()) +
+                              " 份 addon（混装）：" + sysList,
                           false, "mixed-install");
+            } else if (systemOnes.size() == 1) {
+                push_item("addon_all", sysList, "系统路径下只有一份（未混装）", true, "");
             } else if (all.size() == 1) {
-                push_item("addon_all", all[0], "只有一份（未混装）", true, "");
+                // 只在便携/DESTDIR 前缀里找到一份：正常便携安装，不是混装
+                push_item("addon_all", all[0], "只有一份（非系统路径，便携/DESTDIR 安装）", true, "");
             } else {
                 push_item("addon_all", "", "跳过（没找到任何 addon）", true, "");
             }

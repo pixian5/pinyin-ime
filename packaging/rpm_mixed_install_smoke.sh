@@ -130,10 +130,19 @@ log "3) 混合态：能用吗？rpm 怎么看？"
 [ -x /usr/bin/pinyin-ime ] && ok "新版命令 /usr/bin/pinyin-ime 已就位" || bad "缺 /usr/bin/pinyin-ime"
 V="$(cli_version)"; case "$V" in *"$VERSION"*) ok "混装后 CLI 自报 $VERSION" ;; *) bad "混装后 CLI 自报 $V" ;; esac
 [ "$(top1)" = "你好" ] && ok "混装后能出字" || bad "混装后出字异常：'$(top1)'"
-if OUT="$(/usr/bin/pinyin-ime --check-install 2>&1)" && printf '%s' "$OUT" | grep -q 'RESULT.*ok'; then
-    ok "混装后 --check-install 仍 ok"
+# v0.9.666 起：rpm 侧的「混合态」必须被自检**抓出来**，而不是报 ok。
+# 原因（这是真实陷阱，不是误报）：rpm 把 addon 装在 /usr/lib64/fcitx5/，便携包按 multiarch
+# 装在 /usr/lib/x86_64-linux-gnu/fcitx5/ —— 两份不同版本的 .so 同时存在。Fedora 系 fcitx5
+# 扫的是 /usr/lib64，用户以为升级了，实际加载的还是旧 rpm 那份（0.9.243），改配置「没反应」。
+# 所以这里断言：warn mixed-install，且两条路径都列出来（用户照着删才知道删哪个）。
+if OUT="$(/usr/bin/pinyin-ime --check-install 2>&1)"; then
+    bad "混装后 --check-install 退出码 0（应报 mixed-install）：$(printf '%s' "$OUT" | tail -1)"
+elif printf '%s' "$OUT" | grep -q 'RESULT.*mixed-install' \
+     && printf '%s' "$OUT" | grep -q '/usr/lib64/fcitx5/libpinyinime.so' \
+     && printf '%s' "$OUT" | grep -q 'x86_64-linux-gnu/fcitx5/libpinyinime.so'; then
+    ok "混装后 --check-install 报 mixed-install 且两份路径都在（rpm 侧两份 .so 并存=真陷阱）"
 else
-    bad "混装后 --check-install 不 ok：$(printf '%s' "$OUT" | tail -1)"
+    bad "混装后 --check-install 没按 mixed-install 报出来：$(printf '%s' "$OUT" | grep -E 'addon_all|RESULT' | tr '\n' ' ')"
 fi
 rpmv | sed 's/^/    /'
 N_MIX="$(rpm_n)"
