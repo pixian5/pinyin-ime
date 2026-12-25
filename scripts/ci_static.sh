@@ -1957,8 +1957,24 @@ check "两位年份日期负例（12/12/26 歧义不接管、13 月不接管）"
 # 而「元整」是发票/收据/合同大写金额的标准结尾。守三件事：①剥「整」的函数存在且在
 # 剥 ¥ 符号之前被调用（`¥100元整` 要连剥两层）；②只剥末尾「整」且前面必须是 元/块 + 数字
 # （`壹佰元整`、`元整`、`100元整abc` 一律不接管）；③读出来要把「整」拼回每个字段。
+# v0.9.691：人民币标记冗余。`100元` 能读、把币种说清楚就透传。守四件事：
+# ①剥标记的函数存在，且入口顺序是 整 → 人民币 → ¥（剥完一层才露出下一层的形态）；
+# ②外币黑名单在（`100美元人民币` 剥完会变成 `100美元`，语义自相矛盾）；
+# ③`RMB100`（无中文单位）不剥，仍走 v0.9.686 的币种后缀转换，不能退化成 `一百`；
+# ④负例钉住（人民币 单独 / 100人民币 无单位）。
+check "人民币剥标记函数存在且顺序为 整 → 人民币 → ¥" \
+    bash -c 'grep -qF "strip_rmb_marker_v691" cpp/cli_quick_input.h && grep -qF "if (strip_rmb_marker_v691(core, rmbCore)) core = rmbCore;" cpp/cli_quick_input.h && grep -qF "剥完一层才露出一层的形态" cpp/cli_quick_input.h'
+check "外币单位黑名单在（美元/欧元/英镑不得误伤）" \
+    bash -c 'grep -qF "语义自相矛盾（既说美元又说人民币）" cpp/cli_quick_input.h && grep -qF "kForeign" cpp/cli_quick_input.h'
+check "RMB100 无中文单位不剥（守住 v0.9.686 币种后缀转换）" \
+    bash -c 'grep -qF "v691 不回归 RMB100 仍出 壹佰元" cpp/quick_input_test.cpp'
+check "人民币期望钉住（100元人民币 / 人民币100元 / RMB100元）" \
+    bash -c 'grep -qF "v691 100元人民币 剥后缀" cpp/quick_input_test.cpp && grep -qF "v691 人民币100元 剥前缀" cpp/quick_input_test.cpp && grep -qF "v691 RMB100元 剥币种码" cpp/quick_input_test.cpp'
+check "人民币负例（外币 / 单独 / 无单位都不接管）" \
+    bash -c 'grep -qF "v691 100美元人民币 不剥" cpp/quick_input_test.cpp && grep -qF "v691 人民币 单独不接管" cpp/quick_input_test.cpp && grep -qF "v691 100人民币 无单位不接管" cpp/quick_input_test.cpp'
+
 check "票据「元整」剥后缀函数存在且在剥 ¥ 之前调用" \
-    bash -c 'grep -qF "split_zheng_suffix_v690" cpp/cli_quick_input.h && grep -qF "core = strip_yuan_symbol_v688(zhengCore);" cpp/cli_quick_input.h'
+    bash -c 'grep -qF "split_zheng_suffix_v690" cpp/cli_quick_input.h && grep -qF "if (hasZheng) core = zhengCore;" cpp/cli_quick_input.h'
 check "「整」只在末尾、且前面是 元/块 + ASCII 数字时才剥" \
     bash -c 'grep -qF "票据写法加个「整」就整行透传" cpp/cli_quick_input.h && grep -qF "没有数字，不接管" cpp/cli_quick_input.h'
 check "读出来把「整」拼回每个字段" \

@@ -71,6 +71,17 @@ qin() {
     if [ "\$1" = '1,234元整' ]; then echo '壹仟贰佰叁拾肆元整'; return 0; fi
     if [ "\$1" = '壹佰元整' ]; then echo '壹佰元整'; return 0; fi
     if [ "\$1" = '元整' ]; then echo '元整'; return 0; fi
+    # v0.9.691：人民币标记冗余（剥后缀/前缀/币种码，外币黑名单保护）
+    if [ "\$1" = '100元人民币' ]; then echo '壹佰元'; return 0; fi
+    if [ "\$1" = '人民币100元' ]; then echo '壹佰元'; return 0; fi
+    if [ "\$1" = 'RMB100元' ]; then echo '壹佰元'; return 0; fi
+    if [ "\$1" = '100元RMB' ]; then echo '壹佰元'; return 0; fi
+    if [ "\$1" = '100元人民币整' ]; then echo '壹佰元整'; return 0; fi
+    if [ "\$1" = '¥100元人民币整' ]; then echo '壹佰元整'; return 0; fi
+    if [ "\$1" = '1万元人民币' ]; then echo '一万元'; return 0; fi
+    if [ "\$1" = '人民币1,234.5元' ]; then echo '壹仟贰佰叁拾肆元伍角'; return 0; fi
+    if [ "\$1" = '100美元人民币' ]; then echo '100美元人民币'; return 0; fi
+    if [ "\$1" = '100人民币' ]; then echo '100人民币'; return 0; fi
     # v0.9.661：小数金额 / 小数百分比 / 括号里只有一个数
     if [ "\$1" = '\$1,234.56' ]; then echo '\$1,234.56'; return 0; fi
     if [ "\$1" = '¥99.9' ]; then echo '¥99.90'; return 0; fi

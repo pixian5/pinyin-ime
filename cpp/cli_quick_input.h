@@ -918,7 +918,9 @@ inline bool split_zheng_suffix_v690(const std::string &in, std::string &core) {
     if (in.size() < 7) return false;    // 最少 `1元整` = 1 + 3 + 3
     if (in.compare(in.size() - 3, 3, kZheng) != 0) return false;
     const std::string head = in.substr(0, in.size() - 3);
-    static const char *kUnits[] = {"元", "块"};
+    // v0.9.691：`100元人民币整` —— 「整」前面挂的是「人民币」而不是「元」，
+    // 也要能剥（剥完由 v0.9.691 的 strip_rmb_marker 再去掉「人民币」）。
+    static const char *kUnits[] = {"元", "块", "人民币", "RMB", "CNY", "rmb", "cny"};
     for (const char *u : kUnits) {
         const std::string us(u);
         if (head.size() <= us.size()) continue;
@@ -929,6 +931,100 @@ inline bool split_zheng_suffix_v690(const std::string &in, std::string &core) {
         if (!hasDigit) continue;  // `壹佰元整` / `元整`：没有数字，不接管
         core.assign(head);
         return true;
+    }
+    return false;
+}
+
+// ─── v0.9.691：人民币标记冗余（`100元人民币` / `人民币100元` / `RMB100元`）────────
+// 缺陷：`100元` → `壹佰元` 能读，但把币种说清楚就整行透传：
+//   · 后缀 —— `100元人民币`、`1000元人民币`、`100块人民币`、`100块钱人民币`、
+//     `1万元人民币`、`¥100元人民币`；
+//   · 前缀 —— `人民币100元`、`人民币1,234.5元`、`人民币1万元`；
+//   · 币种码 —— `RMB100元`、`CNY100元`、`rmb100元`（而 `RMB100` 从 v0.9.686 起已经能读）。
+// 而「元/块/钱」本身就是人民币单位，「人民币」这三个字是**冗余强调**（填表单、写合同、
+// 报价单时常见的写法）—— 剥掉不影响金额语义，读法与 `100元` 完全一致。
+// 只在「剥完仍然是一个完整金额」时才剥（要求剩下那截末尾是 元/块/钱、且里面有 ASCII 数字）：
+//   · `RMB100` 不剥 —— 不带动中文单位，交给 v0.9.686 的币种后缀转换（`壹佰元`），
+//     这里剥了会退化成 `一百`，反而丢币种；
+//   · `人民币` / `RMB` 单独、`100人民币`（无单位）、`100美元人民币` 一律不接管。
+inline bool strip_rmb_marker_v691(const std::string &in, std::string &out) {
+    static const char kRmb[] = "人民币";  // 9 字节
+    static const char kYuan[] = "元";
+    static const char kKuai[] = "块";
+    static const char kQian[] = "钱";
+    static const char *kUnits[] = {"元", "块", "钱"};
+    auto has_digit = [](const std::string &s) {
+        for (char c : s)
+            if (c >= '0' && c <= '9') return true;
+        return false;
+    };
+    // 外币单位黑名单：`100美元人民币` 里那个「元」是**美元**的元，剥掉「人民币」会得到
+    // `100美元` —— 语义自相矛盾（既说美元又说人民币）。凡以这些结尾的一律不接管。
+    static const char *kForeign[] = {"美元", "欧元", "日元", "港元", "韩元", "英镑",
+                                     "卢布", "法郎", "加元", "澳元", "台币", "港币"};
+    auto ends_with_unit = [](const std::string &s) {
+        for (const char *f : kForeign) {
+            const std::string fs(f);
+            if (s.size() >= fs.size() && s.compare(s.size() - fs.size(), fs.size(), fs) == 0) return false;
+        }
+        for (const char *u : kUnits) {
+            const std::string us(u);
+            if (s.size() > us.size() && s.compare(s.size() - us.size(), us.size(), us) == 0) return true;
+        }
+        return false;
+    };
+    const std::string kRmbStr(kRmb);
+    // ① 后缀「人民币」：`100元人民币` → `100元`
+    if (in.size() > kRmbStr.size() && in.compare(in.size() - kRmbStr.size(), kRmbStr.size(), kRmbStr) == 0) {
+        const std::string head = in.substr(0, in.size() - kRmbStr.size());
+        if (ends_with_unit(head) && has_digit(head)) {
+            out.assign(head);
+            return true;
+        }
+    }
+    // ② 前缀「人民币」：`人民币100元` → `100元`
+    if (in.size() > kRmbStr.size() && in.compare(0, kRmbStr.size(), kRmbStr) == 0) {
+        const std::string rest = in.substr(kRmbStr.size());
+        if (ends_with_unit(rest) && has_digit(rest)) {
+            out.assign(rest);
+            return true;
+        }
+    }
+    // ③ 前缀币种码 RMB / CNY：`RMB100元` → `100元`（注意 `RMB100` 不剥，留给币种后缀转换）
+    static const char *kCodes[] = {"RMB", "CNY"};
+    for (const char *c : kCodes) {
+        const std::string cs(c);
+        if (in.size() <= cs.size()) continue;
+        bool pre = true;
+        for (size_t i = 0; i < cs.size(); ++i) {
+            const char a = in[i], b = cs[i];
+            const char la = (a >= 'a' && a <= 'z') ? static_cast<char>(a - 32) : a;
+            if (la != b) { pre = false; break; }
+        }
+        if (!pre) continue;
+        const std::string rest = in.substr(cs.size());
+        if (ends_with_unit(rest) && has_digit(rest)) {
+            out.assign(rest);
+            return true;
+        }
+    }
+    // ④ 后缀币种码：`100元RMB` → `100元`
+    for (const char *c : kCodes) {
+        const std::string cs(c);
+        if (in.size() <= cs.size()) continue;
+        const size_t at = in.size() - cs.size();
+        bool suf = true;
+        for (size_t i = 0; i < cs.size(); ++i) {
+            const char a = in[at + i], b = cs[i];
+            const char la = (a >= 'a' && a <= 'z') ? static_cast<char>(a - 32) : a;
+            if (la != b) { suf = false; break; }
+        }
+        if (!suf) continue;
+        const std::string head = in.substr(0, at);
+        if (ends_with_unit(head) && has_digit(head)) {
+            out.assign(head);
+            return true;
+        }
     }
     return false;
 }
@@ -1045,7 +1141,12 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     // 读出来再把「整」拼回（与行尾标点同构：剥掉 → 读 → 拼回）。
     std::string zhengCore;
     const bool hasZheng = split_zheng_suffix_v690(core, zhengCore);
-    if (hasZheng) core = strip_yuan_symbol_v688(zhengCore);
+    if (hasZheng) core = zhengCore;
+    // v0.9.691：`¥100元人民币` 这种「符号 + 金额 + 单位 + 人民币」三种冗余叠在一起，
+    // 顺序必须是 整 → 人民币 → ¥（剥完一层才露出一层的形态），反过来谁都认不出。
+    std::string rmbCore;
+    if (strip_rmb_marker_v691(core, rmbCore)) core = rmbCore;
+    core = strip_yuan_symbol_v688(core);
     out = cli_quick_input_core(core, phraseFilePath);
     if (out.handled && hasZheng) {
         for (auto &f : out.fields) f += "整";
