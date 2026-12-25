@@ -1919,6 +1919,17 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.678：`3点半`/`9点整`/`10点05分`（时间口语）全族透传；`13800138000`（手机号）被读成
+# 一百三十八亿；`10~20` 两条路径**空行**（输入被静默丢弃）。守四件事：①时间口语 helper 与分支存在；
+# ②时间口语的「整」必须与 `9:00` 同读；③手机号分支只认 11 位 1 开头；④兜底字符集含波浪号。
+check "时间口语分支存在且用同一个 clock_time_chinese" \
+    bash -c "grep -qF 'clock_spoken_lookup_v678' cpp/cli_quick_input.h && grep -qF '// 6.61) v0.9.678' cpp/cli_quick_input.h"
+check "时间口语认 整/半/数字分钟三种尾巴" \
+    bash -c "grep -qF 'tail == \"整\"' cpp/cli_quick_input.h && grep -qF 'tail == \"半\"' cpp/cli_quick_input.h"
+check "手机号只认 11 位 1 开头（不误伤 10 位数字读法）" \
+    bash -c "grep -qF 'line.size() == 11' cpp/cli_quick_input.h && grep -qF '// 4.9) v0.9.678' cpp/cli_quick_input.h && grep -qF 'v678 10位数字仍读中文' cpp/quick_input_test.cpp"
+check "兜底字符集含波浪号（10~20 不再空行）" \
+    bash -c "grep -qF \"c == '~'\" cpp/cli_quick_input.h && grep -qF 'v678 10~20 原样透传' cpp/quick_input_test.cpp"
 # v0.9.677：`1块5`（口语金额省略）、`10块`（单字「块」）、`3千5`（数量省略末位）以前全族透传。
 # 守三件事：①口语金额分支存在且在含中文透传之前；②`1块5毛` 的「先撞毛/角后缀不能直接放弃」
 # 这条坑有注释钉住；③负例 `2块砖`/`蓝牙模块` 被单测钉住（防白名单放宽后改写正文）。

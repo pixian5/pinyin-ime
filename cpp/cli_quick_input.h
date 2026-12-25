@@ -131,6 +131,51 @@ inline bool clock_time_lookup(const std::string &core, std::string &out) {
     return true;
 }
 
+// ─── v0.9.678：时间口语（`3点半` / `12点半` / `3点30` / `10点05分`）────────
+// 与 `3:30` 同源：都交给 clock_time_chinese() 出读法，只是输入走中文「点」而不是冒号。
+// 校验从严：小时 0-23、分钟 0-59，且拼回必须与原文一致（`03点30` 这类不认，避免改写）。
+inline bool clock_spoken_lookup_v678(const std::string &core, std::string &out) {
+    const size_t p = core.find("点");
+    if (p == std::string::npos || p == 0) return false;
+    const std::string hs = core.substr(0, p);
+    if (hs.empty() || hs.size() > 2) return false;
+    for (char c : hs)
+        if (c < '0' || c > '9') return false;
+    if (hs.size() == 2 && hs[0] == '0') return false;  // 03点 不认
+    const int h = std::atoi(hs.c_str());
+    if (h < 0 || h > 23) return false;
+    std::string tail = core.substr(p + 3);  // 「点」3 字节
+    int m = -1;
+    if (tail == "半") {
+        m = 30;
+    } else if (tail == "整") {
+        m = 0;  // `9点整` → 九点整（与 `9:00` 的读法一致）
+    } else if (!tail.empty()) {
+        bool hasFen = false;
+        if (tail.size() > 3 && tail.compare(tail.size() - 3, 3, "分") == 0) {
+            hasFen = true;
+            tail = tail.substr(0, tail.size() - 3);
+        }
+        (void)hasFen;
+        if (tail.empty() || tail.size() > 2) return false;
+        for (char c : tail)
+            if (c < '0' || c > '9') return false;
+        m = std::atoi(tail.c_str());
+        if (m < 0 || m > 59) return false;
+        // 拼回校验：允许前导零（`10点05分` 是真实写法），但 `3点005` 已被长度挡住。
+        // 只比「去前导零后的数字」，这样 `3点5` 与 `3点05` 都认、`3点50` 也认。
+        std::string ts = tail;
+        while (ts.size() > 1 && ts[0] == '0') ts = ts.substr(1);
+        char buf[16];
+        std::snprintf(buf, sizeof(buf), "%d", m);
+        if (ts != buf) return false;
+    } else {
+        return false;  // 只有 `3点` 不处理（可能是正文）
+    }
+    out = clock_time_chinese(h, m);
+    return true;
+}
+
 // ─── v0.9.658：含中文的行不能静默丢弃 ────────────────────────────────
 // 实测：`你好，`、`2月3日`、`第3章`、`一加一` 在两条路径上都是**空行**。
 // 解码器只认拼音，遇到既有中文又没有拼音可切的行就什么也不输出 ——
@@ -317,6 +362,23 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             return out;
         }
     }
+    // 4.9) v0.9.678：手机号（11 位、1 开头、纯数字）原样透传。
+    // 实测 `13800138000` 被读成「一百三十八亿零一十三万八千 / 壹佰叁拾捌亿…」——
+    // 用户填手机号却拿到一串亿级读数，明显不是想要的。11 位 1 开头在国内等价手机号，
+    // 误判代价（少一个数字读法）远低于把号码读成天文数字。
+    if (line.size() == 11 && line[0] == '1') {
+        bool allDigits = true;
+        for (char c : line)
+            if (c < '0' || c > '9') {
+                allDigits = false;
+                break;
+            }
+        if (allDigits) {
+            out.handled = true;
+            out.fields.push_back(line);
+            return out;
+        }
+    }
     // 5) 纯数字转中文（123→一百二十三/壹佰贰拾叁）
     {
         auto numResults = number_candidates(line);
@@ -464,6 +526,17 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
         if (clock_time_lookup(line, clockOut)) {
             out.handled = true;
             out.fields.push_back(std::move(clockOut));
+            return out;
+        }
+    }
+    // 6.61) v0.9.678：时间口语 `3点半` / `3点30` / `12点半` / `10点05分`。
+    // `3:30` 自 v0.9.657 能读「三点半」，但用户手敲的「点半」写法全族原样透传 ——
+    // 约时间时最常敲的就是这种。只认「数字 + 点 + (半|1~2 位数字 + 可选「分」)」。
+    {
+        std::string spoken;
+        if (clock_spoken_lookup_v678(line, spoken)) {
+            out.handled = true;
+            out.fields.push_back(std::move(spoken));
             return out;
         }
     }
@@ -664,7 +737,7 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     }
     // 18) 拼音分词提示（只打 stderr，不消费该行）
     out.segHint = dp_pinyin_segment_hint(line);
-    // 18.5) v0.9.671 / v0.9.672：整行只由数字 / 逗号 / 点 / 冒号组成，却没有任何分支认它 —— 原样透传。
+    // 18.5) v0.9.671 / 672 / 678：整行只由数字 / 逗号 / 点 / 冒号 / 波浪号组成，却没有任何分支认它 —— 原样透传。
     // 典型 `1,2345`（千分位多打一位）、`1,,2`、`1.2,3`、`1:2`（比分）、`25:00`（时刻笔误）：
     // 以前落到下层的「分隔符 → 标点」处理，行模式输出 `，2345` / `：2`（数字整段被当标点吞掉）、
     // batch 空行，两条路径还不一致。这类行没有「读成中文」的确定答案（`1.2.3` 已是同口径原样透传），
@@ -672,7 +745,7 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     if (!out.handled) {
         bool onlyDigitsPunct = !line.empty();
         for (char c : line) {
-            if (!((c >= '0' && c <= '9') || c == ',' || c == '.' || c == ':')) {
+            if (!((c >= '0' && c <= '9') || c == ',' || c == '.' || c == ':' || c == '~')) {
                 onlyDigitsPunct = false;
                 break;
             }

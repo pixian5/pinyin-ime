@@ -211,6 +211,16 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+3点半	三点半
+12点半	十二点半
+3点30	三点半
+10点05分	十点五分
+9点整	九点整
+24点半	24点半
+3点60	3点60
+三点半	三点半
+13800138000	13800138000
+10~20	10~20
 1块5	一块五
 1块5毛	一块五毛
 1块05	一块零五
