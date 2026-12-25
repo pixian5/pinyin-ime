@@ -1919,6 +1919,26 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.682：`1,234.56km`（千分位 + 单位）整行透传 —— 同内容不写逗号能换算，写了逗号反而废。
+# 根因是两个函数各管一半：`strip_thousands` 要整行纯数字、`unit_conversion` 不认逗号。
+# 守三件事：①`strip_thousands_units` 存在且只切尾部字母；②分支 6.455 在 6.46 之前（先于小数）；
+# ③半成品与负例都被单测钉住（1,234.56km 能读 / 1,234abc、1,234km/h 透传 / 1,234.56 不回归）。
+check "千分位+单位 helper 存在且只切尾部字母" \
+    bash -c "grep -qF 'strip_thousands_units' cpp/cli_quick_input.h && grep -qF 'std::isalpha' cpp/cli_quick_input.h && grep -qF 'strip_thousands(line.substr(0, cut), th)' cpp/cli_quick_input.h"
+check "分支 6.455 排在小数分支 6.46 之前" \
+    bash -c "python3 -S -c \"
+import io,sys
+s=io.open('cpp/cli_quick_input.h',encoding='utf-8').read()
+a=s.find('// 6.455)')
+b=s.find('// 6.46)')
+sys.exit(0 if 0 <= a < b else 1)\""
+check "千分位+单位半成品钉住（1,234.56km 能读）" \
+    bash -c "grep -qF 'v682 1,234.56km 读千分位千米' cpp/quick_input_test.cpp && grep -qE '1,234.56km.1234.56千米 = 1234560米' scripts/path_consistency_test.sh"
+check "千分位+单位负例钉住（abc / km/h 透传）" \
+    bash -c "grep -qF 'v682 1,234abc 原样透传' cpp/quick_input_test.cpp && grep -qF 'v682 1,234km/h 原样透传' cpp/quick_input_test.cpp"
+check "千分位读法未被改动（1,234.56 / 1,234 不回归）" \
+    bash -c "grep -qF 'v682 不回归 1,234.56' cpp/quick_input_test.cpp && grep -qF 'v682 不回归 1,234' cpp/quick_input_test.cpp"
+
 # v0.9.681：`90min`/`30min`（英文时间单位）被整行当拼音解码 —— `min` 恰好是合法拼音音节
 # （民/敏），于是行模式出「九十米能」、batch 出「九十米你」，用户敲 90 分钟拿到乱码且两路径还不一致。
 # 守四件事：①时间单位分支齐全（min/sec/hr/h/ms）；②排在体积分支之后、仍在 unit_conversion 内；

@@ -202,6 +202,11 @@ inline bool line_has_non_ascii(const std::string &line) {
     return false;
 }
 
+// v0.9.682：千分位 + 单位（`1,234.56km`）。`strip_thousands` 只认「整行纯数字」，
+// 尾巴一旦带上单位字母就原地 return（thousands=false）；而 `unit_conversion` 收到带逗号的
+// 数字又 parse 失败 —— 两头都不认，于是同内容不写逗号能换算（`1234.56km`→1234.56千米 = 1234560米）、
+// 写了逗号反而整行透传。这里把尾部字母串切出来，头部复用 `strip_thousands`。
+inline std::string strip_thousands_units(const std::string &line, bool &ok);
 // 千分位：`1,000` / `1,000.50` 此前被拆段拆成「，000」「，000。50」（逗号还被转成全角）。
 // 结构必须是「1-3 位 + 若干组恰好 3 位」（可选 .小数），否则当普通句子放过。
 inline std::string strip_thousands(const std::string &line, bool &ok) {
@@ -232,6 +237,23 @@ inline std::string strip_thousands(const std::string &line, bool &ok) {
     for (auto &g : groups) digits += g;
     ok = true;
     return dot != std::string::npos ? digits + "." + frac : digits;
+}
+
+// v0.9.682：千分位 + 单位（`1,234.56km`）。`strip_thousands` 只认「整行纯数字」，
+// 尾巴一旦带上单位字母就原地 return（thousands=false）；而 `unit_conversion` 收到带逗号的
+// 数字又 parse 失败 —— 两头都不认，于是同内容不写逗号能换算（`1234.56km`→1234.56千米 = 1234560米）、
+// 写了逗号反而整行透传。这里把尾部字母串切出来，头部复用 `strip_thousands`。
+inline std::string strip_thousands_units(const std::string &line, bool &ok) {
+    ok = false;
+    if (line.find(',') == std::string::npos) return line;
+    size_t cut = line.size();
+    while (cut > 0 && std::isalpha(static_cast<unsigned char>(line[cut - 1]))) --cut;
+    if (cut == line.size() || cut == 0) return line;  // 无单位 / 全是字母
+    bool th = false;
+    std::string plain = strip_thousands(line.substr(0, cut), th);
+    if (!th) return line;
+    ok = true;
+    return plain + line.substr(cut);
 }
 
 // ─── v0.9.660：小数 ───────────────────────────────────────────────────
@@ -496,6 +518,23 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             }
         }
     }
+    // 6.455) 千分位 + 单位（`1,234.56km` / `12,345.6kg`）—— v0.9.682
+    // 半成品：同内容不写逗号（`1234.56km`→1234.56千米 = 1234560米）能换算，写了逗号反而整行透传。
+    // 根因是两个函数各管一半：`strip_thousands` 要求整行纯数字、`unit_conversion` 不认逗号。
+    // 这里先剥千分位逗号，再把剥好的串交给现成的单位换算，读法与 `1234.56km` 必然一致。
+    {
+        bool th = false;
+        std::string plain = strip_thousands_units(line, th);
+        if (th) {
+            auto units = unit_conversion(plain);
+            if (!units.empty()) {
+                out.handled = true;
+                out.fields = std::move(units);
+                return out;
+            }
+        }
+    }
+
     // 6.46) 小数（3.14 → 三点一四、-3.5 → 负三点五）—— 此前整数部分被解码器吃掉
     {
         std::string decimalOut;

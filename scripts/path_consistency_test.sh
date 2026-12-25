@@ -211,6 +211,13 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+1,234.56km	1234.56千米 = 1234560米
+1,234.5km	1234.5千米 = 1234500米
+12,345.6kg	12345.6千克 = 12345600克
+1,234.56L	1234.56升 = 1234560毫升
+1,234m	1234米 = 123400厘米
+1,234abc	1,234abc
+1,234km/h	1,234km/h
 90min	90分钟 = 1.5小时
 30min	30分钟 = 0.5小时
 1.5h	1.5小时 = 90分钟
