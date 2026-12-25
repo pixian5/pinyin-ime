@@ -1937,6 +1937,19 @@ check "代码前缀大小写不敏感" \
 # 两个不认，而这两个恰恰最常敲）。守三件事：①两条归一函数（v674 纯数字族 / v676 带单位族）
 # 都补了 ＋ 与 ／；②半角放行集同步放行 + 与 /，否则归一出来的行仍会被判「表外字符」；
 # ③负例（含字母不归一、＝ 有意不归一 —— 算式分支不认等号，归一反而会把 `1+2=3` 送进解码器）。
+# v0.9.688：`¥100元` 族。`100元` 能读、加个人民币符号就透传 —— 符号是冗余信息，
+# 整行恰好是 `¥金额单位` 时剥掉，走既有金额分支。守四件事：①函数存在且在 v686 归一之后调用；
+# ②万元/亿元 必须排在「元」前面（循环顺序试，长的先试）；③美元/欧元/英镑不剥（不丢币种）；
+# ④带尾巴（`¥100元整`）先不动。守卫一律用中文注释串，避开 `$` 与单引号在 shell 里的三重坑。
+check "`¥金额单位` 剥符号函数存在且在归一之后调用" \
+    bash -c 'grep -qF "strip_yuan_symbol_v688" cpp/cli_quick_input.h && grep -qF "src = strip_yuan_symbol_v688(src);" cpp/cli_quick_input.h'
+check "剥符号的单位表把万元/亿元排在元前面" \
+    bash -c 'grep -qF "万元\", \"亿元\", \"元\", \"块\", \"钱" cpp/cli_quick_input.h'
+check "剥符号期望钉住（¥100元 / ¥1,234.5元 / ¥100万元）" \
+    bash -c 'grep -qF "¥100元" scripts/path_consistency_test.sh && grep -qF "壹佰元" scripts/path_consistency_test.sh && grep -qF "¥1,234.5元" scripts/path_consistency_test.sh && grep -qF "¥100万元" scripts/path_consistency_test.sh'
+check "剥符号负例（美元不剥、带尾巴不动）" \
+    bash -c 'grep -qF "不剥（剥了会丢币种）" cpp/quick_input_test.cpp && grep -qF "v688 ¥100元整 不动" cpp/quick_input_test.cpp'
+
 check "全角 ＋ 与 ／ 两条归一函数都补了" \
     bash -c '[ "$(grep -cF "// ＋" cpp/cli_quick_input.h)" -ge 2 ] && [ "$(grep -cF "// ／" cpp/cli_quick_input.h)" -ge 2 ]'
 check "半角放行集同步放行 + 与 /（两处）" \

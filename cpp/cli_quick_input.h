@@ -868,6 +868,41 @@ inline std::string normalize_yen_sign_v686(const std::string &in) {
     return out;
 }
 
+// ─── v0.9.688：`¥100元` / `¥1,234.5元` / `¥100块` 剥符号 ─────────────────
+// 缺陷：`100元` → `壹佰元`、`100块钱` → `一百块钱`、`1,234.5元` → `壹仟贰佰叁拾肆元伍角`
+// 都能读，但**加上人民币符号就整行透传**（`¥100元`、`¥1,234.5元`、`¥100块`、`¥0.5元`、
+// `¥100万元`、`¥100亿元` 全都不认）。而「符号 + 金额 + 元」恰恰是最常见的金额写法之一
+// （表格、合同、聊天里几乎都这么写）。
+// 人民币符号在这里是**冗余信息**：后面那个「元/块/钱」已经表明是人民币，剥掉符号一个字节
+// 的信息都不丢，剥完正好走既有的金额分支（不改那条分支一行）。
+// 只处理「整行恰好 = ¥ + 金额 + 元/块/钱」这一种形态：
+//   · `¥100`（无单位）不动 → 仍出 `¥100.00`（既有已验证写法）；
+//   · `¥元` / `¥abc` / `¥100abc` 不动（金额必须至少一位数字且后面紧跟单位）；
+//   · `$` / `€` / `£` **不剥**：`$100元` 里符号与「元」自相矛盾，剥了会把币种读丢，
+//     宁可透传（与本项目对 `HK$100` 的既有策略一致 —— 币种信息不能悄悄改）。
+inline std::string strip_yuan_symbol_v688(const std::string &in) {
+    static const std::string kYen = "\xC2\xA5";  // ¥（v0.9.686 已把全角 ￥ 归一到这里）
+    if (in.size() <= kYen.size() || in.compare(0, kYen.size(), kYen) != 0) return in;
+    size_t i = kYen.size();
+    size_t digits = 0;
+    while (i < in.size()) {
+        const char c = in[i];
+        if (c >= '0' && c <= '9') { ++i; ++digits; continue; }
+        if (c == ',' || c == '.') { ++i; continue; }
+        break;
+    }
+    if (digits == 0) return in;  // ¥元 / ¥abc：金额位没有数字，不动
+    // 「万元 / 亿元」放最前：循环按顺序试，长的必须先试，否则 `¥100万元` 会在 `元` 处失配
+    static const char *kUnits[] = {"万元", "亿元", "元", "块", "钱"};
+    for (const char *u : kUnits) {
+        const std::string us(u);
+        // 单位必须**吃掉到行尾**（`¥100元整` 这类带尾巴的先不动，留给后续版本）
+        if (i + us.size() == in.size() && in.compare(i, us.size(), us) == 0)
+            return in.substr(kYen.size());
+    }
+    return in;
+}
+
 inline bool normalize_fullwidth_amount_v676(const std::string &in, std::string &out) {
     out.clear();
     if (in.empty()) return false;
@@ -971,6 +1006,8 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     if (normalize_fullwidth_amount_v676(line, fw) || normalize_fullwidth_numeric_v674(line, fw)) src = fw;
     // v0.9.686：全角 ￥ 先归一为半角 ¥（无条件，只换这一个字符）
     src = normalize_yen_sign_v686(src);
+    // v0.9.688：`¥100元` 剥掉冗余的人民币符号，走既有「数字+元」分支（不改那条分支）
+    src = strip_yuan_symbol_v688(src);
     const std::string core = split_trailing_punct(src, tailPunct);
     // 纯标点行（`。` 单独一个）不是快捷输入，交回上层按标点处理
     if (core.empty()) return out;

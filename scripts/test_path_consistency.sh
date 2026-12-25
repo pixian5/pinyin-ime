@@ -49,6 +49,16 @@ mode="$mode"
 qin() {
     if [ "\$1" = 'HK\$100' ]; then echo 'HK\$100'; return 0; fi
     if [ "\$1" = '+86' ]; then echo '+86'; return 0; fi
+    # v0.9.688：`¥ + 金额 + 元/块/钱` 剥符号。case 模式里 `$` 与单引号会被 heredoc 二次展开
+    # （v0.9.686 的 HK$100 已踩过同一坑），这里一律用 if + 单引号字符串比。
+    if [ "\$1" = '¥100元' ]; then echo '壹佰元'; return 0; fi
+    if [ "\$1" = '¥1,234.5元' ]; then echo '壹仟贰佰叁拾肆元伍角'; return 0; fi
+    if [ "\$1" = '¥100块' ]; then echo '一百块'; return 0; fi
+    if [ "\$1" = '¥100万元' ]; then echo '一百万元'; return 0; fi
+    if [ "\$1" = '¥1.5亿元' ]; then echo '一点五亿元'; return 0; fi
+    if [ "\$1" = '\$100元' ]; then echo '\$100元'; return 0; fi
+    if [ "\$1" = '¥100abc' ]; then echo '¥100abc'; return 0; fi
+    if [ "\$1" = '¥100元整' ]; then echo '¥100元整'; return 0; fi
     # v0.9.661：小数金额 / 小数百分比 / 括号里只有一个数
     if [ "\$1" = '\$1,234.56' ]; then echo '\$1,234.56'; return 0; fi
     if [ "\$1" = '¥99.9' ]; then echo '¥99.90'; return 0; fi
