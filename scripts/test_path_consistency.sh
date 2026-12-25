@@ -63,6 +63,18 @@ qin() {
     if [ "\$1" = '50%' ]; then echo '百分之五十'; return 0; fi
     case "\$1" in
         # v0.9.684：行尾标点（全角半角都要保留，batch 原来全丢）
+        # v0.9.685：大写英文透传（原来 OK/NO/PLS/THX 输出空行、Yes 被吃成恶神）
+        OK) echo "OK" ;;
+        "OK ") echo "OK" ;;
+        "OK!") echo "OK！" ;;
+        Yes) echo "Yes" ;;
+        NO) echo "NO" ;;
+        PLS) echo "PLS" ;;
+        THX) echo "THX" ;;
+        NIHAO) echo "NIHAO" ;;
+        HELLO) echo "hello" ;;
+        ok) echo "ok" ;;
+        no) echo "【备注】" ;;
         nihao。) echo "你好。" ;;
         nihao.) echo "你好。" ;;
         nihao，) echo "你好，" ;;

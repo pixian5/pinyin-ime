@@ -681,6 +681,59 @@ bool is_valid_pinyin(const std::string &s) {
     return pinyin_ime::pinyin_fully_segmentable(s);
 }
 
+// v0.9.685：含大写字母的纯 ASCII 字母行，转小写后**切不出拼音** → 当英文原样透传。
+//
+// 缺陷：`OK`/`NO`/`PLS`/`THX` 输出**空行**（用户敲 OK 拿到空），`Yes` 被吃成「恶神」
+// （大写 Y 不是合法音节被丢，只剩 es → 饿神/恶神）。而全小写 `ok`/`yes` 正常透传 ——
+// 说明既有英文透传表只认全小写，大写串两头不靠：既没进英文分支，也切不出拼音。
+//
+// 为什么必须「含大写」才生效：全小写 `no` 现在走模板出「【备注】」，若无差别接管会把
+// 模板行为整片回退。只补大写这一族，全小写路径一个字都不动。
+// 为什么要求「转小写后切不出拼音」：`NIHAO` 小写是 `nihao`，能切 → 继续正常解码成「你好」，
+// 不许把大写拼音整句当英文丢回来。
+inline bool ascii_letters_only_v685(const std::string &line) {
+    if (line.empty()) return false;
+    for (char c : line) {
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))) return false;
+    }
+    return true;
+}
+
+// 行尾空格先剥掉再判：`OK `（手快多打一个空格）在 batch 上曾输出空行，而 stdin 出 `OK`。
+inline std::string trim_trailing_space_v685(const std::string &s) {
+    size_t end = s.size();
+    while (end > 0 && (s[end - 1] == ' ' || s[end - 1] == '\t')) --end;
+    return s.substr(0, end);
+}
+
+inline bool english_upper_passthrough_v685(const std::string &line) {
+    const std::string t = trim_trailing_space_v685(line);
+    if (t.size() < 2 || t.size() > 32) return false;
+    if (!ascii_letters_only_v685(t)) return false;
+    bool hasUpper = false;
+    std::string lower;
+    lower.reserve(t.size());
+    for (char c : t) {
+        if (c >= 'A' && c <= 'Z') { hasUpper = true; lower.push_back(static_cast<char>(c - 'A' + 'a')); }
+        else lower.push_back(c);
+    }
+    if (!hasUpper) return false;  // 全小写：既有模板/透传表行为一律不动
+    return !pinyin_ime::pinyin_fully_segmentable(lower);
+}
+
+// v0.9.685 兜底：含大写的纯字母行（`NIHAO`/`ABC`）解码器大小写不敏感 → 出空候选。
+// 只在**候选为空**时接管，任何已有候选的输出一个字都不动。
+inline bool upper_letters_only_v685(const std::string &line) {
+    const std::string t = trim_trailing_space_v685(line);
+    if (t.empty()) return false;
+    bool hasUpper = false;
+    for (char c : t) {
+        if (c >= 'A' && c <= 'Z') hasUpper = true;
+        else if (!(c >= 'a' && c <= 'z')) return false;
+    }
+    return hasUpper;
+}
+
 // v0.9.182：v11 预解码捷径是否允许。
 // 「xianzai(现在) / shijian(时间) / riqi(日期) / xingqi(星期)」本身是常用中文词，
 // 让捷径直接输出日期时间会把中文候选整条吞掉；这类输入交给正常解码，
@@ -3524,6 +3577,14 @@ int main(int argc, char **argv) {
                 }
                 line = pinyinPart;
                 _line_punct_suffix = punctPart;
+                // v0.9.685：含大写的纯字母串且切不出拼音 → 原样透传（`OK`/`NO`/`PLS`/`Yes`）。
+                // 放在这里而不是另起一块，是为了让 stdin 与 --batch 天然共用同一处判定。
+                if (english_upper_passthrough_v685(line)) {
+                    std::cout << trim_trailing_space_v685(line) << _line_punct_suffix << "\n";
+                    std::cout.flush();
+                    _line_punct_suffix.clear();
+                    continue;
+                }
             }
             line = disambiguate_if_needed(line);
             // v0.9.85: 空格分隔 → 分段解码再拼接（"nihao shijie" → "你好"+"世界"）
@@ -3571,6 +3632,13 @@ int main(int argc, char **argv) {
                 }
                 if (extraDictIndex.valid())
                     extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));
+            }
+            // v0.9.685：空候选 + 含大写纯字母 → 原样透传（`NIHAO` 原来被解码成空行）
+            if (cands.empty() && upper_letters_only_v685(line)) {
+                std::cout << trim_trailing_space_v685(line) << _line_punct_suffix << "\n";
+                std::cout.flush();
+                _line_punct_suffix.clear();
+                continue;
             }
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
@@ -4369,6 +4437,14 @@ int main(int argc, char **argv) {
                 }
                 line = pinyinPart;
                 _line_punct_suffix = punctPart;
+                // v0.9.685：含大写的纯字母串且切不出拼音 → 原样透传（`OK`/`NO`/`PLS`/`Yes`）。
+                // 放在这里而不是另起一块，是为了让 stdin 与 --batch 天然共用同一处判定。
+                if (english_upper_passthrough_v685(line)) {
+                    std::cout << trim_trailing_space_v685(line) << _line_punct_suffix << "\n";
+                    std::cout.flush();
+                    _line_punct_suffix.clear();
+                    continue;
+                }
             }
             line = disambiguate_if_needed(line);
             // v0.9.85: 空格分隔 → 智能分段解码
@@ -4477,6 +4553,13 @@ int main(int argc, char **argv) {
 
                     boost_v11(line, cands);
                 }
+            }
+            // v0.9.685：空候选 + 含大写纯字母 → 原样透传（`NIHAO` 原来被解码成空行）
+            if (cands.empty() && upper_letters_only_v685(line)) {
+                std::cout << trim_trailing_space_v685(line) << _line_punct_suffix << "\n";
+                std::cout.flush();
+                _line_punct_suffix.clear();
+                continue;
             }
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];

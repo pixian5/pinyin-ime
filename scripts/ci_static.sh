@@ -1919,6 +1919,25 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.685：大写英文整族零输出。`OK`/`NO`/`PLS`/`THX` 输出**空行**（敲 OK 拿到空），
+# `Yes` 被吃成「恶神」（大写 Y 不是合法音节被丢，只剩 es）；`NIHAO` 同样空行。
+# 而全小写 `ok`/`yes` 正常 —— 既有英文透传表只认全小写，大写串两头不靠。
+# 守四件事：①判定必须「含大写」才生效（否则会把全小写 `no`→`【备注】` 的模板行为整片回退）；
+# ②判定必须「转小写后切不出拼音」才透传（`NIHAO` 可切 → 不许整句当英文）；③两路径都接；
+# ④空候选兜底只在 `cands.empty()` 时接管（任何已有候选的输出一个字不动）。
+check "大写英文判定要求含大写（不接管全小写模板）" \
+    bash -c 'grep -qF "if (!hasUpper) return false;" cpp/pinyin_ime_cli.cpp && grep -qF "hasUpper = false;" cpp/pinyin_ime_cli.cpp'
+check "大写英文判定要求小写后切不出拼音（NIHAO 不被当英文）" \
+    bash -c 'grep -qF "return !pinyin_ime::pinyin_fully_segmentable(lower);" cpp/pinyin_ime_cli.cpp'
+check "两路径都接大写透传（stdin 与 --batch）" \
+    bash -c '[ "$(grep -c "english_upper_passthrough_v685(line)" cpp/pinyin_ime_cli.cpp)" -eq 2 ]'
+check "空候选兜底只在 cands.empty() 时接管（2 处）" \
+    bash -c '[ "$(grep -c "cands.empty() && upper_letters_only_v685(line)" cpp/pinyin_ime_cli.cpp)" -eq 2 ]'
+check "大写英文期望钉住（OK/NO/PLS/THX/Yes/NIHAO）" \
+    bash -c 'grep -qE "^OK.OK$" scripts/path_consistency_test.sh && grep -qE "^NO.NO$" scripts/path_consistency_test.sh && grep -qE "^PLS.PLS$" scripts/path_consistency_test.sh && grep -qE "^THX.THX$" scripts/path_consistency_test.sh && grep -qE "^Yes.Yes$" scripts/path_consistency_test.sh && grep -qE "^NIHAO.NIHAO$" scripts/path_consistency_test.sh'
+check "全小写模板未回退（no → 【备注】）" \
+    bash -c 'grep -qE "^no.\【备注\】$" scripts/path_consistency_test.sh'
+
 # v0.9.684：行尾标点丢失。`chinese_punct(char)` 只认单字节半角，中文标点 `。，！？；：、`
 # 是 3 字节 UTF-8，逐字节判断必然落空 → 被塞进拼音部分解码后静默吃掉（`nihao。`→「你好」）；
 # `--batch` 更彻底，那条路径根本没有标点处理块，半角也丢。加上 4–5 份重复的 top1/topK/json

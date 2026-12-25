@@ -211,6 +211,17 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+OK	OK
+OK 	OK
+OK!	OK！
+Yes	Yes
+NO	NO
+PLS	PLS
+THX	THX
+NIHAO	NIHAO
+HELLO	hello
+ok	ok
+no	【备注】
 nihao。	你好。
 nihao.	你好。
 nihao，	你好，
