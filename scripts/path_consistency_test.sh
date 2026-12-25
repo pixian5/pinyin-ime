@@ -211,6 +211,12 @@ EXPECT_DIR="$TMP/expect"
 mkdir -p "$EXPECT_DIR/ud"
 printf 'zzy=我的自定义词\n' > "$EXPECT_DIR/ud/custom_phrases.txt"
 cat > "$EXPECT_DIR/expect.tsv" <<'TSV'
+3L	3升 = 3000毫升
+100ml	100毫升 = 0.1升
+500mL	500毫升 = 0.5升
+0.5L	0.5升 = 500毫升
+2升	2升
+1L水	1L水
 +5%	百分之五
 +0.5%	百分之零点五
 1,234.56	一千二百三十四点五六

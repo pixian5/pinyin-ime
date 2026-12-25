@@ -694,6 +694,10 @@ inline std::vector<std::string> unit_conversion(const std::string &input) {
     std::string unit = input.substr(i);
     double n = std::atof(numstr.c_str());
     std::vector<std::string> result;
+    // v0.9.680：体积单位要大小写不敏感（L/l/mL/ML 都是常见写法），这里备一份小写副本；
+    // 既有单位仍用原始 `unit` 精确匹配，不动它们的行为。
+    std::string unitLower = unit;
+    for (auto &ch : unitLower) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
 
     auto fmt = [](double v) -> std::string {
         if (v == std::floor(v) && std::abs(v) < 1e15) {
@@ -722,6 +726,12 @@ inline std::vector<std::string> unit_conversion(const std::string &input) {
         result.push_back(numstr + "磅 ≈ " + fmt(n * 0.4536) + "千克");
     } else if (unit == "gal") {
         result.push_back(numstr + "加仑 ≈ " + fmt(n * 3.785) + "升");
+    } else if (unitLower == "l" || unitLower == "liter" || unitLower == "litre") {
+        // v0.9.680：体积单位此前整族没有入口 —— 长度/重量/速度/加仑都能换算，`3L` 却原样透传。
+        // 大小写不敏感（`3L` / `3l` / `500mL` 都认），输出沿用既有「<原数字><中文单位> = <换算>」格式。
+        result.push_back(numstr + "升 = " + fmt(n * 1000) + "毫升");
+    } else if (unitLower == "ml" || unitLower == "milliliter" || unitLower == "millilitre") {
+        result.push_back(numstr + "毫升 = " + fmt(n / 1000.0) + "升");
     } else if (unit == "C" || unit == "celsius") {
         result.push_back(numstr + "°C = " + fmt(n * 9.0 / 5.0 + 32) + "°F");
     } else if (unit == "F" || unit == "fahrenheit") {

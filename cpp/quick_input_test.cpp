@@ -3365,6 +3365,25 @@ int main() {
         check("v679 -3成 原样透传（负折无意义）", one("-3成") == "-3成");
     }
 
+    // v0.9.680：体积单位（L / ml，大小写不敏感）
+    {
+        auto q = [](const std::string &in) { return cli_quick_input(in, "").fields; };
+        auto one = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.size() == 1 ? f[0] : std::string();
+        };
+        check("v680 3L 读三升 = 3000毫升", one("3L") == "3升 = 3000毫升");
+        check("v680 3l 小写也认", one("3l") == "3升 = 3000毫升");
+        check("v680 100ml 读一百毫升 = 0.1升", one("100ml") == "100毫升 = 0.1升");
+        check("v680 500mL 混合大小写也认", one("500mL") == "500毫升 = 0.5升");
+        check("v680 0.5L 读零点五升", one("0.5L") == "0.5升 = 500毫升");
+        check("v680 2升 原样透传（已是中文单位）", one("2升") == "2升");
+        check("v680 1L水 原样透传（含正文汉字）", one("1L水") == "1L水");
+        check("v680 不误伤 3km", one("3km") == "3千米 = 3000米");
+        check("v680 不误伤 180cm", one("180cm") == "180厘米 = 1.8米");
+        check("v680 不误伤 5gal", one("5gal") == "5加仑 ≈ 18.9升");
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

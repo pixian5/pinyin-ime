@@ -1919,6 +1919,15 @@ check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
     bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
 check "行尾全角百分号先归一为半角再判" \
     bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
+# v0.9.680：`3L`/`100ml`（体积单位）整族没有入口 —— 长度/重量/速度/加仑都能换算，体积却原样透传。
+# 守三件事：①体积分支存在且大小写不敏感；②既有单位仍走原始精确匹配（不复用 unitLower，防误伤）；
+# ③负例 `2升`（中文单位）/`1L水`（含正文汉字）被单测钉住。
+check "体积单位分支存在且大小写不敏感" \
+    bash -c "grep -qF 'unitLower == \"l\"' cpp/quick_input_core.h && grep -qF 'unitLower == \"ml\"' cpp/quick_input_core.h && grep -qF 'tolower' cpp/quick_input_core.h"
+check "体积单位负例钉住（2升 / 1L水 不误伤）" \
+    bash -c "grep -qF 'v680 2升 原样透传' cpp/quick_input_test.cpp && grep -qF 'v680 1L水 原样透传' cpp/quick_input_test.cpp"
+check "既有单位换算未被改动（km/cm/gal 用例仍在）" \
+    bash -c "grep -qF 'v680 不误伤 3km' cpp/quick_input_test.cpp && grep -qF 'v680 不误伤 5gal' cpp/quick_input_test.cpp"
 # v0.9.679：`+5%`（涨幅）与 `-5%` 不对称、`1,234.56` 只输出去逗号的裸数字（半成品）、
 # `3成`/`2折` 无读法。守三件事：①正号在百分数分支里也被吃掉；②千分位小数走 decimal_lookup；
 # ③成数/折扣分支存在且排在含中文透传之前。
