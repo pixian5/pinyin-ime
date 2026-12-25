@@ -84,6 +84,7 @@
 #include "char_lm.h"
 #include "pinyin_corrector.h"
 #include "mmap_text_dict.h"
+#include "install_probe.h"  // v0.9.667：自检要读 fcitx5 conf 的 UserDataDir
 
 // 版本号唯一来源：CMake 从仓库根 VERSION 生成的 version.h。
 // 手工编译（不经 CMake）时退化为 unknown，避免再出现写死 0.9.86 的漂移。
@@ -2290,23 +2291,29 @@ int main(int argc, char **argv) {
         // v0.9.666：用户数据目录可写性（默认 $HOME/.local/share/pinyin-ime）。
         // 不可写时输入法看起来一切正常，自造词/词频却每次启动都白学 —— 正是「装了但没生效」
         // 里最难自己发现的一类。只在「存在但不是目录」「存在但不可写」「父目录都不可写」时报。
+        // v0.9.667：addon 真正用的是 `config().userDataDir`，用户在 fcitx5 的
+        // conf/pinyinime.conf 里改过就以那里为准；自检以前只看 $HOME（还认 XDG_DATA_HOME，
+        // 而 addon 并不认），用户改到 /data/ime 时自检查的是另一个目录，报 ok 等于没查。
         {
-            const char *xdg = std::getenv("XDG_DATA_HOME");
             std::string udDir;
-            if (xdg && *xdg) udDir = std::string(xdg) + "/pinyin-ime";
-            else {
-                const char *home = std::getenv("HOME");
-                udDir = std::string(home && *home ? home : "/root") + "/.local/share/pinyin-ime";
+            std::string udSrc;
+            std::string confVal, confPath;
+            if (pinyin_ime::read_fcitx5_user_data_dir(&confVal, &confPath)) {
+                udDir = pinyin_ime::expand_home_path(confVal);
+                udSrc = "来自 " + confPath + " 的 UserDataDir";
+            } else {
+                udDir = pinyin_ime::default_user_data_dir();
+                udSrc = "默认（fcitx5 conf 未设 UserDataDir）";
             }
             std::error_code ec;
             if (std::filesystem::exists(udDir, ec) && !std::filesystem::is_directory(udDir, ec)) {
                 push_item("user_data_dir", udDir,
-                          "路径被同名文件占用（不是目录），学习数据无法写入", false,
+                          "路径被同名文件占用（不是目录），学习数据无法写入；" + udSrc, false,
                           "userdata-unwritable");
             } else if (std::filesystem::is_directory(udDir, ec)) {
                 const bool wr = ::access(udDir.c_str(), W_OK) == 0;
                 push_item("user_data_dir", udDir,
-                          wr ? "可写" : "目录存在但当前用户不可写（自造词/词频会白学）",
+                          (wr ? "可写；" : "目录存在但当前用户不可写（自造词/词频会白学）；") + udSrc,
                           wr, wr ? "" : "userdata-unwritable");
             } else {
                 // 目录还不存在：找最近的已存在祖先判可写（首次安装就是这个状态，不该报错）
@@ -2318,8 +2325,8 @@ int main(int argc, char **argv) {
                 }
                 const bool wr = !probe.empty() && ::access(probe.c_str(), W_OK | X_OK) == 0;
                 push_item("user_data_dir", udDir,
-                          wr ? ("尚未创建（首次启动自动建，父目录 " + probe + " 可写）")
-                             : ("尚未创建且父目录不可写：" + probe),
+                          (wr ? ("尚未创建（首次启动自动建，父目录 " + probe + " 可写）；")
+                              : ("尚未创建且父目录不可写：" + probe + "；")) + udSrc,
                           wr, wr ? "" : "userdata-unwritable");
             }
         }

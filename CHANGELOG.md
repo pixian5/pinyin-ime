@@ -1,3 +1,20 @@
+## v0.9.667（2026-12-25）— 自检按 addon 的真实口径判用户数据目录
+
+`--check-install` 的 `user_data_dir` 项以前判的是「`$XDG_DATA_HOME`（优先）否则 `$HOME/.local/share/pinyin-ime`」，
+而 addon 真正用的是 `config().userDataDir` —— 默认 `~/.local/share/pinyin-ime`，
+可被 `~/.config/fcitx5/conf/pinyinime.conf` 覆盖，且**不认 `XDG_DATA_HOME`**。两个方向都会指错目录：
+
+- 用户把 `UserDataDir` 改到 `/data/ime` 后，自检还在查旧目录，真正那份只读也报 ok（自造词白学）；
+- 设了 `XDG_DATA_HOME` 时自检查一个 addon 根本不用的目录（误报来源）。
+
+修法：新增 `cpp/install_probe.h`（纯函数，便于单测）—— `expand_home_path`（只展开开头 `~`，与 addon 逐字一致）、
+`default_user_data_dir()`、`parse_fcitx5_conf_user_data_dir()`（跳过注释/段名/相似键，去成对引号，
+空值视为没配，多条认第一条）、`fcitx5_user_conf_path()`、`read_fcitx5_user_data_dir()`。
+`--check-install` 先读 conf、读不到回落默认，detail 点名路径来源。
+
+门禁：`cpp_unit_test` 928 → **950**；`install_selftest.sh` 新增 conf 负例（指向普通文件必报
+`userdata-unwritable` 且点名 conf）；`ci_static` 1162 → **1165 条**。
+
 ## v0.9.666（2026-12-25）— 安装自检补「混装」与「用户数据目录不可写」
 
 `--check-install` 只回答「找到的那一份在不在」，漏掉两类用户极难自己发现的静默故障：

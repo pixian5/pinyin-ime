@@ -156,6 +156,24 @@ else
     exit 3
 fi
 
+# v0.9.667：用户数据目录的来源要按 addon 的真实口径 —— addon 用 config().userDataDir，
+# 可以在 ~/.config/fcitx5/conf/pinyinime.conf 里改。以前自检只看 $HOME，改过目录的用户
+# 报 ok 但真正那个目录可能是坏的。这里把 conf 指到一个**普通文件**上（root 也建不出目录），
+# 断言：必须报 userdata-unwritable，且 detail 里点名那份 conf，用户才知道是被哪一行指坏的。
+$SUDO chroot "$CHROOT" bash -lc 'rm -rf /tmp/ud_conf; mkdir -p /tmp/ud_conf/.config/fcitx5/conf; : > /tmp/ud_conf/notadir' >/dev/null 2>&1
+$SUDO chroot "$CHROOT" bash -lc 'printf "UserDataDir=/tmp/ud_conf/notadir\n" > /tmp/ud_conf/.config/fcitx5/conf/pinyinime.conf' >/dev/null 2>&1
+UDF_OUT=$($SUDO chroot "$CHROOT" bash -lc "HOME=/tmp/ud_conf $CLI $LM $DICT --check-install" 2>&1)
+UDF_RC=$?
+$SUDO chroot "$CHROOT" rm -rf /tmp/ud_conf >/dev/null 2>&1
+if [ "$UDF_RC" -eq 1 ] &&
+   printf '%s\n' "$UDF_OUT" | grep -q '^DOCTOR | RESULT warn .*userdata-unwritable' &&
+   printf '%s\n' "$UDF_OUT" | grep -q 'pinyinime\.conf 的 UserDataDir'; then
+    echo "  ok   fcitx5 conf 改了 UserDataDir 也按那份目录判（点名来源 conf）"
+else
+    echo "INSTALL SELFTEST | conf 里的 UserDataDir 没被自检按上（rc=$UDF_RC）：$(printf '%s\n' "$UDF_OUT" | grep -E '^DOCTOR \| (user_data_dir|RESULT)' | tr '\n' ' ')" >&2
+    exit 3
+fi
+
 # v0.9.612：前面这些断言看的都是「文件在不在」，addon 能不能被 fcitx5 真正加载从来没在这一步串过。
 # addon_runtime_smoke.sh 一直支持 SMOKE_SO=已装路径（不替换、直接冒烟），但门禁里只拿它跑
 # 「刚编出来的 .so」。于是存在一个空档：包里的 .so 因为我们打包/落位的问题坏掉时，两步各自全绿。

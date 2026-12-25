@@ -2,6 +2,7 @@
 #include "quick_input.h"  // 内含 quick_input_boost.h，不要单独 include（片段无 include guard，会重复定义）
 #include "cli_quick_input.h"  // v0.9.657：时钟/日期等共用判定也要单测
 #include "userdata_durability.h"  // v0.9.662：fsync / 失败标记跨会话
+#include "install_probe.h"      // v0.9.667：自检读 fcitx5 conf 的 UserDataDir
 #include <filesystem>
 #include <fstream>
 #include "abbr_presets.h"
@@ -2939,6 +2940,80 @@ int main() {
         check("v663 不误伤 50%", q("50%") == "百分之五十");
         // wo3 是「拼音+声调数字」，必须继续交给解码器（判定层不处理 = 返回空）
         check("v663 不误伤 wo3（交给解码器）", q("wo3").empty());
+    }
+
+    // v0.9.667：--check-install 要按 addon 真实口径判用户数据目录。
+    // 以前只看 $HOME（还认 XDG_DATA_HOME，addon 并不认），用户在 fcitx5 conf 里把
+    // UserDataDir 改到别处后自检查的是另一个目录 —— 报 ok 等于没查。
+    {
+        std::string v;
+        // 1) 基本形态
+        check("v667 conf 取到 UserDataDir",
+              parse_fcitx5_conf_user_data_dir("UserDataDir=/data/ime\n", &v) && v == "/data/ime");
+        // 2) 键名前后空白 / 值前后空白
+        check("v667 conf 容忍键值空白",
+              parse_fcitx5_conf_user_data_dir("  UserDataDir \t = \t /data/ime  \n", &v) &&
+                  v == "/data/ime");
+        // 3) 注释、段名、其它键都不算
+        check("v667 conf 跳过注释",
+              !parse_fcitx5_conf_user_data_dir("#UserDataDir=/nope\n", &v));
+        check("v667 conf 跳过行尾注释干扰（只认第一列键）",
+              !parse_fcitx5_conf_user_data_dir("[PinyinIME]\nNBest=45\nPageSize=5\n", &v));
+        check("v667 conf 忽略相似键",
+              !parse_fcitx5_conf_user_data_dir("UserDataDirBackup=/nope\n", &v));
+        // 4) CRLF（Windows 上编辑过）
+        check("v667 conf 容忍 CRLF",
+              parse_fcitx5_conf_user_data_dir("UserDataDir=C:\\ime\r\n", &v) && v == "C:\\ime");
+        // 5) 手改带成对引号
+        check("v667 conf 去成对引号",
+              parse_fcitx5_conf_user_data_dir("UserDataDir=\"/data/my ime\"\n", &v) &&
+                  v == "/data/my ime");
+        // 6) 不成对引号原样保留（宁可让用户自己看到奇怪路径，也不猜）
+        check("v667 conf 不成对引号原样",
+              parse_fcitx5_conf_user_data_dir("UserDataDir=\"/data/ime\n", &v) && v == "\"/data/ime");
+        // 7) 唯一命中第一条
+        check("v667 conf 多行只认第一条",
+              parse_fcitx5_conf_user_data_dir("UserDataDir=/a\nUserDataDir=/b\n", &v) && v == "/a");
+        // 8) 空值不接管（addon 拿到空目录，不替它猜默认值）
+        check("v667 conf 空值视为没配",
+              !parse_fcitx5_conf_user_data_dir("UserDataDir=\n", &v));
+        // 9) 空文本
+        check("v667 conf 空文本不误报", !parse_fcitx5_conf_user_data_dir("", &v));
+        // 10) ~ 展开只认开头
+        setenv("HOME", "/home/tester", 1);
+        check("v667 ~ 展开成 HOME", expand_home_path("~/.local/share/pinyin-ime") ==
+                                       "/home/tester/.local/share/pinyin-ime");
+        check("v667 单独 ~ 展开", expand_home_path("~") == "/home/tester");
+        check("v667 ~user 不展开（与 addon 一致）", expand_home_path("~bob/x") == "~bob/x");
+        check("v667 中间 ~ 不展开", expand_home_path("/a/~/b") == "/a/~/b");
+        // 11) 默认目录与 addon 的配置默认值一致，且不认 XDG_DATA_HOME
+        setenv("XDG_DATA_HOME", "/xdg/data", 1);
+        check("v667 默认目录与 addon 默认一致（不看 XDG_DATA_HOME）",
+              default_user_data_dir() == "/home/tester/.local/share/pinyin-ime");
+        unsetenv("XDG_DATA_HOME");
+        // 12) 端到端：XDG_CONFIG_HOME 下的 conf 被读到，并给出真实来源路径
+        {
+            const std::string cfg = tmp_dir() + "/cfg667";
+            std::filesystem::create_directories(cfg + "/fcitx5/conf");
+            std::ofstream(cfg + "/fcitx5/conf/pinyinime.conf") << "UserDataDir=~/ime667\n";
+            setenv("XDG_CONFIG_HOME", cfg.c_str(), 1);
+            std::string val, path;
+            const bool got = read_fcitx5_user_data_dir(&val, &path);
+            check("v667 端到端读到 conf", got);
+            check("v667 端到端路径落在 XDG_CONFIG_HOME 下",
+                  path == cfg + "/fcitx5/conf/pinyinime.conf");
+            check("v667 端到端值未展开 ~（调用方展开）", val == "~/ime667");
+            check("v667 端到端展开成真实目录",
+                  expand_home_path(val) == "/home/tester/ime667");
+            // 13) 负例：conf 不存在 → false（调用方回落默认）
+            std::filesystem::remove(cfg + "/fcitx5/conf/pinyinime.conf");
+            std::string v2, p2;
+            check("v667 没有 conf 返回 false", !read_fcitx5_user_data_dir(&v2, &p2));
+            // 14) 负例：conf 存在但没有该键 → false
+            std::ofstream(cfg + "/fcitx5/conf/pinyinime.conf") << "NBest=45\n";
+            check("v667 conf 无该键返回 false", !read_fcitx5_user_data_dir(&v2, &p2));
+            unsetenv("XDG_CONFIG_HOME");
+        }
     }
 
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";

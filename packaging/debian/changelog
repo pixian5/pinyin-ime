@@ -1,3 +1,13 @@
+pinyin-ime (0.9.667-1) unstable; urgency=medium
+
+  * 安装自检按 addon 真实口径判用户数据目录：新增 cpp/install_probe.h，
+    --check-install 先读 fcitx5 用户 conf（$XDG_CONFIG_HOME 或 ~/.config 下的
+    conf/pinyinime.conf）里的 UserDataDir，没有再回落 addon 默认
+    ~/.local/share/pinyin-ime（不再看 XDG_DATA_HOME —— addon 并不认它）。
+    detail 里标明路径来源，用户改过目录时自检才查的是真目录。
+
+ -- pinyin-ime maintainers <pinyin-ime@example.com>  Fri, 25 Dec 2026 09:10:00 +0800
+
 pinyin-ime (0.9.666-1) unstable; urgency=medium
 
   * v0.9.666：`--check-install` 补两项静默故障 —— 混装（系统包 + 便携/自编译两份 addon）

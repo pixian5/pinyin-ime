@@ -1,0 +1,118 @@
+// install_probe.h — v0.9.667 安装自检共用的路径探测
+//
+// 为什么单独抽出来：
+//   v0.9.666 的 `--check-install` 只看 `$HOME`（以及 `XDG_DATA_HOME`）判用户数据目录，
+//   但 addon 真正用的是 `config().userDataDir` —— 默认 `~/.local/share/pinyin-ime`，
+//   用户可以在 `~/.config/fcitx5/conf/pinyinime.conf` 里改成别的目录。
+//   结果是：用户把 UserDataDir 改到 /data/ime 后，自检还在报「~/.local/share/pinyin-ime 可写」，
+//   真正那个目录只读却查不出来 —— 自检说 ok，自造词照样每次启动白学。
+//   另一个方向的问题：addon 只展开开头的 `~`（不认 XDG_DATA_HOME），而自检以前认，
+//   两边口径不一致就会报错目录。
+//
+// 口径（与 fcitx5-addon/pinyinime.cpp 对齐，这是唯一正确的对照物）：
+//   1) 读 `$XDG_CONFIG_HOME/fcitx5/conf/pinyinime.conf`，没有再读 `$HOME/.config/fcitx5/conf/pinyinime.conf`；
+//   2) 该文件里 `UserDataDir=...` 生效（只取第一条，`#` 开头是注释），开头的 `~` 展开成 $HOME；
+//   3) 没有该键 / 没有该文件 → addon 的默认值 `~/.local/share/pinyin-ime`（**不看 XDG_DATA_HOME**）。
+//
+// 这里只放「纯函数 + 文件读取」，便于 quick_input_test 单测；不涉及任何状态。
+#pragma once
+
+#include <cstdlib>
+#include <fstream>
+#include <string>
+#include <system_error>
+#include <filesystem>
+
+namespace pinyin_ime {
+
+// 把路径开头的 `~`（单独一个 `~` 或 `~/...`）展开成 $HOME。
+// 与 addon 的 expandHome 保持完全一致：只认开头、只认 `~` 或 `~/`，
+// `~user/` 这种不处理（fcitx5 侧也不处理，宁可原样返回让用户自己发现）。
+inline std::string expand_home_path(const std::string &path) {
+    if (!path.empty() && path[0] == '~' &&
+        (path.size() == 1 || path[1] == '/')) {
+        if (const char *home = std::getenv("HOME"); home && *home) {
+            return std::string(home) + path.substr(1);
+        }
+    }
+    return path;
+}
+
+// addon 的默认用户数据目录（`PinyinIMEConfig::userDataDir` 的默认值）。
+inline std::string default_user_data_dir() {
+    return expand_home_path("~/.local/share/pinyin-ime");
+}
+
+// 从 fcitx5 用户配置文本里取 UserDataDir。
+// 规则：逐行；去掉行首尾空白；空行、`#`/`;` 开头、`[` 开头的段名一律跳过；
+// 取第一个 `=` 前后切开，键名（去空白）等于 `UserDataDir` 就算命中。
+// 值的处理：去首尾空白；成对的 `"`/`'` 去掉（手工编辑时常带引号）；`~` 交给调用方展开。
+// 找不到返回 false，`*out` 不动。
+inline bool parse_fcitx5_conf_user_data_dir(const std::string &text,
+                                           std::string *out) {
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        size_t nl = text.find('\n', pos);
+        if (nl == std::string::npos) nl = text.size();
+        std::string line = text.substr(pos, nl - pos);
+        pos = nl + 1;
+        // 去掉行尾 \r（Windows 上编辑过的 conf）
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' ||
+                                 line.back() == '\t')) {
+            line.pop_back();
+        }
+        size_t b = 0;
+        while (b < line.size() && (line[b] == ' ' || line[b] == '\t')) ++b;
+        line = line.substr(b);
+        if (line.empty() || line[0] == '#' || line[0] == ';' || line[0] == '[') {
+            continue;
+        }
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        std::string key = line.substr(0, eq);
+        while (!key.empty() && (key.back() == ' ' || key.back() == '\t')) key.pop_back();
+        if (key != "UserDataDir") continue;
+        std::string val = line.substr(eq + 1);
+        size_t vb = 0;
+        while (vb < val.size() && (val[vb] == ' ' || val[vb] == '\t')) ++vb;
+        val = val.substr(vb);
+        // fcitx5 落盘是裸值；用户手改时可能带引号，这里只去「成对」的引号
+        if (val.size() >= 2 && (val.front() == '"' || val.front() == '\'') &&
+            val.back() == val.front()) {
+            val = val.substr(1, val.size() - 2);
+        }
+        if (val.empty()) continue;  // `UserDataDir=` 空值视为没配（addon 会得到空目录，不替它猜）
+        if (out) *out = val;
+        return true;
+    }
+    return false;
+}
+
+// fcitx5 用户配置文件路径（只算路径，不保证存在）：
+// `$XDG_CONFIG_HOME/fcitx5/conf/pinyinime.conf`，否则 `$HOME/.config/fcitx5/conf/pinyinime.conf`。
+inline std::string fcitx5_user_conf_path() {
+    const char *xdg = std::getenv("XDG_CONFIG_HOME");
+    if (xdg && *xdg) return std::string(xdg) + "/fcitx5/conf/pinyinime.conf";
+    const char *home = std::getenv("HOME");
+    return std::string(home && *home ? home : "/root") +
+           "/.config/fcitx5/conf/pinyinime.conf";
+}
+
+// 读 conf 取 UserDataDir。命中返回 true 并写 `*out`（**未展开 ~**）、`*confPath` 写来源文件；
+// 没有文件 / 没有键返回 false（调用方回落到 default_user_data_dir）。
+inline bool read_fcitx5_user_data_dir(std::string *out, std::string *confPath) {
+    const std::string path = fcitx5_user_conf_path();
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec)) return false;
+    std::ifstream in(path);
+    if (!in) return false;
+    std::string text((std::istreambuf_iterator<char>(in)),
+                     std::istreambuf_iterator<char>());
+    std::string val;
+    if (!parse_fcitx5_conf_user_data_dir(text, &val)) return false;
+    if (out) *out = val;
+    if (confPath) *confPath = path;
+    return true;
+}
+
+}  // namespace pinyin_ime

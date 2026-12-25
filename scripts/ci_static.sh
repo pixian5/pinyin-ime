@@ -1528,6 +1528,19 @@ check "混装只统计 /usr/ 系统路径族（DESTDIR 不误判）" \
 check "rpm 混装态门禁要求报 mixed-install（不是 ok）" \
     bash -c "grep -q 'RESULT.*mixed-install' packaging/rpm_mixed_install_smoke.sh && grep -q '/usr/lib64/fcitx5/libpinyinime.so' packaging/rpm_mixed_install_smoke.sh"
 
+# v0.9.667：自检判用户数据目录必须按 addon 的真实口径 —— addon 用的是
+# config().userDataDir（默认 ~/.local/share/pinyin-ime，可被 fcitx5 用户 conf 覆盖），
+# 且 addon 只展开开头的 ~、**不认 XDG_DATA_HOME**。自检以前认 XDG_DATA_HOME 又不读 conf，
+# 两头都会指向错目录：用户把 UserDataDir 改到 /data/ime 后自检照样报 ok。
+check "自检读 fcitx5 用户 conf 的 UserDataDir（来源可追溯）" \
+    bash -c "grep -q 'read_fcitx5_user_data_dir' cpp/pinyin_ime_cli.cpp && grep -q 'read_fcitx5_user_data_dir' cpp/install_probe.h"
+# 注意：判的是「代码里不再取这个环境变量」，不是「文件里不出现这个词」——
+# 注释里提它（解释为什么不再认）是正常的，写成 grep 字符串会把注释也判红（本守卫第一版就踩了）。
+check "自检不再自己猜 XDG_DATA_HOME 目录" \
+    bash -c '! grep -q '"'"'getenv("XDG_DATA_HOME")'"'"' cpp/pinyin_ime_cli.cpp'
+check "自检默认目录与 addon 默认值同源（~/.local/share/pinyin-ime）" \
+    bash -c "grep -q 'default_user_data_dir' cpp/install_probe.h && grep -q '\"~/.local/share/pinyin-ime\"' cpp/install_probe.h && grep -q '\"~/.local/share/pinyin-ime\"' fcitx5-addon/pinyinime.h"
+
 # v0.9.665：除以零不许被算成 0。两条链（CLI 的 calculator_eval / boost 的 smart_calculator_v173）
 # 以前一个抛异常给空串、另一个直接 `else v = 0`，最终 `1/0` 输出成孤零零的 `0`。
 check "boost 算式的除零置标记（不许 v=0）" \
