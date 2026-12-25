@@ -617,6 +617,20 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     }
     // 18) 拼音分词提示（只打 stderr，不消费该行）
     out.segHint = dp_pinyin_segment_hint(line);
+    // 18.5) v0.9.671：整行只由数字 / 逗号 / 点组成，却没有任何分支认它 —— 原样透传。
+    // 典型 `1,2345`（千分位多打一位）、`1,,2`、`1.2,3`：以前落到下层的「分隔符 → 标点」处理，
+    // 行模式输出 `，2345`（数字整段被当标点吞掉）、batch 空行，两条路径还不一致。
+    // 这类行没有「读成中文」的确定答案（`1.2.3` 已是同口径原样透传），送回原样最安全。
+    if (!out.handled) {
+        bool onlyDigitsPunct = !line.empty();
+        for (char c : line) {
+            if (!((c >= '0' && c <= '9') || c == ',' || c == '.')) { onlyDigitsPunct = false; break; }
+        }
+        if (onlyDigitsPunct) {
+            out.handled = true;
+            out.fields.push_back(line);
+        }
+    }
     // 19) 含中文的行原样透传：解码器只认拼音，此前这类行会输出空行（输入被静默丢弃）
     if (!out.handled && (line_has_cjk(line) || line_has_non_ascii(line) ||
                          line_looks_non_pinyin_v660(line))) {

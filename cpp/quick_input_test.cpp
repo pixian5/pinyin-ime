@@ -3157,6 +3157,24 @@ int main() {
         })());
     }
 
+    // v0.9.671：纯数字/逗号/点的行，若没有分支认它，必须原样透传（不许把数字当标点上屏）。
+    {
+        auto q = [](const std::string &in) { return cli_quick_input(in, "").fields; };
+        auto one = [&](const std::string &in) {
+            const auto f = q(in);
+            return f.size() == 1 ? f[0] : std::string();
+        };
+        check("v671 1,2345 原样透传", one("1,2345") == "1,2345");
+        check("v671 1,,2 原样透传", one("1,,2") == "1,,2");
+        check("v671 1.2,3 原样透传", one("1.2,3") == "1.2,3");
+        // 不能误伤正规输入
+        check("v671 不误伤 1,234", !q("1,234").empty() && q("1,234")[0] == "一千二百三十四");
+        check("v671 不误伤 1.2.3", one("1.2.3") == "1.2.3");
+        check("v671 不误伤 1234rmb", !q("1234rmb").empty() &&
+                                     q("1234rmb")[0].find("壹仟贰佰叁拾肆元") != std::string::npos);
+        check("v671 不误伤 -0.5%", one("-0.5%") == "负百分之零点五");
+    }
+
     std::cout << "\n=== Results: " << pass << " passed, " << fail << " failed ===\n";
     return fail > 0 ? 1 : 0;
 }

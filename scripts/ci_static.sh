@@ -1903,6 +1903,13 @@ check "金额解析不再无条件拒绝 4 位以上整数（仅千分位分组�
 check "负百分数单独成支（负+百分之…，不再落到分隔符链）" \
     bash -c 'grep -qF "neg ? \"负\" + pct : pct" cpp/cli_quick_input.h && grep -qF "if (!body.empty() && body[0] == '"'"'-'"'"')" cpp/cli_quick_input.h'
 
+# v0.9.671：`1,2345` 这类「只由数字/逗号/点组成但没人认」的行，曾被下层分隔符链吞成 `，2345`。
+# 守的是兜底分支存在且判的是字符集，不是某条具体输入。
+check "纯数字标点行兜底原样透传（不落分隔符链）" \
+    bash -c 'grep -qF "onlyDigitsPunct" cpp/cli_quick_input.h && grep -qF "// 18.5) v0.9.671" cpp/cli_quick_input.h'
+check "兜底透传有单测与两路径期望" \
+    bash -c 'grep -qF "v671 1,2345 原样透传" cpp/quick_input_test.cpp && grep -qE "^1,2345.1,2345$|1,2345" scripts/path_consistency_test.sh'
+
 check "用户词典工具两条通道都装（A: rules / B: build_packages）"     bash -c 'grep -q "user_dict.py" packaging/debian/rules && grep -q "user_dict.py" scripts/build_packages.sh'
 check "classicui.conf 与字体在 A 通道同时安装"     bash -c 'grep -q "classicui.conf" packaging/debian/rules && grep -q "wqy-microhei.ttc" packaging/debian/rules'
 check "classicui.conf 与字体在 B 通道同时安装"     bash -c 'grep -q "classicui.conf" scripts/build_packages.sh && grep -q "wqy-microhei.ttc" scripts/build_packages.sh'
