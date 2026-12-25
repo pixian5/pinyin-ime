@@ -335,10 +335,18 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             return out;
         }
     }
+    // 6.39) v0.9.672：全角百分号 `％`（U+FF05）按半角 `%` 处理。
+    // 从文档/聊天里复制过来的「50％」「12.5％」以前整行原样透传（连提示都没有），
+    // 与手敲 `50%` 得到「百分之五十」的体验完全不一致；中文环境里全角符号本来就是常见形态。
+    // 只认行尾的全角百分号，行中的 `％`（`50％off`）不动，避免改写用户正文。
+    std::string pctLine = line;
+    if (pctLine.size() >= 3 && pctLine.compare(pctLine.size() - 3, 3, "％") == 0) {
+        pctLine.replace(pctLine.size() - 3, 3, "%");
+    }
     // 6.4) 百分号优先（`50%` 曾掉进计算器被算成 0）
-    if (line.size() >= 2 && line.back() == '%') {
+    if (pctLine.size() >= 2 && pctLine.back() == '%') {
         // percent_to_chinese 只认尾部 p/P（`50p`）；这里把 % 换成 p 复用它，避免再写一份数字读法
-        std::string pct = percent_to_chinese(line.substr(0, line.size() - 1) + "p");
+        std::string pct = percent_to_chinese(pctLine.substr(0, pctLine.size() - 1) + "p");
         if (!pct.empty()) {
             out.handled = true;
             out.fields.push_back(std::move(pct));
@@ -351,8 +359,8 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     // 只剩标点 + 尾巴，两条路径还各坏一种：`-5%` 行模式空行、batch 空）。跌幅（-0.5%）是真实
     // 高频输入，这里按「负 + 百分之…」读，与 `-5` → `负五` 口径一致；逗号按千分位去掉（`1,500%`
     // → 百分之一千五百），分组规不规整都归一到数字上，不再把数字丢掉当标点上屏。
-    if (line.size() >= 2 && line.back() == '%') {
-        std::string body = line.substr(0, line.size() - 1);
+    if (pctLine.size() >= 2 && pctLine.back() == '%') {
+        std::string body = pctLine.substr(0, pctLine.size() - 1);
         bool neg = false;
         if (!body.empty() && body[0] == '-') {
             neg = true;
@@ -617,14 +625,18 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
     }
     // 18) 拼音分词提示（只打 stderr，不消费该行）
     out.segHint = dp_pinyin_segment_hint(line);
-    // 18.5) v0.9.671：整行只由数字 / 逗号 / 点组成，却没有任何分支认它 —— 原样透传。
-    // 典型 `1,2345`（千分位多打一位）、`1,,2`、`1.2,3`：以前落到下层的「分隔符 → 标点」处理，
-    // 行模式输出 `，2345`（数字整段被当标点吞掉）、batch 空行，两条路径还不一致。
-    // 这类行没有「读成中文」的确定答案（`1.2.3` 已是同口径原样透传），送回原样最安全。
+    // 18.5) v0.9.671 / v0.9.672：整行只由数字 / 逗号 / 点 / 冒号组成，却没有任何分支认它 —— 原样透传。
+    // 典型 `1,2345`（千分位多打一位）、`1,,2`、`1.2,3`、`1:2`（比分）、`25:00`（时刻笔误）：
+    // 以前落到下层的「分隔符 → 标点」处理，行模式输出 `，2345` / `：2`（数字整段被当标点吞掉）、
+    // batch 空行，两条路径还不一致。这类行没有「读成中文」的确定答案（`1.2.3` 已是同口径原样透传），
+    // 送回原样最安全；合法的 `12:34`、`9:00` 早在时钟分支被接走，不受影响。
     if (!out.handled) {
         bool onlyDigitsPunct = !line.empty();
         for (char c : line) {
-            if (!((c >= '0' && c <= '9') || c == ',' || c == '.')) { onlyDigitsPunct = false; break; }
+            if (!((c >= '0' && c <= '9') || c == ',' || c == '.' || c == ':')) {
+                onlyDigitsPunct = false;
+                break;
+            }
         }
         if (onlyDigitsPunct) {
             out.handled = true;

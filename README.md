@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.671`
+当前源码版本：`0.9.672`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,10 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **v0.9.672**：比分/非法时刻被吞成 `：2`，全角 `％` 不认 —— `1:2`/`3:1`（比分）、
+  `25:00`/`99:99`/`7:60` 行模式 `：2`、batch 空行；`50％`/`12.5％` 原样透传。
+  修法：兜底字符集加冒号 + 行尾全角 `％` 归一为半角；门禁 `cpp_unit_test` 995 → **1008**、
+  期望 63 → **68 条**、`ci_static` 1174 → **1176 条**。详见 [正文](docs/20261225-1317-比分与全角百分号读不出来-豆包.md) · [当前开发进度](docs/20261225-1317-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-1317-下一步待实现-豆包.md)。
 - **v0.9.671**：千分位不规整的纯数字行被当成标点吞掉 —— `1,2345` 行模式 `，2345`、batch 空行，
   `1,,2`/`1.2,3` 同类；core 末尾加兜底（分支 18.5）原样透传，`1,234`/`1234rmb` 等既有结果不变。
   门禁 `cpp_unit_test` 988 → **995**、期望 61 → **63 条**、`ci_static` 1172 → **1174 条**；`ci_static` **1174 条 221s** 全绿、指纹 `bf03414d…`、全链 **PREFLIGHT OK 1348s**、回验 **OK 260s**，已发布 [`v0.9.671`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.671)。详见 [正文](docs/20261225-1232-千分位不规整的纯数字行被当成标点-豆包.md) · [当前开发进度](docs/20261225-1232-当前开发进度-豆包.md) · [下一步待实现](docs/20261225-1232-下一步待实现-豆包.md)。

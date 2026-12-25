@@ -1905,6 +1905,12 @@ check "负百分数单独成支（负+百分之…，不再落到分隔符链）
 
 # v0.9.671：`1,2345` 这类「只由数字/逗号/点组成但没人认」的行，曾被下层分隔符链吞成 `，2345`。
 # 守的是兜底分支存在且判的是字符集，不是某条具体输入。
+# v0.9.672：比分/非法时刻（`1:2`、`25:00`）曾输出 `：2`，全角 `％` 完全不认。
+# 守「兜底字符集含冒号」与「行尾全角百分号先归一为半角」两件事的实现形态。
+check "兜底字符集含冒号（比分/非法时刻不吞数字）" \
+    bash -c "grep -qF \"c == ':'\" cpp/cli_quick_input.h"
+check "行尾全角百分号先归一为半角再判" \
+    bash -c 'grep -qF "// 6.39) v0.9.672" cpp/cli_quick_input.h && grep -qF "pctLine.compare(pctLine.size() - 3, 3, \"％\")" cpp/cli_quick_input.h'
 check "纯数字标点行兜底原样透传（不落分隔符链）" \
     bash -c 'grep -qF "onlyDigitsPunct" cpp/cli_quick_input.h && grep -qF "// 18.5) v0.9.671" cpp/cli_quick_input.h'
 check "兜底透传有单测与两路径期望" \
