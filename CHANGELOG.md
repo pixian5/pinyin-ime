@@ -21,7 +21,8 @@
 剥了会退化成 `一百` 反而丢币种。
 
 验证：单测 1220 passed；快照 55 例差异 0；期望值 216 条不符 0（206 + 10）；
-假 CLI 8/8；ci_static 1255 条。
+假 CLI 8/8；ci_static 1255 条（227s）；build_channels 指纹 cea9654e…；
+全链 PREFLIGHT OK 1410s；发布回验 OK 253s SKIP=0（SHA256SUMS 200、draft=false/7 附件）。
 
 ## v0.9.690（2026-12-26）— 票据金额「元整」结尾读不出来
 
