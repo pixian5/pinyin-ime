@@ -1,3 +1,16 @@
+## v0.9.706（2026-12-27）— 助动词后的「zai」取成「在」（应「再」）；qing 白名单补 zai
+
+`women xuyao zai shenqing yi ci` 两条路径都出「我们需要在申请一次」、`wo xuyao zai qu yinhang`
+出「我需要在去银行」。根因是整句 LM 把「在 + 动词」当成通顺搭配，不是路径缺陷，
+也不该改 LM 排序（会波及全部输入）。新增 `fix_zai_verb_v706`，口径四条同时满足才改：
+拼音 token 里恰好一个 `zai` + 前一个是助动词（xuyao/yao/xiang/keyi/dei/bixu/neng）
++ 后一个在动词白名单里 + 候选里「在」恰好一次 → 只把那个「在」换成「再」，别的一字不动。
+反例一个不动：`wo zai gongsi`→我在公司、`wo yao zai zheli deng ni`→我要在这里等你、
+`wo xuyao zai xian tijiao`→我需要在线提交、`wo xiang zai jia xiuxi`→我想在家休息、
+`wo keyi zai kan kan`→我可以再看看。
+同时句首 `qing` 白名单补 `zai`：`qing zai zhouwu zhiqian tijiao` 原来「情在周五之前提交」→ **请在周五之前提交**。
+门禁：`cpp_unit_test` **1275**、双路径期望 315 → **321 条**（不符 0）、假 CLI 14/14、快照 0 差异。
+
 ## v0.9.705（2026-12-27）— 地址「302室」；查清「含数字行走逐段候选链」
 
 地址量词：「`women gongsi zai 3 lou 302 shi`」原来两条路径都出「我们公司在3楼302**是**」。

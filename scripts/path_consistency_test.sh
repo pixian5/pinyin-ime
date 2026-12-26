@@ -322,6 +322,12 @@ kuaidi yijing daole kuaidizhan	快递已经到了快递站
 302 shi huiyishi	302是会议室
 5 shi	5是
 12 shi	12是
+qing zai zhouwu zhiqian tijiao	请在周五之前提交
+women xuyao zai shenqing yi ci	我们需要再申请一次
+wo xuyao zai qu yinhang	我需要再去银行
+wo zai gongsi	我在公司
+wo yao zai zheli deng ni	我要在这里等你
+wo xuyao zai xian tijiao	我需要在线提交
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

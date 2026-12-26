@@ -191,6 +191,13 @@ qin() {
     if [ "\$1" = '302 shi huiyishi' ]; then echo '302是会议室'; return 0; fi
     if [ "\$1" = '5 shi' ]; then echo '5是'; return 0; fi
     if [ "\$1" = '12 shi' ]; then echo '12是'; return 0; fi
+    # v0.9.706：助动词 + zai + 动词 → 再；qing 白名单补 zai（含三条反例）
+    if [ "\$1" = 'qing zai zhouwu zhiqian tijiao' ]; then echo '请在周五之前提交'; return 0; fi
+    if [ "\$1" = 'women xuyao zai shenqing yi ci' ]; then echo '我们需要再申请一次'; return 0; fi
+    if [ "\$1" = 'wo xuyao zai qu yinhang' ]; then echo '我需要再去银行'; return 0; fi
+    if [ "\$1" = 'wo zai gongsi' ]; then echo '我在公司'; return 0; fi
+    if [ "\$1" = 'wo yao zai zheli deng ni' ]; then echo '我要在这里等你'; return 0; fi
+    if [ "\$1" = 'wo xuyao zai xian tijiao' ]; then echo '我需要在线提交'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

@@ -2494,6 +2494,18 @@ if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
                       END {if (n == 0) print "  （全部 <1s）"; printf "  ---- 检查项合计 %ss（共 %d 条）\n", s, NR}'
 fi
 
+# v0.9.706：助动词 + zai + 动词 → 「再」（只改那一个「在」，别的不动）
+check "fix_zai_verb_v706 存在且两路径都调用" \
+    bash -c "grep -qF 'inline void fix_zai_verb_v706' cpp/pinyin_ime_cli.cpp && [ \$(grep -cF 'fix_zai_verb_v706(line, cands);' cpp/pinyin_ime_cli.cpp) -eq 2 ]"
+check "fix_zai_verb_v706 口径：单 zai + 助动词 + 动词 + 候选仅一个在" \
+    bash -c "grep -qF 'zaiCnt != 1 || hit == 0' cpp/pinyin_ime_cli.cpp && grep -qF 'kAux[] = {\"xuyao\"' cpp/pinyin_ime_cli.cpp && grep -qF 'cnt != 1' cpp/pinyin_ime_cli.cpp"
+check "fix_zai_verb_v706 只用 replace 换一个「再」不重排" \
+    bash -c "grep -qF 'c.replace(pos, 3, \"再\");' cpp/pinyin_ime_cli.cpp"
+check "qing 白名单含 zai（請/情 句首 + 在）" \
+    bash -c "grep -qF '\"jiancha\", \"nin\", \"tiwen\", \"wancheng\", \"zai\",' cpp/pinyin_ime_cli.cpp"
+check "v0.9.706 期望与反例在表内" \
+    bash -c 'grep -qF "women xuyao zai shenqing yi ci	我们需要再申请一次" scripts/path_consistency_test.sh && grep -qF "wo zai gongsi	我在公司" scripts/path_consistency_test.sh && grep -qF "wo xuyao zai xian tijiao	我需要在线提交" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

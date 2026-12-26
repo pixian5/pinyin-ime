@@ -782,7 +782,7 @@ inline void fix_leading_qing_v703(const std::string &line,
     static const char *kRequestRoots[] = {
         "anpai", "jinzao", "huifu", "queren", "lianxi", "zhuyi",
         "tiqian", "bangwo", "geiwo", "chakan", "baocun", "dengdai",
-        "jiancha", "nin", "tiwen", "wancheng",
+        "jiancha", "nin", "tiwen", "wancheng", "zai",
     };
     bool hitRoot = false;
     for (const char *r : kRequestRoots) {
@@ -796,6 +796,55 @@ inline void fix_leading_qing_v703(const std::string &line,
             head != "青" && head != "倾" && head != "庆")
             continue;
         c.replace(0, 3, "请");
+    }
+}
+
+// v0.9.706：助动词后面的 `zai` 被取成「在」，而用户要的是「再」。
+// 病例（真实办公语料，两路径一致）：`women xuyao zai shenqing yi ci`→我们需要在申请一次、
+// `wo xuyao zai qu yinhang`→我需要在去银行。根因是整句 LM 把「在 + 动词」当成通顺搭配，
+// 不是路径缺陷，也不该动 LM 排序（会波及全部输入）。
+// 口径四条同时满足才改，确保「我们在公司 / 我在家 / 我要在这儿等 / 我需要在线提交」一个都不动：
+//   1) 拼音 token 里恰好一个 `zai`；
+//   2) 前一个 token 是助动词（xuyao/yao/xiang/keyi/dei/bixu/neng）；
+//   3) 后一个 token 在白名单动词表里（纯动词或动词短语首段）；
+//   4) 候选里「在」恰好出现一次。
+// 命中后只把那个「在」换成「再」，别的一字不动。
+inline void fix_zai_verb_v706(const std::string &line,
+                              std::vector<std::string> &cands) {
+    std::vector<std::string> toks;
+    {
+        std::string cur;
+        for (char c : line) {
+            if (c == ' ' || c == '\t') {
+                if (!cur.empty()) { toks.push_back(cur); cur.clear(); }
+            } else {
+                cur.push_back(c);
+            }
+        }
+        if (!cur.empty()) toks.push_back(cur);
+    }
+    if (toks.size() < 3) return;
+    size_t hit = toks.size();
+    size_t zaiCnt = 0;
+    for (size_t i = 0; i < toks.size(); ++i) {
+        if (toks[i] == "zai") { ++zaiCnt; hit = i; }
+    }
+    if (zaiCnt != 1 || hit == 0 || hit + 1 >= toks.size()) return;
+    static const char *kAux[] = {"xuyao", "yao", "xiang", "keyi", "dei", "bixu", "neng"};
+    static const char *kVerbFirst[] = {
+        "shenqing", "qu", "kan", "shuo", "jiancha", "queren", "lianxi", "taolun",
+        "ti", "fa", "zuo", "shi", "wen", "chakan", "kaolu", "dasuan", "tijiao", "anpai",
+    };
+    bool auxOk = false, verbOk = false;
+    for (const char *a : kAux) if (toks[hit - 1] == a) { auxOk = true; break; }
+    if (!auxOk) return;
+    for (const char *v : kVerbFirst) if (toks[hit + 1] == v) { verbOk = true; break; }
+    if (!verbOk) return;
+    for (auto &c : cands) {
+        size_t pos = std::string::npos, cnt = 0, p = 0;
+        while ((p = c.find("在", p)) != std::string::npos) { ++cnt; pos = p; p += 3; }
+        if (cnt != 1) continue;
+        c.replace(pos, 3, "再");
     }
 }
 
@@ -3910,6 +3959,7 @@ int main(int argc, char **argv) {
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
             fix_leading_qing_v703(line, cands);
+            fix_zai_verb_v706(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {
@@ -4763,6 +4813,7 @@ int main(int argc, char **argv) {
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
             fix_leading_qing_v703(line, cands);
+            fix_zai_verb_v706(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {

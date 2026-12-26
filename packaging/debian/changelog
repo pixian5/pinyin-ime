@@ -1,3 +1,15 @@
+pinyin-ime (0.9.706-1) unstable; urgency=medium
+
+  * v0.9.706：助动词后面的 `zai` 被取成「在」，用户要的是「再」。
+    `women xuyao zai shenqing yi ci` 两条路径都出「我们需要在申请一次」、
+    `wo xuyao zai qu yinhang` 出「我需要在去银行」。新增 `fix_zai_verb_v706`：
+    拼音 token 里恰好一个 `zai` + 前一个是助动词（xuyao/yao/xiang/keyi/dei/bixu/neng）
+    + 后一个在动词白名单里 + 候选里「在」恰好一次 → 只把那个「在」换成「再」。
+    反例「我在公司 / 我要在这里等你 / 我需要在线提交 / 我在家 / 我可以再看看」全部不动。
+    同时句首 `qing` 白名单补 `zai`（`qing zai zhouwu zhiqian tijiao`→情在 → 请在）。
+
+ -- pinyin-ime maintainers <pinyin-ime@example.com>  Sun, 27 Dec 2026 04:20:00 +0800
+
 pinyin-ime (0.9.705-1) unstable; urgency=medium
 
   * v0.9.705：地址量词「≥3 位数字 + 行尾 shi」被取成「是」。
