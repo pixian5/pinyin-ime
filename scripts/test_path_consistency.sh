@@ -147,6 +147,16 @@ qin() {
     if [ "\$1" = 'xie xie ni' ]; then echo '谢谢你'; return 0; fi
     if [ "\$1" = 'zai jian' ]; then echo '再见'; return 0; fi
     if [ "\$1" = 'jin tian tian qi' ]; then echo '今天天气'; return 0; fi
+    # v0.9.698：全拼音空格输入整体解码 + 数字后量词取字
+    if [ "\$1" = 'mingtian jian' ]; then echo '明天见'; return 0; fi
+    if [ "\$1" = 'jintian shi 2026 nian 12 yue 26 ri' ]; then echo '今天是2026年12月26日'; return 0; fi
+    if [ "\$1" = '12 yue 26 ri' ]; then echo '12月26日'; return 0; fi
+    if [ "\$1" = '3 ge ren' ]; then echo '3个人'; return 0; fi
+    if [ "\$1" = '5 tian hou' ]; then echo '5天后'; return 0; fi
+    if [ "\$1" = '2 nian qian' ]; then echo '2年前'; return 0; fi
+    if [ "\$1" = '10 fen zhong' ]; then echo '10分钟'; return 0; fi
+    if [ "\$1" = '1 dian 30 fen' ]; then echo '1点30分'; return 0; fi
+    if [ "\$1" = '2026 nian 12 yue' ]; then echo '2026年12月'; return 0; fi
     case "\$1" in
         # v0.9.684：行尾标点（全角半角都要保留，batch 原来全丢）
         # v0.9.685：大写英文透传（原来 OK/NO/PLS/THX 输出空行、Yes 被吃成恶神）

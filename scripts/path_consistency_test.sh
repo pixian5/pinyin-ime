@@ -284,6 +284,15 @@ wo hen hao	我很好
 xie xie ni	谢谢你
 zai jian	再见
 jin tian tian qi	今天天气
+mingtian jian	明天见
+jintian shi 2026 nian 12 yue 26 ri	今天是2026年12月26日
+12 yue 26 ri	12月26日
+3 ge ren	3个人
+5 tian hou	5天后
+2 nian qian	2年前
+10 fen zhong	10分钟
+1 dian 30 fen	1点30分
+2026 nian 12 yue	2026年12月
 1万元人民币	一万元
 人民币1,234.5元	壹仟贰佰叁拾肆元伍角
 100美元人民币	100美元人民币

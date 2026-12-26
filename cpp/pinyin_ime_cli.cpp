@@ -3324,7 +3324,15 @@ int main(int argc, char **argv) {
         // 判断是否为词级分隔（所有段≥4字符）
         bool wordLevel = true;
         for (auto &s : segs) if (s.size() < 4) { wordLevel = false; break; }
-        if (wordLevel && segs.size() >= 2) {
+        // v0.9.698：全是有效拼音时，空格只作音节/词分隔用，不降低解码质量。
+        // 原来「所有段≥4 字符」会走词级分支逐段独立解码，段与段之间丢上下文：
+        // `mingtian jian` → 明天间（无空格 `mingtianjian` → 明天见）、
+        // `wo xiang chi fan` 尚可，但 `ni hao a`/`mingtian jian` 这类短语全被切碎。
+        // 现在「全拼音」一律去空格整串解码（与用户不打空格时同一份候选链），
+        // 词级分段只保留给含英文/数字的混合行。
+        bool allPinyinSegs = true;
+        for (auto &s : segs) if (!is_valid_pinyin(s)) { allPinyinSegs = false; break; }
+        if (wordLevel && segs.size() >= 2 && !allPinyinSegs) {
             // 词级分隔：每段独立解码，拼接首选候选
             std::string joined;
             std::vector<std::vector<std::string>> segCands;
@@ -3364,22 +3372,59 @@ int main(int argc, char **argv) {
             bool hasEnglish = false;
             std::string joinedMixed;
             bool prevEng = false;
+            // v0.9.698：数字后的量词音节按量词取字。
+            // 原来逐段独立解码丢上下文，`12 yue 26 ri` → 12约26日（约≠月）、
+            // `wo 3 dian ban dao` → 我3点版到（版≠半）。这里只对「紧跟在数字（或已识别的
+            // 量词）之后」的段查小表，其他拼音段仍走原解码，不动既有行为。
+            bool numUnitCtx = false;
+            static const std::map<std::string, std::string> k_numUnitSyllables = {
+                {"nian", "年"}, {"yue", "月"},  {"ri", "日"},   {"hao", "号"},
+                {"dian", "点"}, {"fen", "分"},  {"miao", "秒"}, {"ban", "半"},
+                {"ge", "个"},   {"sui", "岁"},  {"zhou", "周"}, {"tian", "天"},
+                {"kuai", "块"}, {"yuan", "元"}, {"mao", "毛"},  {"jia", "架"},
+                {"ren", "人"},  {"zhang", "张"},{"ci", "次"},   {"bei", "倍"},
+            };
             for (auto &seg : segs) {
+                const bool segNumeric = !seg.empty() &&
+                    seg.find_first_not_of("0123456789") == std::string::npos;
                 if (!is_valid_pinyin(seg)) {
                     hasEnglish = true;
                     if (prevEng && !joinedMixed.empty()) joinedMixed += " ";
                     joinedMixed += seg;
                     prevEng = true;
-                } else {
-                    ctx.clear();
-                    for (char ch : seg) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                    auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
-                    boost_abbreviation(seg, sc);
-
-                    boost_v11(seg, sc);
-                    if (!sc.empty()) joinedMixed += sc[0];
-                    prevEng = false;
+                    numUnitCtx = segNumeric;   // 「12」之后可以接量词
+                    continue;
                 }
+                if (numUnitCtx) {
+                    auto it = k_numUnitSyllables.find(seg);
+                    if (it != k_numUnitSyllables.end()) {
+                        joinedMixed += it->second;
+                        prevEng = false;
+                        numUnitCtx = true;     // 「12 yue 26 ri」这种连续量词链
+                        continue;
+                    }
+                    // v0.9.698：量词/时间之后的常见后缀词（`2 nian qian`→年前、
+                    // `10 fen zhong`→分钟、`5 tian hou`→天后、`3 ge duo`→个多）。
+                    static const std::map<std::string, std::string> k_numUnitSuffix = {
+                        {"qian", "前"}, {"hou", "后"}, {"zhong", "钟"}, {"duo", "多"},
+                    };
+                    auto it2 = k_numUnitSuffix.find(seg);
+                    if (it2 != k_numUnitSuffix.end()) {
+                        joinedMixed += it2->second;
+                        prevEng = false;
+                        numUnitCtx = false;
+                        continue;
+                    }
+                }
+                ctx.clear();
+                for (char ch : seg) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
+                boost_abbreviation(seg, sc);
+
+                boost_v11(seg, sc);
+                if (!sc.empty()) joinedMixed += sc[0];
+                prevEng = false;
+                numUnitCtx = false;
             }
             if (hasEnglish) {
                 out.clear();

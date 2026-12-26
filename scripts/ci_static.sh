@@ -2409,6 +2409,15 @@ fi
 # 注意：不能用 `sort | head -10`——本脚本开了 pipefail，head 提前退出会让 sort 收到 SIGPIPE，
 # 整条管道返回 141，脚本在最后一步「静默」失败（0.9.608 实测踩到，rc=141 且没打「静态检查全部通过」）。
 # 改为 awk 读完整输入、在 END 里打印，谁都不会提前关管道。
+# v0.9.698：全拼音空格输入不再走「词级逐段独立解码」（丢上下文，mingtian jian→明天间），
+# 且数字后的量词音节按量词取字（12 yue 26 ri→12月26日 / 10 fen zhong→10分钟）。
+check "全拼音空格输入整体解码（!allPinyinSegs 让路）" \
+    bash -c 'grep -qF "bool allPinyinSegs = true;" cpp/pinyin_ime_cli.cpp && grep -qF "if (wordLevel && segs.size() >= 2 && !allPinyinSegs)" cpp/pinyin_ime_cli.cpp'
+check "数字后量词/时间音节小表存在" \
+    bash -c 'grep -qF "k_numUnitSyllables" cpp/pinyin_ime_cli.cpp && grep -qF "k_numUnitSuffix" cpp/pinyin_ime_cli.cpp && grep -qF "{\"yue\", \"月\"}" cpp/pinyin_ime_cli.cpp'
+check "空格短语/日期量词两路径期望值钉住（mingtian jian / 12 yue 26 ri / 10 fen zhong）" \
+    bash -c 'grep -qF "mingtian jian	明天见" scripts/path_consistency_test.sh && grep -qF "12 yue 26 ri	12月26日" scripts/path_consistency_test.sh && grep -qF "10 fen zhong	10分钟" scripts/path_consistency_test.sh'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \

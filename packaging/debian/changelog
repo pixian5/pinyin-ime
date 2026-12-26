@@ -1,3 +1,10 @@
+pinyin-ime (0.9.698-1) unstable; urgency=medium
+
+  * v0.9.698：全拼音空格输入改「去空格整体解码」（mingtian jian 明天间→明天见）；
+    数字后的量词/时间音节按量词取字（12 yue 26 ri→12月26日、10 fen zhong→10分钟）
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 16:40:00 +0800
+
 pinyin-ime (0.9.697-1) unstable; urgency=medium
 
   * 空格分隔短语的候选被前一段污染（ni hao -> 好你好）：音节级分支漏了 ctx.clear()
