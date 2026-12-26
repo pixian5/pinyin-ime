@@ -284,6 +284,8 @@ inline const std::unordered_map<std::string, std::string>& full_pinyin_preset_ma
         {"woyaotuiding", "我要退订"},
         {"dingyixia", "订一下"},
         {"shangwushidian", "上午十点"},
+        // v0.9.704：`kuaidi yijing daole kuaidizhan` → 快递战（站≠战）。
+        {"kuaidizhan", "快递站"},
         // v0.9.548：高频客套/口语整串（候选池里有、但被同音词压着）
         {"bukeqi",   "不客气"},     // 不可期→不客气（157 句第 3 错句）
         {"hene",     "很饿"},       // 很恶→很饿（157 句第 6 错句）

@@ -181,6 +181,10 @@ qin() {
     if [ "\$1" = 'qingxu buhao' ]; then echo '情绪不好'; return 0; fi
     if [ "\$1" = 'qingli ku cun' ]; then echo '清理库存'; return 0; fi
     if [ "\$1" = 'qingkong huancun' ]; then echo '清空缓存'; return 0; fi
+    # v0.9.704：qing 白名单补 tiwen/wancheng + 快递站 boost
+    if [ "\$1" = 'qing tiwen caiwu bu de lianxi ren' ]; then echo '请提问财务部的联系人'; return 0; fi
+    if [ "\$1" = 'qing wancheng hou gaosu wo' ]; then echo '请完成后告诉我'; return 0; fi
+    if [ "\$1" = 'kuaidi yijing daole kuaidizhan' ]; then echo '快递已经到了快递站'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

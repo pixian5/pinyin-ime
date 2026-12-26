@@ -782,7 +782,7 @@ inline void fix_leading_qing_v703(const std::string &line,
     static const char *kRequestRoots[] = {
         "anpai", "jinzao", "huifu", "queren", "lianxi", "zhuyi",
         "tiqian", "bangwo", "geiwo", "chakan", "baocun", "dengdai",
-        "jiancha", "nin",
+        "jiancha", "nin", "tiwen", "wancheng",
     };
     bool hitRoot = false;
     for (const char *r : kRequestRoots) {

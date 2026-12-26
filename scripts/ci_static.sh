@@ -2467,6 +2467,15 @@ check "句首 qing 两路径期望钉住（qing an pai yi xia mian shi shi jian 
 check "句首 qing 修正只改首字（helper 里是 replace(0, 3, \"请\")）" \
     bash -c 'grep -qF "c.replace(0, 3, \"请\")" cpp/pinyin_ime_cli.cpp'
 
+# v0.9.704：qing 白名单补 tiwen/wancheng；快递站 boost。守卫钉「词根在表内 + 期望值钉住」
+# 与「中文数词时间量词未交付」这条结论（避免有人以为已修而重复改）。
+check "句首 qing 白名单含 tiwen/wancheng" \
+    bash -c 'grep -qF "\"tiwen\"" cpp/pinyin_ime_cli.cpp && grep -qF "\"wancheng\"" cpp/pinyin_ime_cli.cpp'
+check "快递站 boost 在两路径期望里（kuaidi yijing daole kuaidizhan）" \
+    bash -c 'grep -qF "kuaidi yijing daole kuaidizhan	快递已经到了快递站" scripts/path_consistency_test.sh'
+check "中文数词时间量词未交付的结论已落 docs（下次别当 bug 重查）" \
+    bash -c 'grep -rqF "中文数词+时间量词" docs/ || exit 1'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \

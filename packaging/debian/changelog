@@ -1,3 +1,14 @@
+pinyin-ime (0.9.704-1) unstable; urgency=medium
+
+  * v0.9.704：qing 白名单补 tiwen / wancheng（`qing tiwen caiwu bu` 原给「清提问」→ 请提问、
+    `qing wancheng hou gaosu wo` 原给「清完成」→ 请完成）。
+  * 新增整串 boost：kuaidizhan→快递站（原「快递战」）。
+  * 中文数词+时间量词（「我下午两点有个会」→「我下午亮点有个会」）本版**未交付**：
+    两条实现路径都实测有回归（详见 docs/20261227-0050-中文数词时间量词的两次失败-豆包.md），
+    留待下一版按机制改造。
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 23:20:00 +0800
+
 pinyin-ime (0.9.703-1) unstable; urgency=medium
 
   * v0.9.703：句首「qing + 请求动词」被取成「清」（请安排→清安排、请尽早→清尽早）。
