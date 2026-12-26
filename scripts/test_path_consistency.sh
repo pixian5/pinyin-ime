@@ -58,10 +58,19 @@ qin() {
     if [ "\$1" = '¥1.5亿元' ]; then echo '一点五亿元'; return 0; fi
     if [ "\$1" = '\$100元' ]; then echo '\$100元'; return 0; fi
     if [ "\$1" = '¥100abc' ]; then echo '¥100abc'; return 0; fi
-    # v0.9.689：两位年份三段日期（只追加备选，首列仍是算式结果）
-    if [ "\$1" = '26/12/26' ]; then echo '0.083333'; return 0; fi
-    if [ "\$1" = '99/1/1' ]; then echo '99'; return 0; fi
+    # v0.9.693：两位年份三段日期占首列（v689 时只在第 2 列）
+    if [ "\$1" = '26/12/26' ]; then echo '2026年12月26日'; return 0; fi
+    if [ "\$1" = '26-12-26' ]; then echo '2026年12月26日'; return 0; fi
+    if [ "\$1" = '26/12/25' ]; then echo '2026年12月25日'; return 0; fi
+    if [ "\$1" = '26/1/1' ]; then echo '2026年1月1日'; return 0; fi
+    if [ "\$1" = '49/12/31' ]; then echo '2049年12月31日'; return 0; fi
+    if [ "\$1" = '50/1/1' ]; then echo '1950年1月1日'; return 0; fi
+    if [ "\$1" = '26/12/26。' ]; then echo '2026年12月26日。'; return 0; fi
+    if [ "\$1" = '99/1/1' ]; then echo '1999年1月1日'; return 0; fi
     if [ "\$1" = '12/12/26' ]; then echo '0.038462'; return 0; fi
+    # 分隔符混用不猜，仍走算式（与真 CLI 一致）
+    if [ "\$1" = '26/12-26' ]; then echo '-23.833333'; return 0; fi
+    if [ "\$1" = '100/2/5' ]; then echo '10'; return 0; fi
     # v0.9.690：票据写法 100元整（剥「整」→ 读 → 拼回）
     if [ "\$1" = '100元整' ]; then echo '壹佰元整'; return 0; fi
     if [ "\$1" = '1000元整' ]; then echo '壹仟元整'; return 0; fi

@@ -1434,6 +1434,14 @@ inline std::vector<std::string> smart_calculator_v173(const std::string& input) 
     if (looks_like_date_v657(input)) return result;
     // v0.9.661：`(3)` 不是算式（括号被丢掉，只剩 3）
     if (looks_like_parenthesized_number_v661(input)) return result;
+    // v0.9.693：两位年份三段日期不是算式（`26/12/26` 此前这里抢先给出裸小数 0.083333，
+    // 而日期只排第二候选）。判据与首列/备选共用 short_year_date_v693()，
+    // **只在它确实认作日期时才让路**：认不出（`12/12/26` 歧义、`1/2/3/4` 四段）照旧走算式，
+    // 否则会把现有 `3/4`→0.75 这类裸结果的输出格式改成「式子=结果」。
+    {
+        std::string shortDate;
+        if (short_year_date_v693(input, shortDate)) return result;
+    }
     // v0.9.663：`0x10` 被 x 当乘号算成 0、`1e3` 落去解码成「俄」——技术型数字不是算式
     if (looks_like_tech_number_v663(input)) return result;
     // v0.9.659：版本号 / IP 不是算式（`1.2.3` 曾被算成 1.2、`192.168.1.1` 算成 192.168）

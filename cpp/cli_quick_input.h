@@ -569,6 +569,18 @@ inline CliQuickInput cli_quick_input_core(const std::string &line, const std::st
             return out;
         }
     }
+    // 6.52) v0.9.693：两位年份三段日期（`26/12/26` → 2026年12月26日）。
+    // 4 位年份走上面 6.5，两位年份以前落到算式首列 `0.083333`（日期只在第二候选）。
+    // 判据来自 short_year_date_v693()（与备选、boost 算式提前退出同一份），
+    // 且必须挡在下面的计算器分支前 —— 否则 `--top1` 拿到的是小数。
+    {
+        std::string shortDate;
+        if (short_year_date_v693(line, shortDate)) {
+            out.handled = true;
+            out.fields.push_back(std::move(shortDate));
+            return out;
+        }
+    }
     // 6.6) 时钟时间（3:30 → 三点半）
     {
         std::string clockOut;

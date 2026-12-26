@@ -1095,11 +1095,21 @@ inline bool is_percent_input(const std::string &input) {
 // ── v0.9.123 统一快速输入入口 ──────────────────────────────────
 // 综合判断：给定输入串，返回快速输入候选列表。
 // 优先级：日期时间 > 货币 > 单位换算 > 百分比 > 计算器 > 数字转中文
+// v0.9.693：两位年份三段日期的判据定义在本文件后部（依赖 numeric_triple_v683），
+// 这里先声明，避免为了调用把它搬到前面打乱原有分段。
+inline bool short_year_date_v693(const std::string &core, std::string &out);
+
 inline std::vector<std::string> quick_candidates(const std::string &input) {
     std::vector<std::string> result;
     // 1. 日期/时间
     std::string dt = datetime_lookup(input);
     if (!dt.empty()) { result.push_back(dt); return result; }
+    // 1.5) v0.9.693：两位年份三段日期（`26/12/26`）。三条路（首列 / 备选 / boost 算式提前退出）
+    // 共用 short_year_date_v693()，这里也要挡在计算器前面，否则同一入口只有它给算式。
+    {
+        std::string shortDate;
+        if (short_year_date_v693(input, shortDate)) { result.push_back(shortDate); return result; }
+    }
     // 2. 货币
     auto cur = currency_candidates(input);
     if (!cur.empty()) return cur;
@@ -1172,6 +1182,44 @@ inline bool numeric_triple_v683(const std::string &s, std::string &a, std::strin
     return part == 2 && !a.empty() && !b.empty() && !c.empty();
 }
 
+// ─── v0.9.693：两位年份的三段日期 ─────────────────────────────────────
+// `2026/12/25` 首列就是「2026年12月25日」（4 位年份走 iso_date_lookup），
+// 但 `26/12/26` 一直落到算式分支：首列 `0.083333`、日期只在第二候选（v0.9.689 才补的备选）。
+// 三段数字不可能是分数（26/12/26 这种写法用户绝不可能是想算除法），`--top1` 拿到
+// 0.083333 对用户毫无意义。这里把判据抽成一份共用实现：首列、备选、boost 的算式提前退出
+// 全部调它，避免「首列给日期、备选给算式」这种口径分叉。
+//
+// 保守门禁（宁可少给，不给错的）：
+//   - 三段各 ≤2 位；**首段必须 > 12**（`12/12/26` 里 12 既可能是月也可能是 2012，歧义不猜）；
+//   - 月 1-12、日 1-31；世纪按 POSIX 惯例：0–49→20xx、50–99→19xx；
+//   - 分隔符斜杠与破折号都认（`26-12-26` 与 `26/12/26` 是同一种写法），但**必须一致**，
+//     混用（`26/12-26`）不猜。为什么把 `-` 也拉进来：`26-12-26` 此前被当减法算出 `-12`，
+//     比「小数」更离谱 —— 用户抄一个日期进来拿到负数，且没有任何日期候选。
+inline bool short_year_date_v693(const std::string &core, std::string &out) {
+    std::string parts[3];
+    char sep = 0;
+    int part = 0;
+    for (char ch : core) {
+        if (ch >= '0' && ch <= '9') {
+            parts[part].push_back(ch);
+            if (parts[part].size() > 2) return false;
+        } else if ((ch == '/' || ch == '-') && part < 2 && !parts[part].empty() &&
+                   (sep == 0 || ch == sep)) {
+            if (sep == 0) sep = ch;
+            ++part;
+        } else {
+            return false;
+        }
+    }
+    if (part != 2 || parts[0].empty() || parts[1].empty() || parts[2].empty()) return false;
+    const int yy = std::stoi(parts[0]), mi = std::stoi(parts[1]), di = std::stoi(parts[2]);
+    if (yy <= 12) return false;
+    if (mi < 1 || mi > 12 || di < 1 || di > 31) return false;
+    const int year = (yy <= 49) ? 2000 + yy : 1900 + yy;
+    out = std::to_string(year) + "年" + std::to_string(mi) + "月" + std::to_string(di) + "日";
+    return true;
+}
+
 // 返回追加的候选（空串表示「不追加」）。
 inline std::string alt_reading_v683(const std::string &core) {
     // 年/月/日：2026/12/25
@@ -1185,19 +1233,11 @@ inline std::string alt_reading_v683(const std::string &core) {
                     return y + "年" + std::to_string(mi) + "月" + std::to_string(di) + "日";
                 return std::string();
             }
-            // v0.9.689：两位年份的 `26/12/26`。以前只有 4 位年份分支，`26/12/26` 落到算式分支
-            // 输出裸小数 `0.083333`（`--top1` 就是这个，对用户毫无意义，而且没有日期备选）。
-            // 三段数字既不是分数也不是范围，按年/月/日读是唯一合理的第二读法。
-            // 只在**首段 > 12** 时接管：`12/12/26` 里 12 既可能是月也可能是年（2012），
-            // 歧义时不猜，保持原样（宁可少给，不给错的）。
+            // v0.9.693：两位年份的判据已抽成 short_year_date_v693()（首列也要用同一份，
+            // 两边各写一份必然分叉），这里只调它；判据本身没变（见该函数注释）。
             if (y.size() <= 2 && m.size() <= 2 && d.size() <= 2) {
-                const int yy = std::stoi(y), mi = std::stoi(m), di = std::stoi(d);
-                if (yy > 12 && mi >= 1 && mi <= 12 && di >= 1 && di <= 31) {
-                    // 世纪按 POSIX 惯例：0–49 → 20xx，50–99 → 19xx
-                    const int year = (yy <= 49) ? 2000 + yy : 1900 + yy;
-                    return std::to_string(year) + "年" + std::to_string(mi) + "月" +
-                           std::to_string(di) + "日";
-                }
+                std::string date;
+                if (short_year_date_v693(core, date)) return date;
             }
             return std::string();
         }
