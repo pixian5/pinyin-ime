@@ -317,6 +317,11 @@ qingkong huancun	清空缓存
 qing tiwen caiwu bu de lianxi ren	请提问财务部的联系人
 qing wancheng hou gaosu wo	请完成后告诉我
 kuaidi yijing daole kuaidizhan	快递已经到了快递站
+302 shi	302室
+1234 shi	1234室
+302 shi huiyishi	302是会议室
+5 shi	5是
+12 shi	12是
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

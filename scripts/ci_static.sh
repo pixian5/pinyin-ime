@@ -2476,6 +2476,17 @@ check "快递站 boost 在两路径期望里（kuaidi yijing daole kuaidizhan）
 check "中文数词时间量词未交付的结论已落 docs（下次别当 bug 重查）" \
     bash -c 'grep -rqF "中文数词+时间量词" docs/ || exit 1'
 
+# v0.9.705：地址量词「≥3 位数字 + 行尾 shi」→ 室。守卫钉三件事：
+#   1) helper 还在、且「跳过空格」那一步没被删（第一版漏了它，helper 恒不触发）；
+#   2) 行尾命中与行中/短数字反例都在期望表里；
+#   3) 只替换末尾一字（replace(size-3, 3, "室")），不碰前面内容。
+check "地址量词 helper 存在且会跳过 shi 前的空格" \
+    bash -c "grep -qF 'fix_trailing_room_v705' cpp/pinyin_ime_cli.cpp && grep -qF \"== ' ') --i;\" cpp/pinyin_ime_cli.cpp"
+check "地址量词只替换末尾一字（c.replace(c.size() - 3, 3, \"室\")）" \
+    bash -c 'grep -qF "c.replace(c.size() - 3, 3, \"室\")" cpp/pinyin_ime_cli.cpp'
+check "地址量词期望与反例都在表内（302室 / 302是会议室 / 5是）" \
+    bash -c 'grep -qF "302 shi	302室" scripts/path_consistency_test.sh && grep -qF "302 shi huiyishi	302是会议室" scripts/path_consistency_test.sh && grep -qF "5 shi	5是" scripts/path_consistency_test.sh'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \

@@ -185,6 +185,12 @@ qin() {
     if [ "\$1" = 'qing tiwen caiwu bu de lianxi ren' ]; then echo '请提问财务部的联系人'; return 0; fi
     if [ "\$1" = 'qing wancheng hou gaosu wo' ]; then echo '请完成后告诉我'; return 0; fi
     if [ "\$1" = 'kuaidi yijing daole kuaidizhan' ]; then echo '快递已经到了快递站'; return 0; fi
+    # v0.9.705：地址「≥3 位数字 + 行尾 shi」→ 室（含两条反例：行中 / 短数字不动）
+    if [ "\$1" = '302 shi' ]; then echo '302室'; return 0; fi
+    if [ "\$1" = '1234 shi' ]; then echo '1234室'; return 0; fi
+    if [ "\$1" = '302 shi huiyishi' ]; then echo '302是会议室'; return 0; fi
+    if [ "\$1" = '5 shi' ]; then echo '5是'; return 0; fi
+    if [ "\$1" = '12 shi' ]; then echo '12是'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

@@ -799,6 +799,43 @@ inline void fix_leading_qing_v703(const std::string &line,
     }
 }
 
+// v0.9.705：地址量词「≥3 位数字 + 行尾 shi」→ 室。
+// 现状：`women gongsi zai 3 lou 302 shi` 两条路径都出「我们公司在3楼302是」，
+//      无空格 `302shi` 也出「302是」。地址里的「302室」是这个族里最高频的写法。
+// 为什么只认**行尾**：`302 shi huiyishi` 两种读法都通（「302室会议室」/「302是会议室」），
+// 行中一律不动；行尾的 `shi` 几乎不可能是「是」（句子不完整），所以歧义为零。
+// 为什么要求 ≥3 位：`5 shi`/`12 shi` 更像「5是/12是」，不动。
+// 只替换候选末尾那一个字（UTF-8 3 字节），前面的内容一个字不碰。
+inline void fix_trailing_room_v705(const std::string &line,
+                                   std::vector<std::string> &cands) {
+    std::string t = line;
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    // 行尾必须是 shi（允许大小写）
+    if (t.size() < 4) return;
+    std::string tail = t.substr(t.size() - 3);
+    for (auto &c : tail) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    if (tail != "shi") return;
+    // shi 之前必须是纯数字，且至少 3 位。
+    // 注意：`302 shi` 里 shi 前还有一个空格，必须先跳过空格再取数字 ——
+    // 第一版漏了这一步，取到 0 位数字，整个 helper 恒不触发（编译过、门禁绿、零效果）。
+    size_t i = t.size() - 3;
+    while (i > 0 && t[i - 1] == ' ') --i;
+    size_t digitsEnd = i;
+    while (i > 0 && t[i - 1] >= '0' && t[i - 1] <= '9') --i;
+    if (digitsEnd - i < 3) return;
+    if (cands.empty()) return;
+    static const char *k_wrong[] = {"是", "时", "市", "式", "事", "十",
+                                   "试", "石", "实", "识", "史", "始", "士"};
+    for (auto &c : cands) {
+        if (c.size() < 3) continue;
+        const std::string head = c.substr(c.size() - 3);
+        bool match = false;
+        for (const char *w : k_wrong) if (head == w) { match = true; break; }
+        if (!match) continue;
+        c.replace(c.size() - 3, 3, "室");
+    }
+}
+
 // v0.9.685 兜底：含大写的纯字母行（`NIHAO`/`ABC`）解码器大小写不敏感 → 出空候选。
 // 只在**候选为空**时接管，任何已有候选的输出一个字都不动。
 inline bool upper_letters_only_v685(const std::string &line) {
@@ -3873,6 +3910,8 @@ int main(int argc, char **argv) {
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
             fix_leading_qing_v703(line, cands);
+            // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
+            fix_trailing_room_v705(line, cands);
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
                 // v0.9.684：这三条分支原来都不拼 `_line_punct_suffix`，只有最后的 else 拼，
@@ -4724,6 +4763,8 @@ int main(int argc, char **argv) {
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
             fix_leading_qing_v703(line, cands);
+            // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
+            fix_trailing_room_v705(line, cands);
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
                 std::cout << _line_punct_suffix;

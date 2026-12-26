@@ -1,3 +1,13 @@
+pinyin-ime (0.9.705-1) unstable; urgency=medium
+
+  * v0.9.705：地址量词「≥3 位数字 + 行尾 shi」被取成「是」。
+    `women gongsi zai 3 lou 302 shi` 两条路径都出「我们公司在3楼302是」、`302 shi` 出「302是」。
+    新增 fix_trailing_room_v705：只认**行尾**（`302 shi huiyishi` 两种读法都通，行中一律不动）、
+    要求 ≥3 位阿拉伯数字（`5 shi`/`12 shi` 不动），命中后只把候选末尾那一个字换成「室」。
+    并把「数字行走逐段候选链」这一根因写进 docs（中文数词方案也因此不可行）。
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sun, 27 Dec 2026 02:20:00 +0800
+
 pinyin-ime (0.9.704-1) unstable; urgency=medium
 
   * v0.9.704：qing 白名单补 tiwen / wancheng（`qing tiwen caiwu bu` 原给「清提问」→ 请提问、
