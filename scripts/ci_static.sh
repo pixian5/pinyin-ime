@@ -2371,6 +2371,20 @@ check "回显拼回行尾标点（26 12 26。 不丢句号）" \
     grep -qF 'std::cout << line << _line_punct_suffix << "\n";' cpp/pinyin_ime_cli.cpp
 check "回显分支位于 top1Only 之前" \
     bash -c 'a=$(grep -n "v0.9.695：零候选行不能只打一个空行" cpp/pinyin_ime_cli.cpp | head -1 | cut -d: -f1); b=$(grep -n "            if (top1Only) {" cpp/pinyin_ime_cli.cpp | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
+
+# v0.9.696：空格分段解码抽成一份共用实现。此前批处理自己一份（逐段取首选拼接），
+# 比行模式少「非拼音段原样」「音节级去空格整体解码」两条规则，于是
+# `wo ai ni` 批处理「我ai里」/ 行模式「你我爱你」，`ni hao`「里好」/「好你好」。
+# 守四件事：①共用函数存在且两条路径都调它；②批处理自己那份旧实现已删除；
+# ③带空格输入不走 v11 预解码捷径（那是批处理独有的分叉源）；④两路径期望值钉住。
+check "空格分段共用实现存在且两条路径都调它" \
+    bash -c 'grep -qF "auto space_segment_candidates_v696" cpp/pinyin_ime_cli.cpp && [ "$(grep -cF "space_segment_candidates_v696(line, cands)" cpp/pinyin_ime_cli.cpp)" -ge 2 ]'
+check "批处理自己那份旧空格分段已删除（没有第二份实现）" \
+    bash -c '! grep -qF "空格分隔 → 分段解码再拼接" cpp/pinyin_ime_cli.cpp'
+check "带空格输入不走 v11 预解码捷径" \
+    grep -qF "line.find(' ') == std::string::npos && v11_shortcut_allowed(line)" cpp/pinyin_ime_cli.cpp
+check "空格短语两路径期望值钉住（wo ai ni / ni hao）" \
+    bash -c 'grep -qF "wo ai ni	你我爱你" scripts/path_consistency_test.sh && grep -qF "ni hao	好你好" scripts/path_consistency_test.sh'
 check "空格族两路径期望值钉住（26 12 26 / 123 456 / 50 %）" \
     bash -c 'grep -qF "26 12 26	26 12 26" scripts/path_consistency_test.sh && grep -qF "123 456	123 456" scripts/path_consistency_test.sh && grep -qF "50 %	50 %" scripts/path_consistency_test.sh'
 

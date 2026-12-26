@@ -39,7 +39,7 @@ Architecture: any
 # 实测报 `trying to overwrite '/usr/bin/pinyin_ime_cli', which is also in package pinyin-ime 0.9.573`。
 # 因此放宽到 `<< 0.9.574`，覆盖所有历史单包；0.9.574 起 build_packages.sh 的 deb 不再装 CLI。
 # Replaces 用 `<=`（连同版单包也能接管），Breaks 只能用 `<<`（同版主包不能和自己互斥）。
-Replaces: pinyin-ime (<= 0.9.695)
+Replaces: pinyin-ime (<= 0.9.696)
 Breaks: pinyin-ime (<< 0.9.592)
 # v0.9.618：CLI 同样是解码器，缺 sc.dict / zh_CN.lm 时只能吐空候选，依赖与主包一致。
 Depends: libimecore0, libimepinyin0, libime-data, ${shlibs:Depends}

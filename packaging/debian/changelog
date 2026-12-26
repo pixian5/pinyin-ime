@@ -1,3 +1,9 @@
+pinyin-ime (0.9.696-1) unstable; urgency=medium
+
+  * 空格分段解码抽成共用实现：--batch 与行模式对带空格输入（wo ai ni / ni hao / a b）结果一致
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 13:40:00 +0800
+
 pinyin-ime (0.9.695-1) unstable; urgency=medium
 
   * --batch 零候选行不再输出空行：补与行模式一致的原样回显（26 12 26 / 123 456 / 3 5 / 50 %）

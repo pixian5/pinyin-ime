@@ -3297,6 +3297,107 @@ int main(int argc, char **argv) {
     };
 
     PinyinContext ctx(&ime);
+    // v0.9.696：空格分隔 → 智能分段解码（原 v0.9.85 的行模式内联块，抽出来供两条路径共用）
+    //
+    // 为什么抽出来：`--batch` 与行模式各写一份，就会出现「同一个输入两条路径两种结果」。
+    // v0.9.695 只补了「零候选回显」，但带空格输入的**解码**仍然分叉
+    // （`wo ai ni`：行模式「你我爱你」、批处理「我ai里」）。抽成一份实现后，
+    // 「同源」由构造保证，不再靠两份代码手工对齐。
+    //
+    // 返回 true 表示输入含空格、已由本函数给出候选（可能为空）；false 表示不含空格，调用方走原路径。
+    auto space_segment_candidates_v696 = [&](const std::string &in,
+                                             std::vector<std::string> &out) -> bool {
+        // v0.9.85: 空格分隔 → 智能分段解码
+        // 策略：如果所有段都≥4字符（词级分隔），分段解码再拼接
+        //       否则（音节级分隔），去除空格整体解码
+        // 不含空格 → 交给调用方原有的数字/整行候选链，本函数不接管（返回 false）。
+        bool hasSpace2 = false;
+        for (char c : in) if (c == ' ') { hasSpace2 = true; break; }
+        if (!hasSpace2) return false;
+        std::vector<std::string> segs;
+        std::string cur;
+        for (char c : in) {
+            if (c == ' ') { if (!cur.empty()) segs.push_back(cur); cur.clear(); }
+            else cur.push_back(c);
+        }
+        if (!cur.empty()) segs.push_back(cur);
+        // 判断是否为词级分隔（所有段≥4字符）
+        bool wordLevel = true;
+        for (auto &s : segs) if (s.size() < 4) { wordLevel = false; break; }
+        if (wordLevel && segs.size() >= 2) {
+            // 词级分隔：每段独立解码，拼接首选候选
+            std::string joined;
+            std::vector<std::vector<std::string>> segCands;
+            bool prevWasEnglish = false;
+            for (auto &seg : segs) {
+                // v0.9.88: 检测英文单词
+                if (!is_valid_pinyin(seg)) {
+                    // 非有效拼音 → 原样输出（英文单词）
+                    // 英文间保留空格，中英文间不加空格
+                    if (prevWasEnglish && !joined.empty()) joined += " ";
+                    segCands.push_back({seg});
+                    joined += seg;
+                    prevWasEnglish = true;
+                    continue;
+                }
+                ctx.clear();
+                for (char ch : seg) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
+                boost_abbreviation(seg, sc);
+
+                boost_v11(seg, sc);
+                segCands.push_back(sc);
+                if (!sc.empty()) joined += sc[0];
+                prevWasEnglish = false;
+            }
+            if (!joined.empty()) out.push_back(joined);
+            // 备选：各段第二候选组合
+            std::string joined2;
+            bool hasAlt = false;
+            for (size_t si = 0; si < segCands.size(); ++si) {
+                if (segCands[si].size() > 1) { joined2 += segCands[si][1]; hasAlt = true; }
+                else if (!segCands[si].empty()) joined2 += segCands[si][0];
+            }
+            if (hasAlt && joined2 != joined) out.push_back(joined2);
+        } else {
+            // 音节级分隔：检查各段是否为英文
+            bool hasEnglish = false;
+            std::string joinedMixed;
+            bool prevEng = false;
+            for (auto &seg : segs) {
+                if (!is_valid_pinyin(seg)) {
+                    hasEnglish = true;
+                    if (prevEng && !joinedMixed.empty()) joinedMixed += " ";
+                    joinedMixed += seg;
+                    prevEng = true;
+                } else {
+                    ctx.clear();
+                    for (char ch : seg) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
+                    auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
+                    boost_abbreviation(seg, sc);
+
+                    boost_v11(seg, sc);
+                    if (!sc.empty()) joinedMixed += sc[0];
+                    prevEng = false;
+                }
+            }
+            if (hasEnglish) {
+                out.clear();
+                out.push_back(joinedMixed);
+            } else {
+                // 全部是有效拼音，去除空格整体解码
+                std::string nospaces;
+                for (char c : in) if (c != ' ') nospaces.push_back(c);
+                // v0.9.550：与批处理路径共用候选链（batch 面对带空格输入会先拼段，
+                // 这里保持「去空格整体解码」的既有语义，只统一 boost 顺序）
+                out = build_line_candidates(ctx, nospaces, static_cast<size_t>(nbest));
+            }
+        }
+
+        return true;
+    };
+
+
 
     if (shuangpin) {
         ShuangpinBuiltinProfile sp = sp_profile_from(spScheme);
@@ -3469,7 +3570,10 @@ int main(int argc, char **argv) {
             // 命中即判定为英文，跳过 M3 纠错（避免 hello 被误纠成中文候选）。
             // v0.9.168: v9 缩写/预测/标点/量词优先检查，避免被 englishLineDoubled 拦截
             // v0.9.182：v11 触发词若也是常用中文词，不走预解码捷径（见 v11_shortcut_allowed）
-            if (v11_shortcut_allowed(line)) {
+            // v0.9.696：带空格的输入不走 v11 预解码捷径 —— 行模式没有这条路，
+            // 于是 `wo ai ni` 在批处理里成了「我ai里」（boost 逐段瞎拼）而行模式是「你我爱你」。
+            // 交给下面共用的空格分段解码，两条路径才同源。
+            if (line.find(' ') == std::string::npos && v11_shortcut_allowed(line)) {
                 std::vector<std::string> v9Cands;
                 pinyin_ime::boost_v11(line, v9Cands);
                 if (!v9Cands.empty()) {
@@ -3587,52 +3691,19 @@ int main(int argc, char **argv) {
                 }
             }
             line = disambiguate_if_needed(line);
-            // v0.9.85: 空格分隔 → 分段解码再拼接（"nihao shijie" → "你好"+"世界"）
-            bool hasSpace = false;
-            for (char c : line) if (c == ' ') { hasSpace = true; break; }
+            // v0.9.696：空格分段解码改为调共用实现 space_segment_candidates_v696。
+            // 原来批处理自己有一份（只做「逐段取首选再拼接」），比行模式少了「非拼音段原样」
+            // 与「音节级去空格整体解码」两条规则 —— 于是 `wo ai ni` 在批处理里成「我ai里」、
+            // 行模式是「你我爱你」；`ni hao` 成「里好」而行模式「好你好」。现在两条路径同一份实现。
             std::vector<std::string> cands;
-            if (hasSpace) {
-                // 按空格切分，每段独立解码，拼接首选候选
-                std::vector<std::string> segs;
-                std::string cur;
-                for (char c : line) {
-                    if (c == ' ') { if (!cur.empty()) segs.push_back(cur); cur.clear(); }
-                    else cur.push_back(c);
-                }
-                if (!cur.empty()) segs.push_back(cur);
-                // 每段独立解码
-                std::string joined;
-                std::vector<std::vector<std::string>> segCands;
-                for (auto &seg : segs) {
-                    ctx.clear();
-                    for (char ch : seg) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                    auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
-                    boost_abbreviation(seg, sc);
-
-                    boost_v11(seg, sc);
-                    segCands.push_back(sc);
-                    if (!sc.empty()) joined += sc[0];
-                }
-                if (!joined.empty()) cands.push_back(joined);
-                // 也生成各段第二候选的组合作为备选
-                std::string joined2;
-                bool hasAlt = false;
-                for (size_t si = 0; si < segCands.size(); ++si) {
-                    if (segCands[si].size() > 1) { joined2 += segCands[si][1]; hasAlt = true; }
-                    else if (!segCands[si].empty()) joined2 += segCands[si][0];
-                }
-                if (hasAlt && joined2 != joined) cands.push_back(joined2);
-            } else {
-                // v0.9.550：批处理路径与 stdin 行模式共用同一份候选链。
-                // 0.9.547 只在 batch 段加 promote 导致用户路径失效；0.9.549 又出现
-                // 「数字+量词」只在 stdin 段转换。现在两段都调 build_* 函数，
-                // 并由 scripts/path_consistency_test.sh 逐行比对兜底。
+            if (!space_segment_candidates_v696(line, cands)) {
+                // v0.9.550：无空格时的候选链（数字+量词 → 整行）
                 if (!build_digit_unit_candidates(ctx, line, static_cast<size_t>(nbest), cands)) {
                     cands = build_line_candidates(ctx, line, static_cast<size_t>(nbest));
                 }
-                if (extraDictIndex.valid())
-                    extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));
             }
+            if (extraDictIndex.valid())
+                extraDictIndex.prepend(line, cands, static_cast<size_t>(nbest));
             // v0.9.685：空候选 + 含大写纯字母 → 原样透传（`NIHAO` 原来被解码成空行）
             if (cands.empty() && upper_letters_only_v685(line)) {
                 std::cout << trim_trailing_space_v685(line) << _line_punct_suffix << "\n";
@@ -4458,94 +4529,11 @@ int main(int argc, char **argv) {
                 }
             }
             line = disambiguate_if_needed(line);
-            // v0.9.85: 空格分隔 → 智能分段解码
-            // 策略：如果所有段都≥4字符（词级分隔），分段解码再拼接
-            //       否则（音节级分隔），去除空格整体解码
-            bool hasSpace2 = false;
-            for (char c : line) if (c == ' ') { hasSpace2 = true; break; }
+            // v0.9.696：空格分段解码抽成一份共用实现（space_segment_candidates_v696），
+            // 行模式与 --batch 都调它 —— 「两条路径同源」由构造保证，不再靠两份代码手工对齐。
             std::vector<std::string> cands;
-            if (hasSpace2) {
-                std::vector<std::string> segs;
-                std::string cur;
-                for (char c : line) {
-                    if (c == ' ') { if (!cur.empty()) segs.push_back(cur); cur.clear(); }
-                    else cur.push_back(c);
-                }
-                if (!cur.empty()) segs.push_back(cur);
-                // 判断是否为词级分隔（所有段≥4字符）
-                bool wordLevel = true;
-                for (auto &s : segs) if (s.size() < 4) { wordLevel = false; break; }
-                if (wordLevel && segs.size() >= 2) {
-                    // 词级分隔：每段独立解码，拼接首选候选
-                    std::string joined;
-                    std::vector<std::vector<std::string>> segCands;
-                    bool prevWasEnglish = false;
-                    for (auto &seg : segs) {
-                        // v0.9.88: 检测英文单词
-                        if (!is_valid_pinyin(seg)) {
-                            // 非有效拼音 → 原样输出（英文单词）
-                            // 英文间保留空格，中英文间不加空格
-                            if (prevWasEnglish && !joined.empty()) joined += " ";
-                            segCands.push_back({seg});
-                            joined += seg;
-                            prevWasEnglish = true;
-                            continue;
-                        }
-                        ctx.clear();
-                        for (char ch : seg) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                        auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
-                        boost_abbreviation(seg, sc);
-
-                        boost_v11(seg, sc);
-                        segCands.push_back(sc);
-                        if (!sc.empty()) joined += sc[0];
-                        prevWasEnglish = false;
-                    }
-                    if (!joined.empty()) cands.push_back(joined);
-                    // 备选：各段第二候选组合
-                    std::string joined2;
-                    bool hasAlt = false;
-                    for (size_t si = 0; si < segCands.size(); ++si) {
-                        if (segCands[si].size() > 1) { joined2 += segCands[si][1]; hasAlt = true; }
-                        else if (!segCands[si].empty()) joined2 += segCands[si][0];
-                    }
-                    if (hasAlt && joined2 != joined) cands.push_back(joined2);
-                } else {
-                    // 音节级分隔：检查各段是否为英文
-                    bool hasEnglish = false;
-                    std::string joinedMixed;
-                    bool prevEng = false;
-                    for (auto &seg : segs) {
-                        if (!is_valid_pinyin(seg)) {
-                            hasEnglish = true;
-                            if (prevEng && !joinedMixed.empty()) joinedMixed += " ";
-                            joinedMixed += seg;
-                            prevEng = true;
-                        } else {
-                            ctx.clear();
-                            for (char ch : seg) if (is_pinyin_char(ch)) ctx.type(std::string(1, ch));
-                            auto sc = collect_candidates(ctx, static_cast<size_t>(nbest));
-                            boost_abbreviation(seg, sc);
-
-                            boost_v11(seg, sc);
-                            if (!sc.empty()) joinedMixed += sc[0];
-                            prevEng = false;
-                        }
-                    }
-                    if (hasEnglish) {
-                        cands.clear();
-                        cands.push_back(joinedMixed);
-                    } else {
-                        // 全部是有效拼音，去除空格整体解码
-                        std::string nospaces;
-                        for (char c : line) if (c != ' ') nospaces.push_back(c);
-                        // v0.9.550：与批处理路径共用候选链（batch 面对带空格输入会先拼段，
-                        // 这里保持「去空格整体解码」的既有语义，只统一 boost 顺序）
-                        cands = build_line_candidates(ctx, nospaces, static_cast<size_t>(nbest));
-                    }
-                }
-            } else {
-                // v0.9.550：改调共用函数（与批处理路径同一份实现）
+            if (!space_segment_candidates_v696(line, cands)) {
+                // 无空格：原路径一字不动
                 if (!build_digit_unit_candidates(ctx, line, static_cast<size_t>(nbest), cands)) {
                     cands = build_line_candidates(ctx, line, static_cast<size_t>(nbest));
                 }

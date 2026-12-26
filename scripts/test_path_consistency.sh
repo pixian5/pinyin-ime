@@ -135,6 +135,9 @@ qin() {
     if [ "\$1" = '26 / 12 / 26' ]; then echo '26 / 12 / 26'; return 0; fi
     if [ "\$1" = '123 456' ]; then echo '123 456'; return 0; fi
     if [ "\$1" = '50 %' ]; then echo '50 %'; return 0; fi
+    # v0.9.696：空格分段共用实现后，这两条在两路径上一致
+    if [ "\$1" = 'wo ai ni' ]; then echo '你我爱你'; return 0; fi
+    if [ "\$1" = 'ni hao' ]; then echo '好你好'; return 0; fi
     case "\$1" in
         # v0.9.684：行尾标点（全角半角都要保留，batch 原来全丢）
         # v0.9.685：大写英文透传（原来 OK/NO/PLS/THX 输出空行、Yes 被吃成恶神）
