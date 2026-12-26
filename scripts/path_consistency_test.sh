@@ -328,6 +328,10 @@ wo xuyao zai qu yinhang	我需要再去银行
 wo zai gongsi	我在公司
 wo yao zai zheli deng ni	我要在这里等你
 wo xuyao zai xian tijiao	我需要在线提交
+qing zai mingtian xiawu zhiqian huifu	请在明天下午之前回复
+qing huifu shuju	请恢复数据
+qing jiang wenjian bei fen yi fen	请将文件备份一份
+gai cheng mingtian	改成明天
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

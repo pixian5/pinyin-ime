@@ -1,3 +1,15 @@
+pinyin-ime (0.9.707-1) unstable; urgency=medium
+
+  * v0.9.707：请求句句尾的 `huifu` 被取成「恢复」（应「回复」）、`gai cheng` 被取成「改称」（应「改成」）、
+    句首 `qing jiang` 出「清江/请江」（应「请将」）。
+    新增 `fix_trailing_huifu_v707`：行首 `qing` + 行尾 `huifu` + 候选以「恢复」结尾 → 只换末尾两字为「回复」
+    （`qing huifu shuju`→请恢复数据、`qing jinzao huifu wo`→行尾是 wo，一律不动）。
+    新增 `fix_gai_cheng_v707`：拼音 token 出现 `gai cheng` + 候选含「改称」→ 换「改成」。
+    `qing` 白名单加 `jiang`（只有分词输入才改，单独 `qingjiang`＝地名「清江」不动），
+    并修第二字「江→将」。
+
+ -- pinyin-ime maintainers <pinyin-ime@example.com>  Sun, 27 Dec 2026 06:00:00 +0800
+
 pinyin-ime (0.9.706-1) unstable; urgency=medium
 
   * v0.9.706：助动词后面的 `zai` 被取成「在」，用户要的是「再」。

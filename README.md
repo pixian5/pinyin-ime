@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.706`
+当前源码版本：`0.9.707`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **v0.9.707**：请求句句尾的 `huifu` 被取成「恢复」（应「回复」）、`gai cheng` 被取成「改称」（应「改成」）、句首 `qing jiang` 出「清江」（应「请将」）。新增 `fix_trailing_huifu_v707`（行首 `qing` + 行尾恰为 `huifu` + 候选以「恢复」结尾 → 只换末尾两字）、`fix_gai_cheng_v707`（token 出现 `gai cheng` + 候选含「改称」→ 换「改成」）、`qing` 白名单加 `jiang`（**只在分词输入时改**，单独 `qingjiang`＝地名「清江」不动，并修第二字 `江→将`）。反例一个不动：`qing huifu shuju`→请恢复数据、`qingjinzao huifu wo`、`qingjiang`→清江、`women xia zhou wu kai hui`→我们下周五开会。门禁 `cpp_unit_test` **1275**、双路径期望 321 → **325 条**（不符 0）、假 CLI 8/8、快照 0 差异、m100 97 行 0 变化 / m110 25 行仅已发布两条 / m113 25 行仅目标 3 行、`ci_static` 1306 → **1312 条**；详见 [正文](docs/20261227-0610-请求句尾恢复应回复与改称应改成-豆包.md) · [当前开发进度](docs/20261227-0610-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-0610-下一步待实现-豆包.md)。
 - **v0.9.706**：助动词后面的 `zai` 被取成「在」（应「再」）——`women xuyao zai shenqing yi ci` 两条路径都出「我们需要**在**申请一次」、`wo xuyao zai qu yinhang` 出「我需要**在**去银行」。新增 `fix_zai_verb_v706`：拼音 token 里恰好一个 `zai` + 前一个是助动词（xuyao/yao/xiang/keyi/dei/bixu/neng）+ 后一个在动词白名单 + 候选里「在」恰好一次 → **只把那个「在」换成「再」**。反例一个不动（我在公司 / 我要在这里等你 / 我需要在线提交 / 我想在家休息 / 我可以再看看）。同时句首 `qing` 白名单补 `zai`：`qing zai zhouwu zhiqian tijiao`→情在 → **请在**。门禁 `cpp_unit_test` **1275**、双路径期望 315 → **321 条**（不符 0）、假 CLI 8/8、快照 0 差异、m110 25 行仅目标 2 行变化 / m100 97 行 0 变化、`ci_static` 1301 → **1306 条**；**已发布**：PREFLIGHT OK 2763s、`SHA256SUMS` try1=200、回验 OK 538s `SKIP=0`、`draft=false` 7 附件、tag 双推；详见 [正文](docs/20261227-0420-助动词后zai取成在应取再-豆包.md) · [当前开发进度](docs/20261227-0420-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-0420-下一步待实现-豆包.md)。
 
 - **v0.9.704**：25 行办公语料实测三条错修掉两条半 —— `qing tiwen caiwu bu`→**请提问**财务部的联系人（原 清提问）、`qing wancheng hou gaosu wo`→**请完成**后告诉我（原 清完成）（`tiwen`/`wancheng` 加进 v0.9.703 的 `qing` 白名单词根，只改首字零误伤）、`kuaidizhan`→**快递站**（原 快递战）。**中文数词+时间量词本版未交付**（`下午两点有个会`→`下午亮点有个会`、`九点钟`→`酒店中`、`七点前`→`起点前`）：两条实现路径都实测有回归——在音节级分支加逻辑被整串解码覆盖（零效果）；改走逐段解码后 `中午十二点吃饭` 变 `重物是二点吃饭`、`出门` 变 `出们`；已整段回退，结论与下次可行方向见 [正文](docs/20261227-0050-中文数词时间量词的两次失败-豆包.md)。门禁 `cpp_unit_test` **1275**、双路径期望 307 → **310 条**（不符 0）、假 CLI 8/8、快照 0 差异、语料 164 行两路径零差异、`ci_static` 1295 → **1298 条**；已发布：[v0.9.704](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.704)（preflight OK 2801s / SHA256SUMS try1=200 / 回验 OK 534s SKIP=0 / draft=false assets=7）；详见 [当前开发进度](docs/20261227-0050-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-0050-下一步待实现-豆包.md)。

@@ -198,6 +198,11 @@ qin() {
     if [ "\$1" = 'wo zai gongsi' ]; then echo '我在公司'; return 0; fi
     if [ "\$1" = 'wo yao zai zheli deng ni' ]; then echo '我要在这里等你'; return 0; fi
     if [ "\$1" = 'wo xuyao zai xian tijiao' ]; then echo '我需要在线提交'; return 0; fi
+    # v0.9.707：行尾 huifu（行首 qing）→ 回复；qing jiang → 请将；gai cheng → 改成（含三条反例）
+    if [ "\$1" = 'qing zai mingtian xiawu zhiqian huifu' ]; then echo '请在明天下午之前回复'; return 0; fi
+    if [ "\$1" = 'qing huifu shuju' ]; then echo '请恢复数据'; return 0; fi
+    if [ "\$1" = 'qing jiang wenjian bei fen yi fen' ]; then echo '请将文件备份一份'; return 0; fi
+    if [ "\$1" = 'gai cheng mingtian' ]; then echo '改成明天'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

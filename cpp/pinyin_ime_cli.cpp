@@ -782,20 +782,86 @@ inline void fix_leading_qing_v703(const std::string &line,
     static const char *kRequestRoots[] = {
         "anpai", "jinzao", "huifu", "queren", "lianxi", "zhuyi",
         "tiqian", "bangwo", "geiwo", "chakan", "baocun", "dengdai",
-        "jiancha", "nin", "tiwen", "wancheng", "zai",
+        "jiancha", "nin", "tiwen", "wancheng", "zai", "jiang",
     };
     bool hitRoot = false;
+    bool needSpace = false;   // v0.9.707：`jiang` 与地名「清江」同音，只有分词输入才改
     for (const char *r : kRequestRoots) {
-        if (rest.rfind(r, 0) == 0) { hitRoot = true; break; }
+        if (rest.rfind(r, 0) == 0) {
+            hitRoot = true;
+            if (std::strcmp(r, "jiang") == 0) needSpace = true;
+            break;
+        }
     }
     if (!hitRoot) return;
+    if (needSpace && line.find(' ') == std::string::npos) return;
     for (auto &c : cands) {
         if (c.size() < 3) continue;
         const std::string head = c.substr(0, 3);        // UTF-8 首字（汉字 3 字节）
-        if (head != "清" && head != "情" && head != "轻" &&
-            head != "青" && head != "倾" && head != "庆")
-            continue;
-        c.replace(0, 3, "请");
+        if (head == "清" || head == "情" || head == "轻" ||
+            head == "青" || head == "倾" || head == "庆")
+            c.replace(0, 3, "请");
+        // v0.9.707：`qing jiang` 的第二字也常被取成「江」（清江/请江 → 请将）。
+        // 只有分词输入（line 含空格）才进来；单独 `qingjiang` 是地名「清江」，不动。
+        if (needSpace && c.size() >= 6 &&
+            c.compare(0, 3, "请") == 0 && c.compare(3, 3, "江") == 0)
+            c.replace(3, 3, "将");
+    }
+}
+
+// v0.9.707：请求句句尾的 `huifu` 被取成「恢复」，用户要的是「回复」。
+// 病例：`qing zai mingtian xiawu zhiqian huifu` → 请在明天下午之前**恢复**。
+// 为什么能做这条：`恢复` 是不及物/需宾语的动词（恢复数据、恢复出厂），
+// 放在请求句末尾当祈使动词时，中文只能是「回复」（回复我、回复邮件）。
+// 判据（三条同时满足，命中只换候选末尾那两个字）：
+//   1) 行首 token 是 `qing`；
+//   2) 行尾 token 恰好是 `huifu`（行中有宾语时是 shuju 等，不动）；
+//   3) 候选以「恢复」结尾。
+// 反例保持：`qing huifu shuju`→请恢复数据、`qing jinzao huifu wo`→行尾是 wo，一律不动。
+inline void fix_trailing_huifu_v707(const std::string &line,
+                                    std::vector<std::string> &cands) {
+    std::string t = line;
+    while (!t.empty() && (t.back() == ' ' || t.back() == '\t')) t.pop_back();
+    size_t b = 0;
+    while (b < t.size() && (t[b] == ' ' || t[b] == '\t')) ++b;
+    if (t.size() < b + 4 + 1 + 5) return;                 // qing + 空格 + huifu
+    if (t.compare(b, 4, "qing") != 0) return;
+    if (t.size() < 5 || t.compare(t.size() - 5, 5, "huifu") != 0) return;
+    for (auto &c : cands) {
+        if (c.size() >= 6 && c.compare(c.size() - 6, 6, "恢复") == 0)
+            c.replace(c.size() - 6, 6, "回复");
+    }
+}
+
+// v0.9.707：`gai cheng` 被取成「改称」，用户要的是「改成」。
+// 「改称」在现代汉语里几乎不用（改称某物为某名），而「改成X」是最高频搭配。
+// 判据（两条同时满足，只换第一处）：
+//   1) 拼音 token 里出现相邻的 `gai` + `cheng`；
+//   2) 候选里含「改称」。
+// 反例：`gai cheng mingtian`→改成明天（本版修好）；「改称」不再出现的场景自然不受影响。
+inline void fix_gai_cheng_v707(const std::string &line,
+                               std::vector<std::string> &cands) {
+    bool hit = false;
+    {
+        std::vector<std::string> toks;
+        std::string cur;
+        for (char c : line) {
+            if (c == ' ' || c == '\t') {
+                if (!cur.empty()) { toks.push_back(cur); cur.clear(); }
+            } else {
+                cur.push_back(c);
+            }
+        }
+        if (!cur.empty()) toks.push_back(cur);
+        for (size_t i = 0; i + 1 < toks.size(); ++i) {
+            if (toks[i] == "gai" && toks[i + 1] == "cheng") { hit = true; break; }
+        }
+    }
+    if (!hit) return;
+    for (auto &c : cands) {
+        const size_t pos = c.find("改称");
+        if (pos == std::string::npos) continue;
+        c.replace(pos, 6, "改成");
     }
 }
 
@@ -3960,6 +4026,8 @@ int main(int argc, char **argv) {
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
             fix_leading_qing_v703(line, cands);
             fix_zai_verb_v706(line, cands);
+            fix_trailing_huifu_v707(line, cands);
+            fix_gai_cheng_v707(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {
@@ -4814,6 +4882,8 @@ int main(int argc, char **argv) {
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
             fix_leading_qing_v703(line, cands);
             fix_zai_verb_v706(line, cands);
+            fix_trailing_huifu_v707(line, cands);
+            fix_gai_cheng_v707(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {

@@ -2506,6 +2506,20 @@ check "qing 白名单含 zai（請/情 句首 + 在）" \
 check "v0.9.706 期望与反例在表内" \
     bash -c 'grep -qF "women xuyao zai shenqing yi ci	我们需要再申请一次" scripts/path_consistency_test.sh && grep -qF "wo zai gongsi	我在公司" scripts/path_consistency_test.sh && grep -qF "wo xuyao zai xian tijiao	我需要在线提交" scripts/path_consistency_test.sh'
 
+# v0.9.707：行尾 huifu（行首 qing）→ 回复；qing jiang → 请将；gai cheng → 改成
+check "fix_trailing_huifu_v707 存在且两路径都调用" \
+    bash -c 'grep -qF "inline void fix_trailing_huifu_v707" cpp/pinyin_ime_cli.cpp && [ $(grep -cF "fix_trailing_huifu_v707(line, cands);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "fix_trailing_huifu_v707 只在行首 qing + 行尾 huifu 时改" \
+    bash -c 'grep -qF "if (t.compare(b, 4, \"qing\") != 0) return;" cpp/pinyin_ime_cli.cpp && grep -qF "c.compare(c.size() - 6, 6, \"恢复\") == 0" cpp/pinyin_ime_cli.cpp'
+check "fix_gai_cheng_v707 存在且两路径都调用" \
+    bash -c 'grep -qF "inline void fix_gai_cheng_v707" cpp/pinyin_ime_cli.cpp && [ $(grep -cF "fix_gai_cheng_v707(line, cands);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "qing 白名单含 jiang 且要求分词输入" \
+    bash -c 'grep -qF "\"wancheng\", \"zai\", \"jiang\"," cpp/pinyin_ime_cli.cpp && grep -qF "if (needSpace && line.find(" cpp/pinyin_ime_cli.cpp'
+check "qing jiang 第二字 江→将（仅分词输入）" \
+    bash -c 'grep -qF "c.compare(3, 3, \"江\") == 0" cpp/pinyin_ime_cli.cpp'
+check "v0.9.707 期望与反例在表内" \
+    bash -c 'grep -qF "qing zai mingtian xiawu zhiqian huifu	请在明天下午之前回复" scripts/path_consistency_test.sh && grep -qF "qing huifu shuju	请恢复数据" scripts/path_consistency_test.sh && grep -qF "gai cheng mingtian	改成明天" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

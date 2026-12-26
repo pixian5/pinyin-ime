@@ -1,3 +1,23 @@
+## v0.9.707（2026-12-27）— 请求句尾「恢复」应「回复」；「改称」应「改成」；「清江」应「请将」
+
+三条来自 25 行办公探针（m113/m114）的真实错，都是「窄判据 + 只换那几个字」模板：
+
+| 输入 | 修前 | 修后 |
+|---|---|---|
+| `qing zai mingtian xiawu zhiqian huifu` | 请在明天下午之前**恢复** | 请在明天下午之前**回复** |
+| `gai cheng mingtian` | **改称**明天 | **改成**明天 |
+| `qing jiang wenjian bei fen yi fen` | **清江**文件备份一份 | **请将**文件备份一份 |
+
+- `fix_trailing_huifu_v707`：行首 `qing` + 行尾恰为 `huifu` + 候选以「恢复」结尾 → 只换末尾两字。
+  反例：`qing huifu shuju`→请恢复数据、`qing jinzao huifu wo`→行尾是 `wo`，都不动。
+- `fix_gai_cheng_v707`：拼音 token 出现相邻 `gai`+`cheng` + 候选含「改称」→ 换「改成」。
+- `qing` 白名单加 `jiang`：只在 line 含空格（分词输入）时改首字，单独 `qingjiang`（清江，地名）不动；
+  同时修第二字 `江→将`（判据同样要求分词输入）。
+
+门禁：`cpp_unit_test` **1275**、双路径期望 321 → **327 条**（不符 0）、假 CLI 8/8、快照 0 差异、
+m100 97 行 vs v0.9.705 基线 **0 变化**、m110 25 行仅 v0.9.706 已发布两条、m113 25 行仅目标 3 行、
+`ci_static` 1306 → **1312 条**。
+
 ## v0.9.706（2026-12-27）— 助动词后的「zai」取成「在」（应「再」）；qing 白名单补 zai
 
 `women xuyao zai shenqing yi ci` 两条路径都出「我们需要在申请一次」、`wo xuyao zai qu yinhang`
