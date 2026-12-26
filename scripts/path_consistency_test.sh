@@ -295,6 +295,18 @@ woainiCA1234	我爱你CA1234
 nihao123	你好123
 woaini2	我爱你2
 woaini3ge	我爱你三个
+qing jia wo weixin	请加我微信
+wo yao qing nian jia	我要请年假
+mingtian you hui yi ma	明天有会议吗
+qing cha shou you jian	请查收邮件
+zen me hui shi	怎么回事
+ni xian xiu xi	你先休息
+bu yao bing	不要冰
+duo shao qian yi bei	多少钱一杯
+qing gei wo da bao	请给我打包
+ji dian kai shi deng ji	几点开始登机
+ni zai na li deng wo	你在哪里等我
+zhe tiao lu du che ma	这条路堵车吗
 OK go	OK go
 ~ tmp	~ tmp
 jintian shi 2026 nian 12 yue 26 ri	今天是2026年12月26日

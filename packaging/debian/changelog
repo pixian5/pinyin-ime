@@ -1,3 +1,10 @@
+pinyin-ime (0.9.702-1) unstable; urgency=medium
+
+  * v0.9.702：97 行真实语料里的 12 条选字错（加不加空格一样错的 LM 排序问题）
+    用整串精确 boost 词条修正（请加我微信 / 请查收邮件 / 你先休息 / 你在哪里等我 …）
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 22:30:00 +0800
+
 pinyin-ime (0.9.701-1) unstable; urgency=medium
 
   * v0.9.701：行尾数字/大写字母+数字串不再被静默吞掉 —— `dianhua13800138000`

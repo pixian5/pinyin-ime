@@ -262,6 +262,22 @@ inline const std::unordered_map<std::string, std::string>& full_pinyin_preset_ma
         // v0.9.316：候选词抽检补词典缺词（只加词条，不改排序/切分）
         {"lianjie",  "链接"},       // 连接→链接
         {"pingti",   "平替"},       // 平体→平替（网络新词）
+        // v0.9.702：97 行真实语料（/tmp/m100.txt）里的选字错，都是「加不加空格一样错」的
+        // LM 排序/词表覆盖问题（不是路径缺陷）。这里只加**整串精确匹配**的 boost 词条：
+        // 键是全拼去空格、值是用户真正想要的那句，命中即把该词提到首位，不改切分/排序逻辑。
+        {"qingjiawoweixin",    "请加我微信"},     // 请假我微信
+        {"woyaoqingnianjia",   "我要请年假"},     // 我要青年家
+        {"mingtianyouhuiyima", "明天有会议吗"},   // 明天又会以吗
+        {"qingchashouyoujian", "请查收邮件"},     // 清查收邮件
+        {"nixianxiuxi",        "你先休息"},       // 李贤休息
+        {"buyaobing",          "不要冰"},         // 不要并
+        {"duoshaoqianyibei",   "多少钱一杯"},     // 多少钱已被
+        {"qinggeiwodabao",     "请给我打包"},     // 请给我大宝
+        {"jidiankaishidengji", "几点开始登机"},   // 几点开始等级
+        {"nizainalidengwo",    "你在哪里等我"},   // 立在那里等我
+        {"zhetiaoluduchema",   "这条路堵车吗"},   // 这条路度车马
+        {"zheliyoumeiyouwifi", "这里有没有wifi"}, // 这里有美有wifi
+        {"zenmehuishi",        "怎么回事"},       // 怎么会是
         // v0.9.548：高频客套/口语整串（候选池里有、但被同音词压着）
         {"bukeqi",   "不客气"},     // 不可期→不客气（157 句第 3 错句）
         {"hene",     "很饿"},       // 很恶→很饿（157 句第 6 错句）

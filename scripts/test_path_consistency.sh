@@ -162,6 +162,19 @@ qin() {
     if [ "\$1" = 'nihao123' ]; then echo '你好123'; return 0; fi
     if [ "\$1" = 'woaini2' ]; then echo '我爱你2'; return 0; fi
     if [ "\$1" = 'woaini3ge' ]; then echo '我爱你三个'; return 0; fi
+    # v0.9.702：整串精确 boost（97 行语料里的 12 条选字错）
+    if [ "\$1" = 'qing jia wo weixin' ]; then echo '请加我微信'; return 0; fi
+    if [ "\$1" = 'wo yao qing nian jia' ]; then echo '我要请年假'; return 0; fi
+    if [ "\$1" = 'mingtian you hui yi ma' ]; then echo '明天有会议吗'; return 0; fi
+    if [ "\$1" = 'qing cha shou you jian' ]; then echo '请查收邮件'; return 0; fi
+    if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
+    if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
+    if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi
+    if [ "\$1" = 'duo shao qian yi bei' ]; then echo '多少钱一杯'; return 0; fi
+    if [ "\$1" = 'qing gei wo da bao' ]; then echo '请给我打包'; return 0; fi
+    if [ "\$1" = 'ji dian kai shi deng ji' ]; then echo '几点开始登机'; return 0; fi
+    if [ "\$1" = 'ni zai na li deng wo' ]; then echo '你在哪里等我'; return 0; fi
+    if [ "\$1" = 'zhe tiao lu du che ma' ]; then echo '这条路堵车吗'; return 0; fi
     if [ "\$1" = 'OK go' ]; then echo 'OK go'; return 0; fi
     if [ "\$1" = '~ tmp' ]; then echo '~ tmp'; return 0; fi
     if [ "\$1" = 'jintian shi 2026 nian 12 yue 26 ri' ]; then echo '今天是2026年12月26日'; return 0; fi

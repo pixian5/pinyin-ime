@@ -2445,6 +2445,15 @@ check "尾巴判定要求前面是小写拼音（不动 abc123 / 3 5 / 2026）" 
 check "尾巴补回两路径期望值钉住（13800138000 / CA1234 / nihao123）" \
     bash -c 'grep -qF "dianhua13800138000	电话13800138000" scripts/path_consistency_test.sh && grep -qF "woainiCA1234	我爱你CA1234" scripts/path_consistency_test.sh && grep -qF "nihao123	你好123" scripts/path_consistency_test.sh'
 
+# v0.9.702：97 行语料里的 12 条选字错用「整串精确 boost」修（只命中整句，不改切分/排序）。
+# 守卫钉住「键在表里」+「值不被误改」，避免后续有人调词表时把这批又调回去。
+check "整串 boost 词条在表内（12 条）" \
+    bash -c 'for k in qingjiawoweixin qingchashouyoujian nixianxiuxi nizainalidengwo zhetiaoluduchema zenmehuishi; do grep -qF "{\"$k\"" cpp/abbr_presets.h || exit 1; done'
+check "整串 boost 值正确（请加我微信 / 请查收邮件 / 你在哪里等我）" \
+    bash -c 'grep -qF "请加我微信" cpp/abbr_presets.h && grep -qF "请查收邮件" cpp/abbr_presets.h && grep -qF "你在哪里等我" cpp/abbr_presets.h'
+check "整串 boost 两路径期望值钉住（qing jia wo weixin / ni xian xiu xi）" \
+    bash -c 'grep -qF "qing jia wo weixin	请加我微信" scripts/path_consistency_test.sh && grep -qF "ni xian xiu xi	你先休息" scripts/path_consistency_test.sh'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \
