@@ -82,6 +82,15 @@ qin() {
     if [ "\$1" = '人民币1,234.5元' ]; then echo '壹仟贰佰叁拾肆元伍角'; return 0; fi
     if [ "\$1" = '100美元人民币' ]; then echo '100美元人民币'; return 0; fi
     if [ "\$1" = '100人民币' ]; then echo '100人民币'; return 0; fi
+    # v0.9.692：×÷ 与全角运算符/括号混排（判不出算式则零改写）
+    if [ "\$1" = '2×3＋1' ]; then echo '2×3+1=7'; return 0; fi
+    if [ "\$1" = '3÷2' ]; then echo '3÷2=1.5'; return 0; fi
+    if [ "\$1" = '（1＋2）' ]; then echo '(1+2)=3'; return 0; fi
+    if [ "\$1" = '（10－3）' ]; then echo '(10-3)=7'; return 0; fi
+    if [ "\$1" = '（12）' ]; then echo '（12）'; return 0; fi
+    if [ "\$1" = '（1,2）' ]; then echo '（1,2）'; return 0; fi
+    if [ "\$1" = '1＋2×' ]; then echo '1＋2×'; return 0; fi
+    if [ "\$1" = '（你好）' ]; then echo '（你好）'; return 0; fi
     # v0.9.661：小数金额 / 小数百分比 / 括号里只有一个数
     if [ "\$1" = '\$1,234.56' ]; then echo '\$1,234.56'; return 0; fi
     if [ "\$1" = '¥99.9' ]; then echo '¥99.90'; return 0; fi

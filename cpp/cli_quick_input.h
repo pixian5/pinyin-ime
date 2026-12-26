@@ -1120,6 +1120,81 @@ inline bool normalize_fullwidth_numeric_v674(const std::string &in, std::string 
     return !out.empty();
 }
 
+// ─── v0.9.692：×÷ 与全角运算符 / 括号混排的算式 ────────────────────────────
+// 缺陷：`1＋2` 能算（v0.9.687 把 ＋／ 补进了全角归一的字符表），但一旦混进中文输入法
+// 打出来的 ×（U+00D7）或 ÷（U+00F7），整行归一就整体放弃 —— `2×3＋1`、`3÷2`、
+// `（1＋2）`、`（10－3）` 全透传。而「敲 * 出 ×、敲 + 出 ＋」正是中文输入法的默认行为，
+// 所以 `2×3＋1` 就是用户真会敲出来的形态。
+// 根因：v0.9.674 的全角归一是「整行都在表内才归一」的全有全无语义；×÷ 是 2 字节
+// （C3 97 / C3 B7），不在那张 3 字节全角表里，遇到就 return false，连带 ＋／也没归一。
+// 修法：独立一层「字符级归一 + 只当归一后确实是算式才采用」——
+//   ① 全角运算符 / 括号 / 数字映射为半角，× ÷ **原样保留**（is_calculator_input 认它们）；
+//   ② 归一结果必须通过 is_calculator_input 才替换 src，否则保持原文。
+//   这样绝不会改写用户正文（`（1,2）`、`（12）`、`1＋2×` 判不出算式就原地不动），
+//   而真正的算式一律走既有 calculator 分支（那一支一行没改）。
+// v0.9.692：算式里必须真的有运算符。括号与数字不算 —— `（12）` 归一成 `(12)` 会通过
+// is_calculator_input（它把括号也算 op），但算法算不出东西，最终把用户输入改写成半角。
+inline bool has_real_operator_v692(const std::string &s) {
+    for (size_t i = 0; i < s.size(); ++i) {
+        const char c = s[i];
+        if (c == '+' || c == '-' || c == '*' || c == '/' || c == '%' || c == '^') return true;
+        if (static_cast<unsigned char>(c) == 0xC3 && i + 1 < s.size()) {
+            const unsigned char b2 = static_cast<unsigned char>(s[i + 1]);
+            if (b2 == 0x97 || b2 == 0xB7) return true;  // × ÷
+        }
+    }
+    return false;
+}
+
+inline bool normalize_fullwidth_ops_v692(const std::string &in, std::string &out) {
+    out.clear();
+    bool changed = false;
+    for (size_t i = 0; i < in.size();) {
+        if (static_cast<unsigned char>(in[i]) == 0xC3 && i + 1 < in.size()) {
+            const unsigned char b2 = static_cast<unsigned char>(in[i + 1]);
+            if (b2 == 0x97 || b2 == 0xB7) {  // × ÷ 原样保留
+                out.push_back(in[i]);
+                out.push_back(in[i + 1]);
+                i += 2;
+                continue;
+            }
+        }
+        if (static_cast<unsigned char>(in[i]) == 0xEF && i + 2 < in.size() &&
+            static_cast<unsigned char>(in[i + 1]) == 0xBC) {
+            const unsigned char b2 = static_cast<unsigned char>(in[i + 2]);
+            if (b2 >= 0x90 && b2 <= 0x99) {  // ０-９
+                out.push_back(static_cast<char>('0' + (b2 - 0x90)));
+                changed = true;
+                i += 3;
+                continue;
+            }
+            char m = 0;
+            switch (b2) {
+                case 0x88: m = '('; break;  // （U+FF08
+                case 0x89: m = ')'; break;  // ）U+FF09
+                case 0x8B: m = '+'; break;  // ＋U+FF0B
+                case 0x8D: m = '-'; break;  // －U+FF0D
+                case 0x8F: m = '/'; break;  // ／U+FF0F
+                case 0x85: m = '%'; break;  // ％U+FF05
+                case 0x8E: m = '.'; break;  // ．U+FF0E
+                default: break;
+            }
+            if (m) {
+                out.push_back(m);
+                changed = true;
+                i += 3;
+                continue;
+            }
+            out.append(in, i, 3);  // 其他全角字符原样保留（是否算式由调用方判定）
+            i += 3;
+            continue;
+        }
+        out.push_back(in[i]);
+        ++i;
+    }
+    return changed;
+}
+
 // ─── 对外入口：剥尾标点 → 判定核心 → 把标点拼回每个结果 ───────────────
 inline CliQuickInput cli_quick_input(const std::string &line, const std::string &phraseFilePath) {
     CliQuickInput out;
@@ -1130,6 +1205,20 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     std::string fw;
     // v0.9.676：先试「全角数字 + 数量单位汉字」（`１２３４块钱`），再试纯数字族
     if (normalize_fullwidth_amount_v676(line, fw) || normalize_fullwidth_numeric_v674(line, fw)) src = fw;
+    // v0.9.692：× ÷ 与全角运算符 / 括号混排（`2×3＋1`、`（1＋2）`）。
+    // 只当归一之后确实是算式才采用 —— 判不出就保持原文，绝不改写用户正文。
+    // 判据要两条：①是算式形态；②**必须含真正的运算符**（+ - * / % ^ × ÷）。
+    // 只有括号与数字（`（12）`、`（1）`）不算 —— 否则会把整行归一成 `(12)` 却算不出，
+    // 最终把用户的全角输入改写成半角（实测踩过）。
+    std::string ops;
+    if (normalize_fullwidth_ops_v692(src, ops) && has_real_operator_v692(ops) &&
+        is_calculator_input(ops)) {
+        // 第三道也是最硬的门：必须**真的算得出结果**才采用归一结果。
+        // 否则 `1＋2×` 这种「形态像算式但求值失败」的行会被半角化成 `1+2×` 再吐出去，
+        // 等于改写用户输入（实测撞到）。
+        const std::string r = calculator_eval(ops);
+        if (!r.empty() && r != ops) src = ops;
+    }
     // v0.9.686：全角 ￥ 先归一为半角 ¥（无条件，只换这一个字符）
     src = normalize_yen_sign_v686(src);
     // v0.9.688：`¥100元` 剥掉冗余的人民币符号，走既有「数字+元」分支（不改那条分支）

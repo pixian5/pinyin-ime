@@ -1957,6 +1957,23 @@ check "两位年份日期负例（12/12/26 歧义不接管、13 月不接管）"
 # 而「元整」是发票/收据/合同大写金额的标准结尾。守三件事：①剥「整」的函数存在且在
 # 剥 ¥ 符号之前被调用（`¥100元整` 要连剥两层）；②只剥末尾「整」且前面必须是 元/块 + 数字
 # （`壹佰元整`、`元整`、`100元整abc` 一律不接管）；③读出来要把「整」拼回每个字段。
+# v0.9.692：×÷ 与全角运算符 / 括号混排。`1＋2` 能算，混进 ×（U+00D7）或 ÷（U+00F7）
+# 就整行放弃 —— 而「敲 * 出 ×、敲 + 出 ＋」是中文输入法默认行为。守四件事：
+# ①字符级归一函数存在，且入口处**必须同时**通过 has_real_operator 与 is_calculator_input
+# 才采用（少一条会把 `（12）` 归一成 `(12)` 却算不出，等于改写用户输入）；
+# ②×÷ 是 2 字节（C3 97 / C3 B7），归一函数里必须原样保留；③负例钉住零改写；
+# ④v0.9.687 的 1＋2 / 12／25 不回归。
+check "×÷混排归一函数存在且入口双判据（真运算符 + 算式形态）" \
+    bash -c 'grep -qF "normalize_fullwidth_ops_v692" cpp/cli_quick_input.h && grep -qF "has_real_operator_v692(ops)" cpp/cli_quick_input.h && grep -qF "is_calculator_input(ops)" cpp/cli_quick_input.h'
+check "×÷ 在归一函数里原样保留（2 字节不是 3 字节全角）" \
+    bash -c 'grep -qF "× ÷ 原样保留" cpp/cli_quick_input.h && grep -qF "b2 == 0x97 || b2 == 0xB7" cpp/cli_quick_input.h'
+check "混排算式期望钉住（2×3＋1 / 3÷2 / （1＋2））" \
+    bash -c 'grep -qF "v692 2×3＋1 混排算式" cpp/quick_input_test.cpp && grep -qF "v692 3÷2 半角除号" cpp/quick_input_test.cpp && grep -qF "v692 （1＋2）全角括号包裹" cpp/quick_input_test.cpp'
+check "零改写负例（（12）/（1,2）/1＋2×/（你好）都不动）" \
+    bash -c 'grep -qF "v692 （12）不改写" cpp/quick_input_test.cpp && grep -qF "v692 （1,2）不改写" cpp/quick_input_test.cpp && grep -qF "v692 1＋2× 不改写" cpp/quick_input_test.cpp'
+check "v0.9.687 不回归（1＋2 / 12／25）" \
+    bash -c 'grep -qF "v692 不回归 1＋2 / 12／25" cpp/quick_input_test.cpp'
+
 # v0.9.691：人民币标记冗余。`100元` 能读、把币种说清楚就透传。守四件事：
 # ①剥标记的函数存在，且入口顺序是 整 → 人民币 → ¥（剥完一层才露出下一层的形态）；
 # ②外币黑名单在（`100美元人民币` 剥完会变成 `100美元`，语义自相矛盾）；
