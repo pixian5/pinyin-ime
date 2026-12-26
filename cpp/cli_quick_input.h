@@ -1214,9 +1214,31 @@ inline CliQuickInput cli_quick_input(const std::string &line, const std::string 
     std::string tailPunct;
     std::string src = line;
     // v0.9.674：整行全角数字族先归一为半角，再走同一条判定链（输出都是中文，不会改写用户符号）
-    std::string fw;
     // v0.9.676：先试「全角数字 + 数量单位汉字」（`１２３４块钱`），再试纯数字族
-    if (normalize_fullwidth_amount_v676(line, fw) || normalize_fullwidth_numeric_v674(line, fw)) src = fw;
+    // v0.9.694：全角数字族 + 行尾中文标点。两个归一函数都是「整行都在表内才归一」的
+    // 全有全无语义，而行尾 `。`（U+3002）是 3 字节、不在那张表里 —— 扫到就整行放弃，
+    // 于是同一个数字族「带半角句号能读、带中文句号原样透传」（实测：`1+2。`→`1+2=3。`
+    // 而 `1＋2。`→透传；`123。`→一百二十三。 而 `１２３。`→透传；
+    // `1234块钱。` 而 `１２３４块钱。`、`50％。` 而 `５０％。`、`26/12/26。` 而 `26／12／26。`
+    // 全是同一个病）。而中文句号恰恰是中文输入法打完数字最常跟的字符。
+    // 做法与 v0.9.690 剥「整」同构：**先把行尾标点剥下来 → 归一正文 → 再把标点拼回**。
+    // 只在「正文确实归一成功」时采用；正文归一一律失败就保持原行，绝不改写用户正文。
+    std::string fw;
+    bool fwOk = normalize_fullwidth_amount_v676(line, fw) ||
+                normalize_fullwidth_numeric_v674(line, fw);
+    if (!fwOk) {
+        std::string punctTail;
+        const std::string punctBody = split_trailing_punct(line, punctTail);
+        if (!punctTail.empty() && !punctBody.empty()) {
+            std::string bodyFw;
+            if (normalize_fullwidth_amount_v676(punctBody, bodyFw) ||
+                normalize_fullwidth_numeric_v674(punctBody, bodyFw)) {
+                fw = bodyFw + punctTail;
+                fwOk = true;
+            }
+        }
+    }
+    if (fwOk) src = fw;
     // v0.9.692：× ÷ 与全角运算符 / 括号混排（`2×3＋1`、`（1＋2）`）。
     // 只当归一之后确实是算式才采用 —— 判不出就保持原文，绝不改写用户正文。
     // 判据要两条：①是算式形态；②**必须含真正的运算符**（+ - * / % ^ × ÷）。

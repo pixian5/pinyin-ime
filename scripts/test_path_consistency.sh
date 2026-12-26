@@ -58,6 +58,18 @@ qin() {
     if [ "\$1" = '¥1.5亿元' ]; then echo '一点五亿元'; return 0; fi
     if [ "\$1" = '\$100元' ]; then echo '\$100元'; return 0; fi
     if [ "\$1" = '¥100abc' ]; then echo '¥100abc'; return 0; fi
+    # v0.9.694：全角数字族 + 行尾中文句号（剥尾标点 → 归一正文 → 拼回）
+    if [ "\$1" = '1＋2。' ]; then echo '1+2=3。'; return 0; fi
+    if [ "\$1" = '１２３。' ]; then echo '一百二十三。'; return 0; fi
+    if [ "\$1" = '５０％。' ]; then echo '百分之五十。'; return 0; fi
+    if [ "\$1" = '１２３４块钱。' ]; then echo '一千二百三十四块钱。'; return 0; fi
+    if [ "\$1" = '１．５万元。' ]; then echo '一点五万元。'; return 0; fi
+    if [ "\$1" = '26／12／26。' ]; then echo '2026年12月26日。'; return 0; fi
+    if [ "\$1" = '2026／12／25。' ]; then echo '2026年12月25日。'; return 0; fi
+    if [ "\$1" = '￥1000。' ]; then echo '¥1000.00。'; return 0; fi
+    if [ "\$1" = '（12）。' ]; then echo '（12）。'; return 0; fi
+    if [ "\$1" = '１２３abc。' ]; then echo '１２３abc。'; return 0; fi
+    if [ "\$1" = '我今天很好。' ]; then echo '我今天很好。'; return 0; fi
     # v0.9.693：两位年份三段日期占首列（v689 时只在第 2 列）
     if [ "\$1" = '26/12/26' ]; then echo '2026年12月26日'; return 0; fi
     if [ "\$1" = '26-12-26' ]; then echo '2026年12月26日'; return 0; fi

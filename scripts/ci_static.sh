@@ -1958,6 +1958,21 @@ check "两位年份日期期望钉住（26/12/26 / 26-12-26 首列都是日期�
 check "两位年份日期负例（12/12/26 歧义不接管、13 月不接管）" \
     bash -c 'grep -qF "v693 12/12/26 不接管" cpp/quick_input_test.cpp && grep -qF "v693 26/13/26 不接管" cpp/quick_input_test.cpp'
 
+# v0.9.694：全角数字族 + 行尾中文标点。两个归一函数是「整行都在表内才归一」的
+# 全有全无语义，而行尾 `。`（U+3002）是 3 字节不在表里 → 整行放弃，于是
+# 「`1+2。`→`1+2=3。` 而 `1＋2。`→透传」「`123。` 而 `１２３。`」「`50％。` 而 `５０％。`」。
+# 守四件事：①归一失败时才启用「剥尾标点再归一」这条补路（原有路径一字不动）；
+# ②只在正文确实归一成功时采用（失败保持原行，绝不改写正文）；③半角/全角版结果必须一致；
+# ④负例钉住（`（12）。`、`１＋a。`、`１２３abc。`、普通中文句都不动）。
+check "全角行 + 行尾标点有补路，且只在原归一失败时启用" \
+    bash -c 'grep -qF "v0.9.694：全角数字族 + 行尾中文标点" cpp/cli_quick_input.h && grep -qF "if (!fwOk) {" cpp/cli_quick_input.h && grep -qF "split_trailing_punct(line, punctTail)" cpp/cli_quick_input.h'
+check "补路只在正文归一成功时采用（失败保持原行）" \
+    bash -c 'grep -qF "normalize_fullwidth_numeric_v674(punctBody, bodyFw)" cpp/cli_quick_input.h && grep -qF "fw = bodyFw + punctTail;" cpp/cli_quick_input.h'
+check "全角/半角同义断言钉住（1＋2。 = 1+2。，１２３。 = 123。）" \
+    bash -c 'grep -qF "v694 全角版与半角版结果一致" cpp/quick_input_test.cpp && grep -qF "1＋2。	1+2=3。" scripts/path_consistency_test.sh'
+check "全角句号负例（（12）。/１＋a。/１２３abc。/普通中文句 都不动）" \
+    bash -c 'grep -qF "v694 （12）。不改写" cpp/quick_input_test.cpp && grep -qF "v694 １＋a。不改写" cpp/quick_input_test.cpp && grep -qF "v694 我今天很好。不改写" cpp/quick_input_test.cpp'
+
 # v0.9.690：票据金额 `100元整`。`100元`→`壹佰元` 能读，加个「整」就整行透传，
 # 而「元整」是发票/收据/合同大写金额的标准结尾。守三件事：①剥「整」的函数存在且在
 # 剥 ¥ 符号之前被调用（`¥100元整` 要连剥两层）；②只剥末尾「整」且前面必须是 元/块 + 数字
