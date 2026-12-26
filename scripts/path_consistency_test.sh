@@ -301,6 +301,19 @@ mingtian you hui yi ma	明天有会议吗
 qing cha shou you jian	请查收邮件
 zen me hui shi	怎么回事
 ni xian xiu xi	你先休息
+qing an pai yi xia mian shi shi jian	请安排一下面试时间
+qingjiancha	请检查
+qing nin deng yixia	请您等一下
+zaixiangxiang	再想想
+woyaotuiding	我要退订
+dingyixia	订一下
+shangwushidian	上午十点
+zhege fangan wo hai xuyao zai xiangxiang	这个方案我还需要再想想
+qinghua daxue	清华大学
+qingdao pijiu	青岛啤酒
+qingxu buhao	情绪不好
+qingli ku cun	清理库存
+qingkong huancun	清空缓存
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

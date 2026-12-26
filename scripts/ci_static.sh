@@ -2454,6 +2454,19 @@ check "整串 boost 值正确（请加我微信 / 请查收邮件 / 你在哪里
 check "整串 boost 两路径期望值钉住（qing jia wo weixin / ni xian xiu xi）" \
     bash -c 'grep -qF "qing jia wo weixin	请加我微信" scripts/path_consistency_test.sh && grep -qF "ni xian xiu xi	你先休息" scripts/path_consistency_test.sh'
 
+# v0.9.703：句首「qing + 请求动词」首字修正。守卫钉三件事：
+#   1) 白名单词根还在（少了任何一条，请安排/请检查 立刻退回「清」）；
+#   2) 实词黑名单的期望值还钉着（清华/青岛/情绪/清理/清空 一条都不许被改）；
+#   3) 两路径期望里 qing 修正条目还在。
+check "句首 qing 白名单词根在表内（anpai/jinzao/huifu/jiancha）" \
+    bash -c 'for r in anpai jinzao huifu jiancha; do grep -qF "\"$r\"" cpp/pinyin_ime_cli.cpp || exit 1; done'
+check "句首 qing 实词反例未被改（清华大学 / 青岛啤酒 / 情绪不好 / 清理库存 / 清空缓存）" \
+    bash -c 'for w in 清华大学 青岛啤酒 情绪不好 清理库存 清空缓存; do grep -qF "$w" scripts/path_consistency_test.sh || exit 1; done'
+check "句首 qing 两路径期望钉住（qing an pai yi xia mian shi shi jian / qingjiancha）" \
+    bash -c 'grep -qF "qing an pai yi xia mian shi shi jian	请安排一下面试时间" scripts/path_consistency_test.sh && grep -qF "qingjiancha	请检查" scripts/path_consistency_test.sh'
+check "句首 qing 修正只改首字（helper 里是 replace(0, 3, \"请\")）" \
+    bash -c 'grep -qF "c.replace(0, 3, \"请\")" cpp/pinyin_ime_cli.cpp'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \

@@ -278,6 +278,12 @@ inline const std::unordered_map<std::string, std::string>& full_pinyin_preset_ma
         {"zhetiaoluduchema",   "这条路堵车吗"},   // 这条路度车马
         {"zheliyoumeiyouwifi", "这里有没有wifi"}, // 这里有美有wifi
         {"zenmehuishi",        "怎么回事"},       // 怎么会是
+        // v0.9.703：97 行+25 行语料里的短句错（整串精确命中，不改切分与排序）。
+        // 修前：zaixiangxiang→在想象、woyaotuiding→我要推定、dingyixia→顶一下、shangwushidian→商务试点。
+        {"zaixiangxiang", "再想想"},
+        {"woyaotuiding", "我要退订"},
+        {"dingyixia", "订一下"},
+        {"shangwushidian", "上午十点"},
         // v0.9.548：高频客套/口语整串（候选池里有、但被同音词压着）
         {"bukeqi",   "不客气"},     // 不可期→不客气（157 句第 3 错句）
         {"hene",     "很饿"},       // 很恶→很饿（157 句第 6 错句）

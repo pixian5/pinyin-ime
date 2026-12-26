@@ -167,6 +167,20 @@ qin() {
     if [ "\$1" = 'wo yao qing nian jia' ]; then echo '我要请年假'; return 0; fi
     if [ "\$1" = 'mingtian you hui yi ma' ]; then echo '明天有会议吗'; return 0; fi
     if [ "\$1" = 'qing cha shou you jian' ]; then echo '请查收邮件'; return 0; fi
+    # v0.9.703：句首 qing 修正（要改首字的这几条必须给桩，否则自测会红）+ 反例钉住不误伤
+    if [ "\$1" = 'qing an pai yi xia mian shi shi jian' ]; then echo '请安排一下面试时间'; return 0; fi
+    if [ "\$1" = 'qingjiancha' ]; then echo '请检查'; return 0; fi
+    if [ "\$1" = 'qing nin deng yixia' ]; then echo '请您等一下'; return 0; fi
+    if [ "\$1" = 'zaixiangxiang' ]; then echo '再想想'; return 0; fi
+    if [ "\$1" = 'woyaotuiding' ]; then echo '我要退订'; return 0; fi
+    if [ "\$1" = 'dingyixia' ]; then echo '订一下'; return 0; fi
+    if [ "\$1" = 'shangwushidian' ]; then echo '上午十点'; return 0; fi
+    if [ "\$1" = 'zhege fangan wo hai xuyao zai xiangxiang' ]; then echo '这个方案我还需要再想想'; return 0; fi
+    if [ "\$1" = 'qinghua daxue' ]; then echo '清华大学'; return 0; fi
+    if [ "\$1" = 'qingdao pijiu' ]; then echo '青岛啤酒'; return 0; fi
+    if [ "\$1" = 'qingxu buhao' ]; then echo '情绪不好'; return 0; fi
+    if [ "\$1" = 'qingli ku cun' ]; then echo '清理库存'; return 0; fi
+    if [ "\$1" = 'qingkong huancun' ]; then echo '清空缓存'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

@@ -757,6 +757,48 @@ inline void append_trailing_alnum_v701(const std::string &tail,
     }
 }
 
+// v0.9.703：句首 `qing` 被取成「清」。
+// 用户整句快敲 `qing an pai yi xia mian shi shi jian` 时，整串解码把 `qing` 的首选给了「清」
+// （请安排→清安排、请尽早→清尽早）。这不是空格路径缺陷，也不该改 LM 排序（改排序会波及全部输入），
+// 所以只做一件事：把**输出首字**换成「请」。
+// 触发条件三条同时满足（等价于一份黑名单，只是写成白名单更好维护）：
+//   1) 去空格后的整行以小写 `qing` 开头；
+//   2) `qing` 紧跟白名单里的请求动词词根 —— 「清华大学 / 青岛 / 青年 / 情人 / 晴天 / 轻松 / 青春 /
+//      情绪 / 庆祝 / 清剿 / 清瘟」这些实词一个都不在表内，故一个都不会被改；
+//   3) 候选首字确实落在「清/情/轻/青/倾/庆」这组同音字里（已经是「请」就跳过）。
+// 只改首字、不吞后续：即使词根判断有偏差，最坏也只是首字变成「请」，用户内容一个字不丢。
+inline void fix_leading_qing_v703(const std::string &line,
+                                  std::vector<std::string> &cands) {
+    std::string compact;
+    for (char c : line) if (c != ' ') compact.push_back(c);
+    if (compact.size() < 7) return;                     // 至少 qing + 2 字母
+    static const char kQing[] = "qing";
+    for (int i = 0; i < 4; ++i) {
+        char c = compact[i];
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        if (c != kQing[i]) return;
+    }
+    const std::string rest = compact.substr(4);
+    static const char *kRequestRoots[] = {
+        "anpai", "jinzao", "huifu", "queren", "lianxi", "zhuyi",
+        "tiqian", "bangwo", "geiwo", "chakan", "baocun", "dengdai",
+        "jiancha", "nin",
+    };
+    bool hitRoot = false;
+    for (const char *r : kRequestRoots) {
+        if (rest.rfind(r, 0) == 0) { hitRoot = true; break; }
+    }
+    if (!hitRoot) return;
+    for (auto &c : cands) {
+        if (c.size() < 3) continue;
+        const std::string head = c.substr(0, 3);        // UTF-8 首字（汉字 3 字节）
+        if (head != "清" && head != "情" && head != "轻" &&
+            head != "青" && head != "倾" && head != "庆")
+            continue;
+        c.replace(0, 3, "请");
+    }
+}
+
 // v0.9.685 兜底：含大写的纯字母行（`NIHAO`/`ABC`）解码器大小写不敏感 → 出空候选。
 // 只在**候选为空**时接管，任何已有候选的输出一个字都不动。
 inline bool upper_letters_only_v685(const std::string &line) {
@@ -3829,6 +3871,8 @@ int main(int argc, char **argv) {
             }
             // v0.9.701：尾巴（数字/大写字母串）补回，避免用户输入的号码被吞掉。
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
+            // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
+            fix_leading_qing_v703(line, cands);
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
                 // v0.9.684：这三条分支原来都不拼 `_line_punct_suffix`，只有最后的 else 拼，
@@ -4678,6 +4722,8 @@ int main(int argc, char **argv) {
             }
             // v0.9.701：尾巴（数字/大写字母串）补回，避免用户输入的号码被吞掉（与 --batch 同一份实现）。
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
+            // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
+            fix_leading_qing_v703(line, cands);
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
                 std::cout << _line_punct_suffix;

@@ -1,3 +1,19 @@
+## v0.9.703（2026-12-26）— 句首 `qing` 被取成「清」
+
+25 行新语料探针发现最高频的错：`qing an pai yi xia mian shi shi jian` → 「**清**安排一下面试时间」。
+`qing` 的同音字（清/情/轻/青/倾/庆）**每个都是真词**（清华/青岛/青年/情人/晴天/轻松/青春/情绪/庆祝），
+改 LM 排序必然波及全局，所以只做一件事：新增 `fix_leading_qing_v703`，把**输出首字**换成「请」，
+且要求 `qing` 后紧跟白名单请求动词词根（anpai/jinzao/huifu/queren/lianxi/zhuyi/tiqian/bangwo/geiwo/
+chakan/baocun/dengdai/jiancha/nin）；清华大学/青岛啤酒/情绪不好/清理库存/清空缓存 一个都不被改。
+
+另加 4 条短句整串 boost：`zaixiangxiang`→再想想、`woyaotuiding`→我要退订、`dingyixia`→订一下、
+`shangwushidian`→上午十点。
+
+影响面：97 行语料逐行 diff **0 行变化**；25 行新语料只有目标 2 行变化；28 条专项对照 11 个实词反例零误伤、
+两路径零差异。门禁 `cpp_unit_test` 1275、双路径期望 294 → **307 条**（不符 0）、假 CLI 8/8、
+快照 0 差异、`ci_static` 1291 → **1295 条**。详见
+[docs/20261226-2350-句首qing取成清-豆包.md](docs/20261226-2350-句首qing取成清-豆包.md)。
+
 ## v0.9.702（2026-12-26）— 整串精确 boost 修 12 条语料选字错
 
 97 行真实语料（v0.9.701 建立）里的选字错，先用无空格对照证明「加不加空格都一样错」

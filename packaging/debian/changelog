@@ -1,3 +1,14 @@
+pinyin-ime (0.9.703-1) unstable; urgency=medium
+
+  * v0.9.703：句首「qing + 请求动词」被取成「清」（请安排→清安排、请尽早→清尽早）。
+    新增 fix_leading_qing_v703：只把输出首字换成「请」，且要求 qing 后紧跟白名单动词词根
+    （anpai/jinzao/huifu/queren/lianxi/zhuyi/tiqian/bangwo/geiwo/chakan/baocun/dengdai/jiancha/nin），
+    清华大学/青岛/青年/情人/晴天/轻松/青春/情绪/庆祝/清剿/清瘟 一个都不会被改；两路径同一份实现。
+    另加 4 条短句整串 boost：zaixiangxiang→再想想、woyaotuiding→我要退订、
+    dingyixia→订一下、shangwushidian→上午十点。
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 23:20:00 +0800
+
 pinyin-ime (0.9.702-1) unstable; urgency=medium
 
   * v0.9.702：97 行真实语料里的 12 条选字错（加不加空格一样错的 LM 排序问题）
