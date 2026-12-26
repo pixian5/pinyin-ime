@@ -1,3 +1,9 @@
+pinyin-ime (0.9.695-1) unstable; urgency=medium
+
+  * --batch 零候选行不再输出空行：补与行模式一致的原样回显（26 12 26 / 123 456 / 3 5 / 50 %）
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 11:40:00 +0800
+
 pinyin-ime (0.9.694-1) unstable; urgency=medium
 
   * 快捷输入：全角数字族 + 行尾中文句号。两个全角归一函数都是「整行都在表内才归一」

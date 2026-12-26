@@ -3640,6 +3640,17 @@ int main(int argc, char **argv) {
                 _line_punct_suffix.clear();
                 continue;
             }
+            // v0.9.695：零候选行不能只打一个空行。
+            // 行模式（stdin）对带空格/非拼音的输入会走「空格分段 + 非拼音段原样」的兜底，
+            // 把原文回显出来；批处理没有那条兜底，于是 `26 12 26`、`123 456`、`3 5`、`50 %`
+            // 在 --batch 下整行变成空行 —— 评测走 batch 就完全看不见这些输入被丢了。
+            // 这里补上与行模式一致的回显（JSON 仍给 []，保持既有格式）。
+            if (cands.empty() && !jsonOutput) {
+                std::cout << line << _line_punct_suffix << "\n";
+                std::cout.flush();
+                _line_punct_suffix.clear();
+                continue;
+            }
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
                 // v0.9.684：这三条分支原来都不拼 `_line_punct_suffix`，只有最后的 else 拼，

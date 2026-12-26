@@ -2360,6 +2360,20 @@ check "冒烟断言目录不可用被告警" \
 check "冒烟断言落盘失败被告警" \
     grep -qF "line2 '本次学习数据暂未保存'" scripts/addon_runtime_smoke.sh
 
+# v0.9.695：--batch 的零候选行原来只打一个换行 —— `26 12 26`、`123 456`、`3 5`、`50 %`
+# 在批处理里整行变成空行，而行模式（stdin）会把这些输入原样回显（空格分段 + 非拼音段原样），
+# 于是同一输入两条路径一条有输出一条空行，评测走 batch 完全看不见这些行被丢了。
+# 守四件事：①批处理零候选必须回显原文（且拼回行尾标点），②JSON 输出仍给 []（不改格式），
+# ③回显分支在 top1/topK 分支之前（否则 top1 只会打空），④两条路径的期望值钉在表里。
+check "批处理零候选回显原文（与行模式一致）" \
+    bash -c 'grep -qF "v0.9.695：零候选行不能只打一个空行" cpp/pinyin_ime_cli.cpp && grep -qF "if (cands.empty() && !jsonOutput) {" cpp/pinyin_ime_cli.cpp'
+check "回显拼回行尾标点（26 12 26。 不丢句号）" \
+    grep -qF 'std::cout << line << _line_punct_suffix << "\n";' cpp/pinyin_ime_cli.cpp
+check "回显分支位于 top1Only 之前" \
+    bash -c 'a=$(grep -n "v0.9.695：零候选行不能只打一个空行" cpp/pinyin_ime_cli.cpp | head -1 | cut -d: -f1); b=$(grep -n "            if (top1Only) {" cpp/pinyin_ime_cli.cpp | head -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]'
+check "空格族两路径期望值钉住（26 12 26 / 123 456 / 50 %）" \
+    bash -c 'grep -qF "26 12 26	26 12 26" scripts/path_consistency_test.sh && grep -qF "123 456	123 456" scripts/path_consistency_test.sh && grep -qF "50 %	50 %" scripts/path_consistency_test.sh'
+
 if [ "$CI_SKIPPED" -gt 0 ]; then
     echo "  [SKIP] 无托管 CI（$CI_YML 不存在），跳过 $CI_SKIPPED 条 workflow 守卫"
 fi

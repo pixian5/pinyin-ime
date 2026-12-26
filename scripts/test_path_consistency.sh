@@ -125,6 +125,16 @@ qin() {
     # 前置货币符号用单引号比字符串，避免 case 模式里 \$ 被两层 heredoc 吃掉
     if [ "\$1" = '\$100' ]; then echo '\$100.00'; return 0; fi
     if [ "\$1" = '50%' ]; then echo '百分之五十'; return 0; fi
+    # v0.9.695：--batch 零候选行补原样回显（带空格 / 非拼音整行）。
+    # 用 if + 单引号字符串比，避免 case 模式里的空格/百分号被二次展开。
+    if [ "\$1" = '26 12 26' ]; then echo '26 12 26'; return 0; fi
+    if [ "\$1" = '12 12' ]; then echo '12 12'; return 0; fi
+    if [ "\$1" = '12 25' ]; then echo '12 25'; return 0; fi
+    if [ "\$1" = '2026 12 26' ]; then echo '2026 12 26'; return 0; fi
+    if [ "\$1" = '3 5' ]; then echo '3 5'; return 0; fi
+    if [ "\$1" = '26 / 12 / 26' ]; then echo '26 / 12 / 26'; return 0; fi
+    if [ "\$1" = '123 456' ]; then echo '123 456'; return 0; fi
+    if [ "\$1" = '50 %' ]; then echo '50 %'; return 0; fi
     case "\$1" in
         # v0.9.684：行尾标点（全角半角都要保留，batch 原来全丢）
         # v0.9.685：大写英文透传（原来 OK/NO/PLS/THX 输出空行、Yes 被吃成恶神）
