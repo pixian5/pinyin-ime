@@ -1,3 +1,9 @@
+pinyin-ime (0.9.697-1) unstable; urgency=medium
+
+  * 空格分隔短语的候选被前一段污染（ni hao -> 好你好）：音节级分支漏了 ctx.clear()
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 15:20:00 +0800
+
 pinyin-ime (0.9.696-1) unstable; urgency=medium
 
   * 空格分段解码抽成共用实现：--batch 与行模式对带空格输入（wo ai ni / ni hao / a b）结果一致

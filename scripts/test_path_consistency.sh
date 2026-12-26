@@ -136,8 +136,17 @@ qin() {
     if [ "\$1" = '123 456' ]; then echo '123 456'; return 0; fi
     if [ "\$1" = '50 %' ]; then echo '50 %'; return 0; fi
     # v0.9.696：空格分段共用实现后，这两条在两路径上一致
-    if [ "\$1" = 'wo ai ni' ]; then echo '你我爱你'; return 0; fi
-    if [ "\$1" = 'ni hao' ]; then echo '好你好'; return 0; fi
+    # v0.9.697：空格短语的候选不再被前一段污染
+    if [ "\$1" = 'ni hao' ]; then echo '你好'; return 0; fi
+    if [ "\$1" = 'wo ai ni' ]; then echo '我爱你'; return 0; fi
+    if [ "\$1" = 'bei jing' ]; then echo '北京'; return 0; fi
+    if [ "\$1" = 'shang hai' ]; then echo '上海'; return 0; fi
+    if [ "\$1" = 'zhong guo ren' ]; then echo '中国人'; return 0; fi
+    if [ "\$1" = 'ni hao ma' ]; then echo '你好吗'; return 0; fi
+    if [ "\$1" = 'wo hen hao' ]; then echo '我很好'; return 0; fi
+    if [ "\$1" = 'xie xie ni' ]; then echo '谢谢你'; return 0; fi
+    if [ "\$1" = 'zai jian' ]; then echo '再见'; return 0; fi
+    if [ "\$1" = 'jin tian tian qi' ]; then echo '今天天气'; return 0; fi
     case "\$1" in
         # v0.9.684：行尾标点（全角半角都要保留，batch 原来全丢）
         # v0.9.685：大写英文透传（原来 OK/NO/PLS/THX 输出空行、Yes 被吃成恶神）

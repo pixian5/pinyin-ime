@@ -2383,8 +2383,21 @@ check "批处理自己那份旧空格分段已删除（没有第二份实现）"
     bash -c '! grep -qF "空格分隔 → 分段解码再拼接" cpp/pinyin_ime_cli.cpp'
 check "带空格输入不走 v11 预解码捷径" \
     grep -qF "line.find(' ') == std::string::npos && v11_shortcut_allowed(line)" cpp/pinyin_ime_cli.cpp
+
+# v0.9.697：空格分隔短语的音节级分支漏了 ctx.clear() —— 上面的逐段循环把最后一段
+# type 进 ctx 后没清，整串解码时与残留拼在一起，于是 `ni hao`→「好你好」、
+# `bei jing`→「经北京」、`wo ai ni`→「你我爱你」，用户敲空格分短语全族被污染。
+# 守三件事：①那行 build_line_candidates 之前必须有 ctx.clear()；
+# ②典型短语的期望值钉在表里（ni hao→你好 / bei jing→北京 / 今天天气）；
+# ③旧值（好你好 / 经北京）不许再出现在期望表里（防止回退）。
+check "音节级分支整串解码前有 ctx.clear()" \
+    bash -c 'grep -qF "v0.9.697：这里必须先 ctx.clear()" cpp/pinyin_ime_cli.cpp && grep -qF "out = build_line_candidates(ctx, nospaces" cpp/pinyin_ime_cli.cpp'
+check "空格短语期望值钉住（ni hao→你好 / bei jing→北京 / 今天天气）" \
+    bash -c 'grep -qF "ni hao	你好" scripts/path_consistency_test.sh && grep -qF "bei jing	北京" scripts/path_consistency_test.sh && grep -qF "jin tian tian qi	今天天气" scripts/path_consistency_test.sh'
+check "旧污染值不许回退（好你好 / 经北京 / 你我爱你）" \
+    bash -c '! grep -qF "好你好" scripts/path_consistency_test.sh && ! grep -qF "经北京" scripts/path_consistency_test.sh && ! grep -qF "你我爱你" scripts/path_consistency_test.sh'
 check "空格短语两路径期望值钉住（wo ai ni / ni hao）" \
-    bash -c 'grep -qF "wo ai ni	你我爱你" scripts/path_consistency_test.sh && grep -qF "ni hao	好你好" scripts/path_consistency_test.sh'
+    bash -c 'grep -qF "wo ai ni	我爱你" scripts/path_consistency_test.sh && grep -qF "ni hao	你好" scripts/path_consistency_test.sh'
 check "空格族两路径期望值钉住（26 12 26 / 123 456 / 50 %）" \
     bash -c 'grep -qF "26 12 26	26 12 26" scripts/path_consistency_test.sh && grep -qF "123 456	123 456" scripts/path_consistency_test.sh && grep -qF "50 %	50 %" scripts/path_consistency_test.sh'
 

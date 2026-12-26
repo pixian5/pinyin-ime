@@ -3390,6 +3390,11 @@ int main(int argc, char **argv) {
                 for (char c : in) if (c != ' ') nospaces.push_back(c);
                 // v0.9.550：与批处理路径共用候选链（batch 面对带空格输入会先拼段，
                 // 这里保持「去空格整体解码」的既有语义，只统一 boost 顺序）
+                // v0.9.697：这里必须先 ctx.clear() —— 上面的循环逐段 type 过，
+                // ctx 里还留着**最后一段**（`ni hao` 的 `hao`），不清理就会与整串拼在一起：
+                // 候选变「hao + nihao」= 好你好。用户敲空格分隔的短语（`ni hao`/`bei jing`/
+                // `wo ai ni`）全族都被这个残留污染成「好你好」「经北京」「你我爱你」。
+                ctx.clear();
                 out = build_line_candidates(ctx, nospaces, static_cast<size_t>(nbest));
             }
         }
