@@ -721,6 +721,42 @@ inline bool english_upper_passthrough_v685(const std::string &line) {
     return !pinyin_ime::pinyin_fully_segmentable(lower);
 }
 
+// v0.9.701：行尾的「数字串 / 大写字母+数字」不能被静默吞掉。
+// 用户真会这样敲：`woainiCA1234`（航班号）、`dianhua13800138000`（电话）、`nihao123`。
+// 原来解码只认拼音，尾巴被丢掉 → 输出「我爱你」「电话」「你好」，用户的号码凭空消失（数据丢失）。
+// 口径（只补这一族，别的一律不动）：
+//   - 取行尾最长的 [A-Za-z0-9] 串；整行都是字母数字 → 不接管（纯数字/纯英文走原有路径）；
+//   - 必须含数字；
+//   - 纯数字尾巴 → 接管；
+//   - 含大写字母的混合尾巴（`CA1234`）→ 接管；
+//   - 「数字+小写字母」混排（`3ge`，已被量词/数字解码吃掉）→ 不接管，避免重复。
+inline std::string trailing_alnum_suffix_v701(const std::string &line) {
+    // 从行尾往前：先吃数字；再吃紧邻的大写字母（`CA1234` 这类前缀）；
+    // 只有「再往前是小写字母」（说明前面确实是拼音，尾巴是额外信息）才接管 ——
+    // 这样 `abc123`/`3 5`/`2026` 这些既有行为一个都不动。
+    size_t i = line.size();
+    while (i > 0 && line[i - 1] >= '0' && line[i - 1] <= '9') --i;
+    if (i == line.size()) return std::string();     // 行尾不是数字 → 不接管
+    size_t start = i;
+    while (start > 0 && line[start - 1] >= 'A' && line[start - 1] <= 'Z') --start;
+    if (start == 0) return std::string();           // 整行就是「大写+数字」→ 交给原有路径
+    const char prev = line[start - 1];
+    if (!(prev >= 'a' && prev <= 'z')) return std::string();  // 前面不是拼音 → 不接管
+    return line.substr(start);
+}
+
+// v0.9.701：把尾巴补到候选上（候选已经以它结尾就不重复补）。
+inline void append_trailing_alnum_v701(const std::string &tail,
+                                       std::vector<std::string> &cands) {
+    if (tail.empty() || cands.empty()) return;
+    for (auto &c : cands) {
+        if (c.size() < tail.size() ||
+            c.compare(c.size() - tail.size(), tail.size(), tail) != 0) {
+            c += tail;
+        }
+    }
+}
+
 // v0.9.685 兜底：含大写的纯字母行（`NIHAO`/`ABC`）解码器大小写不敏感 → 出空候选。
 // 只在**候选为空**时接管，任何已有候选的输出一个字都不动。
 inline bool upper_letters_only_v685(const std::string &line) {
@@ -3791,6 +3827,8 @@ int main(int argc, char **argv) {
                 _line_punct_suffix.clear();
                 continue;
             }
+            // v0.9.701：尾巴（数字/大写字母串）补回，避免用户输入的号码被吞掉。
+            append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
                 // v0.9.684：这三条分支原来都不拼 `_line_punct_suffix`，只有最后的 else 拼，
@@ -4638,6 +4676,8 @@ int main(int argc, char **argv) {
                 _line_punct_suffix.clear();
                 continue;
             }
+            // v0.9.701：尾巴（数字/大写字母串）补回，避免用户输入的号码被吞掉（与 --batch 同一份实现）。
+            append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             if (top1Only) {
                 if (!cands.empty()) std::cout << cands[0];
                 std::cout << _line_punct_suffix;

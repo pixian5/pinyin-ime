@@ -2436,6 +2436,15 @@ check "后缀「见」且后缀后保持量词上下文" \
 check "重量/容量量词两路径期望值钉住（2 jin pingguo / 8 dian jian）" \
     bash -c 'grep -qF "xiang mai 2 jin pingguo	想买2斤苹果" scripts/path_consistency_test.sh && grep -qF "wanshang 8 dian jian	晚上8点见" scripts/path_consistency_test.sh'
 
+# v0.9.701：行尾数字/大写字母串不能被吞掉（`dianhua13800138000`→电话13800138000）。
+# 两条路径必须都调同一份实现，否则又是一次「同一语义两套机制」。
+check "行尾数字尾巴两条路径都补回" \
+    bash -c 'test "$(grep -c "append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);" cpp/pinyin_ime_cli.cpp)" -ge 2'
+check "尾巴判定要求前面是小写拼音（不动 abc123 / 3 5 / 2026）" \
+    bash -c 'grep -qF "if (!(prev >= '"'"'a'"'"' && prev <= '"'"'z'"'"')) return std::string();" cpp/pinyin_ime_cli.cpp'
+check "尾巴补回两路径期望值钉住（13800138000 / CA1234 / nihao123）" \
+    bash -c 'grep -qF "dianhua13800138000	电话13800138000" scripts/path_consistency_test.sh && grep -qF "woainiCA1234	我爱你CA1234" scripts/path_consistency_test.sh && grep -qF "nihao123	你好123" scripts/path_consistency_test.sh'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \

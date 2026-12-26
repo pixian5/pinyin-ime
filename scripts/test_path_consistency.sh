@@ -156,6 +156,12 @@ qin() {
     if [ "\$1" = '2 sheng shui' ]; then echo '2升水'; return 0; fi
     if [ "\$1" = 'wanshang 8 dian jian' ]; then echo '晚上8点见'; return 0; fi
     if [ "\$1" = '5 dian zhong jian' ]; then echo '5点钟见'; return 0; fi
+    # v0.9.701：行尾数字/大写字母串补回
+    if [ "\$1" = 'dianhua13800138000' ]; then echo '电话13800138000'; return 0; fi
+    if [ "\$1" = 'woainiCA1234' ]; then echo '我爱你CA1234'; return 0; fi
+    if [ "\$1" = 'nihao123' ]; then echo '你好123'; return 0; fi
+    if [ "\$1" = 'woaini2' ]; then echo '我爱你2'; return 0; fi
+    if [ "\$1" = 'woaini3ge' ]; then echo '我爱你三个'; return 0; fi
     if [ "\$1" = 'OK go' ]; then echo 'OK go'; return 0; fi
     if [ "\$1" = '~ tmp' ]; then echo '~ tmp'; return 0; fi
     if [ "\$1" = 'jintian shi 2026 nian 12 yue 26 ri' ]; then echo '今天是2026年12月26日'; return 0; fi

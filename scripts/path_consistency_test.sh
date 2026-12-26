@@ -290,6 +290,11 @@ xiang mai 2 jin pingguo	想买2斤苹果
 2 sheng shui	2升水
 wanshang 8 dian jian	晚上8点见
 5 dian zhong jian	5点钟见
+dianhua13800138000	电话13800138000
+woainiCA1234	我爱你CA1234
+nihao123	你好123
+woaini2	我爱你2
+woaini3ge	我爱你三个
 OK go	OK go
 ~ tmp	~ tmp
 jintian shi 2026 nian 12 yue 26 ri	今天是2026年12月26日

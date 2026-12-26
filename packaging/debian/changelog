@@ -1,3 +1,11 @@
+pinyin-ime (0.9.701-1) unstable; urgency=medium
+
+  * v0.9.701：行尾数字/大写字母+数字串不再被静默吞掉 —— `dianhua13800138000`
+    原来输出「电话」（号码丢了）、`woainiCA1234` 输出「我爱你」；现在补回尾巴，
+    两条路径同一份实现
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 21:00:00 +0800
+
 pinyin-ime (0.9.700-1) unstable; urgency=medium
 
   * v0.9.700：量词表补重量/容量/度量（斤/升/米/吨/辆/瓶/盒/包）—— `2 jin pingguo`
