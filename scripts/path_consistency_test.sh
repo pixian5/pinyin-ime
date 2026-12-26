@@ -286,6 +286,10 @@ zai jian	再见
 jin tian tian qi	今天天气
 mingtian jian	明天见
 xi'an shi	西安市
+xiang mai 2 jin pingguo	想买2斤苹果
+2 sheng shui	2升水
+wanshang 8 dian jian	晚上8点见
+5 dian zhong jian	5点钟见
 OK go	OK go
 ~ tmp	~ tmp
 jintian shi 2026 nian 12 yue 26 ri	今天是2026年12月26日

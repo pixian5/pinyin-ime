@@ -3395,6 +3395,10 @@ int main(int argc, char **argv) {
                 {"ge", "个"},   {"sui", "岁"},  {"zhou", "周"}, {"tian", "天"},
                 {"kuai", "块"}, {"yuan", "元"}, {"mao", "毛"},  {"jia", "架"},
                 {"ren", "人"},  {"zhang", "张"},{"ci", "次"},   {"bei", "倍"},
+                // v0.9.700：重量/容量/度量量词。`2 jin pingguo` 原来给「2近苹果」
+                // （近≠斤）、`2 sheng shui` 给「2生水」，都是单音节裸解靠不住。
+                {"jin", "斤"},   {"sheng", "升"},{"mi", "米"},   {"dun", "吨"},
+                {"liang", "辆"}, {"ping", "瓶"}, {"he", "盒"},   {"bao", "包"},
             };
             for (auto &seg : segs) {
                 const bool segNumeric = !seg.empty() &&
@@ -3417,14 +3421,17 @@ int main(int argc, char **argv) {
                     }
                     // v0.9.698：量词/时间之后的常见后缀词（`2 nian qian`→年前、
                     // `10 fen zhong`→分钟、`5 tian hou`→天后、`3 ge duo`→个多）。
+                    // v0.9.700：后缀之后仍保持量词上下文（不改 numUnitCtx），
+                    // 这样 `5 dian zhong jian`/`8 dian jian` 里的 `jian` 能接着按后缀取「见」，
+                    // 而不是被单独解码成「间」（8点间）。`jian` 只在时间语境（点/钟后）出现才可能是「见」。
                     static const std::map<std::string, std::string> k_numUnitSuffix = {
                         {"qian", "前"}, {"hou", "后"}, {"zhong", "钟"}, {"duo", "多"},
+                        {"jian", "见"},
                     };
                     auto it2 = k_numUnitSuffix.find(seg);
                     if (it2 != k_numUnitSuffix.end()) {
                         joinedMixed += it2->second;
                         prevEng = false;
-                        numUnitCtx = false;
                         continue;
                     }
                 }

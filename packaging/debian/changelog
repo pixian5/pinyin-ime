@@ -1,3 +1,11 @@
+pinyin-ime (0.9.700-1) unstable; urgency=medium
+
+  * v0.9.700：量词表补重量/容量/度量（斤/升/米/吨/辆/瓶/盒/包）—— `2 jin pingguo`
+    原来给「2近苹果」；后缀补「见」并让后缀保持量词上下文（`8 dian jian` 从「8点间」
+    变「8点见」）
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 19:40:00 +0800
+
 pinyin-ime (0.9.699-1) unstable; urgency=medium
 
   * v0.9.699：stdin 独有的 fallback_segment 兜底加「不含空格」前置条件（xi'an shi / a b /

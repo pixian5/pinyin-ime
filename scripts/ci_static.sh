@@ -2427,6 +2427,15 @@ check "空格分段里隔音符段仍按拼音处理" \
 check "隔音符空格短语两路径期望值钉住（xi'an shi / OK go / ~ tmp）" \
     bash -c 'grep -qF "xi'"'"'an shi	西安市" scripts/path_consistency_test.sh && grep -qF "OK go	OK go" scripts/path_consistency_test.sh && grep -qF "~ tmp	~ tmp" scripts/path_consistency_test.sh'
 
+# v0.9.700：重量/容量量词（斤/升/米/吨/辆/瓶/盒/包）与时间后缀「见」，
+# 且后缀之后必须保持量词上下文（否则 `8 dian jian` 的 jian 会被单独解码成「间」）。
+check "重量/容量量词在表内" \
+    bash -c 'grep -qF "{\"jin\", \"斤\"}" cpp/pinyin_ime_cli.cpp && grep -qF "{\"sheng\", \"升\"}" cpp/pinyin_ime_cli.cpp && grep -qF "{\"ping\", \"瓶\"}" cpp/pinyin_ime_cli.cpp'
+check "后缀「见」且后缀后保持量词上下文" \
+    bash -c 'grep -qF "{\"jian\", \"见\"}" cpp/pinyin_ime_cli.cpp && grep -qF "v0.9.700：后缀之后仍保持量词上下文" cpp/pinyin_ime_cli.cpp'
+check "重量/容量量词两路径期望值钉住（2 jin pingguo / 8 dian jian）" \
+    bash -c 'grep -qF "xiang mai 2 jin pingguo	想买2斤苹果" scripts/path_consistency_test.sh && grep -qF "wanshang 8 dian jian	晚上8点见" scripts/path_consistency_test.sh'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \

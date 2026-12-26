@@ -151,6 +151,11 @@ qin() {
     if [ "\$1" = 'mingtian jian' ]; then echo '明天见'; return 0; fi
     # v0.9.699：兜底只对不含空格的行生效 → 这四条两路径统一
     if [ "\$1" = "xi'an shi" ]; then echo '西安市'; return 0; fi
+    # v0.9.700：重量/容量量词 + 时间后缀「见」
+    if [ "\$1" = 'xiang mai 2 jin pingguo' ]; then echo '想买2斤苹果'; return 0; fi
+    if [ "\$1" = '2 sheng shui' ]; then echo '2升水'; return 0; fi
+    if [ "\$1" = 'wanshang 8 dian jian' ]; then echo '晚上8点见'; return 0; fi
+    if [ "\$1" = '5 dian zhong jian' ]; then echo '5点钟见'; return 0; fi
     if [ "\$1" = 'OK go' ]; then echo 'OK go'; return 0; fi
     if [ "\$1" = '~ tmp' ]; then echo '~ tmp'; return 0; fi
     if [ "\$1" = 'jintian shi 2026 nian 12 yue 26 ri' ]; then echo '今天是2026年12月26日'; return 0; fi
