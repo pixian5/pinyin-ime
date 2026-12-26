@@ -149,6 +149,10 @@ qin() {
     if [ "\$1" = 'jin tian tian qi' ]; then echo '今天天气'; return 0; fi
     # v0.9.698：全拼音空格输入整体解码 + 数字后量词取字
     if [ "\$1" = 'mingtian jian' ]; then echo '明天见'; return 0; fi
+    # v0.9.699：兜底只对不含空格的行生效 → 这四条两路径统一
+    if [ "\$1" = "xi'an shi" ]; then echo '西安市'; return 0; fi
+    if [ "\$1" = 'OK go' ]; then echo 'OK go'; return 0; fi
+    if [ "\$1" = '~ tmp' ]; then echo '~ tmp'; return 0; fi
     if [ "\$1" = 'jintian shi 2026 nian 12 yue 26 ri' ]; then echo '今天是2026年12月26日'; return 0; fi
     if [ "\$1" = '12 yue 26 ri' ]; then echo '12月26日'; return 0; fi
     if [ "\$1" = '3 ge ren' ]; then echo '3个人'; return 0; fi

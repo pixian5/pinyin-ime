@@ -1,3 +1,11 @@
+pinyin-ime (0.9.699-1) unstable; urgency=medium
+
+  * v0.9.699：stdin 独有的 fallback_segment 兜底加「不含空格」前置条件（xi'an shi / a b /
+    OK go / ~ tmp 四条两路径不一致一次清零）；空格分段里隔音符不再把整段降级成英文
+    （xi'an shi 从 "xi'an是" 变 西安市）
+
+ -- pinyin-ime maintainers <maintainers@example.com>  Sat, 26 Dec 2026 18:20:00 +0800
+
 pinyin-ime (0.9.698-1) unstable; urgency=medium
 
   * v0.9.698：全拼音空格输入改「去空格整体解码」（mingtian jian 明天间→明天见）；

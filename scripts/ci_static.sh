@@ -2418,6 +2418,15 @@ check "数字后量词/时间音节小表存在" \
 check "空格短语/日期量词两路径期望值钉住（mingtian jian / 12 yue 26 ri / 10 fen zhong）" \
     bash -c 'grep -qF "mingtian jian	明天见" scripts/path_consistency_test.sh && grep -qF "12 yue 26 ri	12月26日" scripts/path_consistency_test.sh && grep -qF "10 fen zhong	10分钟" scripts/path_consistency_test.sh'
 
+# v0.9.699：stdin 独有的元音补全兜底只能作用于「不含空格」的行（否则会把空格分段
+# 的「非拼音段原样」语义推翻，`xi'an shi`/`a b`/`OK go`/`~ tmp` 四条两路径不一致）。
+check "兜底分词限定不含空格的行" \
+    bash -c 'grep -qF "line.find('"' '"') == std::string::npos) {" cpp/pinyin_ime_cli.cpp && grep -qF "v0.9.699：兜底只对**不含空格**的行生效" cpp/pinyin_ime_cli.cpp'
+check "空格分段里隔音符段仍按拼音处理" \
+    bash -c 'grep -qF "auto seg_is_pinyin" cpp/pinyin_ime_cli.cpp && grep -qF "if (!seg_is_pinyin(s)) { allPinyinSegs = false; break; }" cpp/pinyin_ime_cli.cpp'
+check "隔音符空格短语两路径期望值钉住（xi'an shi / OK go / ~ tmp）" \
+    bash -c 'grep -qF "xi'"'"'an shi	西安市" scripts/path_consistency_test.sh && grep -qF "OK go	OK go" scripts/path_consistency_test.sh && grep -qF "~ tmp	~ tmp" scripts/path_consistency_test.sh'
+
 if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
     echo "=== 最慢的检查项 ==="
     printf '%s\n' "${CHK_TIMES[@]}" | sort -t'|' -k1,1nr \

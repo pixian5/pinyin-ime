@@ -285,6 +285,9 @@ xie xie ni	谢谢你
 zai jian	再见
 jin tian tian qi	今天天气
 mingtian jian	明天见
+xi'an shi	西安市
+OK go	OK go
+~ tmp	~ tmp
 jintian shi 2026 nian 12 yue 26 ri	今天是2026年12月26日
 12 yue 26 ri	12月26日
 3 ge ren	3个人

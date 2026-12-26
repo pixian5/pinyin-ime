@@ -3324,6 +3324,18 @@ int main(int argc, char **argv) {
         // 判断是否为词级分隔（所有段≥4字符）
         bool wordLevel = true;
         for (auto &s : segs) if (s.size() < 4) { wordLevel = false; break; }
+        // v0.9.699：段有效性判定要去掉隔音符。`is_valid_pinyin("xi'an")` 是 false，
+        // 于是 `xi'an shi` 里 `xi'an` 被当成英文原样拼出去 → `xi'an是`（直接打 `xi'anshi`
+        // 却是「西安市」）。隔音符是音节分隔的显式标记，不该让它把整段降级成英文。
+        auto seg_compact = [](const std::string &seg) {
+            std::string c;
+            for (char ch : seg) if (ch != '\'') c.push_back(ch);
+            return c;
+        };
+        auto seg_is_pinyin = [&](const std::string &seg) {
+            const std::string c = seg_compact(seg);
+            return !c.empty() && is_valid_pinyin(c);
+        };
         // v0.9.698：全是有效拼音时，空格只作音节/词分隔用，不降低解码质量。
         // 原来「所有段≥4 字符」会走词级分支逐段独立解码，段与段之间丢上下文：
         // `mingtian jian` → 明天间（无空格 `mingtianjian` → 明天见）、
@@ -3331,7 +3343,7 @@ int main(int argc, char **argv) {
         // 现在「全拼音」一律去空格整串解码（与用户不打空格时同一份候选链），
         // 词级分段只保留给含英文/数字的混合行。
         bool allPinyinSegs = true;
-        for (auto &s : segs) if (!is_valid_pinyin(s)) { allPinyinSegs = false; break; }
+        for (auto &s : segs) if (!seg_is_pinyin(s)) { allPinyinSegs = false; break; }
         if (wordLevel && segs.size() >= 2 && !allPinyinSegs) {
             // 词级分隔：每段独立解码，拼接首选候选
             std::string joined;
@@ -3387,7 +3399,7 @@ int main(int argc, char **argv) {
             for (auto &seg : segs) {
                 const bool segNumeric = !seg.empty() &&
                     seg.find_first_not_of("0123456789") == std::string::npos;
-                if (!is_valid_pinyin(seg)) {
+                if (!seg_is_pinyin(seg)) {
                     hasEnglish = true;
                     if (prevEng && !joinedMixed.empty()) joinedMixed += " ";
                     joinedMixed += seg;
@@ -4594,7 +4606,16 @@ int main(int argc, char **argv) {
                 extraDictText.prepend(line, cands, static_cast<size_t>(nbest));
             // P1: 长句兜底分词 — 候选含拉丁字母时尝试元音补全
 
-            if (!cands.empty() && has_latin(cands[0]) && !correctPinyin) {
+            // v0.9.699：兜底只对**不含空格**的行生效。
+            // 带空格的行已经有 space_segment_candidates_v696 负责（逐段解码 + 「非拼音段原样」），
+            // 再叠一层元音补全兜底会把那条语义整个推翻，而且是 stdin 独有、batch 没有：
+            //   `xi'an shi` → stdin「下暗示」 vs batch「xi'an是」
+            //   `a b`       → stdin「阿布」   vs batch「啊b」
+            //   `~ tmp`     → stdin「他们跑」 vs batch「~ tmp」
+            // 用户看到的同一句输入，走终端和走 --batch 两个结果，等于门禁量错了路径。
+            // 空格已经给了边界信息，不需要元音瞎猜；含空格一律走空格分段实现。
+            if (!cands.empty() && has_latin(cands[0]) && !correctPinyin &&
+                line.find(' ') == std::string::npos) {
                 auto fbCands = fallback_segment(ctx, line, static_cast<size_t>(nbest));
                 if (!fbCands.empty()) {
                     cands = fbCands;
