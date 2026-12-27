@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.715`
+当前源码版本：`0.9.716`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **v0.9.716**：合同 / 付款 / 发票 / 出差 四类办公搭配（m136 探针 22 行，stdin 与 batch 完全同文）——新增 `fix_contract_terms_v716`（15 条等字节窄替换）：`jia fang yu yi fang`→**加防御一方**（应「甲方与乙方」）、行尾「制服/直呼」→支付、**位宽**→尾款、**预验收**→于验收、**隐形/阴性**→银行、**轻开**→请开、**胎头**→抬头、开户**性情**→「开户行请」、和对→核对、**只有向**→至邮箱、**青发**→请发、**夏州**→下周、**茶路飞/岔路非**→差旅费、**形成**→行程、**极细**→计息、**道长**→到账、行尾「三世」→三十。反例 m137 20 行一字不动（隐形眼镜 / 形成共识 / 甲方已经签字了 / 我和对方商量了 / 请开门）。门禁 `cpp_unit_test` **1275**、期望 413 → **445 条**、假 CLI 8/8、快照 0 差异、m100 零回归、`ci_static` **1317**；__REL716_README__详见 [正文](docs/20261227-1706-合同付款发票出差四类搭配-豆包.md) · [当前开发进度](docs/20261227-1706-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1706-下一步待实现-豆包.md)。
 - **v0.9.715**：「一下 / 以下」「在 / 再」判据（m134/m135 各 20 行取证）——`qing kuan yixia`→请款**以下**（应「一下」，只改**行尾**的「以下」）、`gai yixia fangan`→**该以下**方案（应「改一下」）、`qing ni zai kan yixia`/`ta zai jiancha yixia`/`zai zuo yixia`→「**在**」改「**再**」（token `zai` + 行尾「一下/以下」+ 「在」后紧跟白名单动词）。守住「以下三点」「以下内容」「请看一下以下三条」「提出以下建议」「我在家看一下」。**顺带纠正 v0.9.714 的一条错误期望**：`qing ni yanshou yixia` 应是「请你验收**一下**」（v714 记成「以下」）。门禁 `cpp_unit_test` **1275**、期望 394 → **413 条**、假 CLI 8/8、快照 0 差异、m100 零回归、`ci_static` **1313**；全链 **PREFLIGHT OK 1772s**、回验 **OK 339s SKIP=0**（7 附件），已发布 [`v0.9.715`](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.715)。详见 [正文](docs/20261227-1545-一下以下的判据-豆包.md) · [当前开发进度](docs/20261227-1545-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1545-下一步待实现-豆包.md)。
 - **v0.9.714**：办公词表类错字六处——`yanshou biaoqian`→**岩手**标签（应「验收」，排除「岩手县」）、`yan shou dan zai na li`→验收单在那里、`duijie ren shi shei`→对接**认识**谁（应「对接人是谁」）、`baoxiao dan tian`→报销**丹田**（应「报销单填」）、`zhiwei biangeng`→只为/指为变更（应「职位变更」）、`nianjia shengyu`→**年家生于**（应「年假剩余」）。守住「岩手县的天气」「他生于1990年」「我们的对接人很多」「请你验收以下」。两条坑：①`yan shou` 会切成两 token，只判 `yanshou` 会漏；②`生于→剩余` 只在同行有 `nianjia` 时才动。门禁 `cpp_unit_test` **1275**、期望 382 → **394 条**、假 CLI 8/8、快照 0 差异、m100 零回归、`ci_static` **1309**；详见 [正文](docs/20261227-1440-办公词表类错字-豆包.md) · [当前开发进度](docs/20261227-1440-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1440-下一步待实现-豆包.md)。
 - **v0.9.713**：六条窄搭配（m129 办公探针取证）——`xiawu san dian ban`→下午三点**版**（应「点半」）、`women ba dian jian`→我们**把点**见（应「八点」）、`zhe ge banben hen xin`→这个版本**分心/狠心**（应「很新」）、`zhongwu shier dian de fan`→中午十二点的**反**（应「的饭」）、`wo mingtian qing jia`→我明天**亲家**（应「请假」）、`women xiazhou zaikai hui`→我们下周**在**开会（应「再开会」）。守住「我现在在开会」「明天亲家的人多」「我明天去亲家」「这个饭很好吃」。**本轮最大的坑**：请假那条的 token 侧时间词判断原写成拿拼音 token（`mingtian`）比中文词表（`明天`），永不命中——手工 stdin 口径碰巧对，双路径门禁一跑就红；已拆成 `kTimeTok`（拼音）/`kTimePrev`（汉字）+ `time_word_end`（兼容 `hou tian` 两 token）。门禁 `cpp_unit_test` **1275**、期望 369 → **382 条**、假 CLI 8/8、快照 0 差异、m100 零回归、`ci_static` **1304**；详见 [正文](docs/20261227-1350-点半八点很新请假再开会六条-豆包.md) · [当前开发进度](docs/20261227-1350-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1350-下一步待实现-豆包.md)。

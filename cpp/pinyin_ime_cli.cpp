@@ -783,6 +783,7 @@ inline void fix_leading_qing_v703(const std::string &line,
         "anpai", "jinzao", "huifu", "queren", "lianxi", "zhuyi",
         "tiqian", "bangwo", "geiwo", "chakan", "baocun", "dengdai",
         "jiancha", "nin", "tiwen", "wancheng", "zai", "jiang", "ba",
+        "hedui",   // v0.9.716：`qing he dui yixia zhang mu` → 清核对一下账目（应「请核对」）
     };
     bool hitRoot = false;
     bool needSpace = false;   // v0.9.707：`jiang` 与地名「清江」同音，只有分词输入才改
@@ -1601,6 +1602,146 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.716：合同/付款/发票/出差 四类办公搭配（m136 探针，22 行）。
+// 症状（m136 实测，stdin 与 batch 完全一致）：
+//   `jia fang yu yi fang xie shang` → 加防御一方协商（应「甲方与乙方协商」）
+//   `yu fu kuan zai qian qi zhi fu`  → 预付款在前期**制服**（应「支付」）
+//   `fu kuan fang shi wei yin xing zhuan zhang` → **隐形**转账（应「银行转账」）
+//   `qing kai gong si ming cheng`    → **轻开**公司名称（应「请开」）
+//   `tai tou di zhi ... kai hu xing qing he dui` → **胎头**地址和开户**性情和对**（应「抬头…开户行请核对」）
+//   `dian zi fa piao qing fa zhi you xiang` → 请发**只有向**（应「请发至邮箱」）
+//   `an pai zai xia zhou`            → 安排在**夏州**（应「下周」）
+//   `cha lv fei he zhu su fei ...`   → **茶路飞**（应「差旅费」）
+//   `xing cheng bian geng`           → **形成**变更（应「行程变更」）
+//   `bi li wei san shi`（行尾）      → 比例为**三世**（应「三十」）
+// 全部为等字节替换，且每条都要求 token 侧前置条件，避免动到正确句子
+// （「甲方」单独出现、「形成」本身是正确词、「隐形眼镜」没有「转账」等）。
+inline void fix_contract_terms_v716(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    // 判断 token 序列里是否出现给定的连续片段（每个片段是若干 token 的向量）。
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) 加防御一方 → 甲方与乙方（`jia fang yu yi fang`；「甲方」已对时候选中没有「加防御」，不受影响）
+    if (has_seq({"jia", "fang", "yu", "yi", "fang"})) {
+        replace_first_v708(cands, "加防御一方", "甲方与乙方");
+    }
+
+    // 2) 行尾「制服 / 直呼」→「支付」（仅在同行有付款语境时）。
+    {
+        const bool payCtx = has_tok("fukuan") || has_seq({"fu", "kuan"}) ||
+                            has_seq({"qian", "qi"}) || has_seq({"yan", "shou"});
+        if (payCtx && tk.size() >= 2 && tk[tk.size() - 2] == "zhi" && tk[tk.size() - 1] == "fu") {
+            for (auto &c : cands) {
+                if (c.size() < 6) continue;
+                const std::string tail = c.substr(c.size() - 6, 6);
+                if (tail == "制服" || tail == "直呼") c.replace(c.size() - 6, 6, "支付");
+            }
+        }
+    }
+
+    // 2b) 位宽 → 尾款、预验收 → 于验收（`wei kuan yu yan shou`）。
+    //     「位宽/预」都是同音错写，「于验收」才是「于 + 验收」。
+    if (has_seq({"wei", "kuan"}) &&
+        (has_seq({"yan", "shou"}) || has_seq({"dao", "zhang"}) ||
+         has_seq({"fu", "kuan"}) || has_seq({"qian", "qi"}))) {
+        replace_first_v708(cands, "位宽", "尾款");
+        replace_first_v708(cands, "预验收", "于验收");
+    }
+
+    // 3) 隐形 → 银行（`yin xing` 后接 转账/卡/账户/账号 时；「隐形眼镜」没有这些后继词）
+    if (has_seq({"yin", "xing"})) {
+        const bool bankNext = has_seq({"zhuan", "zhang"}) || has_tok("ka") ||
+                              has_seq({"zhang", "hu"}) || has_seq({"zhang", "hao"});
+        if (bankNext) {
+            // 同一 token 序列在门禁（带 user-data）口径下还会给「阴性」，两种错写都收。
+            replace_first_v708(cands, "隐形", "银行");
+            replace_first_v708(cands, "阴性", "银行");
+        }
+    }
+
+    // 4) 轻开 → 请开（`qing kai` 且 kai 之后还有词，即不是行尾）
+    if (has_seq({"qing", "kai"}) && tk.size() >= 3 && tk[tk.size() - 1] != "kai") {
+        replace_first_v708(cands, "轻开", "请开");
+    }
+
+    // 5) 胎头 → 抬头（`tai tou`；同行有发票或地址语境）
+    if (has_seq({"tai", "tou"}) && (has_tok("fapiao") || has_seq({"fa", "piao"}) || has_seq({"di", "zhi"}))) {
+        replace_first_v708(cands, "胎头", "抬头");
+    }
+
+    // 6) 开户性情 → 开户行请（`kai hu xing qing`）。
+    //    注意：这一行 7 个 token 对应 7 个字，「xing qing」被解成「性情」两字，
+    //    而正确是「行请」两字（开户行 + 请核对），因此不能直接把「性情」换成「户行」（会出现「开户户行」）。
+    if (has_seq({"kai", "hu", "xing", "qing"})) replace_first_v708(cands, "性情", "行请");
+
+    // 7) 和对 → 核对（`qing he dui`；「和对方商量」的「和对方」是三个 token `he dui fang`，不匹配）
+    if (has_seq({"qing", "he", "dui"})) replace_first_v708(cands, "和对", "核对");
+
+    // 8) 只有向 → 至邮箱（`fa zhi you xiang`；「只有」单独出现不匹配）
+    if (has_seq({"you", "xiang"}) &&
+        (has_tok("fapiao") || has_tok("dianzi") || has_seq({"fa", "zhi"}))) {
+        replace_first_v708(cands, "只有向", "至邮箱");
+        // 同一行里 `qing fa`（请发至…）常被解成「青发」——v703 只管行首，这里补行中形态。
+        if (has_seq({"qing", "fa"})) replace_first_v708(cands, "青发", "请发");
+    }
+
+    // 9) 夏州 → 下周（`xia zhou`；同行有安排/行程/出差语境，或紧跟在「在」后）
+    if (has_seq({"xia", "zhou"})) {
+        bool weekCtx = has_seq({"an", "pai"}) || has_seq({"xing", "cheng"}) ||
+                       has_seq({"chu", "chai"}) || has_tok("zai");
+        if (weekCtx) replace_first_v708(cands, "夏州", "下周");
+    }
+
+    // 10) 茶路飞 / 岔路非 → 差旅费（`cha lv fei`，连写与三 token 两种都兼容）。
+    //     同一 token 序列在不同上下文下 LM 给的错字不同（m136「茶路飞」、m137「岔路非」），都要收。
+    if (has_tok("chalvfei") || has_seq({"cha", "lv", "fei"})) {
+        replace_first_v708(cands, "茶路飞", "差旅费");
+        replace_first_v708(cands, "岔路非", "差旅费");
+    }
+
+    // 11) 形成 → 行程（`xing cheng` 后接变更/安排，或同行有出差；「形成」本身是正确词）
+    if (has_seq({"xing", "cheng"}) &&
+        (has_seq({"bian", "geng"}) || has_seq({"an", "pai"}) || has_seq({"chu", "chai"}))) {
+        replace_first_v708(cands, "形成", "行程");
+    }
+
+    // 13) 极细 → 计息（`wan fen zhi wu ji xi`；「万分之五」是违约金利率口径，后面必是「计息」）。
+    if (has_seq({"wan", "fen", "zhi", "wu"})) replace_first_v708(cands, "极细", "计息");
+
+    // 14) 道长 → 到账（`dao zhang`，仅在同行有款项语境时；「张道长」没有款项语境）
+    if (has_seq({"dao", "zhang"}) &&
+        (has_tok("fukuan") || has_seq({"fu", "kuan"}) || has_seq({"wei", "kuan"}) ||
+         has_seq({"yu", "fu"}) || has_tok("kuan"))) {
+        replace_first_v708(cands, "道长", "到账");
+    }
+
+    // 12) 行尾「三世」→「三十」（`san shi` 在行尾且同行有比例/为；「三世同堂」不在行尾）
+    if (tk.size() >= 2 && tk[tk.size() - 2] == "san" && tk[tk.size() - 1] == "shi" &&
+        (has_seq({"bi", "li"}) || has_tok("wei"))) {
+        for (auto &c : cands) {
+            if (c.size() >= 6 && c.substr(c.size() - 6, 6) == "三世") c.replace(c.size() - 6, 6, "三十");
+        }
+    }
+}
+
 // v0.9.714：办公词表类错字（m132/m133 探针）。全部等字节替换，均需 token 侧前置条件。
 //   1. `yanshou biaoqian fa guo qu` → 岩手标签发过去（应「验收」；「岩手县的天气」不动）
 //   2. `duijie ren shi shei` → 对接认识谁（应「对接人是谁」）
@@ -1899,6 +2040,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_pairs_v713(line, cands);
     fix_terms_v714(line, cands);
     fix_yixia_v715(line, cands);
+    fix_contract_terms_v716(line, cands);
 }
 
 

@@ -418,6 +418,38 @@ yixia neirong	以下内容
 qing kan yixia yixia san tiao	请看一下以下三条
 tichu yixia jianyi	提出以下建议
 wo xian kan yixia	我先看一下
+he tong tiao kuan di san tiao	合同条款第三条
+wei yue jin an ri ji suan	违约金按日计算
+jia fang yu yi fang xie shang	甲方与乙方协商
+bao mi qi xian wei liang nian	保密期限为两年
+ruo you zheng yi ti jiao zhong cai	若有争议提交仲裁
+ben he tong zi shuang fang qian zi zhi ri qi sheng xiao	本合同自双方签字之日起生效
+shou fu kuan bi li wei san shi	首付款比例为三十
+yu fu kuan zai qian qi zhi fu	预付款在前期支付
+wei kuan yu yan shou he ge hou zhi fu	尾款于验收合格后支付
+fa piao kai ju hou shi ge gong zuo ri nei fu kuan	发票开具后十个工作日内付款
+fu kuan fang shi wei yin xing zhuan zhang	付款方式为银行转账
+yu qi fu kuan an ri wan fen zhi wu ji xi	逾期付款按日万分之五计息
+fa piao tai tou qing kai gong si ming cheng	发票抬头请开公司名称
+kai ju zeng zhi shui zhuan yong fa piao	开具增值税专用发票
+fa piao nei rong wei ji shu fu wu fei	发票内容为技术服务费
+tai tou di zhi he kai hu xing qing he dui	抬头地址和开户行请核对
+dian zi fa piao qing fa zhi you xiang	电子发票请发至邮箱
+chu chai xing cheng an pai zai xia zhou	出差行程安排在下周
+cha lv fei he zhu su fei shi bao shi xiao	差旅费和住宿费实报实销
+qing ti qian ding ji piao he jiu dian	请提前订机票和酒店
+xing cheng bian geng qing ji shi gao zhi	行程变更请及时告知
+hui lai hou san ge gong zuo ri nei bao xiao	回来后三个工作日内报销
+yin xing yan jing hen shu fu	隐形眼镜很舒服
+xing cheng gong shi shi shen me	形成共识是什么
+jia fang yi jing qian zi le	甲方已经签字了
+wo zhi you yi ge wen ti	我只有一个问题
+wo he dui fang shang liang le	我和对方商量了
+cha lv fei ke yi bao xiao ma	差旅费可以报销吗
+qing kai men	请开门
+qing he dui yi xia zhang mu	请核对一下账目
+wei kuan yi jing dao zhang	尾款已经到账
+yu fu kuan dao zhang le	预付款到账了
 qing ni queren yixia	请你确认一下
 deng yixia wo jiu lai	等一下我就来
 bu yao bing	不要冰
