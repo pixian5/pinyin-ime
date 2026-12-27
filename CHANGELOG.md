@@ -9,6 +9,7 @@ m145 反例里**基线就错**的 8 行转正（这批不是上下文口径，�
 - **收紧 v0.9.720 的「公式→公示」**：原来只看 `ji xiao`，会把「绩效工时需要核实」误改成
   「绩效公示需要核实」；改为必须同时出现「部门负责人」。
 - 门禁：单测 1275 / 期望 572→**592**（0 不符，native 与 chroot 两口径各跑一遍）/ 假 CLI 8/8 / 快照 55 例 0 差异。
+- 发布：已发布 · [v0.9.721](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.721) · tag+双推 · PREFLIGHT OK 1274s · 7 附件 · SHA256SUMS try1=200 · 回验 OK 245s SKIP=0 · draft=false assets=7 · 主包 3103828B / cli 610674B / rpm 5316190B / tar 27062163B
 
 ## v0.9.720（2026-12-28）
 
