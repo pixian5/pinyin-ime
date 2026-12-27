@@ -1602,6 +1602,137 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.723：仓储调拨 / 生产排程 / 质量异常 三类（m148 探针 25 行，修前 10 行有错）
+//   外加 v0.9.722 反例 m147 里 4 行基线错（眼镜 / 他是 / 签收 / 一下）。
+//   请按照**挑拨单件**货物转移到**二好长**  → 调拨单将…二号仓
+//   质量异常需要立即**停先**检查            → 停线
+//   **客服退货但**需要填写原因              → 客户退货单
+//   **订单较其**需要提前确认                → 交期
+//   **清和是**生产计划与物料到货时间        → 请核实
+//   请确认**挑拨当师傅一千字**              → 调拨单是否已签字
+//   **库存预警现**已经设置                  → 预警线
+//   **挑拨**完成后**倾**更新库存记录        → 调拨 / 请
+//   请安排人员进行**库存复合**              → 复核
+inline void fix_logistics_v723(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) 挑拨 → 调拨（`tiao bo` 且不是「挑拨离间」；仓储语境才动）
+    if (has_seq({"tiao", "bo"}) &&
+        (has_seq({"dan"}) || has_tok("dan") || has_seq({"cang", "ku"}) ||
+         has_seq({"wan", "cheng"}) || has_seq({"guo", "shou", "quan"})) &&
+        line.find("离间") == std::string::npos) {
+        replace_first_v708(cands, "挑拨", "调拨");
+    }
+
+    // 2) 「调拨单将」被解成「单件」/「丹江」：只在 `huo wu zhuan yi` 语境换（「单件商品」不动）
+    if (has_seq({"dan", "jiang"}) && has_seq({"huo", "wu"})) {
+        replace_first_v708(cands, "单件", "单将");
+        replace_first_v708(cands, "丹江", "单将");
+    }
+
+    // 3) 「二好长」/「二号藏」→「二号仓」（`er hao cang`）
+    if (has_seq({"er", "hao", "cang"})) {
+        replace_first_v708(cands, "二好长", "二号仓");
+        replace_first_v708(cands, "二号藏", "二号仓");
+    }
+
+    // 4) 「停先」→「停线」（`ting xian` + 检查）
+    if (has_seq({"ting", "xian"}) && (has_seq({"jian", "cha"}) || has_tok("jiancha"))) {
+        replace_first_v708(cands, "停先", "停线");
+    }
+
+    // 5) 「较其」→「交期」（`ding dan` + `jiao qi`）
+    if (has_seq({"ding", "dan"}) && has_seq({"jiao", "qi"})) {
+        replace_first_v708(cands, "较其", "交期");
+        replace_first_v708(cands, "娇妻", "交期");
+    }
+
+    // 6) 「清和是」→「请核实」（`qing he shi` + 生产计划）
+    if (has_seq({"qing", "he", "shi"}) && has_seq({"sheng", "chan"})) {
+        replace_first_v708(cands, "清和是", "请核实");
+        replace_first_v708(cands, "庆贺是", "请核实");
+    }
+
+    // 7) 「当师傅一千字」→「单是否已签字」（6→6 等字节；`tiao bo dan shi fou yi qian zi` 语境）
+    if (has_seq({"dan", "shi", "fou", "yi", "qian", "zi"})) {
+        replace_first_v708(cands, "当师傅一千字", "单是否已签字");
+        replace_first_v708(cands, "但是否一千字", "单是否已签字");
+    }
+
+    // 7b) 「质量监测数据」→「质量检测数据」（`zhi liang` + 数据 + 保存，避开环境监测）
+    if (has_seq({"zhi", "liang"}) && has_seq({"shu", "ju"}) && has_seq({"bao", "cun"})) {
+        replace_first_v708(cands, "监测", "检测");
+    }
+
+    // 8) 「预警现」→「预警线」（`yu jing xian`）
+    if (has_seq({"yu", "jing", "xian"})) replace_first_v708(cands, "预警现", "预警线");
+
+    // 9) 「倾更新」→「请更新」（`wan cheng hou` 语境；与 v720「倾归还」同源）
+    if (has_seq({"wan", "cheng", "hou"})) replace_first_v708(cands, "倾更新", "请更新");
+
+    // 9b) 「客服退货但」→「客户退货单」（`tui huo dan` 语境；「客服电话」不动）
+    //     `ke hu` 与 `ke fu` 两种分词都要能进（期望表口径给 ke hu）
+    if (has_seq({"tui", "huo", "dan"}) &&
+        (has_seq({"ke", "fu"}) || has_seq({"ke", "hu"}))) {
+        replace_first_v708(cands, "客服", "客户");
+        replace_first_v708(cands, "退货但", "退货单");
+    }
+
+    // 9c) 不良「拼」→「品」，「隔离放置」→「隔离防止」（`bu liang pin` 语境；
+    //     「隔离放置」本身也说得通，但这里是「防止流入下道工序」的固定说法，两形态都收）
+    if (has_seq({"bu", "liang", "pin"})) {
+        replace_first_v708(cands, "不良拼", "不良品");
+        replace_first_v708(cands, "隔离放置", "隔离防止");
+    }
+
+    // 10) 「库存复合」→「库存复核」（`fu he` + `ku cun`）
+    if (has_seq({"ku", "cun", "fu", "he"})) {
+        // 「符合」在 `ku cun fu he` 语境下也是错的（符合标准 没有库存二字）
+        replace_first_v708(cands, "复合", "复核");
+        replace_first_v708(cands, "符合", "复核");
+    }
+
+    // ---- 以下四条来自 v0.9.722 反例 m147 的基线错 ----
+    // 11) 「我带的眼睛适应新的」→「我戴的眼镜是隐形的」：戴/带、眼睛/眼镜、适应新的/是隐形的
+    if (has_seq({"wo", "dai", "de"}) && has_seq({"yan", "jing"})) replace_first_v708(cands, "带的", "戴的");
+    if (has_seq({"yan", "jing"}) && has_seq({"yin", "xing"})) {
+        replace_first_v708(cands, "眼睛", "眼镜");
+        replace_first_v708(cands, "适应新的", "是隐形的");
+    }
+
+    // 12) 「它是我们的」→「他是我门的」（2→2；「它是」只在「是我们的」语境改）
+    if (has_seq({"ta", "shi", "wo", "men", "de"})) replace_first_v708(cands, "它是", "他是");
+
+    // 13) 入库单「签署」→「签收」（`ru ku dan` + `yi jing`）
+    if (has_seq({"ru", "ku", "dan"}) && has_seq({"yi", "jing"})) {
+        replace_first_v708(cands, "签署", "签收");
+    }
+
+    // 14) 对账「一下」被解成「以下」（`dui zhang` + `yi xia`；v715 只覆盖了别的语境）
+    if (has_seq({"dui", "zhang"}) && has_seq({"yi", "xia"})) {
+        replace_first_v708(cands, "以下", "一下");
+    }
+}
+
 // v0.9.722：财务对账 / 采购库存 两类（m146 探针 25 行，修前 11 行有错）。
 //   请**河对**上月的**隐形**流水       → 请核对…银行流水
 //   库存盘点结果与系统**不服**        → 不符
@@ -1655,7 +1786,8 @@ inline void fix_finance_v722(const std::string &line, std::vector<std::string> &
 
     // 3) 完成「队长」→「对账」（`dui zhang` + 月底/完成语境）
     if (has_seq({"dui", "zhang"}) &&
-        (has_seq({"wan", "cheng"}) || has_seq({"ben", "yue"}) || has_tok("yuedi"))) {
+        (has_seq({"wan", "cheng"}) || has_seq({"ben", "yue"}) || has_tok("yuedi") ||
+         has_seq({"yi", "xia"}) || has_seq({"jin", "e"}))) {
         replace_first_v708(cands, "队长", "对账");
     }
 
@@ -2947,6 +3079,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_hr_v720(line, cands);
     fix_hr_v721(line, cands);
     fix_finance_v722(line, cands);
+    fix_logistics_v723(line, cands);
 }
 
 

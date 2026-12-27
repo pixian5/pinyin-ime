@@ -839,6 +839,35 @@ ku cun bu fu	库存不符
 qing he dui ming xi	请核对明细
 jian cha yuan qian zi	检验员签字
 qing he dui shang yue de zhang dan	请核对上月的账单
+qing an zhao tiao bo dan jiang huo wu zhuan yi dao er hao cang	请按照调拨单将货物转移到二号仓
+sheng chan pai cheng xu yao kao lv she bei wei xiu shi jian	生产排程需要考虑设备维修时间
+zhi liang yi chang xu yao li ji ting xian jian cha	质量异常需要立即停线检查
+ke hu tui huo dan xu yao tian xie yuan yin	客户退货单需要填写原因
+cang ku tiao bo xu yao jing guo shou quan	仓库调拨需要经过授权
+sheng chan xian shang de bu liang pin xu yao ge li fang zhi	生产线上的不良品需要隔离防止
+qing zai san ge gong zuo ri nei wan cheng ru ku	请在三个工作日内完成入库
+zhi liang bu men xu yao chu ju jian ce bao gao	质量部门需要出具检测报告
+ding dan jiao qi xu yao ti qian que ren	订单交期需要提前确认
+qing he shi sheng chan ji hua yu wu liao dao huo shi jian	请核实生产计划与物料到货时间
+tui huo chan pin xu yao jing guo jian yan cai neng ru ku	退货产品需要经过检验才能入库
+she bei wei xiu ji hua xu yao ti qian shen bao	设备维修计划需要提前申报
+qing jiang bu liang pin dan du cun fang	请将不良品单独存放
+sheng chan jin du xu yao mei tian shang bao	生产进度需要每天上报
+ke hu tou su chan pin you hua hen	客户投诉产品有划痕
+qing an zhao xian jin xian chu yuan ze fa huo	请按照先进先出原则发货
+zhi liang jian ce shu ju xu yao bao cun san nian	质量检测数据需要保存三年
+qing que ren tiao bo dan shi fou yi qian zi	请确认调拨单是否已签字
+sheng chan ji hua bian geng xu yao tong zhi cai gou bu men	生产计划变更需要通知采购部门
+ku cun yu jing xian yi jing she zhi	库存预警线已经设置
+qing zai xi tong zhong shang chuan jian yan bao gao	请在系统中上传检验报告
+tiao bo wan cheng hou qing geng xin ku cun ji lu	调拨完成后请更新库存记录
+zhi liang wen ti xu yao zhui su dao yuan cai liao	质量问题需要追溯到原材料
+qing an pai ren yuan jin xing ku cun fu he	请安排人员进行库存复核
+sheng chan bao biao xu yao zai mei zhou wu qian ti jiao	生产报表需要在每周五前提交
+wo dai de yan jing shi yin xing de	我戴的眼镜是隐形的
+ta shi wo men de dui zhang	他是我们的队长
+ru ku dan yi jing qian shou	入库单已经签收
+qing dui zhang yi xia jin e	请对账一下金额
 jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校
 kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始
 kuai di song da hou lian xi ke hu que ren shou huo	快递送达后联系客户确认收货
