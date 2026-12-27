@@ -2875,28 +2875,41 @@ inline void fix_bank_hotel_v726(const std::string &line, std::vector<std::string
         (has_seq({"wu", "wan"}) || has_seq({"ya", "jin"}) || has_seq({"qu", "kuan"}) ||
          has_tok("xianjin"))) {
         replace_first_v708(cands, "先进", "现金");
+        replace_first_v708(cands, "现进", "现金");
+        replace_first_v708(cands, "鲜金", "现金");
     }
 
     // 2) 「损失逆袭」→「利息」（定期存款 / 提前支取语境）
     if ((has_tok("cunkuan") || has_seq({"cun", "kuan"}) || has_seq({"ding", "qi"})) &&
         has_seq({"li", "xi"})) {
         replace_first_v708(cands, "逆袭", "利息");
+        replace_first_v708(cands, "李西", "利息");
+        replace_first_v708(cands, "离析", "利息");
     }
 
     // 3) 汇率「六点旧迹」→「九几」
     if (has_seq({"hui", "lv"})) {
         replace_first_v708(cands, "旧迹", "九几");
         replace_first_v708(cands, "救济", "九几");
+        replace_first_v708(cands, "久几", "九几");
+        replace_first_v708(cands, "酒几", "九几");
     }
 
     // 4) 「流水明晰」→「明细」
-    if (has_seq({"liu", "shui"})) replace_first_v708(cands, "明晰", "明细");
+    if (has_seq({"liu", "shui"})) {
+        replace_first_v708(cands, "明晰", "明细");
+        replace_first_v708(cands, "名细", "明细");
+    }
 
     // 5) 存折挂失：「存着」→「存折」、「卦是」→「挂失」
     if (has_seq({"cun", "zhe"}) || has_seq({"gua", "shi"})) {
         replace_first_v708(cands, "存着", "存折");
+        replace_first_v708(cands, "存哲", "存折");
+        replace_first_v708(cands, "村折", "存折");
         replace_first_v708(cands, "卦是", "挂失");
         replace_first_v708(cands, "挂饰", "挂失");
+        replace_first_v708(cands, "挂事", "挂失");
+        replace_first_v708(cands, "挂式", "挂失");
     }
 
     // 6) 网银 U 盾：「王因」→「网银」、「u顿」→「u盾」、「王鸡」→「忘记」
@@ -2905,24 +2918,35 @@ inline void fix_bank_hotel_v726(const std::string &line, std::vector<std::string
         !has_seq({"wang", "ji", "le"})) {
         replace_first_v708(cands, "王因", "网银");
         replace_first_v708(cands, "旺音", "网银");
+        replace_first_v708(cands, "往因", "网银");
+        replace_first_v708(cands, "网因", "网银");
         replace_first_v708(cands, "u顿", "u盾");
         replace_first_v708(cands, "u钝", "u盾");
+        replace_first_v708(cands, "u敦", "u盾");
     }
     if ((has_seq({"wang", "ji"}) || has_prefix("wang")) && has_seq({"dai", "le"})) {
         replace_first_v708(cands, "王鸡", "忘记");
         replace_first_v708(cands, "旺鸡", "忘记");
+        replace_first_v708(cands, "忘鸡", "忘记");
+        replace_first_v708(cands, "王记", "忘记");
         replace_first_v708(cands, "逮了", "带了");
+        replace_first_v708(cands, "带勒", "带了");
     }
 
     // 7) 订房：「先定义将」→「想订一间」（`da chuang fang` 语境）
     if (has_seq({"da", "chuang", "fang"})) {
         replace_first_v708(cands, "先定义将", "想订一间");
         replace_first_v708(cands, "定义见", "订一间");
+        replace_first_v708(cands, "定义间", "订一间");
+        replace_first_v708(cands, "顶一间", "订一间");
+        replace_first_v708(cands, "定一间", "订一间");
     }
 
     // 8) 「含早餐麻油没有床」→「吗有没有窗」
     if (has_seq({"zao", "can"})) {
         replace_first_v708(cands, "麻油", "吗有");
+        replace_first_v708(cands, "马有", "吗有");
+        replace_first_v708(cands, "吗又", "吗有");
         replace_first_v708(cands, "没有床", "没有窗");
         replace_first_v708(cands, "没有创", "没有窗");
     }
@@ -2930,7 +2954,11 @@ inline void fix_bank_hotel_v726(const std::string &line, std::vector<std::string
     // 9) 前台寄存：「季春」→「寄存」、「心里」→「行李」
     if (has_seq({"qian", "tai"})) {
         replace_first_v708(cands, "季春", "寄存");
+        replace_first_v708(cands, "积存", "寄存");
+        replace_first_v708(cands, "寄村", "寄存");
         replace_first_v708(cands, "心里", "行李");
+        replace_first_v708(cands, "行礼", "行李");
+        replace_first_v708(cands, "行里", "行李");
     }
 
     // 10) 空调遥控器「在那里」→「在哪里」
@@ -2939,15 +2967,29 @@ inline void fix_bank_hotel_v726(const std::string &line, std::vector<std::string
     // 11) 早餐时间「起点到酒店」→「七点到九点」
     if (has_seq({"zao", "can", "shi", "jian"})) {
         replace_first_v708(cands, "起点", "七点");
+        replace_first_v708(cands, "其点", "七点");
         replace_first_v708(cands, "酒店", "九点");
+        replace_first_v708(cands, "酒点", "九点");
+        replace_first_v708(cands, "就点", "九点");
+    }
+
+    // 10b) 押金「压进」→「押金」（`shua ka` / `tui fang` 语境；`ya jin` 已是正确词时不动）
+    if (has_seq({"ya", "jin"}) && (has_seq({"shua", "ka"}) || has_seq({"tui", "fang"}))) {
+        replace_first_v708(cands, "压进", "押金");
+        replace_first_v708(cands, "压金", "押金");
+        replace_first_v708(cands, "牙金", "押金");
     }
 
     // 11b) 加床「甲床」→「加床」（`ling wai shou fei` 语境；「甲床」是医学词但本域不会出现）
-    if (has_seq({"ling", "wai", "shou", "fei"})) replace_first_v708(cands, "甲床", "加床");
+    if (has_seq({"ling", "wai", "shou", "fei"})) {
+        replace_first_v708(cands, "甲床", "加床");
+        replace_first_v708(cands, "家床", "加床");
+    }
 
     // 12) 退房「东西拉下了」→「落下了」
     if (has_seq({"tui", "fang"}) && has_seq({"dong", "xi"})) {
         replace_first_v708(cands, "拉下", "落下");
+        replace_first_v708(cands, "辣下", "落下");
     }
 }
 
