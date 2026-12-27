@@ -2520,6 +2520,16 @@ check "qing jiang 第二字 江→将（仅分词输入）" \
 check "v0.9.707 期望与反例在表内" \
     bash -c 'grep -qF "qing zai mingtian xiawu zhiqian huifu	请在明天下午之前回复" scripts/path_consistency_test.sh && grep -qF "qing huifu shuju	请恢复数据" scripts/path_consistency_test.sh && grep -qF "gai cheng mingtian	改成明天" scripts/path_consistency_test.sh'
 
+# v0.9.708：ding ge→订个、cun dao→存到、tiaoxin→调薪（三组窄搭配）
+check "fix_phrase_pairs_v708 存在且两路径都调用" \
+    bash -c 'grep -qF "inline void fix_phrase_pairs_v708" cpp/pinyin_ime_cli.cpp && [ $(grep -cF "fix_phrase_pairs_v708(line, cands);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "v708 只对可枚举对象生效（ding ge / cun dao 白名单）" \
+    bash -c 'grep -qF "kBook[] = {\"huiyishi\", \"huiyiting\", \"can\", \"canting\"," cpp/pinyin_ime_cli.cpp && grep -qF "kStore[] = {\"gongxiang\", \"wenjianjia\", \"diannao\"," cpp/pinyin_ime_cli.cpp'
+check "v708 替换要求等字节（不造长度不同的候选）" \
+    bash -c 'grep -qF "if (w.size() != r.size()) return;" cpp/pinyin_ime_cli.cpp'
+check "v0.9.708 期望与反例在表内" \
+    bash -c 'grep -qF "ding ge huiyishi	订个会议室" scripts/path_consistency_test.sh && grep -qF "cun dao gongxiang	存到共享" scripts/path_consistency_test.sh && grep -qF "ding ge huamian	定格画面" scripts/path_consistency_test.sh && grep -qF "tiaoxin tongzhi	挑衅同志" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

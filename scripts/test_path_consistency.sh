@@ -203,6 +203,13 @@ qin() {
     if [ "\$1" = 'qing huifu shuju' ]; then echo '请恢复数据'; return 0; fi
     if [ "\$1" = 'qing jiang wenjian bei fen yi fen' ]; then echo '请将文件备份一份'; return 0; fi
     if [ "\$1" = 'gai cheng mingtian' ]; then echo '改成明天'; return 0; fi
+    # v0.9.708：ding ge→订个、cun dao→存到、tiaoxin→调薪（含三条反例）
+    if [ "\$1" = 'ding ge huiyishi' ]; then echo '订个会议室'; return 0; fi
+    if [ "\$1" = 'ding ge can' ]; then echo '订个餐'; return 0; fi
+    if [ "\$1" = 'cundao pangbian' ]; then echo '村道旁边'; return 0; fi
+    if [ "\$1" = 'cun dao gongxiang' ]; then echo '存到共享'; return 0; fi
+    if [ "\$1" = 'ding ge huamian' ]; then echo '定格画面'; return 0; fi
+    if [ "\$1" = 'tiaoxin tongzhi' ]; then echo '挑衅同志'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

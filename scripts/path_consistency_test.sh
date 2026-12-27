@@ -332,6 +332,12 @@ qing zai mingtian xiawu zhiqian huifu	请在明天下午之前回复
 qing huifu shuju	请恢复数据
 qing jiang wenjian bei fen yi fen	请将文件备份一份
 gai cheng mingtian	改成明天
+ding ge huiyishi	订个会议室
+ding ge can	订个餐
+cun dao gongxiang	存到共享
+ding ge huamian	定格画面
+tiaoxin tongzhi	挑衅同志
+cundao pangbian	村道旁边
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

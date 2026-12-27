@@ -809,6 +809,70 @@ inline void fix_leading_qing_v703(const std::string &line,
     }
 }
 
+// v0.9.708：三组「拼音分词明确、候选却是罕见词」的搭配修正。
+// 病例（25 行办公探针 m115/m116，两路径一致）：
+//   `qing bang wo ding ge huiyishi` → 请帮我**定格**会议室（应「订个」）
+//   `qing ba ziliao cun dao gongxiang wenjianjia` → 请把资料**村道**共享文件夹（应「存到」）
+//   `women gongsi xia ge yue tiaoxin` → 我们公司下个月**调心**（应「调薪」）
+// 为什么只做这三组：`定格`（定格画面）、`村道`（村道旁边）、`挑衅`（挑衅同志）都是真词，
+// 所以判据必须同时满足「分词明确」+「后接对象可枚举」/「候选里是那个非词」：
+//   - ding ge + {会议室/会客厅/餐/餐厅/机票/飞机票/酒/车} → 定格→订个（`ding ge huamian` 定格画面不动）
+//   - cun dao + {共享/文件夹/电脑/盘/网盘/手机} → 村道→存到（`cundao pangbian` 村道旁边不动）
+//   - 任一 token 为 tiaoxin 且候选含「调心」→ 调薪（「挑衅」不含「调心」，天然不误伤）
+// 三条都只换那一处，不重排、不造候选。
+inline std::vector<std::string> split_tokens_v708(const std::string &line) {
+    std::vector<std::string> toks;
+    std::string cur;
+    for (char c : line) {
+        if (c == ' ' || c == '\t') {
+            if (!cur.empty()) { toks.push_back(cur); cur.clear(); }
+        } else {
+            cur.push_back(c);
+        }
+    }
+    if (!cur.empty()) toks.push_back(cur);
+    return toks;
+}
+
+inline void replace_first_v708(std::vector<std::string> &cands,
+                               const char *wrong, const char *right) {
+    const std::string w(wrong), r(right);
+    if (w.size() != r.size()) return;   // 字节数必须相同，保证只换字不动长度
+    for (auto &c : cands) {
+        const size_t pos = c.find(w);
+        if (pos == std::string::npos) continue;
+        c.replace(pos, w.size(), r);
+    }
+}
+
+inline void fix_phrase_pairs_v708(const std::string &line,
+                                  std::vector<std::string> &cands) {
+    const auto toks = split_tokens_v708(line);
+    if (toks.empty()) return;
+    static const char *kBook[] = {"huiyishi", "huiyiting", "can", "canting",
+                                  "jipiao", "feijipiao", "jiu", "che"};
+    static const char *kStore[] = {"gongxiang", "wenjianjia", "diannao",
+                                   "pan", "wangpan", "shouji"};
+    for (size_t i = 0; i < toks.size(); ++i) {
+        if (toks[i] == "tiaoxin") replace_first_v708(cands, "调心", "调薪");
+        if (i + 2 < toks.size() && toks[i] == "ding" && toks[i + 1] == "ge") {
+            for (const char *o : kBook) {
+                if (toks[i + 2] == o) {
+                    replace_first_v708(cands, "定格", "订个");
+                    // `ding ge can` 修完是「订个残」——单字「残」也要换成「餐」（只在这个搭配里换）
+                    if (std::string(o) == "can") replace_first_v708(cands, "订个残", "订个餐");
+                    break;
+                }
+            }
+        }
+        if (i + 2 < toks.size() && toks[i] == "cun" && toks[i + 1] == "dao") {
+            for (const char *o : kStore) {
+                if (toks[i + 2] == o) { replace_first_v708(cands, "村道", "存到"); break; }
+            }
+        }
+    }
+}
+
 // v0.9.707：请求句句尾的 `huifu` 被取成「恢复」，用户要的是「回复」。
 // 病例：`qing zai mingtian xiawu zhiqian huifu` → 请在明天下午之前**恢复**。
 // 为什么能做这条：`恢复` 是不及物/需宾语的动词（恢复数据、恢复出厂），
@@ -4028,6 +4092,7 @@ int main(int argc, char **argv) {
             fix_zai_verb_v706(line, cands);
             fix_trailing_huifu_v707(line, cands);
             fix_gai_cheng_v707(line, cands);
+            fix_phrase_pairs_v708(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {
@@ -4884,6 +4949,7 @@ int main(int argc, char **argv) {
             fix_zai_verb_v706(line, cands);
             fix_trailing_huifu_v707(line, cands);
             fix_gai_cheng_v707(line, cands);
+            fix_phrase_pairs_v708(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {
