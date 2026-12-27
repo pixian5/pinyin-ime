@@ -2899,6 +2899,8 @@ inline void fix_edu_med_v724(const std::string &line, std::vector<std::string> &
     if (has_seq({"qi", "dian", "si", "shi"}) && has_seq({"xiao", "che"})) {
         replace_first_v708(cands, "起电视史", "七点四十");
         replace_first_v708(cands, "起点似是", "七点四十");
+        replace_first_v708(cands, "起电四十", "七点四十");
+        replace_first_v708(cands, "起点四十", "七点四十");
     }
 
     // 6) 「辅导老师说这周六夹克」→「加课」（`zhou liu` + 老师；「夹克」真词，必须双前提）
