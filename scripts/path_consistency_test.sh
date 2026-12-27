@@ -366,6 +366,16 @@ women dei zai xia ban qian jiao fu	我们得在下班前交付
 zhe shou ge zhen hao ting	这首歌真好听
 zhe ge wenti hen ma fan	这个问题很麻烦
 qing ba wenjian fa wo	请把文件发我
+shangwu shi dian kai hui	上午十点开会
+mingtian shangwu shi dian kai hui	明天上午十点开会
+shangwu shi dian de huiyi	上午十点的会议
+women shangwu shi dian jian	我们上午十点见
+xiawu liang dian jian	下午两点见
+shangwu shi dian jiancha shebei	上午十点检查设备
+liang dian jian de juli	两点间的距离
+shangwu huiyi gai dao xiawu	商务会议改到下午
+wo xiawu yao qu shangwu jiu dian	我下午要去商务酒店
+zhe duan huiyi hen zhen gui	这段回忆很珍贵
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

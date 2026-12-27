@@ -1113,6 +1113,28 @@ inline const std::unordered_map<std::string, std::vector<std::string>> &homo_tab
     return kHomo;
 }
 
+// v0.9.712：把 v710 内部的尾部白名单与「点/店/电」判断提到文件级，
+// 让「锚两字本身被解错」的修正（fix_anchor_misspell_v712）复用同一套判据，避免两表漂移。
+inline bool is_time_tail_v710(const std::string &h) {
+    static const std::vector<std::string> kTail = {
+        "开", "有", "去", "到", "见", "前", "半", "出", "上", "下", "吃", "回", "来",
+        "走", "聚", "碰", "集", "和", "跟", "谈", "聊", "看", "办", "做", "整", "左", "散",
+        // 「键」也放行：`ba dian jian` 会先出「八点键」，再由 fix_dian_jian_v710 补成「八点见」。
+        "键",
+        // v0.9.712：`women shangwu shi dian jian` → 我们上午**是点检**（应「十点见」）。
+        // 「十点检查」同样受益（原本只因「检」不在表里被漏掉）。
+        "检",
+        // v0.9.712：`shangwu shi dian de huiyi` → 商务试点的**回忆**（应「上午十点的会议」）。
+        "的",
+    };
+    for (const auto &t : kTail) if (h == t) return true;
+    return false;
+}
+
+inline bool is_dian_char_v710(const std::string &h) {
+    return h == "点" || h == "店" || h == "电";
+}
+
 inline void fix_time_numeral_v710(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -1126,17 +1148,9 @@ inline void fix_time_numeral_v710(const std::string &line, std::vector<std::stri
         {"dangtian", "当天"},
     };
     // 允许出现在「数词+点」之后的第 3 字：时间谓语/介词。不在表里一律不动（保守）。
-    static const std::vector<std::string> kTail = {
-        "开", "有", "去", "到", "见", "前", "半", "出", "上", "下", "吃", "回", "来",
-        "走", "聚", "碰", "集", "和", "跟", "谈", "聊", "看", "办", "做", "整", "左", "散",
-        // 「键」也放行：`ba dian jian` 会先出「八点键」，再由下面的 fix_dian_jian_v710 补成「八点见」。
-        "键",
-    };
-    auto tail_ok = [&](const std::string &h) {
-        for (const auto &t : kTail) if (h == t) return true;
-        return false;
-    };
-    auto is_dian = [](const std::string &h) { return h == "点" || h == "店" || h == "电"; };
+    // v0.9.712 起该白名单放在文件级 is_time_tail_v710()，与锚修正共用。
+    auto tail_ok = [](const std::string &h) { return is_time_tail_v710(h); };
+    auto is_dian = [](const std::string &h) { return is_dian_char_v710(h); };
 
     // 把「锚 + 误字2字 + 允许的尾字」替换成「锚 + 数词 + 点」，幂等（已是正确写法时不重复改）。
     auto rewrite_after_anchor = [&](const std::string &anchorCn, const std::string &numCn,
@@ -1292,7 +1306,9 @@ inline void fix_dian_jian_v710(const std::string &line, std::vector<std::string>
     }
     if (!hit) return;
     static const std::vector<std::string> kHead = {"点", "店", "电"};
-    static const std::vector<std::string> kTailJ = {"键", "建", "件", "健"};
+    // 「检」＝`women shangwu shi dian jian` → 我们上午十点**检**（应「十点见」）；
+    // 「十点检查」不是行尾，不受影响。
+    static const std::vector<std::string> kTailJ = {"键", "建", "件", "健", "检", "间"};
     for (auto &c : cands) {
         size_t p = 0;
         while (p + 6 <= c.size()) {
@@ -1332,6 +1348,104 @@ inline void fix_trailing_dao_chang_v710(const std::string &line, std::vector<std
         if (c.size() >= 6 && c.compare(c.size() - 6, 6, "道场") == 0) c.replace(c.size() - 6, 6, "到场");
     }
 }
+
+// v0.9.712：时间锚**两字本身**被解错。
+// 病例：`shangwu shi dian kai hui` → 商务**试点**开会（应「上午十点开会」）——
+//       候选里根本没有「上午」二字，v710 的 rewrite_after_anchor 找不到锚，整条修不到。
+// 门槛（缺一不改）：
+//   1. token 序列里确有 `shangwu + 数词 + dian` 紧邻（用户真的说了「上午」）；
+//   2. 候选里出现锚的同音错写（商务/尚武/上岗/晌午…）+ 该数词同音字 + 点/店/电 + 允许尾字（或行尾）；
+//   3. 该错写**位于行首**，或紧前是另一个时间词（明天/今天/下午…）。
+//      第 3 条是为了不动「我上午要去商务酒店」（前一字是「去」）。
+// 只改锚这两字，数词与「点」交给随后执行的 fix_time_numeral_v710（因此本函数必须排在它**之前**）。
+inline void fix_anchor_misspell_v712(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.size() < 3) return;
+
+    std::string numCn;
+    std::string numTok;
+    bool hit = false;
+    for (size_t i = 0; i + 2 < tk.size(); ++i) {
+        if (tk[i] != "shangwu" || tk[i + 2] != "dian") continue;
+        if (!is_numeral_token_v710(tk[i + 1], numCn)) continue;
+        numTok = tk[i + 1];
+        hit = true;
+        break;
+    }
+    if (!hit) return;
+    const auto &homos = homo_table_v710();
+    const auto hi = homos.find(numTok);
+    if (hi == homos.end()) return;
+
+    // 「上午」被解成这些两字词（全部与 shangwu 同音）。只收常见误写，宁少不多。
+    static const std::vector<std::string> kMiss = {
+        "商务", "尚武", "上岗", "晌午", "上屋", "伤吾", "尚书",
+    };
+    static const std::vector<std::string> kPrevTime = {
+        "明天", "今天", "昨天", "后天", "每天", "当天", "上午", "下午", "晚上",
+        "早上", "中午", "凌晨", "早晨",
+    };
+
+    for (auto &c : cands) {
+        for (const auto &m : kMiss) {
+            size_t p = 0;
+            while ((p = c.find(m, p)) != std::string::npos) {
+                const size_t q = p + m.size();
+                if (q + 6 > c.size()) { p = q; continue; }
+                bool prevIsTime = false;
+                if (p >= 6) {
+                    const std::string pre = c.substr(p - 6, 6);
+                    for (const auto &t : kPrevTime) {
+                        if (pre == t) { prevIsTime = true; break; }
+                    }
+                }
+                if (p != 0 && !prevIsTime) { p = q; continue; }
+                const std::string h1 = c.substr(q, 3);
+                const std::string h2 = c.substr(q + 3, 3);
+                const std::string h3 = (q + 9 <= c.size()) ? c.substr(q + 6, 3) : std::string();
+                const bool homo = std::find(hi->second.begin(), hi->second.end(), h1) != hi->second.end();
+                if (homo && is_dian_char_v710(h2) && (h3.empty() || is_time_tail_v710(h3))) {
+                    c.replace(p, m.size(), "上午");
+                    p += 6;
+                    continue;
+                }
+                p = q;
+            }
+        }
+    }
+}
+
+// v0.9.712：`shangwu shi dian de huiyi` → 上午十点的**回忆**（应「会议」）。
+// 只在 token 紧邻是 `dian` + `de` + `huiyi`、且候选里是「点/店/电 + 的回忆」时替换，
+// 「童年的回忆」「这段回忆」不含「点的回忆」，一个字都不动。
+inline void fix_dian_de_huiyi_v712(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    bool hit = false;
+    for (size_t i = 0; i + 2 < tk.size(); ++i) {
+        if (tk[i] == "dian" && tk[i + 1] == "de" && tk[i + 2] == "huiyi") { hit = true; break; }
+    }
+    if (!hit) return;
+    static const std::vector<std::string> kHead = {"点", "店", "电"};
+    for (auto &c : cands) {
+        size_t p = 0;
+        while ((p = c.find("的回忆", p)) != std::string::npos) {
+            if (p >= 3) {
+                const std::string head = c.substr(p - 3, 3);
+                if (std::find(kHead.begin(), kHead.end(), head) != kHead.end()) {
+                    c.replace(p, 9, "的会议");
+                    p += 9;
+                    continue;
+                }
+            }
+            p += 9;
+        }
+    }
+}
+
 
 // v0.9.711：五条「分词明确、候选里是另一个词/错字」的窄搭配（25 行办公探针 m124/m125）。
 //   1) `fa`+`wo`/`fa`+`ni`：「伐我/乏我/伐你/乏你」都不是真词 → 换回「发我/发你」。
@@ -1436,9 +1550,11 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_phrase_pairs_v708(line, cands);
     fix_phrase_pairs_v709(line, cands);
     fix_trailing_room_v705(line, cands);
+    fix_anchor_misspell_v712(line, cands);  // 必须先于 v710：先把「锚」修对，再让 v710 修数词
     fix_time_numeral_v710(line, cands);
     fix_tiqian_fenzhong_v710(line, cands);
     fix_dian_qian_v710(line, cands);
+    fix_dian_de_huiyi_v712(line, cands);
     fix_dian_jian_v710(line, cands);
     fix_trailing_dao_chang_v710(line, cands);
     fix_pairs_v711(line, cands);

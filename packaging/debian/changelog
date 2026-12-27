@@ -1,3 +1,15 @@
+pinyin-ime (0.9.712-1) unstable; urgency=medium
+
+  * v0.9.712：时间锚**两字本身**被解错（`shangwu shi dian kai hui` → 商务试点开会，应「上午十点开会」）。
+    候选里没有「上午」二字，v0.9.710 的 rewrite_after_anchor 找不到锚 → 新增 fix_anchor_misspell_v712，
+    在 v710 **之前**执行：token 有 `shangwu + 数词 + dian` 紧邻、候选里是「商务/尚武/上岗/晌午… +
+    数词同音字 + 点店电 + 允许尾字」、且该错写位于行首或紧前是时间词时才把锚换回「上午」。
+  * 顺带：尾部白名单与「点店电」判断提到文件级 is_time_tail_v710 / is_dian_char_v710（v710 与锚修正共用，
+    避免两表漂移）；白名单补「的」「检」，「点检/点间」行尾补成「点见」；新增 fix_dian_de_huiyi_v712
+    （「点/店/电 + 的回忆」→「的会议」）。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sun, 27 Dec 2026 12:50:00 +0800
+
 pinyin-ime (0.9.711-1) unstable; urgency=medium
 
   * v0.9.711：五条窄搭配（伐我→发我 / 这歌→这个 / 定义张→订一张 / 加班到X点 / 教辅→交付）。

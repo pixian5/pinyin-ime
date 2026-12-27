@@ -2568,6 +2568,18 @@ check "v711 罚我不在替换表（ta fa wo le 不动）" \
 check "v0.9.711 期望与反例在表内" \
     bash -c 'grep -qF "qing ba huiyi jilu zhengli hao fa wo	请把会议记录整理好发我" scripts/path_consistency_test.sh && grep -qF "women dei zai xia ban qian jiao fu	我们得在下班前交付" scripts/path_consistency_test.sh && grep -qF "wo jia ban dao shi dian	我加班到十点" scripts/path_consistency_test.sh && grep -qF "wo jia ban dao xin fangzi	我家搬到新房子" scripts/path_consistency_test.sh && grep -qF "wo yao qu jiu dian	我要去酒店" scripts/path_consistency_test.sh'
 
+# v0.9.712：时间锚两字被解错（shangwu→商务）时的修正与共用判据
+check "fix_anchor_misspell_v712 存在且排在 v710 之前" \
+    bash -c 'grep -qF "inline void fix_anchor_misspell_v712" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_anchor_misspell_v712(line, cands);" cpp/pinyin_ime_cli.cpp && awk "/fix_anchor_misspell_v712\(line, cands\);/{a=NR} /fix_time_numeral_v710\(line, cands\);/{b=NR} END{exit !(a>0 && b>0 && a<b)}" cpp/pinyin_ime_cli.cpp'
+check "v712 尾部白名单与点店电判断已提到文件级（v710 与锚修正共用" \
+    bash -c 'grep -qF "inline bool is_time_tail_v710" cpp/pinyin_ime_cli.cpp && grep -qF "inline bool is_dian_char_v710" cpp/pinyin_ime_cli.cpp'
+check "v712 锚误写表含商务、且门槛要求行首或前一字是时间词" \
+    bash -c 'grep -qF "\"商务\", \"尚武\", \"上岗\"" cpp/pinyin_ime_cli.cpp && grep -qF "if (p != 0 && !prevIsTime) { p = q; continue; }" cpp/pinyin_ime_cli.cpp'
+check "v712 回忆→会议 只在「点/店/电 + 的回忆」时改" \
+    bash -c 'grep -qF "inline void fix_dian_de_huiyi_v712" cpp/pinyin_ime_cli.cpp && grep -qF "的会议" cpp/pinyin_ime_cli.cpp'
+check "v0.9.712 期望与反例在表内" \
+    bash -c 'grep -qF "shangwu shi dian kai hui	上午十点开会" scripts/path_consistency_test.sh && grep -qF "shangwu shi dian jiancha shebei	上午十点检查设备" scripts/path_consistency_test.sh && grep -qF "shangwu huiyi gai dao xiawu	商务会议改到下午" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

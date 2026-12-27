@@ -241,6 +241,17 @@ qin() {
     if [ "\$1" = 'zhe shou ge zhen hao ting' ]; then echo '这首歌真好听'; return 0; fi
     if [ "\$1" = 'zhe ge wenti hen ma fan' ]; then echo '这个问题很麻烦'; return 0; fi
     if [ "\$1" = 'qing ba wenjian fa wo' ]; then echo '请把文件发我'; return 0; fi
+    # v0.9.712：时间锚「上午」被解成「商务」+ 数词/点 全套修正（含「十点检查」「回忆」反例）
+    if [ "\$1" = 'shangwu shi dian kai hui' ]; then echo '上午十点开会'; return 0; fi
+    if [ "\$1" = 'mingtian shangwu shi dian kai hui' ]; then echo '明天上午十点开会'; return 0; fi
+    if [ "\$1" = 'shangwu shi dian de huiyi' ]; then echo '上午十点的会议'; return 0; fi
+    if [ "\$1" = 'women shangwu shi dian jian' ]; then echo '我们上午十点见'; return 0; fi
+    if [ "\$1" = 'xiawu liang dian jian' ]; then echo '下午两点见'; return 0; fi
+    if [ "\$1" = 'shangwu shi dian jiancha shebei' ]; then echo '上午十点检查设备'; return 0; fi
+    if [ "\$1" = 'liang dian jian de juli' ]; then echo '两点间的距离'; return 0; fi
+    if [ "\$1" = 'shangwu huiyi gai dao xiawu' ]; then echo '商务会议改到下午'; return 0; fi
+    if [ "\$1" = 'wo xiawu yao qu shangwu jiu dian' ]; then echo '我下午要去商务酒店'; return 0; fi
+    if [ "\$1" = 'zhe duan huiyi hen zhen gui' ]; then echo '这段回忆很珍贵'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi
