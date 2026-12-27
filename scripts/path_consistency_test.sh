@@ -779,6 +779,26 @@ zhi wu bian dong xu yao zhong xin qian ding he tong	职务变动需要重新签�
 nian zhong kao he you xiu zhe jiang huo de jiang jin	年终考核优秀者将获得奖金
 qing zai xi tong zhong ti jiao diao xiu shen qing	请在系统中提交调休申请
 ren shi dang an xu yao ji shi geng xin	人事档案需要及时更新
+wo men xu yao jian li yi tao zhi du	我们需要建立一套制度
+ji suan gong shi ru xia	计算公式如下
+wo mai le yi jin li zhi	我买了一斤荔枝
+pei xun zhong xin zai san lou	培训中心在三楼
+ta de gong zuo jing li hen feng fu	他的工作经历很丰富
+zhe jiang fen gong si xia yue kai ye	浙江分公司下月开业
+ming tian you yi chang hui yi	明天有一场会议
+zhe ge shi dian xiang mu hen zhong yao	这个试点项目很重要
+ben yue kao qin zheng chang	本月考勤正常
+qing jia xu yao ti qian shen qing	请假需要提前申请
+diao xiu shen qing yi pi zhun	调休申请已批准
+li zhi zheng ming yi kai ju	离职证明已开具
+jian li qing fu shang jin zhao	简历请附上近照
+nian jia hai sheng wu tian	年假还剩五天
+jia ban xu yao ti qian shen qing	加班需要提前申请
+kao qin yi chang xu yao shuo ming	考勤异常需要说明
+ji xiao gong shi xu yao he shi	绩效工时需要核实
+qing gui huan gong pai he men jin ka	请归还工牌和门禁卡
+ta de li zhi yuan yin shi shen me	他的离职原因是什么
+qing zai san ge yue nei wan cheng kao he	请在三个月内完成考核
 jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校
 kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始
 kuai di song da hou lian xi ke hu que ren shou huo	快递送达后联系客户确认收货

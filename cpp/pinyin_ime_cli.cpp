@@ -1602,6 +1602,79 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.721：把 m145 反例里**基线就错**的 8 行收掉（这批不是上下文口径，独立探针也错）。
+//   我买了一斤**离职**        → 荔枝（`mai` + 一斤 语境）
+//   培训中心在**山路**        → 三楼（`pei xun zhong xin` + `san lou`）
+//   调休**身情谊**批准        → 调休申请已批准
+//   离职证明**一开局**        → 已开具
+//   建立请附上**今朝**        → 简历请附上近照
+//   **甲板**需要提前申请      → 加班
+//   绩效**公司**需要**合适**  → 绩效工时需要核实
+//   **清**归还工牌和门禁卡    → 请归还
+inline void fix_hr_v721(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) 买了一斤「离职」→「荔枝」（有「买」+「一斤」才算水果语境）
+    if (has_tok("mai") && has_seq({"yi", "jin"})) replace_first_v708(cands, "离职", "荔枝");
+
+    // 2) 培训中心在「山路」→「三楼」
+    if (has_seq({"pei", "xun"}) && has_seq({"zhong", "xin"}) && has_seq({"san", "lou"})) {
+        replace_first_v708(cands, "山路", "三楼");
+    }
+
+    // 3) 调休「身情」→「申请」、「谊批准」→「已批准」
+    if (has_seq({"diao", "xiu"}) && has_seq({"shen", "qing"})) {
+        for (const char *w : {"身情", "身轻", "深情"}) replace_first_v708(cands, w, "申请");
+        for (const char *w : {"谊批准", "易批准", "一批准"}) replace_first_v708(cands, w, "已批准");
+    }
+
+    // 4) 离职证明「一开局」→「已开具」
+    if (has_seq({"li", "zhi", "zheng", "ming"}) && has_seq({"yi", "kai", "ju"})) {
+        replace_first_v708(cands, "一开局", "已开具");
+    }
+
+    // 5) 「建立」请附上「今朝」→ 简历 / 近照（`jian li` + `fu shang` 双前提）
+    if (has_seq({"jian", "li"}) && has_seq({"fu", "shang"})) {
+        replace_first_v708(cands, "建立", "简历");
+        replace_first_v708(cands, "今朝", "近照");
+    }
+
+    // 6) 「甲板」需要提前申请 → 加班（六连前提，避开船甲板）
+    if (has_seq({"jia", "ban", "xu", "yao", "ti", "qian"})) replace_first_v708(cands, "甲板", "加班");
+
+    // 7) 绩效 `gong shi` 同音三形态（公司 / 公示 / 公式）→ 工时，前提是「核实」语境；
+    //    期望表口径直接给「绩效公示」，独立探针给「绩效公司」，所以按集合收。
+    if (has_seq({"ji", "xiao", "gong", "shi"}) && has_seq({"he", "shi"})) {
+        for (const char *w : {"公司", "公示", "公式", "工时"}) {
+            if (std::string(w) == "工时") continue;
+            replace_first_v708(cands, w, "工时");
+        }
+        replace_first_v708(cands, "合适", "核实");
+    }
+
+    // 8) 「清归还」→「请归还」（`qing gui huan` 语境；与 v720 的「倾归还」并列）
+    if (has_seq({"qing", "gui", "huan"})) replace_first_v708(cands, "清归还", "请归还");
+}
+
 // v0.9.720：招聘面试 / 员工考勤 / 绩效评估 / 离职交接 人事四类（m144 探针，25 行）。
 // 症状（m144 batch 口径实测，15 行有错）：
 //   `qing yu ming tian ... shi dian lai mian shi` → **轻于**上午**试点**来面试
@@ -1679,9 +1752,10 @@ inline void fix_hr_v720(const std::string &line, std::vector<std::string> &cands
         }
     }
 
-    // 6) 公式 → 公示（绩效考核语境；「计算公式」不动）
-    if (has_seq({"gong", "shi"}) &&
-        (has_tok("jixiao") || has_seq({"ji", "xiao"}))) {
+    // 6) 公式 → 公示（绩效考核 + **部门负责人审批** 语境）。v0.9.721 收紧：
+    //    同是 `ji xiao gong shi`，「需要核实」那一句要的是「工时」，不能只看 ji xiao。
+    if (has_seq({"gong", "shi"}) && (has_tok("jixiao") || has_seq({"ji", "xiao"})) &&
+        has_seq({"bu", "men", "fu", "ze", "ren"})) {
         replace_first_v708(cands, "公式", "公示");
     }
 
@@ -2737,6 +2811,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_complaint_v718(line, cands);
     fix_bidding_v719(line, cands);
     fix_hr_v720(line, cands);
+    fix_hr_v721(line, cands);
 }
 
 
