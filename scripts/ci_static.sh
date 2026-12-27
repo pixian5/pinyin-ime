@@ -2595,8 +2595,8 @@ check "fix_terms_v714 存在且已并入统一入口" \
     bash -c 'grep -qF "inline void fix_terms_v714" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_terms_v714(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v714 岩手→验收 排除「岩手县」" \
     bash -c 'grep -qF "if (next == \"县\") { p += 6; continue; }" cpp/pinyin_ime_cli.cpp'
-check "v714 生于→剩余 只在同行有 nianjia 时生效" \
-    bash -c 'grep -qF "if (has_tok(\"shengyu\")) replace_first_v708(cands, \"生于\", \"剩余\");" cpp/pinyin_ime_cli.cpp'
+check "v714 生于→剩余 只在同行有 nianjia 时生效（v718 起兼容 sheng+yu 分词形态）" \
+    bash -c 'grep -qF "if (has_tok(\"shengyu\") || has_pair(\"sheng\", \"yu\"))" cpp/pinyin_ime_cli.cpp'
 check "v714 yanshou 被切成 yan+shou 也认" \
     bash -c 'grep -qF "has_tok(\"yanshou\") || has_pair(\"yan\", \"shou\")" cpp/pinyin_ime_cli.cpp'
 check "v0.9.714 期望与反例在表内" \
@@ -2631,6 +2631,17 @@ check "v717 差旅费按同音集合扫描（不再逐个白名单）" \
     bash -c 'grep -qF "kCha = {\"差\", \"茶\", \"岔\", \"插\"" cpp/pinyin_ime_cli.cpp && grep -qF "okCha && okLv && okFei" cpp/pinyin_ime_cli.cpp'
 check "v0.9.717 期望与反例在表内" \
     bash -c 'grep -qF "ji yao fa dao qun li le ma	纪要发到群里了吗" scripts/path_consistency_test.sh && grep -qF "chao guo wu qian yuan xu yao zong jing li shen pi	超过五千元需要总经理审批" scripts/path_consistency_test.sh && grep -qF "chao guo yuan lai de yu qi	超过原来的预期" scripts/path_consistency_test.sh && grep -qF "fu xing min zu wen hua	复兴民族文化" scripts/path_consistency_test.sh'
+
+check "v718 词表类 has_tok 必须配 has_pair/has_seq（双形态守卫，能抓出 v714/v717 那类「规则写了不生效」）" \
+    python3 -S scripts/check_token_pairing.py cpp/pinyin_ime_cli.cpp
+check "v718 客户投诉/售后/报价/订单变更 四类规则挂链尾" \
+    bash -c 'grep -qF "fix_complaint_v718(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "fix_office_v717(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v718 单价/重新/含税/两千件/下周五/赔付/售后单/经核 的等字节替换都在" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"单家\", \"单价\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"中心确认\", \"重新确认\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"翻水\", \"含税\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"年前将\", \"两千件\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"下周物\", \"下周五\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"陪护\", \"赔付\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"守护当上\", \"售后单上\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"精河\", \"经核\");" cpp/pinyin_ime_cli.cpp'
+check "v718 电子邮箱语境补清发/抬头斜/胎头 三形态" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"清发\", \"请发\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"抬头斜\", \"抬头写\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"胎头\", \"抬头\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.718 期望与反例在表内" \
+    bash -c 'grep -qF "qing bao jia dan jia he zong jia	请报价单价和总价" scripts/path_consistency_test.sh && grep -qF "bao jia you xiao qi wei shi wu tian	报价有效期为十五天" scripts/path_consistency_test.sh && grep -qF "shu liang bian geng wei liang qian jian	数量变更为两千件" scripts/path_consistency_test.sh && grep -qF "xi tong gu zhang hou hui fu dao chu li qian de zhuang tai	系统故障后恢复到处理前的状态" scripts/path_consistency_test.sh && grep -qF "wo si de di zhi yi jing geng xin qing cha shou	我司的地址已经更新请查收" scripts/path_consistency_test.sh'
 
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2

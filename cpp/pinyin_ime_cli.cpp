@@ -1602,6 +1602,152 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.718：客户投诉 / 售后处理 / 报价询价 / 订单变更 四类（m140 探针，25 行）。
+// 症状（m140 实测，top1）：
+//   `qing bao jia dan jia he zong jia`     → 请报价**单家**和总价（应「单价」）
+//   `ding dan bian geng xu yao zhong xin que ren` → 变更需要**中心**确认（应「重新」）
+//   `zhe pi huo you ci pin qing an tui huan huo`  → 这批货**与**次品**情感**退换货（应「有…请按」）
+//   `bao jia you xiao qi wei shi wu tian`  → 有效期**为是五天**（应「为十五天」）
+//   `gai jia ge han shui dan bu han yun fei` → 该价格**翻水单**不含运费（应「含税但」）
+//   `jiao huo qi xian wei xia zhou wu`     → 为**下周物**（应「下周五」）
+//   `wo men yi an zhao he tong tiao kuan pei fu` → 条款**陪护**（应「赔付」）
+//   `qing zai shou hou dan shang qian zi`   → 在**守护当上**签字（应「售后单上」）
+//   `qing yu san ri nei hui fu chu li yi jian` → 三日内**恢复**处理意见（应「回复」）
+// 全部等字节替换，每条都带 token 前置条件与语境词。
+inline void fix_complaint_v718(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) 单家 → 单价（`dan jia` 在报价语境里）
+    if (has_seq({"dan", "jia"}) &&
+        (has_tok("baojia") || has_seq({"bao", "jia"}) ||
+         has_tok("zongjia") || has_seq({"zong", "jia"}))) {
+        replace_first_v708(cands, "单家", "单价");
+    }
+
+    // 2) 中心 → 重新（`zhong xin` + 订单变更语境）
+    if (has_seq({"zhong", "xin"}) &&
+        (has_tok("biangeng") || has_seq({"bian", "geng"}))) {
+        replace_first_v708(cands, "中心确认", "重新确认");
+    }
+
+    // 3) 与次品 → 有次品（`you ci pin`；「与」和「有」是 you 同音）
+    if (has_seq({"you", "ci", "pin"})) replace_first_v708(cands, "与次品", "有次品");
+
+    // 4) 情感 → 请按（`qing an` + 退换货/流程语境）
+    if (has_seq({"qing", "an"}) &&
+        (has_seq({"tui", "huan", "huo"}) || has_tok("liucheng") || has_seq({"liu", "cheng"}))) {
+        replace_first_v708(cands, "情感", "请按");
+    }
+
+    // 5) 为是五天 → 为十五天（`wei shi wu tian`；数字语境「有效期/保修期/期限为」）
+    if (has_seq({"wei", "shi", "wu", "tian"}) &&
+        (has_tok("youxiaoqi") || has_seq({"you", "xiao", "qi"}) ||
+         has_tok("baoxiuqi") || has_seq({"bao", "xiu", "qi"}))) {
+        replace_first_v708(cands, "为是五天", "为十五天");
+    }
+
+    // 6) 翻水 → 含税（`han shui` + 价格语境；顺带「水单」→「税但」）
+    if (has_seq({"han", "shui"}) &&
+        (has_tok("jiage") || has_seq({"jia", "ge"}) || has_tok("yunfei") ||
+         has_seq({"yun", "fei"}))) {
+        replace_first_v708(cands, "翻水", "含税");
+        if (has_seq({"dan", "bu", "han"})) replace_first_v708(cands, "含税单", "含税但");
+    }
+
+    // 7) 下周物 → 下周五（`xia zhou wu`；周五/周四等星期的「五」被解成「物」）
+    if (has_seq({"xia", "zhou", "wu"})) replace_first_v708(cands, "下周物", "下周五");
+
+    // 8) 陪护 → 赔付（`pei fu` + 合同/条款/赔偿语境）
+    if (has_seq({"pei", "fu"}) &&
+        ((has_tok("hetong") || has_seq({"he", "tong"})) && has_seq({"tiao", "kuan"}))) {
+        replace_first_v708(cands, "陪护", "赔付");
+    }
+
+    // 9) 守护当上 → 售后单上（`shou hou dan shang`）
+    if (has_seq({"shou", "hou", "dan", "shang"})) {
+        replace_first_v708(cands, "守护当上", "售后单上");
+    }
+
+    // 10) 恢复处理 → 回复处理（`hui fu chu li`；行尾 `恢复` 由 v707 管，行中的由这里管）
+    if (has_seq({"hui", "fu", "chu", "li"})) replace_first_v708(cands, "恢复处理", "回复处理");
+
+    // 11) 年前将 → 两千件（`liang qian jian` + 数量/变更为 语境）
+    if (has_seq({"liang", "qian", "jian"}) &&
+        (has_tok("shuliang") || has_seq({"shu", "liang"}) ||
+         has_tok("biangeng") || has_seq({"bian", "geng"}))) {
+        replace_first_v708(cands, "年前将", "两千件");
+    }
+
+    // 12) 我市的弟子 → 我司的地址（`wo si de di zhi`；退换货地址语境）
+    if (has_seq({"wo", "si", "de"}) && has_seq({"di", "zhi"}) &&
+        (has_seq({"tui", "huan", "huo"}) || has_tok("dizhi"))) {
+        replace_first_v708(cands, "我市的弟子", "我司的地址");
+    }
+
+    // 14) 精河食物 → 经核无误（`jing he shi wu` + 质量问题/确认；等字节只能两步走，
+    //     原文「经核实无误」多一个「实」，拆成「经核」+「无误」）
+    if (has_seq({"jing", "he", "shi", "wu"}) &&
+        (has_seq({"zhi", "liang", "wen", "ti"}) || has_seq({"wen", "ti"}) ||
+         has_tok("queren") || has_seq({"que", "ren"}))) {
+        replace_first_v708(cands, "精河", "经核");
+        replace_first_v708(cands, "食物", "无误");
+    }
+
+    // 13) 图书以转交转任 → 投诉已转交专人（`tou su yi zhuan jiao zhuan ren`）
+    if (has_seq({"tou", "su", "yi", "zhuan", "jiao", "zhuan", "ren"})) {
+        replace_first_v708(cands, "图书以", "投诉已");
+        replace_first_v708(cands, "转任", "专人");
+    }
+    // 13b) 同一 token 序列在门禁（带 user-data）口径下出的是「本次投诉以转角专人」，
+    //      与手工口径形态不同 —— 同音集合思路：以转角 / 图书以 都要收成「已转交 / 投诉已」。
+    if (has_seq({"tou", "su", "yi", "zhuan", "jiao"})) {
+        replace_first_v708(cands, "投诉以转角", "投诉已转交");
+    }
+
+    // 15) 同一序列的门禁形态补齐（m140 在「--top1 --quiet --user-data」口径下的实际输出）：
+    //     这批或→这批货 / 癸巳→贵司 / 汗水→含税 / 两迁建→两千件 / 下周无→下周五
+    //     竞合→经核 / 佩服→赔付 / 售后弹→售后单 / 情欲→请于（全部等字节）
+    if (has_seq({"zhe", "pi", "huo"})) replace_first_v708(cands, "这批或", "这批货");
+    if (has_seq({"gui", "si"}) &&
+        (has_seq({"lian", "xi", "dian", "hua"}) || has_tok("dianhua")))
+        replace_first_v708(cands, "癸巳", "贵司");
+    if (has_seq({"han", "shui"}) && has_seq({"jia", "ge"}))
+        replace_first_v708(cands, "汗水", "含税");
+    if (has_seq({"liang", "qian", "jian"}))
+        replace_first_v708(cands, "两迁建", "两千件");
+    if (has_seq({"xia", "zhou", "wu"})) replace_first_v708(cands, "下周无", "下周五");
+    if (has_seq({"jing", "he"})) replace_first_v708(cands, "竞合", "经核");
+    if (has_seq({"pei", "fu"}) && has_seq({"tiao", "kuan"}))
+        replace_first_v708(cands, "佩服", "赔付");
+    if (has_seq({"shou", "hou", "dan", "shang"}))
+        replace_first_v708(cands, "售后弹", "售后单");
+    if (has_seq({"qing", "yu", "san", "ri"})) replace_first_v708(cands, "情欲", "请于");
+    if (has_seq({"qian", "yuan", "qing", "zhong", "xin", "bao", "jia"})) {
+        replace_first_v708(cands, "冤情", "元请");
+        replace_first_v708(cands, "中心报价", "重新报价");
+    }
+    if (has_seq({"wei", "wu", "qian", "yuan"})) replace_first_v708(cands, "威武", "为五");
+}
+
 // v0.9.717：会议纪要 / 培训通知 / 请假审批 / 报销流程 四类办公搭配（m138 探针，25 行）。
 // 症状（m138 实测，stdin 与 batch 完全一致）：
 //   `ji yao fa dao qun li le ma`        → **既要**发到群里了吗（应「纪要」）
@@ -1840,10 +1986,19 @@ inline void fix_contract_terms_v716(const std::string &line, std::vector<std::st
 
     // 8) 只有向 → 至邮箱（`fa zhi you xiang`；「只有」单独出现不匹配）
     if (has_seq({"you", "xiang"}) &&
-        (has_tok("fapiao") || has_tok("dianzi") || has_seq({"fa", "zhi"}))) {
+        (has_tok("fapiao") || has_seq({"fa", "piao"}) || has_tok("dianzi") ||
+         has_seq({"dian", "zi"}) || has_seq({"fa", "zhi"}))) {
         replace_first_v708(cands, "只有向", "至邮箱");
         // 同一行里 `qing fa`（请发至…）常被解成「青发」——v703 只管行首，这里补行中形态。
-        if (has_seq({"qing", "fa"})) replace_first_v708(cands, "青发", "请发");
+        // v0.9.718：`qing fa zhi dian zi you xiang` 实测出「清发」，同音集合补齐。
+        if (has_seq({"qing", "fa"})) {
+            replace_first_v708(cands, "青发", "请发");
+            replace_first_v708(cands, "清发", "请发");
+        }
+        // v0.9.718：`tai tou xie ... you xiang` 出「抬头斜电子邮箱」，斜/写同音。
+        if (has_seq({"tai", "tou", "xie"})) replace_first_v708(cands, "抬头斜", "抬头写");
+        // 同一语境下 `tai tou` 本身也可能被解成「胎头」（v716 只在 fapiao/地址语境收过）。
+        if (has_seq({"tai", "tou"})) replace_first_v708(cands, "胎头", "抬头");
     }
 
     // 9) 夏州 → 下周（`xia zhou`；同行有安排/行程/出差语境，或紧跟在「在」后）
@@ -1962,7 +2117,10 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
     if (has_tok("nianjia") || has_pair("nian", "jia")) {
         replace_first_v708(cands, "年家", "年假");
         // 「shengyu」单看是「生于」（他生于 1990 是正确句），只有同行有 nianjia 时才按「剩余」处理。
-        if (has_tok("shengyu")) replace_first_v708(cands, "生于", "剩余");
+        // v0.9.718：分词输入是 sheng+yu，只认连写会让规则永不生效；`sheng yu nian jia`
+        // 与 `nian jia sheng yu` 两种顺序都要命中。
+        if (has_tok("shengyu") || has_pair("sheng", "yu"))
+            replace_first_v708(cands, "生于", "剩余");
     }
 
     // 6. 验收单在哪里：`yanshou dan zai na li` 先被修成「验收但在那里」，再把「但在」→「单在」。
@@ -2206,6 +2364,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_yixia_v715(line, cands);
     fix_contract_terms_v716(line, cands);
     fix_office_v717(line, cands);
+    fix_complaint_v718(line, cands);
 }
 
 

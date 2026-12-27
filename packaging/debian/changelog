@@ -1,3 +1,19 @@
+pinyin-ime (0.9.718-1) unstable; urgency=medium
+
+  * v0.9.718：客户投诉 / 售后处理 / 报价询价 / 订单变更 四类搭配
+    （m140 探针 25 行）新增 fix_complaint_v718：单价 / 重新确认 / 有次品 /
+    请按退换货 / 为十五天 / 含税但 / 下周五 / 赔付 / 售后单上 / 回复处理 /
+    两千件 / 我司的地址 / 投诉已转交专人 / 经核无误。
+  * 修 v0.9.717 漏：电子邮箱语境的「清发→请发」「抬头斜→抬头写」「胎头→抬头」。
+  * 修 v714 老坑：`shengyu` 只认连写，`sheng yu nian jia` 分词输入下「生于→剩余」
+    永不生效，现兼容两 token。
+  * 新增门禁守卫 scripts/check_token_pairing.py：词表类 has_tok 必须配
+    has_pair/has_seq（在 v0.9.716 源码上能抓出 4 处真缺陷）。
+  * 门禁：单测 1275 / 期望 486→518（不符 0）/ 假 CLI 8/8 / 快照 0 差异 /
+    m100 仅第 39 行 / ci_static 1321→1326。
+
+ -- pixian <pixian5@users.noreply.github.com>  Sun, 27 Dec 2026 20:40:00 +0800
+
 pinyin-ime (0.9.717-1) unstable; urgency=medium
 
   * v0.9.717：会议纪要 / 培训通知 / 请假审批 / 报销流程 四类办公搭配（新增 fix_office_v717，m138 探针 25 行）。

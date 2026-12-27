@@ -585,6 +585,37 @@ qin() {
         3.5kg) echo "3.5千克 = 3500克" ;;
         admin@x.com) echo "admin@x.com" ;;
         www.baidu.com) echo "www.baidu.com" ;;
+        'ke hu tou su fan ying chan pin you wen ti') echo "客户投诉反映产品有问题" ;;
+        'shou hou chu li xu yao ti gong ding dan hao') echo "售后处理需要提供订单号" ;;
+        'qing bao jia dan jia he zong jia') echo "请报价单价和总价" ;;
+        'ding dan bian geng xu yao zhong xin que ren') echo "订单变更需要重新确认" ;;
+        'zhe pi huo you ci pin qing an tui huan huo liu cheng') echo "这批货有次品请按退换货流程" ;;
+        'ke hu shuo shou dao de bao zhuang you po sun') echo "客户说收到的包装有破损" ;;
+        'wo men hui zai san ge gong zuo ri nei chu li') echo "我们会在三个工作日内处理" ;;
+        'tui kuan jiang yuan lu fan hui nin de zhang hu') echo "退款将原路返回您的账户" ;;
+        'qing ti gong gui si de lian xi dian hua') echo "请提供贵司的联系电话" ;;
+        'chan pin bao xiu qi wei yi nian') echo "产品保修期为一年" ;;
+        'bao jia you xiao qi wei shi wu tian') echo "报价有效期为十五天" ;;
+        'ru xu yao kai ju zeng zhi shui fa piao qing gao zhi') echo "如需要开具增值税发票请告知" ;;
+        'ding dan yi fa huo qing zhu yi cha shou') echo "订单已发货请注意查收" ;;
+        'gai jia ge han shui dan bu han yun fei') echo "该价格含税但不含运费" ;;
+        'shu liang bian geng wei liang qian jian') echo "数量变更为两千件" ;;
+        'jiao huo qi xian wei xia zhou wu') echo "交货期限为下周五" ;;
+        'zhi liang wen ti jing he shi wu que ren') echo "质量问题经核无误确认" ;;
+        'wo men yi an zhao he tong tiao kuan pei fu') echo "我们已按照合同条款赔付" ;;
+        'qing zai shou hou dan shang qian zi que ren') echo "请在售后单上签字确认" ;;
+        'tui huan huo di zhi wei wo si de di zhi') echo "退换货地址为我司的地址" ;;
+        'ke hu yao qiu ti huan quan xin chan pin') echo "客户要求替换全新产品" ;;
+        'zeng zhi shui zhuan yong fa piao yi kai chu') echo "增值税专用发票已开出" ;;
+        'ben ci tou su yi zhuan jiao zhuan ren chu li') echo "本次投诉已转交专人处理" ;;
+        'qing yu san ri nei hui fu chu li yi jian') echo "请于三日内回复处理意见" ;;
+        'zai ci wei nin dai lai de bu bian shen biao qian yi') echo "在此为您带来的不便深表歉意" ;;
+        'zhe ge ding dan dan jia shi san qian yuan qing zhong xin bao jia') echo "这个订单单价是三千元请重新报价" ;;
+        'wo si de di zhi yi jing geng xin qing cha shou') echo "我司的地址已经更新请查收" ;;
+        'he tong tiao kuan xie ming pei fu jin e wei wu qian yuan') echo "合同条款写明赔付金额为五千元" ;;
+        'bao xiu qi shi wu tian yi nei') echo "保修期是五天以内" ;;
+        'tai tou xie dian zi you xiang geng fang bian') echo "抬头写电子邮箱更方便" ;;
+        'xi tong gu zhang hou hui fu dao chu li qian de zhuang tai') echo "系统故障后恢复到处理前的状态" ;;
         *) return 1 ;;
     esac
 }
