@@ -13,7 +13,7 @@
   对 v0.9.716 源码能抓出 4 处真缺陷（有效性已验证），当前源码 0 处。
 - 门禁：单测 1275 / 期望 486→**518**（不符 0）/ 假 CLI 8/8 / 快照 55 例 0 差异 /
   m100 仅第 39 行 / ci_static 1321→**1326**。
-- 发布：__REL718_CL__
+- 发布：已发布 · [v0.9.718](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.718) · tag+双推 · PREFLIGHT OK 2385s · 7 附件 · SHA256SUMS try1=200 · 回验 OK 502s SKIP=0 · draft=false assets=7 · 主包 3101124B / cli 600138B / rpm 5296569B / tar 27044984B
 
 ## v0.9.717（2026-12-27）— 会议纪要 / 培训通知 / 请假审批 / 报销流程 四类
 

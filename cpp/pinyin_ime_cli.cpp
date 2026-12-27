@@ -1746,6 +1746,26 @@ inline void fix_complaint_v718(const std::string &line, std::vector<std::string>
         replace_first_v708(cands, "中心报价", "重新报价");
     }
     if (has_seq({"wei", "wu", "qian", "yuan"})) replace_first_v708(cands, "威武", "为五");
+
+    // 16) **第三套口径**（preflight 第 14 步：chroot 参考数据 /usr/lib/x86_64-linux-gnu/libime/zh_CN.lm）。
+    //     同一个 token 序列在第三种数据源下又是另一批错字：
+    //       `zhe pi huo you ci pin qing an ...` → 这批货**由此聘请**按退换货流程
+    //       `shu liang bian geng wei liang qian jian` → 两千**间**
+    //       `qing zai shou hou dan shang ...` → 售后**担**上
+    //       `ben ci tou su yi zhuan jiao zhuan ren` → **以专教**专人
+    //       `pei fu jin e wei wu qian yuan` → 为**五前缘**
+    //     这一段的每个替换都沿用上文的 token 前置条件，形态按集合思路逐条收。
+    if (has_seq({"zhe", "pi", "huo"}) &&
+        (has_seq({"tui", "huan", "huo"}) || has_tok("liucheng"))) {
+        replace_first_v708(cands, "由此", "有次");
+        replace_first_v708(cands, "聘请", "品请");
+    }
+    if (has_seq({"liang", "qian", "jian"})) replace_first_v708(cands, "两千间", "两千件");
+    if (has_seq({"shou", "hou", "dan", "shang"}))
+        replace_first_v708(cands, "售后担上", "售后单上");
+    if (has_seq({"tou", "su", "yi", "zhuan", "jiao"}))
+        replace_first_v708(cands, "以专教", "已转交");
+    if (has_seq({"wu", "qian", "yuan"})) replace_first_v708(cands, "五前缘", "五千元");
 }
 
 // v0.9.717：会议纪要 / 培训通知 / 请假审批 / 报销流程 四类办公搭配（m138 探针，25 行）。

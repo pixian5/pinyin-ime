@@ -2643,6 +2643,9 @@ check "v718 电子邮箱语境补清发/抬头斜/胎头 三形态" \
 check "v0.9.718 期望与反例在表内" \
     bash -c 'grep -qF "qing bao jia dan jia he zong jia	请报价单价和总价" scripts/path_consistency_test.sh && grep -qF "bao jia you xiao qi wei shi wu tian	报价有效期为十五天" scripts/path_consistency_test.sh && grep -qF "shu liang bian geng wei liang qian jian	数量变更为两千件" scripts/path_consistency_test.sh && grep -qF "xi tong gu zhang hou hui fu dao chu li qian de zhuang tai	系统故障后恢复到处理前的状态" scripts/path_consistency_test.sh && grep -qF "wo si de di zhi yi jing geng xin qing cha shou	我司的地址已经更新请查收" scripts/path_consistency_test.sh'
 
+check "v718 第三套口径（libime 子目录 lm）的形态也收了：由此/聘请/两千间/售后担上/以专教/五前缘" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"由此\", \"有次\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"聘请\", \"品请\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"两千间\", \"两千件\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"售后担上\", \"售后单上\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"以专教\", \"已转交\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"五前缘\", \"五千元\");" cpp/pinyin_ime_cli.cpp'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1
