@@ -3,7 +3,7 @@
 <!-- docs-check:begin（v0.9.633：这段是「用户照着抄」的区域，scripts/check_docs_paths.sh 只扫这里；下面的历史 changelog 不扫） -->
 
 ## 当前版本
-当前源码版本：`0.9.714`
+当前源码版本：`0.9.715`
 
 ## 下载与安装（普通用户从这里开始）
 
@@ -64,6 +64,7 @@ GitHub Actions 的 `build-eval` 先构建 CLI（`Build and unit tests`），再�
 `--only bench_snapshot` / `--only ci_static,bench_snapshot` 只跑指定步骤；`--from version_mirrors` 从版本镜像跑到尾；`--only` 与 `--from` 互斥。步骤名支持 `ci_static`、`test_changelog_sequence`、`test_version_mirrors`、`classifier_unit_tests`、`bench_snapshot`，以及别名 `version_mirrors`、`bench`。非法步骤输出 `PREFLIGHT FAIL: unknown step <x>` + 可用列表，exit 2。
 
 ## 【当前开发进度】【下一步待实现】
+- **v0.9.715**：「一下 / 以下」「在 / 再」判据（m134/m135 各 20 行取证）——`qing kuan yixia`→请款**以下**（应「一下」，只改**行尾**的「以下」）、`gai yixia fangan`→**该以下**方案（应「改一下」）、`qing ni zai kan yixia`/`ta zai jiancha yixia`/`zai zuo yixia`→「**在**」改「**再**」（token `zai` + 行尾「一下/以下」+ 「在」后紧跟白名单动词）。守住「以下三点」「以下内容」「请看一下以下三条」「提出以下建议」「我在家看一下」。**顺带纠正 v0.9.714 的一条错误期望**：`qing ni yanshou yixia` 应是「请你验收**一下**」（v714 记成「以下」）。门禁 `cpp_unit_test` **1275**、期望 394 → **414 条**、假 CLI 8/8、快照 0 差异、m100 零回归、`ci_static` **1313**；详见 [正文](docs/20261227-1545-一下以下的判据-豆包.md) · [当前开发进度](docs/20261227-1545-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1545-下一步待实现-豆包.md)。
 - **v0.9.714**：办公词表类错字六处——`yanshou biaoqian`→**岩手**标签（应「验收」，排除「岩手县」）、`yan shou dan zai na li`→验收单在那里、`duijie ren shi shei`→对接**认识**谁（应「对接人是谁」）、`baoxiao dan tian`→报销**丹田**（应「报销单填」）、`zhiwei biangeng`→只为/指为变更（应「职位变更」）、`nianjia shengyu`→**年家生于**（应「年假剩余」）。守住「岩手县的天气」「他生于1990年」「我们的对接人很多」「请你验收以下」。两条坑：①`yan shou` 会切成两 token，只判 `yanshou` 会漏；②`生于→剩余` 只在同行有 `nianjia` 时才动。门禁 `cpp_unit_test` **1275**、期望 382 → **394 条**、假 CLI 8/8、快照 0 差异、m100 零回归、`ci_static` **1309**；详见 [正文](docs/20261227-1440-办公词表类错字-豆包.md) · [当前开发进度](docs/20261227-1440-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1440-下一步待实现-豆包.md)。
 - **v0.9.713**：六条窄搭配（m129 办公探针取证）——`xiawu san dian ban`→下午三点**版**（应「点半」）、`women ba dian jian`→我们**把点**见（应「八点」）、`zhe ge banben hen xin`→这个版本**分心/狠心**（应「很新」）、`zhongwu shier dian de fan`→中午十二点的**反**（应「的饭」）、`wo mingtian qing jia`→我明天**亲家**（应「请假」）、`women xiazhou zaikai hui`→我们下周**在**开会（应「再开会」）。守住「我现在在开会」「明天亲家的人多」「我明天去亲家」「这个饭很好吃」。**本轮最大的坑**：请假那条的 token 侧时间词判断原写成拿拼音 token（`mingtian`）比中文词表（`明天`），永不命中——手工 stdin 口径碰巧对，双路径门禁一跑就红；已拆成 `kTimeTok`（拼音）/`kTimePrev`（汉字）+ `time_word_end`（兼容 `hou tian` 两 token）。门禁 `cpp_unit_test` **1275**、期望 369 → **382 条**、假 CLI 8/8、快照 0 差异、m100 零回归、`ci_static` **1304**；详见 [正文](docs/20261227-1350-点半八点很新请假再开会六条-豆包.md) · [当前开发进度](docs/20261227-1350-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1350-下一步待实现-豆包.md)。
 - **v0.9.712**：时间锚**两字本身**被解错的修正——`shangwu shi dian kai hui`→商务**试点**开会（应「上午十点开会」，候选里没有「上午」二字，v0.9.710 找不到锚）。新增 `fix_anchor_misspell_v712` 且排在 `fix_time_numeral_v710` **之前**（先修锚再修数词），三重门槛：`shangwu+数词+dian` 紧邻 / 候选是「商务·尚武·上岗·晌午…+数词同音字+点店电+允许尾字」/ 错写**在行首或前一字是时间词**（守住「我上午要去**商务酒店**」）。顺带把尾部白名单与点店电判断提到文件级共用（`is_time_tail_v710`/`is_dian_char_v710`，避免两表漂移）、补「的」「检」、「点检·点间」行尾补「点见」、「点的回忆」→「点的会议」。门禁 `cpp_unit_test` **1275**、期望 359 → **369 条**（不符 0）、假 CLI 8/8、快照 0 差异、m100 97 行 0 变化；详见 [正文](docs/20261227-1250-时间锚被解错时的修正-豆包.md) · [当前开发进度](docs/20261227-1250-当前开发进度-豆包.md) · [下一步待实现](docs/20261227-1250-下一步待实现-豆包.md)。

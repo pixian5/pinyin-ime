@@ -1536,6 +1536,71 @@ inline void fix_pairs_v711(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.715：「一下 / 以下」与「在 / 再」的判据（m134/m135 探针，20+20 行）。
+// 现状：绝大多数句子 LM 已选对（确认一下 / 看一下 / 等一下 / 检查一下 / 点一下鼠标），错的集中在三处：
+//   1. `qing kuan yixia` → 请款**以下**（行尾「以下」几乎必错，正确用法后面一定跟内容）
+//   2. `gai yixia fangan` → **该以下**方案（应「改一下方案」）
+//   3. `zai jiancha yixia` → **在**检查一下、`qing ni zai kan yixia` → 请你**在**看一下（应「再」）
+// 门槛：①「以下」只在**行尾**才改，行中的「以下三点/以下内容/以下建议」一个字不动；
+//       ②「在→再」只在行尾是「一下/以下」、且「在」后面紧跟白名单动词时改（「我在家看一下」的「家」不在表里，不动）。
+inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    bool hasZai = false;
+    bool hasGai = false;
+    for (const auto &t : tk) {
+        if (t == "zai") hasZai = true;
+        if (t == "gai") hasGai = true;
+    }
+
+    // 3. 先把「在 + 动词 + 一下/以下（行尾）」的「在」改成「再」（此时行尾还是「以下」或「一下」）。
+    if (hasZai) {
+        // 「在」后面允许紧跟的动词字（单字判断，涵盖看/查/检/问/来/等/做/去/想/说/试/改/写/发/打/听/读/核/填/提）。
+        static const std::vector<std::string> kVerb = {
+            "看", "查", "检", "问", "来", "等", "做", "去", "想", "说", "试", "改",
+            "写", "发", "打", "听", "读", "核", "填", "提", "算", "找", "跑", "对",
+        };
+        for (auto &c : cands) {
+            if (c.size() < 9) continue;
+            const std::string tail = c.substr(c.size() - 6, 6);
+            if (tail != "一下" && tail != "以下") continue;
+            size_t p = 0;
+            while ((p = c.find("在", p)) != std::string::npos) {
+                if (p + 6 > c.size()) break;
+                const std::string next = c.substr(p + 3, 3);
+                if (std::find(kVerb.begin(), kVerb.end(), next) != kVerb.end()) {
+                    c.replace(p, 3, "再");
+                    break;
+                }
+                p += 3;
+            }
+        }
+    }
+
+    // 1. 行尾「以下」→「一下」（行中的「以下」不动）。
+    for (auto &c : cands) {
+        if (c.size() >= 6 && c.substr(c.size() - 6, 6) == "以下") c.replace(c.size() - 6, 6, "一下");
+    }
+
+    // 2. 「该一下 / 该以下」→「改一下」（`gai yixia ...`）。
+    if (hasGai) {
+        for (auto &c : cands) {
+            size_t p = 0;
+            while ((p = c.find("该一", p)) != std::string::npos) {
+                c.replace(p, 3, "改一");
+                p += 3;
+            }
+            // 行中形态：`gai yixia fangan` → 该以下方案（「该以下」连起来必错）。
+            p = 0;
+            while ((p = c.find("该以下", p)) != std::string::npos) {
+                c.replace(p, 9, "改一下");
+                p += 9;
+            }
+        }
+    }
+}
+
 // v0.9.714：办公词表类错字（m132/m133 探针）。全部等字节替换，均需 token 侧前置条件。
 //   1. `yanshou biaoqian fa guo qu` → 岩手标签发过去（应「验收」；「岩手县的天气」不动）
 //   2. `duijie ren shi shei` → 对接认识谁（应「对接人是谁」）
@@ -1833,6 +1898,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_pairs_v711(line, cands);
     fix_pairs_v713(line, cands);
     fix_terms_v714(line, cands);
+    fix_yixia_v715(line, cands);
 }
 
 

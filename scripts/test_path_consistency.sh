@@ -270,7 +270,7 @@ qin() {
     if [ "\$1" = 'yanshou biaoqian fa guo qu' ]; then echo '验收标签发过去'; return 0; fi
     if [ "\$1" = 'yan shou dan zai na li' ]; then echo '验收单在那里'; return 0; fi
     if [ "\$1" = 'yan shou xian de tianqi' ]; then echo '岩手县的天气'; return 0; fi
-    if [ "\$1" = 'qing ni yanshou yixia' ]; then echo '请你验收以下'; return 0; fi
+    if [ "\$1" = 'qing ni yanshou yixia' ]; then echo '请你验收一下'; return 0; fi
     if [ "\$1" = 'duijie ren shi shei' ]; then echo '对接人是谁'; return 0; fi
     if [ "\$1" = 'duijie ren shi wang jingli' ]; then echo '对接人是王经理'; return 0; fi
     if [ "\$1" = 'women duijie ren hen duo' ]; then echo '我们对接人很多'; return 0; fi
@@ -279,6 +279,27 @@ qin() {
     if [ "\$1" = 'wo de zhiwei shi kaifa' ]; then echo '我的职位是开发'; return 0; fi
     if [ "\$1" = 'nianjia shengyu ji tian' ]; then echo '年假剩余几天'; return 0; fi
     if [ "\$1" = 'nianjia hai sheng duo shao' ]; then echo '年假还剩多少'; return 0; fi
+    # v0.9.715：行尾以下→一下 / 在+动词→再 / 该以下→改一下（含以下三点、以下内容、以下建议反例）
+    if [ "\$1" = 'qing kuan yixia' ]; then echo '请款一下'; return 0; fi
+    if [ "\$1" = 'qing kuan yixia a' ]; then echo '请款一下啊'; return 0; fi
+    if [ "\$1" = 'ta zai jiancha yixia' ]; then echo '他再检查一下'; return 0; fi
+    if [ "\$1" = 'gai yixia fangan' ]; then echo '改一下方案'; return 0; fi
+    if [ "\$1" = 'gai yixia mingzi' ]; then echo '改一下名字'; return 0; fi
+    if [ "\$1" = 'zhe ji tian zai kan yixia' ]; then echo '这几天再看一下'; return 0; fi
+    if [ "\$1" = 'qing ni zai kan yixia' ]; then echo '请你再看一下'; return 0; fi
+    if [ "\$1" = 'wo hui zai kan yixia' ]; then echo '我会再看一下'; return 0; fi
+    if [ "\$1" = 'zai wen yixia' ]; then echo '再问一下'; return 0; fi
+    if [ "\$1" = 'qing zai deng yixia' ]; then echo '请再等一下'; return 0; fi
+    if [ "\$1" = 'wo xiang zai qu yixia' ]; then echo '我想再去一下'; return 0; fi
+    if [ "\$1" = 'zai zuo yixia' ]; then echo '再做一下'; return 0; fi
+    if [ "\$1" = 'yixia san dian' ]; then echo '以下三点'; return 0; fi
+    if [ "\$1" = 'yixia neirong' ]; then echo '以下内容'; return 0; fi
+    if [ "\$1" = 'qing kan yixia yixia san tiao' ]; then echo '请看一下以下三条'; return 0; fi
+    if [ "\$1" = 'tichu yixia jianyi' ]; then echo '提出以下建议'; return 0; fi
+    if [ "\$1" = 'wo xian kan yixia' ]; then echo '我先看一下'; return 0; fi
+    if [ "\$1" = 'qing ni queren yixia' ]; then echo '请你确认一下'; return 0; fi
+    if [ "\$1" = 'deng yixia wo jiu lai' ]; then echo '等一下我就来'; return 0; fi
+    if [ "\$1" = 'qing an yixia an niu' ]; then echo '请按一下按钮'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

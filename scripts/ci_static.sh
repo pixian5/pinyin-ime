@@ -2602,6 +2602,16 @@ check "v714 yanshou 被切成 yan+shou 也认" \
 check "v0.9.714 期望与反例在表内" \
     bash -c 'grep -qF "yanshou biaoqian fa guo qu	验收标签发过去" scripts/path_consistency_test.sh && grep -qF "yan shou xian de tianqi	岩手县的天气" scripts/path_consistency_test.sh && grep -qF "yan shou dan zai na li	验收单在那里" scripts/path_consistency_test.sh'
 
+# v0.9.715：「一下/以下」「在/再」判据
+check "fix_yixia_v715 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_yixia_v715" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_yixia_v715(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v715 行尾「以下」只在行尾改（行中不动）" \
+    bash -c 'grep -qF "if (c.size() >= 6 && c.substr(c.size() - 6, 6) == \"以下\") c.replace(c.size() - 6, 6, \"一下\");" cpp/pinyin_ime_cli.cpp'
+check "v715 在→再 只在「在 + 白名单动词 + 一下/以下（行尾）」时改" \
+    bash -c 'grep -qF "if (tail != \"一下\" && tail != \"以下\") continue;" cpp/pinyin_ime_cli.cpp'
+check "v0.9.715 期望与反例在表内" \
+    bash -c 'grep -qF "qing kuan yixia	请款一下" scripts/path_consistency_test.sh && grep -qF "yixia san dian	以下三点" scripts/path_consistency_test.sh && grep -qF "qing kan yixia yixia san tiao	请看一下以下三条" scripts/path_consistency_test.sh && grep -qF "tichu yixia jianyi	提出以下建议" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

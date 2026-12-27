@@ -392,7 +392,7 @@ mingtian zai kai hui	明天再开会
 yanshou biaoqian fa guo qu	验收标签发过去
 yan shou dan zai na li	验收单在那里
 yan shou xian de tianqi	岩手县的天气
-qing ni yanshou yixia	请你验收以下
+qing ni yanshou yixia	请你验收一下
 duijie ren shi shei	对接人是谁
 duijie ren shi wang jingli	对接人是王经理
 women duijie ren hen duo	我们对接人很多
@@ -401,6 +401,26 @@ zhiwei biangeng shenqing	职位变更申请
 wo de zhiwei shi kaifa	我的职位是开发
 nianjia shengyu ji tian	年假剩余几天
 nianjia hai sheng duo shao	年假还剩多少
+qing kuan yixia	请款一下
+qing kuan yixia a	请款一下啊
+ta zai jiancha yixia	他再检查一下
+gai yixia fangan	改一下方案
+gai yixia mingzi	改一下名字
+zhe ji tian zai kan yixia	这几天再看一下
+qing ni zai kan yixia	请你再看一下
+wo hui zai kan yixia	我会再看一下
+zai wen yixia	再问一下
+qing zai deng yixia	请再等一下
+wo xiang zai qu yixia	我想再去一下
+zai zuo yixia	再做一下
+yixia san dian	以下三点
+yixia neirong	以下内容
+qing kan yixia yixia san tiao	请看一下以下三条
+tichu yixia jianyi	提出以下建议
+wo xian kan yixia	我先看一下
+qing ni queren yixia	请你确认一下
+deng yixia wo jiu lai	等一下我就来
+qing an yixia an niu	请按一下按钮
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包
