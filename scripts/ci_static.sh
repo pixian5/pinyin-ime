@@ -2675,6 +2675,13 @@ check "v724 等字节窗口：\"到极点\"→\"到几点\"（\"极点\"→\"到
 check "v0.9.724 期望与反例在表内" \
     bash -c 'grep -qF "ke hou fu wu dao ji dian jie shu	课后服务到几点结束" scripts/path_consistency_test.sh && grep -qF "xiao che mei tian zao shang qi dian si shi dao xiao men kou	校车每天早上七点四十到校门口" scripts/path_consistency_test.sh && grep -qF "shu ye wan le jiao hu shi huan yi xia	输液完了叫护士换一下" scripts/path_consistency_test.sh && grep -qF "bing li ying yin jian yao dai shen fen zheng	病历影印件要带身份证" scripts/path_consistency_test.sh && grep -qF "ban li xue fei tui fei xu yao shen fen zheng fu yin jian	办理学费退费需要身份证复印件" scripts/path_consistency_test.sh && grep -qF "zhu yuan ya jin jiao wan le ma	住院押金交完了吗" scripts/path_consistency_test.sh'
 
+check "v725 政务办事/快递物流 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_gov_logistics_v725" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_gov_logistics_v725(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_edu_med_v724(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v725 口径差集脚本存在、可执行、能判出相同与不同（自测必须 0 / 1）" \
+    bash -c 'test -x scripts/diff_probe_vs_table.sh && a=$(mktemp) && b=$(mktemp) && c=$(mktemp) && printf "x\ny\n" > "$a" && printf "x\ny\n" > "$b" && printf "x\nZ\n" > "$c" && bash scripts/diff_probe_vs_table.sh --diff-only "$a" "$b" >/dev/null 2>&1 && r1=$? && bash scripts/diff_probe_vs_table.sh --diff-only "$a" "$c" >/dev/null 2>&1; r2=$?; rm -f "$a" "$b" "$c"; [ "$r1" = "0" ] && [ "$r2" = "1" ]'
+check "v0.9.725 期望与反例在表内" \
+    bash -c 'grep -qF "kuai di gui chao shi yao shou fei	快递柜超时要收费" scripts/path_consistency_test.sh && grep -qF "shun feng dao fu yun fei duo shao	顺丰到付运费多少" scripts/path_consistency_test.sh && grep -qF "po sun jian yao pai zhao liu zheng	破损件要拍照留证" scripts/path_consistency_test.sh && grep -qF "dao fu jian qing zhun bei ling qian	到付件请准备零钱" scripts/path_consistency_test.sh && grep -qF "shen fen zheng jia ji ban li san ge gong zuo ri	身份证加急办理三个工作日" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

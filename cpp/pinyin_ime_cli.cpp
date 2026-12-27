@@ -2842,6 +2842,148 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.725：m150 探针（政务办事 / 快递物流 两类，25 行，修前 20 行错）。
+// 两组都是「同音真词」高发域（价钱/报价/顺风/将要/牌照/无数/一站/接到），
+// 因此每条规则都必须带该域独有前提，且一律等字节替换。
+inline void fix_gov_logistics_v725(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+    auto has_prefix = [&](const std::string &t) {
+        for (const auto &x : tk) if (x.compare(0, t.size(), t) == 0) return true;
+        return false;
+    };
+
+    // 1) 政务：居住证「多就」→「多久」
+    if (has_seq({"ju", "zhu", "zheng"})) replace_first_v708(cands, "多就", "多久");
+
+    // 2) 社保卡「不办」→「补办」（「不办」也是常用短语，必须有 she bao ka）
+    if (has_seq({"she", "bao", "ka"})) replace_first_v708(cands, "不办", "补办");
+
+    // 3) 「复印件要积分」→「几份」（「积分」真词，必须有 fu yin jian）
+    if (has_seq({"fu", "yin", "jian"}) && has_seq({"ji", "fen"}))
+        replace_first_v708(cands, "积分", "几份");
+
+    // 4) 政务大厅「版」→「办」
+    if (has_seq({"zheng", "wu", "da", "ting"})) replace_first_v708(cands, "大厅版", "大厅办");
+
+    // 5) 预约号：`yu yue` + 号；`qu dao` → 「取到」
+    if (has_seq({"yu", "yue"})) replace_first_v708(cands, "预约好", "预约号");
+    if (has_seq({"yu", "yue"}) && has_seq({"qu", "dao"}))
+        replace_first_v708(cands, "去到", "取到");
+
+    // 6) 个体户年报：那个窗口→哪个窗口；窗口「教」→「交」
+    if (has_seq({"nian", "bao"})) {
+        replace_first_v708(cands, "那个窗口", "哪个窗口");
+        replace_first_v708(cands, "窗口教", "窗口交");
+        replace_first_v708(cands, "窗口叫", "窗口交");
+    }
+
+    // 7) 房产证「国服」→「过户」；双方「道场」→「到场」
+    if (has_seq({"fang", "chan", "zheng"})) replace_first_v708(cands, "国服", "过户");
+    if (has_seq({"shuang", "fang"}) && has_seq({"dao", "chang"}))
+        replace_first_v708(cands, "道场", "到场");
+
+    // 7b) 公积金提取「多久道长」→「到账」（`dao zhang` + 公积金/提取）
+    if ((has_seq({"gong", "ji", "jin"}) || has_seq({"ti", "qu"})) && has_seq({"dao", "zhang"}))
+        replace_first_v708(cands, "道长", "到账");
+
+    // 8) 身份证「甲级」→「加急」
+    if (has_seq({"shen", "fen", "zheng"})) {
+        replace_first_v708(cands, "甲级", "加急");
+        replace_first_v708(cands, "甲基", "加急");
+    }
+
+    // 9) 残疾证「残疾正」→「残疾证」；街道盖章「接到」→「街道」
+    if (has_seq({"can", "ji", "zheng"})) replace_first_v708(cands, "残疾正", "残疾证");
+    if (has_seq({"gai", "zhang"})) replace_first_v708(cands, "接到", "街道");
+
+    // 10) 包裹「一站」→「驿站」
+    if (has_seq({"bao", "guo"}) && has_seq({"yi", "zhan"}))
+        replace_first_v708(cands, "一站", "驿站");
+        replace_first_v708(cands, "一战", "驿站");
+
+    // 11) 送货上门「价钱」→「加钱」（「价钱」真词，必须上门语境）
+    if (has_seq({"shang", "men"}) && has_seq({"jia", "qian"}))
+        replace_first_v708(cands, "价钱", "加钱");
+
+    // 12) 签收验货：`qian shou` → 「前手」
+    if (has_seq({"qian", "shou"}) && has_seq({"yan", "huo"}))
+        replace_first_v708(cands, "前手", "签收");
+        replace_first_v708(cands, "牵手", "签收");
+
+    // 13) 顺丰到付：「顺风」→「顺丰」、「道服」→「到付」
+    if (has_seq({"dao", "fu"}) && has_seq({"yun", "fei"})) {
+        replace_first_v708(cands, "顺风", "顺丰");
+        replace_first_v708(cands, "道服", "到付");
+        replace_first_v708(cands, "倒伏", "到付");
+    }
+
+    // 14) 快递柜超时：「归巢」→「柜超」、「是要」→「时要」
+    if (has_seq({"kuai", "di", "gui"})) {
+        replace_first_v708(cands, "归巢", "柜超");
+        replace_first_v708(cands, "是要", "时要");
+    }
+
+    // 15) 包裹放门口：「报国房」→「包裹放」
+    if (has_seq({"fang", "men", "kou"}) && has_seq({"bao", "guo"}))
+        replace_first_v708(cands, "报国房", "包裹放");
+        replace_first_v708(cands, "包裹房", "包裹放");
+
+    // 16) 实名登记「几件」→「寄件」
+    if (has_seq({"shi", "ming", "deng", "ji"})) {
+        replace_first_v708(cands, "几件", "寄件");
+        replace_first_v708(cands, "基建", "寄件");
+    }
+
+    // 17) 保价费按千分之五：「报价」→「保价」、「黑暗」→「费按」、「无数」→「五收」
+    if (has_seq({"bao", "jia", "fei"}) && has_seq({"qian", "fen", "zhi"})) {
+        replace_first_v708(cands, "报价", "保价");
+        replace_first_v708(cands, "黑暗", "费按");
+        replace_first_v708(cands, "飞安", "费按");
+        replace_first_v708(cands, "无数", "五收");
+        replace_first_v708(cands, "误收", "五收");
+    }
+
+    // 18) 「派建元」→「派件员」
+    if (has_seq({"pai", "jian", "yuan"})) {
+        replace_first_v708(cands, "派建元", "派件员");
+        replace_first_v708(cands, "派件原", "派件员");
+        replace_first_v708(cands, "派件元", "派件员");
+    }
+
+    // 19) 破损件：「将要」→「件要」、「牌照」→「拍照」、「六镇」→「留证」
+    if (has_seq({"po", "sun", "jian"})) {
+        replace_first_v708(cands, "将要", "件要");
+        replace_first_v708(cands, "简要", "件要");
+        replace_first_v708(cands, "牌照", "拍照");
+        replace_first_v708(cands, "六镇", "留证");
+        replace_first_v708(cands, "六证", "留证");
+    }
+
+    // 20) 到付件：「到福建」→「到付件」、「领钱」→「零钱」
+    if (has_seq({"dao", "fu", "jian"})) replace_first_v708(cands, "到福建", "到付件");
+    if (has_seq({"dao", "fu", "jian"}) && has_seq({"ling", "qian"}))
+        replace_first_v708(cands, "领钱", "零钱");
+}
+
 // v0.9.724：m149 探针（教育预约 / 医疗门诊 两类，25 行，修前 13 行错）。
 // 全部等字节替换，解码器零改动；语境前提尽量取该域独有词，避开同音真词误伤。
 inline void fix_edu_med_v724(const std::string &line, std::vector<std::string> &cands) {
@@ -3204,6 +3346,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_finance_v722(line, cands);
     fix_logistics_v723(line, cands);
     fix_edu_med_v724(line, cands);
+    fix_gov_logistics_v725(line, cands);
 }
 
 

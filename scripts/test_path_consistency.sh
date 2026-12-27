@@ -785,6 +785,31 @@ qin() {
         'ming tian zao shang zuo ci gong zhen') echo "明天早上做磁共振" ;;
         'chu fang yao qu men zhen lou er lou') echo "处方药去门诊楼二楼" ;;
         'qing bang wo kan yi xia zhe zhang jian cha dan') echo "请帮我看一下这张检查单" ;;
+        'qing wen ju zhu zheng duo jiu neng ban xia lai') echo "请问居住证多久能办下来" ;;
+        'she bao ka bu ban xu yao dai shen me cai liao') echo "社保卡补办需要带什么材料" ;;
+        'hu kou ben fu yin jian yao ji fen') echo "户口本复印件要几份" ;;
+        'ming tian qu zheng wu da ting ban ying ye zhi zhao') echo "明天去政务大厅办营业执照" ;;
+        'yu yue hao yi jing qu dao le') echo "预约号已经取到了" ;;
+        'ge ti hu nian bao zai na ge chuang kou jiao') echo "个体户年报在哪个窗口交" ;;
+        'fang chan zheng guo hu xu yao shuang fang dao chang') echo "房产证过户需要双方到场" ;;
+        'gong ji jin ti qu duo jiu dao zhang') echo "公积金提取多久到账" ;;
+        'shen fen zheng jia ji ban li san ge gong zuo ri') echo "身份证加急办理三个工作日" ;;
+        'can ji zheng shen qing yao jie dao gai zhang') echo "残疾证申请要街道盖章" ;;
+        'kuai di dan hao ma fan bang wo cha yi xia') echo "快递单号麻烦帮我查一下" ;;
+        'bao guo yi jing dao le yi zhan') echo "包裹已经到了驿站" ;;
+        'song huo shang men yao bu yao jia qian') echo "送货上门要不要加钱" ;;
+        'qian shou zhi qian xian yan huo') echo "签收之前先验货" ;;
+        'wu liu xin xi san tian mei geng xin') echo "物流信息三天没更新" ;;
+        'shun feng dao fu yun fei duo shao') echo "顺丰到付运费多少" ;;
+        'sheng xian leng lian bu neng fang tai jiu') echo "生鲜冷链不能放太久" ;;
+        'tui huo shang men qu jian mian fei') echo "退货上门取件免费" ;;
+        'kuai di gui chao shi yao shou fei') echo "快递柜超时要收费" ;;
+        'qing ba bao guo fang men kou') echo "请把包裹放门口" ;;
+        'ji jian xu yao shi ming deng ji') echo "寄件需要实名登记" ;;
+        'bao jia fei an qian fen zhi wu shou') echo "保价费按千分之五收" ;;
+        'pai jian yuan dian hua da bu tong') echo "派件员电话打不通" ;;
+        'po sun jian yao pai zhao liu zheng') echo "破损件要拍照留证" ;;
+        'dao fu jian qing zhun bei ling qian') echo "到付件请准备零钱" ;;
         *) return 1 ;;
     esac
 }
