@@ -1697,6 +1697,8 @@ inline void fix_finance_v722(const std::string &line, std::vector<std::string> &
     if (has_seq({"jian", "cha", "yuan"}) && (has_seq({"qian", "zi"}) || has_tok("qianzi"))) {
         replace_first_v708(cands, "监察院", "检验员");
         replace_first_v708(cands, "检察院", "检验员");
+        // 通道版口径还把「签字」解成「铅字」，同一语境一并收（2→2 等字节）
+        replace_first_v708(cands, "铅字", "签字");
     }
 
     // 8) 「预付款向」→「预付款项」
