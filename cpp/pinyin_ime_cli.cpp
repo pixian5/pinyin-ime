@@ -1702,6 +1702,7 @@ inline void fix_logistics_v723(const std::string &line, std::vector<std::string>
     if (has_seq({"bu", "liang", "pin"})) {
         replace_first_v708(cands, "不良拼", "不良品");
         replace_first_v708(cands, "隔离放置", "隔离防止");
+        replace_first_v708(cands, "隔离防治", "隔离防止");
     }
 
     // 10) 「库存复合」→「库存复核」（`fu he` + `ku cun`）
@@ -1730,6 +1731,8 @@ inline void fix_logistics_v723(const std::string &line, std::vector<std::string>
     // 14) 对账「一下」被解成「以下」（`dui zhang` + `yi xia`；v715 只覆盖了别的语境）
     if (has_seq({"dui", "zhang"}) && has_seq({"yi", "xia"})) {
         replace_first_v708(cands, "以下", "一下");
+        // 通道版把「请」解成「清」：候选是「清对账」（3→3 等字节）
+        replace_first_v708(cands, "清对账", "请对账");
     }
 }
 
