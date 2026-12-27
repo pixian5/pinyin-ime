@@ -2666,6 +2666,15 @@ check "v722 财务对账/采购库存 规则挂链尾且已并入统一入口" \
 check "v0.9.722 期望与反例在表内" \
     bash -c 'grep -qF "qing he dui shang yue de yin xing liu shui	请核对上月的银行流水" scripts/path_consistency_test.sh && grep -qF "ying shou zhang kuan yu qi wei hui kuan	应收账款逾期未回款" scripts/path_consistency_test.sh && grep -qF "ta bu fu qi zhe ge jie guo	他不服气这个结果" scripts/path_consistency_test.sh && grep -qF "fu jian sheng fu zhou shi	福建省福州市" scripts/path_consistency_test.sh'
 
+check "v724 教育预约/医疗门诊 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_edu_med_v724" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_edu_med_v724(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_logistics_v723(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v724 同一句在探针与整表两口径下的错形都要并列收（少收一个就必红）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"小册\", \"校车\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"小车\", \"校车\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"起电视史\", \"七点四十\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"起点似是\", \"七点四十\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"病例\", \"病历\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"树叶\", \"输液\");" cpp/pinyin_ime_cli.cpp'
+check "v724 等字节窗口：\"到极点\"→\"到几点\"（\"极点\"→\"到几点\" 会因长度不等被静默跳过）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"到极点\", \"到几点\");" cpp/pinyin_ime_cli.cpp && ! grep -qF "replace_first_v708(cands, \"极点\", \"到几点\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.724 期望与反例在表内" \
+    bash -c 'grep -qF "ke hou fu wu dao ji dian jie shu	课后服务到几点结束" scripts/path_consistency_test.sh && grep -qF "xiao che mei tian zao shang qi dian si shi dao xiao men kou	校车每天早上七点四十到校门口" scripts/path_consistency_test.sh && grep -qF "shu ye wan le jiao hu shi huan yi xia	输液完了叫护士换一下" scripts/path_consistency_test.sh && grep -qF "bing li ying yin jian yao dai shen fen zheng	病历影印件要带身份证" scripts/path_consistency_test.sh && grep -qF "ban li xue fei tui fei xu yao shen fen zheng fu yin jian	办理学费退费需要身份证复印件" scripts/path_consistency_test.sh && grep -qF "zhu yuan ya jin jiao wan le ma	住院押金交完了吗" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

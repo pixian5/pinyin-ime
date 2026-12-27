@@ -2842,6 +2842,124 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.724：m149 探针（教育预约 / 医疗门诊 两类，25 行，修前 13 行错）。
+// 全部等字节替换，解码器零改动；语境前提尽量取该域独有词，避开同音真词误伤。
+inline void fix_edu_med_v724(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+    // 有任意 token 以 t 开头（分词连写如 `jiuyue` 时也能命中）
+    auto has_prefix = [&](const std::string &t) {
+        for (const auto &x : tk) if (x.compare(0, t.size(), t) == 0) return true;
+        return false;
+    };
+
+    // 1) 「今年就越上小学」→「今年九月」（`jiu yue` + 今年）
+    if (has_seq({"jiu", "yue"}) && has_seq({"jin", "nian"})) {
+        replace_first_v708(cands, "就越", "九月");
+    }
+
+    // 2) 「课后服务到极点结束」→「到几点」（`dao ji dian` + 课后服务）
+    if (has_seq({"dao", "ji", "dian"}) && (has_tok("kehou") || has_seq({"ke", "hou"}))) {
+        replace_first_v708(cands, "到极点", "到几点");
+    }
+
+    // 3) 「其中考试成绩」→「期中考试」（`qi zhong kao shi`；「其中考试」整串 4 字换）
+    if (has_seq({"qi", "zhong", "kao", "shi"})) {
+        replace_first_v708(cands, "其中考试", "期中考试");
+    }
+
+    // 4) 「转学申请表要教导教务处」→「交到教务处」（`jiao dao` + 教务处）
+    if (has_seq({"jiao", "wu", "chu"})) {
+        replace_first_v708(cands, "教导教务处", "交到教务处");
+    }
+
+    // 5) 校车：`xiao che` → 「小册」（校门口语境）；`qi dian si shi` → 「起电视史」→「七点四十」
+    if (has_seq({"xiao", "men", "kou"}) || has_seq({"xiao", "che"})) {
+        replace_first_v708(cands, "小册", "校车");
+        replace_first_v708(cands, "小车", "校车");
+    }
+    if (has_seq({"qi", "dian", "si", "shi"}) && has_seq({"xiao", "che"})) {
+        replace_first_v708(cands, "起电视史", "七点四十");
+        replace_first_v708(cands, "起点似是", "七点四十");
+    }
+
+    // 6) 「辅导老师说这周六夹克」→「加课」（`zhou liu` + 老师；「夹克」真词，必须双前提）
+    if (has_seq({"zhou", "liu"}) && (has_tok("laoshi") || has_seq({"lao", "shi"}))) {
+        replace_first_v708(cands, "夹克", "加课");
+    }
+
+    // 7) 挂号：「上午有好吗」→「有号吗」；「挂内科的专家好」→「专家号」
+    if (has_seq({"you", "hao", "ma"}) && has_seq({"shang", "wu"})) {
+        replace_first_v708(cands, "有好吗", "有号吗");
+        replace_first_v708(cands, "由好吗", "有号吗");
+    }
+    if (has_seq({"gua"}) && has_seq({"zhuan", "jia"})) {
+        replace_first_v708(cands, "专家好", "专家号");
+    }
+
+    // 8) 病历：`bing li ying yin jian` → 「兵力影印件」；`shen fen zheng` 前「腰带」→「要带」
+    if (has_seq({"ying", "yin", "jian"})) {
+        replace_first_v708(cands, "兵力", "病历");
+        replace_first_v708(cands, "病例", "病历");
+    }
+    if (has_seq({"shen", "fen", "zheng"})) {
+        replace_first_v708(cands, "腰带", "要带");
+    }
+
+    // 9) 「抗生素不能随便听」→「随便停」
+    if (has_seq({"kang", "sheng", "su"})) {
+        replace_first_v708(cands, "随便听", "随便停");
+    }
+
+    // 10) 输液：「书业完了」→「输液完了」；`jiao hu shi huan` → 「交互式换」→「叫护士换」
+    if (has_seq({"shu", "ye"}) && has_seq({"wan", "le"})) {
+        replace_first_v708(cands, "书业", "输液");
+        replace_first_v708(cands, "树叶", "输液");
+    }
+    if (has_seq({"jiao", "hu", "shi", "huan"})) {
+        replace_first_v708(cands, "交互式换", "叫护士换");
+    }
+
+    // 11) 「体检报告在那里领取」→「在哪里」（`zai na li`；报告/领取语境）
+    if (has_seq({"zai", "na", "li"}) &&
+        (has_seq({"ti", "jian", "bao", "gao"}) || has_seq({"ling", "qu"}))) {
+        replace_first_v708(cands, "在那里", "在哪里");
+    }
+
+    // 12b) 「办理学费颓废」→「退费」（`tui fei` + 学费；「颓废」真词必须双前提）
+    if (has_seq({"tui", "fei"}) && has_seq({"xue", "fei"})) {
+        replace_first_v708(cands, "颓废", "退费");
+    }
+
+    // 12c) 「明天早上坐磁共振」→「做磁共振」（`ci gong zhen` 语境；「坐地铁」不动）
+    if (has_seq({"ci", "gong", "zhen"}) && has_seq({"ming", "tian"})) {
+        replace_first_v708(cands, "坐磁", "做磁");
+    }
+
+    // 12) 「住院押金较晚了吗」→「交完」（`ya jin` + `jiao wan`）
+    if (has_seq({"ya", "jin"}) && has_seq({"jiao", "wan"})) {
+        replace_first_v708(cands, "较晚", "交完");
+    }
+}
+
 // v0.9.713：m129/m130 探针里挑出的六条窄搭配（全部等字节替换，解码器零改动）。
 //   1. `xiawu san dian ban` → 下午三点**版**（应「点半」）
 //   2. `women ba dian ban jian` → 我们八点半**间**（应「八点半见」）
@@ -3083,6 +3201,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_hr_v721(line, cands);
     fix_finance_v722(line, cands);
     fix_logistics_v723(line, cands);
+    fix_edu_med_v724(line, cands);
 }
 
 

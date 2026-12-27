@@ -872,6 +872,31 @@ jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校
 kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始
 kuai di song da hou lian xi ke hu que ren shou huo	快递送达后联系客户确认收货
 yi chu ju gui mo de tuan dui ji xu kuo zhao	已初具规模的团队继续扩招
+qing wen xue qu fang mian de zheng ce zen me cha	请问学区方面的政策怎么查
+hai zi jin nian jiu yue shang xiao xue yao zhun bei shen me cai liao	孩子今年九月上小学要准备什么材料
+ke hou fu wu dao ji dian jie shu	课后服务到几点结束
+qi zhong kao shi cheng ji shen me shi hou chu lai	期中考试成绩什么时候出来
+xia zhou wu xia wu san dian kai jia zhang hui	下周五下午三点开家长会
+zhuan xue shen qing biao yao jiao dao jiao wu chu	转学申请表要交到教务处
+ban li xue fei tui fei xu yao shen fen zheng fu yin jian	办理学费退费需要身份证复印件
+xiao che mei tian zao shang qi dian si shi dao xiao men kou	校车每天早上七点四十到校门口
+zhao sheng jian zhang yi jing gong bu zai wang shang	招生简章已经公布在网上
+fu dao lao shi shuo zhe zhou liu jia ke	辅导老师说这周六加课
+nin hao qing wen ming tian shang wu you hao ma	您好请问明天上午有号吗
+wo yao gua nei ke de zhuan jia hao	我要挂内科的专家号
+ji zhen shou fei chu zai yi lou da ting	急诊收费处在一楼大厅
+hua yan dan shen me shi hou neng qu	化验单什么时候能取
+fu zhen xu yao ti qian yu yue ma	复诊需要提前预约吗
+bing li ying yin jian yao dai shen fen zheng	病历影印件要带身份证
+kang sheng su bu neng sui bian ting	抗生素不能随便停
+shu ye wan le jiao hu shi huan yi xia	输液完了叫护士换一下
+ti jian bao gao zai na li ling qu	体检报告在哪里领取
+yi bao bao xiao xu yao na xie cai liao	医保报销需要哪些材料
+zhu yuan ya jin jiao wan le ma	住院押金交完了吗
+hu shi zhan zai san lou zou lang jin tou	护士站在三楼走廊尽头
+ming tian zao shang zuo ci gong zhen	明天早上做磁共振
+chu fang yao qu men zhen lou er lou	处方药去门诊楼二楼
+qing bang wo kan yi xia zhe zhang jian cha dan	请帮我看一下这张检查单
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
