@@ -1671,6 +1671,11 @@ inline void fix_hr_v721(const std::string &line, std::vector<std::string> &cands
         replace_first_v708(cands, "合适", "核实");
     }
 
+    // 9) 年假还剩「武田」→「五天」（`nian jia` + `sheng` 前提；避开「武田」日本姓氏）
+    if (has_seq({"nian", "jia"}) && has_tok("sheng") && has_seq({"wu", "tian"})) {
+        replace_first_v708(cands, "武田", "五天");
+    }
+
     // 8) 「清归还」→「请归还」（`qing gui huan` 语境；与 v720 的「倾归还」并列）
     if (has_seq({"qing", "gui", "huan"})) replace_first_v708(cands, "清归还", "请归还");
 }
