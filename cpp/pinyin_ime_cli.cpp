@@ -2955,11 +2955,18 @@ inline void fix_gov_logistics_v725(const std::string &line, std::vector<std::str
 
     // 17) 保价费按千分之五：「报价」→「保价」、「黑暗」→「费按」、「无数」→「五收」
     if (has_seq({"bao", "jia", "fei"}) && has_seq({"qian", "fen", "zhi"})) {
+        // 两口径 + preflight 口径累计出现过的全部错形（同音集合，一次收全）
         replace_first_v708(cands, "报价", "保价");
+        replace_first_v708(cands, "宝价", "保价");
         replace_first_v708(cands, "黑暗", "费按");
         replace_first_v708(cands, "飞安", "费按");
+        replace_first_v708(cands, "非按", "费按");
+        replace_first_v708(cands, "飞按", "费按");
         replace_first_v708(cands, "无数", "五收");
         replace_first_v708(cands, "误收", "五收");
+        replace_first_v708(cands, "无手", "五收");
+        replace_first_v708(cands, "五手", "五收");
+        replace_first_v708(cands, "无收", "五收");
     }
 
     // 18) 「派建元」→「派件员」
