@@ -1657,13 +1657,52 @@ inline void fix_contract_terms_v716(const std::string &line, std::vector<std::st
         }
     }
 
-    // 2b) 位宽 → 尾款、预验收 → 于验收（`wei kuan yu yan shou`）。
-    //     「位宽/预」都是同音错写，「于验收」才是「于 + 验收」。
-    if (has_seq({"wei", "kuan"}) &&
-        (has_seq({"yan", "shou"}) || has_seq({"dao", "zhang"}) ||
-         has_seq({"fu", "kuan"}) || has_seq({"qian", "qi"}))) {
-        replace_first_v708(cands, "位宽", "尾款");
-        replace_first_v708(cands, "预验收", "于验收");
+    // 2b) 位宽/为宽 → 尾款、预验收/预(与/裕)验收 → 于验收（`wei kuan yu yan shou`）。
+    //     实测候选是「位宽**预**验收 / 位宽**与**验收 / 为宽**裕**验收」——`yu` 被解成各种同音字，
+    //     「宽」后面不一定是「于」，所以分两步：
+    //       ① 把「宽 + yu 同音字 + 验收」统一成「宽于验收」；
+    //       ② 再把「wei 同音字 + 宽 +（于/到/付/在/已/还/先）」整两字换成「尾款」。
+    //     口袋条件看紧凑输入里的 `weikuan`（去掉空格与撇号），不看 token：短句的分词带撇号会切碎。
+    {
+        std::string compact;
+        for (char ch : line) {
+            if (ch != ' ' && ch != '\t' && ch != '\'') compact.push_back(ch);
+        }
+        if (compact.find("weikuan") != std::string::npos) {
+            static const std::vector<std::string> kWeiHead = {
+                "位", "为", "维", "未", "味", "卫", "魏", "委", "伪", "畏",
+            };
+            static const std::vector<std::string> kYuHomo = {
+                "预", "与", "裕", "余", "语", "育", "遇", "御", "欲", "玉", "予", "愚",
+            };
+            static const std::vector<std::string> kAfter = {"于", "到", "付", "在", "已", "还", "先"};
+            for (auto &c : cands) {
+                // ① 宽 + yu同音 + 验收 → 宽于验收
+                for (const auto &y : kYuHomo) {
+                    const std::string pat = "宽" + y + "验收";
+                    size_t q = 0;
+                    while ((q = c.find(pat, q)) != std::string::npos) {
+                        c.replace(q, pat.size(), "宽于验收");
+                        q += 9;
+                    }
+                }
+                // ② wei同音 + 宽 + 后继 → 尾款
+                size_t p = 0;
+                while (p + 6 <= c.size()) {
+                    const std::string head = c.substr(p, 3);
+                    const std::string second = c.substr(p + 3, 3);
+                    const bool isWei = std::find(kWeiHead.begin(), kWeiHead.end(), head) != kWeiHead.end();
+                    if (!isWei || second != "宽") { p += 3; continue; }
+                    const std::string after = (p + 9 <= c.size()) ? c.substr(p + 6, 3) : std::string();
+                    bool ok = false;
+                    for (const auto &a : kAfter) if (after == a) { ok = true; break; }
+                    if (!ok) { p += 3; continue; }
+                    c.replace(p, 6, "尾款");
+                    p += 6;
+                }
+            }
+            replace_first_v708(cands, "预验收", "于验收");
+        }
     }
 
     // 3) 隐形 → 银行（`yin xing` 后接 转账/卡/账户/账号 时；「隐形眼镜」没有这些后继词）
