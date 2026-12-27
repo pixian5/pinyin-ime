@@ -1602,6 +1602,110 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.717：会议纪要 / 培训通知 / 请假审批 / 报销流程 四类办公搭配（m138 探针，25 行）。
+// 症状（m138 实测，stdin 与 batch 完全一致）：
+//   `ji yao fa dao qun li le ma`        → **既要**发到群里了吗（应「纪要」）
+//   `pei xun jiang yi yi fa zhi you xiang` → 培训讲义**依法**至邮箱（应「已发」）
+//   `pei xun jie shu hou you kao shi`   → 培训结束**由**考试（应「有」）
+//   `wo xiang qing san tian nian jia`   → 我想请三天**年家**（tokens 是 `nian jia` 两段，v714 只认连写 `nianjia`）
+//   `qing jia xu yao / tian shu / shen qing` → **亲家**需要…（应「请假」）
+//   `wo de qing jia shen qing hai mei pi` → 我的亲家申请还没**被**（应「批」）
+//   `bao xiao dan qing zai ...`         → 报销**丹青**在…（应「单请」）
+//   `cha lv fei bao xiao yao fu ...`    → **岔路飞****报逍遥**（应「差旅费报销要」）
+//   `chao guo wu qian yuan ...`         → 超过五千**原**（应「元」）
+//   `qing ba fa piao tie zai bao xiao dan shang` → 报销**弹**上（应「单」）
+// 全部等字节替换，且每条都带 token 侧前置条件（「既要…又要…」没有 qun 语境不动，「原来」没有
+// 「超过数词」语境不动）。
+inline void fix_office_v717(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) 纪要：行首 `ji yao` + 同行有「群」语境（「既要…又要…」没有群里语境，不动）
+    if (tk.size() >= 2 && tk[0] == "ji" && tk[1] == "yao" &&
+        (has_tok("qun") || has_seq({"qun", "li"}))) {
+        replace_first_v708(cands, "既要", "纪要");
+    }
+
+    // 2) 已发：`you xiang`（邮箱）语境下「依法」→「已发」（同 v716 第 9 条的行）。
+    if (has_seq({"you", "xiang"})) replace_first_v708(cands, "依法", "已发");
+
+    // 3) 有考试：`jie shu hou` + `you` → 「由考试」→「有考试」。
+    if (has_seq({"jie", "shu", "hou"})) replace_first_v708(cands, "由考试", "有考试");
+
+    // 4) 年假：`nian jia` **两 token** 形态（v714 只认连写 nianjia）。
+    if (has_seq({"nian", "jia"})) replace_first_v708(cands, "年家", "年假");
+
+    // 5) 请假：`qing jia` + 白名单后继 → 「亲家」→「请假」。
+    //    「明天亲家的人多」没有请假语境（v713 已刻意不动），这里只认审批/天数/申请类后继词。
+    if (has_seq({"qing", "jia"})) {
+        const bool leaveCtx = has_seq({"xu", "yao"}) || has_seq({"pi", "zhun"}) ||
+                              has_seq({"tian", "shu"}) || has_seq({"shen", "qing"}) ||
+                              has_tok("dan");
+        if (leaveCtx) {
+            replace_first_v708(cands, "亲家", "请假");
+            // 行尾 `hai mei pi` → 「还没被」应「还没批」（仅请假语境）
+            if (tk.size() >= 3 && tk[tk.size() - 3] == "hai" && tk[tk.size() - 2] == "mei" &&
+                tk[tk.size() - 1] == "pi") {
+                for (auto &c : cands) {
+                    if (c.size() >= 6 && c.substr(c.size() - 6, 6) == "没被") c.replace(c.size() - 6, 6, "没批");
+                }
+            }
+        }
+    }
+
+    // 6) 报销单请：`baoxiao` + `dan qing` → 「丹青」→「单请」。
+    if ((has_tok("baoxiao") || has_seq({"bao", "xiao"})) && has_seq({"dan", "qing"})) {
+        replace_first_v708(cands, "丹青", "单请");
+    }
+
+    // 7) 报销要：`bao xiao` → 「报逍遥」→「报销要」。
+    if (has_seq({"bao", "xiao"})) replace_first_v708(cands, "报逍遥", "报销要");
+
+    // 8) 报销单上：`baoxiao ... dan shang` → 「报销弹」→「报销单」。
+    if ((has_tok("baoxiao") || has_seq({"bao", "xiao"})) && has_seq({"dan", "shang"})) {
+        replace_first_v708(cands, "报销弹", "报销单");
+    }
+
+    // 8b) 附行程单：`yao fu xing cheng dan` → 「复兴承担 / 腰腹」形态。
+    //     手工口径给「复兴承担」（4 字，等字节换成「附行程单」），
+    //     带 user-data 的门禁口径给「腰腹」（「腰腹」→「要附」2 字等字节）。
+    //     「复兴」「腰腹」都是正确词（民族复兴 / 腰腹部），只有五 token 紧邻时才动。
+    if (has_seq({"yao", "fu", "xing", "cheng", "dan"})) {
+        replace_first_v708(cands, "复兴承担", "附行程单");
+        replace_first_v708(cands, "腰腹", "要附");
+    }
+
+    // 8c) 会议结论：`hui yi jie lun` 行首「回忆结论」→「会议结论」。
+    //     「回忆」是正确词（童年的回忆），只在紧跟「结论/纪要」时改。
+    if (has_seq({"hui", "yi", "jie", "lun"})) replace_first_v708(cands, "回忆结论", "会议结论");
+    if (has_seq({"hui", "yi", "ji", "yao"})) replace_first_v708(cands, "回忆纪要", "会议纪要");
+
+    // 9) 五千元：`chao guo` + `yuan` → 「千原/百原/万原」→「…元」。
+    if (has_seq({"chao", "guo"}) && has_tok("yuan")) {
+        replace_first_v708(cands, "千原", "千元");
+        replace_first_v708(cands, "百原", "百元");
+        replace_first_v708(cands, "万原", "万元");
+    }
+}
+
 // v0.9.716：合同/付款/发票/出差 四类办公搭配（m136 探针，22 行）。
 // 症状（m136 实测，stdin 与 batch 完全一致）：
 //   `jia fang yu yi fang xie shang` → 加防御一方协商（应「甲方与乙方协商」）
@@ -1752,8 +1856,28 @@ inline void fix_contract_terms_v716(const std::string &line, std::vector<std::st
     // 10) 茶路飞 / 岔路非 → 差旅费（`cha lv fei`，连写与三 token 两种都兼容）。
     //     同一 token 序列在不同上下文下 LM 给的错字不同（m136「茶路飞」、m137「岔路非」），都要收。
     if (has_tok("chalvfei") || has_seq({"cha", "lv", "fei"})) {
-        replace_first_v708(cands, "茶路飞", "差旅费");
-        replace_first_v708(cands, "岔路非", "差旅费");
+        // v0.9.717：形态太多（茶路飞 / 岔路非 / 岔路飞 / 插绿非），改成按同音集合逐三字扫描：
+        // 只有 token 恰好是 cha+lv+fei 时才进这里，所以「查路线」(cha lu xian) 不会被误改。
+        static const std::vector<std::string> kCha = {"差", "茶", "岔", "插", "查", "察", "叉", "诧"};
+        static const std::vector<std::string> kLv = {"旅", "路", "绿", "律", "率", "滤", "驴", "屡", "履"};
+        static const std::vector<std::string> kFei = {"费", "非", "飞", "菲", "肥", "废", "啡", "蜚"};
+        for (auto &c : cands) {
+            size_t p = 0;
+            while (p + 9 <= c.size()) {
+                const std::string h1 = c.substr(p, 3);
+                const std::string h2 = c.substr(p + 3, 3);
+                const std::string h3 = c.substr(p + 6, 3);
+                const bool okCha = std::find(kCha.begin(), kCha.end(), h1) != kCha.end();
+                const bool okLv = std::find(kLv.begin(), kLv.end(), h2) != kLv.end();
+                const bool okFei = std::find(kFei.begin(), kFei.end(), h3) != kFei.end();
+                if (okCha && okLv && okFei && !(h1 == "差" && h2 == "旅" && h3 == "费")) {
+                    c.replace(p, 9, "差旅费");
+                    p += 9;
+                    continue;
+                }
+                p += 3;
+            }
+        }
     }
 
     // 11) 形成 → 行程（`xing cheng` 后接变更/安排，或同行有出差；「形成」本身是正确词）
@@ -1818,23 +1942,24 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
     }
 
     // 2. 对接认识 → 对接人是（`duijie ren shi ...`）。
-    if (has_tok("duijie") && has_pair("ren", "shi")) {
+    if ((has_tok("duijie") || has_pair("dui", "jie")) && has_pair("ren", "shi")) {
         replace_first_v708(cands, "对接认识", "对接人是");
     }
 
     // 3. 报销丹田 → 报销单填（`baoxiao dan tian ...`）。
-    if (has_tok("baoxiao") && has_pair("dan", "tian")) {
+    if ((has_tok("baoxiao") || has_pair("bao", "xiao")) && has_pair("dan", "tian")) {
         replace_first_v708(cands, "报销丹田", "报销单填");
     }
 
     // 4. 只为/指为 + 变更 → 职位变更（`zhiwei biangeng ...`）。
-    if (has_tok("zhiwei") && has_tok("biangeng")) {
+    if ((has_tok("zhiwei") || has_pair("zhi", "wei")) &&
+        (has_tok("biangeng") || has_pair("bian", "geng"))) {
         replace_first_v708(cands, "只为变更", "职位变更");
         replace_first_v708(cands, "指为变更", "职位变更");
     }
 
     // 5. 年家 → 年假（`nianjia ...`；「年家」不是词）；顺带「年假+生于」→「年假+剩余」。
-    if (has_tok("nianjia")) {
+    if (has_tok("nianjia") || has_pair("nian", "jia")) {
         replace_first_v708(cands, "年家", "年假");
         // 「shengyu」单看是「生于」（他生于 1990 是正确句），只有同行有 nianjia 时才按「剩余」处理。
         if (has_tok("shengyu")) replace_first_v708(cands, "生于", "剩余");
@@ -2080,6 +2205,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_terms_v714(line, cands);
     fix_yixia_v715(line, cands);
     fix_contract_terms_v716(line, cands);
+    fix_office_v717(line, cands);
 }
 
 

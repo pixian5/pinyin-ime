@@ -434,6 +434,47 @@ fa piao tai tou qing kai gong si ming cheng	发票抬头请开公司名称
 kai ju zeng zhi shui zhuan yong fa piao	开具增值税专用发票
 fa piao nei rong wei ji shu fu wu fei	发票内容为技术服务费
 tai tou di zhi he kai hu xing qing he dui	抬头地址和开户行请核对
+hui yi ji yao zheng li hao fa gei da jia	会议纪要整理好发给大家
+qing ge wei bu men fu ze ren can hui	请各位部门负责人参会
+ben ci hui yi you wang jing li zhu chi	本次会议由王经理主持
+hui yi jie lun shi xia zhou ti jiao fang an	会议结论是下周提交方案
+yao qiu ge bu men zai zhou wu qian fan kui	要求各部门在周五前反馈
+ji yao fa dao qun li le ma	纪要发到群里了吗
+pei xun an pai zai xia zhou er shang wu	培训安排在下周二上午
+qing da jia ti qian shi fen zhong ru chang	请大家提前十分钟入场
+pei xun nei rong bao kuo xi tong cao zuo	培训内容包括系统操作
+can jia pei xun de tong shi qing dai hao bi ji ben	参加培训的同时请带好笔记本
+pei xun jiang yi yi fa zhi you xiang	培训讲义已发至邮箱
+pei xun jie shu hou you kao shi	培训结束后有考试
+wo xiang qing san tian nian jia	我想请三天年假
+qing jia dan yi jing ti jiao le	请假单已经提交了
+qing jia xu yao bu men jing li pi zhun	请假需要部门经理批准
+ta qing le bing jia liang tian	他请了病假两天
+qing jia tian shu bu chao guo wu tian	请假天数不超过五天
+wo de qing jia shen qing hai mei pi	我的请假申请还没批
+bao xiao xu yao ti gong fa piao yuan jian	报销需要提供发票原件
+bao xiao dan qing zai ben zhou nei ti jiao	报销单请在本周内提交
+cha lv fei bao xiao yao fu xing cheng dan	差旅费报销要附行程单
+bao xiao kuan xiang yi jing dao zhang	报销款项已经到账
+chao guo wu qian yuan xu yao zong jing li shen pi	超过五千元需要总经理审批
+bao xiao liu cheng zai xi tong li zou	报销流程在系统里走
+qing ba fa piao tie zai bao xiao dan shang	请把发票贴在报销单上
+ji yao fa zhan jing ji	既要发展经济
+wo yi jing fa le you jian	我已经发了邮件
+zhe shi fa lv wen ti	这是法律问题
+jie shu hou wo men chi fan	结束后我们吃饭
+nian jia hai you ji tian	年假还有几天
+wo xiang qing ni chi fan	我想请你吃饭
+wo yao fu ze zhe ge xiang mu	我要负责这个项目
+fu xing min zu wen hua	复兴民族文化
+chao guo yuan lai de yu qi	超过原来的预期
+qing ba men guan shang	请把门关上
+wo de qing qiu hai mei pi zhun	我的请求还没批准
+bao xiao liu cheng hen fu za	报销流程很复杂
+cha lv fei biao zhun shi duo shao	差旅费标准是多少
+bao xiao dan tian hao le	报销单填好了
+dui jie ren shi shei	对接人是谁
+zhi wei bian geng shen qing	职位变更申请
 dian zi fa piao qing fa zhi you xiang	电子发票请发至邮箱
 chu chai xing cheng an pai zai xia zhou	出差行程安排在下周
 cha lv fei he zhu su fei shi bao shi xiao	差旅费和住宿费实报实销

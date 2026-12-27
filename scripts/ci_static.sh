@@ -2615,12 +2615,22 @@ check "v0.9.715 期望与反例在表内" \
 # v0.9.716：合同/付款/发票/出差 四类办公搭配
 check "fix_contract_terms_v716 存在且已并入统一入口" \
     bash -c 'grep -qF "inline void fix_contract_terms_v716" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_contract_terms_v716(line, cands);" cpp/pinyin_ime_cli.cpp'
-check "v716 同一 token 序列的两种错写都要收（隐形/阴性、茶路飞/岔路非）" \
-    bash -c 'grep -qF "replace_first_v708(cands, \"隐形\", \"银行\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"阴性\", \"银行\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"茶路飞\", \"差旅费\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"岔路非\", \"差旅费\");" cpp/pinyin_ime_cli.cpp'
+check "v716 同一 token 序列的多种错写都要收（隐形/阴性 → 银行；差旅费交给同音集合扫描）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"隐形\", \"银行\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"阴性\", \"银行\");" cpp/pinyin_ime_cli.cpp && grep -qF "kFei = {" cpp/pinyin_ime_cli.cpp'
 check "v716 只在付款语境下改「道长→到账」，且「位宽/为宽」按紧凑输入判断" \
     bash -c 'grep -qF "has_seq({\"dao\", \"zhang\"}) &&" cpp/pinyin_ime_cli.cpp && grep -qF "compact.find(\"weikuan\")" cpp/pinyin_ime_cli.cpp && grep -qF "kYuHomo" cpp/pinyin_ime_cli.cpp'
 check "v0.9.716 期望与反例在表内" \
     bash -c 'grep -qF "tai tou di zhi he kai hu xing qing he dui	抬头地址和开户行请核对" scripts/path_consistency_test.sh && grep -qF "yin xing yan jing hen shu fu	隐形眼镜很舒服" scripts/path_consistency_test.sh && grep -qF "xing cheng gong shi shi shen me	形成共识是什么" scripts/path_consistency_test.sh && grep -qF "wo he dui fang shang liang le	我和对方商量了" scripts/path_consistency_test.sh && grep -qF "qing he dui yi xia zhang mu	请核对一下账目" scripts/path_consistency_test.sh'
+
+# v0.9.717：会议纪要 / 培训通知 / 请假审批 / 报销流程 四类搭配
+check "fix_office_v717 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_office_v717" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_office_v717(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v717 年假/请假/报销单 按两 token 形态判断（v714 只认连写的老坑）" \
+    bash -c 'grep -qF "has_tok(\"nianjia\") || has_pair(\"nian\", \"jia\")" cpp/pinyin_ime_cli.cpp && grep -qF "(has_tok(\"baoxiao\") || has_pair(\"bao\", \"xiao\")) && has_pair(\"dan\", \"tian\")" cpp/pinyin_ime_cli.cpp'
+check "v717 差旅费按同音集合扫描（不再逐个白名单）" \
+    bash -c 'grep -qF "kCha = {\"差\", \"茶\", \"岔\", \"插\"" cpp/pinyin_ime_cli.cpp && grep -qF "okCha && okLv && okFei" cpp/pinyin_ime_cli.cpp'
+check "v0.9.717 期望与反例在表内" \
+    bash -c 'grep -qF "ji yao fa dao qun li le ma	纪要发到群里了吗" scripts/path_consistency_test.sh && grep -qF "chao guo wu qian yuan xu yao zong jing li shen pi	超过五千元需要总经理审批" scripts/path_consistency_test.sh && grep -qF "chao guo yuan lai de yu qi	超过原来的预期" scripts/path_consistency_test.sh && grep -qF "fu xing min zu wen hua	复兴民族文化" scripts/path_consistency_test.sh'
 
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
