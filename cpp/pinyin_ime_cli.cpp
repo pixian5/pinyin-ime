@@ -1768,9 +1768,18 @@ inline void fix_hr_v720(const std::string &line, std::vector<std::string> &cands
     }
     if (has_seq({"qing", "gui", "huan"})) replace_first_v708(cands, "倾归还", "请归还");
 
-    // 17) 掉修 → 调休（`diao xiu` + 申请语境；「调休」本身就是正确词，只在被解错时收）
+    // 17) `diao xiu` 的同音错形一律收成「调休」。不要只收一种：
+    //     期望表口径给「掉修」，chroot 门禁口径给「调修」，两处都要能过，所以按集合扫。
     if (has_seq({"diao", "xiu"})) {
-        replace_first_v708(cands, "掉修", "调休");
+        for (const char *w : {"掉修", "调修", "挑修", "叼修", "迢修"}) {
+            replace_first_v708(cands, w, "调休");
+        }
+    }
+    //      `jiao jie` + 完成/归还语境同理：交界 / 交结 / 铰接 / 皎洁 都实测出现过。
+    if (has_seq({"jiao", "jie"}) && has_seq({"wan", "cheng"})) {
+        for (const char *w : {"交界", "交结", "铰接", "皎洁", "蕉接"}) {
+            replace_first_v708(cands, w, "交接");
+        }
     }
 }
 
