@@ -1449,8 +1449,8 @@ check "共用块不退回只查内置短语" \
 check "CLI 里不再有第二份快捷输入实现" \
     bash -c "! grep -q 'is_v_mode(line)' cpp/pinyin_ime_cli.cpp"
 # 行模式/批处理的输出必须尊重 --top1/--json，否则同一输入两边行数与内容都不同。
-check "行模式快捷输入也是同一打印口径" \
-    grep -q 'emit_fields_batch(quick.fields, top1Only, topK, jsonOutput)' cpp/pinyin_ime_cli.cpp
+check "快捷输入两条路径都是同一打印口径" \
+    bash -c '[ $(grep -cF "emit_fields_batch(qf, top1Only, topK, jsonOutput);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
 # 管道输出不许带清行转义（\r 会让 Python 文本模式把一行读成两行）。
 check "output_line 只在终端清行" \
     bash -c "grep -A3 '^void output_line' cpp/pinyin_ime_cli.cpp | grep -q 'isatty(STDOUT_FILENO)'"
@@ -2495,8 +2495,8 @@ if [ "${#CHK_TIMES[@]}" -gt 0 ]; then
 fi
 
 # v0.9.706：助动词 + zai + 动词 → 「再」（只改那一个「在」，别的不动）
-check "fix_zai_verb_v706 存在且两路径都调用" \
-    bash -c "grep -qF 'inline void fix_zai_verb_v706' cpp/pinyin_ime_cli.cpp && [ \$(grep -cF 'fix_zai_verb_v706(line, cands);' cpp/pinyin_ime_cli.cpp) -eq 2 ]"
+check "fix_zai_verb_v706 存在且已并入统一入口" \
+    bash -c "grep -qF 'inline void fix_zai_verb_v706' cpp/pinyin_ime_cli.cpp && grep -qF '    fix_zai_verb_v706(line, cands);' cpp/pinyin_ime_cli.cpp"
 check "fix_zai_verb_v706 口径：单 zai + 助动词 + 动词 + 候选仅一个在" \
     bash -c "grep -qF 'zaiCnt != 1 || hit == 0' cpp/pinyin_ime_cli.cpp && grep -qF 'kAux[] = {\"xuyao\"' cpp/pinyin_ime_cli.cpp && grep -qF 'cnt != 1' cpp/pinyin_ime_cli.cpp"
 check "fix_zai_verb_v706 只用 replace 换一个「再」不重排" \
@@ -2507,12 +2507,12 @@ check "v0.9.706 期望与反例在表内" \
     bash -c 'grep -qF "women xuyao zai shenqing yi ci	我们需要再申请一次" scripts/path_consistency_test.sh && grep -qF "wo zai gongsi	我在公司" scripts/path_consistency_test.sh && grep -qF "wo xuyao zai xian tijiao	我需要在线提交" scripts/path_consistency_test.sh'
 
 # v0.9.707：行尾 huifu（行首 qing）→ 回复；qing jiang → 请将；gai cheng → 改成
-check "fix_trailing_huifu_v707 存在且两路径都调用" \
-    bash -c 'grep -qF "inline void fix_trailing_huifu_v707" cpp/pinyin_ime_cli.cpp && [ $(grep -cF "fix_trailing_huifu_v707(line, cands);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "fix_trailing_huifu_v707 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_trailing_huifu_v707" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_trailing_huifu_v707(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "fix_trailing_huifu_v707 只在行首 qing + 行尾 huifu 时改" \
     bash -c 'grep -qF "if (t.compare(b, 4, \"qing\") != 0) return;" cpp/pinyin_ime_cli.cpp && grep -qF "c.compare(c.size() - 6, 6, \"恢复\") == 0" cpp/pinyin_ime_cli.cpp'
-check "fix_gai_cheng_v707 存在且两路径都调用" \
-    bash -c 'grep -qF "inline void fix_gai_cheng_v707" cpp/pinyin_ime_cli.cpp && [ $(grep -cF "fix_gai_cheng_v707(line, cands);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "fix_gai_cheng_v707 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_gai_cheng_v707" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_gai_cheng_v707(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "qing 白名单含 jiang 且要求分词输入" \
     bash -c 'grep -qF "\"wancheng\", \"zai\", \"jiang\"," cpp/pinyin_ime_cli.cpp && grep -qF "if (needSpace && line.find(" cpp/pinyin_ime_cli.cpp'
 check "qing jiang 第二字 江→将（仅分词输入）" \
@@ -2521,8 +2521,20 @@ check "v0.9.707 期望与反例在表内" \
     bash -c 'grep -qF "qing zai mingtian xiawu zhiqian huifu	请在明天下午之前回复" scripts/path_consistency_test.sh && grep -qF "qing huifu shuju	请恢复数据" scripts/path_consistency_test.sh && grep -qF "gai cheng mingtian	改成明天" scripts/path_consistency_test.sh'
 
 # v0.9.708：ding ge→订个、cun dao→存到、tiaoxin→调薪（三组窄搭配）
-check "fix_phrase_pairs_v708 存在且两路径都调用" \
-    bash -c 'grep -qF "inline void fix_phrase_pairs_v708" cpp/pinyin_ime_cli.cpp && [ $(grep -cF "fix_phrase_pairs_v708(line, cands);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "fix_phrase_pairs_v708 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_phrase_pairs_v708" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_phrase_pairs_v708(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.709 统一入口 apply_post_fixes_v709 存在且两条主路径都调用" \
+    bash -c '[ $(grep -cF "apply_post_fixes_v709(line, cands);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "v0.9.709 quick 快捷分支也过后置修正链（原来 continue 直接出结果）" \
+    bash -c '[ $(grep -cF "auto qf = quick.fields;" cpp/pinyin_ime_cli.cpp) -eq 2 ] && [ $(grep -cF "apply_post_fixes_v709(line, qf);" cpp/pinyin_ime_cli.cpp) -eq 2 ]'
+check "v0.9.709 xianzuo 判据兼容分词撇号（xi'anzuo）" \
+    bash -c 'grep -qF "strip_apostrophe_v709" cpp/pinyin_ime_cli.cpp && grep -qF "const std::string tk = strip_apostrophe_v709(toks[i]);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.709 行中 bu lai 才改（行尾不来本来就对）" \
+    bash -c 'grep -qF "toks[i + 1] == \"lai\" && i + 2 < toks.size()" cpp/pinyin_ime_cli.cpp'
+check "v0.9.709 xianzuo 前面是 zai 时不动（我在西安做）" \
+    bash -c 'grep -qF "strip_apostrophe_v709(toks[i - 1]) != \"zai\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.709 期望与反例在表内" \
+    bash -c 'grep -qF "qing ba fapiao ji gei wo	请把发票寄给我" scripts/path_consistency_test.sh && grep -qF "wo mingtian bu lai gongsi	我明天不来公司" scripts/path_consistency_test.sh && grep -qF "xianzuo zhe ge	先做这个" scripts/path_consistency_test.sh && grep -qF "wo yao fa li	我要发力" scripts/path_consistency_test.sh && grep -qF "wo zai xianzuo zhe ge	我在西安做这个" scripts/path_consistency_test.sh && grep -qF "bu lai	不来" scripts/path_consistency_test.sh'
 check "v708 只对可枚举对象生效（ding ge / cun dao 白名单）" \
     bash -c 'grep -qF "kBook[] = {\"huiyishi\", \"huiyiting\", \"can\", \"canting\"," cpp/pinyin_ime_cli.cpp && grep -qF "kStore[] = {\"gongxiang\", \"wenjianjia\", \"diannao\"," cpp/pinyin_ime_cli.cpp'
 check "v708 替换要求等字节（不造长度不同的候选）" \

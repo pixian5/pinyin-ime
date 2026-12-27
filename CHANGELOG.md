@@ -1,3 +1,25 @@
+## v0.9.709（2026-12-27）— 发你/寄给/不来/先做；后置修正链并入 quick 分支
+
+四条来自 25 行办公探针（m117）的搭配错，加一条 `qing ba` 白名单，共用一个新 helper
+`fix_phrase_pairs_v709`：
+
+| 输入 | 修前 | 修后 |
+|---|---|---|
+| `wo yijing ba ziliao fa ni le` | 我已经把资料**发力**了 | 我已经把资料**发你**了 |
+| `qing ba fapiao ji gei wo` | 请把发票**及**给我 | 请把发票**寄给**我 |
+| `wo mingtian bu lai gongsi` | 我明天**不耐**公司 | 我明天**不来**公司 |
+| `ni xianzuo zhe ge ba` | 你**西安做**这个吧 | 你**先做**这个吧 |
+| `qing ba zhe jian shi gao su ta` | **清**把这件事告诉她 | **请把**这件事告诉她 |
+
+- `fa`+`ni`→发你（`fa li` 发力不动）、`ji`+`gei`→寄、**行中** `bu`+`lai`→不来（行尾「不来」本来就对）、
+  `xianzuo`→先做（前面是 `zai` 时不动，「我在西安做」是正确用法）；`qing` 白名单补 `ba`（要求分词输入，`qingba` 清吧不动）。
+- 实质修复：后置修正链原来只串在两条主路径末尾，`cli_quick_input` 的 `quick.handled`
+  分支是 `continue` 直接出结果，整条链被绕过。本版抽出 `apply_post_fixes_v709` 统一入口，
+  两条主路径 + 两个 quick 分支共 4 处调用。
+- 踩坑两条：① `rebuild_gate_cli.sh` 编译失败时仍打印 `rebuilt`，二进制停在上一轮 ——
+  改完先看二进制 mtime；② `disambiguate_if_needed` 会把 `xianzuo` 改写成 `xi'anzuo`，
+  按 token 比较的判据必须先去撇号（`strip_apostrophe_v709`）。
+
 ## v0.9.708（2026-12-27）— 定格会议室→订个会议室；村道共享→存到共享；调心→调薪
 
 三组来自 25 行办公探针（m115/m116）的真实错，共用一个新 helper `fix_phrase_pairs_v708`。

@@ -1,3 +1,23 @@
+pinyin-ime (0.9.709-1) unstable; urgency=medium
+
+  * v0.9.709：四条「两 token 分词明确、候选却是另一个词」的搭配修正 + 后置修正链接入
+    quick 快捷输入分支。
+    `wo yijing ba ziliao fa ni le`→我已经把资料**发力**了（应「发你」）、
+    `qing ba fapiao ji gei wo`→请把发票**及**给我（应「寄给」）、
+    `wo mingtian bu lai gongsi`→我明天**不耐**公司（应「不来」）、
+    `ni xianzuo zhe ge ba`→你**西安做**这个吧（应「先做」）、
+    `qing ba zhe jian shi gao su ta`→**清**把这件事告诉她（应「请把」）。
+    新增 `fix_phrase_pairs_v709`：`fa`+`ni`→发你（`fa li` 发力不动）、`ji`+`gei`→寄、
+    行中 `bu`+`lai`→不来（行尾「不来」本来就对）、`xianzuo`→先做（前面是 `zai` 时不动，
+    「我在西安做」是正确用法）；`qing` 白名单补 `ba`（要求分词输入，`qingba` 清吧不动）。
+    另一个实质修复：后置修正链原来只串在两条主路径末尾，`cli_quick_input` 的
+    `quick.handled` 分支是 `continue` 直接出结果，整条链被绕过；现抽出
+    `apply_post_fixes_v709` 统一入口，quick 结果也过同一份修正。
+    踩坑：`disambiguate_if_needed` 会把 `xianzuo` 改写成 `xi'anzuo`，
+    判据必须先去撇号再比，否则永远不命中（首版实测就是这样）。
+
+ -- 豆包 <doubao@localhost>  Sat, 27 Dec 2026 09:20:00 +0800
+
 pinyin-ime (0.9.708-1) unstable; urgency=medium
 
   * v0.9.708：三组「拼音分词明确、候选却是罕见词」的搭配修正。

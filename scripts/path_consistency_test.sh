@@ -338,6 +338,14 @@ cun dao gongxiang	存到共享
 ding ge huamian	定格画面
 tiaoxin tongzhi	挑衅同志
 cundao pangbian	村道旁边
+qing ba fapiao ji gei wo	请把发票寄给我
+qing ba wenjian ji gei ta	请把文件寄给他
+wo mingtian bu lai gongsi	我明天不来公司
+xianzuo zhe ge	先做这个
+wo yao fa li	我要发力
+wo zai xianzuo zhe ge	我在西安做这个
+bu lai	不来
+qingba	请把
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

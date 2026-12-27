@@ -782,14 +782,14 @@ inline void fix_leading_qing_v703(const std::string &line,
     static const char *kRequestRoots[] = {
         "anpai", "jinzao", "huifu", "queren", "lianxi", "zhuyi",
         "tiqian", "bangwo", "geiwo", "chakan", "baocun", "dengdai",
-        "jiancha", "nin", "tiwen", "wancheng", "zai", "jiang",
+        "jiancha", "nin", "tiwen", "wancheng", "zai", "jiang", "ba",
     };
     bool hitRoot = false;
     bool needSpace = false;   // v0.9.707：`jiang` 与地名「清江」同音，只有分词输入才改
     for (const char *r : kRequestRoots) {
         if (rest.rfind(r, 0) == 0) {
             hitRoot = true;
-            if (std::strcmp(r, "jiang") == 0) needSpace = true;
+            if (std::strcmp(r, "jiang") == 0 || std::strcmp(r, "ba") == 0) needSpace = true;
             break;
         }
     }
@@ -868,6 +868,61 @@ inline void fix_phrase_pairs_v708(const std::string &line,
         if (i + 2 < toks.size() && toks[i] == "cun" && toks[i + 1] == "dao") {
             for (const char *o : kStore) {
                 if (toks[i + 2] == o) { replace_first_v708(cands, "村道", "存到"); break; }
+            }
+        }
+    }
+}
+
+// v0.9.709：五条同族搭配修正（都是「两 token 分词明确 → 候选里是另一个词」）。
+// 病例（25 行办公探针 m117/m118，两路径一致）：
+//   `wo yijing ba ziliao fa ni le` → 我已经把资料**发力**了（应「发你」）
+//   `qing ba fapiao ji gei wo`     → 请把发票**及**给我（应「寄给我」）
+//   `wo mingtian bu lai gongsi`    → 我明天**不耐**公司（应「不来」）
+//   `ni xianzuo zhe ge ba`         → 你**西安做**这个吧（应「先做」）
+// 为什么安全：`发力`(fa li)、`不耐`(bu nai)、`及`(单独)、`西安做`(zai xianzuo) 在**别的拼音**上，
+// 所以只要按 token 精确匹配 `fa`+`ni` / `ji`+`gei` / `bu`+`lai`(非行尾) / `xianzuo`(前不是 zai)，
+// 就不会碰到它们的正确用法。
+//   - `fa li`→发力 不动；`fa ni`→「发力」换「发你」
+//   - `ji gei`→「及」换「寄」（单字等字节）
+//   - `bu lai` 在**行中**才改（行尾「不来」本来就对）；`bu nai fan` 不受影响
+//   - `xianzuo` 前面是 `zai` 时不动（`wo zai xianzuo`＝我在西安做，是对的）
+// v0.9.709：去掉 token 里的分词撇号（`xi'anzuo` → `xianzuo`）。
+inline std::string strip_apostrophe_v709(const std::string &t) {
+    std::string out;
+    out.reserve(t.size());
+    for (char c : t) if (c != '\'') out.push_back(c);
+    return out;
+}
+
+inline void fix_phrase_pairs_v709(const std::string &line,
+                                  std::vector<std::string> &cands) {
+    const auto toks = split_tokens_v708(line);
+    if (toks.size() < 2) return;
+    auto replace_all = [&cands](const char *wrong, const char *right) {
+        for (auto &c : cands) {
+            size_t p = 0;
+            while ((p = c.find(wrong, p)) != std::string::npos) {
+                c.replace(p, std::string(wrong).size(), right);
+                p += std::string(right).size();
+            }
+        }
+    };
+    for (size_t i = 0; i < toks.size(); ++i) {
+        if (i + 1 < toks.size()) {
+            if (toks[i] == "fa" && toks[i + 1] == "ni") replace_first_v708(cands, "发力", "发你");
+            if (toks[i] == "ji" && toks[i + 1] == "gei") replace_all("及", "寄");
+            // 行中的 bu lai 才改（行尾「不来」已对）
+            if (toks[i] == "bu" && toks[i + 1] == "lai" && i + 2 < toks.size())
+                replace_first_v708(cands, "不耐", "不来");
+        }
+        // 注意：`disambiguate_if_needed` 会把 `xianzuo` 改写成 `xi'anzuo`（分词器判成 xian+zuo），
+        // 所以判据必须先去掉 token 里的撇号再比 —— 否则这条永远不命中（v0.9.709 首版实测就是这样）。
+        const std::string tk = strip_apostrophe_v709(toks[i]);
+        if (tk == "xianzuo" &&
+            (i == 0 || strip_apostrophe_v709(toks[i - 1]) != "zai")) {
+            for (auto &c : cands) {
+                const size_t p = c.find("西安做");
+                if (p != std::string::npos) c.replace(p, 9, "先做");
             }
         }
     }
@@ -1014,6 +1069,23 @@ inline void fix_trailing_room_v705(const std::string &line,
         c.replace(c.size() - 3, 3, "室");
     }
 }
+
+// v0.9.709：后置窄修正的**统一入口**。
+// 原来这条链只在「空格分段 / 数字量词 / 整行 LM」那条主路径末尾手工串了 7 个调用，
+// 而 `cli_quick_input` 快捷输入分支（`quick.handled`）是 `continue` 直接出结果，整条链被绕过——
+// `ni xianzuo zhe ge ba` 走 quick 出「你西安做这个吧」，v709 的 `xianzuo` 判据完全没机会生效
+// （调试确认：helper 里一条日志都没打）。quick 的结果同样是给用户上屏的最终串，必须过同一份修正。
+inline void apply_post_fixes_v709(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    fix_leading_qing_v703(line, cands);
+    fix_zai_verb_v706(line, cands);
+    fix_trailing_huifu_v707(line, cands);
+    fix_gai_cheng_v707(line, cands);
+    fix_phrase_pairs_v708(line, cands);
+    fix_phrase_pairs_v709(line, cands);
+    fix_trailing_room_v705(line, cands);
+}
+
 
 // v0.9.685 兜底：含大写的纯字母行（`NIHAO`/`ABC`）解码器大小写不敏感 → 出空候选。
 // 只在**候选为空**时接管，任何已有候选的输出一个字都不动。
@@ -3957,7 +4029,10 @@ int main(int argc, char **argv) {
                     line, userDataDir + "/custom_phrases.txt");
                 if (quick.handled) {
                     if (!quick.segHint.empty()) std::cerr << "[分词] " << quick.segHint << "\n";
-                    emit_fields_batch(quick.fields, top1Only, topK, jsonOutput);
+                    // v0.9.709：quick 分支原来是 continue 直接出结果，绕过了整条后置修正链。
+                    auto qf = quick.fields;
+                    apply_post_fixes_v709(line, qf);
+                    emit_fields_batch(qf, top1Only, topK, jsonOutput);
                     continue;
                 }
                 if (!quick.segHint.empty()) std::cerr << "[分词] " << quick.segHint << "\n";
@@ -4088,11 +4163,7 @@ int main(int argc, char **argv) {
             // v0.9.701：尾巴（数字/大写字母串）补回，避免用户输入的号码被吞掉。
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
-            fix_leading_qing_v703(line, cands);
-            fix_zai_verb_v706(line, cands);
-            fix_trailing_huifu_v707(line, cands);
-            fix_gai_cheng_v707(line, cands);
-            fix_phrase_pairs_v708(line, cands);
+            apply_post_fixes_v709(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {
@@ -4753,7 +4824,10 @@ int main(int argc, char **argv) {
                 if (quick.handled) {
                     // v0.9.656：行模式也要遵守 --top1 / --top-k / --json ——
                     // 原来这里无条件打全部字段，于是同一条输入在 --top1 下与 --batch 行数/内容都不同。
-                    emit_fields_batch(quick.fields, top1Only, topK, jsonOutput);
+                    // v0.9.709：与批处理同源，quick 结果也要过后置修正链。
+                    auto qf = quick.fields;
+                    apply_post_fixes_v709(line, qf);
+                    emit_fields_batch(qf, top1Only, topK, jsonOutput);
                     continue;
                 }
                 if (!quick.segHint.empty()) std::cerr << "[分词] " << quick.segHint << "\n";
@@ -4945,11 +5019,7 @@ int main(int argc, char **argv) {
             // v0.9.701：尾巴（数字/大写字母串）补回，避免用户输入的号码被吞掉（与 --batch 同一份实现）。
             append_trailing_alnum_v701(trailing_alnum_suffix_v701(line), cands);
             // v0.9.703：句首「qing + 请求动词」把首字改回「请」（两路径同一份实现）。
-            fix_leading_qing_v703(line, cands);
-            fix_zai_verb_v706(line, cands);
-            fix_trailing_huifu_v707(line, cands);
-            fix_gai_cheng_v707(line, cands);
-            fix_phrase_pairs_v708(line, cands);
+            apply_post_fixes_v709(line, cands);
             // v0.9.705：地址「≥3 位数字 + 行尾 shi」把末字改回「室」（两路径同一份实现）。
             fix_trailing_room_v705(line, cands);
             if (top1Only) {

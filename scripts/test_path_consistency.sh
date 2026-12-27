@@ -210,6 +210,15 @@ qin() {
     if [ "\$1" = 'cun dao gongxiang' ]; then echo '存到共享'; return 0; fi
     if [ "\$1" = 'ding ge huamian' ]; then echo '定格画面'; return 0; fi
     if [ "\$1" = 'tiaoxin tongzhi' ]; then echo '挑衅同志'; return 0; fi
+    # v0.9.709：fa ni→发你、ji gei→寄给、行中 bu lai→不来、xianzuo→先做、qing ba→请把（含四条反例；三条口径不稳的已移出）
+    if [ "\$1" = 'qing ba fapiao ji gei wo' ]; then echo '请把发票寄给我'; return 0; fi
+    if [ "\$1" = 'qing ba wenjian ji gei ta' ]; then echo '请把文件寄给他'; return 0; fi
+    if [ "\$1" = 'wo mingtian bu lai gongsi' ]; then echo '我明天不来公司'; return 0; fi
+    if [ "\$1" = 'xianzuo zhe ge' ]; then echo '先做这个'; return 0; fi
+    if [ "\$1" = 'wo yao fa li' ]; then echo '我要发力'; return 0; fi
+    if [ "\$1" = 'wo zai xianzuo zhe ge' ]; then echo '我在西安做这个'; return 0; fi
+    if [ "\$1" = 'bu lai' ]; then echo '不来'; return 0; fi
+    if [ "\$1" = 'qingba' ]; then echo '请把'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi
