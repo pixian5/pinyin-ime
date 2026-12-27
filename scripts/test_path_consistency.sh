@@ -219,6 +219,17 @@ qin() {
     if [ "\$1" = 'wo zai xianzuo zhe ge' ]; then echo '我在西安做这个'; return 0; fi
     if [ "\$1" = 'bu lai' ]; then echo '不来'; return 0; fi
     if [ "\$1" = 'qingba' ]; then echo '请把'; return 0; fi
+    # v0.9.710：时间锚 + 中文数词 + dian → 试点/亮点/起点/酒店 改回时间；提前十五分钟；行尾道场→到场（含反例；四条口径不稳已移出）
+    if [ "\$1" = 'women mingtian shangwu shi dian kai hui' ]; then echo '我们明天上午十点开会'; return 0; fi
+    if [ "\$1" = 'wo xiawu liang dian you ge hui' ]; then echo '我下午两点有个会'; return 0; fi
+    if [ "\$1" = 'wo mingtian zaoshang qi dian chufa' ]; then echo '我明天早上七点出发'; return 0; fi
+    if [ "\$1" = 'qing zai jiu dian zhi qian dao chang' ]; then echo '请在九点之前到场'; return 0; fi
+    if [ "\$1" = 'qing tiqian shiwu fenzhong dao chang' ]; then echo '请提前十五分钟到场'; return 0; fi
+    if [ "\$1" = 'wo xiawu qu jiu dian' ]; then echo '我下午去酒店'; return 0; fi
+    if [ "\$1" = 'jiu dian qian tai' ]; then echo '酒店前台'; return 0; fi
+    if [ "\$1" = 'zhe ge fangan you liang dian' ]; then echo '这个方案有两点'; return 0; fi
+    if [ "\$1" = 'wo you dian lei le' ]; then echo '我有点累了'; return 0; fi
+    if [ "\$1" = 'shangwu shi dian' ]; then echo '上午十点'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

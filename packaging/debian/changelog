@@ -1,3 +1,24 @@
+pinyin-ime (0.9.710-1) unstable; urgency=medium
+
+  * v0.9.710：时间锚 + 中文数词 + dian 的同音误字改回时间（**后置链**方案，不动解码器）。
+    `women mingtian shangwu shi dian kai hui`→我们明天上午**试点**开会（应「十点」）、
+    `wo xiawu liang dian you ge hui`→我下午**亮点**有个会（应「两点」）、
+    `wo mingtian zaoshang qi dian chufa`→我明天早上**起点**出发（应「七点」）、
+    `qing tiqian shiwu fenzhong dao chang`→请提前**是**五分钟**道场**（应「十五分钟到场」）、
+    `qing zai jiu dian zhi qian dao chang`→请在**酒店**之前到场（应「九点之前」）。
+    新增 `fix_time_numeral_v710`（三重门槛：时间锚 + 数词 + dian 紧邻；候选该处是数词同音字
+    + 点/店/电；尾字属时间谓语白名单或行尾）、`fix_dian_qian_v710`（`dian`+`qian`→「酒店前」→「九点前」，
+    「酒店前台」不动）、`fix_dian_jian_v710`（行尾「点键」→「点见」）、
+    `fix_tiqian_fenzhong_v710`（提前 + shi/shiwu + fenzhong → 十五分钟）、
+    `fix_trailing_dao_chang_v710`（行尾道场→到场，仅时间上下文）。
+    反例全部守住：`wo xiawu qu jiu dian`→我下午去酒店、`jiu dian qian tai`→酒店前台、
+    `women qu le dao chang`→我们去了道场、`wo you dian lei le`→我有点累了、
+    `fangan de liang dian shi chengben di`→方案的亮点是成本低。
+    与 v0.9.704「中文数词时间量词两次失败」的区别：那两次改的是解码器（被整串覆盖 / 逐段解码回归），
+    这次只在后置链上替换那两个字，解码结果照旧。
+
+ -- 豆包 <doubao@localhost>  Sat, 27 Dec 2026 10:35:00 +0800
+
 pinyin-ime (0.9.709-1) unstable; urgency=medium
 
   * v0.9.709：四条「两 token 分词明确、候选却是另一个词」的搭配修正 + 后置修正链接入

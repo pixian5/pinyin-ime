@@ -2542,6 +2542,20 @@ check "v708 替换要求等字节（不造长度不同的候选）" \
 check "v0.9.708 期望与反例在表内" \
     bash -c 'grep -qF "ding ge huiyishi	订个会议室" scripts/path_consistency_test.sh && grep -qF "cun dao gongxiang	存到共享" scripts/path_consistency_test.sh && grep -qF "ding ge huamian	定格画面" scripts/path_consistency_test.sh && grep -qF "tiaoxin tongzhi	挑衅同志" scripts/path_consistency_test.sh'
 
+# v0.9.710：时间锚 + 中文数词 + dian 的同音误字改回时间（后置链，不动解码器）
+check "fix_time_numeral_v710 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_time_numeral_v710" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_time_numeral_v710(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v710 三重门槛：时间锚表 / 同音字表 / 尾字白名单都存在" \
+    bash -c 'grep -qF "{\"shangwu\", \"上午\"}" cpp/pinyin_ime_cli.cpp && grep -qF "homo_table_v710" cpp/pinyin_ime_cli.cpp && grep -qF "static const std::vector<std::string> kTail" cpp/pinyin_ime_cli.cpp'
+check "v710 行尾与「前」上下文都覆盖" \
+    bash -c 'grep -qF "(h3.empty() || tail_ok(h3))" cpp/pinyin_ime_cli.cpp && grep -qF "inline void fix_dian_qian_v710" cpp/pinyin_ime_cli.cpp'
+check "v710 提前+shiwu 连写数词也认（提前十五分钟）" \
+    bash -c 'grep -qF "tk[i + 1].rfind(\"shi\", 0) == 0" cpp/pinyin_ime_cli.cpp'
+check "v710 行尾道场→到场只在时间上下文生效" \
+    bash -c 'grep -qF "if (!timeCtx) return;" cpp/pinyin_ime_cli.cpp'
+check "v0.9.710 期望与反例在表内" \
+    bash -c 'grep -qF "women mingtian shangwu shi dian kai hui	我们明天上午十点开会" scripts/path_consistency_test.sh && grep -qF "qing tiqian shiwu fenzhong dao chang	请提前十五分钟到场" scripts/path_consistency_test.sh && grep -qF "wo xiawu qu jiu dian	我下午去酒店" scripts/path_consistency_test.sh && grep -qF "jiu dian qian tai	酒店前台" scripts/path_consistency_test.sh && grep -qF "wo xiawu qu jiu dian	我下午去酒店" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

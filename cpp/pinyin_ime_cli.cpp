@@ -1070,6 +1070,269 @@ inline void fix_trailing_room_v705(const std::string &line,
     }
 }
 
+// v0.9.710：时间锚 + 中文数词 + `dian` 的同音误字改回时间。
+// 病例（25 行办公探针 m120/m121，两路径一致）：
+//   `women mingtian shangwu shi dian kai hui` → 我们明天上午**试点**开会（应「十点」）
+//   `wo xiawu liang dian you ge hui`           → 我下午**亮点**有个会（应「两点」）
+//   `wo mingtian zaoshang qi dian chufa`        → 我明天早上**起点**出发（应「七点」）
+//   `qing zai san dian zhi qian dao chang`      → 已在「三点之前」正确（幂等不改）
+// 为什么之前两次「让数词行走整句 LM」都失败、这次能成：
+//   那两次动的是**解码器**（音节级分支被整串覆盖 / 改逐段解码导致别的行变差）。
+//   这次是在**后置链**里做字符串修正 —— 解码结果照旧，只在「数词读音 + 时间锚」都成立、
+//   且候选该位置是同音误字时替换那两个字，影响面就是一个短语。
+// 三重门槛（缺一不改）：
+//   1. token 序列里恰好是「时间锚 + 数词 + dian」紧邻（上午/下午/晚上/早上/中午/凌晨/明天/今天/昨天/后天/每天/当天/早晨）；
+//   2. 候选里该时间锚之后的第 1 字属于该数词的**同音字集**、第 2 字是 点/店/电 之一；
+//   3. 第 3 字是时间谓语/介词（开/有/去/到/见/前/半/出发/上班/开始/吃/回/来/走/聚/碰…）。
+//      第 3 条是为了不误伤「我下午去酒店」（锚后是「去酒」，第 1 字不在同音集）这类真句。
+inline bool is_numeral_token_v710(const std::string &t, std::string &cn) {
+    static const std::unordered_map<std::string, std::string> kNum = {
+        {"yi", "一"}, {"er", "二"}, {"liang", "两"}, {"san", "三"}, {"si", "四"},
+        {"wu", "五"}, {"liu", "六"}, {"qi", "七"}, {"ba", "八"}, {"jiu", "九"}, {"shi", "十"},
+    };
+    const auto it = kNum.find(t);
+    if (it == kNum.end()) return false;
+    cn = it->second;
+    return true;
+}
+
+inline const std::unordered_map<std::string, std::vector<std::string>> &homo_table_v710() {
+    static const std::unordered_map<std::string, std::vector<std::string>> kHomo = {
+        {"shi", {"是", "事", "时", "市", "式", "试", "示", "适", "士", "视", "室", "势", "世", "释", "什"}},
+        {"liang", {"亮", "量", "良", "俩", "凉", "粮", "梁", "谅"}},
+        {"qi", {"起", "其", "期", "气", "妻", "齐", "器", "汽", "奇", "旗", "启", "企", "弃", "棋", "骑"}},
+        {"jiu", {"酒", "久", "旧", "就", "救", "究", "纠", "玖", "舅"}},
+        {"ba", {"把", "爸", "吧", "巴", "拔", "罢", "芭", "笆", "疤", "靶"}},
+        {"wu", {"午", "无", "武", "物", "务", "误", "舞", "屋", "吴", "污", "乌"}},
+        {"san", {"散", "伞", "叁"}},
+        {"si", {"死", "思", "斯", "私", "司", "丝"}},
+        {"er", {"而", "儿", "尔", "耳", "饵"}},
+        {"yi", {"以", "已", "意", "易", "医", "义", "艺", "衣", "依", "仪", "益", "移", "疑"}},
+        {"liu", {"刘", "留", "流", "六", "柳", "溜", "瘤"}},
+    };
+    return kHomo;
+}
+
+inline void fix_time_numeral_v710(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.size() < 3) return;
+
+    static const std::unordered_map<std::string, std::string> kAnchor = {
+        {"shangwu", "上午"}, {"xiawu", "下午"}, {"wanshang", "晚上"}, {"zaoshang", "早上"},
+        {"zhongwu", "中午"}, {"lingchen", "凌晨"}, {"zaochen", "早晨"}, {"mingtian", "明天"},
+        {"jintian", "今天"}, {"zuotian", "昨天"}, {"houtian", "后天"}, {"meitian", "每天"},
+        {"dangtian", "当天"},
+    };
+    // 允许出现在「数词+点」之后的第 3 字：时间谓语/介词。不在表里一律不动（保守）。
+    static const std::vector<std::string> kTail = {
+        "开", "有", "去", "到", "见", "前", "半", "出", "上", "下", "吃", "回", "来",
+        "走", "聚", "碰", "集", "和", "跟", "谈", "聊", "看", "办", "做", "整", "左", "散",
+        // 「键」也放行：`ba dian jian` 会先出「八点键」，再由下面的 fix_dian_jian_v710 补成「八点见」。
+        "键",
+    };
+    auto tail_ok = [&](const std::string &h) {
+        for (const auto &t : kTail) if (h == t) return true;
+        return false;
+    };
+    auto is_dian = [](const std::string &h) { return h == "点" || h == "店" || h == "电"; };
+
+    // 把「锚 + 误字2字 + 允许的尾字」替换成「锚 + 数词 + 点」，幂等（已是正确写法时不重复改）。
+    auto rewrite_after_anchor = [&](const std::string &anchorCn, const std::string &numCn,
+                                    const std::vector<std::string> &homos) {
+        for (auto &c : cands) {
+            size_t p = 0;
+            while ((p = c.find(anchorCn, p)) != std::string::npos) {
+                const size_t q = p + anchorCn.size();
+                if (q + 6 > c.size()) { p = q; continue; }
+                const std::string h1 = c.substr(q, 3);
+                const std::string h2 = c.substr(q + 3, 3);
+                const std::string h3 = (q + 9 <= c.size()) ? c.substr(q + 6, 3) : std::string();
+                const bool homo = std::find(homos.begin(), homos.end(), h1) != homos.end();
+                // 行尾（这两个字就是末尾）也算成立：`mingtian zaoshang qi dian` → 明天早上起点。
+                if (homo && is_dian(h2) && (h3.empty() || tail_ok(h3))) {
+                    const std::string repl = numCn + "点";
+                    c.replace(q, 6, repl);
+                    p = q + repl.size();
+                    continue;
+                }
+                p = q;
+            }
+        }
+    };
+
+    for (size_t i = 0; i + 2 < tk.size(); ++i) {
+        const auto ai = kAnchor.find(tk[i]);
+        std::string numCn;
+        if (ai == kAnchor.end() || tk[i + 2] != "dian") continue;
+        if (!is_numeral_token_v710(tk[i + 1], numCn)) continue;
+        const auto &homos = homo_table_v710();
+        const auto hi = homos.find(tk[i + 1]);
+        if (hi == homos.end()) continue;
+        rewrite_after_anchor(ai->second, numCn, hi->second);
+    }
+
+    // 无时间锚但有「数词 + dian + zhi qian」：`qing zai jiu dian zhi qian dao chang`
+    //   → 请在酒店之前到场（应「九点之前」）。只认紧邻的「误字2字 + 之前」。
+    for (size_t i = 0; i + 2 < tk.size(); ++i) {
+        std::string numCn;
+        if (tk[i + 1] != "dian" || tk[i + 2] != "zhi") continue;
+        if (!is_numeral_token_v710(tk[i], numCn)) continue;
+        const auto &homos = homo_table_v710();
+        const auto hi = homos.find(tk[i]);
+        if (hi == homos.end()) continue;
+        const std::string repl = numCn + "点";
+        for (auto &c : cands) {
+            size_t p = 0;
+            while (p + 12 <= c.size()) {
+                const std::string h1 = c.substr(p, 3);
+                const std::string h2 = c.substr(p + 3, 3);
+                const std::string h3 = c.substr(p + 6, 6);
+                if (std::find(hi->second.begin(), hi->second.end(), h1) != hi->second.end() &&
+                    is_dian(h2) && h3 == "之前") {
+                    c.replace(p, 6, repl);
+                    p += repl.size();
+                    continue;
+                }
+                p += 3;
+            }
+        }
+    }
+}
+
+// v0.9.710：`tiqian` + `shi`(+ 个位数) + `fenzhong` → 「提前十五分钟」。
+// 病例：`qing tiqian shi wu fenzhong dao chang` → 请提前**是**五分钟道场。
+inline void fix_tiqian_fenzhong_v710(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    bool hit = false;
+    for (size_t i = 0; i + 2 < tk.size(); ++i) {
+        if (tk[i] != "tiqian") continue;
+        // `shi` 有两种写法：单 token `shi`（+ 个位数 token）与连写 `shiwu`/`shier`/`shijiu`。
+        // 两者都只需把「提前」后的第 1 个字改成「十」（后面那个数字字保留）。
+        const bool leadShi = tk[i + 1] == "shi" || tk[i + 1].rfind("shi", 0) == 0;
+        if (leadShi && tk[i + 2] == "fenzhong") { hit = true; break; }
+        if (leadShi && i + 3 < tk.size()) {
+            std::string ignored;
+            if (is_numeral_token_v710(tk[i + 2], ignored) && tk[i + 3] == "fenzhong") { hit = true; break; }
+        }
+    }
+    if (!hit) return;
+    for (auto &c : cands) {
+        const size_t p = c.find("提前");
+        if (p == std::string::npos) continue;
+        const size_t q = p + 6;
+        if (q + 3 > c.size()) continue;
+        const std::string h1 = c.substr(q, 3);
+        const auto &homos = homo_table_v710().at("shi");
+        if (std::find(homos.begin(), homos.end(), h1) == homos.end()) continue;
+        if (h1 == "十") continue;  // 已经对，幂等
+        c.replace(q, 3, "十");
+    }
+}
+
+// v0.9.710：`dian` + `qian`（单 token）→ 「酒店前」改「九点前」。
+// 病例：`qing zai jiu dian qian dao` → 请在酒店前到。
+// 门槛：必须「误字2字 + 前」紧邻，且「前」之后是行尾或时间谓语动词白名单 ——
+// 这样「酒店前台」（前+台）一个字都不动。
+inline void fix_dian_qian_v710(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    std::string numCn;
+    bool hit = false;
+    for (size_t i = 0; i + 1 < tk.size(); ++i) {
+        if (tk[i + 1] != "dian" && tk[i + 1] != "qian") continue;
+        if (tk[i + 1] == "dian" && i + 2 < tk.size() && tk[i + 2] == "qian") continue;  // 交给 zhi qian 那条
+        if (tk[i + 1] == "qian") break;  // 数词 + qian（九千）不是时间，跳过
+    }
+    for (size_t i = 0; i + 2 < tk.size(); ++i) {
+        if (tk[i + 1] != "dian" || tk[i + 2] != "qian") continue;
+        if (!is_numeral_token_v710(tk[i], numCn)) continue;
+        const auto &homos = homo_table_v710();
+        if (homos.find(tk[i]) == homos.end()) continue;
+        hit = true;
+        const auto &set = homos.at(tk[i]);
+        static const std::vector<std::string> kAfter = {"到", "来", "回", "走", "出", "完", "搞", "给"};
+        const std::string repl = numCn + "点";
+        for (auto &c : cands) {
+            size_t p = 0;
+            while (p + 9 <= c.size()) {
+                const std::string h1 = c.substr(p, 3);
+                const std::string h2 = c.substr(p + 3, 3);
+                const std::string h3 = c.substr(p + 6, 3);
+                // 「前」之后的那个字（`请在酒店前到` → 「到」）；「酒店前台」的「台」不在白名单里。
+                const std::string after = (p + 12 <= c.size()) ? c.substr(p + 9, 3) : std::string();
+                const bool homo = std::find(set.begin(), set.end(), h1) != set.end();
+                const bool afterOk = after.empty() ||
+                                     std::find(kAfter.begin(), kAfter.end(), after) != kAfter.end();
+                if (homo && (h2 == "点" || h2 == "店" || h2 == "电") && h3 == "前" && afterOk) {
+                    c.replace(p, 6, repl);
+                    p += repl.size();
+                    continue;
+                }
+                p += 3;
+            }
+        }
+    }
+    (void)hit;
+}
+
+// v0.9.710：`dian` + `jian` → 「点键/点建/电键」改「点见」（只在它位于行尾时改）。
+// 病例：`women wanshang ba dian jian` → 我们晚上把电键（num 修后是「八点键」）。
+inline void fix_dian_jian_v710(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    bool hit = false;
+    for (size_t i = 0; i + 1 < tk.size(); ++i) {
+        if (tk[i] == "dian" && tk[i + 1] == "jian") { hit = true; break; }
+    }
+    if (!hit) return;
+    static const std::vector<std::string> kHead = {"点", "店", "电"};
+    static const std::vector<std::string> kTailJ = {"键", "建", "件", "健"};
+    for (auto &c : cands) {
+        size_t p = 0;
+        while (p + 6 <= c.size()) {
+            const std::string h1 = c.substr(p, 3);
+            const std::string h2 = c.substr(p + 3, 3);
+            const bool head = std::find(kHead.begin(), kHead.end(), h1) != kHead.end();
+            const bool tail = std::find(kTailJ.begin(), kTailJ.end(), h2) != kTailJ.end();
+            // 只在行尾（这两字之后就是末尾）替换，避免动到「八点建议」这类真词。
+            if (head && tail && p + 6 == c.size()) {
+                c.replace(p, 6, "点见");
+                break;
+            }
+            p += 3;
+        }
+    }
+}
+
+// v0.9.710：行尾 `dao chang` + 时间上下文 → 「道场」改「到场」。
+// 病例：`qing tiqian shi wu fenzhong dao chang` → …五分钟**道场**。
+// 只有同一行里出现过时间词（tiqian/fenzhong/dian/qian/zhong）才改，
+// 「我们去了道场」这类不含时间词的行一个字都不动。
+inline void fix_trailing_dao_chang_v710(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.size() < 2) return;
+    if (tk[tk.size() - 2] != "dao" || tk[tk.size() - 1] != "chang") return;
+    bool timeCtx = false;
+    for (const auto &t : tk) {
+        if (t == "tiqian" || t == "fenzhong" || t == "dian" || t == "qian" || t == "zhong") {
+            timeCtx = true;
+            break;
+        }
+    }
+    if (!timeCtx) return;
+    for (auto &c : cands) {
+        if (c.size() >= 6 && c.compare(c.size() - 6, 6, "道场") == 0) c.replace(c.size() - 6, 6, "到场");
+    }
+}
+
 // v0.9.709：后置窄修正的**统一入口**。
 // 原来这条链只在「空格分段 / 数字量词 / 整行 LM」那条主路径末尾手工串了 7 个调用，
 // 而 `cli_quick_input` 快捷输入分支（`quick.handled`）是 `continue` 直接出结果，整条链被绕过——
@@ -1084,6 +1347,11 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_phrase_pairs_v708(line, cands);
     fix_phrase_pairs_v709(line, cands);
     fix_trailing_room_v705(line, cands);
+    fix_time_numeral_v710(line, cands);
+    fix_tiqian_fenzhong_v710(line, cands);
+    fix_dian_qian_v710(line, cands);
+    fix_dian_jian_v710(line, cands);
+    fix_trailing_dao_chang_v710(line, cands);
 }
 
 

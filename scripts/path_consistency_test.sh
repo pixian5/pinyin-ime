@@ -346,6 +346,16 @@ wo yao fa li	我要发力
 wo zai xianzuo zhe ge	我在西安做这个
 bu lai	不来
 qingba	请把
+women mingtian shangwu shi dian kai hui	我们明天上午十点开会
+wo xiawu liang dian you ge hui	我下午两点有个会
+wo mingtian zaoshang qi dian chufa	我明天早上七点出发
+qing zai jiu dian zhi qian dao chang	请在九点之前到场
+qing tiqian shiwu fenzhong dao chang	请提前十五分钟到场
+wo xiawu qu jiu dian	我下午去酒店
+jiu dian qian tai	酒店前台
+zhe ge fangan you liang dian	这个方案有两点
+wo you dian lei le	我有点累了
+shangwu shi dian	上午十点
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包
