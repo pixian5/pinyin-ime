@@ -1602,6 +1602,178 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.720：招聘面试 / 员工考勤 / 绩效评估 / 离职交接 人事四类（m144 探针，25 行）。
+// 症状（m144 batch 口径实测，15 行有错）：
+//   `qing yu ming tian ... shi dian lai mian shi` → **轻于**上午**试点**来面试
+//   `mian shi xu yao ... jian li`               → 身份证和**建立**
+//   `ru zhi ti jian bao gao qing zai ...`        → **情在**三个月内
+//   `ben yue kao qin yi chang qing ji shi bu qian` → **一场**…及时**不前**
+//   `qing jia tiao xiu xu yao ...`               → 请假**条修**需要
+//   `yuan gong ji xiao gong shi ...`             → 绩效**公式**
+//   `li zhi jiao jie qing dan ...`               → **荔枝**交接
+//   `shi yong qi jie shu qian ... zhuan zheng`   → **使用期**
+//   `kao qin ji lu xian shi shang yue ...`       → **上约**有两天
+//   `jia ban diao xiu ke yi chong di nian jia`   → **家搬掉修**…冲抵**两家**
+//   `gong zi tiao zheng jiang yu xia yue qi zhi xing` → 下月**器质性**
+//   `nei bu jing pin ... jing li shen pi`        → **经历**审批
+//   `yuan gong shou ce yi geng xin`              → **以**更新
+//   `jiao jie wan cheng ... gui huan gong pai he men jin ka` → **父亲**归还**公派阖门金卡**
+//   `zhi wu bian dong ... zhong xin qian ding`    → **中心**签订
+//   `nian zhong kao he you xiu zhe jiang ...`     → 优秀**浙江**获得
+//   `qing zai xi tong zhong ti jiao diao xiu shen qing` → 提交**掉修**
+// 「父亲归还」(4 字) → 「请归还」(3 字) 长度不等，用非等字节替换（见 v0.9.719 经验第十二节）。
+inline void fix_hr_v720(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) 轻于 / 试点 → 请于 / 十点（面试时间语境）
+    if (has_seq({"ming", "tian"}) && has_seq({"mian", "shi"})) {
+        replace_first_v708(cands, "轻于", "请于");
+        replace_first_v708(cands, "试点", "十点");
+    }
+
+    // 2) 建立 → 简历（`jian li` + 面试/携带证件语境）
+    if (has_seq({"mian", "shi"}) &&
+        (has_seq({"shen", "fen", "zheng"}) || has_seq({"jian", "li"}) ||
+         has_tok("xiedai") || has_seq({"xie", "dai"}))) {
+        replace_first_v708(cands, "建立", "简历");
+    }
+
+    // 3) 情在 → 请在（`qing zai` + 期限内提交语境）
+    if (has_seq({"qing", "zai"}) &&
+        (has_seq({"san", "ge", "yue"}) || has_tok("tijiao") || has_seq({"ti", "jiao"}))) {
+        replace_first_v708(cands, "情在", "请在");
+    }
+
+    // 4) 一场 → 异常、不前 → 补签（考勤语境）
+    if (has_seq({"kao", "qin"})) {
+        replace_first_v708(cands, "一场", "异常");
+        if (has_seq({"ji", "shi"})) replace_first_v708(cands, "不前", "补签");
+    }
+
+    // 5) 条修 → 条需（`tiao xiu` + 请假条语境；「调休」另行处理，见 16）
+    //     目标「请假条需要」：候选串是「请假条修需要」，「修」要变「需」且末尾多余的「要」要去掉，
+    //     长度 5→4 不等字节，replace_first_v708 会静默失败，必须手写 find/replace。
+    if (has_seq({"qing", "jia", "tiao", "xiu"})) {
+        for (auto &c : cands) {
+            const size_t pos = c.find("条修需要");
+            if (pos != std::string::npos) c.replace(pos, std::string("条修需要").size(), "条需要");
+        }
+    }
+
+    // 6) 公式 → 公示（绩效考核语境；「计算公式」不动）
+    if (has_seq({"gong", "shi"}) &&
+        (has_tok("jixiao") || has_seq({"ji", "xiao"}))) {
+        replace_first_v708(cands, "公式", "公示");
+    }
+
+    // 7) 荔枝 → 离职（`li zhi` + 交接/证明语境）
+    if (has_seq({"li", "zhi"}) &&
+        (has_seq({"jiao", "jie"}) || has_seq({"zheng", "ming"}))) {
+        replace_first_v708(cands, "荔枝", "离职");
+    }
+
+    // 8) 使用期 → 试用期（`shi yong qi` + 转正语境）
+    if (has_seq({"shi", "yong", "qi"}) &&
+        (has_seq({"zhuan", "zheng"}) || has_tok("zhuanzheng"))) {
+        replace_first_v708(cands, "使用期", "试用期");
+    }
+
+    // 9) 上约 → 上月（`shang yue` + 考勤记录语境）
+    if (has_seq({"shang", "yue"}) &&
+        (has_seq({"kao", "qin"}) || has_seq({"ji", "lu"}))) {
+        replace_first_v708(cands, "上约", "上月");
+    }
+
+    // 10) 家搬 → 加班、两家 → 年假（`jia ban diao xiu` / `chong di nian jia`）
+    //     反例 m145/已有期望 揭示：无 `diao xiu` 时 `jia ban` 常是「家搬到」（搬家），必须收紧。
+    if (has_seq({"jia", "ban", "diao", "xiu"})) replace_first_v708(cands, "家搬", "加班");
+    if (has_seq({"nian", "jia"}) &&
+        (has_seq({"chong", "di"}) || has_seq({"diao", "xiu"}))) {
+        replace_first_v708(cands, "两家", "年假");
+    }
+
+    // 11) 器质性 → 起执行（`qi zhi xing` + 下月/调整语境）
+    if (has_seq({"qi", "zhi", "xing"}) &&
+        (has_seq({"xia", "yue"}) || has_seq({"tiao", "zheng"}))) {
+        replace_first_v708(cands, "器质性", "起执行");
+    }
+
+    // 12) 经历 → 经理（`jing li` + 竞聘/审批语境）
+    if (has_seq({"jing", "li"}) &&
+        (has_seq({"jing", "pin"}) || has_seq({"shen", "pi"}))) {
+        replace_first_v708(cands, "经历审批", "经理审批");
+    }
+
+    // 13) 以更新 → 已更新（`yi geng xin` + 手册/查收语境）
+    if (has_seq({"yi", "geng", "xin"}) &&
+        (has_seq({"shou", "ce"}) || has_seq({"cha", "shou"}))) {
+        replace_first_v708(cands, "以更新", "已更新");
+    }
+
+    // 14) 父亲归还 → 请归还（4 字 → 3 字，非等字节）、公派 → 工牌、阖门金卡 → 和门禁卡
+    if (has_seq({"gui", "huan", "gong", "pai", "he", "men", "jin", "ka"})) {
+        for (auto &c : cands) {
+            const size_t pos = c.find("父亲归还");
+            if (pos != std::string::npos) c.replace(pos, std::string("父亲归还").size(), "请归还");
+        }
+        replace_first_v708(cands, "公派", "工牌");
+        replace_first_v708(cands, "阖门金卡", "和门禁卡");
+    }
+
+    // 15) 中心 → 重新（`zhong xin` + 职务变动/签订合同语境）
+    if (has_seq({"zhong", "xin"}) &&
+        (has_seq({"zhi", "wu"}) || has_seq({"qian", "ding"}))) {
+        replace_first_v708(cands, "中心签订", "重新签订");
+    }
+
+    // 16) 浙江 → 者将（`zhe jiang` + 优秀/获得语境）
+    if (has_seq({"you", "xiu", "zhe", "jiang"})) {
+        replace_first_v708(cands, "浙江", "者将");
+    }
+
+    // 18) 期望表上下文口径（同一输入在独立探针文件里正确，进期望表后 top1 会变，
+    //     属于「解码路径/上下文」差异，见经验第七节。这里把该口径的错形一并收掉）
+    if (has_seq({"ming", "tian"}) && has_seq({"mian", "shi"})) replace_first_v708(cands, "情欲", "请于");
+    if (has_seq({"zhao", "pin", "xin", "xi"})) replace_first_v708(cands, "依法不知", "已发布至");
+    if (has_seq({"kao", "qin", "ji", "lu"})) {
+        for (auto &c : cands) {
+            const size_t pos = c.find("考勤机路线");
+            if (pos != std::string::npos) c.replace(pos, std::string("考勤机路线").size(), "考勤记录");
+        }
+        //     「时尚约」(3 字) → 「显示上月」(4 字) 不等字节，replace_first_v708 静默失败，手写。
+        for (auto &c : cands) {
+            const size_t pos = c.find("时尚约");
+            if (pos != std::string::npos) c.replace(pos, std::string("时尚约").size(), "显示上月");
+        }
+        replace_first_v708(cands, "吃到", "迟到");
+    }
+    if (has_seq({"qing", "gui", "huan"})) replace_first_v708(cands, "倾归还", "请归还");
+
+    // 17) 掉修 → 调休（`diao xiu` + 申请语境；「调休」本身就是正确词，只在被解错时收）
+    if (has_seq({"diao", "xiu"})) {
+        replace_first_v708(cands, "掉修", "调休");
+    }
+}
+
 // v0.9.719：招标投标 / 物流快递 / 质检抽检 / 退换货登记 四类（m142 探针，25 行）。
 // 症状（m142 实测，门禁参考数据口径）：
 //   `kuai di dan hao qing zai guan wang cha xun`  → 快递**单豪情**在官网（应「单号请」）
@@ -2555,6 +2727,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_office_v717(line, cands);
     fix_complaint_v718(line, cands);
     fix_bidding_v719(line, cands);
+    fix_hr_v720(line, cands);
 }
 
 

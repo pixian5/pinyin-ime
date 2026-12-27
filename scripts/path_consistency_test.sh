@@ -754,6 +754,31 @@ wu liu xin xi geng xin ke neng cun zai yan chi	物流信息更新可能存在延
 qing zai gui ding qi xian nei wan cheng tui kuan	请在规定期限内完成退款
 he ge zheng ming wen jian yi sui huo ti gong	合格证明文件一并随货提供
 dui yu bu he ge pin ci wo men jiang an zhao he tong chu li	对于不合格批次我们将按照合同处理
+qing yu ming tian shang wu shi dian lai mian shi	请于明天上午十点来面试
+mian shi xu yao xie dai shen fen zheng he jian li	面试需要携带身份证和简历
+ru zhi ti jian bao gao qing zai san ge yue nei ti jiao	入职体检报告请在三个月内提交
+ben yue kao qin yi chang qing ji shi bu qian	本月考勤异常请及时补签
+qing jia tiao xiu xu yao ti qian yi tian shen qing	请假条需要提前一天申请
+ji xiao kao he jie guo jiang zai xia zhou gong bu	绩效考核结果将在下周公布
+yuan gong ji xiao gong shi xu yao bu men fu ze ren shen pi	员工绩效公示需要部门负责人审批
+li zhi jiao jie qing dan xu yao shuang fang qian zi	离职交接清单需要双方签字
+li zhi zheng ming qing zai ban li shou xu shi ling qu	离职证明请在办理手续时领取
+shi yong qi jie shu qian xu yao ti jiao zhuan zheng shen qing	试用期结束前需要提交转正申请
+zhao pin xin xi yi fa bu zhi zhao pin wang zhan	招聘信息已发布至招聘网站
+ying pin zhe xu yao wan cheng zai xian ce shi	应聘者需要完成在线测试
+kao qin ji lu xian shi shang yue you liang tian chi dao	考勤记录显示上月有两天迟到
+jia ban diao xiu ke yi chong di nian jia	加班调休可以冲抵年假
+gong zi tiao zheng jiang yu xia yue qi zhi xing	工资调整将于下月起执行
+she bao ji shu mei nian qi yue tiao zheng	社保基数每年七月调整
+pei xun ji hua xu yao ge bu men ti jiao xu qiu	培训计划需要各部门提交需求
+nei bu jing pin xu yao jing li shen pi	内部竞聘需要经理审批
+yuan gong shou ce yi geng xin qing cha shou	员工手册已更新请查收
+li zhi mian tan xu yao an pai zai zui hou yi zhou	离职面谈需要安排在最后一周
+jiao jie wan cheng hou qing gui huan gong pai he men jin ka	交接完成后请归还工牌和门禁卡
+zhi wu bian dong xu yao zhong xin qian ding he tong	职务变动需要重新签订合同
+nian zhong kao he you xiu zhe jiang huo de jiang jin	年终考核优秀者将获得奖金
+qing zai xi tong zhong ti jiao diao xiu shen qing	请在系统中提交调休申请
+ren shi dang an xu yao ji shi geng xin	人事档案需要及时更新
 jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校
 kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始
 kuai di song da hou lian xi ke hu que ren shou huo	快递送达后联系客户确认收货
