@@ -9,7 +9,7 @@ pinyin-ime (0.9.719-1) unstable; urgency=medium
     「统计不合格频次」全部不动。
   * 新增非等字节替换手段：`一岁或提供`(5 字) → `一并随货提供`(6 字)
     （replace_first_v708 要求等字节，会静默失败）。
-  * 门禁：单测 1275 / 期望 518→548（不符 0）/ 假 CLI 8/8 / 快照 0 差异 /
+  * 门禁：单测 1275 / 期望 518→547（不符 0）/ 假 CLI 8/8 / 快照 0 差异 /
     m100 仅第 39 行 / ci_static 1327→1332。
 
  -- pixian <pixian5@users.noreply.github.com>  Sun, 27 Dec 2026 23:20:00 +0800

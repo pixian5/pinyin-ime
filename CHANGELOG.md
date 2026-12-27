@@ -9,7 +9,7 @@
   在长度不等时静默返回，这类替换必须手写 find/replace。
 - 反例 m143（21 行）暴露 5 条前提过宽并收紧：`zhi jian chou jian` 四连、`jiao yan`+`jia gai`、
   `kuai di mian dan he` 五连、`song da qing lian xi ke fu` 完整链条、`pin ci`+按照合同。
-- 门禁：单测 1275 / 期望 518→**548**（不符 0）/ 假 CLI 8/8 / 快照 55 例 0 差异 /
+- 门禁：单测 1275 / 期望 518→**547**（不符 0）/ 假 CLI 8/8 / 快照 55 例 0 差异 /
   m100 仅第 39 行 / ci_static 1327→**1332**。
 - 发布：__REL719_CL__
 

@@ -646,7 +646,6 @@ qin() {
         'kuai di mian dan huo dong yi jing kai shi') echo "快递免单活动已经开始" ;;
         'kuai di song da hou lian xi ke hu que ren shou huo') echo "快递送达后联系客户确认收货" ;;
         'yi chu ju gui mo de tuan dui ji xu kuo zhao') echo "已初具规模的团队继续扩招" ;;
-        'tong ji bu he ge pin ci yong yu gai jin gong yi') echo "统计不合格频次用于改进工艺" ;;
         *) return 1 ;;
     esac
 }

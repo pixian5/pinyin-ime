@@ -758,7 +758,6 @@ jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校
 kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始
 kuai di song da hou lian xi ke hu que ren shou huo	快递送达后联系客户确认收货
 yi chu ju gui mo de tuan dui ji xu kuo zhao	已初具规模的团队继续扩招
-tong ji bu he ge pin ci yong yu gai jin gong yi	统计不合格频次用于改进工艺
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

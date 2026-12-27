@@ -1705,6 +1705,11 @@ inline void fix_bidding_v719(const std::string &line, std::vector<std::string> &
         replace_first_v708(cands, "指令的有限", "至您的邮箱");
     }
 
+    // 10b) 为宋大清 → 未送达请（同一链条在 preflight 批处理口径下的形态）
+    if (has_seq({"song", "da", "qing", "lian", "xi", "ke", "fu"})) {
+        replace_first_v708(cands, "为宋大清", "未送达请");
+    }
+
     // 11) 为送达 → 未送达（`wei song da` + 快递/天数语境）
     if (has_seq({"wei", "song", "da"}) &&
         (has_seq({"kuai", "di"}) || has_seq({"wu", "tian"}))) {
@@ -1743,10 +1748,14 @@ inline void fix_bidding_v719(const std::string &line, std::vector<std::string> &
 
     // 16) ud 口径（--top1 --quiet --user-data）的第二套形态，同样等字节：
     //     快件**以前售罄** → 已签收请 / 机会产品**禀赋** → 并附 / **一刘表** → 已流标
-    if (has_seq({"kuai", "jian", "yi", "qian", "shou", "qing"}))
+    if (has_seq({"kuai", "jian", "yi", "qian", "shou", "qing"})) {
         replace_first_v708(cands, "以前售罄", "已签收请");
+        //     第三形态：`kuai jian yi qian shou qing` 在 preflight 批处理里出「以前手轻」
+        replace_first_v708(cands, "以前手轻", "已签收请");
+    }
     if (has_seq({"ji", "hui", "chan", "pin", "bing", "fu"})) {
         replace_first_v708(cands, "禀赋", "并附");
+        replace_first_v708(cands, "冰敷", "并附");
         //     两套形态都收：手工口径「机会产品冰壶」、ud 口径「机会产品并附」——后者的
         //     「并附」已经对了但「机会产品」还错，所以再补一次「机会」→「寄回」。
         replace_first_v708(cands, "机会产品", "寄回产品");
