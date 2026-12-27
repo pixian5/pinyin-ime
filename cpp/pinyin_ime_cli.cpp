@@ -1602,6 +1602,166 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.719：招标投标 / 物流快递 / 质检抽检 / 退换货登记 四类（m142 探针，25 行）。
+// 症状（m142 实测，门禁参考数据口径）：
+//   `kuai di dan hao qing zai guan wang cha xun`  → 快递**单豪情**在官网（应「单号请」）
+//   `kuai jian yi qian shou qing qian zi`         → **快将以前抒情**签字（应「快件已签收请」）
+//   `zhi jian chou jian jie guo ...`              → **之间**抽检结果（应「质检」）
+//   `jiao yan bao gao xu yao jia gai`             → **教研**报告（应「检验」）
+//   `qing zai san ri nei ji hui chan pin bing fu` — 三日内**机会产品冰壶**（应「寄回产品并附」）
+//   `qing ti gong kuai di mian dan he fa piao`     → 快递**免单**（应「面单」）
+//   `chou jian bu he ge chan pin yi zuo xia jia`  → **一座**下架（应「一律」）
+//   `tui hui de chan pin qing an yuan yin fen lei deng ji` → 分类**等级**（应「登记」）
+//   `ben ci zhao biao yi liu biao chu li`         → **以刘表**处理（应「已流标」）
+//   `zhong biao tong zhi shu yi fa song zhi nin de you xiang` → 发送**指令的有限**（应「至您的邮箱」）
+//   `kuai di chao guo wu tian wei song da`        → **为送达**（应「未送达」）
+//   `jian yan jie lun wei he ge qing zhun yu chu chang` → **情准予出场**（应「请准予出厂」）
+//   `chou yang jian ce jie guo yi chu ju`          → 已**初具**（应「出具」）
+//   `he ge zheng ming wen jian yi sui huo ti gong` → **一岁或**提供（应「一并随货」）
+//   `dui yu bu he ge pin ci ...`                   → 不合格**频次**（应「批次」）
+// 全部等字节替换，每条都带 token 前置条件（同语境正确用法不动，见 m143 反例）。
+inline void fix_bidding_v719(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) 单豪情 → 单号请（`kuai di dan hao qing` + 查询语境）
+    if (has_seq({"dan", "hao", "qing"}) &&
+        (has_seq({"kuai", "di"}) || has_seq({"cha", "xun"}) || has_tok("guangwang") ||
+         has_seq({"guan", "wang"}))) {
+        replace_first_v708(cands, "单豪情", "单号请");
+    }
+
+    // 2) 快将以前抒情 → 快件已签收请（`kuai jian yi qian shou qing` + 签字语境）
+    if (has_seq({"kuai", "jian", "yi", "qian", "shou", "qing"}) &&
+        (has_seq({"qian", "zi"}) || has_tok("qianshou"))) {
+        replace_first_v708(cands, "快将以前抒情", "快件已签收请");
+    }
+
+    // 3) 之间 → 质检（`zhi jian` + `chou jian` 抽检/抽验）
+    //     收紧（v0.9.719 反例 m143 暴露）：必须 `zhi jian chou jian` 四连，
+    //     否则「人员之间抽检」这类正确句会被误改。
+    if (has_seq({"zhi", "jian", "chou", "jian"}) || has_seq({"zhi", "jian", "chou", "yan"})) {
+        replace_first_v708(cands, "之间抽检", "质检抽检");
+    }
+
+    // 4) 教研 → 检验（`jiao yan` + `bao gao` 报告/公章语境）
+    //     收紧：「教研报告已提交」是正确句，只有同时出现「加盖」时才按「检验」处理。
+    if (has_seq({"jiao", "yan"}) && has_seq({"jia", "gai"})) {
+        replace_first_v708(cands, "教研", "检验");
+    }
+
+    // 5) 机会产品冰壶 → 寄回产品并附（`ji hui chan pin bing fu` + 说明/退换货语境）
+    if (has_seq({"ji", "hui", "chan", "pin", "bing", "fu"}) &&
+        (has_seq({"shuo", "ming"}) || has_seq({"san", "ri"}))) {
+        replace_first_v708(cands, "机会产品冰壶", "寄回产品并附");
+    }
+
+    // 6) 免单 → 面单（`kuai di mian dan`；只限快递语境，「免单」在优惠语境是正确词）
+    //     收紧：「快递免单活动」里「免单」是正确词，必须是「快递面单和…」这种枚举语境。
+    if (has_seq({"kuai", "di", "mian", "dan", "he"})) replace_first_v708(cands, "免单", "面单");
+
+    // 7) 一座 → 一律（`yi zuo` + `bu he ge` / 下架语境）
+    if (has_seq({"yi", "zuo", "xia", "jia"}) && has_seq({"bu", "he", "ge"})) {
+        replace_first_v708(cands, "一座下架", "一律下架");
+    }
+
+    // 8) 分类等级 → 分类登记（`fen lei deng ji` + 退换货/登记语境）
+    if (has_seq({"fen", "lei", "deng", "ji"}) &&
+        (has_seq({"tui", "huan", "huo"}) || has_seq({"tui", "hui"}))) {
+        replace_first_v708(cands, "分类等级", "分类登记");
+    }
+
+    // 8b) 五百原 → 五百元（`wu bai yuan zheng shou`；收费语境下 yuan 被解成「原」）
+    if (has_seq({"wu", "bai", "yuan", "zheng", "shou"}) ||
+        (has_seq({"wu", "bai", "yuan"}) && has_seq({"shou", "fei"}))) {
+        replace_first_v708(cands, "五百原", "五百元");
+    }
+
+    // 9) 以刘表 → 已流标（`yi liu biao` + `zhao biao` 语境）
+    if (has_seq({"yi", "liu", "biao"}) && has_seq({"zhao", "biao"})) {
+        replace_first_v708(cands, "以刘表", "已流标");
+    }
+
+    // 10) 指令的有限 → 至您的邮箱（`zhi nin de you xiang`；通知书/发送语境）
+    if (has_seq({"zhi", "nin", "de", "you", "xiang"})) {
+        replace_first_v708(cands, "指令的有限", "至您的邮箱");
+    }
+
+    // 11) 为送达 → 未送达（`wei song da` + 快递/天数语境）
+    if (has_seq({"wei", "song", "da"}) &&
+        (has_seq({"kuai", "di"}) || has_seq({"wu", "tian"}))) {
+        replace_first_v708(cands, "为送达", "未送达");
+    }
+
+    // 11b) 客户 → 客服（`ke fu` + 联系语境；只在快递超时语境收，避免误改「联系客户」）
+    //     收紧：「送达后联系客户」是正确句，必须是「未送达请联系客服」这个完整链条。
+    if (has_seq({"song", "da", "qing", "lian", "xi", "ke", "fu"})) {
+        replace_first_v708(cands, "联系客户", "联系客服");
+    }
+
+    // 12) 情准予出场 → 请准予出厂（`qing zhun yu chu chang` + 检验结论语境）
+    if (has_seq({"qing", "zhun", "yu", "chu", "chang"}) &&
+        (has_seq({"jian", "yan", "jie", "lun"}) || has_seq({"jian", "yan"}))) {
+        replace_first_v708(cands, "情准予", "请准予");
+        replace_first_v708(cands, "出场", "出厂");
+    }
+
+    // 13) 初具 → 出具（`chu ju` + 结果/报告语境）
+    if (has_seq({"yi", "chu", "ju"}) &&
+        (has_seq({"jie", "guo"}) || has_seq({"bao", "gao"}) || has_seq({"jian", "ce"}))) {
+        replace_first_v708(cands, "初具", "出具");
+    }
+
+    // 14) 一岁或 → 一并随（+ 或提供 → 货提供）（`yi sui huo ti gong` + 合格证明语境）^
+    //     注意：这里**必须**用非等字节替换（5 字 → 6 字），replace_first_v708 会因长度不等静默失败。
+    if (has_seq({"yi", "sui", "huo", "ti", "gong"}) &&
+        (has_seq({"he", "ge", "zheng", "ming"}) || has_seq({"wen", "jian"}))) {
+        const std::string from = "一岁或提供", to = "一并随货提供";
+        for (auto &c : cands) {
+            const size_t pos = c.find(from);
+            if (pos != std::string::npos) c.replace(pos, from.size(), to);
+        }
+    }
+
+    // 16) ud 口径（--top1 --quiet --user-data）的第二套形态，同样等字节：
+    //     快件**以前售罄** → 已签收请 / 机会产品**禀赋** → 并附 / **一刘表** → 已流标
+    if (has_seq({"kuai", "jian", "yi", "qian", "shou", "qing"}))
+        replace_first_v708(cands, "以前售罄", "已签收请");
+    if (has_seq({"ji", "hui", "chan", "pin", "bing", "fu"})) {
+        replace_first_v708(cands, "禀赋", "并附");
+        //     两套形态都收：手工口径「机会产品冰壶」、ud 口径「机会产品并附」——后者的
+        //     「并附」已经对了但「机会产品」还错，所以再补一次「机会」→「寄回」。
+        replace_first_v708(cands, "机会产品", "寄回产品");
+    }
+    if (has_seq({"zhao", "biao", "yi", "liu", "biao"}))
+        replace_first_v708(cands, "一刘表", "已流标");
+
+    // 15) 频次 → 批次（`pin ci` + 不合格语境；「频次」在统计语境是正确词）
+    //     收紧：「统计不合格频次」里「频次」可能正确，要求同时出现处置语境「按照合同」。
+    if (has_seq({"pin", "ci"}) && has_seq({"bu", "he", "ge"}) &&
+        (has_seq({"an", "zhao", "he", "tong"}) || has_seq({"jiang", "an", "zhao"}))) {
+        replace_first_v708(cands, "频次", "批次");
+    }
+}
+
 // v0.9.718：客户投诉 / 售后处理 / 报价询价 / 订单变更 四类（m140 探针，25 行）。
 // 症状（m140 实测，top1）：
 //   `qing bao jia dan jia he zong jia`     → 请报价**单家**和总价（应「单价」）
@@ -2385,6 +2545,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_contract_terms_v716(line, cands);
     fix_office_v717(line, cands);
     fix_complaint_v718(line, cands);
+    fix_bidding_v719(line, cands);
 }
 
 

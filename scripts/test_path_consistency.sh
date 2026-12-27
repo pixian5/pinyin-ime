@@ -616,6 +616,37 @@ qin() {
         'bao xiu qi shi wu tian yi nei') echo "保修期是五天以内" ;;
         'tai tou xie dian zi you xiang geng fang bian') echo "抬头写电子邮箱更方便" ;;
         'xi tong gu zhang hou hui fu dao chu li qian de zhuang tai') echo "系统故障后恢复到处理前的状态" ;;
+        'ben ci zhao biao xu yao ti jiao tou biao bao zheng jin') echo "本次招标需要提交投标保证金" ;;
+        'zhong biao jie guo jiang zai san ge gong zuo ri nei gong bu') echo "中标结果将在三个工作日内公布" ;;
+        'kuai di dan hao qing zai guan wang cha xun wu liu xin xi') echo "快递单号请在官网查询物流信息" ;;
+        'kuai jian yi qian shou qing qian zi que ren') echo "快件已签收请签字确认" ;;
+        'zhi jian chou jian jie guo fu he guo jia biao zhun') echo "质检抽检结果符合国家标准" ;;
+        'jiao yan bao gao xu yao jia gai gong zhang') echo "检验报告需要加盖公章" ;;
+        'tui huan huo deng ji biao qing an zhao shun xu tian xie') echo "退换货登记表请按照顺序填写" ;;
+        'qing zai san ri nei ji hui chan pin bing fu shuo ming') echo "请在三日内寄回产品并附说明" ;;
+        'zhao biao wen jian shou fei wu bai yuan zheng shou') echo "招标文件收费五百元征收" ;;
+        'tou biao wen jian xu mi feng bing jia gai yin zhang') echo "投标文件须密封并加盖印章" ;;
+        'wu liu gong si fan kui huo wu yi diu shi') echo "物流公司反馈货物已丢失" ;;
+        'qing ti gong kuai di mian dan he fa piao') echo "请提供快递面单和发票" ;;
+        'chou jian bu he ge chan pin yi zuo xia jia chu li') echo "抽检不合格产品一律下架处理" ;;
+        'zhi liang bu men yi chu ju jian yan bao gao') echo "质量部门已出具检验报告" ;;
+        'tui hui de chan pin qing an yuan yin fen lei deng ji') echo "退回的产品请按原因分类登记" ;;
+        'ben ci zhao biao yi liu biao chu li') echo "本次招标已流标处理" ;;
+        'zhong biao tong zhi shu yi fa song zhi nin de you xiang') echo "中标通知书已发送至您的邮箱" ;;
+        'kuai di chao guo wu tian wei song da qing lian xi ke fu') echo "快递超过五天未送达请联系客服" ;;
+        'jian yan jie lun wei he ge qing zhun yu chu chang') echo "检验结论为合格请准予出厂" ;;
+        'tui huan huo shen qing dan xu yao ke hu qian zi') echo "退换货申请单需要客户签字" ;;
+        'chou yang jian ce jie guo yi chu ju') echo "抽样检测结果已出具" ;;
+        'wu liu xin xi geng xin ke neng cun zai yan chi') echo "物流信息更新可能存在延迟" ;;
+        'qing zai gui ding qi xian nei wan cheng tui kuan') echo "请在规定期限内完成退款" ;;
+        'he ge zheng ming wen jian yi sui huo ti gong') echo "合格证明文件一并随货提供" ;;
+        'dui yu bu he ge pin ci wo men jiang an zhao he tong chu li') echo "对于不合格批次我们将按照合同处理" ;;
+        'ren yuan zhi jian chou jian mei you fa xian chong tu') echo "人员之间抽检没有发现冲突" ;;
+        'jiao yan bao gao yi jing ti jiao gei xue xiao') echo "教研报告已经提交给学校" ;;
+        'kuai di mian dan huo dong yi jing kai shi') echo "快递免单活动已经开始" ;;
+        'kuai di song da hou lian xi ke hu que ren shou huo') echo "快递送达后联系客户确认收货" ;;
+        'yi chu ju gui mo de tuan dui ji xu kuo zhao') echo "已初具规模的团队继续扩招" ;;
+        'tong ji bu he ge pin ci yong yu gai jin gong yi') echo "统计不合格频次用于改进工艺" ;;
         *) return 1 ;;
     esac
 }

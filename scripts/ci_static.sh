@@ -2646,6 +2646,17 @@ check "v0.9.718 期望与反例在表内" \
 check "v718 第三套口径（libime 子目录 lm）的形态也收了：由此/聘请/两千间/售后担上/以专教/五前缘" \
     bash -c 'grep -qF "replace_first_v708(cands, \"由此\", \"有次\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"聘请\", \"品请\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"两千间\", \"两千件\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"售后担上\", \"售后单上\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"以专教\", \"已转交\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"五前缘\", \"五千元\");" cpp/pinyin_ime_cli.cpp'
 
+check "v719 招标/物流/质检/退换货 四类规则挂链尾" \
+    bash -c 'grep -qF "fix_bidding_v719(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "fix_complaint_v718(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v719 招标/物流/质检 的等字节替换都在" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"单豪情\", \"单号请\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"快将以前抒情\", \"快件已签收请\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"之间抽检\", \"质检抽检\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"教研\", \"检验\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"一座下架\", \"一律下架\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"分类等级\", \"分类登记\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"以刘表\", \"已流标\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"指令的有限\", \"至您的邮箱\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"频次\", \"批次\");" cpp/pinyin_ime_cli.cpp'
+check "v719 非等字节替换（一岁或提供 5 字 → 一并随货提供 6 字）用的是手写 find/replace" \
+    bash -c 'grep -qF "const std::string from = \"一岁或提供\", to = \"一并随货提供\";" cpp/pinyin_ime_cli.cpp'
+check "v719 三条前提已收紧（之间抽检四连 / 教研+加盖 / 快递面单五连）" \
+    bash -c 'grep -qF "has_seq({\"zhi\", \"jian\", \"chou\", \"jian\"})" cpp/pinyin_ime_cli.cpp && grep -qF "has_seq({\"jiao\", \"yan\"}) && has_seq({\"jia\", \"gai\"})" cpp/pinyin_ime_cli.cpp && grep -qF "has_seq({\"kuai\", \"di\", \"mian\", \"dan\", \"he\"})" cpp/pinyin_ime_cli.cpp'
+check "v0.9.719 期望与反例在表内" \
+    bash -c 'grep -qF "kuai di dan hao qing zai guan wang cha xun wu liu xin xi	快递单号请在官网查询物流信息" scripts/path_consistency_test.sh && grep -qF "he ge zheng ming wen jian yi sui huo ti gong	合格证明文件一并随货提供" scripts/path_consistency_test.sh && grep -qF "jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校" scripts/path_consistency_test.sh && grep -qF "kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1
