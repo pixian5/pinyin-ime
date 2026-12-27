@@ -1333,6 +1333,95 @@ inline void fix_trailing_dao_chang_v710(const std::string &line, std::vector<std
     }
 }
 
+// v0.9.711：五条「分词明确、候选里是另一个词/错字」的窄搭配（25 行办公探针 m124/m125）。
+//   1) `fa`+`wo`/`fa`+`ni`：「伐我/乏我/伐你/乏你」都不是真词 → 换回「发我/发你」。
+//      （「罚我」是真词，不在替换表里，`ta fa wo le` 一个字都不动。）
+//   2) `zhe`+`ge` 且同一行有**非拼音 token**（如 `bug`）→ 「这歌」换「这个」；
+//      纯拼音行不动，「这歌好听」(`zhe shou ge`) 也不会命中。
+//   3) `ding`+`yi`+`zhang` + 后接时间词/票 → 「定义张」换「订一张」（等字节）。
+//   4) `jia`+`ban` 相邻且行尾是 `dao`+数词+`dian` → 候选尾部「到XY」换「到<数词>点」
+//      （`wo jintian wanshang yao jia ban dao jiu dian` → 加班到酒店 → 加班到九点）。
+//   5) `xia`+`ban` 相邻且行尾是 `jiao`+`fu` → 「教辅」换「交付」
+//      （`zhe ben jiao fu shu` 出「交互属」不含「教辅」，不动）。
+inline void fix_pairs_v711(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.size() < 2) return;
+
+    auto has_pair = [&tk](const char *a, const char *b) {
+        for (size_t i = 0; i + 1 < tk.size(); ++i)
+            if (tk[i] == a && tk[i + 1] == b) return true;
+        return false;
+    };
+
+    // 1) 发我 / 发你
+    if (has_pair("fa", "wo")) {
+        replace_first_v708(cands, "伐我", "发我");
+        replace_first_v708(cands, "乏我", "发我");
+    }
+    if (has_pair("fa", "ni")) {
+        replace_first_v708(cands, "伐你", "发你");
+        replace_first_v708(cands, "乏你", "发你");
+    }
+
+    // 2) 这歌 → 这个（仅当同一行含非拼音 token，如 `bug`）
+    if (has_pair("zhe", "ge")) {
+        bool hasNonPinyin = false;
+        for (const auto &t : tk) {
+            if (!is_valid_pinyin(t)) { hasNonPinyin = true; break; }
+        }
+        if (hasNonPinyin) replace_first_v708(cands, "这歌", "这个");
+    }
+
+    // 3) 定义张 → 订一张
+    static const std::vector<std::string> kTicketNext = {
+        "mingtian", "jintian", "houtian", "piao", "jipiao", "huochepiao", "qifei",
+    };
+    for (size_t i = 0; i + 2 < tk.size(); ++i) {
+        if (tk[i] != "ding" || tk[i + 1] != "yi" || tk[i + 2] != "zhang") continue;
+        bool ok = (i + 3 == tk.size());
+        for (size_t j = i + 3; !ok && j < tk.size(); ++j) {
+            for (const auto &n : kTicketNext) if (tk[j] == n) { ok = true; break; }
+            if (ok) break;
+            if (tk[j] != "mingtian" && tk[j] != "jintian" && tk[j] != "houtian") break;
+        }
+        if (ok) replace_first_v708(cands, "定义张", "订一张");
+        break;
+    }
+
+    // 4) 加班到 + 数词 + 点（行尾）
+    if (has_pair("jia", "ban") && tk.size() >= 3) {
+        const size_t n = tk.size();
+        std::string numCn;
+        if (tk[n - 3] == "dao" && tk[n - 1] == "dian" && is_numeral_token_v710(tk[n - 2], numCn)) {
+            // 「加班到十点」常被解成「家搬到试点」——尾部是时间点时把「家搬」换回「加班」
+            // （`wo jia ban dao xin fangzi` 这种没有「数词+点」的句子不受影响）。
+            replace_first_v708(cands, "家搬", "加班");
+            const auto &homos = homo_table_v710();
+            const auto hi = homos.find(tk[n - 2]);
+            if (hi != homos.end()) {
+                const std::string repl = numCn + "点";
+                for (auto &c : cands) {
+                    if (c.size() < 9) continue;
+                    const std::string h1 = c.substr(c.size() - 6, 3);
+                    const std::string h2 = c.substr(c.size() - 3, 3);
+                    const std::string dao = c.substr(c.size() - 9, 3);
+                    const bool homo = std::find(hi->second.begin(), hi->second.end(), h1) != hi->second.end();
+                    if (dao == "到" && homo && (h2 == "点" || h2 == "店" || h2 == "电"))
+                        c.replace(c.size() - 6, 6, repl);
+                }
+            }
+        }
+    }
+
+    // 5) 下班前 交付（教辅 → 交付）
+    if (has_pair("xia", "ban") && tk.size() >= 2) {
+        const size_t n = tk.size();
+        if (tk[n - 2] == "jiao" && tk[n - 1] == "fu") replace_first_v708(cands, "教辅", "交付");
+    }
+}
+
 // v0.9.709：后置窄修正的**统一入口**。
 // 原来这条链只在「空格分段 / 数字量词 / 整行 LM」那条主路径末尾手工串了 7 个调用，
 // 而 `cli_quick_input` 快捷输入分支（`quick.handled`）是 `continue` 直接出结果，整条链被绕过——
@@ -1352,6 +1441,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_dian_qian_v710(line, cands);
     fix_dian_jian_v710(line, cands);
     fix_trailing_dao_chang_v710(line, cands);
+    fix_pairs_v711(line, cands);
 }
 
 

@@ -2556,6 +2556,18 @@ check "v710 行尾道场→到场只在时间上下文生效" \
 check "v0.9.710 期望与反例在表内" \
     bash -c 'grep -qF "women mingtian shangwu shi dian kai hui	我们明天上午十点开会" scripts/path_consistency_test.sh && grep -qF "qing tiqian shiwu fenzhong dao chang	请提前十五分钟到场" scripts/path_consistency_test.sh && grep -qF "wo xiawu qu jiu dian	我下午去酒店" scripts/path_consistency_test.sh && grep -qF "jiu dian qian tai	酒店前台" scripts/path_consistency_test.sh && grep -qF "wo xiawu qu jiu dian	我下午去酒店" scripts/path_consistency_test.sh'
 
+# v0.9.711：五条窄搭配（伐我→发我 / 这歌→这个 / 定义张→订一张 / 加班到X点 / 教辅→交付）
+check "fix_pairs_v711 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_pairs_v711" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_pairs_v711(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v711 这歌→这个 只在含非拼音 token 的行生效" \
+    bash -c 'grep -qF "if (hasNonPinyin) replace_first_v708(cands, \"这歌\", \"这个\");" cpp/pinyin_ime_cli.cpp'
+check "v711 家搬→加班 只在尾部是时间点时改" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"家搬\", \"加班\");" cpp/pinyin_ime_cli.cpp'
+check "v711 罚我不在替换表（ta fa wo le 不动）" \
+    bash -c 'grep -qF "伐我" cpp/pinyin_ime_cli.cpp && ! grep -qF "\"罚我\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.711 期望与反例在表内" \
+    bash -c 'grep -qF "qing ba huiyi jilu zhengli hao fa wo	请把会议记录整理好发我" scripts/path_consistency_test.sh && grep -qF "women dei zai xia ban qian jiao fu	我们得在下班前交付" scripts/path_consistency_test.sh && grep -qF "wo jia ban dao shi dian	我加班到十点" scripts/path_consistency_test.sh && grep -qF "wo jia ban dao xin fangzi	我家搬到新房子" scripts/path_consistency_test.sh && grep -qF "wo yao qu jiu dian	我要去酒店" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

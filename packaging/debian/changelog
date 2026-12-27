@@ -1,3 +1,13 @@
+pinyin-ime (0.9.711-1) unstable; urgency=medium
+
+  * v0.9.711：五条窄搭配（伐我→发我 / 这歌→这个 / 定义张→订一张 / 加班到X点 / 教辅→交付）。
+    `zhengli hao fa wo`→整理好**伐我**（应「发我」）、`qing ba zhe ge bug xiu fu`→这**歌**bug（应「这个」，仅含拉丁词的行）、
+    `ding yi zhang mingtian de jipiao`→**定义张**机票（应「订一张」）、`jia ban dao jiu dian`→加班到**酒店**（应「九点」，
+    连同「家搬」→「加班」）、`xia ban qian jiao fu`→下班前**教辅**（应「交付」）。
+  * 仍走 `apply_post_fixes_v709` 统一入口，解码器零改动；四条在共用 user-data 口径下不稳的样本未进期望表。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sun, 27 Dec 2026 11:38:00 +0800
+
 pinyin-ime (0.9.710-1) unstable; urgency=medium
 
   * v0.9.710：时间锚 + 中文数词 + dian 的同音误字改回时间（**后置链**方案，不动解码器）。

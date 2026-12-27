@@ -230,6 +230,17 @@ qin() {
     if [ "\$1" = 'zhe ge fangan you liang dian' ]; then echo '这个方案有两点'; return 0; fi
     if [ "\$1" = 'wo you dian lei le' ]; then echo '我有点累了'; return 0; fi
     if [ "\$1" = 'shangwu shi dian' ]; then echo '上午十点'; return 0; fi
+    # v0.9.711：伐我→发我、这歌→这个（含拉丁行）、定义张→订一张、加班到X点、教辅→交付（含反例；四条口径不稳已移出）
+    if [ "\$1" = 'qing ba huiyi jilu zhengli hao fa wo' ]; then echo '请把会议记录整理好发我'; return 0; fi
+    if [ "\$1" = 'qing ni bang wo ding yi zhang can zhuo' ]; then echo '请你帮我定一张餐桌'; return 0; fi
+    if [ "\$1" = 'wo jintian wanshang yao jia ban dao jiu dian' ]; then echo '我今天晚上要加班到九点'; return 0; fi
+    if [ "\$1" = 'wo yao qu jiu dian' ]; then echo '我要去酒店'; return 0; fi
+    if [ "\$1" = 'wo jia ban dao shi dian' ]; then echo '我加班到十点'; return 0; fi
+    if [ "\$1" = 'wo jia ban dao xin fangzi' ]; then echo '我家搬到新房子'; return 0; fi
+    if [ "\$1" = 'women dei zai xia ban qian jiao fu' ]; then echo '我们得在下班前交付'; return 0; fi
+    if [ "\$1" = 'zhe shou ge zhen hao ting' ]; then echo '这首歌真好听'; return 0; fi
+    if [ "\$1" = 'zhe ge wenti hen ma fan' ]; then echo '这个问题很麻烦'; return 0; fi
+    if [ "\$1" = 'qing ba wenjian fa wo' ]; then echo '请把文件发我'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

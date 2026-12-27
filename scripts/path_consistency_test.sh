@@ -356,6 +356,16 @@ jiu dian qian tai	酒店前台
 zhe ge fangan you liang dian	这个方案有两点
 wo you dian lei le	我有点累了
 shangwu shi dian	上午十点
+qing ba huiyi jilu zhengli hao fa wo	请把会议记录整理好发我
+qing ni bang wo ding yi zhang can zhuo	请你帮我定一张餐桌
+wo jintian wanshang yao jia ban dao jiu dian	我今天晚上要加班到九点
+wo yao qu jiu dian	我要去酒店
+wo jia ban dao shi dian	我加班到十点
+wo jia ban dao xin fangzi	我家搬到新房子
+women dei zai xia ban qian jiao fu	我们得在下班前交付
+zhe shou ge zhen hao ting	这首歌真好听
+zhe ge wenti hen ma fan	这个问题很麻烦
+qing ba wenjian fa wo	请把文件发我
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包
