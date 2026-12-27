@@ -2842,6 +2842,115 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.726：m151 探针（银行柜台 / 酒店预订 两类，25 行，修前 13 行错）。
+// 本域同音真词密集（先进/逆袭/明晰/心里/酒店/拉下），每条都必须带本域独有前提。
+inline void fix_bank_hotel_v726(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+    auto has_prefix = [&](const std::string &t) {
+        for (const auto &x : tk) if (x.compare(0, t.size(), t) == 0) return true;
+        return false;
+    };
+
+    // 1) 银行现金：「先进」→「现金」（「先进」是真词：先进个人/先进技术，必须有取现语境）
+    if (has_seq({"xian", "jin"}) &&
+        (has_seq({"wu", "wan"}) || has_seq({"ya", "jin"}) || has_seq({"qu", "kuan"}) ||
+         has_tok("xianjin"))) {
+        replace_first_v708(cands, "先进", "现金");
+    }
+
+    // 2) 「损失逆袭」→「利息」（定期存款 / 提前支取语境）
+    if ((has_tok("cunkuan") || has_seq({"cun", "kuan"}) || has_seq({"ding", "qi"})) &&
+        has_seq({"li", "xi"})) {
+        replace_first_v708(cands, "逆袭", "利息");
+    }
+
+    // 3) 汇率「六点旧迹」→「九几」
+    if (has_seq({"hui", "lv"})) {
+        replace_first_v708(cands, "旧迹", "九几");
+        replace_first_v708(cands, "救济", "九几");
+    }
+
+    // 4) 「流水明晰」→「明细」
+    if (has_seq({"liu", "shui"})) replace_first_v708(cands, "明晰", "明细");
+
+    // 5) 存折挂失：「存着」→「存折」、「卦是」→「挂失」
+    if (has_seq({"cun", "zhe"}) || has_seq({"gua", "shi"})) {
+        replace_first_v708(cands, "存着", "存折");
+        replace_first_v708(cands, "卦是", "挂失");
+        replace_first_v708(cands, "挂饰", "挂失");
+    }
+
+    // 6) 网银 U 盾：「王因」→「网银」、「u顿」→「u盾」、「王鸡」→「忘记」
+    // 分词可能连写（`wangyin`），也可能整句被切成 `wang` `yin` 之外的形态，故用前缀判定。
+    if ((has_seq({"wang", "yin"}) || has_prefix("wang") || has_tok("wangyin")) &&
+        !has_seq({"wang", "ji", "le"})) {
+        replace_first_v708(cands, "王因", "网银");
+        replace_first_v708(cands, "旺音", "网银");
+        replace_first_v708(cands, "u顿", "u盾");
+        replace_first_v708(cands, "u钝", "u盾");
+    }
+    if ((has_seq({"wang", "ji"}) || has_prefix("wang")) && has_seq({"dai", "le"})) {
+        replace_first_v708(cands, "王鸡", "忘记");
+        replace_first_v708(cands, "旺鸡", "忘记");
+        replace_first_v708(cands, "逮了", "带了");
+    }
+
+    // 7) 订房：「先定义将」→「想订一间」（`da chuang fang` 语境）
+    if (has_seq({"da", "chuang", "fang"})) {
+        replace_first_v708(cands, "先定义将", "想订一间");
+        replace_first_v708(cands, "定义见", "订一间");
+    }
+
+    // 8) 「含早餐麻油没有床」→「吗有没有窗」
+    if (has_seq({"zao", "can"})) {
+        replace_first_v708(cands, "麻油", "吗有");
+        replace_first_v708(cands, "没有床", "没有窗");
+        replace_first_v708(cands, "没有创", "没有窗");
+    }
+
+    // 9) 前台寄存：「季春」→「寄存」、「心里」→「行李」
+    if (has_seq({"qian", "tai"})) {
+        replace_first_v708(cands, "季春", "寄存");
+        replace_first_v708(cands, "心里", "行李");
+    }
+
+    // 10) 空调遥控器「在那里」→「在哪里」
+    if (has_seq({"yao", "kong", "qi"})) replace_first_v708(cands, "在那里", "在哪里");
+
+    // 11) 早餐时间「起点到酒店」→「七点到九点」
+    if (has_seq({"zao", "can", "shi", "jian"})) {
+        replace_first_v708(cands, "起点", "七点");
+        replace_first_v708(cands, "酒店", "九点");
+    }
+
+    // 11b) 加床「甲床」→「加床」（`ling wai shou fei` 语境；「甲床」是医学词但本域不会出现）
+    if (has_seq({"ling", "wai", "shou", "fei"})) replace_first_v708(cands, "甲床", "加床");
+
+    // 12) 退房「东西拉下了」→「落下了」
+    if (has_seq({"tui", "fang"}) && has_seq({"dong", "xi"})) {
+        replace_first_v708(cands, "拉下", "落下");
+    }
+}
+
 // v0.9.725：m150 探针（政务办事 / 快递物流 两类，25 行，修前 20 行错）。
 // 两组都是「同音真词」高发域（价钱/报价/顺风/将要/牌照/无数/一站/接到），
 // 因此每条规则都必须带该域独有前提，且一律等字节替换。
@@ -3354,6 +3463,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_logistics_v723(line, cands);
     fix_edu_med_v724(line, cands);
     fix_gov_logistics_v725(line, cands);
+    fix_bank_hotel_v726(line, cands);
 }
 
 

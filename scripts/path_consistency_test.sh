@@ -922,6 +922,31 @@ bao jia fei an qian fen zhi wu shou	保价费按千分之五收
 pai jian yuan dian hua da bu tong	派件员电话打不通
 po sun jian yao pai zhao liu zheng	破损件要拍照留证
 dao fu jian qing zhun bei ling qian	到付件请准备零钱
+wo yao qu wu wan xian jin	我要去五万现金
+ding qi cun kuan ti qian zhi qu yao sun shi li xi	定期存款提前支取要损失利息
+yin hang ka mi ma shu cuo san ci bei suo le	银行卡密码输错三次被锁了
+gui tai zhuan zhang xu yao shen fen zheng ma	柜台转账需要身份证吗
+hui lv jin tian shi liu dian jiu ji	汇率今天是六点九几
+kua hang qu kuan shou xu fei duo shao	跨行取款手续费多少
+bang wo cha yi xia liu shui ming xi	帮我查一下流水明细
+cun zhe gua shi zen me ban li	存折挂失怎么办理
+da e cun dan li lv gao yi dian	大额存单利率高一点
+wang yin u dun wang ji dai le	网银u盾忘记带了
+dai kuan shen pi hai yao ji tian	贷款审批还要几天
+xin yong ka zhang dan fen qi hua suan ma	信用卡账单分期划算吗
+wo xiang ding yi jian da chuang fang	我想订一间大床房
+ming tian ru zhu hou tian tui fang	明天入住后天退房
+han zao can ma you mei you chuang	含早餐吗有没有窗
+qian tai neng bu neng ji cun xing li	前台能不能寄存行李
+ya jin shua ka hai shi xian jin	押金刷卡还是现金
+fang jian ge yin xiao guo bu tai hao	房间隔音效果不太好
+ke yi yan chi dao liang dian tui fang ma	可以延迟到两点退房吗
+fa piao tai tou kai gong si ming cheng	发票抬头开公司名称
+kong tiao yao kong qi zai na li	空调遥控器在哪里
+jia chuang yao ling wai shou fei	加床要另外收费
+zao can shi jian shi qi dian dao jiu dian	早餐时间是七点到九点
+ting che wei xu yao ti qian yu yue	停车位需要提前预约
+tui fang hou fa xian dong xi la xia le	退房后发现东西落下了
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

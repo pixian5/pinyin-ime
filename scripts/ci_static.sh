@@ -2682,6 +2682,13 @@ check "v725 口径差集脚本存在、可执行、能判出相同与不同（�
 check "v0.9.725 期望与反例在表内" \
     bash -c 'grep -qF "kuai di gui chao shi yao shou fei	快递柜超时要收费" scripts/path_consistency_test.sh && grep -qF "shun feng dao fu yun fei duo shao	顺丰到付运费多少" scripts/path_consistency_test.sh && grep -qF "po sun jian yao pai zhao liu zheng	破损件要拍照留证" scripts/path_consistency_test.sh && grep -qF "dao fu jian qing zhun bei ling qian	到付件请准备零钱" scripts/path_consistency_test.sh && grep -qF "shen fen zheng jia ji ban li san ge gong zuo ri	身份证加急办理三个工作日" scripts/path_consistency_test.sh'
 
+check "v726 银行柜台/酒店预订 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_bank_hotel_v726" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_bank_hotel_v726(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_gov_logistics_v725(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v726 本域同音真词必须带独有前提（先进/逆袭/明晰/心里/酒店/拉下）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"先进\", \"现金\");" cpp/pinyin_ime_cli.cpp && grep -qF "has_seq({\"ya\", \"jin\"}) || has_seq({\"qu\", \"kuan\"})" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"酒店\", \"九点\");" cpp/pinyin_ime_cli.cpp && grep -qF "has_seq({\"zao\", \"can\", \"shi\", \"jian\"})" cpp/pinyin_ime_cli.cpp'
+check "v0.9.726 期望与反例在表内" \
+    bash -c 'grep -qF "wo yao qu wu wan xian jin	我要去五万现金" scripts/path_consistency_test.sh && grep -qF "bang wo cha yi xia liu shui ming xi	帮我查一下流水明细" scripts/path_consistency_test.sh && grep -qF "zao can shi jian shi qi dian dao jiu dian	早餐时间是七点到九点" scripts/path_consistency_test.sh && grep -qF "qian tai neng bu neng ji cun xing li	前台能不能寄存行李" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

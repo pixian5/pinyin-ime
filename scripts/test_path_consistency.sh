@@ -810,6 +810,31 @@ qin() {
         'pai jian yuan dian hua da bu tong') echo "派件员电话打不通" ;;
         'po sun jian yao pai zhao liu zheng') echo "破损件要拍照留证" ;;
         'dao fu jian qing zhun bei ling qian') echo "到付件请准备零钱" ;;
+        'wo yao qu wu wan xian jin') echo "我要去五万现金" ;;
+        'ding qi cun kuan ti qian zhi qu yao sun shi li xi') echo "定期存款提前支取要损失利息" ;;
+        'yin hang ka mi ma shu cuo san ci bei suo le') echo "银行卡密码输错三次被锁了" ;;
+        'gui tai zhuan zhang xu yao shen fen zheng ma') echo "柜台转账需要身份证吗" ;;
+        'hui lv jin tian shi liu dian jiu ji') echo "汇率今天是六点九几" ;;
+        'kua hang qu kuan shou xu fei duo shao') echo "跨行取款手续费多少" ;;
+        'bang wo cha yi xia liu shui ming xi') echo "帮我查一下流水明细" ;;
+        'cun zhe gua shi zen me ban li') echo "存折挂失怎么办理" ;;
+        'da e cun dan li lv gao yi dian') echo "大额存单利率高一点" ;;
+        'wang yin u dun wang ji dai le') echo "网银u盾忘记带了" ;;
+        'dai kuan shen pi hai yao ji tian') echo "贷款审批还要几天" ;;
+        'xin yong ka zhang dan fen qi hua suan ma') echo "信用卡账单分期划算吗" ;;
+        'wo xiang ding yi jian da chuang fang') echo "我想订一间大床房" ;;
+        'ming tian ru zhu hou tian tui fang') echo "明天入住后天退房" ;;
+        'han zao can ma you mei you chuang') echo "含早餐吗有没有窗" ;;
+        'qian tai neng bu neng ji cun xing li') echo "前台能不能寄存行李" ;;
+        'ya jin shua ka hai shi xian jin') echo "押金刷卡还是现金" ;;
+        'fang jian ge yin xiao guo bu tai hao') echo "房间隔音效果不太好" ;;
+        'ke yi yan chi dao liang dian tui fang ma') echo "可以延迟到两点退房吗" ;;
+        'fa piao tai tou kai gong si ming cheng') echo "发票抬头开公司名称" ;;
+        'kong tiao yao kong qi zai na li') echo "空调遥控器在哪里" ;;
+        'jia chuang yao ling wai shou fei') echo "加床要另外收费" ;;
+        'zao can shi jian shi qi dian dao jiu dian') echo "早餐时间是七点到九点" ;;
+        'ting che wei xu yao ti qian yu yue') echo "停车位需要提前预约" ;;
+        'tui fang hou fa xian dong xi la xia le') echo "退房后发现东西落下了" ;;
         *) return 1 ;;
     esac
 }
