@@ -1,3 +1,9 @@
+pinyin-ime (0.9.727-1) unstable; urgency=medium
+
+  * v0.9.727：汽车维修/家电售后 13 组规则 + 同音集合一次收全。
+
+ -- pinyin-ime maintainers <dev@example.com>  Mon, 28 Dec 2026 08:20:00 +0800
+
 pinyin-ime (0.9.726-1) unstable; urgency=medium
 
   * v0.9.726：银行柜台/酒店预订 12 组规则 + 新流程（先跑口径差集）。

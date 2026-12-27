@@ -2689,6 +2689,15 @@ check "v726 本域同音真词必须带独有前提（先进/逆袭/明晰/心�
 check "v0.9.726 期望与反例在表内" \
     bash -c 'grep -qF "wo yao qu wu wan xian jin	我要去五万现金" scripts/path_consistency_test.sh && grep -qF "bang wo cha yi xia liu shui ming xi	帮我查一下流水明细" scripts/path_consistency_test.sh && grep -qF "zao can shi jian shi qi dian dao jiu dian	早餐时间是七点到九点" scripts/path_consistency_test.sh && grep -qF "qian tai neng bu neng ji cun xing li	前台能不能寄存行李" scripts/path_consistency_test.sh'
 
+check "v727 汽车维修/家电售后 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_repair_v727" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_repair_v727(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_bank_hotel_v726(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v727 同音真词必带独有前提（以及/大气/年间/了不起/手工/外卖）" \
+    bash -c 'grep -qF "has_seq({\"chou\", \"zhen\", \"kong\"})" cpp/pinyin_ime_cli.cpp && grep -qF "has_seq({\"qi\", \"ya\"}) && has_seq({\"da\", \"qi\"})" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"了不起\", \"了补漆\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"外卖\", \"外买\");" cpp/pinyin_ime_cli.cpp'
+check "v727 工时费为逐音节等字节映射（手工→收工，不是手工→工时）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"手工\", \"收工\");" cpp/pinyin_ime_cli.cpp && ! grep -qF "replace_first_v708(cands, \"手工\", \"工时\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.727 期望与反例在表内" \
+    bash -c 'grep -qF "huan ji you xu yao duo chang shi jian	换机油需要多长时间" scripts/path_consistency_test.sh && grep -qF "che qi gua hua le bu qi duo shao qian	车漆刮花了补漆多少钱" scripts/path_consistency_test.sh && grep -qF "shang men wei xiu shou bu shou gong shi fei	上门维修收不收工时费" scripts/path_consistency_test.sh && grep -qF "sao di ji qi ren hui bu liao chong dian zuo	扫地机器人回不了充电座" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

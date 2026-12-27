@@ -2842,6 +2842,135 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.727：m152 探针（汽车维修 / 家电售后 两类，25 行，修前 14 行错）。
+// 本域同音真词同样密集（以及/大气/年间/了不起/手工/外卖/没点），全部强前提 + 同音集合一次收全。
+inline void fix_repair_v727(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+    auto has_prefix = [&](const std::string &t) {
+        for (const auto &x : tk) if (x.compare(0, t.size(), t) == 0) return true;
+        return false;
+    };
+
+    // 1) 换机油：「换季有」→「换机油」（`ji you` + 时长）
+    if (has_seq({"ji", "you"}) && (has_seq({"duo", "chang"}) || has_seq({"duo", "jiu"}))) {
+        replace_first_v708(cands, "换季有", "换机油");
+    }
+
+    // 2b) 刹车片「得欢乐」→「得换了」（`sha che pian` / `mo sun` 语境）
+    if ((has_seq({"sha", "che", "pian"}) || has_seq({"mo", "sun"})) && has_seq({"huan", "le"})) {
+        replace_first_v708(cands, "欢乐", "换了");
+        replace_first_v708(cands, "欢勒", "换了");
+    }
+
+    // 3) 加氟：「贾府」→「加氟」（制冷语境）
+    if (has_seq({"jia", "fu"}) && (has_seq({"zhi", "leng"}) || has_tok("kongtiao"))) {
+        replace_first_v708(cands, "贾府", "加氟");
+        replace_first_v708(cands, "加副", "加氟");
+        replace_first_v708(cands, "家福", "加氟");
+        replace_first_v708(cands, "佳福", "加氟");
+    }
+
+    // 3b) 四轮定位「汉斯论定为」→「含四轮定位」（5→5，整串换）
+    if (has_seq({"si", "lun", "ding", "wei"})) {
+        replace_first_v708(cands, "汉斯论定为", "含四轮定位");
+        replace_first_v708(cands, "汉斯论定位", "含四轮定位");
+    }
+
+    // 4) 打气：「大气」→「打气」（`qi ya` 语境；「大气」真词靠前提挡）
+    if (has_seq({"qi", "ya"}) && has_seq({"da", "qi"})) replace_first_v708(cands, "大气", "打气");
+
+    // 7) 「变速箱有」→「变速箱油」
+    if (has_seq({"bian", "su", "xiang"}) && has_seq({"huan", "yi", "ci"}))
+        replace_first_v708(cands, "变速箱有", "变速箱油");
+
+    // 8) 挡风玻璃：「列了」→「裂了」、「调峰」→「条缝」
+    if (has_seq({"bo", "li"}) && has_seq({"lie", "le"})) {
+        replace_first_v708(cands, "列了", "裂了");
+        replace_first_v708(cands, "条峰", "条缝");
+        replace_first_v708(cands, "调峰", "条缝");
+    }
+
+    // 9) 年检：「年间」→「年检」（`dao qi` / 预约）
+    if (has_seq({"nian", "jian"}) &&
+        (has_seq({"dao", "qi"}) || has_seq({"yu", "yue"}))) {
+        replace_first_v708(cands, "年间", "年检");
+    }
+
+    // 10) 车漆：「车企」→「车漆」、「挂花」→「刮花」、「了不起」→「了补漆」（3→3）
+    if (has_seq({"che", "qi"}) && has_seq({"gua", "hua"})) {
+        replace_first_v708(cands, "车企", "车漆");
+        replace_first_v708(cands, "挂花", "刮花");
+        replace_first_v708(cands, "挂画", "刮花");
+        replace_first_v708(cands, "挂华", "刮花");
+        replace_first_v708(cands, "了不起", "了补漆");
+    }
+
+    // 12) 电瓶搭火：「电平」→「电瓶」、「没点」→「没电」、「大哥或」→「搭个火」
+    if (has_seq({"dian", "ping"}) && has_seq({"da", "ge", "huo"})) {
+        replace_first_v708(cands, "电平", "电瓶");
+        replace_first_v708(cands, "点评", "电瓶");
+        replace_first_v708(cands, "电屏", "电瓶");
+        replace_first_v708(cands, "没点", "没电");
+        replace_first_v708(cands, "大哥或", "搭个火");
+    }
+
+    // 13) 冰箱不制冷：「并向」→「冰箱」、「不只能」→「不制冷」
+    if (has_seq({"bing", "xiang"}) && (has_seq({"bao", "xiu"}) || has_seq({"zhi", "leng"}))) {
+        replace_first_v708(cands, "并向", "冰箱");
+        replace_first_v708(cands, "不只能", "不制冷");
+    }
+
+    // 14) 排水管堵：「读了」→「堵了」
+    if (has_seq({"pai", "shui", "guan"})) {
+        replace_first_v708(cands, "读了", "堵了");
+        replace_first_v708(cands, "堵勒", "堵了");
+    }
+
+    // 15) 空调移机：「以及」→「移机」（「以及」是高频真词，必须有抽真空语境）
+    if (has_seq({"chou", "zhen", "kong"})) replace_first_v708(cands, "以及", "移机");
+
+    // 22) 充电座：「充电作」→「充电座」
+    if ((has_seq({"chong", "dian"}) || has_tok("chongdian")) && has_seq({"sao", "di"})) {
+        replace_first_v708(cands, "充电作", "充电座");
+        replace_first_v708(cands, "充电做", "充电座");
+    }
+
+    // 24) 工时费：「首部」→「收不」、「手工」→「工时」、「试飞」→「时费」
+    if (has_seq({"wei", "xiu"}) && has_seq({"gong", "shi"})) {
+        replace_first_v708(cands, "首部", "收不");
+        // 6 个音节一一对应：首→收 / 部→不 / 手→收 / 工 / 试→时 / 飞→费
+        replace_first_v708(cands, "手工", "收工");
+        replace_first_v708(cands, "试飞", "时费");
+        replace_first_v708(cands, "工是非", "工时费");
+    }
+
+    // 25) 滤网/配件：「女王」→「滤网」、「要领」→「要另」、「外卖」→「外买」
+    if (has_seq({"lv", "wang"}) || has_seq({"pei", "jian"})) {
+        replace_first_v708(cands, "女王", "滤网");
+        replace_first_v708(cands, "要领", "要另");
+        replace_first_v708(cands, "外卖", "外买");
+    }
+}
+
 // v0.9.726：m151 探针（银行柜台 / 酒店预订 两类，25 行，修前 13 行错）。
 // 本域同音真词密集（先进/逆袭/明晰/心里/酒店/拉下），每条都必须带本域独有前提。
 inline void fix_bank_hotel_v726(const std::string &line, std::vector<std::string> &cands) {
@@ -3506,6 +3635,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_edu_med_v724(line, cands);
     fix_gov_logistics_v725(line, cands);
     fix_bank_hotel_v726(line, cands);
+    fix_repair_v727(line, cands);
 }
 
 

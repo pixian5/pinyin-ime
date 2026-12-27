@@ -947,6 +947,31 @@ jia chuang yao ling wai shou fei	加床要另外收费
 zao can shi jian shi qi dian dao jiu dian	早餐时间是七点到九点
 ting che wei xu yao ti qian yu yue	停车位需要提前预约
 tui fang hou fa xian dong xi la xia le	退房后发现东西落下了
+huan ji you xu yao duo chang shi jian	换机油需要多长时间
+sha che pian mo sun yan zhong dei huan le	刹车片磨损严重得换了
+kong tiao bu zhi leng yao jia fu	空调不制冷要加氟
+lun tai qi ya pian di da qi	轮胎气压偏低打气
+bao yang tao can han si lun ding wei	保养套餐含四轮定位
+fa dong ji gu zhang deng liang le	发动机故障灯亮了
+bian su xiang you duo jiu huan yi ci	变速箱油多久换一次
+qian dang feng bo li lie le tiao feng	前挡风玻璃裂了条缝
+nian jian dao qi qian yao yu yue	年检到期前要预约
+che qi gua hua le bu qi duo shao qian	车漆刮花了补漆多少钱
+bao xian li pei xu yao xian chang zhao pian	保险理赔需要现场照片
+dian ping mei dian le da ge huo	电瓶没电了搭个火
+bing xiang bu zhi leng bao xiu qi nei	冰箱不制冷保修期内
+xi yi ji pai shui guan du le	洗衣机排水管堵了
+kong tiao yi ji yao chong xin chou zhen kong	空调移机要重新抽真空
+re shui qi da bu zhao huo	热水器打不着火
+you yan ji qing xi fu wu shang men	油烟机清洗服务上门
+dian shi ping mu chu xian shu tiao wen	电视屏幕出现竖条纹
+wei bo lu jia re bu jun yun	微波炉加热不均匀
+lu you qi lian bu shang wu xian wang	路由器连不上无线网
+jing shui qi lv xin gai huan le	净水器滤芯该换了
+sao di ji qi ren hui bu liao chong dian zuo	扫地机器人回不了充电座
+bao xiu ka he fa piao yao liu hao	保修卡和发票要留好
+shang men wei xiu shou bu shou gong shi fei	上门维修收不收工时费
+huan lv wang yao ling wai mai pei jian	换滤网要另外买配件
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
