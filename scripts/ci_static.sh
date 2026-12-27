@@ -2657,6 +2657,15 @@ check "v719 三条前提已收紧（之间抽检四连 / 教研+加盖 / 快递�
 check "v0.9.719 期望与反例在表内" \
     bash -c 'grep -qF "kuai di dan hao qing zai guan wang cha xun wu liu xin xi	快递单号请在官网查询物流信息" scripts/path_consistency_test.sh && grep -qF "he ge zheng ming wen jian yi sui huo ti gong	合格证明文件一并随货提供" scripts/path_consistency_test.sh && grep -qF "jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校" scripts/path_consistency_test.sh && grep -qF "kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始" scripts/path_consistency_test.sh'
 
+check "v722 replace_first_v708 字面量必须等字节（长度不等会静默跳过，已踩 5 次）" \
+    python3 -S scripts/check_replace_len.py cpp/pinyin_ime_cli.cpp
+check "v722 等字节守卫本身能抓出不等字节（负例必须 exit 1）" \
+    bash -c 'tmpf=$(mktemp); printf "%s\n" "void f() {" "    replace_first_v708(cands, \"条修需要\", \"条需要\");" "}" > "$tmpf"; python3 -S scripts/check_replace_len.py "$tmpf" >/dev/null 2>&1; rc=$?; rm -f "$tmpf"; [ "$rc" = "1" ]'
+check "v722 财务对账/采购库存 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_finance_v722" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_finance_v722(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_hr_v721(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.722 期望与反例在表内" \
+    bash -c 'grep -qF "qing he dui shang yue de yin xing liu shui	请核对上月的银行流水" scripts/path_consistency_test.sh && grep -qF "ying shou zhang kuan yu qi wei hui kuan	应收账款逾期未回款" scripts/path_consistency_test.sh && grep -qF "ta bu fu qi zhe ge jie guo	他不服气这个结果" scripts/path_consistency_test.sh && grep -qF "fu jian sheng fu zhou shi	福建省福州市" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

@@ -799,6 +799,46 @@ ji xiao gong shi xu yao he shi	绩效工时需要核实
 qing gui huan gong pai he men jin ka	请归还工牌和门禁卡
 ta de li zhi yuan yin shi shen me	他的离职原因是什么
 qing zai san ge yue nei wan cheng kao he	请在三个月内完成考核
+qing he dui shang yue de yin xing liu shui	请核对上月的银行流水
+cai gou ding dan xu yao jing li shen pi hou cai neng ti jiao	采购订单需要经理审批后才能提交
+ku cun pan dian jie guo yu xi tong bu fu	库存盘点结果与系统不符
+fa piao jin e yu he tong jin e bu yi zhi	发票金额与合同金额不一致
+qing zai ben yue di qian wan cheng dui zhang	请在本月底前完成对账
+yuan cai liao ku cun bu zu qing ji shi cai gou	原材料库存不足请及时采购
+fu kuan shen qing dan xu yao fu jian he tong	付款申请单需要附合同
+ying shou zhang kuan yu qi wei hui kuan	应收账款逾期未回款
+zhi fu bao zheng jin yi tui hui	支付保证金已退回
+cang ku ru ku dan xu yao jian cha yuan qian zi	仓库入库单需要检验员签字
+dan jia bao han zeng zhi shui	单价包含增值税
+qing he dui cai wu bao biao he ming xi zhang	请核对财务报表和明细账
+cai gou bu men xu yao ti jiao nian du yu suan	采购部门需要提交年度预算
+sheng chan ji hua yu ku cun shu liang bu pi pei	生产计划与库存数量不匹配
+yu fu kuan xiang xu yao zai san ge gong zuo ri nei hui fu	预付款项需要在三个工作日内回复
+gong ying shang zi ge shen cha yi tong guo	供应商资格审查已通过
+kuai ji ping zheng xu yao fu jian yuan shi ping zheng	会计凭证需要附原始凭证
+qing an zhao he tong yue ding fen qi fu kuan	请按照合同约定分期付款
+zhi chu shen qing yi jing ti jiao cai wu bu	支出申请已经提交财务部
+ku cun zhou zhuan lv xu yao mei yue tong ji	库存周转率需要每月统计
+qing zi xi he dui fa piao ming xi	请仔细核对发票明细
+cai wu bu men jiang yu xia zhou wan cheng jie suan	财务部门将于下周完成结算
+qing ti gong shang yue de yin xing dui zhang dan	请提供上月的银行对账单
+ru ku qian qing jian cha bao zhuang shi fou wan hao	入库前请检查包装是否完好
+qing zai xi tong zhong que ren shou kuan jin e	请在系统中确认收款金额
+ta bu fu qi zhe ge jie guo	他不服气这个结果
+qing he dui yi xia zhang mu	请核对一下账目
+qing ba fu jian fa gei wo	请把附件发给我
+fu jian sheng fu zhou shi	福建省福州市
+qing zai ming xi biao zhong tian xie	请在明细表中填写
+ta zhi chu le wen ti	他指出了问题
+yu fu kuan yi jing dao zhang	预付款已经到账
+yu qi wei huan kuan	逾期未还款
+ben yue dui zhang wan cheng	本月对账完成
+qing ti gong fu jian	请提供附件
+bu fu he guo jia biao zhun	不符合国家标准
+ku cun bu fu	库存不符
+qing he dui ming xi	请核对明细
+jian cha yuan qian zi	检验员签字
+qing he dui shang yue de zhang dan	请核对上月的账单
 jiao yan bao gao yi jing ti jiao gei xue xiao	教研报告已经提交给学校
 kuai di mian dan huo dong yi jing kai shi	快递免单活动已经开始
 kuai di song da hou lian xi ke hu que ren shou huo	快递送达后联系客户确认收货

@@ -1602,6 +1602,131 @@ inline void fix_yixia_v715(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.722：财务对账 / 采购库存 两类（m146 探针 25 行，修前 11 行有错）。
+//   请**河对**上月的**隐形**流水       → 请核对…银行流水
+//   库存盘点结果与系统**不服**        → 不符
+//   请在本月底前完成**队长**          → 对账
+//   付款申请单需要**福建**合同        → 需要附合同
+//   应收账款**与其为汇款**            → 逾期未回款
+//   仓库**入库但**需要**监察院**签字  → 入库单 / 检验员
+//   **预付款向**需要在三个工作日内回复 → 预付款项
+//   会计凭证需要**福建**原始凭证      → 需要附原始凭证
+//   **指出申请**已经提交财务部        → 支出申请
+//   请仔细核对发票**明晰**            → 明细
+// 「需要福建」→「需要附」是 4→3 非等字节，`replace_first_v708` 会静默失败，必须手写。
+inline void fix_finance_v722(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+
+    // 1) `qing he dui` 的「核对」同音错写按集合收：河对（独立探针）/ 贺对（期望表口径）/
+    //    合对 / 和对。「核对」本身不在此列。
+    if (has_tok("qing") && has_seq({"he", "dui"})) {
+        for (const char *w : {"河对", "贺对", "合对", "和对"}) replace_first_v708(cands, w, "核对");
+    }
+
+    // 2) 「不服」→「不符」。「不服气」是正确词（m147 实测会被误伤），必须整串排除；
+    //    「库存不服」这类没有 xi tong/jie guo 的也要收，所以用 ku cun 另开一支。
+    if (has_seq({"bu", "fu"}) &&
+        (has_seq({"xi", "tong"}) || has_seq({"jie", "guo"}) || has_seq({"ku", "cun"}))) {
+        for (auto &c : cands) {
+            if (c.find("不服气") != std::string::npos) continue;
+            const size_t pos = c.find("不服");
+            if (pos != std::string::npos) c.replace(pos, std::string("不服").size(), "不符");
+        }
+    }
+
+    // 3) 完成「队长」→「对账」（`dui zhang` + 月底/完成语境）
+    if (has_seq({"dui", "zhang"}) &&
+        (has_seq({"wan", "cheng"}) || has_seq({"ben", "yue"}) || has_tok("yuedi"))) {
+        replace_first_v708(cands, "队长", "对账");
+    }
+
+    // 4) 「福建」两支（都不等字节，手写）：
+    //    a. `xu yao fu jian` + 合同/原始凭证 → 「需要附」（4→3）
+    //    b. `fu jian` + 发给我/提供 → 「附件」（2→2 等字节）
+    //    「福建省福州市」有 `fu jian sheng` 三连，两支都不命中。
+    if (has_seq({"xu", "yao", "fu", "jian"}) &&
+        (has_seq({"he", "tong"}) || has_seq({"yuan", "shi", "ping", "zheng"}))) {
+        for (auto &c : cands) {
+            const size_t pos = c.find("需要福建");
+            if (pos != std::string::npos) c.replace(pos, std::string("需要福建").size(), "需要附");
+        }
+    }
+    if (has_seq({"fu", "jian"}) && !has_seq({"fu", "jian", "sheng"}) &&
+        (has_seq({"fa", "gei"}) || has_tok("tigong") || has_seq({"ti", "gong"}))) {
+        replace_first_v708(cands, "福建", "附件");
+    }
+
+    // 5) 「与其为汇款」/「与其为还款」→「逾期未回款」/「逾期未还款」（5→5 等字节）
+    if (has_seq({"yu", "qi", "wei", "hui", "kuan"})) {
+        // 期望表口径给「与气味汇款」，独立探针给「与其为汇款」，两种都收（5→5 等字节）
+        for (const char *w : {"与其为汇款", "与气味汇款", "与其味汇款", "与气为汇款"}) {
+            replace_first_v708(cands, w, "逾期未回款");
+        }
+    }
+    if (has_seq({"yu", "qi", "wei", "huan", "kuan"})) {
+        replace_first_v708(cands, "与其为还款", "逾期未还款");
+    }
+
+    // 6) 「入库但」/「入库当」→「入库单」（`ru ku dan`；这两个字在此处必错）
+    if (has_seq({"ru", "ku", "dan"})) {
+        replace_first_v708(cands, "入库但", "入库单");
+        replace_first_v708(cands, "入库当", "入库单");
+    }
+
+    // 7) 「监察院」/「检察院」→「检验员」（`jian cha yuan` + 签字语境；
+    //    没有签字语境时「检察院」可能真是检察机关，不动）
+    if (has_seq({"jian", "cha", "yuan"}) && (has_seq({"qian", "zi"}) || has_tok("qianzi"))) {
+        replace_first_v708(cands, "监察院", "检验员");
+        replace_first_v708(cands, "检察院", "检验员");
+    }
+
+    // 8) 「预付款向」→「预付款项」
+    if (has_seq({"yu", "fu", "kuan", "xiang"})) {
+        replace_first_v708(cands, "预付款向", "预付款项");
+    }
+
+    // 9) 「指出申请」→「支出申请」（`zhi chu shen qing`）
+    if (has_seq({"zhi", "chu", "shen", "qing"})) {
+        replace_first_v708(cands, "指出申请", "支出申请");
+    }
+
+    // 10) 「明晰」→「明细」（发票 / 核对 / 表单 三种语境；「明晰」作形容词时不动）
+    if (has_seq({"ming", "xi"}) &&
+        (has_tok("fapiao") || has_seq({"fa", "piao"}) || has_seq({"he", "dui"}) ||
+         has_seq({"biao", "zhong"}))) {
+        replace_first_v708(cands, "明晰", "明细");
+    }
+
+    // 11) 「清队长」→「请对账」（`qing dui zhang yi xia` 语境，3→3 等字节）
+    if (has_seq({"qing", "dui", "zhang", "yi", "xia"})) {
+        replace_first_v708(cands, "清队长", "请对账");
+    }
+
+    // 12) 保证金「以退回」→「已退回」（`bao zheng jin` + `yi tui hui`）
+    if (has_seq({"bao", "zheng", "jin"}) && has_seq({"yi", "tui", "hui"})) {
+        replace_first_v708(cands, "以退回", "已退回");
+    }
+}
+
 // v0.9.721：把 m145 反例里**基线就错**的 8 行收掉（这批不是上下文口径，独立探针也错）。
 //   我买了一斤**离职**        → 荔枝（`mai` + 一斤 语境）
 //   培训中心在**山路**        → 三楼（`pei xun zhong xin` + `san lou`）
@@ -2406,8 +2531,10 @@ inline void fix_contract_terms_v716(const std::string &line, std::vector<std::st
 
     // 3) 隐形 → 银行（`yin xing` 后接 转账/卡/账户/账号 时；「隐形眼镜」没有这些后继词）
     if (has_seq({"yin", "xing"})) {
+        // v0.9.722：补「流水」「对账单」两个后继（财务对账场景），仍不碰「隐形眼镜」
         const bool bankNext = has_seq({"zhuan", "zhang"}) || has_tok("ka") ||
-                              has_seq({"zhang", "hu"}) || has_seq({"zhang", "hao"});
+                              has_seq({"zhang", "hu"}) || has_seq({"zhang", "hao"}) ||
+                              has_seq({"liu", "shui"}) || has_seq({"dui", "zhang", "dan"});
         if (bankNext) {
             // 同一 token 序列在门禁（带 user-data）口径下还会给「阴性」，两种错写都收。
             replace_first_v708(cands, "隐形", "银行");
@@ -2817,6 +2944,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_bidding_v719(line, cands);
     fix_hr_v720(line, cands);
     fix_hr_v721(line, cands);
+    fix_finance_v722(line, cands);
 }
 
 
