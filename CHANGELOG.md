@@ -11,7 +11,7 @@
   两条口径不稳不进期望表（`ji yao xue xi you yao duan lian`、`qing jia ge wei xin`）。
 - 门禁：单测 1275 / 期望 445→**486**（不符 0）/ 假 CLI 8/8 / 快照 0 差异 / m100 仅第 39 行 /
   ci_static 1317→**1321**。
-- 发布：__REL717_CL__
+- 发布：已发布 · [v0.9.717](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.717) · tag+双推 · PREFLIGHT OK 2466s · 7 附件 · SHA256SUMS try1=200 · 回验 OK 510s SKIP=0 · draft=false assets=7 · 主包 3102908B / cli 591060B / rpm 5291168B / tar 27036757B
 
 ## v0.9.716（2026-12-27）— 合同 / 付款 / 发票 / 出差 四类办公搭配
 
