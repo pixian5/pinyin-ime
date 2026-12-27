@@ -10,6 +10,7 @@
 - **新增门禁守卫 `scripts/check_replace_len.py`**：静态检查 `replace_first_v708(cands, "A", "B")`
   字面量必须等字节（长度不等会静默 return，本项目已踩 5 次），并带负例自测进 `ci_static.sh`。
 - 门禁：单测 1275 / 期望 592→**632**（0 不符，native 与 chroot 两口径）/ 假 CLI 8/8 / 快照 0 差异。
+- 发布：已发布 · [v0.9.722](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.722) · tag+双推 · PREFLIGHT OK 1265s · 7 附件 · SHA256SUMS try1=200 · 回验 OK 244s SKIP=0 · draft=false assets=7 · 主包 3105128B / cli 615246B / rpm 5320239B / tar 27069043B
 
 ## v0.9.721（2026-12-28）
 
