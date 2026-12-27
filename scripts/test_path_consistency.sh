@@ -299,7 +299,6 @@ qin() {
     if [ "\$1" = 'wo xian kan yixia' ]; then echo '我先看一下'; return 0; fi
     if [ "\$1" = 'qing ni queren yixia' ]; then echo '请你确认一下'; return 0; fi
     if [ "\$1" = 'deng yixia wo jiu lai' ]; then echo '等一下我就来'; return 0; fi
-    if [ "\$1" = 'qing an yixia an niu' ]; then echo '请按一下按钮'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

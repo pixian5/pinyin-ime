@@ -420,7 +420,6 @@ tichu yixia jianyi	提出以下建议
 wo xian kan yixia	我先看一下
 qing ni queren yixia	请你确认一下
 deng yixia wo jiu lai	等一下我就来
-qing an yixia an niu	请按一下按钮
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包
