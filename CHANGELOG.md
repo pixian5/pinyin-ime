@@ -11,7 +11,7 @@
   `kuai di mian dan he` 五连、`song da qing lian xi ke fu` 完整链条、`pin ci`+按照合同。
 - 门禁：单测 1275 / 期望 518→**547**（不符 0）/ 假 CLI 8/8 / 快照 55 例 0 差异 /
   m100 仅第 39 行 / ci_static 1327→**1332**。
-- 发布：__REL719_CL__
+- 发布：已发布 · [v0.9.719](https://github.com/pixian5/pinyin-ime/releases/tag/v0.9.719) · tag+双推 · PREFLIGHT OK 1645s · 7 附件 · SHA256SUMS try3=200 · 回验 OK 279s SKIP=0 · draft=false assets=7 · 主包 3103618B / cli 604078B / rpm 5305339B / tar 27049634B
 
 ## v0.9.718（2026-12-27）
 
