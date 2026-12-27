@@ -2590,6 +2590,18 @@ check "v713 请假改法要求「时间词 + qing + jia 且行尾」" \
 check "v0.9.713 期望与反例在表内" \
     bash -c 'grep -qF "xiawu san dian ban	下午三点半" scripts/path_consistency_test.sh && grep -qF "wo mingtian qing jia	我明天请假" scripts/path_consistency_test.sh && grep -qF "wo xianzai zai kai hui	我现在在开会" scripts/path_consistency_test.sh'
 
+# v0.9.714：办公词表类错字（岩手→验收 / 对接认识→对接人是 / 丹田→单填 / 只为指为→职位 / 年家→年假 / 生于→剩余）
+check "fix_terms_v714 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_terms_v714" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_terms_v714(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v714 岩手→验收 排除「岩手县」" \
+    bash -c 'grep -qF "if (next == \"县\") { p += 6; continue; }" cpp/pinyin_ime_cli.cpp'
+check "v714 生于→剩余 只在同行有 nianjia 时生效" \
+    bash -c 'grep -qF "if (has_tok(\"shengyu\")) replace_first_v708(cands, \"生于\", \"剩余\");" cpp/pinyin_ime_cli.cpp'
+check "v714 yanshou 被切成 yan+shou 也认" \
+    bash -c 'grep -qF "has_tok(\"yanshou\") || has_pair(\"yan\", \"shou\")" cpp/pinyin_ime_cli.cpp'
+check "v0.9.714 期望与反例在表内" \
+    bash -c 'grep -qF "yanshou biaoqian fa guo qu	验收标签发过去" scripts/path_consistency_test.sh && grep -qF "yan shou xian de tianqi	岩手县的天气" scripts/path_consistency_test.sh && grep -qF "yan shou dan zai na li	验收单在那里" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

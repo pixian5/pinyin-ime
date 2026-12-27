@@ -1,3 +1,13 @@
+pinyin-ime (0.9.714-1) unstable; urgency=medium
+
+  * v0.9.714：办公词表类错字（m132/m133 探针），新增 fix_terms_v714：
+    `yanshou biaoqian fa guo qu`→岩手标签（应「验收」，排除「岩手县」）、`yan shou dan zai na li`→验收单在那里、
+    `duijie ren shi shei`→对接认识谁（应「对接人是谁」）、`baoxiao dan tian hao le`→报销丹田（应「报销单填」）、
+    `zhiwei biangeng`→只为/指为变更（应「职位变更」）、`nianjia shengyu`→年家生于（应「年假剩余」）。
+  * 「shengyu」单看是「生于」（他生于 1990 是正确句），只在同行有 nianjia 时才按「剩余」处理。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sun, 27 Dec 2026 14:40:00 +0800
+
 pinyin-ime (0.9.713-1) unstable; urgency=medium
 
   * v0.9.713：六条窄搭配（m129/m130 办公探针）——`xiawu san dian ban`→下午三点**版**（应「点半」）、

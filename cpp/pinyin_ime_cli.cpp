@@ -1536,6 +1536,71 @@ inline void fix_pairs_v711(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.714：办公词表类错字（m132/m133 探针）。全部等字节替换，均需 token 侧前置条件。
+//   1. `yanshou biaoqian fa guo qu` → 岩手标签发过去（应「验收」；「岩手县的天气」不动）
+//   2. `duijie ren shi shei` → 对接认识谁（应「对接人是谁」）
+//   3. `baoxiao dan tian hao le` → 报销丹田好了（应「报销单填好了」）
+//   4. `zhiwei biangeng shenqing` → 只为/指为变更申请（应「职位变更申请」）
+//   5. `nianjia shengyu ji tian` → 年家生于几天（应「年假剩余几天」）；`nianjia hai sheng` 同样
+inline void fix_terms_v714(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_pair = [&](const std::string &a, const std::string &b) {
+        for (size_t i = 0; i + 1 < tk.size(); ++i) {
+            if (tk[i] == a && tk[i + 1] == b) return true;
+        }
+        return false;
+    };
+
+    // 1. 岩手 → 验收（「岩手县」是日本地名，不动）。
+    if (has_tok("yanshou") || has_pair("yan", "shou")) {
+        for (auto &c : cands) {
+            size_t p = 0;
+            while ((p = c.find("岩手", p)) != std::string::npos) {
+                const std::string next = (p + 6 + 3 <= c.size()) ? c.substr(p + 6, 3) : std::string();
+                if (next == "县") { p += 6; continue; }
+                c.replace(p, 6, "验收");
+                p += 6;
+            }
+        }
+    }
+
+    // 2. 对接认识 → 对接人是（`duijie ren shi ...`）。
+    if (has_tok("duijie") && has_pair("ren", "shi")) {
+        replace_first_v708(cands, "对接认识", "对接人是");
+    }
+
+    // 3. 报销丹田 → 报销单填（`baoxiao dan tian ...`）。
+    if (has_tok("baoxiao") && has_pair("dan", "tian")) {
+        replace_first_v708(cands, "报销丹田", "报销单填");
+    }
+
+    // 4. 只为/指为 + 变更 → 职位变更（`zhiwei biangeng ...`）。
+    if (has_tok("zhiwei") && has_tok("biangeng")) {
+        replace_first_v708(cands, "只为变更", "职位变更");
+        replace_first_v708(cands, "指为变更", "职位变更");
+    }
+
+    // 5. 年家 → 年假（`nianjia ...`；「年家」不是词）；顺带「年假+生于」→「年假+剩余」。
+    if (has_tok("nianjia")) {
+        replace_first_v708(cands, "年家", "年假");
+        // 「shengyu」单看是「生于」（他生于 1990 是正确句），只有同行有 nianjia 时才按「剩余」处理。
+        if (has_tok("shengyu")) replace_first_v708(cands, "生于", "剩余");
+    }
+
+    // 6. 验收单在哪里：`yanshou dan zai na li` 先被修成「验收但在那里」，再把「但在」→「单在」。
+    if ((has_tok("yanshou") || has_pair("yan", "shou")) && has_pair("dan", "zai")) {
+        replace_first_v708(cands, "验收但在", "验收单在");
+    }
+}
+
 // v0.9.713：m129/m130 探针里挑出的六条窄搭配（全部等字节替换，解码器零改动）。
 //   1. `xiawu san dian ban` → 下午三点**版**（应「点半」）
 //   2. `women ba dian ban jian` → 我们八点半**间**（应「八点半见」）
@@ -1767,6 +1832,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_trailing_dao_chang_v710(line, cands);
     fix_pairs_v711(line, cands);
     fix_pairs_v713(line, cands);
+    fix_terms_v714(line, cands);
 }
 
 

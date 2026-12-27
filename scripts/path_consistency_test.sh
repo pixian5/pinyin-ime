@@ -389,6 +389,18 @@ hou tian qing jia	后天请假
 women xiazhou zaikai hui	我们下周再开会
 wo xianzai zai kai hui	我现在在开会
 mingtian zai kai hui	明天再开会
+yanshou biaoqian fa guo qu	验收标签发过去
+yan shou dan zai na li	验收单在那里
+yan shou xian de tianqi	岩手县的天气
+qing ni yanshou yixia	请你验收以下
+duijie ren shi shei	对接人是谁
+duijie ren shi wang jingli	对接人是王经理
+women duijie ren hen duo	我们对接人很多
+baoxiao dan tian hao le	报销单填好了
+zhiwei biangeng shenqing	职位变更申请
+wo de zhiwei shi kaifa	我的职位是开发
+nianjia shengyu ji tian	年假剩余几天
+nianjia hai sheng duo shao	年假还剩多少
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

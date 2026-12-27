@@ -266,6 +266,19 @@ qin() {
     if [ "\$1" = 'women xiazhou zaikai hui' ]; then echo '我们下周再开会'; return 0; fi
     if [ "\$1" = 'wo xianzai zai kai hui' ]; then echo '我现在在开会'; return 0; fi
     if [ "\$1" = 'mingtian zai kai hui' ]; then echo '明天再开会'; return 0; fi
+    # v0.9.714：办公词表类——验收/对接人/报销单填/职位变更/年假剩余（含岩手县、生于、对接人很多反例）
+    if [ "\$1" = 'yanshou biaoqian fa guo qu' ]; then echo '验收标签发过去'; return 0; fi
+    if [ "\$1" = 'yan shou dan zai na li' ]; then echo '验收单在那里'; return 0; fi
+    if [ "\$1" = 'yan shou xian de tianqi' ]; then echo '岩手县的天气'; return 0; fi
+    if [ "\$1" = 'qing ni yanshou yixia' ]; then echo '请你验收以下'; return 0; fi
+    if [ "\$1" = 'duijie ren shi shei' ]; then echo '对接人是谁'; return 0; fi
+    if [ "\$1" = 'duijie ren shi wang jingli' ]; then echo '对接人是王经理'; return 0; fi
+    if [ "\$1" = 'women duijie ren hen duo' ]; then echo '我们对接人很多'; return 0; fi
+    if [ "\$1" = 'baoxiao dan tian hao le' ]; then echo '报销单填好了'; return 0; fi
+    if [ "\$1" = 'zhiwei biangeng shenqing' ]; then echo '职位变更申请'; return 0; fi
+    if [ "\$1" = 'wo de zhiwei shi kaifa' ]; then echo '我的职位是开发'; return 0; fi
+    if [ "\$1" = 'nianjia shengyu ji tian' ]; then echo '年假剩余几天'; return 0; fi
+    if [ "\$1" = 'nianjia hai sheng duo shao' ]; then echo '年假还剩多少'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi
