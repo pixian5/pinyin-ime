@@ -252,6 +252,20 @@ qin() {
     if [ "\$1" = 'shangwu huiyi gai dao xiawu' ]; then echo '商务会议改到下午'; return 0; fi
     if [ "\$1" = 'wo xiawu yao qu shangwu jiu dian' ]; then echo '我下午要去商务酒店'; return 0; fi
     if [ "\$1" = 'zhe duan huiyi hen zhen gui' ]; then echo '这段回忆很珍贵'; return 0; fi
+    # v0.9.713：点半 / 八点 / 很新 / 点的饭 / 请假 / 再开会（含亲家、在开会反例）
+    if [ "\$1" = 'xiawu san dian ban' ]; then echo '下午三点半'; return 0; fi
+    if [ "\$1" = 'xiawu san dian ban kai hui' ]; then echo '下午三点半开会'; return 0; fi
+    if [ "\$1" = 'women ba dian ban jian' ]; then echo '我们八点半见'; return 0; fi
+    if [ "\$1" = 'women ba dian jian' ]; then echo '我们八点见'; return 0; fi
+    if [ "\$1" = 'zhe ge banben hen xin' ]; then echo '这个版本很新'; return 0; fi
+    if [ "\$1" = 'zhe ge banben hen xin ba' ]; then echo '这个版本很新吧'; return 0; fi
+    if [ "\$1" = 'zhongwu shier dian de fan' ]; then echo '中午十二点的饭'; return 0; fi
+    if [ "\$1" = 'zhe ge fan hen hao chi' ]; then echo '这个饭很好吃'; return 0; fi
+    if [ "\$1" = 'wo mingtian qing jia' ]; then echo '我明天请假'; return 0; fi
+    if [ "\$1" = 'hou tian qing jia' ]; then echo '后天请假'; return 0; fi
+    if [ "\$1" = 'women xiazhou zaikai hui' ]; then echo '我们下周再开会'; return 0; fi
+    if [ "\$1" = 'wo xianzai zai kai hui' ]; then echo '我现在在开会'; return 0; fi
+    if [ "\$1" = 'mingtian zai kai hui' ]; then echo '明天再开会'; return 0; fi
     if [ "\$1" = 'zen me hui shi' ]; then echo '怎么回事'; return 0; fi
     if [ "\$1" = 'ni xian xiu xi' ]; then echo '你先休息'; return 0; fi
     if [ "\$1" = 'bu yao bing' ]; then echo '不要冰'; return 0; fi

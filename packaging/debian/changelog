@@ -1,3 +1,14 @@
+pinyin-ime (0.9.713-1) unstable; urgency=medium
+
+  * v0.9.713：六条窄搭配（m129/m130 办公探针）——`xiawu san dian ban`→下午三点**版**（应「点半」）、
+    `women ba dian jian`→我们**把点**见（应「八点」）、`zhe ge banben hen xin`→这个版本**分心/狠心**（应「很新」）、
+    `zhongwu shier dian de fan`→中午十二点的**反**（应「的饭」）、`wo mingtian qing jia`→我明天**亲家**（应「请假」）、
+    `women xiazhou zaikai hui`→我们下周**在**开会（应「再开会」）。
+  * 关键坑：第 5 条的 token 侧时间词判断原写成拿**拼音 token** 去比**中文词表**（`mingtian` vs `明天`）永不命中；
+    已改为拼音表 kTimeTok + time_word_end（支持 `hou tian` 被切成两 token）。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sun, 27 Dec 2026 13:50:00 +0800
+
 pinyin-ime (0.9.712-1) unstable; urgency=medium
 
   * v0.9.712：时间锚**两字本身**被解错（`shangwu shi dian kai hui` → 商务试点开会，应「上午十点开会」）。

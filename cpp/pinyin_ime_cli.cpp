@@ -1536,6 +1536,214 @@ inline void fix_pairs_v711(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.713：m129/m130 探针里挑出的六条窄搭配（全部等字节替换，解码器零改动）。
+//   1. `xiawu san dian ban` → 下午三点**版**（应「点半」）
+//   2. `women ba dian ban jian` → 我们八点半**间**（应「八点半见」）
+//   3. `zhongwu shier dian de fan` → 中午十二点的**反**（应「的饭」）
+//   4. `zhe ge banben hen xin` → 这个版本**分心**（应「很新」）
+//   5. `wo mingtian qing jia` → 我明天**亲家**（应「请假」；「明天亲家的人多」不动）
+//   6. `women xiazhou zaikai hui` → 我们下周**在**开会（应「下周再开会」；「我现在在开会」不动）
+inline void fix_pairs_v713(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.size() < 2) return;
+
+    // 候选文本里出现的时间词（中文）——用于第 6 条「X在开 → X再开」。
+    static const std::vector<std::string> kTimePrev = {
+        "明天", "今天", "昨天", "后天", "每天", "当天", "下周", "本周", "这周", "下个月",
+    };
+    // token 侧的时间词（拼音）——第 5 条要判断的是拼音 token，不能拿中文词表比。
+    static const std::vector<std::string> kTimeTok = {
+        "mingtian", "jintian", "zuotian", "houtian", "meitian", "dangtian",
+        "xiazhou", "benzhou", "zhezhou", "xiageyue",
+    };
+    auto is_time_word = [&](const std::string &t) {
+        for (const auto &x : kTimeTok) if (x == t) return true;
+        return false;
+    };
+    // 时间词也可能被切成两个 token（`hou tian` / `ming tian`），返回其后的下标，0 表示不是时间词。
+    auto time_word_end = [&](size_t i) -> size_t {
+        if (i >= tk.size()) return 0;
+        if (is_time_word(tk[i])) return i + 1;
+        if (i + 1 < tk.size() && tk[i + 1] == "tian") {
+            static const std::vector<std::string> kDayPre = {"ming", "hou", "jin", "zuo", "mei", "dang"};
+            for (const auto &x : kDayPre) if (tk[i] == x) return i + 2;
+        }
+        return 0;
+    };
+
+    // 1. 「点 + 版/办/板/般/伴」→「点半」：只在该处位于行尾，或第 3 字属时间谓语白名单时替换。
+    {
+        bool has = false;
+        for (size_t i = 0; i + 1 < tk.size(); ++i) {
+            if (tk[i] == "dian" && tk[i + 1] == "ban") { has = true; break; }
+        }
+        if (has) {
+            static const std::vector<std::string> kBanWrong = {"版", "办", "板", "般", "伴", "拌"};
+            for (auto &c : cands) {
+                size_t p = 0;
+                while (p + 6 <= c.size()) {
+                    const std::string h1 = c.substr(p, 3);
+                    const std::string h2 = c.substr(p + 3, 3);
+                    const std::string h3 = (p + 9 <= c.size()) ? c.substr(p + 6, 3) : std::string();
+                    const bool head = is_dian_char_v710(h1);
+                    const bool wrong = std::find(kBanWrong.begin(), kBanWrong.end(), h2) != kBanWrong.end();
+                    if (head && wrong && (h3.empty() || is_time_tail_v710(h3))) {
+                        c.replace(p, 6, "点半");
+                        p += 6;
+                        continue;
+                    }
+                    p += 3;
+                }
+            }
+        }
+    }
+
+    // 2. 「点/店/电 + 半 + 间」行尾 → 「点半见」（`women ba dian ban jian` → 我们八点半间）。
+    {
+        bool has = false;
+        for (size_t i = 0; i + 2 < tk.size(); ++i) {
+            if (tk[i] == "dian" && tk[i + 1] == "ban" && tk[i + 2] == "jian") { has = true; break; }
+        }
+        if (has) {
+            for (auto &c : cands) {
+                if (c.size() < 12) continue;
+                if (c.substr(c.size() - 6, 6) != "半间") continue;
+                const std::string prev = c.substr(c.size() - 9, 3);
+                if (is_dian_char_v710(prev)) c.replace(c.size() - 6, 6, "半见");
+            }
+        }
+    }
+
+    // 3. 「点/店/电 + 的 + 反/番」行尾 → 「的饭」（`zhongwu shier dian de fan` → 中午十二点的反）。
+    {
+        bool has = false;
+        for (size_t i = 0; i + 2 < tk.size(); ++i) {
+            if (tk[i] == "dian" && tk[i + 1] == "de" && tk[i + 2] == "fan") { has = true; break; }
+        }
+        if (has) {
+            static const std::vector<std::string> kFanWrong = {"反", "番"};
+            for (auto &c : cands) {
+                if (c.size() < 15) continue;
+                const std::string tail = c.substr(c.size() - 3, 3);
+                const std::string de = c.substr(c.size() - 6, 3);
+                const std::string head = c.substr(c.size() - 9, 3);
+                if (de == "的" && is_dian_char_v710(head) &&
+                    std::find(kFanWrong.begin(), kFanWrong.end(), tail) != kFanWrong.end()) {
+                    c.replace(c.size() - 3, 3, "饭");
+                }
+            }
+        }
+    }
+
+    // 4. 「hen + xin」且 xin 是行尾 token → 行尾「分心」→「很新」。
+    {
+        bool has = false;
+        for (size_t i = 0; i + 1 < tk.size(); ++i) {
+            if (tk[i] == "hen" && tk[i + 1] == "xin" && i + 2 == tk.size()) { has = true; break; }
+        }
+        if (has) {
+            for (auto &c : cands) {
+                if (c.size() < 6) continue;
+                // batch 路径给的是「狠心」，stdin 路径给「分心」——两种都收。
+                const std::string tail = c.substr(c.size() - 6, 6);
+                if (tail == "分心" || tail == "狠心") c.replace(c.size() - 6, 6, "很新");
+            }
+        }
+    }
+
+    // 5. 「时间词 + qing + jia（行尾）」→ 「亲家」→「请假」。
+    //    「明天亲家的人多」（后面还有「的」）与「我明天去亲家」（前一字是「去」）都不动。
+    {
+        bool has = false;
+        for (size_t i = 0; i < tk.size(); ++i) {
+            const size_t e = time_word_end(i);
+            if (e == 0 || e + 2 != tk.size()) continue;
+            if (tk[e] == "qing" && tk[e + 1] == "jia") { has = true; break; }
+        }
+        if (has) {
+            for (auto &c : cands) {
+                size_t p = 0;
+                while ((p = c.find("亲家", p)) != std::string::npos) {
+                    if (p + 6 == c.size() && p >= 6) {
+                        const std::string pre = c.substr(p - 6, 6);
+                        bool ok = false;
+                        for (const auto &t : kTimePrev) { if (pre == t) { ok = true; break; } }
+                        if (ok) {
+                            c.replace(p, 6, "请假");
+                            p += 6;
+                            continue;
+                        }
+                    }
+                    p += 6;
+                }
+            }
+        }
+    }
+
+    // 7. 「ba + dian」→ 「把点/爸点/吧点」→「八点」（`women ba dian jian` → 我们把点见）。
+    //    只在第三字属时间谓语白名单或行尾时改（「你把点评审一下」的「评」不在表里，不动）。
+    {
+        bool has = false;
+        for (size_t i = 0; i + 1 < tk.size(); ++i) {
+            if (tk[i] == "ba" && tk[i + 1] == "dian") { has = true; break; }
+        }
+        if (has) {
+            static const std::vector<std::string> kBaWrong = {"把", "爸", "吧", "巴", "拔"};
+            for (auto &c : cands) {
+                size_t p = 0;
+                while (p + 6 <= c.size()) {
+                    const std::string h1 = c.substr(p, 3);
+                    const std::string h2 = c.substr(p + 3, 3);
+                    const std::string h3 = (p + 9 <= c.size()) ? c.substr(p + 6, 3) : std::string();
+                    const bool wrong = std::find(kBaWrong.begin(), kBaWrong.end(), h1) != kBaWrong.end();
+                    if (wrong && is_dian_char_v710(h2) && (h3.empty() || is_time_tail_v710(h3))) {
+                        c.replace(p, 3, "八");
+                        p += 3;
+                        continue;
+                    }
+                    p += 3;
+                }
+            }
+        }
+    }
+
+    // 8. 「hen + xin + ba（行尾）」→ 「狠心把/后悔吧」→「很新吧」（`hen xin ba`）。
+    {
+        bool has = false;
+        for (size_t i = 0; i + 2 < tk.size(); ++i) {
+            if (tk[i] == "hen" && tk[i + 1] == "xin" && tk[i + 2] == "ba" && i + 3 == tk.size()) {
+                has = true;
+                break;
+            }
+        }
+        if (has) {
+            for (auto &c : cands) {
+                if (c.size() < 9) continue;
+                const std::string tail = c.substr(c.size() - 9, 9);
+                if (tail == "狠心把" || tail == "狠心吧" || tail == "很心把" || tail == "很心吧") {
+                    c.replace(c.size() - 9, 9, "很新吧");
+                }
+            }
+        }
+    }
+
+    // 6. 「下周/明天/… + 在开」→「再开」。
+    {
+        for (auto &c : cands) {
+            for (const auto &t : kTimePrev) {
+                const std::string from = t + "在开";
+                size_t p = 0;
+                while ((p = c.find(from, p)) != std::string::npos) {
+                    c.replace(p, from.size(), t + "再开");
+                    p += from.size();
+                }
+            }
+        }
+    }
+}
+
 // v0.9.709：后置窄修正的**统一入口**。
 // 原来这条链只在「空格分段 / 数字量词 / 整行 LM」那条主路径末尾手工串了 7 个调用，
 // 而 `cli_quick_input` 快捷输入分支（`quick.handled`）是 `continue` 直接出结果，整条链被绕过——
@@ -1558,6 +1766,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_dian_jian_v710(line, cands);
     fix_trailing_dao_chang_v710(line, cands);
     fix_pairs_v711(line, cands);
+    fix_pairs_v713(line, cands);
 }
 
 

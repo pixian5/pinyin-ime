@@ -376,6 +376,19 @@ liang dian jian de juli	两点间的距离
 shangwu huiyi gai dao xiawu	商务会议改到下午
 wo xiawu yao qu shangwu jiu dian	我下午要去商务酒店
 zhe duan huiyi hen zhen gui	这段回忆很珍贵
+xiawu san dian ban	下午三点半
+xiawu san dian ban kai hui	下午三点半开会
+women ba dian ban jian	我们八点半见
+women ba dian jian	我们八点见
+zhe ge banben hen xin	这个版本很新
+zhe ge banben hen xin ba	这个版本很新吧
+zhongwu shier dian de fan	中午十二点的饭
+zhe ge fan hen hao chi	这个饭很好吃
+wo mingtian qing jia	我明天请假
+hou tian qing jia	后天请假
+women xiazhou zaikai hui	我们下周再开会
+wo xianzai zai kai hui	我现在在开会
+mingtian zai kai hui	明天再开会
 bu yao bing	不要冰
 duo shao qian yi bei	多少钱一杯
 qing gei wo da bao	请给我打包

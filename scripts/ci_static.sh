@@ -2580,6 +2580,16 @@ check "v712 回忆→会议 只在「点/店/电 + 的回忆」时改" \
 check "v0.9.712 期望与反例在表内" \
     bash -c 'grep -qF "shangwu shi dian kai hui	上午十点开会" scripts/path_consistency_test.sh && grep -qF "shangwu shi dian jiancha shebei	上午十点检查设备" scripts/path_consistency_test.sh && grep -qF "shangwu huiyi gai dao xiawu	商务会议改到下午" scripts/path_consistency_test.sh'
 
+# v0.9.713：六条窄搭配（点半/八点/很新/点的饭/请假/再开会）
+check "fix_pairs_v713 存在且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_pairs_v713" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_pairs_v713(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v713 时间词判断用拼音 token 表（不能拿中文表比 token）" \
+    bash -c 'grep -qF "static const std::vector<std::string> kTimeTok" cpp/pinyin_ime_cli.cpp && grep -qF "auto time_word_end = [&](size_t i) -> size_t" cpp/pinyin_ime_cli.cpp'
+check "v713 请假改法要求「时间词 + qing + jia 且行尾」" \
+    bash -c 'grep -qF "if (e == 0 || e + 2 != tk.size()) continue;" cpp/pinyin_ime_cli.cpp'
+check "v0.9.713 期望与反例在表内" \
+    bash -c 'grep -qF "xiawu san dian ban	下午三点半" scripts/path_consistency_test.sh && grep -qF "wo mingtian qing jia	我明天请假" scripts/path_consistency_test.sh && grep -qF "wo xianzai zai kai hui	我现在在开会" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1
