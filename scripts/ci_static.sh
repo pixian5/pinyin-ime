@@ -2716,6 +2716,15 @@ check "v729 三字窗口按音节 1:1 换（爬下与→怕下雨 / 安楼层→
 check "v0.9.729 期望与反例在表内" \
     bash -c 'grep -qF "zhou mo ban jia shi fu liang ge ren gou ma" scripts/path_consistency_test.sh && grep -qF "周末搬家师傅两个人够吗" scripts/path_consistency_test.sh && grep -qF "huo che che xiang chi cun duo da" scripts/path_consistency_test.sh && grep -qF "货车车厢尺寸多大" scripts/path_consistency_test.sh && grep -qF "hu wai pai she pa xia yu zen me ban" scripts/path_consistency_test.sh && grep -qF "户外拍摄怕下雨怎么办" scripts/path_consistency_test.sh'
 
+check "v730 宠物美容/驾校学车 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_grooming_driving_v730" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_grooming_driving_v730(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_moving_wedding_v729(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v730 单字替换必须带整句前提（越/月→约 只在补考语境）" \
+    bash -c 'grep -qF "if (has_tok(\"bu\") && has_tok(\"kao\") && has_tok(\"duo\") && has_tok(\"jiu\") && has_tok(\"yue\")) {" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"越\", \"约\");" cpp/pinyin_ime_cli.cpp'
+check "v730 三字窗口按音节 1:1 换（腰交情→要交清 / 科目而→科目二）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"科目而\", \"科目二\");" cpp/pinyin_ime_cli.cpp && grep -qF "\"腰较清\"}, \"要交清\")" cpp/pinyin_ime_cli.cpp'
+check "v0.9.730 期望与反例在表内" \
+    bash -c 'grep -qF "gou gou jian mao hui bu hui tai duan" scripts/path_consistency_test.sh && grep -qF "狗狗剪毛会不会太短" scripts/path_consistency_test.sh && grep -qF "ke mu er dong zuo yao lian ji tian" scripts/path_consistency_test.sh && grep -qF "科目二动作要练几天" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

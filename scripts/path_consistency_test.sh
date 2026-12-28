@@ -1022,6 +1022,31 @@ hu wai pai she pa xia yu zen me ban	户外拍摄怕下雨怎么办
 hun yan jiu dian neng fang yin xiang ma	婚宴酒店能放音响吗
 xiang ce pai ban wo men zi ji xuan	相册排版我们自己选
 ding jin jiao le neng tui ma	定金交了能退吗
+mao mi xi zao duo shao qian yi ci	猫咪洗澡多少钱一次
+gou gou jian mao hui bu hui tai duan	狗狗剪毛会不会太短
+xi mao shi yao da ma zui ma	洗毛是要打麻醉吗
+mao mi ya jie shi yan zhong yao ba mao	猫咪牙结石严重要拔毛
+chong wu mei rong dian xu yao yu yue ma	宠物美容店需要预约吗
+jian zhi jia yao ling wai jia qian ma	剪指甲要另外加钱吗
+gei mao mi ti mao yao duo jiu	给猫咪剃毛要多久
+gou gou zao pen xi wan yao chui gan	狗狗澡盆洗完要吹干
+mao mi pa chui feng ji zen me ban	猫咪怕吹风机怎么办
+yao yu hu li yi ci duo shao tian	药浴护理一次多少天
+xue che bao ming yao shen me cai liao	学车报名要什么材料
+ke mu yi kao shi duo shao dao ti	科目一考试多少道题
+dao che ru ku zong shi ya xian	倒车入库总是压线
+ke mu er dong zuo yao lian ji tian	科目二动作要练几天
+jiao lian che shang bu xu shua shou ji	教练车上不许刷手机
+yan che yao ti qian duo jiu dao	验车要提前多久到
+bao ming fei bao han kao shi fei ma	报名费包含考试费吗
+ke mu san lu kao zhu yi shen me	科目三路考注意什么
+jia shi zheng ji nian huan yi ci	驾驶证几年换一次
+xue che shi jian neng zi ji ding ma	学车时间能自己定吗
+ti che qian yao jiao qing kao shi fei	提车前要交清考试费
+ke mu si an quan wen ming kao shi	科目四安全文明考试
+che guan suo zhou mo shang ban ma	车管所周末上班吗
+kao chang di tu neng ti qian kan ma	考场地图能提前看吗
+bu kao bu guo duo jiu neng yue	补考不过多久能约
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

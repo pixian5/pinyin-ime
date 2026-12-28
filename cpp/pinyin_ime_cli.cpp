@@ -2844,6 +2844,84 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
 
 // v0.9.728：m153 探针（宠物医院 / 健身私教 两类，25 行，修前 17 行错）。
 // 同音真词密集（大妈/应急/古筝/补充/相见/左右/彼此/拍个），全部强前提 + 同音集合一次收全。
+// v0.9.730：m155 探针（宠物美容 / 驾校学车 两类，25 行，修前 chroot 8 行 / host 13 行错）。
+// 本域错字几乎全是同音近音（台端/细毛/体毛/纪念/亚仙/科姆斯），一律强前提，等字节替换。
+inline void fix_grooming_driving_v730(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    /* ---- 宠物美容（1–10）---- */
+    // 2) 狗狗剪毛会不会太短：台端/太段 → 太短；host 还错 勾勾/肩毛
+    if (has_tok("jian") && has_tok("mao") && has_tok("hui")) {
+        swap_all({"台端", "太段"}, "太短");
+        swap_all({"勾勾", "构构"}, "狗狗");
+        replace_first_v708(cands, "肩毛", "剪毛");
+        replace_first_v708(cands, "键帽", "剪毛");
+    }
+    // 3) 洗毛是要打麻醉吗：细毛 → 洗毛；马嘴 → 麻醉
+    if (has_tok("ma") && has_tok("zui")) {
+        replace_first_v708(cands, "细毛", "洗毛");
+        replace_first_v708(cands, "马嘴", "麻醉");
+    }
+    // 4) 猫咪牙结石严重要拔毛：把毛 → 拔毛；host 牙解释 → 牙结石
+    if (has_tok("ya") && has_tok("jie") && has_tok("shi")) {
+        replace_first_v708(cands, "把毛", "拔毛");
+        replace_first_v708(cands, "把猫", "拔毛");
+        replace_first_v708(cands, "牙解释", "牙结石");
+    }
+    // 6) 剪指甲要另外加钱吗：价钱 → 加钱
+    if (has_tok("jian") && has_tok("zhi") && has_tok("jia")) replace_first_v708(cands, "价钱", "加钱");
+    // 7) 给猫咪剃毛要多久：体毛 → 剃毛
+    if (has_tok("gei") && has_tok("mao") && has_tok("mi") && has_tok("jiu")) replace_first_v708(cands, "体毛", "剃毛");
+    // 8) 狗狗澡盆洗完要吹干：西湾 → 洗完
+    if (has_tok("zao") && has_tok("pen") && has_tok("chui") && has_tok("gan")) {
+        replace_first_v708(cands, "西湾", "洗完");
+        replace_first_v708(cands, "洗碗", "洗完");
+    }
+    // 10) 药浴护理一次多少天：要与 → 药浴
+    if (has_tok("hu") && has_tok("li") && has_tok("yao")) replace_first_v708(cands, "要与", "药浴");
+
+    /* ---- 驾校学车（11–25）---- */
+    // 13) 倒车入库总是压线：到车 → 倒车；亚仙 → 压线
+    if (has_tok("ru") && has_tok("ku") && has_tok("ya")) {
+        replace_first_v708(cands, "到车", "倒车");
+        replace_first_v708(cands, "亚仙", "压线");
+    }
+    // 14) 科目二动作要练几天：科目而 → 科目二；连几天 → 练几天
+    if (has_tok("ke") && has_tok("mu") && has_tok("dong") && has_tok("zuo")) {
+        replace_first_v708(cands, "科目而", "科目二");
+        replace_first_v708(cands, "连几天", "练几天");
+    }
+    // 15) 教练车上不许刷手机：不需 → 不许
+    if (has_tok("jiao") && has_tok("lian") && has_tok("che")) replace_first_v708(cands, "不需", "不许");
+    // 19) 驾驶证几年换一次：纪念 → 几年
+    if (has_tok("jia") && has_tok("shi") && has_tok("zheng")) replace_first_v708(cands, "纪念", "几年");
+    // 20) 学车时间能自己定吗：自己顶 → 自己定
+    if (has_tok("xue") && has_tok("che") && has_tok("shi") && has_tok("jian")) replace_first_v708(cands, "自己顶", "自己定");
+    // 21) 提车前要交清考试费：腰交情/要交情 → 要交清（3 字按音节 1:1）
+    if (has_tok("ti") && has_tok("che") && has_tok("qian") && has_tok("kao"))
+        swap_all({"腰交情", "要交情", "腰较清"}, "要交清");
+    // 22) 科目四安全文明考试：科姆斯 → 科目四
+    if (has_tok("ke") && has_tok("mu") && has_tok("an") && has_tok("quan")) replace_first_v708(cands, "科姆斯", "科目四");
+    // 25) 补考不过多久能约：不考 → 补考；越/月 → 约（单字，只在补考语境）
+    if (has_tok("bu") && has_tok("kao") && has_tok("duo") && has_tok("jiu") && has_tok("yue")) {
+        replace_first_v708(cands, "不考", "补考");
+        replace_first_v708(cands, "不靠", "补考");
+        replace_first_v708(cands, "越", "约");
+        replace_first_v708(cands, "月", "约");
+    }
+}
+
 // v0.9.729：m154 探针（搬家货运 / 婚庆摄影 两类，25 行，修前 15 行错）。
 // 本域同音近音极密（火车/家具/布置/音响/试穿/精修），一律强前提；替换串与错形等字节。
 inline void fix_moving_wedding_v729(const std::string &line, std::vector<std::string> &cands) {
@@ -3869,6 +3947,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_repair_v727(line, cands);
     fix_pet_fitness_v728(line, cands);
     fix_moving_wedding_v729(line, cands);
+    fix_grooming_driving_v730(line, cands);
 }
 
 

@@ -910,6 +910,31 @@ qin() {
         'hun yan jiu dian neng fang yin xiang ma') echo "婚宴酒店能放音响吗" ;;
         'xiang ce pai ban wo men zi ji xuan') echo "相册排版我们自己选" ;;
         'ding jin jiao le neng tui ma') echo "定金交了能退吗" ;;
+        'mao mi xi zao duo shao qian yi ci') echo "猫咪洗澡多少钱一次" ;;
+        'gou gou jian mao hui bu hui tai duan') echo "狗狗剪毛会不会太短" ;;
+        'xi mao shi yao da ma zui ma') echo "洗毛是要打麻醉吗" ;;
+        'mao mi ya jie shi yan zhong yao ba mao') echo "猫咪牙结石严重要拔毛" ;;
+        'chong wu mei rong dian xu yao yu yue ma') echo "宠物美容店需要预约吗" ;;
+        'jian zhi jia yao ling wai jia qian ma') echo "剪指甲要另外加钱吗" ;;
+        'gei mao mi ti mao yao duo jiu') echo "给猫咪剃毛要多久" ;;
+        'gou gou zao pen xi wan yao chui gan') echo "狗狗澡盆洗完要吹干" ;;
+        'mao mi pa chui feng ji zen me ban') echo "猫咪怕吹风机怎么办" ;;
+        'yao yu hu li yi ci duo shao tian') echo "药浴护理一次多少天" ;;
+        'xue che bao ming yao shen me cai liao') echo "学车报名要什么材料" ;;
+        'ke mu yi kao shi duo shao dao ti') echo "科目一考试多少道题" ;;
+        'dao che ru ku zong shi ya xian') echo "倒车入库总是压线" ;;
+        'ke mu er dong zuo yao lian ji tian') echo "科目二动作要练几天" ;;
+        'jiao lian che shang bu xu shua shou ji') echo "教练车上不许刷手机" ;;
+        'yan che yao ti qian duo jiu dao') echo "验车要提前多久到" ;;
+        'bao ming fei bao han kao shi fei ma') echo "报名费包含考试费吗" ;;
+        'ke mu san lu kao zhu yi shen me') echo "科目三路考注意什么" ;;
+        'jia shi zheng ji nian huan yi ci') echo "驾驶证几年换一次" ;;
+        'xue che shi jian neng zi ji ding ma') echo "学车时间能自己定吗" ;;
+        'ti che qian yao jiao qing kao shi fei') echo "提车前要交清考试费" ;;
+        'ke mu si an quan wen ming kao shi') echo "科目四安全文明考试" ;;
+        'che guan suo zhou mo shang ban ma') echo "车管所周末上班吗" ;;
+        'kao chang di tu neng ti qian kan ma') echo "考场地图能提前看吗" ;;
+        'bu kao bu guo duo jiu neng yue') echo "补考不过多久能约" ;;
         *) return 1 ;;
     esac
 }
