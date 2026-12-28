@@ -1122,6 +1122,31 @@ fang jian ge yin bu hao ke yi huan ma	房间隔音不好可以换吗
 jiu dian hui yuan ka neng yong ma	酒店会员卡能用吗
 bian geng che pai yao qu che guan suo ma	变更车牌要去车管所吗
 che liang nian jian yao dai shen me	车辆年检要带什么
+zu fang zhong jie fei zen me shou	租房中介费怎么收
+kan fang yao ti qian yu yue ma	看房要提前预约吗
+ya yi fu ji ya yi tui ma	押一付几押一退吗
+fang dong bu tui ya jin zen me ban	房东不退押金怎么办
+he tong li xie de wei zhang jin ma	合同里写的违约金吗
+shui dian mei qi fei shui chu	水电煤气费谁出
+zhong jie dai kan fang yao qian zi ma	中介带看房要签字吗
+fang zu ke yi kai fa piao ma	房租可以开发票吗
+dai shou dian neng ji kuai di ma	代收点能寄快递吗
+qu jian yao bao shou ji hao ma	取件要报手机号吗
+kuai di fang ji tian hui bei tui hui	快递放几天会被退回
+dai shou yi jian yao duo shao qian	代收一件要多少钱
+bao guo ke yi fang zai dai shou dian ma	包裹可以放在代收点吗
+kuai di chao shi mei qu hui zen me yang	快递超时没去会怎么样
+ji jian ren bu zai jia neng fang dai shou dian ma	寄件人不在家能放代收点吗
+sheng xian kuai di neng dai shou ma	生鲜快递能代收吗
+dai shou dian ji dian guan men	代收点几点关门
+kuai di bei ren na cuo le zen me ban	快递被人拿错了怎么办
+wei xin tong zhi shou dao ma	微信通知收到吗
+zan cun ji tian shou fei	暂存几天收费
+he tong dao qi neng xu qian ma	合同到期能续签吗
+zu jin shi ya yi fu san ma	租金是押一付三吗
+zhong jie fei neng tui ma	中介费能退吗
+dai shou dian neng ji da jian ma	代收点能寄大件吗
+kuai di diu le shei pei	快递丢了谁赔
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

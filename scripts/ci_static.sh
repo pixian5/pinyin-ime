@@ -2746,6 +2746,14 @@ check "v733 换房窗口含前文（不得叠出换换房）" \
     bash -c 'grep -qF "replace_first_v708(cands, \"帮我换放马\", \"帮我换房吗\");" cpp/pinyin_ime_cli.cpp'
 check "v733 真词保护（等级证/又没有/条码带前提）" \
     bash -c 'grep -qF "replace_first_v708(cands, \"辆等级证\", \"辆登记证\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"又没有出过\", \"有没有出过\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"可以条码\", \"可以调吗\");" cpp/pinyin_ime_cli.cpp'
+check "v734 租房中介/快递代收点 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_rental_counter_v734" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_rental_counter_v734(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_hotel_usedcar_v733(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v734 真词保护窗（代售点/超市/怎么受 均带前缀）" \
+    bash -c 'grep -qF "swap_all({\"代售点能级快递吗\", \"代收电能及快递吗\"}, \"代收点能寄快递吗\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"快递超市没去\", \"快递超时没去\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"费怎么受\", \"费怎么手\"}, \"费怎么收\");" cpp/pinyin_ime_cli.cpp'
+check "v734 长串 1:1（押一付几 / 租金是押一付三）" \
+    bash -c 'grep -qF "swap_all({\"押一付挤压一推吗\", \"讶异服挤压一腿吗\"}, \"押一付几押一退吗\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"租金施压衣服三马\", \"租金是讶异服三吗\"}, \"租金是押一付三吗\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.734 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "zu fang zhong jie fei zen me shou" scripts/path_consistency_test.sh && grep -qF "租房中介费怎么收" scripts/path_consistency_test.sh && grep -qF "ya yi fu ji ya yi tui ma" scripts/path_consistency_test.sh && grep -qF "押一付几押一退吗" scripts/path_consistency_test.sh && grep -qF "dai shou dian ji dian guan men" scripts/path_consistency_test.sh && grep -qF "代收点几点关门" scripts/path_consistency_test.sh && grep -qF "kuai di diu le shei pei" scripts/path_consistency_test.sh && grep -qF "快递丢了谁赔" scripts/path_consistency_test.sh'
 check "v0.9.733 期望在表内（11 条抽样）" \
     bash -c 'grep -qF "jiu dian qian tai ke yi bang wo huan fang ma" scripts/path_consistency_test.sh && grep -qF "酒店前台可以帮我换房吗" scripts/path_consistency_test.sh && grep -qF "li cheng shu ke yi tiao ma" scripts/path_consistency_test.sh && grep -qF "里程数可以调吗" scripts/path_consistency_test.sh && grep -qF "che liang nian jian yao dai shen me" scripts/path_consistency_test.sh && grep -qF "车辆年检要带什么" scripts/path_consistency_test.sh && grep -qF "guo hu fei yong shui chu" scripts/path_consistency_test.sh && grep -qF "过户费用谁出" scripts/path_consistency_test.sh'
 check "v0.9.732 期望与反例在表内" \

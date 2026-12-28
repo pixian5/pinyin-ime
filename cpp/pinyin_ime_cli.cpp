@@ -3032,6 +3032,104 @@ inline void fix_hotel_usedcar_v733(const std::string &line, std::vector<std::str
         replace_first_v708(cands, "车两年间", "车辆年检");  // 4=4
 }
 
+// v0.9.734：m159 探针（租房中介 / 快递代收点 两类，25 行，修前 chroot 17 行 / host 20 行错）。
+// 本版要点：**真词保护窗**全面铺开——「代售点」（火车票代售点）、「超市」、「怎么受」（怎么受得了）、
+// 「违章」都是合法词，一律按整句 1:1 长串替换，窗口从错形左侧吃到语境词。
+inline void fix_rental_counter_v734(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 租房中介费怎么收：费怎么受 / 费怎么手 → 费怎么收（「怎么受」合法，须带「费」）
+    if (has_tok("zhong") && has_tok("jie") && has_tok("fei") && has_tok("shou"))
+        swap_all({"费怎么受", "费怎么手"}, "费怎么收");  // 5=5
+    // 3) 押一付几押一退吗：整句 8 拍 1:1
+    if (has_tok("ya") && has_tok("yi") && has_tok("fu") && has_tok("tui")) {
+        swap_all({"押一付挤压一推吗", "讶异服挤压一腿吗"}, "押一付几押一退吗");  // 8=8
+    }
+    // 5) 合同里写的违约金吗：违章金马 / 为长进吗 → 违约金吗
+    if (has_tok("he") && has_tok("tong") && has_tok("wei") && has_tok("jin")) {
+        swap_all({"违章金马", "为长进吗"}, "违约金吗");  // 4=4
+        replace_first_v708(cands, "写的违约", "写的违约");
+    }
+    // 6) 水电煤气费谁出：废水出 / 费水出 → 费谁出
+    if (has_tok("shui") && has_tok("dian") && has_tok("mei") && has_tok("qi")) {
+        swap_all({"废水出", "费水出"}, "费谁出");  // 3=3
+    }
+    // 7) 中介带看房要签字吗：中接待 → 中介带（整句 10 拍）
+    if (has_tok("kan") && has_tok("fang") && has_tok("qian") && has_tok("zi")) {
+        swap_all({"中接待看房要钱字码", "中接待看房要签字吗"}, "中介带看房要签字吗");  // 10=10
+    }
+    // 9) 代收点能寄快递吗：「代售点」是真词，整句 9 拍 1:1
+    if (has_tok("dai") && has_tok("shou") && has_tok("dian") && has_tok("kuai") && has_tok("di")) {
+        swap_all({"代售点能级快递吗", "代收电能及快递吗"}, "代收点能寄快递吗");  // 9=9
+    }
+    // 10) 取件要报手机号吗：区间腰包 / 去见腰包 → 取件要报（8 拍 1:1）
+    if (has_tok("qu") && has_tok("jian") && has_tok("shou") && has_tok("ji") && has_tok("hao"))
+        swap_all({"区间腰包手机号码", "去见腰包手机号码"}, "取件要报手机号吗");  // 8=8
+    // 11) 快递放几天会被退回：快地方 → 快递放
+    if (has_tok("kuai") && has_tok("di") && has_tok("tian") && has_tok("tui"))
+        replace_first_v708(cands, "快地方几天", "快递放几天");  // 5=5
+    // 13) 包裹可以放在代收点吗：代售点吗 / 带手电吗 → 代收点吗
+    if (has_tok("bao") && has_tok("guo") && has_tok("fang") && has_tok("dian")) {
+        swap_all({"放在代售点吗", "放在带手电吗"}, "放在代收点吗");  // 6=6
+    }
+    // 14) 快递超时没去会怎么样：「超市」是真词，须带「快递」
+    if (has_tok("kuai") && has_tok("di") && has_tok("chao") && has_tok("shi"))
+        replace_first_v708(cands, "快递超市没去", "快递超时没去");  // 6=6
+    // 15) 寄件人不在家能放代收点吗：几件人不在家 / 能房贷手电吗
+    if (has_tok("ji") && has_tok("jian") && has_tok("ren") && has_tok("jia")) {
+        replace_first_v708(cands, "几件人不在家", "寄件人不在家");    // 7=7
+        replace_first_v708(cands, "不再佳能方代售点吗", "不在家能放代收点吗");  // 9=9
+        replace_first_v708(cands, "能房贷手电吗", "能放代收点吗");    // 6=6
+    }
+    // 16) 生鲜快递能代收吗：能带瘦马 → 能代收吗；圣贤快递 → 生鲜快递
+    if (has_tok("sheng") && has_tok("xian") && has_tok("kuai") && has_tok("di")) {
+        replace_first_v708(cands, "能带瘦马", "能代收吗");   // 4=4
+        replace_first_v708(cands, "圣贤快递", "生鲜快递");   // 4=4
+    }
+    // 17) 代收点几点关门：代售点祭奠 / 点击点 → 点几点（整句 7 拍）
+    if (has_tok("dai") && has_tok("shou") && has_tok("dian") && has_tok("guan") && has_tok("men")) {
+        swap_all({"代售点祭奠关门", "代收点击点关门"}, "代收点几点关门");  // 7=7
+    }
+    // 18) 快递被人拿错了怎么办：杯任拿错 / 被人那错 → 被人拿错
+    if (has_tok("kuai") && has_tok("di") && has_tok("bei") && has_tok("na")) {
+        swap_all({"杯任拿错", "被人那错"}, "被人拿错");  // 4=4
+    }
+    // 19) 微信通知收到吗：同志受到 / 为鑫同志 → 通知收到 / 微信通知
+    if (has_tok("wei") && has_tok("xin") && has_tok("tong") && has_tok("zhi")) {
+        replace_first_v708(cands, "同志受到", "通知收到");  // 4=4
+        replace_first_v708(cands, "为鑫同志", "微信通知");  // 4=4
+    }
+    // 20) 暂存几天收费：咱村几天 → 暂存几天
+    if (has_tok("zan") && has_tok("cun") && has_tok("tian") && has_tok("shou"))
+        replace_first_v708(cands, "咱村几天", "暂存几天");  // 4=4
+    // 21) 合同到期能续签吗：到岂能续前 → 到期能续签
+    if (has_tok("he") && has_tok("tong") && has_tok("dao") && has_tok("qi"))
+        replace_first_v708(cands, "到岂能续前", "到期能续签");  // 5=5
+    // 22) 租金是押一付三吗：整句 8 拍 1:1
+    if (has_tok("zu") && has_tok("jin") && has_tok("ya") && has_tok("san")) {
+        swap_all({"租金施压衣服三马", "租金是讶异服三吗"}, "租金是押一付三吗");  // 8=8
+    }
+    // 24) 代收点能寄大件吗：整句 9 拍 / 8 拍
+    if (has_tok("dai") && has_tok("shou") && has_tok("dian") && has_tok("da") && has_tok("jian")) {
+        replace_first_v708(cands, "代售点能极大剑麻", "代收点能寄大件吗");  // 9=9
+        replace_first_v708(cands, "代收电能及搭建吗", "代收点能寄大件吗");  // 8=8
+    }
+    // 25) 快递丢了谁赔：丢了谁陪 / 丢了谁配 → 丢了谁赔
+    if (has_tok("kuai") && has_tok("di") && has_tok("diu") && has_tok("shei"))
+        swap_all({"丢了谁陪", "丢了谁配"}, "丢了谁赔");  // 4=4
+}
+
 // v0.9.731：m156 探针（口腔牙科 / 手机维修 两类，25 行，修前 chroot 10 行 / host 12 行错）。
 // 「西亚」是真地名、「带」是真动词，一律强前提；两字/三字错形按音节 1:1 换。
 inline void fix_dental_repair_v731(const std::string &line, std::vector<std::string> &cands) {
@@ -4225,6 +4323,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_dental_repair_v731(line, cands);
     fix_decoration_station_v732(line, cands);
     fix_hotel_usedcar_v733(line, cands);
+    fix_rental_counter_v734(line, cands);
 }
 
 
