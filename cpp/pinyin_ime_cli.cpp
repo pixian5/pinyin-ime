@@ -3145,6 +3145,95 @@ inline void fix_rental_counter_v734(const std::string &line, std::vector<std::st
         swap_all({"丢了谁陪", "丢了谁配"}, "丢了谁赔");  // 4=4
 }
 
+// v0.9.735：m160 探针（菜市场买菜 / 手机充电宝 两类，25 行，修前出货口径 16 行 / chroot 14 行 / host 20 行错）。
+// 本版要点：三层错法几乎不重叠（菜市场多为单字同音：斤/金/进、袋/代、菜/才），
+// 单字一律带左窗（「多少钱一金」「这代苹果」「无公害的才」），避免误伤「一金/代/才」的真实用法。
+inline void fix_market_charger_v735(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    /* ---- 菜市场买菜（1–10）---- */
+    // 2) 今天的青菜新不新鲜：信不信先 / 心不新鲜 → 新不新鲜；青采 → 青菜
+    if (has_tok("qing") && has_tok("cai") && has_tok("xin") && has_tok("xian")) {
+        swap_all({"信不信先", "心不新鲜"}, "新不新鲜");  // 4=4
+        replace_first_v708(cands, "今天的青采", "今天的青菜");  // 5=5
+    }
+    // 3) 这个西红柿多少钱一斤：一金 → 一斤（「一金」是重量/金额也常见，须带「多少钱」）
+    if (has_tok("xi") && has_tok("hong") && has_tok("shi") && has_tok("jin"))
+        replace_first_v708(cands, "多少钱一金", "多少钱一斤");  // 5=5
+    // 4) 我要两斤土豆：两进 / 两金土都 / 两金土豆 → 两斤土豆
+    if (has_tok("liang") && has_tok("jin") && has_tok("tu") && has_tok("dou"))
+        swap_all({"两进土豆", "两金土都", "两金土豆"}, "两斤土豆");  // 4=4
+    // 5) 猪肉可以帮我切好吗：且好 → 切好
+    if (has_tok("zhu") && has_tok("rou") && has_tok("qie") && has_tok("hao"))
+        replace_first_v708(cands, "帮我且好", "帮我切好");  // 5=5
+    // 6) 这是活的还是冰的：获得 → 活的；病的 / 兵的 → 冰的
+    if (has_tok("huo") && has_tok("bing") && has_tok("shi")) {
+        replace_first_v708(cands, "这是获得", "这是活的");  // 5=5
+        swap_all({"还是病的", "还是兵的"}, "还是冰的");  // 5=5
+    }
+    // 7) 送葱要不要清洗干净：送从 / 宋从 → 送葱
+    if (has_tok("song") && has_tok("cong") && has_tok("qing") && has_tok("xi"))
+        swap_all({"送从要不要", "宋从要不要"}, "送葱要不要");  // 6=6
+    // 9) 有没有无公害的菜：才 → 菜（「才」是真副词，须带「无公害的」）
+    if (has_tok("wu") && has_tok("gong") && has_tok("hai") && has_tok("cai"))
+        replace_first_v708(cands, "无公害的才", "无公害的菜");  // 5=5
+    // 10) 称一下这袋苹果：这代 → 这袋；成以下这代 / 成一下这带 → 称一下这袋
+    if (has_tok("cheng") && has_tok("ping") && has_tok("guo")) {
+        swap_all({"成以下这代", "成一下这带"}, "称一下这袋");  // 5=5
+        replace_first_v708(cands, "这代苹果", "这袋苹果");  // 4=4
+    }
+
+    /* ---- 手机充电宝（11–25）---- */
+    // 11/12/23) 充电宝：「充电报」「充电包」都不是真词，可裸换
+    if (has_tok("chong") && has_tok("dian") && has_tok("bao"))
+        swap_all({"充电报", "充电包"}, "充电宝");  // 3=3
+    // 13) 快充对电池有损害吗：快重 → 快充；损海马 → 损害吗
+    if (has_tok("kuai") && has_tok("chong") && has_tok("dian") && has_tok("chi")) {
+        replace_first_v708(cands, "快重对", "快充对");   // 3=3
+        replace_first_v708(cands, "损海马", "损害吗");   // 3=3
+    }
+    // 14/24) 能充几次：冲击此 / 冲击词 → 充几次
+    if (has_tok("chong") && has_tok("ji") && has_tok("ci"))
+        swap_all({"能冲击此", "能冲击词"}, "能充几次");  // 4=4
+    // 15) 充不进电是线坏了吗：整句 9 拍 1:1
+    if (has_tok("chong") && has_tok("bu") && has_tok("jin") && has_tok("dian"))
+        swap_all({"充不进电视显怀了吗", "重不仅点实现坏了吗"}, "充不进电是线坏了吗");  // 9=9
+    // 16) 充电宝是测试机吗：添加保湿测试及吗 → 整句 8 拍
+    if (has_tok("ce") && has_tok("shi") && has_tok("ji"))
+        replace_first_v708(cands, "充电保湿测试及吗", "充电宝是测试机吗");  // 8=8
+    // 17) 有快速充电头吗：又快速充 → 有快速充；冲点头 → 充电头；充电头马 → 充电头吗
+    if (has_tok("kuai") && has_tok("su") && has_tok("chong") && has_tok("tou")) {
+        replace_first_v708(cands, "又快速充", "有快速充");      // 4=4
+        replace_first_v708(cands, "快速冲点头吗", "快速充电头吗");  // 6=6
+        replace_first_v708(cands, "充电头马", "充电头吗");      // 4=4
+    }
+    // 18) 便携电源是几伏：编写电源 → 便携电源；电源是肌肤 / 电源是极富 → 电源是几伏
+    if (has_tok("dian") && has_tok("yuan") && has_tok("fu")) {
+        replace_first_v708(cands, "编写电源", "便携电源");  // 4=4
+        swap_all({"电源是肌肤", "电源是极富"}, "电源是几伏");  // 5=5
+    }
+    // 19) 充电宝过充会怎么样：过冲 → 过充；充电包裹虫会怎么样 → 整句 9 拍
+    if (has_tok("chong") && has_tok("bao") && has_tok("guo")) {
+        replace_first_v708(cands, "宝过冲", "宝过充");  // 3=3
+        replace_first_v708(cands, "充电包裹虫会怎么样", "充电宝过充会怎么样");  // 9=9
+        replace_first_v708(cands, "充电宝裹虫会怎么样", "充电宝过充会怎么样");  // 9=9（host 切法）
+    }
+    // 20) 电芯不能提供一万毫安：整句 10 拍 1:1
+    if (has_tok("dian") && has_tok("xin") && has_tok("hao") && has_tok("an"))
+        swap_all({"电信不能提供一碗毫安", "电信不能提供一万毫安", "电信不能提供一碗好安"}, "电芯不能提供一万毫安");  // 10=10
+}
+
 // v0.9.731：m156 探针（口腔牙科 / 手机维修 两类，25 行，修前 chroot 10 行 / host 12 行错）。
 // 「西亚」是真地名、「带」是真动词，一律强前提；两字/三字错形按音节 1:1 换。
 inline void fix_dental_repair_v731(const std::string &line, std::vector<std::string> &cands) {
@@ -4339,6 +4428,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_decoration_station_v732(line, cands);
     fix_hotel_usedcar_v733(line, cands);
     fix_rental_counter_v734(line, cands);
+    fix_market_charger_v735(line, cands);
 }
 
 

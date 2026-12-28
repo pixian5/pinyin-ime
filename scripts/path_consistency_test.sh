@@ -1147,6 +1147,31 @@ zu jin shi ya yi fu san ma	租金是押一付三吗
 zhong jie fei neng tui ma	中介费能退吗
 dai shou dian neng ji da jian ma	代收点能寄大件吗
 kuai di diu le shei pei	快递丢了谁赔
+cai shi chang ji dian kai shi	菜市场几点开始
+jin tian de qing cai xin bu xin xian	今天的青菜新不新鲜
+zhe ge xi hong shi duo shao qian yi jin	这个西红柿多少钱一斤
+wo yao liang jin tu dou	我要两斤土豆
+zhu rou ke yi bang wo qie hao ma	猪肉可以帮我切好吗
+zhe shi huo de hai shi bing de	这是活的还是冰的
+song cong yao bu yao qing xi gan jing	送葱要不要清洗干净
+neng bu neng shao gei wo suan yi dian	能不能少给我算一点
+you mei you wu gong hai de cai	有没有无公害的菜
+cheng yi xia zhe dai ping guo	称一下这袋苹果
+chong dian bao neng dai shang fei ji ma	充电宝能带上飞机吗
+chong dian bao rong liang duo da	充电宝容量多大
+kuai chong dui dian chi you sun hai ma	快充对电池有损害吗
+zhe ge chong dian bao neng chong ji ci	这个充电宝能充几次
+chong bu jin dian shi xian huai le ma	充不进电是线坏了吗
+chong dian bao shi ce shi ji ma	充电宝是测试机吗
+you kuai su chong dian tou ma	有快速充电头吗
+bian xie dian yuan shi ji fu	便携电源是几伏
+chong dian bao guo chong hui zen me yang	充电宝过充会怎么样
+dian xin bu neng ti gong yi wan hao an	电芯不能提供一万毫安
+shou ji fa re shi bu shi dian chi huai le	手机发热是不是电池坏了
+mian fei huan xin hai yao shou fei ma	免费换新还要收费吗
+chong dian bao shang fei ji yao duo shao rong liang	充电宝上飞机要多少容量
+zhe ge pai zi neng chong ji ci shou ji	这个牌子能充几次手机
+zhao bu dao chong dian kou zen me ban	找不到充电口怎么办
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
