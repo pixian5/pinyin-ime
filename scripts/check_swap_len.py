@@ -3,9 +3,9 @@
 """规则表等字节自查：扫描 cpp/pinyin_ime_cli.cpp 里 swap_all / replace_first_v708 的字面量对，
 校验「错形」与「正确形」的**字符数**相等（不是字节数）。
 
-已知基线：v0.9.749 首次扫描出 14 条历史遗留「不等长」规则（v739–v746 期间写入），
-它们从未生效过（正确句已在期望表内且三口径 0 不符），本轮只登记不启用，避免擅自改变产品行为；
-基线仅在新增处判失败，防后续再写进不受保护的规则。
+已知基线：v0.9.749 首次扫描出 14 条历史遗留「不等长」规则（v739–v746 期间写入），均从未生效；
+v0.9.750 已全部删除（删除前后三口径全表与单测逐项一致，确认零行为变化），基线降为 **0**——
+此后任何字数不等的规则都会立刻判红。
 
 背景：`replace_first_v708` 是等字节替换，字数不等的规则会被静默丢弃（w.size()!=r.size() 直接 return），
 编译不报错、单测也不报错，只有跑期望表时才表现为「改了跟没改一样」。v0.9.749 靠临时 python assert
@@ -53,8 +53,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="规则表等字节自查（字数相等，只读）")
     ap.add_argument("--repo", default=str(REPO), help="仓库根（自测用）")
     ap.add_argument("--warn-only", action="store_true", help="发现不等长也只报不判（exit 0）")
-    ap.add_argument("--max", type=int, default=14,
-                    help="允许的不等长条数上限（已知历史死规则基线；超过即判失败，防止新增）")
+    ap.add_argument("--max", type=int, default=0,
+                    help="允许的不等长条数上限（v0.9.750 已清理全部历史死规则，基线为 0）")
     args = ap.parse_args(argv)
     src = Path(args.repo) / "cpp" / "pinyin_ime_cli.cpp"
     if not src.exists():

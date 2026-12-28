@@ -30,7 +30,8 @@ grep -q "超过基线" "$TMP/o2.txt" || { fail=$((fail+1)); echo "  ❌ 缺少�
 
 # 3) 3 条不等长（未超基线）→ 0
 mk few 'swap_all({"错形甲", "错形乙", "错源丙"}, "对");'
-"$PY" scripts/check_swap_len.py --repo "$TMP/few" >"$TMP/o3.txt" 2>&1; ck "未超基线通过" 0 $?
+"$PY" scripts/check_swap_len.py --repo "$TMP/few" --max 3 >"$TMP/o3.txt" 2>&1; ck "显式放宽基线后通过" 0 $?
+"$PY" scripts/check_swap_len.py --repo "$TMP/few" >"$TMP/o3b.txt" 2>&1; ck "默认基线 0 判失败" 1 $?
 
 echo "SWAP_LEN_TEST: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
