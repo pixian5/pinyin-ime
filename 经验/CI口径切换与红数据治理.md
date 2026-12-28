@@ -520,3 +520,23 @@ preflight 用后者（`mode chroot` + `chroot 参考数据`，但二进制来自
 
 **铁律**：改完源码 → 先 `build_channels` → 用出货 CLI 复跑探针 + 三口径全表 → 再 preflight。
 否则 preflight 必定在 path consistency 红，白跑 20 分钟。
+
+## 版本治理必须在 build_channels 之前（v0.9.735 事故）
+
+`build_channels.sh` 的 deb 版本号取自 `packaging/debian/changelog`，不是 `VERSION`。
+只改 VERSION 就 build_channels → 打包出旧版号，报 `DEB SMOKE | 缺产物 pinyin-ime_0.9.NEW-1_amd64.deb`，白等 5 分钟。
+
+正确顺序（五处升版 → 编译 → 打包）：
+1. `VERSION`
+2. `packaging/debian/changelog`（新增 `pinyin-ime (0.9.NEW-1)` 段）
+3. `packaging/debian/control` 的 `Replaces: pinyin-ime (<= 0.9.NEW)`
+4. `bench/snapshots/cli_expected.tsv` 首行
+5. `README.md` 的「当前源码版本」
+然后 `rebuild_gate_cli`（本机口径自测）→ `build_channels`（出货口径复测）→ `preflight`。
+
+## build_channels 不覆盖 /src347/cpp/build 的二进制
+
+`build_channels` 把产物放 `dist/` 与 deb 包内，`/src347/cpp/build/pinyin_ime_cli` 保留**上一次 rebuild_gate_cli** 的编译结果。
+所以「build_channels 之后用 /src347 二进制复测」测到的还是旧代码，会误判为「新规则没生效」。
+真正的顺序只能是：改源码 → rebuild_gate_cli → build_channels。
+（若先 build_channels，必须再 rebuild_gate_cli 一次，否则探针看到的永远是上一版行为。）
