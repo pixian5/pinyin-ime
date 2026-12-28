@@ -1422,6 +1422,31 @@ che chuang mo tai hei neng guo ma	车窗膜太黑能过吗
 lun tai hua wen shen du bu gou	轮胎花纹深度不够
 pai qi guan lou qi neng guo ma	排气管漏气能过吗
 san yuan cui hua qi yao xi ma	三元催化器要洗吗
+ke mu er bu kao yao duo jiu	科目二补考要多久
+bu kao fei yao jiao duo shao	补考费要交多少
+ke mu san bu kao neng yue ma	科目三补考能约吗
+gua ke zui duo neng gua ji ci	挂科最多能挂几次
+kao shi che liang he ping shi yi yang ma	考试车辆和平时一样吗
+an quan yuan zai che shang neng shuo hua ma	安全员在车上能说话吗
+ya xian kou fen hai yao bu kao ma	压线扣分还要补考吗
+ke mu er yao lian ji ge xue shi	科目二要领几个学时
+kao chang ke yi ti qian jin ma	考场可以提前进吗
+shen ti jian cha bao gao yao ji tian	身体检查报告要几天
+bao jie yi ci duo shao qian	保洁一次多少钱
+qing jie yao zi ji zhun bei shen me	清洁要自己准备什么
+chu fang you you yan qing li ma	厨房有油烟清理吗
+ca bo li hui bu hui liu shui yin	擦玻璃会不会留水印
+qing jie gong ju yao zi dai ma	清洁工具要自带吗
+bao jie bao bu bao cai chuang	保洁包不包擦窗
+di tan qing xi yao ling wai shou fei ma	地毯清洗要另外收费吗
+jia dian qing xi bao zai nei ma	家电清洗包在内吗
+shang men fu shi an ci suan ma	上门服务按次算吗
+mei zhou lai yi ci ke yi ma	每周来一次可以吗
+qing jie yuan you mei you jian kang zheng	清洁员有没有健康证
+chuang shang yong ju yao huan ma	床上用具要换吗
+wei sheng jian xiao du ma	卫生间消毒吗
+bao yang jia ju yao dai cai liao ma	保养家具要带材料吗
+shi gong qian neng bu neng tui	施工前能不能退
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

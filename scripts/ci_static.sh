@@ -2800,6 +2800,14 @@ check "v742 合法词带左窗（不雅/纪念/愉悦/西亚）" \
     bash -c 'grep -qF "不雅能当天" cpp/pinyin_ime_cli.cpp && grep -qF "能用纪念" cpp/pinyin_ime_cli.cpp && grep -qF "提前愉悦" cpp/pinyin_ime_cli.cpp && grep -qF "西亚多久" cpp/pinyin_ime_cli.cpp'
 check "v742 整句 1:1（面交验货 / 智齿）" \
     bash -c 'grep -qF "面交验货再付款" cpp/pinyin_ime_cli.cpp && grep -qF "智齿要不要拔" cpp/pinyin_ime_cli.cpp'
+check "v746 驾考/保洁 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_exam_cleaning_v746" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_exam_cleaning_v746(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_claim_inspect_v745(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）" \
+    bash -c 'grep -qF "科目二不靠" cpp/pinyin_ime_cli.cpp && grep -qF "情节要自己" cpp/pinyin_ime_cli.cpp && grep -qF "上门服饰" cpp/pinyin_ime_cli.cpp'
+check "v746 整句 1:1（擦玻璃留水印 / 保养家具）" \
+    bash -c 'grep -qF "擦玻璃会不会流水因" cpp/pinyin_ime_cli.cpp && grep -qF "保养家具腰带材料吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.746 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "ke mu er bu kao yao duo jiu" scripts/path_consistency_test.sh && grep -qF "科目二补考要多久" scripts/path_consistency_test.sh && grep -qF "ke mu san bu kao neng yue ma" scripts/path_consistency_test.sh && grep -qF "科目三补考能约吗" scripts/path_consistency_test.sh && grep -qF "ca bo li hui bu hui liu shui yin" scripts/path_consistency_test.sh && grep -qF "擦玻璃会不会留水印" scripts/path_consistency_test.sh && grep -qF "bao jie bao bu bao cai chuang" scripts/path_consistency_test.sh && grep -qF "保洁包不包擦窗" scripts/path_consistency_test.sh'
 check "v745 理赔/年检 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_claim_inspect_v745" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_claim_inspect_v745(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_parcelstation_gas_v744(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v745 合法词带左窗（怎么保安/年间要带/能过年间）" \

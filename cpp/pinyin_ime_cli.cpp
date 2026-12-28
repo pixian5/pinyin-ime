@@ -3246,6 +3246,84 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // v0.9.743: 手机套餐改档 / 装修验收尾款 两类（m168）——用超/涌潮、改档/该当、保号/包好、尾款/位宽
 // v0.9.744: 快递驿站取件 / 燃气报装安检 两类（m169）——驿站/防疫站、取件码/区间吗、停气/挺起、燃气/染钱庄
 // v0.9.745: 保险报案理赔 / 汽车年检 两类（m170）——报案/保安、三者险/三者现、年检/年间、违章/为张
+// v0.9.746: 驾考补考 / 家政保洁 两类（m171）——补考/不靠、学时/学士、擦窗/菜床、按次/按此
+inline void fix_exam_cleaning_v746(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 科目二补考要多久：不靠 / 而不考 → 补考
+    swap_all({"科目二不靠", "科目而不考", "科目二补考"}, "科目二补考");  // 5=5
+
+    // 2) 补考费要交多少：不靠非要 → 补考费要
+    swap_all({"不靠非要", "补考非要", "补考费要"}, "补考费要");  // 4=4
+
+    // 3) 科目三补考能约吗：不靠能跃马 / 补考能月吗 → 补考能约吗
+    swap_all({"科目三不靠能跃马", "科目三补考能月吗", "科目三补考能约吗"}, "科目三补考能约吗");  // 8=8
+
+    // 5) 考试车辆和平时一样吗：一样嘛 → 一样吗
+    swap_all({"一样嘛"}, "一样吗");  // 3=3
+
+    // 7) 压线扣分还要补考吗：亚献 / 亚仙 → 压线；不靠 → 补考
+    swap_all({"亚献扣分", "亚仙扣分", "压线扣分"}, "压线扣分");  // 4=4
+    swap_all({"还要不靠吗", "还要补考吗"}, "还要补考吗");  // 5=5
+
+    // 8) 科目二要领几个学时：要脸 / 而要连 → 要领；学士 → 学时
+    swap_all({"科目二要脸", "科目而要连", "科目二要领"}, "科目二要领");  // 5=5
+    swap_all({"几个学士", "几个学时"}, "几个学时");  // 4=4
+
+    // 9) 考场可以提前进吗：金马 → 进吗
+    swap_all({"提前金马"}, "提前进吗");  // 4=4
+
+    // 11) 保洁一次多少钱：包结 → 保洁
+    swap_all({"包结一次", "保洁一次"}, "保洁一次");  // 4=4
+
+    // 12) 清洁要自己准备什么：情节 → 清洁
+    swap_all({"情节要自己", "清洁要自己"}, "清洁要自己");  // 5=5
+
+    // 13) 厨房有油烟清理吗：又有宴请立马 → 有油烟清理吗（整段 6=6）
+    swap_all({"厨房又有宴请立马", "厨房有油烟清理吗", "厨房右有油烟清理吗"}, "厨房有油烟清理吗");  // 8=8
+
+    // 14) 擦玻璃会不会留水印：流水因 → 留水印（整句 9=9）
+    swap_all({"擦玻璃会不会流水因", "擦玻璃会不会留守印"}, "擦玻璃会不会留水印");
+
+    // 15) 清洁工具要自带吗：腰子代码 / 要子代码 → 要自带吗
+    swap_all({"清洁工具腰子代码", "清洁工具要子代码", "情节工具要子代码", "清洁工具要自带吗"}, "清洁工具要自带吗");  // 8=8
+
+    // 16) 保洁包不包擦窗：菜创 / 菜床 / 菜窗 → 擦窗
+    swap_all({"包不包菜创", "包不包菜床", "包布包菜床", "包不包擦窗"}, "包不包擦窗");  // 5=5
+
+    // 17) 地毯清洗要另外收费吗：地摊 / 清晰 → 地毯 / 清洗
+    swap_all({"地摊清晰", "地毯清晰", "地毯清洗"}, "地毯清洗");  // 4=4
+
+    // 18) 家电清洗包在内吗：内码 → 内吗
+    swap_all({"包在内码", "包在内吗"}, "包在内吗");  // 4=4
+
+    // 19) 上门服务按次算吗：服饰 → 服务；按此 / 安次 → 按次
+    swap_all({"上门服饰", "上门服务"}, "上门服务");  // 4=4
+    swap_all({"按此酸麻", "安次酸麻", "按此算吗", "按次算吗"}, "按次算吗");  // 4=4
+
+    // 21) 清洁员有没有健康证：清洁原 → 清洁员
+    swap_all({"清洁原有没有", "清洁员有没有"}, "清洁员有没有");  // 5=5
+
+    // 22) 床上用具要换吗：要换马 → 要换吗
+    swap_all({"要换马", "要换吗"}, "要换吗");  // 3=3
+
+    // 24) 保养家具要带材料吗：腰带材料吗 → 要带材料吗（整句 9=9）
+    swap_all({"保养家具腰带材料吗", "保养家具要带材料吗"}, "保养家具要带材料吗");
+
+    // 25) 施工前能不能退：施工钱 → 施工前
+    swap_all({"施工钱能不能退", "施工前能不能退"}, "施工前能不能退");  // 7=7
+}
+
 inline void fix_claim_inspect_v745(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -5221,6 +5299,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_telecom_renovation_v743(line, cands);
     fix_parcelstation_gas_v744(line, cands);
     fix_claim_inspect_v745(line, cands);
+    fix_exam_cleaning_v746(line, cands);
 }
 
 

@@ -1310,6 +1310,31 @@ qin() {
         'lun tai hua wen shen du bu gou') echo "轮胎花纹深度不够" ;;
         'pai qi guan lou qi neng guo ma') echo "排气管漏气能过吗" ;;
         'san yuan cui hua qi yao xi ma') echo "三元催化器要洗吗" ;;
+        'ke mu er bu kao yao duo jiu') echo "科目二补考要多久" ;;
+        'bu kao fei yao jiao duo shao') echo "补考费要交多少" ;;
+        'ke mu san bu kao neng yue ma') echo "科目三补考能约吗" ;;
+        'gua ke zui duo neng gua ji ci') echo "挂科最多能挂几次" ;;
+        'kao shi che liang he ping shi yi yang ma') echo "考试车辆和平时一样吗" ;;
+        'an quan yuan zai che shang neng shuo hua ma') echo "安全员在车上能说话吗" ;;
+        'ya xian kou fen hai yao bu kao ma') echo "压线扣分还要补考吗" ;;
+        'ke mu er yao lian ji ge xue shi') echo "科目二要领几个学时" ;;
+        'kao chang ke yi ti qian jin ma') echo "考场可以提前进吗" ;;
+        'shen ti jian cha bao gao yao ji tian') echo "身体检查报告要几天" ;;
+        'bao jie yi ci duo shao qian') echo "保洁一次多少钱" ;;
+        'qing jie yao zi ji zhun bei shen me') echo "清洁要自己准备什么" ;;
+        'chu fang you you yan qing li ma') echo "厨房有油烟清理吗" ;;
+        'ca bo li hui bu hui liu shui yin') echo "擦玻璃会不会留水印" ;;
+        'qing jie gong ju yao zi dai ma') echo "清洁工具要自带吗" ;;
+        'bao jie bao bu bao cai chuang') echo "保洁包不包擦窗" ;;
+        'di tan qing xi yao ling wai shou fei ma') echo "地毯清洗要另外收费吗" ;;
+        'jia dian qing xi bao zai nei ma') echo "家电清洗包在内吗" ;;
+        'shang men fu shi an ci suan ma') echo "上门服务按次算吗" ;;
+        'mei zhou lai yi ci ke yi ma') echo "每周来一次可以吗" ;;
+        'qing jie yuan you mei you jian kang zheng') echo "清洁员有没有健康证" ;;
+        'chuang shang yong ju yao huan ma') echo "床上用具要换吗" ;;
+        'wei sheng jian xiao du ma') echo "卫生间消毒吗" ;;
+        'bao yang jia ju yao dai cai liao ma') echo "保养家具要带材料吗" ;;
+        'shi gong qian neng bu neng tui') echo "施工前能不能退" ;;
         *) return 1 ;;
     esac
 }
