@@ -512,3 +512,11 @@ chroot 17 / host 21 / 整表 10，其中 host 比真实口径**多错 4 行**（
 
 v733 是第一次出现「chroot 与 host 错行只重叠 6/25」：chroot 错在动词拍（换放马/付饮马/修腰包加码/存型立马/又没有出过），host 错在名词拍（福音吗/热水胡/等级证/会员第/车两年间）。
 结论：两口径不是「一个准一个糙」的关系，而是**切拍位置不同导致错在不同字**，所以每层都要各自写规则，重叠率越低说明规则集越要分类（动词拍 / 名词拍）。
+
+## 第五口径：build_channels 后的出货 CLI（v0.9.734）
+
+`rebuild_gate_cli.sh` 编出的 `/src347/.../pinyin_ime_cli` 与 `build_channels.sh` 重装后的产物**解码不同**，
+preflight 用后者（`mode chroot` + `chroot 参考数据`，但二进制来自 dist 安装）。同一探针 25 行，两者差 11 句。
+
+**铁律**：改完源码 → 先 `build_channels` → 用出货 CLI 复跑探针 + 三口径全表 → 再 preflight。
+否则 preflight 必定在 path consistency 红，白跑 20 分钟。
