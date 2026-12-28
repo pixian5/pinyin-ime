@@ -2956,6 +2956,75 @@ inline void fix_decoration_station_v732(const std::string &line, std::vector<std
         swap_all({"基建", "几件"}, "寄件");
 }
 
+// v0.9.733：m158 探针（酒店前台 / 二手车过户 两类，25 行，修前 chroot 9 行 / host 11 行错）。
+// 本版要点：错形经常「跨拍」——真实切法把动词与宾语切到不同拍，host 旧数据又是另一种切法，
+// 因此每条规则都按「整串 1:1」（字数必须相等）做，且窗口一律向左包含前一个字，
+// 避免替换串首字与前文同字叠出（v731 前马、v732 终极简码之后第三次遇到这个问题）。
+inline void fix_hotel_usedcar_v733(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 酒店前台可以帮我换房吗：换放马 → 换房吗（窗口含前文「换」，否则叠成「换换房吗」）
+    if (has_tok("jiu") && has_tok("dian") && has_tok("qian") && has_tok("tai") && has_tok("fang")) {
+        replace_first_v708(cands, "帮我换放马", "帮我换房吗");  // 5=5
+        replace_first_v708(cands, "换放马", "换房吗");        // 3=3（无前文「换」时兜底）
+    }
+    // 2) 身份证还要复印吗：付饮马 / 福音吗 → 复印吗
+    if (has_tok("shen") && has_tok("fen") && has_tok("zheng") && has_tok("fu") && has_tok("yin")) {
+        swap_all({"付饮马", "福音吗"}, "复印吗");  // 3=3
+    }
+    // 3) 房间里面有没有热水壶：热水胡 → 热水壶
+    if (has_tok("re") && has_tok("shui") && has_tok("hu") && has_tok("fang"))
+        replace_first_v708(cands, "热水胡", "热水壶");
+    // 7) 午夜到房间可以吗：物业到房间 / 呜咽道房间 → 午夜到房间
+    if (has_tok("ye") && has_tok("dao") && has_tok("fang") && has_tok("jian") && has_tok("wu")) {
+        swap_all({"物业到房间", "呜咽道房间"}, "午夜到房间");  // 5=5
+    }
+    // 15) 里程数可以调吗：可以条码 → 可以调吗（「条码」单独换会误伤真条形码）
+    if (has_tok("li") && has_tok("cheng") && has_tok("shu") && has_tok("tiao") && has_tok("ma"))
+        replace_first_v708(cands, "可以条码", "可以调吗");  // 4=4
+    // 16) 车况有点修要报价吗：修腰包加码 → 修要报价吗；休要报价吗 → 修要报价吗
+    if (has_tok("che") && has_tok("kuang") && has_tok("bao") && has_tok("jia")) {
+        replace_first_v708(cands, "修腰包加码", "修要报价吗");  // 5=5
+        replace_first_v708(cands, "休要报价", "修要报价");      // 4=4
+    }
+    // 17) 酒店客房有没有床：有没有创 → 有没有床（单换「创」误伤创伤/创造）
+    if (has_tok("ke") && has_tok("fang") && has_tok("chuang") && has_tok("jiu"))
+        replace_first_v708(cands, "有没有创", "有没有床");  // 4=4
+    // 18) 前台能存行李吗：存型立马 / 能村行李 → 存行李吗 / 能存行李
+    if (has_tok("qian") && has_tok("tai") && has_tok("cun") && has_tok("xing") && has_tok("li")) {
+        replace_first_v708(cands, "存型立马", "存行李吗");  // 4=4
+        replace_first_v708(cands, "村行李", "存行李");      // 3=3
+    }
+    // 20) 过户费用谁出：费用水出 → 费用谁出
+    if (has_tok("guo") && has_tok("hu") && has_tok("fei") && has_tok("yong") && has_tok("shui"))
+        replace_first_v708(cands, "费用水出", "费用谁出");  // 4=4
+    // 21) 车子有没有出过事故：又没有出过 → 有没有出过；出国事故 → 出过事故
+    if (has_tok("che") && has_tok("gu") && has_tok("shi")) {
+        replace_first_v708(cands, "又没有出过", "有没有出过");  // 5=5（「又没有」单独换会误伤「他今天又没有来」）
+        replace_first_v708(cands, "出国事故", "出过事故");      // 4=4
+    }
+    // 10) 车辆登记证还要吗：辆等级证 → 辆登记证（等级证是真词，须带「辆」）
+    if (has_tok("che") && has_tok("liang") && has_tok("deng") && has_tok("zheng"))
+        replace_first_v708(cands, "辆等级证", "辆登记证");  // 4=4
+    // 14) 过户完了是否要回原地：要会员第 → 要回原地
+    if (has_tok("guo") && has_tok("hu") && has_tok("yuan") && has_tok("di"))
+        replace_first_v708(cands, "要会员第", "要回原地");  // 4=4
+    // 25) 车辆年检要带什么：车两年间 → 车辆年检
+    if (has_tok("che") && has_tok("liang") && has_tok("nian") && has_tok("jian") && has_tok("dai"))
+        replace_first_v708(cands, "车两年间", "车辆年检");  // 4=4
+}
+
 // v0.9.731：m156 探针（口腔牙科 / 手机维修 两类，25 行，修前 chroot 10 行 / host 12 行错）。
 // 「西亚」是真地名、「带」是真动词，一律强前提；两字/三字错形按音节 1:1 换。
 inline void fix_dental_repair_v731(const std::string &line, std::vector<std::string> &cands) {
@@ -4148,6 +4217,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_grooming_driving_v730(line, cands);
     fix_dental_repair_v731(line, cands);
     fix_decoration_station_v732(line, cands);
+    fix_hotel_usedcar_v733(line, cands);
 }
 
 

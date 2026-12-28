@@ -1097,6 +1097,31 @@ gui zhong wu pin neng ji ma	贵重物品能寄吗
 zhan dian ji dian kai men	站点几点开门
 qu jian ma yao kan shen fen zheng ma	取件码要看身份证吗
 ji jian ji tian neng dao	寄件几天能到
+jiu dian qian tai ke yi bang wo huan fang ma	酒店前台可以帮我换房吗
+shen fen zheng hai yao fu yin ma	身份证还要复印吗
+fang jian li mian you mei you re shui hu	房间里面有没有热水壶
+wo yao tui fang jin tian neng tui ma	我要退房今天能退吗
+ya jin shen me shi hou tui hui lai	押金什么时候退回来
+zao can ji dian kai shi	早餐几点开始
+wu ye dao fang jian ke yi ma	午夜到房间可以吗
+ting che chang yao bu yao shou fei	停车场要不要收费
+er shou che guo hu yao duo shao qian	二手车过户要多少钱
+che liang deng ji zheng hai yao ma	车辆登记证还要吗
+bao xian hai you ji ge yue dao qi	保险还有几个月到期
+che shang you wei zhang mei chu li	车上有违章没处理
+pai zhao yao zhun bei ji fen	拍照要准备积分
+guo hu wan le shi fou yao hui yuan di	过户完了是否要回原地
+li cheng shu ke yi tiao ma	里程数可以调吗
+che kuang you dian xiu yao bao jia ma	车况有点修要报价吗
+jiu dian ke fang you mei you chuang	酒店客房有没有床
+qian tai neng cun xing li ma	前台能存行李吗
+er shou che jiao yi fa piao kai duo shao	二手车交易发票开多少
+guo hu fei yong shui chu	过户费用谁出
+che zi you mei you chu guo shi gu	车子有没有出过事故
+fang jian ge yin bu hao ke yi huan ma	房间隔音不好可以换吗
+jiu dian hui yuan ka neng yong ma	酒店会员卡能用吗
+bian geng che pai yao qu che guan suo ma	变更车牌要去车管所吗
+che liang nian jian yao dai shen me	车辆年检要带什么
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
