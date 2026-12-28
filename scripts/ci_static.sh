@@ -2764,6 +2764,14 @@ check "v736 近义错字带左窗（症状/建立/新谁/纪念）" \
     bash -c 'grep -qF "replace_first_v708(cands, \"要穿症状\", \"要穿正装\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"建立要挟\", \"建立要写\"}, \"简历要写\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"新谁是谁后发\", \"薪水是水后法\"}, \"薪水是税后发\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"纪念经验\", \"几年经验\");" cpp/pinyin_ime_cli.cpp'
 check "v736 整句 1:1（可以先上面是吗 / 无限一进）" \
     bash -c 'grep -qF "replace_first_v708(cands, \"可以先上面是吗\", \"可以线上面试吗\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"无限一进\", \"五险一金\");" cpp/pinyin_ime_cli.cpp'
+check "v737 医院/退货 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_hospital_return_v737" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_hospital_return_v737(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_bank_job_v736(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v737 号/好、要/药 带左窗" \
+    bash -c 'grep -qF "swap_all({\"挂内科的好\"}, \"挂内科的号\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"这个要饭前\", \"这个要犯前\", \"这个要放前\"}, \"这个药饭前\");" cpp/pinyin_ime_cli.cpp'
+check "v737 时序错字成套（收到时破了/不能再退/寄回去/多久处理）" \
+    bash -c 'grep -qF "\"包裹收到时破了\"" cpp/pinyin_ime_cli.cpp && grep -qF "\"包裹不能再退\"" cpp/pinyin_ime_cli.cpp && grep -qF "\"一起寄回去\"" cpp/pinyin_ime_cli.cpp && grep -qF "\"申请退款后多久处理\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.737 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "gua hao ying gai qu na ge chuang kou" scripts/path_consistency_test.sh && grep -qF "挂号应该去哪个窗口" scripts/path_consistency_test.sh && grep -qF "ti wen san shi ba dian wu" scripts/path_consistency_test.sh && grep -qF "体温三十八点五" scripts/path_consistency_test.sh && grep -qF "kuai di yuan shang men qu jian" scripts/path_consistency_test.sh && grep -qF "快递员上门取件" scripts/path_consistency_test.sh && grep -qF "shen qing tui kuan hou duo jiu chu li" scripts/path_consistency_test.sh && grep -qF "申请退款后多久处理" scripts/path_consistency_test.sh'
 check "v0.9.736 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "you yu qi hui bu hui ying xiang zheng xin" scripts/path_consistency_test.sh && grep -qF "有逾期会不会影响征信" scripts/path_consistency_test.sh && grep -qF "jian li yao xie ji fen" scripts/path_consistency_test.sh && grep -qF "简历要写几份" scripts/path_consistency_test.sh && grep -qF "ke yi xian shang mian shi ma" scripts/path_consistency_test.sh && grep -qF "可以线上面试吗" scripts/path_consistency_test.sh && grep -qF "xin shui shi shui hou fa" scripts/path_consistency_test.sh && grep -qF "薪水是税后发" scripts/path_consistency_test.sh'
 check "v0.9.735 期望在表内（8 条抽样）" \

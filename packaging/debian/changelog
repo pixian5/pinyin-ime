@@ -1,3 +1,11 @@
+pinyin-ime (0.9.737-1) unstable; urgency=medium
+
+  * v0.9.737：医院挂号 / 快递退货 两类（m162，25 行探针），新增 fix_hospital_return_v737 19 组规则。
+  * 号/好、要/药、造反/早饭、那个/哪个、祝愿/住院、云飞/运费 等近义与同音错字一律带左窗钉语境。
+  * 期望表 986 -> 1011；三口径 0 不符；单测 1275。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Mon, 28 Dec 2026 19:40:00 +0800
+
 pinyin-ime (0.9.736-1) unstable; urgency=medium
 
   * v0.9.736：银行开户/面试求职 21 组规则（m161 探针 25 行，出货 9 / chroot 10 / host 15 行错）。

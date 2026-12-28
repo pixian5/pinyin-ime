@@ -1167,6 +1167,31 @@ you kuai su chong dian tou ma	有快速充电头吗
 bian xie dian yuan shi ji fu	便携电源是几伏
 chong dian bao guo chong hui zen me yang	充电宝过充会怎么样
 dian xin bu neng ti gong yi wan hao an	电芯不能提供一万毫安
+gua hao ying gai qu na ge chuang kou	挂号应该去哪个窗口
+wo yao gua nei ke de hao	我要挂内科的号
+jin tian hai you zhuan jia hao ma	今天还有专家号吗
+ti wen san shi ba dian wu	体温三十八点五
+xue ya you dian gao yao chi yao ma	血压有点高要吃药吗
+zhe ge yao fan qian chi hai shi fan hou chi	这个药饭前吃还是饭后吃
+chou xue qian bu neng chi zao fan	抽血前不能吃早饭
+hua yan dan yao deng duo jiu chu jie guo	化验单要等多久出结果
+ying xiang ke zai san lou zuo bian	影像科在三楼左边
+wo dei xian qu jiao fei ran hou qu yao	我得先去交费然后取药
+shou shu yao jia shu qian zi	手术要家属签字
+zhu yuan xu yao jiao ya jin	住院需要交押金
+wo yao tui huo zen me shen qing	我要退货怎么申请
+bao guo shou dao shi po le	包裹收到时破了
+qi tian wu li you tui huan	七天无理由退换
+yun fei shi shei chu	运费是谁出
+qian shou hou bao guo bu neng zai tui	签收后包裹不能再退
+tui kuan yi ban ji ge gong zuo ri dao zhang	退款一般几个工作日到账
+shang pin yao bao chi yuan zhuang	商品要保持原状
+kuai di yuan shang men qu jian	快递员上门取件
+tui huo dan yao xie zai bao guo li	退货单要写在包裹里
+zhe jian yi fu chuan guo le neng tui ma	这件衣服穿过了能退吗
+shao le yi ge su liao dai	少了一个塑料袋
+fa piao yao yi qi ji hui qu	发票要一起寄回去
+shen qing tui kuan hou duo jiu chu li	申请退款后多久处理
 shou ji fa re shi bu shi dian chi huai le	手机发热是不是电池坏了
 mian fei huan xin hai yao shou fei ma	免费换新还要收费吗
 chong dian bao shang fei ji yao duo shao rong liang	充电宝上飞机要多少容量

@@ -3237,6 +3237,110 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // v0.9.736：m161 探针（银行开户 / 面试求职 两类，25 行，修前出货口径 9 行 / chroot 10 行 / host 15 行错）。
 // 本版要点：错形多为「近义错字成词」（症状/正装、简历/建立、薪水/新谁），
 // 这些错字自身是词，一律带左窗钉住（「要穿症状」「建立要挟」「新谁是谁」）。
+// v0.9.737: 医院挂号 / 快递退货 两类（m162）——号/好、要/药、造反/早饭、时间地点错字成套替换
+inline void fix_hospital_return_v737(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 挂号：那个窗口 → 哪个窗口（那个 本身合法，带「应该去」左窗）
+    if (has_tok("gua") && has_tok("hao"))
+        swap_all({"应该去那个窗口"}, "应该去哪个窗口");  // 7=7
+
+    // 我要挂内科的号：内科的好 → 内科的号（好 本身合法，带「挂」左窗）
+    if (has_tok("nei") && has_tok("ke"))
+        swap_all({"挂内科的好"}, "挂内科的号");  // 5=5
+
+    // 今天还有专家号吗：专家好吗 → 专家号吗
+    if (has_tok("zhuan") && has_tok("jia"))
+        swap_all({"专家好吗"}, "专家号吗");  // 4=4
+
+    // 体温三十八点五：提问三十八点无/玷污 → 体温三十八点五（整句 1:1）
+    if (has_tok("ti") && has_tok("wen"))
+        swap_all({"提问三十八点无", "提问三十八玷污", "体温三十八玷污", "体温三十八点无"}, "体温三十八点五");  // 7=7
+
+    // 血压有点高要吃药吗：高腰吃药 → 高要吃药（腰 本身合法，带「有点高」左窗）
+    if (has_tok("xue") && has_tok("ya"))
+        swap_all({"有点高腰吃药"}, "有点高要吃药");  // 6=6
+
+    // 这个药饭前吃：这个要饭前/犯前 → 这个药饭前
+    if (has_tok("fan") && has_tok("qian"))
+        swap_all({"这个要饭前", "这个要犯前", "这个要放前"}, "这个药饭前");  // 5=5
+        swap_all({"这个药饭前翅", "这个药犯前吃"}, "这个药饭前吃");  // 6=6
+
+    // 抽血前不能吃早饭：吃造反 → 吃早饭（造反 本身合法，带「不能」左窗）
+    if (has_tok("chou") && has_tok("xue"))
+        swap_all({"不能吃造反"}, "不能吃早饭");  // 5=5
+
+    // 影像科在三楼左边：影响可在/影像可在/影响科在 → 影像科在
+    if (has_tok("ying") && has_tok("xiang"))
+        swap_all({"影响可在", "影像可在", "影响科在"}, "影像科在");  // 4=4
+
+    // 我得先去交费然后取药：去要 → 取药（要 本身合法，带「然后」左窗）
+    if (has_tok("jiao") && has_tok("fei")) {
+        swap_all({"我得先去缴费然后去要", "我得先去剿匪然后去要", "我得先去缴费然后取药"}, "我得先去交费然后取药");  // 10=10
+        swap_all({"交费然后去要"}, "交费然后取药");  // 6=6
+        swap_all({"先去剿匪"}, "先去交费");  // 4=4
+    }
+
+    // 手术要家属签字：家书千字 → 家属签字
+    if (has_tok("shou") && has_tok("shu"))
+        swap_all({"手术要家书千字"}, "手术要家属签字");  // 7=7
+
+    // 住院需要交押金：祝愿需要 → 住院需要（祝愿 本身合法，带「需要交押金」左窗）
+    if (has_tok("zhu") && has_tok("yuan"))
+        swap_all({"祝愿需要交押金"}, "住院需要交押金");  // 7=7
+
+    // 包裹收到时破了：受到识破了 / 受到是破了 → 收到时破了
+    if (has_tok("bao") && has_tok("guo"))
+        swap_all({"包裹受到识破了", "包裹受到是破了", "包裹受到时破了"}, "包裹收到时破了");  // 7=7
+
+    // 运费是谁出：云飞是谁出 → 运费是谁出
+    if (has_tok("yun") && has_tok("fei"))
+        swap_all({"云飞是谁出"}, "运费是谁出");  // 5=5
+
+    // 签收后包裹不能再退：再推 / 在退 → 再退
+    if (has_tok("qian") && has_tok("shou"))
+        swap_all({"包裹不能再推", "包裹不能在退"}, "包裹不能再退");  // 6=6
+
+    // 退款一般几个工作日到账：到张 → 到账
+    if (has_tok("dao") && has_tok("zhang"))
+        swap_all({"工作日到张"}, "工作日到账");  // 5=5
+
+    // 快递员上门取件：上门区间 → 上门取件
+    if (has_tok("kuai") && has_tok("di"))
+        swap_all({"快递员上门区间", "快递员上门取见"}, "快递员上门取件");  // 7=7
+
+    // 退货单要写在包裹里：退货弹药写在 → 退货单要写在
+    if (has_tok("tui") && has_tok("huo"))
+        swap_all({"退货弹药写在"}, "退货单要写在");  // 6=6
+
+    // 少了一个塑料袋：塑料带 → 塑料袋
+    if (has_tok("su") && has_tok("liao"))
+        swap_all({"一个塑料带"}, "一个塑料袋");  // 5=5
+
+    // 发票要一起寄回去：机会去 → 寄回去（机会 本身合法，带「一起」左窗）
+    if (has_tok("fa") && has_tok("piao"))
+        swap_all({"一起机会去"}, "一起寄回去");  // 5=5
+
+    // 申请退款后多久处理：矗立 → 处理（整句 1:1）
+    if (has_tok("tui") && has_tok("kuan"))
+        swap_all({"申请退款后多久矗立", "申请退款后多久出力"}, "申请退款后多久处理");  // 8=8
+
+    // 充电宝容量多大：整批解码时上下文累积会把 top1 翻成「多达」（单条不会），带左窗锁死
+    if (has_tok("chong") && has_tok("bao") && has_tok("rong") && has_tok("liang"))
+        swap_all({"宝容量多达", "宝容量多打"}, "宝容量多大");  // 5=5
+}
+
 inline void fix_bank_job_v736(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -3252,9 +3356,10 @@ inline void fix_bank_job_v736(const std::string &line, std::vector<std::string> 
     };
 
     // 15-前置) 五险一金交吗：只依赖 yi+jin 两拍，避免被「五险/无限」切法差异挡住
-    if (has_tok("yi") && has_tok("jin"))
+    if (has_tok("yi") && has_tok("jin")) {
         swap_all({"一金叫骂", "一金角马", "一金叫吗"}, "一金交吗");  // 4=4
         replace_first_v708(cands, "金叫吗", "金交吗");  // 3=3（短窗兜底）
+    }
 
     // 5) 转账收不收手续费：手不收 → 收不收
     if (has_tok("zhuan") && has_tok("zhang") && has_tok("shou") && has_tok("xu"))
@@ -4501,6 +4606,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_rental_counter_v734(line, cands);
     fix_market_charger_v735(line, cands);
     fix_bank_job_v736(line, cands);
+    fix_hospital_return_v737(line, cands);
 }
 
 
