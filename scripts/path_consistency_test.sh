@@ -1522,6 +1522,31 @@ wo yi jing zhu le yi wan hai neng tui sheng xia de ma	我已经住了一晚还�
 tui ding shen qing ti jiao hou duo jiu sheng xiao	退订申请提交后多久生效
 min su fang dong ju jue tui kuan zen me ban	民宿房东拒绝退款怎么办
 ru zhu dang tian qu xiao yao kou duo shao	入住当天取消要扣多少
+wo xiang yue ge bao yang shen me shi hou you kong	我想约个保养什么时候有空
+bao yang yi ci duo shao qian	保养一次多少钱
+shou bao yao ti qian ji tian yu yue	首保要提前几天预约
+neng bu neng zhou mo qu bao yang	能不能周末去保养
+bao yang yao huan ji zhong you	保养要换几种油
+wo de che pao le liu wan gong li le	我的车跑了六万公里了
+bao yang yao duo chang shi jian	保养要多长时间
+ke yi shang men qu che ma	可以上门取车吗
+bao yang hou hui bu hui xi che	保养后会不会洗车
+wo de bao yang quan hai neng yong ma	我的保养券还能用吗
+qu si dian bao yang hui bu hui gui	去店里保养会不会贵
+bao yang ji lu neng bu neng cha	保养记录能不能查
+xin che duo jiu zuo di yi ci bao yang	新车多久做第一次保养
+er shou shou ji zen me yan ji	二手手机怎么验机
+wai ke you hua hen zheng chang ma	外壳有划痕正常吗
+zao yin da shi bu shi jin shui le	噪音大是不是进水了
+kuai di mei bao jia neng pei ma	快递没保价能赔吗
+kuai di diu le fu ze ren zen me pei fu	快递丢了负责人怎么赔付
+chou you yan ji yao qing li ma	抽油烟机要清理吗
+dian chi jian kang du zen me kan	电池健康度怎么看
+ping mu you hua hen ying xiang shi yong ma	屏幕有划痕影响使用吗
+yan ji yao duo chang shi jian	验机要多长时间
+neng bu neng cha ji qi de wei xiu ji lu	能不能查机器的维修记录
+mian jiao de shi hou yao dai shen me	面交的时候要带什么
+er shou shou ji hai you bao xiu ma	二手手机还有保修吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

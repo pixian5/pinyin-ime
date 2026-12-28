@@ -2824,6 +2824,14 @@ check "v749 民宿退订侧整句 1:1（民俗 / 推定 / 口牵马）" \
     bash -c 'grep -qF "民俗提前推定要扣钱吗" cpp/pinyin_ime_cli.cpp && grep -qF "推定申请提交后多久生肖" cpp/pinyin_ime_cli.cpp && grep -qF "民俗说不能推着合法吗" cpp/pinyin_ime_cli.cpp'
 check "v0.9.749 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "kuai di hai mei fa chu neng gai di zhi ma" scripts/path_consistency_test.sh && grep -qF "快递还没发出能改地址吗" scripts/path_consistency_test.sh && grep -qF "min su ti qian tui ding yao kou qian ma" scripts/path_consistency_test.sh && grep -qF "民宿提前退订要扣钱吗" scripts/path_consistency_test.sh && grep -qF "wo yi jing zhu le yi wan hai neng tui sheng xia de ma" scripts/path_consistency_test.sh && grep -qF "我已经住了一晚还能退剩下的吗" scripts/path_consistency_test.sh && grep -qF "ru zhu dang tian qu xiao yao kou duo shao" scripts/path_consistency_test.sh && grep -qF "入住当天取消要扣多少" scripts/path_consistency_test.sh'
+check "v751 汽车保养/手机验机 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_carmaint_phonecheck_v751" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_carmaint_phonecheck_v751(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_parceladdr_homestay_v749(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v751 保养侧整句 1:1（乐歌 / 换季中有 / 包阳泉）" \
+    bash -c 'grep -qF "我想乐歌保养什么时候有空" cpp/pinyin_ime_cli.cpp && grep -qF "保养要换季中有" cpp/pinyin_ime_cli.cpp && grep -qF "我的包阳泉还能用吗" cpp/pinyin_ime_cli.cpp'
+check "v751 验机侧整句 1:1（演技 / 外科优化很 / 美宝佳能配）" \
+    bash -c 'grep -qF "二手手机怎么演技" cpp/pinyin_ime_cli.cpp && grep -qF "外科优化很正常吗" cpp/pinyin_ime_cli.cpp && grep -qF "快递美宝佳能配吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.751 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "wo xiang yue ge bao yang shen me shi hou you kong" scripts/path_consistency_test.sh && grep -qF "我想约个保养什么时候有空" scripts/path_consistency_test.sh && grep -qF "er shou shou ji zen me yan ji" scripts/path_consistency_test.sh && grep -qF "二手手机怎么验机" scripts/path_consistency_test.sh && grep -qF "kuai di mei bao jia neng pei ma" scripts/path_consistency_test.sh && grep -qF "快递没保价能赔吗" scripts/path_consistency_test.sh && grep -qF "neng bu neng cha ji qi de wei xiu ji lu" scripts/path_consistency_test.sh && grep -qF "能不能查机器的维修记录" scripts/path_consistency_test.sh'
 check "v746 驾考/保洁 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_exam_cleaning_v746" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_exam_cleaning_v746(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_claim_inspect_v745(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）" \
