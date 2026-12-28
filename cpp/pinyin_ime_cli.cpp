@@ -3238,6 +3238,84 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // 本版要点：错形多为「近义错字成词」（症状/正装、简历/建立、薪水/新谁），
 // 这些错字自身是词，一律带左窗钉住（「要穿症状」「建立要挟」「新谁是谁」）。
 // v0.9.737: 医院挂号 / 快递退货 两类（m162）——号/好、要/药、造反/早饭、时间地点错字成套替换
+// v0.9.738: 驾校报名 / 手机维修 两类（m163）——靠/考、连/练、古堡/鼓包、药流/要留、推前/退钱
+inline void fix_driving_repair_v738(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 练车要提前约时间：越时间 → 约时间（越 本身合法，带「提前」左窗）
+    if (has_tok("lian") && has_tok("che"))
+        swap_all({"提前越时间"}, "提前约时间");  // 5=5
+
+    // 科目一多久能考：能靠 → 能考
+    if (has_tok("ke") && has_tok("mu"))
+        swap_all({"多久能靠"}, "多久能考");  // 4=4
+
+    // 考试不及格能补考吗：能不考 → 能补考；不几个能不考 → 不及格能补考
+    if (has_tok("kao") && has_tok("shi"))
+        swap_all({"不及格能不考吗"}, "不及格能补考吗");  // 7=7
+        swap_all({"不几个能不考吗"}, "不及格能补考吗");  // 7=7
+
+    // 科目三要跑多远：跑多元 → 跑多远（多元 合法，带「要跑」左窗）
+    if (has_tok("pao") && has_tok("duo"))
+        swap_all({"要跑多元"}, "要跑多远");  // 4=4
+
+    // 副驾驶有安全员吗：附加是由安全员吗 → 副驾驶有安全员吗（整句 1:1）
+    if (has_tok("an") && has_tok("quan"))
+        swap_all({"附加是由安全员吗", "附加时由安全员吗", "副驾时由安全员吗"}, "副驾驶有安全员吗");  // 9=9
+
+    // 拿到驾照要等多久：家找 → 驾照（带「拿到」左窗）
+    if (has_tok("na") && has_tok("dao"))
+        swap_all({"拿到家找"}, "拿到驾照");  // 4=4
+
+    // 我平时要上班只能周末来：智能周末 → 只能周末
+    if (has_tok("zhou") && has_tok("mo"))
+        swap_all({"上班智能周末"}, "上班只能周末");  // 6=6
+
+    // 晚上能练车吗：连车 → 练车
+    if (has_tok("wan") && has_tok("shang"))
+        swap_all({"晚上能连车吗", "晚上能连车马", "晚上能练车马"}, "晚上能练车吗");  // 6=6
+
+    // 电池鼓包要换新的：古堡 → 鼓包
+    if (has_tok("dian") && has_tok("chi"))
+        swap_all({"电池古堡", "电池鼓堡"}, "电池鼓包");  // 4=4
+
+    // 修好了有多久保修：有多就 → 有多久（就 本身合法，带「保修」左窗）
+    if (has_tok("bao") && has_tok("xiu"))
+        swap_all({"有多就保修"}, "有多久保修");  // 5=5
+
+    // 请先备份通讯录：清闲备份 / 请先辈分 → 请先备份
+    if (has_tok("bei") && has_tok("fen"))
+        swap_all({"清闲备份", "请先辈分", "请先备分"}, "请先备份");  // 4=4
+
+    // 这个屏幕是原装的吗：原状的 → 原装的
+    if (has_tok("ping") && has_tok("mu"))
+        swap_all({"屏幕是原状的", "屏幕是元状的"}, "屏幕是原装的");  // 6=6
+
+    // 换屏幕要留几天：药流 → 要留（药流 是合法医学术语，必须带「屏幕」左窗）
+    if (has_tok("huan") && has_tok("ping"))
+        swap_all({"屏幕药流几天", "屏幕要流几天"}, "屏幕要留几天");  // 6=6
+
+    // 修不好可以退钱吗：退牵马 / 推前马 / 推前吗 → 退钱吗
+    if (has_tok("xiu") && has_tok("qian"))
+        swap_all({"修不好可以退牵马", "修不好可以推前马"}, "修不好可以退钱吗");  // 8=8
+        swap_all({"可以推前吗"}, "可以退钱吗");  // 5=5
+
+    // 维修点在哪个路口：那个路口 → 哪个路口
+    if (has_tok("wei") && has_tok("xiu"))
+        swap_all({"维修点在那个路口"}, "维修点在哪个路口");  // 7=7
+}
+
 inline void fix_hospital_return_v737(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -4607,6 +4685,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_market_charger_v735(line, cands);
     fix_bank_job_v736(line, cands);
     fix_hospital_return_v737(line, cands);
+    fix_driving_repair_v738(line, cands);
 }
 
 

@@ -2770,6 +2770,14 @@ check "v737 号/好、要/药 带左窗" \
     bash -c 'grep -qF "swap_all({\"挂内科的好\"}, \"挂内科的号\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"这个要饭前\", \"这个要犯前\", \"这个要放前\"}, \"这个药饭前\");" cpp/pinyin_ime_cli.cpp'
 check "v737 时序错字成套（收到时破了/不能再退/寄回去/多久处理）" \
     bash -c 'grep -qF "\"包裹收到时破了\"" cpp/pinyin_ime_cli.cpp && grep -qF "\"包裹不能再退\"" cpp/pinyin_ime_cli.cpp && grep -qF "\"一起寄回去\"" cpp/pinyin_ime_cli.cpp && grep -qF "\"申请退款后多久处理\"" cpp/pinyin_ime_cli.cpp'
+check "v738 驾校/维修 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_driving_repair_v738" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_driving_repair_v738(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_hospital_return_v737(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v738 靠/考、连/练、那个/哪个 带左窗" \
+    bash -c 'grep -qF "swap_all({\"多久能靠\"}, \"多久能考\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"晚上能连车吗\", \"晚上能连车马\", \"晚上能练车马\"}, \"晚上能练车吗\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"维修点在那个路口\"}, \"维修点在哪个路口\");" cpp/pinyin_ime_cli.cpp'
+check "v738 合法词不被误吃（药流带屏幕左窗）" \
+    bash -c 'grep -qF "屏幕药流几天" cpp/pinyin_ime_cli.cpp && grep -qF "屏幕要流几天" cpp/pinyin_ime_cli.cpp && grep -qF "副驾时由安全员吗" cpp/pinyin_ime_cli.cpp && grep -qF "副驾驶有安全员吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.738 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "ke mu yi duo jiu neng kao" scripts/path_consistency_test.sh && grep -qF "科目一多久能考" scripts/path_consistency_test.sh && grep -qF "wan shang neng lian che ma" scripts/path_consistency_test.sh && grep -qF "晚上能练车吗" scripts/path_consistency_test.sh && grep -qF "wei xiu dian zai na ge lu kou" scripts/path_consistency_test.sh && grep -qF "维修点在哪个路口" scripts/path_consistency_test.sh && grep -qF "qing xian bei fen tong xun lu" scripts/path_consistency_test.sh && grep -qF "请先备份通讯录" scripts/path_consistency_test.sh'
 check "v0.9.737 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "gua hao ying gai qu na ge chuang kou" scripts/path_consistency_test.sh && grep -qF "挂号应该去哪个窗口" scripts/path_consistency_test.sh && grep -qF "ti wen san shi ba dian wu" scripts/path_consistency_test.sh && grep -qF "体温三十八点五" scripts/path_consistency_test.sh && grep -qF "kuai di yuan shang men qu jian" scripts/path_consistency_test.sh && grep -qF "快递员上门取件" scripts/path_consistency_test.sh && grep -qF "shen qing tui kuan hou duo jiu chu li" scripts/path_consistency_test.sh && grep -qF "申请退款后多久处理" scripts/path_consistency_test.sh'
 check "v0.9.736 期望在表内（8 条抽样）" \

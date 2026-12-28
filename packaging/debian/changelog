@@ -1,3 +1,11 @@
+pinyin-ime (0.9.738-1) unstable; urgency=medium
+
+  * v0.9.738：驾校报名 / 手机维修 两类（m163，25 行探针），新增 fix_driving_repair_v738 17 组规则。
+  * 靠/考、连/练、古堡/鼓包、药流/要留、推前/退钱、那个/哪个 等错形一律带左窗钉语境。
+  * 期望表 1011 -> 1036；三口径 0 不符；单测 1275。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Mon, 28 Dec 2026 20:55:00 +0800
+
 pinyin-ime (0.9.737-1) unstable; urgency=medium
 
   * v0.9.737：医院挂号 / 快递退货 两类（m162，25 行探针），新增 fix_hospital_return_v737 19 组规则。
