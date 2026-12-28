@@ -2758,6 +2758,14 @@ check "v735 单字替换必带左窗（斤/袋/菜/才）" \
     bash -c 'grep -qF "replace_first_v708(cands, \"多少钱一金\", \"多少钱一斤\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"这代苹果\", \"这袋苹果\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"无公害的才\", \"无公害的菜\");" cpp/pinyin_ime_cli.cpp'
 check "v735 整句 1:1（充不进电线坏 / 电芯一万毫安）" \
     bash -c 'grep -qF "swap_all({\"充不进电视显怀了吗\", \"重不仅点实现坏了吗\"}, \"充不进电是线坏了吗\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"电信不能提供一碗毫安\", \"电信不能提供一万毫安\", \"电信不能提供一碗好安\"}, \"电芯不能提供一万毫安\");" cpp/pinyin_ime_cli.cpp'
+check "v736 银行/面试 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_bank_job_v736" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_bank_job_v736(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_market_charger_v735(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v736 近义错字带左窗（症状/建立/新谁/纪念）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"要穿症状\", \"要穿正装\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"建立要挟\", \"建立要写\"}, \"简历要写\");" cpp/pinyin_ime_cli.cpp && grep -qF "swap_all({\"新谁是谁后发\", \"薪水是水后法\"}, \"薪水是税后发\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"纪念经验\", \"几年经验\");" cpp/pinyin_ime_cli.cpp'
+check "v736 整句 1:1（可以先上面是吗 / 无限一进）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"可以先上面是吗\", \"可以线上面试吗\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"无限一进\", \"五险一金\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.736 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "you yu qi hui bu hui ying xiang zheng xin" scripts/path_consistency_test.sh && grep -qF "有逾期会不会影响征信" scripts/path_consistency_test.sh && grep -qF "jian li yao xie ji fen" scripts/path_consistency_test.sh && grep -qF "简历要写几份" scripts/path_consistency_test.sh && grep -qF "ke yi xian shang mian shi ma" scripts/path_consistency_test.sh && grep -qF "可以线上面试吗" scripts/path_consistency_test.sh && grep -qF "xin shui shi shui hou fa" scripts/path_consistency_test.sh && grep -qF "薪水是税后发" scripts/path_consistency_test.sh'
 check "v0.9.735 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "jin tian de qing cai xin bu xin xian" scripts/path_consistency_test.sh && grep -qF "今天的青菜新不新鲜" scripts/path_consistency_test.sh && grep -qF "wo yao liang jin tu dou" scripts/path_consistency_test.sh && grep -qF "我要两斤土豆" scripts/path_consistency_test.sh && grep -qF "chong bu jin dian shi xian huai le ma" scripts/path_consistency_test.sh && grep -qF "充不进电是线坏了吗" scripts/path_consistency_test.sh && grep -qF "dian xin bu neng ti gong yi wan hao an" scripts/path_consistency_test.sh && grep -qF "电芯不能提供一万毫安" scripts/path_consistency_test.sh'
 check "v0.9.734 期望在表内（8 条抽样）" \

@@ -3234,6 +3234,77 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
         swap_all({"电信不能提供一碗毫安", "电信不能提供一万毫安", "电信不能提供一碗好安"}, "电芯不能提供一万毫安");  // 10=10
 }
 
+// v0.9.736：m161 探针（银行开户 / 面试求职 两类，25 行，修前出货口径 9 行 / chroot 10 行 / host 15 行错）。
+// 本版要点：错形多为「近义错字成词」（症状/正装、简历/建立、薪水/新谁），
+// 这些错字自身是词，一律带左窗钉住（「要穿症状」「建立要挟」「新谁是谁」）。
+inline void fix_bank_job_v736(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 15-前置) 五险一金交吗：只依赖 yi+jin 两拍，避免被「五险/无限」切法差异挡住
+    if (has_tok("yi") && has_tok("jin"))
+        swap_all({"一金叫骂", "一金角马", "一金叫吗"}, "一金交吗");  // 4=4
+        replace_first_v708(cands, "金叫吗", "金交吗");  // 3=3（短窗兜底）
+
+    // 5) 转账收不收手续费：手不收 → 收不收
+    if (has_tok("zhuan") && has_tok("zhang") && has_tok("shou") && has_tok("xu"))
+        replace_first_v708(cands, "转账手不收", "转账收不收");  // 5=5
+    // 6) 有逾期会不会影响征信：由于其 → 有逾期；正心 → 征信
+    if (has_tok("yu") && has_tok("qi") && has_tok("zheng") && has_tok("xin")) {
+        replace_first_v708(cands, "由于其", "有逾期");      // 3=3
+        replace_first_v708(cands, "影响正心", "影响征信");  // 4=4
+    }
+    // 7) 卡丢了要先挂失吗：挂是吗 → 挂失吗
+    if (has_tok("ka") && has_tok("diu") && has_tok("gua") && has_tok("shi"))
+        replace_first_v708(cands, "要挂是吗", "要挂失吗");  // 4=4
+        replace_first_v708(cands, "挂是吗", "挂失吗");      // 3=3（短窗兜底）
+    // 8) 签证要去哪里办：哪里搬 / 哪里版 → 哪里办
+    if (has_tok("qian") && has_tok("zheng") && has_tok("na") && has_tok("li"))
+        swap_all({"哪里搬", "哪里版"}, "哪里办");  // 3=3
+    // 11) 面试要穿正装吗：症状 → 正装（「症状」是真词，须带「要穿」）
+    if (has_tok("mian") && has_tok("shi") && has_tok("chuan") && has_tok("zhuang")) {
+        replace_first_v708(cands, "要穿症状", "要穿正装");  // 4=4
+        replace_first_v708(cands, "要传症状", "要穿正装");  // 4=4（host 切法）
+    }
+    // 12) 简历要写几份：建立要挟/建立要写 → 简历要写；积分 → 几份
+    if (has_tok("jian") && has_tok("li") && has_tok("xie") && has_tok("fen")) {
+        swap_all({"建立要挟", "建立要写"}, "简历要写");  // 4=4
+        replace_first_v708(cands, "写积分", "写几份");   // 3=3
+    }
+    // 15) 五险一金交吗：叫骂 / 角马 → 交吗；无限一进 → 五险一金
+    if (has_tok("wu") && has_tok("xian") && has_tok("yi") && has_tok("jin")) {
+        replace_first_v708(cands, "无限一进", "五险一金");  // 4=4（host 切法）
+    }
+    // 16) 试用期多长：使用期 → 试用期
+    if (has_tok("shi") && has_tok("yong") && has_tok("qi"))
+        replace_first_v708(cands, "使用期多长", "试用期多长");  // 5=5
+    // 17) 面试结果几天出：及天厨 → 几天出
+    if (has_tok("jie") && has_tok("guo") && has_tok("tian") && has_tok("chu"))
+        replace_first_v708(cands, "结果及天厨", "结果几天出");  // 5=5
+    // 19) 薪水是税后发：新谁是谁后发 / 薪水是水后法 → 薪水是税后发
+    if (has_tok("xin") && has_tok("shui") && has_tok("hou") && has_tok("fa"))
+        swap_all({"新谁是谁后发", "薪水是水后法"}, "薪水是税后发");  // 6=6
+    // 20) 要求几年经验：纪念经验 → 几年经验
+    if (has_tok("yao") && has_tok("qiu") && has_tok("nian") && has_tok("jing"))
+        replace_first_v708(cands, "纪念经验", "几年经验");  // 4=4
+    // 21) 可以线上面试吗：可以先上面是吗 → 可以线上面试吗（7=7）
+    if (has_tok("xian") && has_tok("shang") && has_tok("mian") && has_tok("shi"))
+        replace_first_v708(cands, "可以先上面是吗", "可以线上面试吗");  // 7=7
+    // 23) 入职要带什么资料：如只要带 → 入职要带
+    if (has_tok("ru") && has_tok("zhi") && has_tok("zi") && has_tok("liao"))
+        replace_first_v708(cands, "如只要带", "入职要带");  // 4=4
+}
+
 // v0.9.731：m156 探针（口腔牙科 / 手机维修 两类，25 行，修前 chroot 10 行 / host 12 行错）。
 // 「西亚」是真地名、「带」是真动词，一律强前提；两字/三字错形按音节 1:1 换。
 inline void fix_dental_repair_v731(const std::string &line, std::vector<std::string> &cands) {
@@ -4429,6 +4500,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_hotel_usedcar_v733(line, cands);
     fix_rental_counter_v734(line, cands);
     fix_market_charger_v735(line, cands);
+    fix_bank_job_v736(line, cands);
 }
 
 

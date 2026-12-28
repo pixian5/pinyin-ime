@@ -1172,6 +1172,31 @@ mian fei huan xin hai yao shou fei ma	免费换新还要收费吗
 chong dian bao shang fei ji yao duo shao rong liang	充电宝上飞机要多少容量
 zhe ge pai zi neng chong ji ci shou ji	这个牌子能充几次手机
 zhao bu dao chong dian kou zen me ban	找不到充电口怎么办
+kai hu yao dai shen me cai liao	开户要带什么材料
+shen qing xin yong ka xu yao na xie tiao jian	申请信用卡需要哪些条件
+wang yin kai tong yao qu gui tai ma	网银开通要去柜台吗
+cun kuan li lv shi duo shao	存款利率是多少
+zhuan zhang shou bu shou shou xu fei	转账收不收手续费
+you yu qi hui bu hui ying xiang zheng xin	有逾期会不会影响征信
+ka diu le yao xian gua shi ma	卡丢了要先挂失吗
+qian zheng yao qu na li ban	签证要去哪里办
+da e cun kuan yao ti qian yu yue ma	大额存款要提前预约吗
+shou ji hao ma neng gai ma	手机号码能改吗
+mian shi yao chuan zheng zhuang ma	面试要穿正装吗
+jian li yao xie ji fen	简历要写几份
+gang wei zhi ze shi shen me	岗位职责是什么
+jia ban you bu tie ma	加班有补贴吗
+wu xian yi jin jiao ma	五险一金交吗
+shi yong qi duo chang	试用期多长
+mian shi jie guo ji tian chu	面试结果几天出
+gong si you mei you pei xun	公司有没有培训
+xin shui shi shui hou fa	薪水是税后发
+yao qiu ji nian jing yan	要求几年经验
+ke yi xian shang mian shi ma	可以线上面试吗
+ti cheng zen me suan	提成怎么算
+ru zhi yao dai shen me zi liao	入职要带什么资料
+shi fou jiao na she bao	是否缴纳社保
+zhi ye fa zhan kong jian ru he	职业发展空间如何
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
