@@ -1,3 +1,11 @@
+pinyin-ime (0.9.739-1) unstable; urgency=medium
+
+  * v0.9.739：快递丢件理赔 / 健身房办卡 两类（m164，25 行探针），新增 fix_parcel_gym_v739 13 组规则。
+  * 保价/报价、理赔/里配、超时/超市、转让/赚让 等错形一律带左窗钉语境。
+  * 期望表 1036 -> 1061；三口径 0 不符；单测 1275。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Mon, 28 Dec 2026 22:05:00 +0800
+
 pinyin-ime (0.9.738-1) unstable; urgency=medium
 
   * v0.9.738：驾校报名 / 手机维修 两类（m163，25 行探针），新增 fix_driving_repair_v738 17 组规则。

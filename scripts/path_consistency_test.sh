@@ -1192,6 +1192,31 @@ zhe jian yi fu chuan guo le neng tui ma	这件衣服穿过了能退吗
 shao le yi ge su liao dai	少了一个塑料袋
 fa piao yao yi qi ji hui qu	发票要一起寄回去
 shen qing tui kuan hou duo jiu chu li	申请退款后多久处理
+wo de kuai di diu le	我的快递丢了
+ke yi shen qing li pei ma	可以申请理赔吗
+bao jia duo shao an zhao shen me biao zhun	保价多少按照什么标准
+mei bao jia neng pei duo shao	没保价能赔多少
+xu yao ti jiao gou wu ping zheng	需要提交购物凭证
+li pei kuan ji tian dao zhang	理赔款几天到账
+kuai di yuan shuo fang zai men wei	快递员说放在门卫
+dan shang mei qian zi shi shei de ze ren	单上没签字是谁的责任
+wo yao zhao ke fu tou su	我要找客服投诉
+zhe ge bao guo yi jing chao shi le	这个包裹已经超时了
+ni men yao fu ze zhao hui	你们要负责找回
+song da di zhi xie cuo le	送达地址写错了
+nian ka duo shao qian	年卡多少钱
+ke yi xian ti yan yi ci ma	可以先体验一次吗
+hui yuan fei neng tui ma	会员费能退吗
+jiao lian shi yi dui yi ma	教练是一对一吗
+chi xu duo jiu you xiao	持续多久有效
+zhong tu neng ting ka ma	中途能停卡吗
+you yong chi ji dian kai men	游泳池几点开门
+xi zao jian you mei you re shui	洗澡间有没有热水
+ka neng zhuan rang gei bie ren ma	卡能转让给别人吗
+jin ru yao shua ka ma	进入要刷卡吗
+jian shen fang you ting che wei ma	健身房有停车位吗
+si ren jiao lian yao jia qian ma	私人教练要加钱吗
+ban ka xu yao shen fen zheng ma	办卡需要身份证吗
 bao ming yao dai shen fen zheng	报名要带身份证
 wo xiang bao ming xue che	我想报名学车
 ke mu yi duo jiu neng kao	科目一多久能考

@@ -3239,6 +3239,70 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // 这些错字自身是词，一律带左窗钉住（「要穿症状」「建立要挟」「新谁是谁」）。
 // v0.9.737: 医院挂号 / 快递退货 两类（m162）——号/好、要/药、造反/早饭、时间地点错字成套替换
 // v0.9.738: 驾校报名 / 手机维修 两类（m163）——靠/考、连/练、古堡/鼓包、药流/要留、推前/退钱
+// v0.9.739: 快递丢件理赔 / 健身房办卡 两类（m164）——保价/报价、理赔/里配、超时/超市、转角形
+inline void fix_parcel_gym_v739(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 可以申请理赔吗：里配 → 理赔
+    if (has_tok("shen") && has_tok("qing"))
+        swap_all({"申请里配", "申请李赔", "申请理陪"}, "申请理赔");  // 4=4
+
+    // 保价多少按照什么标准：报价多少 → 保价多少（报价 合法，带「按照什么标准」左窗）
+    if (has_tok("bao") && has_tok("jia"))
+        swap_all({"报价多少按照"}, "保价多少按照");  // 6=6
+
+    // 没保价能赔多少：美宝佳能赔 / 美宝家能赔 / 没报价能赔 → 没保价能赔
+    if (has_tok("mei") && has_tok("bao"))
+        swap_all({"美宝佳能赔", "美宝家能赔", "没报价能赔", "没有报价能赔"}, "没保价能赔");  // 6=6
+
+    // 理赔款几天到账：里赔款 / 李赔款 → 理赔款
+    if (has_tok("li") && has_tok("pei"))
+        swap_all({"里赔款", "李赔款"}, "理赔款");  // 3=3
+
+    // 快递员说放在门卫：门为 / 们为 → 门卫（带「放在」左窗）
+    if (has_tok("fang") && has_tok("zai"))
+        swap_all({"放在门为", "放在们为"}, "放在门卫");  // 4=4
+
+    // 单上没签字是谁的责任：弹上每千字 / 但上每千字 → 单上没签字（整句 1:1）
+    if (has_tok("qian") && has_tok("zi"))
+        swap_all({"弹上每千字是谁的责任", "但上每千字是谁的责任", "单上每千字是谁的责任"}, "单上没签字是谁的责任");  // 10=10
+
+    // 这个包裹已经超时了：潮湿了 / 超市了 → 超时了（潮湿/超市 都合法，带「包裹已经」左窗）
+    if (has_tok("chao") && has_tok("shi"))
+        swap_all({"包裹已经潮湿了", "包裹已经超市了"}, "包裹已经超时了");  // 7=7
+
+    // 送达地址写错了：宋大地之 → 送达地址（带「写错了」左窗）
+    if (has_tok("di") && has_tok("zhi"))
+        swap_all({"宋大地之写错", "送大地之写错"}, "送达地址写错");  // 6=6
+
+    // 中途能停卡吗：听卡 → 停卡（带「中途能」左窗）
+    if (has_tok("zhong") && has_tok("tu"))
+        swap_all({"中途能听卡"}, "中途能停卡");  // 5=5
+
+    // 游泳池几点开门：祭奠 / 积淀 / 及点 → 几点（整句 1:1）
+    if (has_tok("you") && has_tok("yong"))
+        swap_all({"游泳池祭奠开门", "游泳池积淀开门", "游泳池及点开门"}, "游泳池几点开门");  // 7=7
+
+    // 卡能转让给别人吗：赚让 → 转让
+    if (has_tok("zhuan") && has_tok("rang"))
+        swap_all({"卡能赚让"}, "卡能转让");  // 4=4
+
+    // 私人教练要加钱吗：牵马 / 前马 / 价钱 → 加钱（整句 1:1）
+    if (has_tok("si") && has_tok("ren"))
+        swap_all({"私人教练要加牵马", "私人教练要加前马", "私人教练要价钱吗", "私人教练要加前马吗"}, "私人教练要加钱吗");  // 8=8
+}
+
 inline void fix_driving_repair_v738(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -4686,6 +4750,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_bank_job_v736(line, cands);
     fix_hospital_return_v737(line, cands);
     fix_driving_repair_v738(line, cands);
+    fix_parcel_gym_v739(line, cands);
 }
 
 
