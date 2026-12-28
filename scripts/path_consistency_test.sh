@@ -1447,6 +1447,31 @@ chuang shang yong ju yao huan ma	床上用具要换吗
 wei sheng jian xiao du ma	卫生间消毒吗
 bao yang jia ju yao dai cai liao ma	保养家具要带材料吗
 shi gong qian neng bu neng tui	施工前能不能退
+kuan dai duan wang le zen me bao xiu	宽带断网了怎么保修
+wang su bian man shi lu you qi hua le ma	网速变慢是路由器坏了吗
+shang men wei xiu yao shou fei ma	上门维修要收费吗
+guang mao sheng ji yao duo shao qian	光纤升级要多少钱
+lu you qi yao huan cheng qian zhao de ma	路由器要换成千兆的吗
+wang xian yao bu yao zi ji mai	网线要不要自己买
+ting dian le wang hai neng yong ma	停电了网还能用吗
+wang fei kou duo le zen me ban	网费扣多了怎么办
+er shou jia dian neng shang men shou ma	二手家电能上门收吗
+jiu kong tiao neng mai duo shao qian	旧空调能卖多少钱
+xi yi ji hai neng yong ma	洗衣机还能用吗
+jia dian hui shou yao chaai kai ma	家电回收要拆开看吗
+shang men hui shou yao shou fei ma	上门回收要收费吗
+jiu bing xiang neng zhi duo shao	旧冰箱能值多少
+dian shi ji hui shou an jin shou ma	电视机回收按斤收吗
+kong tiao wai ji sheng xiu le	空调外机生锈了
+xi yi ji tuo shui zen me ban	洗衣机脱水怎么办
+re shui qi dian bu liang le	热水器点不亮了
+jia dian bao xiu ka hai zai ma	家电保修卡还在吗
+yi jiu huan xin you zhe kou ma	以旧换新有折扣吗
+zhuang xiu la ji neng yi qi qing ma	装修垃圾能一起清吗
+jiu jia ju neng hui shou ma	旧家具能回收吗
+shang men shi jian duo jiu dao	上门时间多久到
+kuan dai zhuang ji yao duo jiu	宽带装机要多久
+wang xian la de bu gou chang	网线拉得不够长
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

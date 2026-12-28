@@ -2800,6 +2800,14 @@ check "v742 合法词带左窗（不雅/纪念/愉悦/西亚）" \
     bash -c 'grep -qF "不雅能当天" cpp/pinyin_ime_cli.cpp && grep -qF "能用纪念" cpp/pinyin_ime_cli.cpp && grep -qF "提前愉悦" cpp/pinyin_ime_cli.cpp && grep -qF "西亚多久" cpp/pinyin_ime_cli.cpp'
 check "v742 整句 1:1（面交验货 / 智齿）" \
     bash -c 'grep -qF "面交验货再付款" cpp/pinyin_ime_cli.cpp && grep -qF "智齿要不要拔" cpp/pinyin_ime_cli.cpp'
+check "v747 宽带/回收 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_broadband_recycle_v747" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_broadband_recycle_v747(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_exam_cleaning_v746(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v747 合法词带左窗（宽带段忘了/停电了网/上门回收要）" \
+    bash -c 'grep -qF "宽带段忘了" cpp/pinyin_ime_cli.cpp && grep -qF "停电了望" cpp/pinyin_ime_cli.cpp && grep -qF "上门回首要" cpp/pinyin_ime_cli.cpp'
+check "v747 整句 1:1（路由器坏了吗 / 按斤收吗）" \
+    bash -c 'grep -qF "网速变慢是路由器花了吗" cpp/pinyin_ime_cli.cpp && grep -qF "电视机回收暗金瘦马" cpp/pinyin_ime_cli.cpp'
+check "v0.9.747 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "kuan dai duan wang le zen me bao xiu" scripts/path_consistency_test.sh && grep -qF "宽带断网了怎么保修" scripts/path_consistency_test.sh && grep -qF "lu you qi yao huan cheng qian zhao de ma" scripts/path_consistency_test.sh && grep -qF "路由器要换成千兆的吗" scripts/path_consistency_test.sh && grep -qF "dian shi ji hui shou an jin shou ma" scripts/path_consistency_test.sh && grep -qF "电视机回收按斤收吗" scripts/path_consistency_test.sh && grep -qF "wang xian la de bu gou chang" scripts/path_consistency_test.sh && grep -qF "网线拉得不够长" scripts/path_consistency_test.sh'
 check "v746 驾考/保洁 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_exam_cleaning_v746" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_exam_cleaning_v746(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_claim_inspect_v745(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）" \

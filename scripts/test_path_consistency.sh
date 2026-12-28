@@ -1335,6 +1335,31 @@ qin() {
         'wei sheng jian xiao du ma') echo "卫生间消毒吗" ;;
         'bao yang jia ju yao dai cai liao ma') echo "保养家具要带材料吗" ;;
         'shi gong qian neng bu neng tui') echo "施工前能不能退" ;;
+        'kuan dai duan wang le zen me bao xiu') echo "宽带断网了怎么保修" ;;
+        'wang su bian man shi lu you qi hua le ma') echo "网速变慢是路由器坏了吗" ;;
+        'shang men wei xiu yao shou fei ma') echo "上门维修要收费吗" ;;
+        'guang mao sheng ji yao duo shao qian') echo "光纤升级要多少钱" ;;
+        'lu you qi yao huan cheng qian zhao de ma') echo "路由器要换成千兆的吗" ;;
+        'wang xian yao bu yao zi ji mai') echo "网线要不要自己买" ;;
+        'ting dian le wang hai neng yong ma') echo "停电了网还能用吗" ;;
+        'wang fei kou duo le zen me ban') echo "网费扣多了怎么办" ;;
+        'er shou jia dian neng shang men shou ma') echo "二手家电能上门收吗" ;;
+        'jiu kong tiao neng mai duo shao qian') echo "旧空调能卖多少钱" ;;
+        'xi yi ji hai neng yong ma') echo "洗衣机还能用吗" ;;
+        'jia dian hui shou yao chaai kai ma') echo "家电回收要拆开看吗" ;;
+        'shang men hui shou yao shou fei ma') echo "上门回收要收费吗" ;;
+        'jiu bing xiang neng zhi duo shao') echo "旧冰箱能值多少" ;;
+        'dian shi ji hui shou an jin shou ma') echo "电视机回收按斤收吗" ;;
+        'kong tiao wai ji sheng xiu le') echo "空调外机生锈了" ;;
+        'xi yi ji tuo shui zen me ban') echo "洗衣机脱水怎么办" ;;
+        're shui qi dian bu liang le') echo "热水器点不亮了" ;;
+        'jia dian bao xiu ka hai zai ma') echo "家电保修卡还在吗" ;;
+        'yi jiu huan xin you zhe kou ma') echo "以旧换新有折扣吗" ;;
+        'zhuang xiu la ji neng yi qi qing ma') echo "装修垃圾能一起清吗" ;;
+        'jiu jia ju neng hui shou ma') echo "旧家具能回收吗" ;;
+        'shang men shi jian duo jiu dao') echo "上门时间多久到" ;;
+        'kuan dai zhuang ji yao duo jiu') echo "宽带装机要多久" ;;
+        'wang xian la de bu gou chang') echo "网线拉得不够长" ;;
         *) return 1 ;;
     esac
 }

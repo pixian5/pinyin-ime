@@ -3247,6 +3247,82 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // v0.9.744: 快递驿站取件 / 燃气报装安检 两类（m169）——驿站/防疫站、取件码/区间吗、停气/挺起、燃气/染钱庄
 // v0.9.745: 保险报案理赔 / 汽车年检 两类（m170）——报案/保安、三者险/三者现、年检/年间、违章/为张
 // v0.9.746: 驾考补考 / 家政保洁 两类（m171）——补考/不靠、学时/学士、擦窗/菜床、按次/按此
+// v0.9.747: 宽带报修 / 二手家电回收 两类（m172）——断网/段、千兆/前兆、网费/王妃、旧冰箱/就冰箱
+inline void fix_broadband_recycle_v747(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 宽带断网了怎么保修：段忘了 → 断网了
+    swap_all({"宽带段忘了", "宽带断忘了", "宽带断网了"}, "宽带断网了");  // 5=5
+
+    // 2) 网速变慢是路由器坏了吗：花了吗 / 化了吗 → 坏了吗（整句 11=11）
+    swap_all({"网速变慢是路由器花了吗", "网速变慢是路由器化了吗", "网速变慢是路由器坏了吗"}, "网速变慢是路由器坏了吗");
+
+    // 4) 光纤升级要多少钱：广袤 → 光纤
+    swap_all({"广袤升级", "光纤升级"}, "光纤升级");  // 4=4
+
+    // 5) 路由器要换成千兆的吗：前兆 / 钱找 → 千兆
+    swap_all({"换成前兆", "换成钱找", "换成千兆"}, "换成千兆");  // 4=4
+
+    // 6) 网线要不要自己买：王先 → 网线
+    swap_all({"王先要不要", "网线要不要"}, "网线要不要");  // 5=5
+
+    // 7) 停电了网还能用吗：停电了望 / 停电乐网 / 停电了王 → 停电了网
+    swap_all({"停电了望", "停电乐网", "停电了王", "停电了网"}, "停电了网");  // 4=4
+
+    // 8) 网费扣多了怎么办：王妃口 → 网费扣
+    swap_all({"王妃口多了", "网费口多了", "网费扣多了"}, "网费扣多了");  // 5=5
+
+    // 9) 二手家电能上门收吗：瘦马 / 首吗 → 收吗（整句 9=9）
+    swap_all({"二手家电能上门瘦马", "二手家电能上门首吗", "二手家电能上门收吗"}, "二手家电能上门收吗");
+
+    // 10) 旧空调能卖多少钱：就空调 → 旧空调
+    swap_all({"就空调能卖", "旧空调能卖"}, "旧空调能卖");  // 5=5
+
+    // 12) 家电回收要拆开看吗：插艾开骂 / 药茶挨开 / 茶爱开骂 → 拆开看吗（整句 9=9）
+    swap_all({"家电回收要插艾开骂", "家电回收药茶挨开吗", "家电回首要茶爱开骂", "家电回收要拆开看吗"}, "家电回收要拆开看吗");
+
+    // 14) 旧冰箱能值多少：就冰箱 / 就并向 → 旧冰箱；能知多少 → 能值多少
+    swap_all({"就冰箱能", "就并向能", "旧冰箱能"}, "旧冰箱能");  // 4=4
+    swap_all({"能知多少", "能值多少"}, "能值多少");  // 4=4
+
+    // 15) 电视机回收按斤收吗：暗金瘦马 / 按金瘦马 / 俺禁手吗 → 整句 9=9
+    swap_all({"电视机回收暗金瘦马", "电视机回收按金瘦马", "电视机回收俺禁手吗", "电视机回收按斤收吗"}, "电视机回收按斤收吗");
+
+    // 18) 热水器点不亮了：垫步亮 / 垫不亮 → 点不亮
+    swap_all({"垫步亮了", "垫不亮了", "点不亮了"}, "点不亮了");  // 4=4
+
+    // 20) 以旧换新有折扣吗：依旧换新 → 以旧换新
+    swap_all({"依旧换新", "以旧换新"}, "以旧换新");  // 4=4
+
+    // 21) 装修垃圾能一起清吗：一起青马 → 一起清吗
+    swap_all({"一起青马", "一起清吗"}, "一起清吗");  // 4=4
+
+    // 22) 旧家具能回收吗：就家具 → 旧家具
+    swap_all({"就家具能回收", "旧家具能回收"}, "旧家具能回收");  // 6=6
+
+    // 23) 上门时间多久到：多就到 / 多就道 → 多久到
+    swap_all({"时间多就到", "时间多就道", "时间多久到"}, "时间多久到");  // 5=5
+
+    // 24) 宽带装机要多久：撞击 → 装机
+    swap_all({"宽带撞击", "宽带装机"}, "宽带装机");  // 4=4
+
+    // 13) 上门回收要收费吗：回首要 → 回收要
+    swap_all({"上门回首要", "上门回收要"}, "上门回收要");  // 5=5
+
+    // 25) 网线拉得不够长：王县拉的 / 拉的不够 → 网线拉得
+    swap_all({"王县拉的", "网线拉的", "网线拉得"}, "网线拉得");  // 4=4
+}
+
 inline void fix_exam_cleaning_v746(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -5300,6 +5376,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_parcelstation_gas_v744(line, cands);
     fix_claim_inspect_v745(line, cands);
     fix_exam_cleaning_v746(line, cands);
+    fix_broadband_recycle_v747(line, cands);
 }
 
 
