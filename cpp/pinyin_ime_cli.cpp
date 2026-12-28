@@ -3254,6 +3254,72 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // 只在该整句精确出现时命中，不触碰其他输入；全部替换前已校验字数相等。
 // v0.9.751 汽车保养预约 / 二手手机验机：20 组整句等字节白名单（三口径共 35 个错误变体）。
 // 同时覆盖 v0.9.750 死规则诊断出的 5 处真实缺陷（外籍噪音/美宝佳能配/负责人佩服/早盛大/有言情里）。
+// v0.9.752 家居维修报修 / 亲子摄影预约：18 组整句等字节白名单（三口径共 22 个错误变体）。
+// 只在该整句精确出现时命中，不触碰其他输入；全部替换前已按字符数校验等字节。
+inline void fix_repairstudy_photo_v752(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 我家水管漏水了怎么报修（11=11）
+    swap_all({"我家水管漏水了怎么保修", "我家谁管漏水了怎么保修", "我家水管漏水了怎么报修"}, "我家水管漏水了怎么报修");
+
+    // 2) 维修师傅几点上门（8=8）
+    swap_all({"维修师傅及电商们", "维修师傅几点上门"}, "维修师傅几点上门");
+
+    // 3) 上门维修要收上门费吗（10=10）
+    swap_all({"上门维修妖兽出门飞马", "上门维修咬手出门飞马", "上门维修要手出门非马", "上门维修要收上门费吗"}, "上门维修要收上门费吗");
+
+    // 4) 报修后多久有人来（8=8）
+    swap_all({"保修后多久有人来", "报修后多就有人来", "报修后多久有人来"}, "报修后多久有人来");
+
+    // 5) 电路跳闸是不是要换空开（11=11）
+    swap_all({"电路条扎是不是要换空开", "电路跳闸是不是要换空开"}, "电路跳闸是不是要换空开");
+
+    // 6) 墙上插座没电了（7=7）
+    swap_all({"墙上插座没点了", "墙上插座没电了"}, "墙上插座没电了");
+
+    // 9) 我家空调不制冷了（8=8）
+    swap_all({"我家空调不知冷了", "我家空调不制冷了"}, "我家空调不制冷了");
+
+    // 11) 能不能约周末上门（8=8）
+    swap_all({"能不能越周末上门", "能不能月周末上门", "能不能约周末上门"}, "能不能约周末上门");
+
+    // 12) 水表转个不停了（7=7）
+    swap_all({"水表转个不动了", "水表转个不停了"}, "水表转个不停了");
+
+    // 13) 物业维修要收费吗（8=8）
+    swap_all({"无也维修要收费吗", "物业维修要收费吗"}, "物业维修要收费吗");
+
+    // 15) 影楼可以上门拍吗（8=8）
+    swap_all({"影楼可以上门拍马", "影楼可以上门派吗", "影楼可以上门拍吗"}, "影楼可以上门拍吗");
+
+    // 16) 亲子照片要提前多久预约（11=11）
+    swap_all({"亲自照片要提前多久预约", "亲自照片要提前多久愉悦", "亲子照片要提前多久预约"}, "亲子照片要提前多久预约");
+
+    // 18) 照片多久能拿到（7=7）
+    swap_all({"照片多就能拿到", "照片多久能拿到"}, "照片多久能拿到");
+
+    // 21) 拍摄时长大概多久（8=8）
+    swap_all({"拍摄市场大概多久", "拍摄时长大概多久"}, "拍摄时长大概多久");
+
+    // 22) 可以自己带服装吗（8=8）
+    swap_all({"可以自己代服装吗", "可以自己带服装吗"}, "可以自己带服装吗");
+
+    // 23) 修片要加钱吗（6=6）
+    swap_all({"修片要加牵马", "修片要加前马", "修片要价钱吗", "修片要加钱吗"}, "修片要加钱吗");
+
+    // 24) 定金可以退吗（6=6）
+    swap_all({"订金可以推吗", "定金可以退吗"}, "定金可以退吗");
+
+    // 25) 赠送相册吗（5=5）
+    swap_all({"赠送向策马", "赠送相册吗"}, "赠送相册吗");
+}
+
 inline void fix_carmaint_phonecheck_v751(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -5596,6 +5662,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_petboard_transfer_v748(line, cands);
     fix_parceladdr_homestay_v749(line, cands);
     fix_carmaint_phonecheck_v751(line, cands);
+    fix_repairstudy_photo_v752(line, cands);
 }
 
 

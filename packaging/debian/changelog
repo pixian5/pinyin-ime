@@ -1,3 +1,9 @@
+pinyin-ime (0.9.752-1) unstable; urgency=medium
+
+  * v0.9.752: 家居维修报修 / 亲子摄影预约 18 组整句等字节白名单，期望表 1360。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 07:55:00 +0800
+
 pinyin-ime (0.9.751-1) unstable; urgency=medium
 
   * v0.9.751：汽车保养预约 / 二手手机验机 两类（m175，25 行探针），新增 fix_carmaint_phonecheck_v751 20 组规则。

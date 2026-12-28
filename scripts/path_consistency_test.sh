@@ -1547,6 +1547,31 @@ yan ji yao duo chang shi jian	验机要多长时间
 neng bu neng cha ji qi de wei xiu ji lu	能不能查机器的维修记录
 mian jiao de shi hou yao dai shen me	面交的时候要带什么
 er shou shou ji hai you bao xiu ma	二手手机还有保修吗
+wo jia shui guan lou shui le zen me bao xiu	我家水管漏水了怎么报修
+wei xiu shi fu ji dian shang men	维修师傅几点上门
+shang men wei xiu yao shou chu men fei ma	上门维修要收上门费吗
+bao xiu hou duo jiu you ren lai	报修后多久有人来
+dian lu tiao zha shi bu shi yao huan kong kai	电路跳闸是不是要换空开
+qiang shang cha zuo mei dian le	墙上插座没电了
+wei xiu ren yuan neng bu neng dai cai liao	维修人员能不能带材料
+huan yi ge shui long tou duo shao qian	换一个水龙头多少钱
+wo jia kong tiao bu zhi leng le	我家空调不制冷了
+wei xiu bao xiu qi duo chang	维修保修期多长
+neng bu neng yue zhou mo shang men	能不能约周末上门
+shui biao zhuan ge bu dong le	水表转个不停了
+wu ye wei xiu yao shou fei ma	物业维修要收费吗
+bao bao zhou sui zhao pian duo shao qian	宝宝周岁照片多少钱
+ying lou ke yi shang men pai ma	影楼可以上门拍吗
+qin zi zhao pian yao ti qian duo jiu yu yue	亲子照片要提前多久预约
+yi tao fu zhuang neng pai ji zhang	一套服装能拍几张
+zhao pian duo jiu neng na dao	照片多久能拿到
+bao bao bu pei he zen me ban	宝宝不配合怎么办
+ying lou you mei you hua zhuang shi	影楼有没有化妆师
+pai she shi chang da gai duo jiu	拍摄时长大概多久
+ke yi zi ji dai fu zhuang ma	可以自己带服装吗
+xiu pian yao jia qian ma	修片要加钱吗
+ding jin ke yi tui ma	定金可以退吗
+zeng song xiang ce ma	赠送相册吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

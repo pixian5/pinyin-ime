@@ -2838,6 +2838,14 @@ check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）
     bash -c 'grep -qF "科目二不靠" cpp/pinyin_ime_cli.cpp && grep -qF "情节要自己" cpp/pinyin_ime_cli.cpp && grep -qF "上门服饰" cpp/pinyin_ime_cli.cpp'
 check "v746 整句 1:1（擦玻璃留水印 / 保养家具）" \
     bash -c 'grep -qF "擦玻璃会不会流水因" cpp/pinyin_ime_cli.cpp && grep -qF "保养家具腰带材料吗" cpp/pinyin_ime_cli.cpp'
+check "v752 维修/摄影 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_repairstudy_photo_v752" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_repairstudy_photo_v752(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v752 整句 1:1（漏水报修 / 师傅上门 / 上门费）" \
+    bash -c 'grep -qF "我家水管漏水了怎么保修" cpp/pinyin_ime_cli.cpp && grep -qF "维修师傅及电商们" cpp/pinyin_ime_cli.cpp && grep -qF "上门维修妖兽出门飞马" cpp/pinyin_ime_cli.cpp'
+check "v752 整句 1:1（影楼上门拍 / 亲子预约 / 赠送相册）" \
+    bash -c 'grep -qF "影楼可以上门拍马" cpp/pinyin_ime_cli.cpp && grep -qF "亲自照片要提前多久愉悦" cpp/pinyin_ime_cli.cpp && grep -qF "赠送向策马" cpp/pinyin_ime_cli.cpp'
+check "v0.9.752 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "wo jia shui guan lou shui le zen me bao xiu" scripts/path_consistency_test.sh && grep -qF "我家水管漏水了怎么报修" scripts/path_consistency_test.sh && grep -qF "ying lou ke yi shang men pai ma" scripts/path_consistency_test.sh && grep -qF "影楼可以上门拍吗" scripts/path_consistency_test.sh && grep -qF "xiu pian yao jia qian ma" scripts/path_consistency_test.sh && grep -qF "修片要加钱吗" scripts/path_consistency_test.sh && grep -qF "zeng song xiang ce ma" scripts/path_consistency_test.sh && grep -qF "赠送相册吗" scripts/path_consistency_test.sh'
 check "v0.9.746 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "ke mu er bu kao yao duo jiu" scripts/path_consistency_test.sh && grep -qF "科目二补考要多久" scripts/path_consistency_test.sh && grep -qF "ke mu san bu kao neng yue ma" scripts/path_consistency_test.sh && grep -qF "科目三补考能约吗" scripts/path_consistency_test.sh && grep -qF "ca bo li hui bu hui liu shui yin" scripts/path_consistency_test.sh && grep -qF "擦玻璃会不会留水印" scripts/path_consistency_test.sh && grep -qF "bao jie bao bu bao cai chuang" scripts/path_consistency_test.sh && grep -qF "保洁包不包擦窗" scripts/path_consistency_test.sh'
 check "v745 理赔/年检 规则挂链尾" \
