@@ -1360,6 +1360,31 @@ qin() {
         'shang men shi jian duo jiu dao') echo "上门时间多久到" ;;
         'kuan dai zhuang ji yao duo jiu') echo "宽带装机要多久" ;;
         'wang xian la de bu gou chang') echo "网线拉得不够长" ;;
+        'wo xiang wen xia chong wu ji yang zen me shou fei') echo "我想问下宠物寄养怎么收费" ;;
+        'ji yang yi tian yao duo shao qian') echo "寄养一天要多少钱" ;;
+        'mao ke yi ji yang ma') echo "猫可以寄养吗" ;;
+        'gou yao da yi miao cai neng ji yang') echo "狗要打疫苗才能寄养" ;;
+        'ji yang qi jian mei tian hui fa shi pin gei wo ma') echo "寄养期间每天会发视频给我吗" ;;
+        'wo xia zhou chu chai wu tian neng ji yang ma') echo "我下周出差五天能寄养吗" ;;
+        'ji yang fei yong neng fou an tian ji suan') echo "寄养费用能否按天计算" ;;
+        'chong wu ji yang xu yao dai shen me dong xi') echo "宠物寄养需要带什么东西" ;;
+        'qing bang wo yu ding guo qing jia qi de ji yang wei') echo "请帮我预定国庆假期的寄养位" ;;
+        'ji yang qi jian ru guo sheng bing zen me ban') echo "寄养期间如果生病怎么办" ;;
+        'wo de mao hen pa sheng ren ji yang hui bu hui ying ji') echo "我的猫很怕生人寄养会不会应激" ;;
+        'ji yang jie shu hou yao ti qian ji tian jie hui') echo "寄养结束后要提前几天接回" ;;
+        'wo mai le er shou fang shui dian guo hu zen me ban') echo "我买了二手房水电过户怎么办" ;;
+        'guo hu xu yao dai shen me cai liao') echo "过户需要带什么材料" ;;
+        'yuan hu zhu bu pei he guo hu zen me chu li') echo "原户主不配合过户怎么处理" ;;
+        'shui fei you mei you qian fei yao jie qing') echo "水费有没有欠费要结清" ;;
+        'ran qi guo hu yao qu mei qi gong si ma') echo "燃气过户要去煤气公司吗" ;;
+        'guo hu hou zhang dan hui fa dao xin shou ji hao ma') echo "过户后账单会发到新手机号码" ;;
+        'dian biao bian geng xu yao duo chang shi jian') echo "电表变更需要多长时间" ;;
+        'guo hu shou xu fei shi duo shao') echo "过户手续费是多少" ;;
+        'wo neng bu neng zai xian shang ban li guo hu') echo "我能不能在线上办理过户" ;;
+        'fang wu mai mai he tong xu yao fu shang ma') echo "房屋买卖合同需要附上吗" ;;
+        'guo hu wan cheng hou ru he cha kan xin zhang hu') echo "过户完成后如何查看新账户" ;;
+        'yuan lai de zi dong kou kuan hui bu hui bei qu xiao') echo "原来的自动扣款会不会被取消" ;;
+        'qing wen guo hu yao deng ji ge gong zuo ri') echo "请问过户要等几个工作日" ;;
         *) return 1 ;;
     esac
 }

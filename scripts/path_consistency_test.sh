@@ -1472,6 +1472,31 @@ jiu jia ju neng hui shou ma	旧家具能回收吗
 shang men shi jian duo jiu dao	上门时间多久到
 kuan dai zhuang ji yao duo jiu	宽带装机要多久
 wang xian la de bu gou chang	网线拉得不够长
+wo xiang wen xia chong wu ji yang zen me shou fei	我想问下宠物寄养怎么收费
+ji yang yi tian yao duo shao qian	寄养一天要多少钱
+mao ke yi ji yang ma	猫可以寄养吗
+gou yao da yi miao cai neng ji yang	狗要打疫苗才能寄养
+ji yang qi jian mei tian hui fa shi pin gei wo ma	寄养期间每天会发视频给我吗
+wo xia zhou chu chai wu tian neng ji yang ma	我下周出差五天能寄养吗
+ji yang fei yong neng fou an tian ji suan	寄养费用能否按天计算
+chong wu ji yang xu yao dai shen me dong xi	宠物寄养需要带什么东西
+qing bang wo yu ding guo qing jia qi de ji yang wei	请帮我预定国庆假期的寄养位
+ji yang qi jian ru guo sheng bing zen me ban	寄养期间如果生病怎么办
+wo de mao hen pa sheng ren ji yang hui bu hui ying ji	我的猫很怕生人寄养会不会应激
+ji yang jie shu hou yao ti qian ji tian jie hui	寄养结束后要提前几天接回
+wo mai le er shou fang shui dian guo hu zen me ban	我买了二手房水电过户怎么办
+guo hu xu yao dai shen me cai liao	过户需要带什么材料
+yuan hu zhu bu pei he guo hu zen me chu li	原户主不配合过户怎么处理
+shui fei you mei you qian fei yao jie qing	水费有没有欠费要结清
+ran qi guo hu yao qu mei qi gong si ma	燃气过户要去煤气公司吗
+guo hu hou zhang dan hui fa dao xin shou ji hao ma	过户后账单会发到新手机号码
+dian biao bian geng xu yao duo chang shi jian	电表变更需要多长时间
+guo hu shou xu fei shi duo shao	过户手续费是多少
+wo neng bu neng zai xian shang ban li guo hu	我能不能在线上办理过户
+fang wu mai mai he tong xu yao fu shang ma	房屋买卖合同需要附上吗
+guo hu wan cheng hou ru he cha kan xin zhang hu	过户完成后如何查看新账户
+yuan lai de zi dong kou kuan hui bu hui bei qu xiao	原来的自动扣款会不会被取消
+qing wen guo hu yao deng ji ge gong zuo ri	请问过户要等几个工作日
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

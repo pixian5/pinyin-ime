@@ -2808,6 +2808,14 @@ check "v747 整句 1:1（路由器坏了吗 / 按斤收吗）" \
     bash -c 'grep -qF "网速变慢是路由器花了吗" cpp/pinyin_ime_cli.cpp && grep -qF "电视机回收暗金瘦马" cpp/pinyin_ime_cli.cpp'
 check "v0.9.747 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "kuan dai duan wang le zen me bao xiu" scripts/path_consistency_test.sh && grep -qF "宽带断网了怎么保修" scripts/path_consistency_test.sh && grep -qF "lu you qi yao huan cheng qian zhao de ma" scripts/path_consistency_test.sh && grep -qF "路由器要换成千兆的吗" scripts/path_consistency_test.sh && grep -qF "dian shi ji hui shou an jin shou ma" scripts/path_consistency_test.sh && grep -qF "电视机回收按斤收吗" scripts/path_consistency_test.sh && grep -qF "wang xian la de bu gou chang" scripts/path_consistency_test.sh && grep -qF "网线拉得不够长" scripts/path_consistency_test.sh'
+check "v748 宠物寄养/过户 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_petboard_transfer_v748" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_petboard_transfer_v748(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_broadband_recycle_v747(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v748 寄养侧整句 1:1（宠物几样 / 猫科以及央妈 / 发食品给我吗）" \
+    bash -c 'grep -qF "我想问下宠物几样怎么收费" cpp/pinyin_ime_cli.cpp && grep -qF "猫科以及央妈" cpp/pinyin_ime_cli.cpp && grep -qF "几样期间每天会发食品给我吗" cpp/pinyin_ime_cli.cpp'
+check "v748 过户侧整句 1:1（圆弧逐步 / 扶上马 / 过狐妖）" \
+    bash -c 'grep -qF "圆弧逐步配合过户怎么处理" cpp/pinyin_ime_cli.cpp && grep -qF "房屋买卖合同需要扶上马" cpp/pinyin_ime_cli.cpp && grep -qF "请问过狐妖等几个工作日" cpp/pinyin_ime_cli.cpp'
+check "v0.9.748 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "chong wu ji yang xu yao dai shen me dong xi" scripts/path_consistency_test.sh && grep -qF "宠物寄养需要带什么东西" scripts/path_consistency_test.sh && grep -qF "yuan hu zhu bu pei he guo hu zen me chu li" scripts/path_consistency_test.sh && grep -qF "原户主不配合过户怎么处理" scripts/path_consistency_test.sh && grep -qF "shui fei you mei you qian fei yao jie qing" scripts/path_consistency_test.sh && grep -qF "水费有没有欠费要结清" scripts/path_consistency_test.sh && grep -qF "qing wen guo hu yao deng ji ge gong zuo ri" scripts/path_consistency_test.sh && grep -qF "请问过户要等几个工作日" scripts/path_consistency_test.sh'
 check "v746 驾考/保洁 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_exam_cleaning_v746" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_exam_cleaning_v746(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_claim_inspect_v745(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）" \

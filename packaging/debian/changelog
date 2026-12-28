@@ -1,3 +1,11 @@
+pinyin-ime (0.9.748-1) unstable; urgency=medium
+
+  * v0.9.748：宠物寄养 / 水电燃气过户 两类（m173，25 行探针），新增 fix_petboard_transfer_v748 17 组规则（三口径 33 个变体）。
+  * 几样/寄养、央妈/养吗、给养为/寄养位、狐妖/户要、互助/户主、钱非要节庆/欠费要结清 等错形按等字节整句 1:1 修正。
+  * 期望表 1261 -> 1285；三口径 0 不符；单测 1275。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 04:15:00 +0800
+
 pinyin-ime (0.9.747-1) unstable; urgency=medium
 
   * v0.9.747：宽带报修 / 二手家电回收 两类（m172，25 行探针），新增 fix_broadband_recycle_v747 21 组规则。
