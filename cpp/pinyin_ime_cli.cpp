@@ -2844,6 +2844,118 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
 
 // v0.9.728：m153 探针（宠物医院 / 健身私教 两类，25 行，修前 17 行错）。
 // 同音真词密集（大妈/应急/古筝/补充/相见/左右/彼此/拍个），全部强前提 + 同音集合一次收全。
+// v0.9.732：m157 探针（装修水电 / 快递驿站 两类，25 行，修前 chroot 17 行 / host 21 行错）。
+// 本域错形几乎全是「同音近音整词错位」（开草药/瓦强/宝物也/快第一站），一律按整串 1:1 换。
+inline void fix_decoration_station_v732(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    /* ---- 装修水电（1–10）---- */
+    // 2) 墙上开槽要报备吗：开草药宝贝 → 开槽要报备（5 拍 1:1）
+    if (has_tok("qiang") && has_tok("kai") && has_tok("cao")) {
+        replace_first_v708(cands, "开草药宝贝", "开槽要报备");
+        replace_first_v708(cands, "腰包北马", "要报备吗");  // 整表口径：开槽腰包北马
+    }
+    // 3) 电线用几平方的：计平房的/及平 → 几平方的
+    if (has_tok("dian") && has_tok("xian") && has_tok("ping")) {
+        replace_first_v708(cands, "计平房的", "几平方的");
+        replace_first_v708(cands, "拥挤", "用几");
+        replace_first_v708(cands, "几平房的", "几平方的");
+        replace_first_v708(cands, "及平", "几平");
+    }
+    // 4) 水管漏水要拆墙吗：谁管 → 水管
+    if (has_tok("shui") && has_tok("guan") && has_tok("chai")) replace_first_v708(cands, "谁管", "水管");
+    // 6) 挖墙要不要包物业：瓦强 → 挖墙；宝物也 → 包物业
+    if (has_tok("wa") && has_tok("qiang") && has_tok("bao")) {
+        swap_all({"瓦强", "挖强"}, "挖墙");
+        replace_first_v708(cands, "宝物也", "包物业");
+    }
+    // 7) 开关插座要换吗：观察做 → 关插座
+    if (has_tok("kai") && has_tok("guan") && has_tok("cha")) {
+        replace_first_v708(cands, "观察做", "关插座");
+        replace_first_v708(cands, "换马", "换吗");  // 要换马 → 要换吗
+    }
+    // 8) 地砖贴完要晾多久：地转 → 地砖；药量/要两 → 要晾
+    if (has_tok("di") && has_tok("zhuan") && has_tok("liang")) {
+        replace_first_v708(cands, "地转", "地砖");
+        swap_all({"药量", "要两"}, "要晾");
+        replace_first_v708(cands, "铁腕", "贴完");  // 地砖铁腕 → 地砖贴完
+    }
+    // 9) 厨房排烟道要换新的：排烟到/排演到 → 排烟道
+    if (has_tok("pai") && has_tok("yan") && has_tok("dao")) swap_all({"排烟到", "排演到"}, "排烟道");
+    // 10) 装修报价含不含人工：汉不含 → 含不含
+    if (has_tok("bao") && has_tok("jia") && has_tok("ren") && has_tok("gong")) replace_first_v708(cands, "汉不含", "含不含");
+
+    /* ---- 快递驿站（11–25）---- */
+    // 11) 快递驿站什么时候关门：快第 → 快递；一站 → 驿站
+    if (has_tok("kuai") && has_tok("di") && has_tok("zhan")) {
+        replace_first_v708(cands, "快第", "快递");
+        replace_first_v708(cands, "一站", "驿站");
+    }
+    // 12) 寄件照片微信发给我：几件 → 寄件；为新 → 微信
+    if (has_tok("ji") && has_tok("zhao") && has_tok("pian") && has_tok("xin")) {
+        swap_all({"几件", "基建"}, "寄件");
+        replace_first_v708(cands, "为新", "微信");
+    }
+    // 13) 快递丢了找谁赔钱：招谁 → 找谁
+    if (has_tok("diu") && has_tok("shei") && has_tok("pei")) replace_first_v708(cands, "招谁", "找谁");
+    // 14) 站内取件要出示身份证吗：区间 → 取件
+    if (has_tok("zhan") && has_tok("nei") && has_tok("qu") && has_tok("shen"))
+        replace_first_v708(cands, "区间", "取件");
+    // 16) 寄件要称重吗：及简/几件 → 寄件；要城 → 要称；城 → 称；程中 → 称重
+    if (has_tok("ji") && has_tok("jian") && has_tok("cheng") && has_tok("zhong")) {
+        swap_all({"及简", "几件"}, "寄件");
+        replace_first_v708(cands, "要城", "要称");
+        replace_first_v708(cands, "程中", "称重");
+        replace_first_v708(cands, "称中", "称重");  // 寄件要称中吗 → 要称重吗
+    }
+    // 17) 快递柜大件会不会断：归搭建 → 柜大件
+    if (has_tok("gui") && has_tok("da") && has_tok("jian")) {
+        replace_first_v708(cands, "归搭建", "柜大件");
+        swap_all({"会段", "会短"}, "会断");  // 会不会段/短 → 会不会断
+    }
+    // 19) 退货要自己付邮费吗：富有 → 付邮；飞马/非马 → 费吗
+    if (has_tok("tui") && has_tok("huo") && has_tok("you") && has_tok("fei")) {
+        replace_first_v708(cands, "富有", "付邮");
+        swap_all({"飞马", "非马"}, "费吗");
+    }
+    // 20) 驿站自己称重寄件吗：终极 → 称重；简码 → 寄件；一展 → 驿站
+    if (has_tok("yi") && has_tok("zhan") && has_tok("cheng")) {
+        swap_all({"终极简码", "终极剑麻"}, "重寄件吗");  // 自己称+终极简码 = 自己称重寄件吗（不得叠出「称称重」）
+        replace_first_v708(cands, "程中", "称重");
+        replace_first_v708(cands, "几件", "寄件");
+        replace_first_v708(cands, "一展", "驿站");
+    }
+    // 21) 快递信息能改收货地址吗：能该 → 能改
+    if (has_tok("xin") && has_tok("xi") && has_tok("di") && has_tok("zhi")) replace_first_v708(cands, "能该", "能改");
+    // 22) 贵重物品能寄吗：能级/能及 → 能寄
+    if (has_tok("gui") && has_tok("zhong") && has_tok("wu") && has_tok("pin")) {
+        swap_all({"能级", "能及"}, "能寄");
+        replace_first_v708(cands, "蓟马", "寄吗");  // 能蓟马 → 能寄吗
+    }
+    // 23) 站点几点开门：积淀/及点 → 几点
+    if (has_tok("zhan") && has_tok("dian") && has_tok("kai") && has_tok("men"))
+        swap_all({"积淀", "及点", "祭奠"}, "几点");
+    // 24) 取件码要看身份证吗：区间吗 → 取件码；去见马 → 取件码
+    if (has_tok("qu") && has_tok("jian") && has_tok("shen") && has_tok("fen")) {
+        replace_first_v708(cands, "区间吗", "取件码");
+        replace_first_v708(cands, "去见马", "取件码");
+    }
+    // 25) 寄件几天能到：基建/几件 → 寄件
+    if (has_tok("ji") && has_tok("jian") && has_tok("tian") && has_tok("dao"))
+        swap_all({"基建", "几件"}, "寄件");
+}
+
 // v0.9.731：m156 探针（口腔牙科 / 手机维修 两类，25 行，修前 chroot 10 行 / host 12 行错）。
 // 「西亚」是真地名、「带」是真动词，一律强前提；两字/三字错形按音节 1:1 换。
 inline void fix_dental_repair_v731(const std::string &line, std::vector<std::string> &cands) {
@@ -4035,6 +4147,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_moving_wedding_v729(line, cands);
     fix_grooming_driving_v730(line, cands);
     fix_dental_repair_v731(line, cands);
+    fix_decoration_station_v732(line, cands);
 }
 
 

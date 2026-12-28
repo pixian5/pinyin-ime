@@ -1,3 +1,9 @@
+pinyin-ime (0.9.732-1) unstable; urgency=medium
+
+  * v0.9.732：装修水电/快递驿站 24 组规则。
+
+ -- pinyin-ime maintainers <dev@example.com>  Mon, 28 Dec 2026 12:30:00 +0800
+
 pinyin-ime (0.9.731-1) unstable; urgency=medium
 
   * v0.9.731：口腔牙科/手机维修 17 组规则。

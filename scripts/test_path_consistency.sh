@@ -960,6 +960,31 @@ qin() {
         'shua ji hui bu hui diu shu ju') echo "刷机会不会丢数据" ;;
         'ping mu ling jian yuan zhuang hai shi chai ji') echo "屏幕零件原装还是拆机" ;;
         'tie mo shi shou gong hai shi ji qi') echo "贴膜是手工还是机器" ;;
+        'shui dian gai zao yao duo shao qian') echo "水电改造要多少钱" ;;
+        'qiang shang kai cao yao bao bei ma') echo "墙上开槽要报备吗" ;;
+        'dian xian yong ji ping fang de') echo "电线用几平方的" ;;
+        'shui guan lou shui yao chai qiang ma') echo "水管漏水要拆墙吗" ;;
+        'zhuang xiu dui wu chu lai kan guo ma') echo "装修队伍出来看过吗" ;;
+        'wa qiang yao bu yao bao wu ye') echo "挖墙要不要包物业" ;;
+        'kai guan cha zuo yao huan ma') echo "开关插座要换吗" ;;
+        'di zhuan tie wan yao liang duo jiu') echo "地砖贴完要晾多久" ;;
+        'chu fang pai yan dao yao huan xin de') echo "厨房排烟道要换新的" ;;
+        'zhuang xiu bao jia han bu han ren gong') echo "装修报价含不含人工" ;;
+        'kuai di yi zhan shen me shi hou guan men') echo "快递驿站什么时候关门" ;;
+        'ji jian zhao pian wei xin fa gei wo') echo "寄件照片微信发给我" ;;
+        'kuai di diu le zhao shei pei qian') echo "快递丢了找谁赔钱" ;;
+        'zhan nei qu jian yao chu shi shen fen zheng ma') echo "站内取件要出示身份证吗" ;;
+        'chao shi bao cun san tian shi ma') echo "超市保存三天是吗" ;;
+        'ji jian yao cheng zhong ma') echo "寄件要称重吗" ;;
+        'kuai di gui da jian hui bu hui duan') echo "快递柜大件会不会断" ;;
+        'song huo shang men yao ling wai jia qian ma') echo "送货上门要另外加钱吗" ;;
+        'tui huo yao zi ji fu you fei ma') echo "退货要自己付邮费吗" ;;
+        'yi zhan zi ji cheng zhong ji jian ma') echo "驿站自己称重寄件吗" ;;
+        'kuai di xin xi neng gai shou huo di zhi ma') echo "快递信息能改收货地址吗" ;;
+        'gui zhong wu pin neng ji ma') echo "贵重物品能寄吗" ;;
+        'zhan dian ji dian kai men') echo "站点几点开门" ;;
+        'qu jian ma yao kan shen fen zheng ma') echo "取件码要看身份证吗" ;;
+        'ji jian ji tian neng dao') echo "寄件几天能到" ;;
         *) return 1 ;;
     esac
 }

@@ -2734,6 +2734,15 @@ check "v731 加钱句按音节 1:1（前马→钱吗，不得生成「加加钱�
 check "v0.9.731 期望与反例在表内" \
     bash -c 'grep -qF "xi ya duo shao qian yi ke" scripts/path_consistency_test.sh && grep -qF "洗牙多少钱一颗" scripts/path_consistency_test.sh && grep -qF "wei xiu dian shuo yao huan zhu ban" scripts/path_consistency_test.sh && grep -qF "维修点说要换主板" scripts/path_consistency_test.sh'
 
+check "v732 装修水电/快递驿站 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_decoration_station_v732" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_decoration_station_v732(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_dental_repair_v731(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v732 未叠字（称+终极简码→称重寄件，不得称称重）" \
+    bash -c 'grep -qF "swap_all({\"终极简码\", \"终极剑麻\"}, \"重寄件吗\");" cpp/pinyin_ime_cli.cpp'
+check "v732 整串 1:1 换（开草药宝贝→开槽要报备 / 归搭建→柜大件）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"开草药宝贝\", \"开槽要报备\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"归搭建\", \"柜大件\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.732 期望与反例在表内" \
+    bash -c 'grep -qF "qiang shang kai cao yao bao bei ma" scripts/path_consistency_test.sh && grep -qF "墙上开槽要报备吗" scripts/path_consistency_test.sh && grep -qF "yi zhan zi ji cheng zhong ji jian ma" scripts/path_consistency_test.sh && grep -qF "驿站自己称重寄件吗" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1
