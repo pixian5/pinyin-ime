@@ -2707,6 +2707,15 @@ check "v728 热身句按音节 1:1 窗口换（不充很→不充分 / 易拉上
 check "v0.9.728 期望与反例在表内" \
     bash -c 'grep -qF "chong wu yi yuan wan shang you ji zhen ma	宠物医院晚上有急诊吗" scripts/path_consistency_test.sh && grep -qF "si jiao ke yi jie san bai kuai	私教课一节三百块" scripts/path_consistency_test.sh && grep -qF "shen dun zi shi bu biao zhun hui shang xi gai	深蹲姿势不标准会伤膝盖" scripts/path_consistency_test.sh && grep -qF "re shen bu chong fen rong yi la shang	热身不充分容易拉伤" scripts/path_consistency_test.sh'
 
+check "v729 搬家货运/婚庆摄影 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_moving_wedding_v729" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_moving_wedding_v729(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_pet_fitness_v728(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v729 同音真词必带独有前提（火车/半价/一边）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"火车车厢\", \"货车车厢\");" cpp/pinyin_ime_cli.cpp && grep -qF "if (has_tok(\"chang\") && has_tok(\"tu\") && has_tok(\"ban\")) replace_first_v708(cands, \"半价\", \"搬家\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"一边\", \"一遍\");" cpp/pinyin_ime_cli.cpp'
+check "v729 三字窗口按音节 1:1 换（爬下与→怕下雨 / 安楼层→按楼层）" \
+    bash -c 'grep -qF "\"帕夏于\"} , \"怕下雨\"" cpp/pinyin_ime_cli.cpp || grep -qF "帕夏于\"}, \"怕下雨\")" cpp/pinyin_ime_cli.cpp; grep -qF "replace_first_v708(cands, \"安楼层\", \"按楼层\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.729 期望与反例在表内" \
+    bash -c 'grep -qF "zhou mo ban jia shi fu liang ge ren gou ma" scripts/path_consistency_test.sh && grep -qF "周末搬家师傅两个人够吗" scripts/path_consistency_test.sh && grep -qF "huo che che xiang chi cun duo da" scripts/path_consistency_test.sh && grep -qF "货车车厢尺寸多大" scripts/path_consistency_test.sh && grep -qF "hu wai pai she pa xia yu zen me ban" scripts/path_consistency_test.sh && grep -qF "户外拍摄怕下雨怎么办" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

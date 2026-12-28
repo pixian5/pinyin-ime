@@ -1,3 +1,9 @@
+pinyin-ime (0.9.729-1) unstable; urgency=medium
+
+  * v0.9.729：搬家货运/婚庆摄影 18 组规则（含 host 口径同音集合）。
+
+ -- pinyin-ime maintainers <dev@example.com>  Mon, 28 Dec 2026 09:40:00 +0800
+
 pinyin-ime (0.9.728-1) unstable; urgency=medium
 
   * v0.9.728：宠物医院/健身私教 17 组规则。

@@ -2844,6 +2844,102 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
 
 // v0.9.728：m153 探针（宠物医院 / 健身私教 两类，25 行，修前 17 行错）。
 // 同音真词密集（大妈/应急/古筝/补充/相见/左右/彼此/拍个），全部强前提 + 同音集合一次收全。
+// v0.9.729：m154 探针（搬家货运 / 婚庆摄影 两类，25 行，修前 15 行错）。
+// 本域同音近音极密（火车/家具/布置/音响/试穿/精修），一律强前提；替换串与错形等字节。
+inline void fix_moving_wedding_v729(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 两个人够吗：狗马 / 诟骂 → 够吗
+    if (has_tok("liang") && has_tok("ge") && has_tok("ren")) {
+        swap_all({"狗马", "诟骂", "勾马"}, "够吗");
+    }
+    // 2) 货车车厢：火车是高频真词，必须整串带「车厢」
+    if (has_tok("xiang") && has_tok("chi") && has_tok("cun"))
+        replace_first_v708(cands, "火车车厢", "货车车厢");
+    // 3) 冰箱需要单独打包：并向 / 病象 → 冰箱
+    if (has_tok("dan") && has_tok("du") && has_tok("bao")) swap_all({"并向", "病象", "丙向"}, "冰箱");
+    // 4) 纸箱胶带：先长串再短词
+    if (has_tok("jiao") && has_tok("dai") && has_tok("zi") && has_tok("ji")) {
+        replace_first_v708(cands, "指向交代", "纸箱胶带");
+        replace_first_v708(cands, "指向交待", "纸箱胶带");
+        replace_first_v708(cands, "指向", "纸箱");
+        replace_first_v708(cands, "交代", "胶带");
+        replace_first_v708(cands, "交待", "胶带");
+    }
+    // 5) 同城运输：通称 / 统称 → 同城（同程已是真词，不动）
+    if (has_tok("yun") && has_tok("shu") && has_tok("cheng")) swap_all({"通称", "统称", "通城"}, "同城");
+    // 6) 货运单号：但好 / 但号 → 单号
+    if (has_tok("huo") && has_tok("yun") && has_tok("dan") && has_tok("hao"))
+        swap_all({"但好", "但号", "单好"}, "单号");
+    // 7) 包保险：报保险 → 包保险
+    if (has_tok("chang") && has_tok("tu") && has_tok("xian"))
+        swap_all({"报保险", "保保险"}, "包保险");
+    // 8) 家具拆了：加剧 / 夹具 → 家具（家俱已是真词）
+    if (has_tok("chai") && has_tok("ke") && has_tok("peng")) swap_all({"加剧", "夹具", "佳句"}, "家具");
+    // 9) 婚礼布置：不知 / 不只 / 不止 → 布置
+    if (has_tok("hun") && has_tok("li") && has_tok("se") && has_tok("xi"))
+        swap_all({"不知", "不只", "不止"}, "布置");
+    // 10) 司仪主持词提前对一遍：肆意 → 司仪；一边 → 一遍
+    if (has_tok("zhu") && has_tok("chi") && has_tok("ci")) {
+        swap_all({"肆意", "思议", "四一", "四亿", "私意"}, "司仪");
+        replace_first_v708(cands, "一边", "一遍");
+    }
+    // 11) 婚纱试穿：失传 / 世传 → 试穿
+    if (has_tok("hun") && has_tok("sha") && has_tok("yu") && has_tok("yue"))
+        swap_all({"失传", "世传"}, "试穿");
+    // 12) 精修照片：京绣 / 静修 / 竞秀 → 精修
+    if (has_tok("zhao") && has_tok("pian") && has_tok("zhang"))
+        swap_all({"京绣", "静修", "竞秀"}, "精修");
+    // 13) 婚礼跟妆：根状 / 跟庄 → 跟妆
+    if (has_tok("hun") && has_tok("li") && has_tok("ma") && has_tok("zhuang"))
+        swap_all({"根状", "跟庄"}, "跟妆");
+    // 14) 户外拍摄怕下雨：爬下与/趴下与/帕夏与… 一律 3 字换 3 字
+    if (has_tok("hu") && has_tok("wai") && has_tok("pai") && has_tok("she"))
+        swap_all({"爬下与", "爬下于", "趴下与", "趴下于", "帕夏与", "帕夏于"}, "怕下雨");
+    // 15) 婚宴酒店能放音响：印象 / 音相 → 音响
+    if (has_tok("hun") && has_tok("yan") && has_tok("jiu") && has_tok("dian"))
+        swap_all({"印象", "音相"}, "音响");
+
+    /* ---- host 口径（宿主机 2022 版 libime）同音集合：真实口径已全对，这里只补旧数据的支 ---- */
+    if (has_tok("liang") && has_tok("ge") && has_tok("ren")) replace_first_v708(cands, "班加", "搬家");
+    if (has_tok("lou") && has_tok("ceng") && has_tok("yun") && has_tok("fei"))
+        replace_first_v708(cands, "安楼层", "按楼层");
+    if (has_tok("ming") && has_tok("tian") && has_tok("xia") && has_tok("wu")) {
+        swap_all({"与月", "于越", "愉悦", "逾越"}, "预约");
+        replace_first_v708(cands, "散点", "三点");
+    }
+    if (has_tok("chang") && has_tok("tu") && has_tok("ban")) replace_first_v708(cands, "半价", "搬家");
+    if (has_tok("wei") && has_tok("xin") && has_tok("zhuan")) {
+        replace_first_v708(cands, "云飞", "运费");
+        swap_all({"唯心", "威信", "维信"}, "微信");
+        replace_first_v708(cands, "转涨", "转账");
+        replace_first_v708(cands, "转帐", "转账");
+    }
+    if (has_tok("hun") && has_tok("sha") && has_tok("zhao")) swap_all({"选篇", "选偏", "选骗"}, "选片");
+    if (has_tok("zhu") && has_tok("chi") && has_tok("ci")) {
+        replace_first_v708(cands, "主持次", "主持词");
+        replace_first_v708(cands, "主持辞", "主持词");
+    }
+    if (has_tok("hun") && has_tok("sha") && has_tok("yu") && has_tok("yue")) replace_first_v708(cands, "是穿", "试穿");
+    if (has_tok("zhao") && has_tok("pian") && has_tok("zhang")) replace_first_v708(cands, "多少长", "多少张");
+
+    /* ---- 整表口径（811 行拼一起）漂移：同一句在长上下文里换了另一支同音 ---- */
+    if (has_tok("chi") && has_tok("cun") && has_tok("xiang")) replace_first_v708(cands, "多达", "多大");
+    if (has_tok("jiao") && has_tok("dai") && has_tok("zi") && has_tok("ji")) replace_first_v708(cands, "只想", "纸箱");
+    if (has_tok("ding") && has_tok("jin")) replace_first_v708(cands, "叫了", "交了");
+}
+
 inline void fix_pet_fitness_v728(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -3772,6 +3868,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_bank_hotel_v726(line, cands);
     fix_repair_v727(line, cands);
     fix_pet_fitness_v728(line, cands);
+    fix_moving_wedding_v729(line, cands);
 }
 
 

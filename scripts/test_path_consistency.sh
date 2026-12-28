@@ -885,6 +885,31 @@ qin() {
         're shen bu chong fen rong yi la shang') echo "热身不充分容易拉伤" ;;
         'jian shen fang zhou mo ren duo') echo "健身房周末人多" ;;
         'qing gei wo pai ge xun lian ji hua') echo "请给我排个训练计划" ;;
+        'zhou mo ban jia shi fu liang ge ren gou ma') echo "周末搬家师傅两个人够吗" ;;
+        'huo che che xiang chi cun duo da') echo "货车车厢尺寸多大" ;;
+        'chai zhuang yi gui yao ling wai shou fei') echo "拆装衣柜要另外收费" ;;
+        'ban jia an lou ceng suan ban yun fei') echo "搬家按楼层算搬运费" ;;
+        'bing xiang xu yao dan du da bao gu ding') echo "冰箱需要单独打包固定" ;;
+        'zhi xiang jiao dai wo men zi ji mai') echo "纸箱胶带我们自己买" ;;
+        'tong cheng yun shu dang tian neng song dao') echo "同城运输当天能送到" ;;
+        'yu yue ming tian xia wu san dian fa che') echo "预约明天下午三点发车" ;;
+        'huo yun dan hao zai na li cha xun') echo "货运单号在哪里查询" ;;
+        'chang tu ban jia bao bao xian ma') echo "长途搬家包保险吗" ;;
+        'jia ju chai le zen me fang zhi ke peng') echo "家具拆了怎么防止磕碰" ;;
+        'dian ti tai xiao zhi neng zou lou ti') echo "电梯太小只能走楼梯" ;;
+        'yun fei yong wei xin hai shi zhuan zhang') echo "运费用微信还是转账" ;;
+        'hun li gen pai yi tian duo shao qian') echo "婚礼跟拍一天多少钱" ;;
+        'hun sha zhao xuan pian yao deng duo jiu') echo "婚纱照选片要等多久" ;;
+        'she ying shi dang tian ji dian dao xian chang') echo "摄影师当天几点到现场" ;;
+        'hun li bu zhi yong shen me se xi') echo "婚礼布置用什么色系" ;;
+        'si yi zhu chi ci ti qian dui yi bian') echo "司仪主持词提前对一遍" ;;
+        'hun sha shi chuan xu yao yu yue ma') echo "婚纱试穿需要预约吗" ;;
+        'jing xiu zhao pian yi gong gei duo shao zhang') echo "精修照片一共给多少张" ;;
+        'hun li gen zhuang bao han ma ma zhuang ma') echo "婚礼跟妆包含妈妈装吗" ;;
+        'hu wai pai she pa xia yu zen me ban') echo "户外拍摄怕下雨怎么办" ;;
+        'hun yan jiu dian neng fang yin xiang ma') echo "婚宴酒店能放音响吗" ;;
+        'xiang ce pai ban wo men zi ji xuan') echo "相册排版我们自己选" ;;
+        'ding jin jiao le neng tui ma') echo "定金交了能退吗" ;;
         *) return 1 ;;
     esac
 }

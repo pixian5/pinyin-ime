@@ -997,6 +997,31 @@ pao bu ji po du diao dao liu ji	跑步机坡度调到六级
 re shen bu chong fen rong yi la shang	热身不充分容易拉伤
 jian shen fang zhou mo ren duo	健身房周末人多
 qing gei wo pai ge xun lian ji hua	请给我排个训练计划
+zhou mo ban jia shi fu liang ge ren gou ma	周末搬家师傅两个人够吗
+huo che che xiang chi cun duo da	货车车厢尺寸多大
+chai zhuang yi gui yao ling wai shou fei	拆装衣柜要另外收费
+ban jia an lou ceng suan ban yun fei	搬家按楼层算搬运费
+bing xiang xu yao dan du da bao gu ding	冰箱需要单独打包固定
+zhi xiang jiao dai wo men zi ji mai	纸箱胶带我们自己买
+tong cheng yun shu dang tian neng song dao	同城运输当天能送到
+yu yue ming tian xia wu san dian fa che	预约明天下午三点发车
+huo yun dan hao zai na li cha xun	货运单号在哪里查询
+chang tu ban jia bao bao xian ma	长途搬家包保险吗
+jia ju chai le zen me fang zhi ke peng	家具拆了怎么防止磕碰
+dian ti tai xiao zhi neng zou lou ti	电梯太小只能走楼梯
+yun fei yong wei xin hai shi zhuan zhang	运费用微信还是转账
+hun li gen pai yi tian duo shao qian	婚礼跟拍一天多少钱
+hun sha zhao xuan pian yao deng duo jiu	婚纱照选片要等多久
+she ying shi dang tian ji dian dao xian chang	摄影师当天几点到现场
+hun li bu zhi yong shen me se xi	婚礼布置用什么色系
+si yi zhu chi ci ti qian dui yi bian	司仪主持词提前对一遍
+hun sha shi chuan xu yao yu yue ma	婚纱试穿需要预约吗
+jing xiu zhao pian yi gong gei duo shao zhang	精修照片一共给多少张
+hun li gen zhuang bao han ma ma zhuang ma	婚礼跟妆包含妈妈装吗
+hu wai pai she pa xia yu zen me ban	户外拍摄怕下雨怎么办
+hun yan jiu dian neng fang yin xiang ma	婚宴酒店能放音响吗
+xiang ce pai ban wo men zi ji xuan	相册排版我们自己选
+ding jin jiao le neng tui ma	定金交了能退吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
