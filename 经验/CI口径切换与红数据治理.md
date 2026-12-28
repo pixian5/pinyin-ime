@@ -540,3 +540,8 @@ preflight 用后者（`mode chroot` + `chroot 参考数据`，但二进制来自
 所以「build_channels 之后用 /src347 二进制复测」测到的还是旧代码，会误判为「新规则没生效」。
 真正的顺序只能是：改源码 → rebuild_gate_cli → build_channels。
 （若先 build_channels，必须再 rebuild_gate_cli 一次，否则探针看到的永远是上一版行为。）
+
+## v0.9.736（2026-12-28）单条 --batch 与全表期望是两条路径
+- 同一句 `wu xian yi jin jiao ma`：单条 `--batch` 在 wrapper-host 下 6 个候选全未被任何规则改动；全表 986 条 host 口径 0 不符。
+- 结论：**不能用单条采样结果推断全表门禁**（反之亦然）。单条用于看错形与 nbest，门禁结论只认全表三口径。
+- 该差异已记入 `docs/20261228-1830-下一步待实现-豆包.md` 第 1 条待查。
