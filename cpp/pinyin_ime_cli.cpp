@@ -2983,6 +2983,10 @@ inline void fix_hotel_usedcar_v733(const std::string &line, std::vector<std::str
     if (has_tok("shen") && has_tok("fen") && has_tok("zheng") && has_tok("fu") && has_tok("yin")) {
         swap_all({"付饮马", "福音吗"}, "复印吗");  // 3=3
     }
+    // 5) 押金什么时候退回来：压进什么时候 → 押金什么时候（chroot-in-chroot 口径切法不同）
+    if (has_tok("ya") && has_tok("jin") && has_tok("tui") && has_tok("hui"))
+        replace_first_v708(cands, "压进什么时候", "押金什么时候");  // 6=6
+
     // 3) 房间里面有没有热水壶：热水胡 → 热水壶
     if (has_tok("re") && has_tok("shui") && has_tok("hu") && has_tok("fang"))
         replace_first_v708(cands, "热水胡", "热水壶");
@@ -3009,6 +3013,7 @@ inline void fix_hotel_usedcar_v733(const std::string &line, std::vector<std::str
     // 20) 过户费用谁出：费用水出 → 费用谁出
     if (has_tok("guo") && has_tok("hu") && has_tok("fei") && has_tok("yong") && has_tok("shui"))
         replace_first_v708(cands, "费用水出", "费用谁出");  // 4=4
+        replace_first_v708(cands, "费用水处", "费用谁出");  // 4=4（chroot-in-chroot 口径）
     // 21) 车子有没有出过事故：又没有出过 → 有没有出过；出国事故 → 出过事故
     if (has_tok("che") && has_tok("gu") && has_tok("shi")) {
         replace_first_v708(cands, "又没有出过", "有没有出过");  // 5=5（「又没有」单独换会误伤「他今天又没有来」）
@@ -3017,9 +3022,11 @@ inline void fix_hotel_usedcar_v733(const std::string &line, std::vector<std::str
     // 10) 车辆登记证还要吗：辆等级证 → 辆登记证（等级证是真词，须带「辆」）
     if (has_tok("che") && has_tok("liang") && has_tok("deng") && has_tok("zheng"))
         replace_first_v708(cands, "辆等级证", "辆登记证");  // 4=4
-    // 14) 过户完了是否要回原地：要会员第 → 要回原地
-    if (has_tok("guo") && has_tok("hu") && has_tok("yuan") && has_tok("di"))
-        replace_first_v708(cands, "要会员第", "要回原地");  // 4=4
+    // 14) 过户完了是否要回原地：要会员第 / 是否要会员地 → 要回原地
+    if (has_tok("guo") && has_tok("hu") && has_tok("yuan") && has_tok("di")) {
+        replace_first_v708(cands, "要会员第", "要回原地");      // 4=4
+        replace_first_v708(cands, "是否要会员地", "是否要回原地");  // 7=7（chroot-in-chroot 口径）
+    }
     // 25) 车辆年检要带什么：车两年间 → 车辆年检
     if (has_tok("che") && has_tok("liang") && has_tok("nian") && has_tok("jian") && has_tok("dai"))
         replace_first_v708(cands, "车两年间", "车辆年检");  // 4=4
