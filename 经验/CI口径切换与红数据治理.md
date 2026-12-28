@@ -450,3 +450,23 @@ bash -c '! grep -rq "grep -m1 .^{." scripts/gate-status.sh scripts/ci-red-summar
 
 顺带记住的事实：本仓 `env=local` 的常态样本走的是宿主 2022 数据，`env=ci` 是 2024 数据，
 两边 lm 差 5MB。靠 `data` 列分基线只解决了「不要混算」，没解决「默认就不同源」。
+
+## 补：wrapper 的默认口径是 host，不是 chroot（v0.9.728 踩到）
+
+`/tmp/pinyin_ime_cli.sh`（由 `rebuild_gate_cli.sh` 生成）里：
+
+```bash
+if [ "${PINYIN_IME_GATE_DATA:-host}" = "chroot" ]; then
+    set -- "$CH/usr/lib/x86_64-linux-gnu/libime/zh_CN.lm" "$CH/usr/share/libime/sc.dict" "$@"
+fi
+```
+
+即**默认 host 口径（宿主机 2022 版 libime）**。只传 `PINYIN_IME_BENCH_CHROOT` 不会切数据，
+两次「native / chroot 口径一致」如果都没带 `PINYIN_IME_GATE_DATA=chroot`，等于两次都只测了 host，
+同音漂移会一直藏到 `preflight`（它内部自带 chroot 真实数据）才炸。
+
+**做法**：每轮至少显式跑两遍——
+- `bash scripts/path_consistency_test.sh`（host）
+- `PINYIN_IME_GATE_DATA=chroot bash scripts/path_consistency_test.sh`（真实 LM/dict）
+
+两遍都 0 不符才算口径过；preflight 仍要跑，因为它是第三道（自带重建 + 真实数据）。
