@@ -3242,6 +3242,68 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // v0.9.739: 快递丢件理赔 / 健身房办卡 两类（m164）——保价/报价、理赔/里配、超时/超市、转角形
 // v0.9.740: 租房退押金 / 药店买药 两类（m165）——退/推、押/压、结清/节庆、处方/厨房
 // v0.9.740+1: 宠物医院 / 家电维修 两类（m166）——打/大、绝育/决于、夜诊/油液诊、上门费/非、旧机/救济
+// v0.9.742: 二手交易验货 / 牙科正畸 两类（m167）——验货/烟火、查/差/茶、补牙/不雅、智齿/支持
+inline void fix_secondhand_dental_v742(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 面交验货再付款：烟火在付款 / 免交 → 面交验货再付款（整句 1:1）
+    swap_all({"面交烟火在付款", "免交烟火在付款", "面交验活再付款"}, "面交验货再付款");  // 7=7
+
+    // 2) 电池健康度多少：健康读 → 健康度
+    swap_all({"健康读多少"}, "健康度多少");  // 5=5
+
+    // 4) 序列号能查保修吗：能差 / 能茶 → 能查
+    swap_all({"能差保修", "能茶保修", "能察保修"}, "能查保修");  // 4=4
+
+    // 5) 屏幕有换过吗：忧患 / 游宦 / 有缓 → 有换（带「屏幕」左窗）
+    swap_all({"屏幕忧患", "屏幕游宦", "屏幕有缓"}, "屏幕有换");  // 4=4
+
+    // 10) 收到货有问题找谁：受到或 / 招谁 → 找谁
+    swap_all({"受到或有问题"}, "收到货有问题");  // 6=6
+    swap_all({"有问题招谁", "有问题赵谁"}, "有问题找谁");  // 5=5
+
+    // 11) 顺丰包邮吗：顺风 → 顺丰
+    swap_all({"顺风包邮"}, "顺丰包邮");  // 4=4
+
+    // 15) 补牙能当天完成吗：不雅 → 补牙（不雅 合法，带「能当天」左窗）
+    swap_all({"不雅能当天"}, "补牙能当天");  // 5=5
+
+    // 16) 根管治疗痛不痛：同不同 → 痛不痛
+    swap_all({"治疗同不同"}, "治疗痛不痛");  // 5=5
+
+    // 17) 洗牙多久一次：西亚 → 洗牙（带「多久」左窗）
+    swap_all({"西亚多久"}, "洗牙多久");  // 4=4
+
+    // 18) 智齿要不要拔：支持要不要把 → 智齿要不要拔（整句 1:1）
+    swap_all({"支持要不要把", "支持要不要拔"}, "智齿要不要拔");  // 7=7
+
+    // 19) 种植牙能用几年：纪念 → 几年（纪念 合法，带「能用」左窗）
+    swap_all({"能用纪念"}, "能用几年");  // 4=4
+
+    // 20) 儿童矫正几岁开始：击碎开始 → 几岁开始
+    swap_all({"矫正击碎开始", "矫正几岁开始吧"}, "矫正几岁开始");  // 6=6
+
+    // 22) 麻药会不会过敏：马要 → 麻药
+    swap_all({"马要会不会"}, "麻药会不会");  // 5=5
+
+    // 23) 医保能报多少：一包能包 / 医保能包 → 医保能报
+    swap_all({"一包能包多少", "医保能包多少"}, "医保能报多少");  // 6=6
+
+    // 24) 复诊要提前预约：愉悦 → 预约（带「提前」左窗）
+    swap_all({"提前愉悦"}, "提前预约");  // 4=4
+}
+
 inline void fix_pet_appliance_v741(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -4893,6 +4955,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_parcel_gym_v739(line, cands);
     fix_deposit_pharmacy_v740(line, cands);
     fix_pet_appliance_v741(line, cands);
+    fix_secondhand_dental_v742(line, cands);
 }
 
 

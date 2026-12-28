@@ -1,3 +1,11 @@
+pinyin-ime (0.9.742-1) unstable; urgency=medium
+
+  * v0.9.742：二手交易验货 / 牙科正畸 两类（m167，25 行探针），新增 fix_secondhand_dental_v742 18 组规则。
+  * 验货/烟火、查/差/茶、补牙/不雅、智齿/支持、洗牙/西亚、麻药/马要 等错形带左窗或整句 1:1。
+  * 期望表 1111 -> 1136；三口径 0 不符；单测 1275。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 00:40:00 +0800
+
 pinyin-ime (0.9.741-1) unstable; urgency=medium
 
   * v0.9.741：宠物医院 / 家电维修 两类（m166，25 行探针），新增 fix_pet_appliance_v741 20 组规则。

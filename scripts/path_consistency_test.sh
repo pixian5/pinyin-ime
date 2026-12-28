@@ -1192,6 +1192,31 @@ zhe jian yi fu chuan guo le neng tui ma	这件衣服穿过了能退吗
 shao le yi ge su liao dai	少了一个塑料袋
 fa piao yao yi qi ji hui qu	发票要一起寄回去
 shen qing tui kuan hou duo jiu chu li	申请退款后多久处理
+mian jiao yan huo zai fu kuan	面交验货再付款
+dian chi jian kang du duo shao	电池健康度多少
+you mei you chai xiu ji lu	有没有拆修记录
+xu lie hao neng cha bao xiu ma	序列号能查保修吗
+ping mu you huan guo ma	屏幕有换过吗
+zhi chi qi tian wu li you ma	支持七天无理由吗
+zou ping tai hai shi si xia zhuan zhang	走平台还是私下转账
+fa piao hai zai bu zai	发票还在不在
+pai xia duo jiu fa huo	拍下多久发货
+shou dao huo you wen ti zhao shei	收到货有问题找谁
+shun feng bao you ma	顺丰包邮吗
+ke yi dang mian ce shi ma	可以当面测试吗
+jiao zheng ya chi yao duo shao qian	矫正牙齿要多少钱
+ba ya yao bu yao pai pian zi	拔牙要不要拍片子
+bu ya neng dang tian wan cheng ma	补牙能当天完成吗
+gen guan zhi liao tong bu tong	根管治疗痛不痛
+xi ya duo jiu yi ci	洗牙多久一次
+zhi chi yao bu yao ba	智齿要不要拔
+zhong zhi ya neng yong ji nian	种植牙能用几年
+er tong jiao zheng ji sui kai shi	儿童矫正几岁开始
+ya tao duo jiu huan yi ci	牙套多久换一次
+ma yao hui bu hui guo min	麻药会不会过敏
+yi bao neng bao duo shao	医保能报多少
+fu zhen yao ti qian yu yue	复诊要提前预约
+ba ya hou neng chi dong xi ma	拔牙后能吃东西吗
 mao gou da yi miao yao duo shao qian	猫狗打疫苗要多少钱
 gou gou ou tu yao jian cha shen me	狗狗呕吐要检查什么
 jue yu shou shu yao yu yue ma	绝育手术要预约吗

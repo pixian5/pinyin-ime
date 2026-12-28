@@ -2794,6 +2794,14 @@ check "v741 打/大、费/非 带左窗" \
     bash -c 'grep -qF "猫狗大疫苗" cpp/pinyin_ime_cli.cpp && grep -qF "上门非怎么算" cpp/pinyin_ime_cli.cpp && grep -qF "芯片等级在" cpp/pinyin_ime_cli.cpp'
 check "v741 整句 1:1（拉稀断食 / 有夜诊 / 旧机回收）" \
     bash -c 'grep -qF "狗狗拉稀要断食吗" cpp/pinyin_ime_cli.cpp && grep -qF "宠物医院有夜诊吗" cpp/pinyin_ime_cli.cpp && grep -qF "旧机回收抵扣多少" cpp/pinyin_ime_cli.cpp'
+check "v742 二手/牙科 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_secondhand_dental_v742" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_secondhand_dental_v742(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_pet_appliance_v741(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v742 合法词带左窗（不雅/纪念/愉悦/西亚）" \
+    bash -c 'grep -qF "不雅能当天" cpp/pinyin_ime_cli.cpp && grep -qF "能用纪念" cpp/pinyin_ime_cli.cpp && grep -qF "提前愉悦" cpp/pinyin_ime_cli.cpp && grep -qF "西亚多久" cpp/pinyin_ime_cli.cpp'
+check "v742 整句 1:1（面交验货 / 智齿）" \
+    bash -c 'grep -qF "面交验货再付款" cpp/pinyin_ime_cli.cpp && grep -qF "智齿要不要拔" cpp/pinyin_ime_cli.cpp'
+check "v0.9.742 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "mian jiao yan huo zai fu kuan" scripts/path_consistency_test.sh && grep -qF "面交验货再付款" scripts/path_consistency_test.sh && grep -qF "jiao zheng ya chi yao duo shao qian" scripts/path_consistency_test.sh && grep -qF "矫正牙齿要多少钱" scripts/path_consistency_test.sh && grep -qF "zhi chi yao bu yao ba" scripts/path_consistency_test.sh && grep -qF "智齿要不要拔" scripts/path_consistency_test.sh && grep -qF "fu zhen yao ti qian yu yue" scripts/path_consistency_test.sh && grep -qF "复诊要提前预约" scripts/path_consistency_test.sh'
 check "v0.9.741 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "mao gou da yi miao yao duo shao qian" scripts/path_consistency_test.sh && grep -qF "猫狗打疫苗要多少钱" scripts/path_consistency_test.sh && grep -qF "xin pian deng ji zai na li ban" scripts/path_consistency_test.sh && grep -qF "芯片登记在哪里办" scripts/path_consistency_test.sh && grep -qF "jiu ji hui shou di kou duo shao" scripts/path_consistency_test.sh && grep -qF "旧机回收抵扣多少" scripts/path_consistency_test.sh && grep -qF "pei jian xu yao ding huo ji tian" scripts/path_consistency_test.sh && grep -qF "配件需要订货几天" scripts/path_consistency_test.sh'
 check "v0.9.740 期望在表内（8 条抽样）" \
