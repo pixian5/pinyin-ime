@@ -1192,6 +1192,31 @@ zhe jian yi fu chuan guo le neng tui ma	这件衣服穿过了能退吗
 shao le yi ge su liao dai	少了一个塑料袋
 fa piao yao yi qi ji hui qu	发票要一起寄回去
 shen qing tui kuan hou duo jiu chu li	申请退款后多久处理
+ya jin shen me shi hou tui	押金什么时候退
+fang dong shuo qiang mian you hua hen yao kou qian	房东说墙面有划痕要扣钱
+ti qian tui zu suan wei yue ma	提前退租算违约吗
+shui dian fei yao jie qing cai neng tui	水电费要结清才能退
+ya jin tiao diu le zen me ban	押金条丢了怎么办
+tui zu yao ti qian yi ge yue shuo	退租要提前一个月说
+zhong jie fei shi bu tui de	中介费是不退的
+men suo huai le suan shei de	门锁坏了算谁的
+ya jin qi tian zhi nei dao zhang	押金七天之内到账
+yao bu yao qing bao jie da sao	要不要请保洁打扫
+zu fang he tong dao qi zi dong xu ma	租房合同到期自动续吗
+wo xia zhou jiu ban zou	我下周就搬走
+zhe ge yao yi bao neng bao xiao ma	这个药医保能报销吗
+you mei you fu zuo yong xiao de	有没有副作用小的
+yi tian chi ji ci yi ci ji pian	一天吃几次一次几片
+yun fu neng chi ma	孕妇能吃吗
+xu yao chu fang ma	需要处方吗
+you mei you pian yi dian de	有没有便宜点的
+bao zhi qi dao shen me shi hou	保质期到什么时候
+zhe ge yao fang bing xiang ma	这个药放冰箱吗
+er tong ji liang jian ban	儿童剂量减半
+yi tian zui duo chi ji li	一天最多吃几粒
+zhong yao yao ji kou ma	中药要忌口吗
+chi le hui fan kun ma	吃了会犯困吗
+neng yong yi bao ka mai ma	能用医保卡买吗
 wo de kuai di diu le	我的快递丢了
 ke yi shen qing li pei ma	可以申请理赔吗
 bao jia duo shao an zhao shen me biao zhun	保价多少按照什么标准

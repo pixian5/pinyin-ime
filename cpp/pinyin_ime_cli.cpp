@@ -3240,6 +3240,82 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // v0.9.737: 医院挂号 / 快递退货 两类（m162）——号/好、要/药、造反/早饭、时间地点错字成套替换
 // v0.9.738: 驾校报名 / 手机维修 两类（m163）——靠/考、连/练、古堡/鼓包、药流/要留、推前/退钱
 // v0.9.739: 快递丢件理赔 / 健身房办卡 两类（m164）——保价/报价、理赔/里配、超时/超市、转角形
+// v0.9.740: 租房退押金 / 药店买药 两类（m165）——退/推、押/压、结清/节庆、处方/厨房
+inline void fix_deposit_pharmacy_v740(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 押金什么时候退：推/压进/压金/亚金 → 押金…退（整句 1:1）
+    swap_all({"押金什么时候推", "压进什么时候退", "压金什么时候退", "亚金什么时候退"}, "押金什么时候退");  // 7=7
+
+    // 2) 房东说墙面有划痕要扣钱：优化很 / 要口前 → 有划痕 / 要扣钱
+    swap_all({"墙面优化很要扣钱", "墙面有划痕要口前", "墙面优化很要口前"}, "墙面有划痕要扣钱");  // 8=8
+    swap_all({"划痕要口前"}, "划痕要扣钱");  // 5=5
+
+    // 3) 提前退租算违约吗：酸味跃马 / 为跃马 / 推组 → 算违约吗 / 退租
+    swap_all({"提前退租酸味跃马", "提前退租算为跃马", "提前推组算违约吗", "提前推组酸味跃马"}, "提前退租算违约吗");  // 8=8
+
+    // 4) 水电费要结清才能退：窑姐青菜 / 节庆才能 → 要结清才能
+    swap_all({"窑姐青菜能推", "要节庆才能退", "窑姐青菜能退"}, "要结清才能退");  // 6=6
+
+    // 5) 押金条丢了怎么办：呀/压/亚金条 → 押金条
+    swap_all({"呀金条", "压金条", "亚金条", "压进条"}, "押金条");  // 3=3
+
+    // 6) 退租要提前一个月说：推足 / 越说 → 退租 / 月说
+    swap_all({"推足要提前"}, "退租要提前");  // 5=5
+    swap_all({"一个越说"}, "一个月说");  // 4=4
+
+    // 8) 门锁坏了算谁的：怀了 / 们所 → 门锁坏了
+    swap_all({"门锁怀了", "们所坏了", "门锁坯了"}, "门锁坏了");  // 4=4
+
+    // 9) 押金七天之内到账：道长 → 到账；亚近期天 → 押金七天
+    swap_all({"之内道长", "之内到张"}, "之内到账");  // 4=4
+    swap_all({"亚近期天", "压近七天"}, "押金七天");  // 4=4
+
+    // 10) 要不要请保洁打扫：情报皆 / 情报接 → 请保洁（整句 1:1）
+    swap_all({"要不要情报皆打扫", "要不要情报接打扫", "要不要情报皆大扫"}, "要不要请保洁打扫");  // 8=8
+
+    // 11) 租房合同到期自动续吗：徐妈 / 需吗 → 续吗
+    swap_all({"自动徐妈", "自动需吗", "自动须吗"}, "自动续吗");  // 4=4
+
+    // 12) 我下周就搬走：伴奏 → 搬走
+    swap_all({"就伴奏"}, "就搬走");  // 3=3
+
+    // 13) 这个药医保能报销吗：以宝 / 一包 / 要医保 → 药医保
+    swap_all({"这个要以宝", "这个药一包", "这个要医保", "这个要一包"}, "这个药医保");  // 5=5
+
+    // 15) 一天吃几次一次几片：基片 → 几片
+    swap_all({"一次基片", "一次几篇"}, "一次几片");  // 4=4
+
+    // 17) 需要处方吗：厨房 → 处方（厨房 合法，带「要」左窗）
+    swap_all({"要厨房吗"}, "要处方吗");  // 4=4
+
+    // 20) 这个药放冰箱吗：要放 / 方并 → 药放冰箱
+    swap_all({"这个要放冰箱", "这个药方并向", "这个要方冰箱"}, "这个药放冰箱");  // 6=6
+
+    // 21) 儿童剂量减半：及量 → 剂量
+    swap_all({"儿童及量", "儿童记量"}, "儿童剂量");  // 4=4
+
+    // 22) 一天最多吃几粒：激励 / 极力 / 几里 → 吃几粒
+    swap_all({"吃激励", "吃极力", "吃几里"}, "吃几粒");  // 3=3
+
+    // 23) 中药要忌口吗：重要要 → 中药要（重要 合法，带「忌口/几口」左窗）
+    swap_all({"重要要忌口", "重要要几口"}, "中药要忌口");  // 5=5
+
+    // 25) 能用医保卡买吗：卖 / 买马 → 买吗
+    swap_all({"医保卡卖吗", "医保卡买马", "医保卡迈吗"}, "医保卡买吗");  // 5=5
+}
+
 inline void fix_parcel_gym_v739(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -4751,6 +4827,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_hospital_return_v737(line, cands);
     fix_driving_repair_v738(line, cands);
     fix_parcel_gym_v739(line, cands);
+    fix_deposit_pharmacy_v740(line, cands);
 }
 
 

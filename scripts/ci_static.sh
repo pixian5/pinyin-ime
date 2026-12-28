@@ -2782,6 +2782,14 @@ check "v739 合法词带左窗（报价/潮湿/超市/门为）" \
     bash -c 'grep -qF "报价多少按照" cpp/pinyin_ime_cli.cpp && grep -qF "包裹已经潮湿了" cpp/pinyin_ime_cli.cpp && grep -qF "包裹已经超市了" cpp/pinyin_ime_cli.cpp && grep -qF "放在门为" cpp/pinyin_ime_cli.cpp'
 check "v739 整句 1:1（单上没签字 / 游泳池几点 / 加钱）" \
     bash -c 'grep -qF "单上没签字是谁的责任" cpp/pinyin_ime_cli.cpp && grep -qF "游泳池几点开门" cpp/pinyin_ime_cli.cpp && grep -qF "私人教练要加钱吗" cpp/pinyin_ime_cli.cpp'
+check "v740 押金/药店 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_deposit_pharmacy_v740" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_deposit_pharmacy_v740(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_parcel_gym_v739(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v740 押/压、退/推 带左窗或整句" \
+    bash -c 'grep -qF "压进什么时候退" cpp/pinyin_ime_cli.cpp && grep -qF "押金什么时候退" cpp/pinyin_ime_cli.cpp && grep -qF "之内到张" cpp/pinyin_ime_cli.cpp && grep -qF "压近七天" cpp/pinyin_ime_cli.cpp'
+check "v740 合法词保护（厨房/重要/动画 带左窗）" \
+    bash -c 'grep -qF "要厨房吗" cpp/pinyin_ime_cli.cpp && grep -qF "重要要忌口" cpp/pinyin_ime_cli.cpp'
+check "v0.9.740 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "ya jin shen me shi hou tui" scripts/path_consistency_test.sh && grep -qF "押金什么时候退" scripts/path_consistency_test.sh && grep -qF "xu yao chu fang ma" scripts/path_consistency_test.sh && grep -qF "需要处方吗" scripts/path_consistency_test.sh && grep -qF "er tong ji liang jian ban" scripts/path_consistency_test.sh && grep -qF "儿童剂量减半" scripts/path_consistency_test.sh && grep -qF "neng yong yi bao ka mai ma" scripts/path_consistency_test.sh && grep -qF "能用医保卡买吗" scripts/path_consistency_test.sh'
 check "v0.9.739 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "ke yi shen qing li pei ma" scripts/path_consistency_test.sh && grep -qF "可以申请理赔吗" scripts/path_consistency_test.sh && grep -qF "you yong chi ji dian kai men" scripts/path_consistency_test.sh && grep -qF "游泳池几点开门" scripts/path_consistency_test.sh && grep -qF "si ren jiao lian yao jia qian ma" scripts/path_consistency_test.sh && grep -qF "私人教练要加钱吗" scripts/path_consistency_test.sh && grep -qF "song da di zhi xie cuo le" scripts/path_consistency_test.sh && grep -qF "送达地址写错了" scripts/path_consistency_test.sh'
 check "v0.9.738 期望在表内（8 条抽样）" \
