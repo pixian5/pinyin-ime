@@ -2800,6 +2800,14 @@ check "v742 合法词带左窗（不雅/纪念/愉悦/西亚）" \
     bash -c 'grep -qF "不雅能当天" cpp/pinyin_ime_cli.cpp && grep -qF "能用纪念" cpp/pinyin_ime_cli.cpp && grep -qF "提前愉悦" cpp/pinyin_ime_cli.cpp && grep -qF "西亚多久" cpp/pinyin_ime_cli.cpp'
 check "v742 整句 1:1（面交验货 / 智齿）" \
     bash -c 'grep -qF "面交验货再付款" cpp/pinyin_ime_cli.cpp && grep -qF "智齿要不要拔" cpp/pinyin_ime_cli.cpp'
+check "v743 电讯/装修 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_telecom_renovation_v743" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_telecom_renovation_v743(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_secondhand_dental_v742(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v743 合法词带左窗（流量涌潮/不能该当/墙面控股）" \
+    bash -c 'grep -qF "流量涌潮了" cpp/pinyin_ime_cli.cpp && grep -qF "不能该当" cpp/pinyin_ime_cli.cpp && grep -qF "墙面有控股" cpp/pinyin_ime_cli.cpp'
+check "v743 整句 1:1（尾款留 / 打孔把线 / 瓷砖缝）" \
+    bash -c 'grep -qF "尾款六百分之五" cpp/pinyin_ime_cli.cpp && grep -qF "打孔八仙打断" cpp/pinyin_ime_cli.cpp && grep -qF "瓷砖风部队起" cpp/pinyin_ime_cli.cpp'
+check "v0.9.743 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "liu liang yong chao le zen me suan" scripts/path_consistency_test.sh && grep -qF "流量用超了怎么算" scripts/path_consistency_test.sh && grep -qF "wei kuan liu bai fen zhi wu" scripts/path_consistency_test.sh && grep -qF "尾款留百分之五" scripts/path_consistency_test.sh && grep -qF "ting ji bao hao zen me ban li" scripts/path_consistency_test.sh && grep -qF "停机保号怎么办理" scripts/path_consistency_test.sh && grep -qF "da kong ba xian da duan le" scripts/path_consistency_test.sh && grep -qF "打孔把线打断了" scripts/path_consistency_test.sh'
 check "v0.9.742 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "mian jiao yan huo zai fu kuan" scripts/path_consistency_test.sh && grep -qF "面交验货再付款" scripts/path_consistency_test.sh && grep -qF "jiao zheng ya chi yao duo shao qian" scripts/path_consistency_test.sh && grep -qF "矫正牙齿要多少钱" scripts/path_consistency_test.sh && grep -qF "zhi chi yao bu yao ba" scripts/path_consistency_test.sh && grep -qF "智齿要不要拔" scripts/path_consistency_test.sh && grep -qF "fu zhen yao ti qian yu yue" scripts/path_consistency_test.sh && grep -qF "复诊要提前预约" scripts/path_consistency_test.sh'
 check "v0.9.741 期望在表内（8 条抽样）" \

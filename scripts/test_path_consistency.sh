@@ -1235,6 +1235,31 @@ qin() {
         'zhan dian ji dian kai men') echo "站点几点开门" ;;
         'qu jian ma yao kan shen fen zheng ma') echo "取件码要看身份证吗" ;;
         'ji jian ji tian neng dao') echo "寄件几天能到" ;;
+        'wo de tao can neng gai ma') echo "我的套餐能改吗" ;;
+        'liu liang yong chao le zen me suan') echo "流量用超了怎么算" ;;
+        'gai tao can xia ge yue sheng xiao') echo "改套餐下个月生效" ;;
+        'xie hao zhuan wang yao shen me tiao jian') echo "携号转网要什么条件" ;;
+        'kuan dai neng bu neng yi qi ban') echo "宽带能不能一起办" ;;
+        'fu ka hai yao shou yue zu ma') echo "副卡还要收月租吗" ;;
+        'lao yong hu you mei you you hui') echo "老用户有没有优惠" ;;
+        'he yue qi nei bu neng gai dang') echo "合约期内不能改档" ;;
+        'ting ji bao hao zen me ban li') echo "停机保号怎么办理" ;;
+        'qian fei duo shao neng cha ma') echo "欠费多少能查吗" ;;
+        'liang hao yao bu yao yu cun') echo "靓号要不要预存" ;;
+        'sao rao dian hua zen me ping bi') echo "骚扰电话怎么屏蔽" ;;
+        'yan shou he ge zai fu wei kuan') echo "验收合格再付尾款" ;;
+        'qiang mian you kong gu yao fan gong') echo "墙面有空鼓要返工" ;;
+        'ci zhuan feng bu dui qi') echo "瓷砖缝不对齐" ;;
+        'shui guan da ya ce shi guo le ma') echo "水管打压测试过了吗" ;;
+        'dian lu yao zou du li hui lu') echo "电路要走独立回路" ;;
+        'bao xiu liang nian hai shi wu nian') echo "保修两年还是五年" ;;
+        'wei kuan liu bai fen zhi wu') echo "尾款留百分之五" ;;
+        'jia quan chao biao yao zhi li') echo "甲醛超标要治理" ;;
+        'kai guan wei zhi zhuang fan le') echo "开关位置装反了" ;;
+        'di lou fan wei zen me ban') echo "地漏返味怎么办" ;;
+        'zeng xiang fei yong mei ti qian shuo') echo "增项费用没提前说" ;;
+        'yan shou dan yao shuang fang qian zi') echo "验收单要双方签字" ;;
+        'da kong ba xian da duan le') echo "打孔把线打断了" ;;
         *) return 1 ;;
     esac
 }
