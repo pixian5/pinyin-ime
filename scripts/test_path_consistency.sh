@@ -1385,6 +1385,31 @@ qin() {
         'guo hu wan cheng hou ru he cha kan xin zhang hu') echo "过户完成后如何查看新账户" ;;
         'yuan lai de zi dong kou kuan hui bu hui bei qu xiao') echo "原来的自动扣款会不会被取消" ;;
         'qing wen guo hu yao deng ji ge gong zuo ri') echo "请问过户要等几个工作日" ;;
+        'kuai di hai mei fa chu neng gai di zhi ma') echo "快递还没发出能改地址吗" ;;
+        'wo xiang ba shou jian di zhi huan cheng gong si') echo "我想把收件地址换成公司" ;;
+        'gai di zhi yao bu yao jia qian') echo "改地址要不要加钱" ;;
+        'gang xia dan jiu neng gai ma') echo "刚下单就能改吗" ;;
+        'gai di zhi hui bu hui ying xiang song da shi jian') echo "改地址会不会影响送达时间" ;;
+        'kuai di yi jing zai lu shang le neng gai ma') echo "快递已经在路上了能改吗" ;;
+        'wo tian cuo le shou ji hao zen me ban') echo "我填错了手机号怎么办" ;;
+        'gai di zhi xu yao lian xi kuai di yuan ma') echo "改地址需要联系快递员吗" ;;
+        'tong cheng gai di zhi duo jiu neng dao') echo "同城改地址多久能到" ;;
+        'gai di zhi hou yuan lai de di zhi hai hui song ma') echo "改地址后原来的地址还会送吗" ;;
+        'wo neng bu neng zi ji qu dian li qu') echo "我能不能自己去店里取" ;;
+        'gai di zhi you ci shu xian zhi ma') echo "改地址有次数限制吗" ;;
+        'min su ti qian tui ding yao kou qian ma') echo "民宿提前退订要扣钱吗" ;;
+        'ru zhu qian san tian qu xiao neng tui duo shao') echo "入住前三天取消能退多少" ;;
+        'yu ding hou fa xian fang jian bu he shi neng tui ma') echo "预订后发现房间不合适能退吗" ;;
+        'min su tui ding zheng ce zai na li kan') echo "民宿退订政策在哪里看" ;;
+        'yin wei tian qi yuan yin neng mian fei tui ma') echo "因为天气原因能免费退吗" ;;
+        'wo ding cuo ri qi le ke yi gai ma') echo "我订错日期了可以改吗" ;;
+        'tui ding hou ya jin duo jiu dao zhang') echo "退订后押金多久到账" ;;
+        'min su shuo bu neng tui zhe he fa ma') echo "民宿说不能退这合法吗" ;;
+        'ping tai ke yi bang wo xie tiao tui kuan ma') echo "平台可以帮我协调退款吗" ;;
+        'wo yi jing zhu le yi wan hai neng tui sheng xia de ma') echo "我已经住了一晚还能退剩下的吗" ;;
+        'tui ding shen qing ti jiao hou duo jiu sheng xiao') echo "退订申请提交后多久生效" ;;
+        'min su fang dong ju jue tui kuan zen me ban') echo "民宿房东拒绝退款怎么办" ;;
+        'ru zhu dang tian qu xiao yao kou duo shao') echo "入住当天取消要扣多少" ;;
         *) return 1 ;;
     esac
 }

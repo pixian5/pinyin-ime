@@ -575,3 +575,9 @@ preflight 用后者（`mode chroot` + `chroot 参考数据`，但二进制来自
 ## v0.9.748（2026-12-29）ci_static 加 check / 文档索引插入两处格式坑
 - **ci_static 新增 check**：用 Python 三引号字符串拼 `bash -c '...'` 时，若正文结尾紧贴定界符（`...test.sh'''`），结尾单引号会被三引号吃掉，`bash -n` 才报 `unexpected EOF looking for matching '`，而逐条 ✅ 输出仍旧全绿（因为 bash 逐行执行到断点前都跑完了）。做法：新增 check 后先 `bash -n scripts/ci_static.sh`，再跑全量。
 - **文档索引**：`文档索引.md` 的条目必须是**表格行** `| [<文件名>](docs/<文件名>) | 摘要 | 说明 |`，`scripts/check_docs_trail.py` 用正则 `INDEX_ROW` 只认这种；写成 `- [名](path) — 说明` 的列表行会被判 `index 0/3 | verdict index`（而 `check_docs_index.py` 仍报 OK，两个检查口径不同，必须两个都跑）。
+
+## v0.9.749（2026-12-29）规则表「等字节」护栏与 14 条历史死规则
+- `replace_first_v708` 按**字节数**判等（`w.size()!=r.size()` 直接 return），中文错 1 个字就整条规则静默失效：编译不报错、单测不报错，只表现为「改了跟没改一样」。
+- 新增 `scripts/check_swap_len.py`（扫描 swap_all / replace_first_v708 调用，按**字符数**（非字节）比对）+ `scripts/test_swap_len.sh`（等长通过 / 超基线失败 / 未超基线通过），已进 ci_static。
+- 首次扫描出 14 条从未生效的历史规则（v739–v746），正确句都已在期望表且三口径 0 不符 → 只登记（`--max 14` 基线）不启用，避免擅自改变产品行为；新增未超基线仍会判红。
+- 注意：ci_static 有一条既有 check 要求「门禁热点脚本的 python 调用都带 `-S`」，新增的 python 调用必须写 `python3 -S ...`，否则这条旧 check 会红。

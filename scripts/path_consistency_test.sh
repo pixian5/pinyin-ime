@@ -1497,6 +1497,31 @@ fang wu mai mai he tong xu yao fu shang ma	房屋买卖合同需要附上吗
 guo hu wan cheng hou ru he cha kan xin zhang hu	过户完成后如何查看新账户
 yuan lai de zi dong kou kuan hui bu hui bei qu xiao	原来的自动扣款会不会被取消
 qing wen guo hu yao deng ji ge gong zuo ri	请问过户要等几个工作日
+kuai di hai mei fa chu neng gai di zhi ma	快递还没发出能改地址吗
+wo xiang ba shou jian di zhi huan cheng gong si	我想把收件地址换成公司
+gai di zhi yao bu yao jia qian	改地址要不要加钱
+gang xia dan jiu neng gai ma	刚下单就能改吗
+gai di zhi hui bu hui ying xiang song da shi jian	改地址会不会影响送达时间
+kuai di yi jing zai lu shang le neng gai ma	快递已经在路上了能改吗
+wo tian cuo le shou ji hao zen me ban	我填错了手机号怎么办
+gai di zhi xu yao lian xi kuai di yuan ma	改地址需要联系快递员吗
+tong cheng gai di zhi duo jiu neng dao	同城改地址多久能到
+gai di zhi hou yuan lai de di zhi hai hui song ma	改地址后原来的地址还会送吗
+wo neng bu neng zi ji qu dian li qu	我能不能自己去店里取
+gai di zhi you ci shu xian zhi ma	改地址有次数限制吗
+min su ti qian tui ding yao kou qian ma	民宿提前退订要扣钱吗
+ru zhu qian san tian qu xiao neng tui duo shao	入住前三天取消能退多少
+yu ding hou fa xian fang jian bu he shi neng tui ma	预订后发现房间不合适能退吗
+min su tui ding zheng ce zai na li kan	民宿退订政策在哪里看
+yin wei tian qi yuan yin neng mian fei tui ma	因为天气原因能免费退吗
+wo ding cuo ri qi le ke yi gai ma	我订错日期了可以改吗
+tui ding hou ya jin duo jiu dao zhang	退订后押金多久到账
+min su shuo bu neng tui zhe he fa ma	民宿说不能退这合法吗
+ping tai ke yi bang wo xie tiao tui kuan ma	平台可以帮我协调退款吗
+wo yi jing zhu le yi wan hai neng tui sheng xia de ma	我已经住了一晚还能退剩下的吗
+tui ding shen qing ti jiao hou duo jiu sheng xiao	退订申请提交后多久生效
+min su fang dong ju jue tui kuan zen me ban	民宿房东拒绝退款怎么办
+ru zhu dang tian qu xiao yao kou duo shao	入住当天取消要扣多少
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
