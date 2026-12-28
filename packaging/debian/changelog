@@ -1,3 +1,11 @@
+pinyin-ime (0.9.744-1) unstable; urgency=medium
+
+  * v0.9.744：快递驿站取件 / 燃气报装安检 两类（m169，25 行探针），新增 fix_parcelstation_gas_v744 24 组规则。
+  * 驿站/防疫站、取件码/区间码、停气/挺起、燃气/染钱庄 等错形按等字节 1:1 修正。
+  * 期望表 1161 -> 1186；三口径 0 不符；单测 1275。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 03:10:00 +0800
+
 pinyin-ime (0.9.743-1) unstable; urgency=medium
 
   * v0.9.743：手机套餐改档 / 装修验收尾款 两类（m168，25 行探针），新增 fix_telecom_renovation_v743 24 组规则。

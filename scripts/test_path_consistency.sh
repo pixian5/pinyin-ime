@@ -1260,6 +1260,31 @@ qin() {
         'zeng xiang fei yong mei ti qian shuo') echo "增项费用没提前说" ;;
         'yan shou dan yao shuang fang qian zi') echo "验收单要双方签字" ;;
         'da kong ba xian da duan le') echo "打孔把线打断了" ;;
+        'kuai di yi zhan neng dai shou ma') echo "快递驿站能代收吗" ;;
+        'qu jian ma wang ji le zen me ban') echo "取件码忘记了怎么办" ;;
+        'ji jian yi zhi fang zai yi zhan ji tian') echo "寄件一直放在驿站几天" ;;
+        'yao dai shen fen zheng cai neng qu ma') echo "要带身份证才能取吗" ;;
+        'kuai di chao shi le hai neng qu ma') echo "快递超时了还能取吗" ;;
+        'kuai jian yao chong xin da dan ma') echo "快件要重新打单吗" ;;
+        'tui huo bao guo fang zai dian li xing ma') echo "退货包裹放在店里行吗" ;;
+        'yi zhan ji dian kai men ji dian guan') echo "驿站几点开门几点关" ;;
+        'zhe ge xiao qu neng bu neng an zhuang ran qi') echo "这个小区能不能安装燃气" ;;
+        'ran qi kai tong yao jiao duo shao fei') echo "燃气开通要交多少费" ;;
+        'ran qi bi lu yao ding qi jian cha ma') echo "燃气壁炉要定期检查吗" ;;
+        'lou shang mei zhuang ran qi bao jing le') echo "楼上没装燃气报警了" ;;
+        'ran qi fei yue jiao hui bu hui ting qi') echo "燃气费越交会不会停气" ;;
+        'zao ju guan lu yao geng huan ma') echo "灶具管路要更换吗" ;;
+        'ruan guan neng bu neng zi ji huan') echo "软管能不能自己换" ;;
+        'an zhuang ran qi biao yao yu yue ma') echo "安装燃气表要预约吗" ;;
+        'ran qi re shui qi da bu zhao huo') echo "燃气热水器打不着火" ;;
+        'chu fang yao she zhi ran qi bao jing ma') echo "厨房要设置燃气报警吗" ;;
+        'shi nei guan dao lou qi zen me ban') echo "室内管道漏气怎么办" ;;
+        'xia tian yong qi liang hui bu hui zhang') echo "夏天用气量会不会涨" ;;
+        'huan biao xu yao ting qi ji tian') echo "换表需要停气几天" ;;
+        'ran qi guan dao duo jiu jian cha yi ci') echo "燃气管道多久检查一次" ;;
+        'yan qi jian ce zi fei hai shi mian fei') echo "燃气检测自费还是免费" ;;
+        'gong nuan qi shi fou xu yao fang dong') echo "供暖气是否需要防冻" ;;
+        'shen qing ran qi yao duo jiu neng tong') echo "申请燃气要多久能通" ;;
         *) return 1 ;;
     esac
 }

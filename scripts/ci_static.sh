@@ -2800,6 +2800,14 @@ check "v742 合法词带左窗（不雅/纪念/愉悦/西亚）" \
     bash -c 'grep -qF "不雅能当天" cpp/pinyin_ime_cli.cpp && grep -qF "能用纪念" cpp/pinyin_ime_cli.cpp && grep -qF "提前愉悦" cpp/pinyin_ime_cli.cpp && grep -qF "西亚多久" cpp/pinyin_ime_cli.cpp'
 check "v742 整句 1:1（面交验货 / 智齿）" \
     bash -c 'grep -qF "面交验货再付款" cpp/pinyin_ime_cli.cpp && grep -qF "智齿要不要拔" cpp/pinyin_ime_cli.cpp'
+check "v744 驿站/燃气 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_parcelstation_gas_v744" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_parcelstation_gas_v744(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_telecom_renovation_v743(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v744 合法词带左窗（快递驿站/燃气管道/室内管道）" \
+    bash -c 'grep -qF "快递驿站能代收吗" cpp/pinyin_ime_cli.cpp && grep -qF "燃气管道多久检查" cpp/pinyin_ime_cli.cpp && grep -qF "管道漏气" cpp/pinyin_ime_cli.cpp'
+check "v744 整句 1:1（燃气费越交 / 灶具管路）" \
+    bash -c 'grep -qF "燃气飞跃叫会不会停气" cpp/pinyin_ime_cli.cpp && grep -qF "造句管路要更换吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.744 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "kuai di yi zhan neng dai shou ma" scripts/path_consistency_test.sh && grep -qF "快递驿站能代收吗" scripts/path_consistency_test.sh && grep -qF "ran qi bi lu yao ding qi jian cha ma" scripts/path_consistency_test.sh && grep -qF "燃气壁炉要定期检查吗" scripts/path_consistency_test.sh && grep -qF "huan biao xu yao ting qi ji tian" scripts/path_consistency_test.sh && grep -qF "换表需要停气几天" scripts/path_consistency_test.sh && grep -qF "ran qi guan dao duo jiu jian cha yi ci" scripts/path_consistency_test.sh && grep -qF "燃气管道多久检查一次" scripts/path_consistency_test.sh'
 check "v743 电讯/装修 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_telecom_renovation_v743" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_telecom_renovation_v743(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_secondhand_dental_v742(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v743 合法词带左窗（流量涌潮/不能该当/墙面控股）" \

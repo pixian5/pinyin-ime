@@ -1372,6 +1372,31 @@ di lou fan wei zen me ban	地漏返味怎么办
 zeng xiang fei yong mei ti qian shuo	增项费用没提前说
 yan shou dan yao shuang fang qian zi	验收单要双方签字
 da kong ba xian da duan le	打孔把线打断了
+kuai di yi zhan neng dai shou ma	快递驿站能代收吗
+qu jian ma wang ji le zen me ban	取件码忘记了怎么办
+ji jian yi zhi fang zai yi zhan ji tian	寄件一直放在驿站几天
+yao dai shen fen zheng cai neng qu ma	要带身份证才能取吗
+kuai di chao shi le hai neng qu ma	快递超时了还能取吗
+kuai jian yao chong xin da dan ma	快件要重新打单吗
+tui huo bao guo fang zai dian li xing ma	退货包裹放在店里行吗
+yi zhan ji dian kai men ji dian guan	驿站几点开门几点关
+zhe ge xiao qu neng bu neng an zhuang ran qi	这个小区能不能安装燃气
+ran qi kai tong yao jiao duo shao fei	燃气开通要交多少费
+ran qi bi lu yao ding qi jian cha ma	燃气壁炉要定期检查吗
+lou shang mei zhuang ran qi bao jing le	楼上没装燃气报警了
+ran qi fei yue jiao hui bu hui ting qi	燃气费越交会不会停气
+zao ju guan lu yao geng huan ma	灶具管路要更换吗
+ruan guan neng bu neng zi ji huan	软管能不能自己换
+an zhuang ran qi biao yao yu yue ma	安装燃气表要预约吗
+ran qi re shui qi da bu zhao huo	燃气热水器打不着火
+chu fang yao she zhi ran qi bao jing ma	厨房要设置燃气报警吗
+shi nei guan dao lou qi zen me ban	室内管道漏气怎么办
+xia tian yong qi liang hui bu hui zhang	夏天用气量会不会涨
+huan biao xu yao ting qi ji tian	换表需要停气几天
+ran qi guan dao duo jiu jian cha yi ci	燃气管道多久检查一次
+yan qi jian ce zi fei hai shi mian fei	燃气检测自费还是免费
+gong nuan qi shi fou xu yao fang dong	供暖气是否需要防冻
+shen qing ran qi yao duo jiu neng tong	申请燃气要多久能通
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
