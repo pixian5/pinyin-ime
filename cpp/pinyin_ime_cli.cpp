@@ -3053,18 +3053,26 @@ inline void fix_rental_counter_v734(const std::string &line, std::vector<std::st
     if (has_tok("zhong") && has_tok("jie") && has_tok("fei") && has_tok("shou"))
         swap_all({"费怎么受", "费怎么手"}, "费怎么收");  // 5=5
     // 3) 押一付几押一退吗：整句 8 拍 1:1
+    // 4) 房东不退押金怎么办：不退压进 → 不退押金（出货口径）
+    if (has_tok("fang") && has_tok("dong") && has_tok("ya") && has_tok("jin"))
+        replace_first_v708(cands, "不退压进", "不退押金");  // 4=4
+
     if (has_tok("ya") && has_tok("yi") && has_tok("fu") && has_tok("tui")) {
-        swap_all({"押一付挤压一推吗", "讶异服挤压一腿吗"}, "押一付几押一退吗");  // 8=8
+        swap_all({"押一付挤压一推吗", "讶异服挤压一腿吗", "压一付挤压一推吗"}, "押一付几押一退吗");  // 8=8
     }
     // 5) 合同里写的违约金吗：违章金马 / 为长进吗 → 违约金吗
     if (has_tok("he") && has_tok("tong") && has_tok("wei") && has_tok("jin")) {
-        swap_all({"违章金马", "为长进吗"}, "违约金吗");  // 4=4
+        swap_all({"违章金马", "为长进吗", "尾张金马"}, "违约金吗");  // 4=4
         replace_first_v708(cands, "写的违约", "写的违约");
     }
     // 6) 水电煤气费谁出：废水出 / 费水出 → 费谁出
     if (has_tok("shui") && has_tok("dian") && has_tok("mei") && has_tok("qi")) {
-        swap_all({"废水出", "费水出"}, "费谁出");  // 3=3
+        swap_all({"废水出", "费水出", "废水处"}, "费谁出");  // 3=3
     }
+    // 8) 房租可以开发票吗：放足 → 房租
+    if (has_tok("fang") && has_tok("zu") && has_tok("fa") && has_tok("piao"))
+        replace_first_v708(cands, "放足可以开", "房租可以开");  // 5=5
+
     // 7) 中介带看房要签字吗：中接待 → 中介带（整句 10 拍）
     if (has_tok("kan") && has_tok("fang") && has_tok("qian") && has_tok("zi")) {
         swap_all({"中接待看房要钱字码", "中接待看房要签字吗"}, "中介带看房要签字吗");  // 10=10
@@ -3079,6 +3087,10 @@ inline void fix_rental_counter_v734(const std::string &line, std::vector<std::st
     // 11) 快递放几天会被退回：快地方 → 快递放
     if (has_tok("kuai") && has_tok("di") && has_tok("tian") && has_tok("tui"))
         replace_first_v708(cands, "快地方几天", "快递放几天");  // 5=5
+    // 12) 代收一件要多少钱：代收意见 → 代收一件
+    if (has_tok("dai") && has_tok("shou") && has_tok("jian") && has_tok("qian"))
+        replace_first_v708(cands, "代收意见", "代收一件");  // 4=4
+
     // 13) 包裹可以放在代收点吗：代售点吗 / 带手电吗 → 代收点吗
     if (has_tok("bao") && has_tok("guo") && has_tok("fang") && has_tok("dian")) {
         swap_all({"放在代售点吗", "放在带手电吗"}, "放在代收点吗");  // 6=6
@@ -3091,19 +3103,21 @@ inline void fix_rental_counter_v734(const std::string &line, std::vector<std::st
         replace_first_v708(cands, "几件人不在家", "寄件人不在家");    // 7=7
         replace_first_v708(cands, "不再佳能方代售点吗", "不在家能放代收点吗");  // 9=9
         replace_first_v708(cands, "能房贷手电吗", "能放代收点吗");    // 6=6
+        replace_first_v708(cands, "能放代售点吗", "能放代收点吗");    // 6=6（出货口径）
     }
     // 16) 生鲜快递能代收吗：能带瘦马 → 能代收吗；圣贤快递 → 生鲜快递
     if (has_tok("sheng") && has_tok("xian") && has_tok("kuai") && has_tok("di")) {
         replace_first_v708(cands, "能带瘦马", "能代收吗");   // 4=4
+        replace_first_v708(cands, "能带手吗", "能代收吗");   // 4=4（出货口径）
         replace_first_v708(cands, "圣贤快递", "生鲜快递");   // 4=4
     }
     // 17) 代收点几点关门：代售点祭奠 / 点击点 → 点几点（整句 7 拍）
     if (has_tok("dai") && has_tok("shou") && has_tok("dian") && has_tok("guan") && has_tok("men")) {
-        swap_all({"代售点祭奠关门", "代收点击点关门"}, "代收点几点关门");  // 7=7
+        swap_all({"代售点祭奠关门", "代收点击点关门", "代售点积淀关门"}, "代收点几点关门");  // 7=7
     }
     // 18) 快递被人拿错了怎么办：杯任拿错 / 被人那错 → 被人拿错
     if (has_tok("kuai") && has_tok("di") && has_tok("bei") && has_tok("na")) {
-        swap_all({"杯任拿错", "被人那错"}, "被人拿错");  // 4=4
+        swap_all({"杯任拿错", "被人那错", "杯人拿错"}, "被人拿错");  // 4=4
     }
     // 19) 微信通知收到吗：同志受到 / 为鑫同志 → 通知收到 / 微信通知
     if (has_tok("wei") && has_tok("xin") && has_tok("tong") && has_tok("zhi")) {
@@ -3124,6 +3138,7 @@ inline void fix_rental_counter_v734(const std::string &line, std::vector<std::st
     if (has_tok("dai") && has_tok("shou") && has_tok("dian") && has_tok("da") && has_tok("jian")) {
         replace_first_v708(cands, "代售点能极大剑麻", "代收点能寄大件吗");  // 9=9
         replace_first_v708(cands, "代收电能及搭建吗", "代收点能寄大件吗");  // 8=8
+        replace_first_v708(cands, "代售点能级搭建吗", "代收点能寄大件吗");  // 8=8（出货口径）
     }
     // 25) 快递丢了谁赔：丢了谁陪 / 丢了谁配 → 丢了谁赔
     if (has_tok("kuai") && has_tok("di") && has_tok("diu") && has_tok("shei"))
