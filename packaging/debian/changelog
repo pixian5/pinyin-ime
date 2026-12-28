@@ -1,3 +1,9 @@
+pinyin-ime (0.9.728-1) unstable; urgency=medium
+
+  * v0.9.728：宠物医院/健身私教 17 组规则。
+
+ -- pinyin-ime maintainers <dev@example.com>  Mon, 28 Dec 2026 09:20:00 +0800
+
 pinyin-ime (0.9.727-1) unstable; urgency=medium
 
   * v0.9.727：汽车维修/家电售后 13 组规则 + 同音集合一次收全。

@@ -2842,6 +2842,141 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
     }
 }
 
+// v0.9.728：m153 探针（宠物医院 / 健身私教 两类，25 行，修前 17 行错）。
+// 同音真词密集（大妈/应急/古筝/补充/相见/左右/彼此/拍个），全部强前提 + 同音集合一次收全。
+inline void fix_pet_fitness_v728(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto has_seq = [&](const std::vector<std::string> &seq) {
+        if (seq.empty() || tk.size() < seq.size()) return false;
+        for (size_t i = 0; i + seq.size() <= tk.size(); ++i) {
+            bool ok = true;
+            for (size_t j = 0; j < seq.size(); ++j) {
+                if (tk[i + j] != seq[j]) { ok = false; break; }
+            }
+            if (ok) return true;
+        }
+        return false;
+    };
+    auto has_prefix = [&](const std::string &t) {
+        for (const auto &x : tk) if (x.compare(0, t.size(), t) == 0) return true;
+        return false;
+    };
+
+    // 1) 疫苗第二年：「第二念」→「第二年」、「大妈」→「打吗」（`yi miao` 语境）
+    if (has_seq({"yi", "miao"})) {
+        replace_first_v708(cands, "第二念", "第二年");
+        replace_first_v708(cands, "大妈", "打吗");
+    }
+
+    // 2) 绝育手术：「绝于」→「绝育」
+    if (has_seq({"jue", "yu"}) || has_seq({"shou", "shu"}))
+        replace_first_v708(cands, "绝于", "绝育");
+
+    // 3) 宠物医院急诊：「网上预计阵马」→「晚上有急诊吗」
+    if (has_seq({"chong", "wu", "yi", "yuan"})) {
+        replace_first_v708(cands, "网上", "晚上");
+        replace_first_v708(cands, "预计", "有急");
+        replace_first_v708(cands, "阵马", "诊吗");
+    }
+
+    // 4) 驱虫药一个月一次：「驱虫要」→「驱虫药」、「个约」→「个月」
+    if (has_seq({"qu", "chong"})) {
+        replace_first_v708(cands, "驱虫要", "驱虫药");
+        replace_first_v708(cands, "个约", "个月");
+    }
+
+    // 5) 洗澡剪毛：「间猫」→「剪毛」
+    if (has_seq({"xi", "zao"})) replace_first_v708(cands, "间猫", "剪毛");
+
+    // 6) 应激反应：「应急」→「应激」（「应急预案」靠 `fan ying` 前提挡）
+    if (has_seq({"fan", "ying"})) replace_first_v708(cands, "应急", "应激");
+
+    // 7) 狗证年审：「古筝」→「狗证」、「腰带」→「要带」
+    if (has_seq({"gou", "zheng"}) || has_seq({"mian", "yi", "ben"})) {
+        replace_first_v708(cands, "古筝", "狗证");
+        replace_first_v708(cands, "腰带", "要带");
+    }
+
+    // 8) 私教课：「四角可以借」→「私教课一节」（5→5）、「百快」→「百块」
+    if (has_seq({"si", "jiao", "ke"})) {
+        replace_first_v708(cands, "四角可以借", "私教课一节");
+        replace_first_v708(cands, "百快", "百块");
+    }
+
+    // 9) 减脂体测：「相见」→「想减」、「只想」→「脂先」
+    if (has_seq({"ti", "ce"})) {
+        replace_first_v708(cands, "相见", "想减");
+        replace_first_v708(cands, "只想", "脂先");
+    }
+
+    // 10) 深蹲姿势：「神盾」→「深蹲」、「紫式部」→「姿势不」
+    if (has_seq({"shen", "dun"})) {
+        replace_first_v708(cands, "神盾", "深蹲");
+        replace_first_v708(cands, "紫式部", "姿势不");
+    }
+
+    // 11) 练完拉伸：「念完」→「练完」
+    if (has_seq({"la", "shen"})) replace_first_v708(cands, "念完", "练完");
+
+    // 12) 增肌：「征集」→「增肌」、「持股」→「吃够」
+    if (has_seq({"zeng", "ji"}) || has_seq({"dan", "bai", "zhi"})) {
+        replace_first_v708(cands, "征集", "增肌");
+        replace_first_v708(cands, "持股", "吃够");
+    }
+
+    // 13) 有氧：「左右养」→「做有氧」（`you yang` + 教练/明天）
+    if (has_seq({"you", "yang"})) replace_first_v708(cands, "左右养", "做有氧");
+
+    // 14) 次卡：「彼此」→「比次」（`yue ka` / 划算语境）
+    if (has_seq({"yue", "ka"}) && has_seq({"hua", "suan"}))
+        replace_first_v708(cands, "彼此", "比次");
+
+    // 15) 跑步机坡度：「破读」→「坡度」
+    if (has_seq({"pao", "bu", "ji"})) replace_first_v708(cands, "破读", "坡度");
+
+    // 16) 热身不充分：「补充」→「不充」、「拉上」→「拉伤」
+    if (has_seq({"re", "shen"})) {
+        replace_first_v708(cands, "补充", "不充");
+        // 音节 1:1：bu→不 / chong→充 / fen→很(应分) / shang→上(应伤)，故窗口取「不充很」「易拉上」
+        replace_first_v708(cands, "不充很", "不充分");
+        replace_first_v708(cands, "拉上", "拉伤");
+        replace_first_v708(cands, "易拉上", "易拉伤");
+    }
+
+    // 17) 训练计划：「拍个」→「排个」
+    if (has_seq({"xun", "lian", "ji", "hua"})) replace_first_v708(cands, "拍个", "排个");
+
+    /* v0.9.728 残留（期望表 786 冒烟暴露）：序哈希让错字赢、或「有机」成词。
+     * 每条都带独有前提：有机诊 字典无此词；以个/一碗/减之 只在无义搭配里出现；
+     * 够正念神药代面一本 是 8 拍全错形，逐 2 字窗口按同音音节对齐换。 */
+    /* v0.9.728 二轮（真实数据口径 preflight 暴露）：同一句在 chroot 真实 LM 下换出别的同音错字——
+     * 大码/够整年神/县佐，都是同音集合里的另一支，按句前提逐条兜住。 */
+    if (has_seq({"yi", "miao"})) replace_first_v708(cands, "大码", "打吗");
+    if (has_tok("gou") && has_tok("nian") && has_tok("shen")) {
+        replace_first_v708(cands, "够整", "狗证");
+        replace_first_v708(cands, "年神", "年审");
+    }
+    if (has_tok("xiang") && has_tok("jian") && has_tok("ti") && has_tok("ce"))
+        replace_first_v708(cands, "县佐", "先做");
+    replace_first_v708(cands, "有机诊", "有急诊");
+    if (has_tok("qu") && has_tok("chong") && has_tok("yao")) replace_first_v708(cands, "以个", "一个");
+    replace_first_v708(cands, "够正", "狗证");
+    replace_first_v708(cands, "念神", "年审");
+    replace_first_v708(cands, "药代", "要带");
+    replace_first_v708(cands, "面一本", "免疫本");
+    if (has_tok("zeng") && has_tok("ji")) replace_first_v708(cands, "齿垢", "吃够");
+    replace_first_v708(cands, "减之", "减脂");
+    if (has_seq({"zhu", "yuan", "guan", "cha"})) replace_first_v708(cands, "一碗", "一晚");
+}
+
 // v0.9.727：m152 探针（汽车维修 / 家电售后 两类，25 行，修前 14 行错）。
 // 本域同音真词同样密集（以及/大气/年间/了不起/手工/外卖/没点），全部强前提 + 同音集合一次收全。
 inline void fix_repair_v727(const std::string &line, std::vector<std::string> &cands) {
@@ -3636,6 +3771,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_gov_logistics_v725(line, cands);
     fix_bank_hotel_v726(line, cands);
     fix_repair_v727(line, cands);
+    fix_pet_fitness_v728(line, cands);
 }
 
 

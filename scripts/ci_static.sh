@@ -2698,6 +2698,15 @@ check "v727 工时费为逐音节等字节映射（手工→收工，不是手�
 check "v0.9.727 期望与反例在表内" \
     bash -c 'grep -qF "huan ji you xu yao duo chang shi jian	换机油需要多长时间" scripts/path_consistency_test.sh && grep -qF "che qi gua hua le bu qi duo shao qian	车漆刮花了补漆多少钱" scripts/path_consistency_test.sh && grep -qF "shang men wei xiu shou bu shou gong shi fei	上门维修收不收工时费" scripts/path_consistency_test.sh && grep -qF "sao di ji qi ren hui bu liao chong dian zuo	扫地机器人回不了充电座" scripts/path_consistency_test.sh'
 
+check "v728 宠物医院/健身私教 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_pet_fitness_v728" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_pet_fitness_v728(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_repair_v727(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v728 同音真词必带独有前提（大妈/应急/古筝/补充/相见/彼此/拍个）" \
+    bash -c 'grep -qF "has_seq({\"yi\", \"miao\"})" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"应急\", \"应激\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"古筝\", \"狗证\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"拍个\", \"排个\");" cpp/pinyin_ime_cli.cpp'
+check "v728 热身句按音节 1:1 窗口换（不充很→不充分 / 易拉上→易拉伤）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"不充很\", \"不充分\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"易拉上\", \"易拉伤\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.728 期望与反例在表内" \
+    bash -c 'grep -qF "chong wu yi yuan wan shang you ji zhen ma	宠物医院晚上有急诊吗" scripts/path_consistency_test.sh && grep -qF "si jiao ke yi jie san bai kuai	私教课一节三百块" scripts/path_consistency_test.sh && grep -qF "shen dun zi shi bu biao zhun hui shang xi gai	深蹲姿势不标准会伤膝盖" scripts/path_consistency_test.sh && grep -qF "re shen bu chong fen rong yi la shang	热身不充分容易拉伤" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1

@@ -860,6 +860,31 @@ qin() {
         'bao xiu ka he fa piao yao liu hao') echo "保修卡和发票要留好" ;;
         'shang men wei xiu shou bu shou gong shi fei') echo "上门维修收不收工时费" ;;
         'huan lv wang yao ling wai mai pei jian') echo "换滤网要另外买配件" ;;
+        'wo jia mao san tian mei chi dong xi le') echo "我家猫三天没吃东西了" ;;
+        'gou gou yi miao di er nian yao da ma') echo "狗狗疫苗第二年要打吗" ;;
+        'jue yu shou shu yao duo shao qian') echo "绝育手术要多少钱" ;;
+        'mao mi ou tu xu yao zuo jian cha') echo "猫咪呕吐需要做检查" ;;
+        'chong wu yi yuan wan shang you ji zhen ma') echo "宠物医院晚上有急诊吗" ;;
+        'qu chong yao yi ge yue yi ci') echo "驱虫药一个月一次" ;;
+        'xiao gou la du zi chi dian yi sheng jun') echo "小狗拉肚子吃点益生菌" ;;
+        'mao mi diao mao yan zhong zen me ban') echo "猫咪掉毛严重怎么办" ;;
+        'xi zao jian mao da gai liang xiao shi') echo "洗澡剪毛大概两小时" ;;
+        'mao mi ying ji fan ying hen da') echo "猫咪应激反应很大" ;;
+        'gou zheng nian shen yao dai mian yi ben') echo "狗证年审要带免疫本" ;;
+        'zhu yuan guan cha yi wan duo shao qian') echo "住院观察一晚多少钱" ;;
+        'si jiao ke yi jie san bai kuai') echo "私教课一节三百块" ;;
+        'xiang jian zhi xian zuo ti ce') echo "想减脂先做体测" ;;
+        'shen dun zi shi bu biao zhun hui shang xi gai') echo "深蹲姿势不标准会伤膝盖" ;;
+        'mei ci lian wan yao la shen shi fen zhong') echo "每次练完要拉伸十分钟" ;;
+        'zeng ji xu yao chi gou dan bai zhi') echo "增肌需要吃够蛋白质" ;;
+        'jiao lian shuo ming tian zuo you yang') echo "教练说明天做有氧" ;;
+        'wo tui zhong liang man man jia') echo "卧推重量慢慢加" ;;
+        'yue ka bi ci ka hua suan') echo "月卡比次卡划算" ;;
+        'ti zhi lv jiang dao bai fen zhi er shi') echo "体脂率降到百分之二十" ;;
+        'pao bu ji po du diao dao liu ji') echo "跑步机坡度调到六级" ;;
+        're shen bu chong fen rong yi la shang') echo "热身不充分容易拉伤" ;;
+        'jian shen fang zhou mo ren duo') echo "健身房周末人多" ;;
+        'qing gei wo pai ge xun lian ji hua') echo "请给我排个训练计划" ;;
         *) return 1 ;;
     esac
 }
