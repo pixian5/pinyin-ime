@@ -1397,6 +1397,31 @@ ran qi guan dao duo jiu jian cha yi ci	燃气管道多久检查一次
 yan qi jian ce zi fei hai shi mian fei	燃气检测自费还是免费
 gong nuan qi shi fou xu yao fang dong	供暖气是否需要防冻
 shen qing ran qi yao duo jiu neng tong	申请燃气要多久能通
+che bei zhuang le zen me bao an	车被撞了怎么报案
+bao an hou bao xian gong si duo jiu lai	报案后保险公司多久来
+xian chang yao pai zhao liu zheng ma	现场要拍照留证吗
+ze ren ren ding yao duo jiu	责任认定要多久
+pei fu bi li shi duo shao	赔付比例是多少
+wu ze ren pei fu hui bu hui ying xiang ming nian	无责任赔付会不会影响明年
+san zhe xian pei bu pei	三者险赔不赔
+bo li sui le neng bao ma	玻璃碎了能报吗
+ding sun yao qu na li ding	定损要去哪里定
+che sun xian yao mai duo shao	车损险要买多少
+nian jian yao dai shen me cai liao	年检要带什么材料
+nian jian zhi qian yao xian chu li wei zhang	年检之前要先处理违章
+che deng bu liang neng guo nian jian ma	车灯不亮能过年检吗
+pai qi chao biao zen me ban	排气超标怎么办
+nian jian guo qi le hai neng bu jian ma	年检过期了还能补检吗
+cha che bao xian guo qi neng nian jian ma	查车保险过期能年检吗
+gai zhuang che neng guo nian jian ma	改装车能过年检吗
+nian jian fei duo shao qian	年检费多少钱
+nian jian ke yi ti qian ji ge yue	年检可以提前几个月
+huan zhao pian yao dai shen me	换照片要带什么
+zhi dong jian cha bu he ge zen me ban	制动检查不合格怎么办
+che chuang mo tai hei neng guo ma	车窗膜太黑能过吗
+lun tai hua wen shen du bu gou	轮胎花纹深度不够
+pai qi guan lou qi neng guo ma	排气管漏气能过吗
+san yuan cui hua qi yao xi ma	三元催化器要洗吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
@@ -1427,13 +1452,23 @@ want = [l.rstrip("\n").split("\t") for l in open(sys.argv[1], encoding="utf-8") 
 batch = [l.rstrip("\n") for l in open(sys.argv[2], encoding="utf-8")]
 stdin = [l.rstrip("\n") for l in open(sys.argv[3], encoding="utf-8")]
 bad = 0
+lenbad = 0
 for i, (inp, exp) in enumerate(want):
     for name, got in (("batch", batch), ("stdin", stdin)):
         val = got[i] if i < len(got) else "<缺行>"
         if val != exp:
             bad += 1
             print(f"EXPECT FAIL [{name}] {inp}: 期望 {exp!r} 实际 {val!r}")
+            # v0.9.745：等字节替换（replace_first_v708）只能等长改写，
+            # 候选与期望字数不同时属于「机制不可达」，与「规则没覆盖」要分开报，
+            # 否则每轮排障都要人工数字数。
+            if len(val) != len(exp):
+                lenbad += 1
+                print(f"  LEN-MISMATCH [{name}] {inp}: 期望 {len(exp)} 字 / 实际 {len(val)} 字"
+                      f" → 该行不可通过等长替换修复，需换探针或改期望句")
 print(f"QUICK INPUT EXPECT | {len(want)} 条期望 | 不符 {bad}")
+if lenbad:
+    print(f"QUICK INPUT EXPECT | 其中 LEN-MISMATCH（字数不符，机制不可达）{lenbad} 条")
 sys.exit(1 if bad else 0)
 PYEXP
 then

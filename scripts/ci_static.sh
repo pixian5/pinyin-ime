@@ -2800,6 +2800,14 @@ check "v742 合法词带左窗（不雅/纪念/愉悦/西亚）" \
     bash -c 'grep -qF "不雅能当天" cpp/pinyin_ime_cli.cpp && grep -qF "能用纪念" cpp/pinyin_ime_cli.cpp && grep -qF "提前愉悦" cpp/pinyin_ime_cli.cpp && grep -qF "西亚多久" cpp/pinyin_ime_cli.cpp'
 check "v742 整句 1:1（面交验货 / 智齿）" \
     bash -c 'grep -qF "面交验货再付款" cpp/pinyin_ime_cli.cpp && grep -qF "智齿要不要拔" cpp/pinyin_ime_cli.cpp'
+check "v745 理赔/年检 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_claim_inspect_v745" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_claim_inspect_v745(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_parcelstation_gas_v744(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v745 合法词带左窗（怎么保安/年间要带/能过年间）" \
+    bash -c 'grep -qF "怎么保安" cpp/pinyin_ime_cli.cpp && grep -qF "年间要带" cpp/pinyin_ime_cli.cpp && grep -qF "能过年间" cpp/pinyin_ime_cli.cpp'
+check "v745 LEN-MISMATCH 标记已进一致性脚本" \
+    bash -c 'grep -qF "LEN-MISMATCH" scripts/path_consistency_test.sh && grep -qF "机制不可达" scripts/path_consistency_test.sh'
+check "v0.9.745 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "che bei zhuang le zen me bao an" scripts/path_consistency_test.sh && grep -qF "车被撞了怎么报案" scripts/path_consistency_test.sh && grep -qF "san zhe xian pei bu pei" scripts/path_consistency_test.sh && grep -qF "三者险赔不赔" scripts/path_consistency_test.sh && grep -qF "nian jian zhi qian yao xian chu li wei zhang" scripts/path_consistency_test.sh && grep -qF "年检之前要先处理违章" scripts/path_consistency_test.sh && grep -qF "san yuan cui hua qi yao xi ma" scripts/path_consistency_test.sh && grep -qF "三元催化器要洗吗" scripts/path_consistency_test.sh'
 check "v744 驿站/燃气 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_parcelstation_gas_v744" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_parcelstation_gas_v744(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_telecom_renovation_v743(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v744 合法词带左窗（快递驿站/燃气管道/室内管道）" \

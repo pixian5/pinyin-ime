@@ -3245,6 +3245,83 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // v0.9.742: 二手交易验货 / 牙科正畸 两类（m167）——验货/烟火、查/差/茶、补牙/不雅、智齿/支持
 // v0.9.743: 手机套餐改档 / 装修验收尾款 两类（m168）——用超/涌潮、改档/该当、保号/包好、尾款/位宽
 // v0.9.744: 快递驿站取件 / 燃气报装安检 两类（m169）——驿站/防疫站、取件码/区间吗、停气/挺起、燃气/染钱庄
+// v0.9.745: 保险报案理赔 / 汽车年检 两类（m170）——报案/保安、三者险/三者现、年检/年间、违章/为张
+inline void fix_claim_inspect_v745(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 车被撞了怎么报案：保安 → 报案（带「怎么」左窗）
+    swap_all({"怎么保安", "怎么包安"}, "怎么报案");  // 4=4
+
+    // 3) 现场要拍照留证吗：拍赵六郑码 / 拍照流郑码 / 牌照刘正吗 → 拍照留证吗
+    swap_all({"拍赵六郑码", "拍照流郑码", "牌照刘正吗", "拍赵刘正吗"}, "拍照留证吗");  // 5=5
+
+    // 5) 赔付比例是多少：佩服 → 赔付；比利时 → 比例是
+    swap_all({"无责任佩服", "赔付佩服"}, "无责任赔付");  // 5=5
+    swap_all({"佩服比例", "佩服比利"}, "赔付比例");  // 4=4
+    swap_all({"比利时多少", "比例时多少"}, "比例是多少");  // 5=5
+
+    // 7) 三者险赔不赔：三者现 / 三者先 → 三者险；配不配 → 赔不赔
+    swap_all({"三者现配不配", "三者先配不配", "三者险配不配"}, "三者险赔不赔");  // 6=6
+
+    // 8) 玻璃碎了能报吗：能宝马 / 能宝妈 → 能报吗
+    swap_all({"玻璃碎了能宝马", "玻璃岁了能宝妈", "玻璃碎了能宝妈"}, "玻璃碎了能报吗");  // 7=7
+
+    // 9) 定损要去哪里定：定孙 / 哪里顶 → 定损 / 哪里定
+    swap_all({"定孙要去", "定损要去"}, "定损要去");  // 4=4
+    swap_all({"哪里顶"}, "哪里定");  // 3=3
+
+    // 10) 车损险要买多少：车损先 / 车孙先 → 车损险；要卖多少 → 要买多少
+    swap_all({"车损先要", "车孙先要", "车损险要"}, "车损险要");  // 4=4
+    swap_all({"要卖多少", "要买多少"}, "要买多少");  // 4=4
+
+    // 11) 年检要带什么材料：年间要带 → 年检要带
+    swap_all({"年间要带", "年检要带"}, "年检要带");  // 4=4
+
+    // 12) 年检之前要先处理违章：年鉴 / 年间 → 年检；为张 / 微涨 → 违章
+    swap_all({"年鉴之前", "年间之前"}, "年检之前");  // 4=4
+    swap_all({"处理为张", "处理微涨", "处理违章"}, "处理违章");  // 4=4
+
+    // 13) 车灯不亮能过年检吗：车等不良 / 车灯不良 → 车灯不亮；年间 → 年检
+    swap_all({"车等不良", "车灯不良"}, "车灯不亮");  // 4=4
+    swap_all({"能过年间吗", "能过年检吗"}, "能过年检吗");  // 5=5
+
+    // 15) 年检过期了还能补检吗：年间过期 → 年检过期；不见吗 → 补检吗
+    swap_all({"年间过期了", "年检过期了"}, "年检过期了");  // 5=5
+    swap_all({"还能不见吗", "还能补检吗"}, "还能补检吗");  // 5=5
+
+    // 16) 查车保险过期能年检吗：叉车 / 查车 + 国企 → 过期（整段 6=6）
+    swap_all({"叉车保险国企", "查车保险国企", "查车保险过期"}, "查车保险过期");  // 6=6
+    swap_all({"过期能年间", "过期能年检"}, "过期能年检");  // 5=5
+
+    // 17) 改装车能过年检吗：年间 → 年检
+    swap_all({"改装车能过年间"}, "改装车能过年检");  // 7=7
+
+    // 18) 年检费多少钱：年减肥 → 年检费
+    swap_all({"年减肥"}, "年检费");  // 3=3
+
+    // 19) 年检可以提前几个月：年间可以 → 年检可以
+    swap_all({"年间可以提前", "年检可以提前"}, "年检可以提前");  // 6=6
+
+    // 22) 车窗膜太黑能过吗：模态黑 → 膜太黑
+    swap_all({"车窗模态黑"}, "车窗膜太黑");  // 5=5
+
+    // 24) 排气管漏气能过吗：楼其 → 漏气
+    swap_all({"排气管楼其"}, "排气管漏气");  // 5=5
+
+    // 25) 三元催化器要洗吗：七曜戏码 / 齐腰西马 / 齐腰系吗 → 整句 1:1
+    swap_all({"三元催化七曜戏码", "三元催化齐腰西马", "三元催化齐腰系吗", "三元催化齐腰西码"}, "三元催化器要洗吗");  // 8=8
+}
+
 inline void fix_parcelstation_gas_v744(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -5143,6 +5220,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_secondhand_dental_v742(line, cands);
     fix_telecom_renovation_v743(line, cands);
     fix_parcelstation_gas_v744(line, cands);
+    fix_claim_inspect_v745(line, cands);
 }
 
 

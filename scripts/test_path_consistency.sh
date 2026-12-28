@@ -1285,6 +1285,31 @@ qin() {
         'yan qi jian ce zi fei hai shi mian fei') echo "燃气检测自费还是免费" ;;
         'gong nuan qi shi fou xu yao fang dong') echo "供暖气是否需要防冻" ;;
         'shen qing ran qi yao duo jiu neng tong') echo "申请燃气要多久能通" ;;
+        'che bei zhuang le zen me bao an') echo "车被撞了怎么报案" ;;
+        'bao an hou bao xian gong si duo jiu lai') echo "报案后保险公司多久来" ;;
+        'xian chang yao pai zhao liu zheng ma') echo "现场要拍照留证吗" ;;
+        'ze ren ren ding yao duo jiu') echo "责任认定要多久" ;;
+        'pei fu bi li shi duo shao') echo "赔付比例是多少" ;;
+        'wu ze ren pei fu hui bu hui ying xiang ming nian') echo "无责任赔付会不会影响明年" ;;
+        'san zhe xian pei bu pei') echo "三者险赔不赔" ;;
+        'bo li sui le neng bao ma') echo "玻璃碎了能报吗" ;;
+        'ding sun yao qu na li ding') echo "定损要去哪里定" ;;
+        'che sun xian yao mai duo shao') echo "车损险要买多少" ;;
+        'nian jian yao dai shen me cai liao') echo "年检要带什么材料" ;;
+        'nian jian zhi qian yao xian chu li wei zhang') echo "年检之前要先处理违章" ;;
+        'che deng bu liang neng guo nian jian ma') echo "车灯不亮能过年检吗" ;;
+        'pai qi chao biao zen me ban') echo "排气超标怎么办" ;;
+        'nian jian guo qi le hai neng bu jian ma') echo "年检过期了还能补检吗" ;;
+        'cha che bao xian guo qi neng nian jian ma') echo "查车保险过期能年检吗" ;;
+        'gai zhuang che neng guo nian jian ma') echo "改装车能过年检吗" ;;
+        'nian jian fei duo shao qian') echo "年检费多少钱" ;;
+        'nian jian ke yi ti qian ji ge yue') echo "年检可以提前几个月" ;;
+        'huan zhao pian yao dai shen me') echo "换照片要带什么" ;;
+        'zhi dong jian cha bu he ge zen me ban') echo "制动检查不合格怎么办" ;;
+        'che chuang mo tai hei neng guo ma') echo "车窗膜太黑能过吗" ;;
+        'lun tai hua wen shen du bu gou') echo "轮胎花纹深度不够" ;;
+        'pai qi guan lou qi neng guo ma') echo "排气管漏气能过吗" ;;
+        'san yuan cui hua qi yao xi ma') echo "三元催化器要洗吗" ;;
         *) return 1 ;;
     esac
 }
