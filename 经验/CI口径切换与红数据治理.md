@@ -571,3 +571,7 @@ preflight 用后者（`mode chroot` + `chroot 参考数据`，但二进制来自
 - 现象：m172 第 11 行误写成 `shou xi yi ji hai neng yong ma`（「手」多一个音），host 口径因此多出「手洗衣机还能用吗」，看起来像「补一个变体」的真实缺陷，实际是探针打错。
 - 判别：该「变体」只在某一口径出现、且比另两口径多一个字/多一个词组，且多出的字正好对应拼音里多写的 token → 先怀疑探针，不要先加规则。
 - 做法：写探针时按中文句逐字核对拼音 token 数（句长应≈token 数），或跑完先看三口径字数差异是否只由某个 token 引起。
+
+## v0.9.748（2026-12-29）ci_static 加 check / 文档索引插入两处格式坑
+- **ci_static 新增 check**：用 Python 三引号字符串拼 `bash -c '...'` 时，若正文结尾紧贴定界符（`...test.sh'''`），结尾单引号会被三引号吃掉，`bash -n` 才报 `unexpected EOF looking for matching '`，而逐条 ✅ 输出仍旧全绿（因为 bash 逐行执行到断点前都跑完了）。做法：新增 check 后先 `bash -n scripts/ci_static.sh`，再跑全量。
+- **文档索引**：`文档索引.md` 的条目必须是**表格行** `| [<文件名>](docs/<文件名>) | 摘要 | 说明 |`，`scripts/check_docs_trail.py` 用正则 `INDEX_ROW` 只认这种；写成 `- [名](path) — 说明` 的列表行会被判 `index 0/3 | verdict index`（而 `check_docs_index.py` 仍报 OK，两个检查口径不同，必须两个都跑）。
