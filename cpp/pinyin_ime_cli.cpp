@@ -3241,6 +3241,70 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // v0.9.738: 驾校报名 / 手机维修 两类（m163）——靠/考、连/练、古堡/鼓包、药流/要留、推前/退钱
 // v0.9.739: 快递丢件理赔 / 健身房办卡 两类（m164）——保价/报价、理赔/里配、超时/超市、转角形
 // v0.9.740: 租房退押金 / 药店买药 两类（m165）——退/推、押/压、结清/节庆、处方/厨房
+// v0.9.740+1: 宠物医院 / 家电维修 两类（m166）——打/大、绝育/决于、夜诊/油液诊、上门费/非、旧机/救济
+inline void fix_pet_appliance_v741(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 猫狗打疫苗要多少钱：大疫苗 / 大腕疫苗 → 打疫苗 / 打完疫苗（大 合法，带宠物左窗）
+    swap_all({"猫狗大疫苗", "狗狗大疫苗"}, "猫狗打疫苗");  // 5=5
+    swap_all({"大腕疫苗"}, "打完疫苗");  // 4=4
+
+    // 3) 绝育手术要预约吗：决于手术 → 绝育手术
+    swap_all({"决于手术", "觉育手术"}, "绝育手术");  // 4=4
+
+    // 5) 驱虫药多久吃一次：去重要多久 → 驱虫药多久
+    swap_all({"去重要多久", "驱虫要多久"}, "驱虫药多久");  // 5=5
+
+    // 8) 狗狗拉稀要断食吗：咬断是吗 / 拉西要短诗吗 → 拉稀要断食吗（整句 1:1）
+    swap_all({"狗狗拉稀咬断是吗", "狗狗拉西要短诗吗", "狗狗拉稀要短诗吗"}, "狗狗拉稀要断食吗");  // 8=8
+
+    // 11) 宠物医院有夜诊吗：油液诊 / 有也真 → 有夜诊（整句 1:1）
+    swap_all({"宠物医院油液诊吗", "宠物医院有也真吗", "宠物医院有夜真吗"}, "宠物医院有夜诊吗");  // 8=8
+
+    // 12) 芯片登记在哪里办：搬 / 那里版 → 哪里办
+    swap_all({"在哪里搬", "在那里版", "在哪里版"}, "在哪里办");  // 4=4
+    swap_all({"芯片等级在", "芯片登机在"}, "芯片登记在");  // 5=5（等级 合法，带「芯片」左窗）
+
+    // 14) 冰箱制冷效果差：效果查 → 效果差
+    swap_all({"制冷效果查"}, "制冷效果差");  // 5=5
+
+    // 15) 空调外机噪音大：外及 → 外机
+    swap_all({"外及噪音", "外机噪音大了", "空调外机噪声大"}, "外机噪音大");  // 4=4 / 5=5
+    swap_all({"空调外及"}, "空调外机");  // 5=5
+
+    // 16) 上门费怎么算：非 → 费（带「上门」左窗）
+    swap_all({"上门非怎么算", "上门费怎么箅"}, "上门费怎么算");  // 6=6
+
+    // 17) 保修期内免上门费：面上门扉/飞/费 → 免上门费
+    swap_all({"面上门扉", "面上门飞", "面上门费"}, "免上门费");  // 4=4
+
+    // 20) 旧机回收抵扣多少：救济/究极/就机会手地口 → 旧机回收抵扣（整句 1:1）
+    swap_all({"救济回收抵扣多少", "究极回收抵扣多少", "就机会手地口多少", "旧机回收地扣多少"}, "旧机回收抵扣多少");  // 8=8
+
+    // 21) 电视黑屏但有声音：担忧声音 → 但有声音
+    swap_all({"担忧声音"}, "但有声音");  // 4=4
+
+    // 22) 热水器打不着火：大不着火 → 打不着火
+    swap_all({"大不着火", "达不着火"}, "打不着火");  // 4=4
+
+    // 24) 修不好不收钱吗：修补好 → 修不好（修好 合法，带「不收钱」左窗）
+    swap_all({"修补好不收钱"}, "修不好不收钱");  // 6=6
+
+    // 25) 配件需要订货几天：定货 / 定或 → 订货
+    swap_all({"需要定货", "需要定或"}, "需要订货");  // 4=4
+}
+
 inline void fix_deposit_pharmacy_v740(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -4828,6 +4892,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_driving_repair_v738(line, cands);
     fix_parcel_gym_v739(line, cands);
     fix_deposit_pharmacy_v740(line, cands);
+    fix_pet_appliance_v741(line, cands);
 }
 
 

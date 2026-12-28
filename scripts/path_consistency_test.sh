@@ -1192,6 +1192,31 @@ zhe jian yi fu chuan guo le neng tui ma	这件衣服穿过了能退吗
 shao le yi ge su liao dai	少了一个塑料袋
 fa piao yao yi qi ji hui qu	发票要一起寄回去
 shen qing tui kuan hou duo jiu chu li	申请退款后多久处理
+mao gou da yi miao yao duo shao qian	猫狗打疫苗要多少钱
+gou gou ou tu yao jian cha shen me	狗狗呕吐要检查什么
+jue yu shou shu yao yu yue ma	绝育手术要预约吗
+mao mi bu chi dong xi zen me ban	猫咪不吃东西怎么办
+qu chong yao duo jiu chi yi ci	驱虫药多久吃一次
+chong wu zhu yuan yao duo shao qian yi tian	宠物住院要多少钱一天
+da wan yi miao neng xi zao ma	打完疫苗能洗澡吗
+gou gou la xi yao duan shi ma	狗狗拉稀要断食吗
+jian zhi jia yao ling wai shou fei	剪指甲要另外收费
+ti jian jian yi yi nian yi ci	体检建议一年一次
+chong wu yi yuan you ye zhen ma	宠物医院有夜诊吗
+xin pian deng ji zai na li ban	芯片登记在哪里办
+xi yi ji bu tuo shui le	洗衣机不脱水了
+bing xiang zhi leng xiao guo cha	冰箱制冷效果差
+kong tiao wai ji zao yin da	空调外机噪音大
+shang men fei zen me suan	上门费怎么算
+bao xiu qi nei mian shang men fei	保修期内免上门费
+huan ya suo ji yao duo shao qian	换压缩机要多少钱
+wei xiu shi fu ji dian dao	维修师傅几点到
+jiu ji hui shou di kou duo shao	旧机回收抵扣多少
+dian shi hei ping dan you sheng yin	电视黑屏但有声音
+re shui qi da bu zhao huo	热水器打不着火
+shou fei biao zhun yao ming ma biao jia	收费标准要明码标价
+xiu bu hao bu shou qian ma	修不好不收钱吗
+pei jian xu yao ding huo ji tian	配件需要订货几天
 ya jin shen me shi hou tui	押金什么时候退
 fang dong shuo qiang mian you hua hen yao kou qian	房东说墙面有划痕要扣钱
 ti qian tui zu suan wei yue ma	提前退租算违约吗

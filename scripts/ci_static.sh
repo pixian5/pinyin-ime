@@ -2788,6 +2788,14 @@ check "v740 押/压、退/推 带左窗或整句" \
     bash -c 'grep -qF "压进什么时候退" cpp/pinyin_ime_cli.cpp && grep -qF "押金什么时候退" cpp/pinyin_ime_cli.cpp && grep -qF "之内到张" cpp/pinyin_ime_cli.cpp && grep -qF "压近七天" cpp/pinyin_ime_cli.cpp'
 check "v740 合法词保护（厨房/重要/动画 带左窗）" \
     bash -c 'grep -qF "要厨房吗" cpp/pinyin_ime_cli.cpp && grep -qF "重要要忌口" cpp/pinyin_ime_cli.cpp'
+check "v741 宠物/家电 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_pet_appliance_v741" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_pet_appliance_v741(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_deposit_pharmacy_v740(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v741 打/大、费/非 带左窗" \
+    bash -c 'grep -qF "猫狗大疫苗" cpp/pinyin_ime_cli.cpp && grep -qF "上门非怎么算" cpp/pinyin_ime_cli.cpp && grep -qF "芯片等级在" cpp/pinyin_ime_cli.cpp'
+check "v741 整句 1:1（拉稀断食 / 有夜诊 / 旧机回收）" \
+    bash -c 'grep -qF "狗狗拉稀要断食吗" cpp/pinyin_ime_cli.cpp && grep -qF "宠物医院有夜诊吗" cpp/pinyin_ime_cli.cpp && grep -qF "旧机回收抵扣多少" cpp/pinyin_ime_cli.cpp'
+check "v0.9.741 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "mao gou da yi miao yao duo shao qian" scripts/path_consistency_test.sh && grep -qF "猫狗打疫苗要多少钱" scripts/path_consistency_test.sh && grep -qF "xin pian deng ji zai na li ban" scripts/path_consistency_test.sh && grep -qF "芯片登记在哪里办" scripts/path_consistency_test.sh && grep -qF "jiu ji hui shou di kou duo shao" scripts/path_consistency_test.sh && grep -qF "旧机回收抵扣多少" scripts/path_consistency_test.sh && grep -qF "pei jian xu yao ding huo ji tian" scripts/path_consistency_test.sh && grep -qF "配件需要订货几天" scripts/path_consistency_test.sh'
 check "v0.9.740 期望在表内（8 条抽样）" \
     bash -c 'grep -qF "ya jin shen me shi hou tui" scripts/path_consistency_test.sh && grep -qF "押金什么时候退" scripts/path_consistency_test.sh && grep -qF "xu yao chu fang ma" scripts/path_consistency_test.sh && grep -qF "需要处方吗" scripts/path_consistency_test.sh && grep -qF "er tong ji liang jian ban" scripts/path_consistency_test.sh && grep -qF "儿童剂量减半" scripts/path_consistency_test.sh && grep -qF "neng yong yi bao ka mai ma" scripts/path_consistency_test.sh && grep -qF "能用医保卡买吗" scripts/path_consistency_test.sh'
 check "v0.9.739 期望在表内（8 条抽样）" \
