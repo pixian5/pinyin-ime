@@ -1047,6 +1047,31 @@ ke mu si an quan wen ming kao shi	科目四安全文明考试
 che guan suo zhou mo shang ban ma	车管所周末上班吗
 kao chang di tu neng ti qian kan ma	考场地图能提前看吗
 bu kao bu guo duo jiu neng yue	补考不过多久能约
+ya teng de shou bu liao yao kan yi sheng ma	牙疼的受不了要看医生吗
+xi ya duo shao qian yi ke	洗牙多少钱一颗
+ba ya xu yao xian pai pian zi ma	拔牙需要先拍片子吗
+zhong zhi ya yao duo jiu	种植牙要多久
+ya yin wei suo yao duo jiu	牙龈萎缩要多久
+hai zi huan ya yao zhu yi shen me	孩子换牙要注意什么
+ya chi jiao zheng dai gang ya tao	牙齿矫正戴钢牙套
+xi ya hou liang xiao shi bu neng chi dong xi	洗牙后两小时不能吃东西
+ya zhou teng shi bu shi yao xi ya	牙周疼是不是要洗牙
+ba ya hou yao fu yong xiao yan yao	拔牙后要服用消炎药
+shou ji ping mu shuai huai neng huan ma	手机屏幕摔坏能换吗
+huan dian chi da gai duo shao qian	换电池大概多少钱
+shou ji jin shui le neng jiu ma	手机进水了能救吗
+wei xiu dian shuo yao huan zhu ban	维修点说要换主板
+shou ji chong dian kou song le zen me ban	手机充电口松了怎么办
+xi tong sheng ji hou te bie ka	系统升级后特别卡
+shu ju bei fen neng bao liu ji nian	数据备份能保留几年
+shou ji gan ying qi hei ping zen me hui shi	手机感应器黑屏怎么回事
+mian fei tie mo shi bu shi zhen de	免费贴膜是不是真的
+bao xiu hou huan xin ji yao jia qian ma	保修后换新机要加钱吗
+wei xiu hou bao xiu duo jiu	维修后保修多久
+shou ji fa re shi bu shi dian chi huai le	手机发热是不是电池坏了
+shua ji hui bu hui diu shu ju	刷机会不会丢数据
+ping mu ling jian yuan zhuang hai shi chai ji	屏幕零件原装还是拆机
+tie mo shi shou gong hai shi ji qi	贴膜是手工还是机器
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

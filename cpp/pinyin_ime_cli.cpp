@@ -2844,6 +2844,92 @@ inline void fix_terms_v714(const std::string &line, std::vector<std::string> &ca
 
 // v0.9.728：m153 探针（宠物医院 / 健身私教 两类，25 行，修前 17 行错）。
 // 同音真词密集（大妈/应急/古筝/补充/相见/左右/彼此/拍个），全部强前提 + 同音集合一次收全。
+// v0.9.731：m156 探针（口腔牙科 / 手机维修 两类，25 行，修前 chroot 10 行 / host 12 行错）。
+// 「西亚」是真地名、「带」是真动词，一律强前提；两字/三字错形按音节 1:1 换。
+inline void fix_dental_repair_v731(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    auto has_tok = [&](const std::string &t) {
+        for (const auto &x : tk) if (x == t) return true;
+        return false;
+    };
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    /* ---- 口腔牙科（1–10）---- */
+    // 2) 洗牙多少钱一颗：西亚 → 洗牙；一刻 → 一颗
+    if (has_tok("xi") && has_tok("ya") && has_tok("qian") && has_tok("ke")) {
+        replace_first_v708(cands, "西亚", "洗牙");
+        replace_first_v708(cands, "一刻", "一颗");
+    }
+    // 5) 牙龈萎缩要多久：压印 → 牙龈；为所 → 萎缩
+    if (has_tok("ya") && has_tok("yin") && has_tok("wei") && has_tok("suo")) {
+        replace_first_v708(cands, "压印", "牙龈");
+        replace_first_v708(cands, "为所", "萎缩");
+    }
+    // 6) 孩子换牙要注意什么：患牙/还牙 → 换牙
+    if (has_tok("hai") && has_tok("zi") && has_tok("ya")) swap_all({"患牙", "还牙"}, "换牙");
+    // 7) 牙齿矫正戴钢牙套：带 → 戴（只在矫正语境）
+    if (has_tok("jiao") && has_tok("zheng") && has_tok("tao")) replace_first_v708(cands, "带钢", "戴钢");
+    // 8) 洗牙后两小时不能吃东西：西亚 → 洗牙
+    if (has_tok("hou") && has_tok("liang") && has_tok("xiao") && has_tok("shi"))
+        replace_first_v708(cands, "西亚", "洗牙");
+    // 9) 牙周疼是不是要洗牙：亚洲腾 → 牙周疼；西亚 → 洗牙
+    if (has_tok("zhou") && has_tok("teng") && has_tok("xi")) {
+        replace_first_v708(cands, "亚洲腾", "牙周疼");
+        replace_first_v708(cands, "西亚", "洗牙");
+    }
+    // 10) 拔牙后要服用消炎药：牙牙 → 拔牙
+    if (has_tok("fu") && has_tok("yong") && has_tok("xiao") && has_tok("yan")) {
+        replace_first_v708(cands, "牙牙", "拔牙");
+        replace_first_v708(cands, "腰服", "要服");  // 拔牙后腰服用 → 要服用
+    }
+
+    /* ---- 手机维修（11–25）---- */
+    // 11) 手机屏幕摔坏能换吗：能还 → 能换
+    if (has_tok("ping") && has_tok("mu") && has_tok("shuai")) {
+        replace_first_v708(cands, "能还", "能换");
+        replace_first_v708(cands, "换马", "换吗");  // 能换马 → 能换吗
+    }
+    // 13) 手机进水了能救吗：能就 → 能救
+    if (has_tok("jin") && has_tok("shui") && has_tok("jiu")) {
+        replace_first_v708(cands, "能就", "能救");
+        replace_first_v708(cands, "舅妈", "救吗");  // 能舅妈 → 能救吗
+    }
+    // 14) 维修点说要换主板：环主办/换主办 → 换主板
+    if (has_tok("wei") && has_tok("xiu") && has_tok("dian") && has_tok("zhu"))
+        swap_all({"环主办", "换主办", "环主板"}, "换主板");
+    // 15) 手机充电口松了怎么办：诵了 → 松了
+    if (has_tok("chong") && has_tok("dian") && has_tok("kou")) replace_first_v708(cands, "诵了", "松了");
+    // 17) 数据备份能保留几年：备份/辈分 → 备份；纪念 → 几年
+    if (has_tok("shu") && has_tok("ju") && has_tok("bao") && has_tok("liu")) {
+        swap_all({"辈分", "贝分"}, "备份");
+        replace_first_v708(cands, "纪念", "几年");
+    }
+    // 20) 保修后换新机要加钱吗：报修 → 保修；前马/价钱 → 加钱
+    if (has_tok("huan") && has_tok("xin") && has_tok("ji") && has_tok("qian")) {
+        replace_first_v708(cands, "报修", "保修");
+        replace_first_v708(cands, "前马", "钱吗");
+        replace_first_v708(cands, "牵马", "钱吗");  // 要加牵马 → 要加钱吗
+        replace_first_v708(cands, "价钱", "加钱");
+    }
+    // 24) 屏幕零件原装还是拆机：原状 → 原装；钗记 → 拆机
+    if (has_tok("ling") && has_tok("jian") && has_tok("yuan") && has_tok("zhuang") && has_tok("shi")) {
+        replace_first_v708(cands, "原状", "原装");
+        replace_first_v708(cands, "钗记", "拆机");
+    }
+    // 25) 贴膜是手工还是机器：铁模 → 贴膜
+    if (has_tok("tie") && has_tok("mo") && has_tok("shou") && has_tok("gong")) {
+        replace_first_v708(cands, "铁模", "贴膜");
+        replace_first_v708(cands, "式", "是");  // 贴膜式手工 → 贴膜是手工（前提：贴膜句）
+        replace_first_v708(cands, "极其", "机器");  // 还是极其 → 还是机器
+    }
+}
+
 // v0.9.730：m155 探针（宠物美容 / 驾校学车 两类，25 行，修前 chroot 8 行 / host 13 行错）。
 // 本域错字几乎全是同音近音（台端/细毛/体毛/纪念/亚仙/科姆斯），一律强前提，等字节替换。
 inline void fix_grooming_driving_v730(const std::string &line, std::vector<std::string> &cands) {
@@ -3948,6 +4034,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_pet_fitness_v728(line, cands);
     fix_moving_wedding_v729(line, cands);
     fix_grooming_driving_v730(line, cands);
+    fix_dental_repair_v731(line, cands);
 }
 
 

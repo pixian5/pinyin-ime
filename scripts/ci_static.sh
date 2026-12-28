@@ -2725,6 +2725,15 @@ check "v730 三字窗口按音节 1:1 换（腰交情→要交清 / 科目而→
 check "v0.9.730 期望与反例在表内" \
     bash -c 'grep -qF "gou gou jian mao hui bu hui tai duan" scripts/path_consistency_test.sh && grep -qF "狗狗剪毛会不会太短" scripts/path_consistency_test.sh && grep -qF "ke mu er dong zuo yao lian ji tian" scripts/path_consistency_test.sh && grep -qF "科目二动作要练几天" scripts/path_consistency_test.sh'
 
+check "v731 口腔牙科/手机维修 规则挂链尾且已并入统一入口" \
+    bash -c 'grep -qF "inline void fix_dental_repair_v731" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_dental_repair_v731(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_grooming_driving_v730(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v731 「西亚」地名不误改（只在洗牙/牙周前提）" \
+    bash -c 'grep -qF "if (has_tok(\"xi\") && has_tok(\"ya\") && has_tok(\"qian\") && has_tok(\"ke\")) {" cpp/pinyin_ime_cli.cpp && grep -qF "if (has_tok(\"zhou\") && has_tok(\"teng\") && has_tok(\"xi\")) {" cpp/pinyin_ime_cli.cpp'
+check "v731 加钱句按音节 1:1（前马→钱吗，不得生成「加加钱」）" \
+    bash -c 'grep -qF "replace_first_v708(cands, \"前马\", \"钱吗\");" cpp/pinyin_ime_cli.cpp && grep -qF "replace_first_v708(cands, \"价钱\", \"加钱\");" cpp/pinyin_ime_cli.cpp'
+check "v0.9.731 期望与反例在表内" \
+    bash -c 'grep -qF "xi ya duo shao qian yi ke" scripts/path_consistency_test.sh && grep -qF "洗牙多少钱一颗" scripts/path_consistency_test.sh && grep -qF "wei xiu dian shuo yao huan zhu ban" scripts/path_consistency_test.sh && grep -qF "维修点说要换主板" scripts/path_consistency_test.sh'
+
 if [ "$fail" != 0 ]; then
     echo "静态检查失败" >&2
     exit 1
