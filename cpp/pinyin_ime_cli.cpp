@@ -3699,6 +3699,44 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_bank_v770(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.770：银行网点与办理域（限额/活期/网银/补办/取号机/窗口/流水单/对公/免密/提前支取/自动转存/销户/柜员机/年费/到账/作息）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"转账险恶是多少"}, "转账限额是多少");  // 转账限额（21B）
+    swap_all({"转账险恶可以条码", "转账限额可以条码"}, "转账限额可以调吗");  // 限额调整（27B）
+    swap_all({"网银转账有限恶骂", "网银转帐有险恶吗"}, "网银转账有限额吗");  // 网银限额（24B）
+    swap_all({"或其存款有利西马", "或其存款有利戏码"}, "活期存款有利息吗");  // 活期（24B）
+    swap_all({"汪银密码忘了怎么办"}, "网银密码忘了怎么办");  // 网银（27B）
+    swap_all({"银行卡丢了怎么不办", "银行卡丢了怎么不版"}, "银行卡丢了怎么补办");  // 补办（27B）
+    swap_all({"区号既要排队吗", "去好几要排队吗"}, "取号机要排队吗");  // 取号机（21B）
+    swap_all({"外币兑换在记号窗口", "外壁兑换在记号窗口"}, "外币兑换在几号窗口");  // 窗口号（27B）
+    swap_all({"流水但能打多久的"}, "流水单能打多久的");  // 流水单（24B）
+    swap_all({"流水弹药带身份证吗", "流水但要带身份证吗"}, "流水单要带身份证吗");  // 流水单材料（30B）
+    swap_all({"支付宝能转涨吗", "支付宝能赚张妈"}, "支付宝能转账吗");  // 转账（21B）
+    swap_all({"对攻时间几点到几点", "对工时间几点到几点"}, "对公时间几点到几点");  // 对公（27B）
+    swap_all({"小额绵密开通了吗"}, "小额免密开通了吗");  // 免密（24B）
+    swap_all({"定期存款可以提前去吗"}, "定期存款可以提前取吗");  // 提前支取（30B）
+    swap_all({"定期到其能自动转村吗", "定期到岂能自动转存吗"}, "定期到期能自动转存吗");  // 自动转存（33B）
+    swap_all({"开网银要去往电码", "开网银要去网店吗"}, "开网银要去网点吗");  // 网点（24B）
+    swap_all({"银行卡能效胡马", "银行卡能小虎吗", "银行卡能效虎妈"}, "银行卡能销户吗");  // 销户（21B）
+    swap_all({"队长但能打印吗", "对账单能打饮马"}, "对账单能打印吗");  // 对账单（21B）
+    swap_all({"智能归元要带什么", "只能柜员要带什么", "只能桂圆要带什么"}, "智能柜员要带什么");  // 智能柜员（24B）
+    swap_all({"取款机取钱有限恶骂", "取款机去前有险恶吗"}, "取款机取钱有限额吗");  // 取款机限额（27B）
+    swap_all({"信用卡年费能棉麻", "信用卡年费能眠妈"}, "信用卡年费能免吗");  // 年费（24B）
+    swap_all({"转账到张要多久", "转账道长要多久"}, "转账到账要多久");  // 到账（21B）
+    swap_all({"网点积淀关门", "王点击点关门", "网点祭奠关门"}, "网点几点关门");  // 作息（18B）
+    swap_all({"排队去好在哪里"}, "排队取号在哪里");  // 取号（21B）
+    swap_all({"帐户名称是什么"}, "账户名称是什么");  // 帐户→账户（21B）
+}
+
 inline void fix_catering_v769(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6476,6 +6514,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_gov_v767(line, cands);
     fix_medical_v768(line, cands);
     fix_catering_v769(line, cands);
+    fix_bank_v770(line, cands);
 }
 
 

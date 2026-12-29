@@ -3047,6 +3047,15 @@ check "v0.9.769 语义检查器含否定极性规则（防回退）" \
 check "v0.9.769 否定极性规则在全表零假阳性（告警 0）" \
     bash -c 'out=$(python3 -S scripts/check_expect_semantics.py 2>&1); echo "$out" | grep -qF "否定极性 0"'
 
+check "v0.9.770 银行办理期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "zhuan zhang xian e shi duo shao" scripts/path_consistency_test.sh && grep -qF "转账限额是多少" scripts/path_consistency_test.sh && grep -qF "huo qi cun kuan you li xi ma" scripts/path_consistency_test.sh && grep -qF "活期存款有利息吗" scripts/path_consistency_test.sh && grep -qF "pai dui qu hao zai na li" scripts/path_consistency_test.sh && grep -qF "排队取号在哪里" scripts/path_consistency_test.sh'
+check "v0.9.770 销户与年费期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "yin hang ka neng xiao hu ma" scripts/path_consistency_test.sh && grep -qF "银行卡能销户吗" scripts/path_consistency_test.sh && grep -qF "xin yong ka nian fei neng mian ma" scripts/path_consistency_test.sh && grep -qF "信用卡年费能免吗" scripts/path_consistency_test.sh'
+check "v0.9.770 规则函数在位且已接进链（fix_bank_v770）" \
+    bash -c 'grep -qF "inline void fix_bank_v770" cpp/pinyin_ime_cli.cpp && grep -qF "fix_bank_v770(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.770 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.770：银行网点与办理域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

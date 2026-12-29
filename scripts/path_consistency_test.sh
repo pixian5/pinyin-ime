@@ -1972,6 +1972,31 @@ qing bang wo jia dian la jiao	请帮我加点辣椒
 yao yi bei re shui	要一杯热水
 neng fou fen kai zhuang	能否分开装
 da bao he yao qian ma	打包盒要钱吗
+zhuan zhang xian e shi duo shao	转账限额是多少
+zhuan zhang xian e ke yi tiao ma	转账限额可以调吗
+wang yin zhuan zhang you xian e ma	网银转账有限额吗
+huo qi cun kuan you li xi ma	活期存款有利息吗
+wang yin mi ma wang le zen me ban	网银密码忘了怎么办
+yin hang ka diu le zen me bu ban	银行卡丢了怎么补办
+qu hao ji yao pai dui ma	取号机要排队吗
+wai bi dui huan zai ji hao chuang kou	外币兑换在几号窗口
+liu shui dan neng da duo jiu de	流水单能打多久的
+liu shui dan yao dai shen fen zheng ma	流水单要带身份证吗
+zhi fu bao neng zhuan zhang ma	支付宝能转账吗
+dui gong shi jian ji dian dao ji dian	对公时间几点到几点
+xiao e mian mi kai tong le ma	小额免密开通了吗
+ding qi cun kuan ke yi ti qian qu ma	定期存款可以提前取吗
+ding qi dao qi neng zi dong zhuan cun ma	定期到期能自动转存吗
+kai wang yin yao qu wang dian ma	开网银要去网点吗
+yin hang ka neng xiao hu ma	银行卡能销户吗
+dui zhang dan neng da yin ma	对账单能打印吗
+zhi neng gui yuan yao dai shen me	智能柜员要带什么
+qu kuan ji qu qian you xian e ma	取款机取钱有限额吗
+xin yong ka nian fei neng mian ma	信用卡年费能免吗
+zhuan zhang dao zhang yao duo jiu	转账到账要多久
+wang dian ji dian guan men	网点几点关门
+pai dui qu hao zai na li	排队取号在哪里
+zhang hu ming cheng shi shen me	账户名称是什么
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

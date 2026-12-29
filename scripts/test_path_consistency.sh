@@ -1860,6 +1860,31 @@ qin() {
         'yao yi bei re shui') echo "要一杯热水" ;;
         'neng fou fen kai zhuang') echo "能否分开装" ;;
         'da bao he yao qian ma') echo "打包盒要钱吗" ;;
+        'zhuan zhang xian e shi duo shao') echo "转账限额是多少" ;;
+        'zhuan zhang xian e ke yi tiao ma') echo "转账限额可以调吗" ;;
+        'wang yin zhuan zhang you xian e ma') echo "网银转账有限额吗" ;;
+        'huo qi cun kuan you li xi ma') echo "活期存款有利息吗" ;;
+        'wang yin mi ma wang le zen me ban') echo "网银密码忘了怎么办" ;;
+        'yin hang ka diu le zen me bu ban') echo "银行卡丢了怎么补办" ;;
+        'qu hao ji yao pai dui ma') echo "取号机要排队吗" ;;
+        'wai bi dui huan zai ji hao chuang kou') echo "外币兑换在几号窗口" ;;
+        'liu shui dan neng da duo jiu de') echo "流水单能打多久的" ;;
+        'liu shui dan yao dai shen fen zheng ma') echo "流水单要带身份证吗" ;;
+        'zhi fu bao neng zhuan zhang ma') echo "支付宝能转账吗" ;;
+        'dui gong shi jian ji dian dao ji dian') echo "对公时间几点到几点" ;;
+        'xiao e mian mi kai tong le ma') echo "小额免密开通了吗" ;;
+        'ding qi cun kuan ke yi ti qian qu ma') echo "定期存款可以提前取吗" ;;
+        'ding qi dao qi neng zi dong zhuan cun ma') echo "定期到期能自动转存吗" ;;
+        'kai wang yin yao qu wang dian ma') echo "开网银要去网点吗" ;;
+        'yin hang ka neng xiao hu ma') echo "银行卡能销户吗" ;;
+        'dui zhang dan neng da yin ma') echo "对账单能打印吗" ;;
+        'zhi neng gui yuan yao dai shen me') echo "智能柜员要带什么" ;;
+        'qu kuan ji qu qian you xian e ma') echo "取款机取钱有限额吗" ;;
+        'xin yong ka nian fei neng mian ma') echo "信用卡年费能免吗" ;;
+        'zhuan zhang dao zhang yao duo jiu') echo "转账到账要多久" ;;
+        'wang dian ji dian guan men') echo "网点几点关门" ;;
+        'pai dui qu hao zai na li') echo "排队取号在哪里" ;;
+        'zhang hu ming cheng shi shen me') echo "账户名称是什么" ;;
         *) return 1 ;;
     esac
 }
