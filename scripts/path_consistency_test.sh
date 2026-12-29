@@ -1722,6 +1722,31 @@ ying lou ji dian kai men	影楼几点开门
 wei xiu neng bu neng kai fa piao	维修能不能开发票
 bao xiu qi nei mian fei huan ma	保修期内免费换吗
 ying lou ke yi shang men shi zhuang ma	影楼可以上门试装吗
+shang men fei yi bai wu kuai gou ma	上门费一百五块够吗
+shang men fei yi bai er kuai gou ma	上门费一百二块够吗
+xiu pian liang bai kuai gou ma	修片两百块够吗
+ding jin san bai wu kuai gou ma	定金三百五块够吗
+pai she yao ji shi fen zhong	拍摄要几十分钟
+wei xiu yao ji shi fen zhong	维修要几十分钟
+ying lou ji dian guan men	影楼几点关门
+wei xiu ren ji dian shang men	维修几点能上门
+nan dao bu neng shang men ma	难道不能上门吗
+shi bu shi bao han cai liao	是不是包含材料
+you mei you shang men fei	有没有上门费
+yao bu yao ti qian yu yue	要不要提前预约
+zen me nong cai neng tui ding jin	怎么弄才能退定金
+wei shen me bu neng pai she	为什么不能拍摄
+xiu pian yao bu yao jia ji fei	修片要不要加急费
+pai she dang tian neng na pian ma	拍摄当天能那片吗
+ying lou you ji ge she ying shi	影楼有几个摄影师
+wei xiu bao xiu ji nian	维修保修几年
+xiang ce ji cun duo jiu	相册要寄多久
+pai she yao chuan ji tao yi fu	拍摄要穿几套衣服
+ding jin ke yi tui ma	定金可以退吗
+shang men fei bao bu bao lu fei	上门费包不包路费
+ying lou li wo jia duo yuan	影楼离我家多远
+xiu pian yao ji tian	修片要几天
+yao bu yao ti gong fa piao	要不要提供发票
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

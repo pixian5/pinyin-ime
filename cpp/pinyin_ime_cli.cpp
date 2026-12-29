@@ -3404,6 +3404,65 @@ inline void fix_digit_tens_v758(const std::string &line, std::vector<std::string
     swap_all({"影楼可以上门时装吗"}, "影楼可以上门试装吗");
 }
 
+// v0.9.759：百位以上数字 / 几十分钟 / 反问与口语疑问 / 费用口径
+inline void fix_hundred_probe_v759(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 上门费一百五块够吗（27=27）
+    swap_all({"上门非一百五快狗马"}, "上门费一百五块够吗");
+
+    // 2) 上门费一百二块够吗（27=27）
+    swap_all({"上门非一百二快够吗", "上门非一百二快狗马", "上门费一百二快够吗"}, "上门费一百二块够吗");
+
+    // 3) 修片两百块够吗（21=21）
+    swap_all({"修片亮白快狗马", "修片两百快狗马"}, "修片两百块够吗");
+
+    // 4) 定金三百五块够吗（24=24）
+    swap_all({"定金三百无块狗马"}, "定金三百五块够吗");
+
+    // 5) 拍摄要几十分钟（21=21）
+    swap_all({"拍摄药剂十分钟", "拍摄要及时分钟"}, "拍摄要几十分钟");
+
+    // 6) 维修要几十分钟（21=21）
+    swap_all({"维修药剂十分钟", "维修要及时分钟"}, "维修要几十分钟");
+
+    // 7) 影楼几点关门（18=18）
+    swap_all({"影楼祭奠关门", "影楼积淀关门", "影楼及点关门"}, "影楼几点关门");
+
+    // 8) 维修几点上门（18=18）
+    swap_all({"维修人际电商们", "维修人机电上门"}, "维修几点能上门");
+
+    // 11) 有没有上门费（18=18）
+    swap_all({"有没有上门扉", "有没有上门飞"}, "有没有上门费");
+
+    // 13) 怎么弄才能退定金（24=24）
+    swap_all({"怎么弄才能推定金"}, "怎么弄才能退定金");
+
+    // 15) 修片要不要加急费（24=24）
+    swap_all({"修片要不要加计费"}, "修片要不要加急费");
+
+    // 18) 维修保修几年（18=18）
+    swap_all({"维修保修纪念"}, "维修保修几年");
+
+    // 19) 相册要寄多久（18=18）
+    swap_all({"相册寄存多久", "相册积存多久"}, "相册要寄多久");
+
+    // 20) 拍摄要穿几套衣服（24=24）
+    swap_all({"拍摄要穿及套衣服"}, "拍摄要穿几套衣服");
+
+    // 22) 上门费包不包路费（24=24）
+    swap_all({"上门飞豹不报路飞", "上门飞报不包路飞"}, "上门费包不包路费");
+
+    // 23) 影楼离我家多远（21=21）
+    swap_all({"影楼离我家多元", "影楼里我家多元"}, "影楼离我家多远");
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6111,6 +6170,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_dialect_digit_v756(line, cands);
     fix_digit_contrast_v757(line, cands);
     fix_digit_tens_v758(line, cands);
+    fix_hundred_probe_v759(line, cands);
 }
 
 

@@ -1,3 +1,9 @@
+pinyin-ime (0.9.759-1) unstable; urgency=medium
+
+  * v0.9.759: 百位以上数字（一百五/一百二/两百/三百五）+ 几十分钟族 + 反问与费用口径 18 组整句等字节白名单，期望表 1536。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 14:05:00 +0800
+
 pinyin-ime (0.9.758-1) unstable; urgency=medium
 
   * v0.9.758: 十位数中文数字族（五十/六十/七十/八十块）+ 阿拉伯数字未覆盖句 + 疑问手段第二批 18 组整句等字节白名单，期望表 1511；新增数字规整离线原型 scripts/digit_norm_probe.py。

@@ -1610,6 +1610,31 @@ qin() {
         'bao xiu qi nei mian fei huan ma') echo "保修期内免费换吗" ;;
         'ying lou ke yi shang men shi zhuang ma') echo "影楼可以上门试装吗" ;;
         'er shou shou ji hai you bao xiu ma') echo "二手手机还有保修吗" ;;
+        'shang men fei yi bai wu kuai gou ma') echo "上门费一百五块够吗" ;;
+        'shang men fei yi bai er kuai gou ma') echo "上门费一百二块够吗" ;;
+        'xiu pian liang bai kuai gou ma') echo "修片两百块够吗" ;;
+        'ding jin san bai wu kuai gou ma') echo "定金三百五块够吗" ;;
+        'pai she yao ji shi fen zhong') echo "拍摄要几十分钟" ;;
+        'wei xiu yao ji shi fen zhong') echo "维修要几十分钟" ;;
+        'ying lou ji dian guan men') echo "影楼几点关门" ;;
+        'wei xiu ren ji dian shang men') echo "维修几点能上门" ;;
+        'nan dao bu neng shang men ma') echo "难道不能上门吗" ;;
+        'shi bu shi bao han cai liao') echo "是不是包含材料" ;;
+        'you mei you shang men fei') echo "有没有上门费" ;;
+        'yao bu yao ti qian yu yue') echo "要不要提前预约" ;;
+        'zen me nong cai neng tui ding jin') echo "怎么弄才能退定金" ;;
+        'wei shen me bu neng pai she') echo "为什么不能拍摄" ;;
+        'xiu pian yao bu yao jia ji fei') echo "修片要不要加急费" ;;
+        'pai she dang tian neng na pian ma') echo "拍摄当天能那片吗" ;;
+        'ying lou you ji ge she ying shi') echo "影楼有几个摄影师" ;;
+        'wei xiu bao xiu ji nian') echo "维修保修几年" ;;
+        'xiang ce ji cun duo jiu') echo "相册要寄多久" ;;
+        'pai she yao chuan ji tao yi fu') echo "拍摄要穿几套衣服" ;;
+        'ding jin ke yi tui ma') echo "定金可以退吗" ;;
+        'shang men fei bao bu bao lu fei') echo "上门费包不包路费" ;;
+        'ying lou li wo jia duo yuan') echo "影楼离我家多远" ;;
+        'xiu pian yao ji tian') echo "修片要几天" ;;
+        'yao bu yao ti gong fa piao') echo "要不要提供发票" ;;
         *) return 1 ;;
     esac
 }

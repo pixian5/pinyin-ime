@@ -2944,6 +2944,15 @@ check "v0.9.758 数字规整离线原型脚本可用（无参数打印用法且�
 check "v0.9.758 数字规整原型含 2→两 量词修正（防回退）" \
     bash -c 'grep -qF "量词前口语读" scripts/digit_norm_probe.py && grep -qF "\"liang\"" scripts/digit_norm_probe.py'
 
+check "v0.9.759 百位以上数字期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "shang men fei yi bai wu kuai gou ma" scripts/path_consistency_test.sh && grep -qF "上门费一百五块够吗" scripts/path_consistency_test.sh && grep -qF "ding jin san bai wu kuai gou ma" scripts/path_consistency_test.sh && grep -qF "定金三百五块够吗" scripts/path_consistency_test.sh && grep -qF "xiu pian liang bai kuai gou ma" scripts/path_consistency_test.sh && grep -qF "修片两百块够吗" scripts/path_consistency_test.sh'
+check "v0.9.759 反问/费用口径期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "nan dao bu neng shang men ma" scripts/path_consistency_test.sh && grep -qF "难道不能上门吗" scripts/path_consistency_test.sh && grep -qF "shang men fei bao bu bao lu fei" scripts/path_consistency_test.sh && grep -qF "上门费包不包路费" scripts/path_consistency_test.sh && grep -qF "yao bu yao ti gong fa piao" scripts/path_consistency_test.sh'
+check "v0.9.759 规则函数已接入链尾且被调用" \
+    bash -c 'grep -qF "inline void fix_hundred_probe_v759" cpp/pinyin_ime_cli.cpp && grep -qF "fix_hundred_probe_v759(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.759 几十分钟/离我家多远期望在表内（4 条抽样）" \
+    bash -c 'grep -qF "pai she yao ji shi fen zhong" scripts/path_consistency_test.sh && grep -qF "拍摄要几十分钟" scripts/path_consistency_test.sh && grep -qF "ying lou li wo jia duo yuan" scripts/path_consistency_test.sh && grep -qF "影楼离我家多远" scripts/path_consistency_test.sh'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
