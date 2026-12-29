@@ -186,3 +186,4 @@ perf-trend-ci-*.tsv
 perf-repeat-*.tsv
 !bench/repeat/perf-repeat-*.tsv
 bench/repeat/*.part
+.logs/
