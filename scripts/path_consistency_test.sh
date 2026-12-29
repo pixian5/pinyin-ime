@@ -1647,6 +1647,31 @@ wei xiu liang ge xiao shi duo shao qian	维修两个小时多少钱
 lou xia san ceng lou shui le	楼下三层漏水了
 pai she an xiao shi shou fei ma	拍摄按小时收费吗
 xiang ce an zhang shou fei ma	相册按张收费吗
+xiu pian yao jia qian ma	修片要加钱吗
+xiang ce you er shi zhang ma	相册有二十张吗
+shang men fei san shi kuai gou la	上门费三十块够啦
+jia ji yao duo shou yi bai kuai la	加急要多收一百块啦
+ding jin ke yi tui le	定金可以退了
+zeng song xiang ce me	赠送相册么
+ying lou ke yi kai fa piao ei	影楼可以开发票诶
+bao xiu qi nei huan jian yao qian ei	保修期内换件要钱诶
+duo shao qian huan san ge shui long tou	多少钱换三个水龙头
+ji ge shi fu shang men	几个师傅上门
+na jia ying lou bi jiao hao	哪家影楼比较好
+shen me shi hou neng shang men	什么时候能上门
+wei shen me shui biao zhuan ge bu ting	为什么水表转个不停
+zen me yang cai neng tui ding jin	怎么样才能退定金
+na zhong xiang ce bi jiao hao	哪种相册比较好
+duo jiu neng xiu hao	多久能修好
+huan 3 ge shui long tou duo shao qian	换3个水龙头多少钱
+pai she 3 tao fu zhuang duo shao qian	拍摄3套服装多少钱
+xiang ce you 20 zhang ma	相册有20张吗
+shang men fei 30 kuai gou ma	上门费30块够吗
+jia ji duo shou 100 kuai ma	加急多收100块吗
+wa gong yi tian 300 yuan ma	瓦工一天300元吗
+bao xiu qi wai shang men yao qian ma	保修期外上门要钱吗
+xiu pian an zhang suan qian ma	修片按张算钱吗
+ying lou jia ji duo shao qian	影楼加急多少钱
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

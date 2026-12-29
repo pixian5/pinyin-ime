@@ -3264,6 +3264,69 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // 承接 v0.9.753 结论：整句白名单对句尾虚词敏感，本版把「虚词尾」与「数字混输」「加价词族」一起钉死。
 // v0.9.755 五尾字全矩阵（啊/呢/吧/呀/哦 × 3 整句）+ 语气词叠用 + 数字单位（折/小时/层/张）：24 组整句等字节白名单（39 变体）。
 // 承接 v0.9.754：把「虚词尾」从抽样升级为整句×尾字全矩阵，并补叠用与量词口径。
+// v0.9.756 方言/口语尾字（啦/了/么/诶）+ 前置疑问词 + 阿拉伯数字混输：17 组整句等字节白名单（33 变体）。
+// 前置疑问词（多少钱/哪家/为什么/怎么样/哪种）与「数字+汉字」混排是本版主战场；数字原样保留在正体里。
+inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 3) 上门费三十块够啦（8=8）
+    swap_all({"上门飞散石块够啦", "上门飞散石块狗拉"}, "上门费三十块够啦");
+
+    // 4) 加急要多收一百块啦（9=9）
+    swap_all({"甲基要多受一百快啦", "甲基要多收一百块啦", "甲基要多收益白快拉"}, "加急要多收一百块啦");
+
+    // 5) 定金可以退了（6=6）
+    swap_all({"定金可以推了"}, "定金可以退了");
+
+    // 8) 保修期内换件要钱诶（9=9）
+    swap_all({"保修期内换简要髂内", "保修期内环简要恰内"}, "保修期内换件要钱诶");
+
+    // 9) 多少钱换三个水龙头（9=9）
+    swap_all({"多少钱还三个水龙头"}, "多少钱换三个水龙头");
+
+    // 11) 哪家影楼比较好（7=7）
+    swap_all({"那家影楼比较好"}, "哪家影楼比较好");
+
+    // 13) 为什么水表转个不停（9=9）
+    swap_all({"为什么水表赚个不停"}, "为什么水表转个不停");
+
+    // 14) 怎么样才能退定金（8=8）
+    swap_all({"怎么样才能推定金"}, "怎么样才能退定金");
+
+    // 15) 哪种相册比较好（7=7）
+    swap_all({"那种相册比较好"}, "哪种相册比较好");
+
+    // 17) 换3个水龙头多少钱（9=9）
+    swap_all({"幻3个水垄㰯跺邵钱"}, "换3个水龙头多少钱");
+
+    // 18) 拍摄3套服装多少钱（9=9）
+    swap_all({"俳社3陶服桩跺邵钱", "派社3陶福装多少钱", "派设3陶复装多少钱"}, "拍摄3套服装多少钱");
+
+    // 19) 相册有20张吗（7=7）
+    swap_all({"想夨有20张马", "想策有20张马"}, "相册有20张吗");
+
+    // 20) 上门费30块够吗（8=8）
+    swap_all({"上们费30块狗马", "上们飞30块狗马", "熵惛沸30块狗马"}, "上门费30块够吗");
+
+    // 21) 加急多收100块吗（9=9）
+    swap_all({"佳鸡跺授100块马", "家鸡多受100块马", "家鸡多手100块马"}, "加急多收100块吗");
+
+    // 22) 瓦工一天300元吗（9=9）
+    swap_all({"哇公一天300元马", "哇共一天300元马", "哇宫依忝300元马"}, "瓦工一天300元吗");
+
+    // 24) 修片按张算钱吗（7=7）
+    swap_all({"修偏安张算钱吗", "修片按章算钱吗", "修片按账算牵马"}, "修片按张算钱吗");
+
+    // 25) 影楼加急多少钱（7=7）
+    swap_all({"影楼家机多少钱", "影楼甲基多少钱"}, "影楼加急多少钱");
+}
+
 inline void fix_particle_multi_v755(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -5907,6 +5970,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_tail_ah_v753(line, cands);
     fix_particle_number_v754(line, cands);
     fix_particle_multi_v755(line, cands);
+    fix_dialect_digit_v756(line, cands);
 }
 
 

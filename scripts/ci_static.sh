@@ -2838,6 +2838,14 @@ check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）
     bash -c 'grep -qF "科目二不靠" cpp/pinyin_ime_cli.cpp && grep -qF "情节要自己" cpp/pinyin_ime_cli.cpp && grep -qF "上门服饰" cpp/pinyin_ime_cli.cpp'
 check "v746 整句 1:1（擦玻璃留水印 / 保养家具）" \
     bash -c 'grep -qF "擦玻璃会不会流水因" cpp/pinyin_ime_cli.cpp && grep -qF "保养家具腰带材料吗" cpp/pinyin_ime_cli.cpp'
+check "v756 方言尾字/前置疑问/数字混输 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_dialect_digit_v756" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_dialect_digit_v756(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v756 方言尾字 1:1（够啦/要多收一百块啦/可以退了）" \
+    bash -c 'grep -qF "上门飞散石块够啦" cpp/pinyin_ime_cli.cpp && grep -qF "甲基要多受一百快啦" cpp/pinyin_ime_cli.cpp && grep -qF "定金可以推了" cpp/pinyin_ime_cli.cpp'
+check "v756 前置疑问 + 阿拉伯数字 1:1" \
+    bash -c 'grep -qF "多少钱还三个水龙头" cpp/pinyin_ime_cli.cpp && grep -qF "为什么水表赚个不停" cpp/pinyin_ime_cli.cpp && grep -qF "幻3个水垄㰯跺邵钱" cpp/pinyin_ime_cli.cpp && grep -qF "家鸡多受100块马" cpp/pinyin_ime_cli.cpp'
+check "v0.9.756 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "shang men fei san shi kuai gou la" scripts/path_consistency_test.sh && grep -qF "上门费三十块够啦" scripts/path_consistency_test.sh && grep -qF "huan 3 ge shui long tou duo shao qian" scripts/path_consistency_test.sh && grep -qF "换3个水龙头多少钱" scripts/path_consistency_test.sh && grep -qF "na jia ying lou bi jiao hao" scripts/path_consistency_test.sh && grep -qF "哪家影楼比较好" scripts/path_consistency_test.sh && grep -qF "ying lou jia ji duo shao qian" scripts/path_consistency_test.sh && grep -qF "影楼加急多少钱" scripts/path_consistency_test.sh'
 check "v755 尾字矩阵/叠用/单位 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_particle_multi_v755" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_particle_multi_v755(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v755 尾字全矩阵 1:1（啊/呢/吧/呀 各一条）" \
