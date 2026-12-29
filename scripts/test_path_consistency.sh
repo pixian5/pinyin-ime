@@ -1935,6 +1935,31 @@ qin() {
         'gong pai diu le neng bu ma') echo "工牌丢了能补吗" ;;
         'ban gong shi ji lou') echo "办公室几楼" ;;
         'zai zhi zheng ming zen me kai') echo "在职证明怎么开" ;;
+        'fang zu duo shao qian yi ge yue') echo "房租多少钱一个月" ;;
+        'ya jin ji ge yue') echo "押金几个月" ;;
+        'zhong jie fei zen me shou') echo "中介费怎么收" ;;
+        'shui dian fei zen me jiao') echo "水电费怎么交" ;;
+        'wu ye fei duo shao') echo "物业费多少" ;;
+        'kuan dai duo shao qian yi ge yue') echo "宽带多少钱一个月" ;;
+        'neng bu neng ya yi fu yi') echo "能不能押一付一" ;;
+        'he tong qian ji nian') echo "合同签几年" ;;
+        'tui zu yao ti qian ji tian') echo "退租要提前几天" ;;
+        'fang dong fu ze wei xiu ma') echo "房东负责维修吗" ;;
+        'you mei you ting che wei') echo "有没有停车位" ;;
+        'men jin ka zai na li ban') echo "门禁卡在哪里办" ;;
+        'dian qi huai le zhao shui') echo "电器坏了找谁" ;;
+        'neng yang chong wu ma') echo "能养宠物吗" ;;
+        'zu jin neng shao ma') echo "租金能少吗" ;;
+        'shui fei shi zi fu ma') echo "水费是自付吗" ;;
+        'you fa piao ma') echo "有发票吗" ;;
+        'neng zuo duan zu ma') echo "能做短租吗" ;;
+        'kan fang yao yu yue ma') echo "看房要预约吗" ;;
+        'fang jian ji lou') echo "房间几楼" ;;
+        'ya yi fu san duo shao') echo "押一付三多少" ;;
+        'mei you zhong jie ma') echo "没有中介吗" ;;
+        'nuan qi fei bao han ma') echo "暖气费包含吗" ;;
+        'di tie zhan duo yuan') echo "地铁站多远" ;;
+        'zhou bian you chao shi ma') echo "周边有超市吗" ;;
         *) return 1 ;;
     esac
 }

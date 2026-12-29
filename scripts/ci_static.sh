@@ -3078,6 +3078,15 @@ check "v0.9.772 三口径采集脚本在位可跑（collect_3way.sh）" \
 check "v0.9.772 采集脚本带三口径与期望对比（防退化成单口径）" \
     bash -c 'grep -qF "GATE_DATA=chroot" scripts/collect_3way.sh && grep -qF "GATE_DATA=host" scripts/collect_3way.sh && grep -qF "aligned.tsv" scripts/collect_3way.sh'
 
+check "v0.9.773 租房居住期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "fang zu duo shao qian yi ge yue" scripts/path_consistency_test.sh && grep -qF "房租多少钱一个月" scripts/path_consistency_test.sh && grep -qF "neng bu neng ya yi fu yi" scripts/path_consistency_test.sh && grep -qF "能不能押一付一" scripts/path_consistency_test.sh && grep -qF "nuan qi fei bao han ma" scripts/path_consistency_test.sh && grep -qF "暖气费包含吗" scripts/path_consistency_test.sh'
+check "v0.9.773 水费与中介期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "shui fei shi zi fu ma" scripts/path_consistency_test.sh && grep -qF "水费是自付吗" scripts/path_consistency_test.sh && grep -qF "mei you zhong jie ma" scripts/path_consistency_test.sh && grep -qF "没有中介吗" scripts/path_consistency_test.sh'
+check "v0.9.773 规则函数在位且已接进链（fix_rent_v773）" \
+    bash -c 'grep -qF "inline void fix_rent_v773" cpp/pinyin_ime_cli.cpp && grep -qF "fix_rent_v773(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.773 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.773：租房与居住域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

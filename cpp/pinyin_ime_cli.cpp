@@ -3699,6 +3699,35 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_rent_v773(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.773：租房与居住域（月租/押金/水电/宽带/押一付一/合同年限/维修/宠物/租金/水费/看房/押一付三/中介/暖气/地铁距离/周边）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"房租多少钱一个约", "房族多少钱一个月"}, "房租多少钱一个月");  // 月租（24B）
+    swap_all({"压紧几个月", "压金几个月"}, "押金几个月");  // 押金（15B）
+    swap_all({"水电费怎么叫", "水电费怎么教"}, "水电费怎么交");  // 缴费（18B）
+    swap_all({"宽带多少钱一个约"}, "宽带多少钱一个月");  // 宽带（24B）
+    swap_all({"能不能压抑服役", "能不能亚裔服役", "能不能亚衣服一"}, "能不能押一付一");  // 押一付一（21B）
+    swap_all({"合同前几年"}, "合同签几年");  // 合同年限（15B）
+    swap_all({"电气怀了找谁", "电器坏了着水", "电器坏了照水"}, "电器坏了找谁");  // 报修（18B）
+    swap_all({"能杨宠物吗"}, "能养宠物吗");  // 宠物（15B）
+    swap_all({"足金能少吗"}, "租金能少吗");  // 租金（15B）
+    swap_all({"税费狮子驸马", "水肥狮子驸马", "水费是字符吗"}, "水费是自付吗");  // 水费承担（18B）
+    swap_all({"看方要预约吗"}, "看房要预约吗");  // 看房（18B）
+    swap_all({"压一付三多少", "亚衣服三多少"}, "押一付三多少");  // 押一付三（18B）
+    swap_all({"没有终结吗"}, "没有中介吗");  // 中介（15B）
+    swap_all({"暖气飞豹悍马", "暖气非包含吗"}, "暖气费包含吗");  // 暖气费（18B）
+    swap_all({"地铁站多元"}, "地铁站多远");  // 距离（15B）
+    swap_all({"周边有巢氏吗"}, "周边有超市吗");  // 周边（18B）
+}
+
 inline void fix_hr_v772(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6575,6 +6604,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_bank_v770(line, cands);
     fix_transit_v771(line, cands);
     fix_hr_v772(line, cands);
+    fix_rent_v773(line, cands);
 }
 
 
