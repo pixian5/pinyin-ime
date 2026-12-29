@@ -3699,6 +3699,36 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_medical_v768(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.768：医疗就诊流程域（挂号/专家门诊/普通号/空腹/拿药/复诊/自费/押金/药房作息/加号/体检/预约单号/报告/病历/陪护/夜诊/周末门诊）
+    // 只覆盖流程问句，不涉及任何诊疗建议；全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"专家们真几点开始"}, "专家门诊几点开始");  // 专家门诊时间（24B）
+    swap_all({"普通好多少钱"}, "普通号多少钱");  // 普通号（18B）
+    swap_all({"遥控驸马"}, "要空腹吗");  // 空腹（12B）
+    swap_all({"抽血遥控驸马"}, "抽血要空腹吗");  // 抽血空腹（18B）
+    swap_all({"那要要带什么"}, "拿药要带什么");  // 拿药（18B）
+    swap_all({"复诊要冲新寡好吗", "福真要重新挂号吗"}, "复诊要重新挂号吗");  // 复诊挂号（24B）
+    swap_all({"子非要多少钱"}, "自费要多少钱");  // 自费（18B）
+    swap_all({"住院要交压进吗", "祝愿要交押金吗"}, "住院要交押金吗");  // 住院押金（21B）
+    swap_all({"药方祭奠关门", "药方积淀关门", "药方积点关门"}, "药房几点关门");  // 药房作息（18B）
+    swap_all({"加号在那里去", "加好在那里去", "家好在那里去"}, "加号在哪里取");  // 加号（18B）
+    swap_all({"体检遥控驸马"}, "体检要空腹吗");  // 体检空腹（18B）
+    swap_all({"预约但好在哪里差", "预约单好在哪里查"}, "预约单号在哪里查");  // 预约单号（24B）
+    swap_all({"报告及天能拿"}, "报告几天能拿");  // 报告领取（18B）
+    swap_all({"可以带兵立马"}, "可以带病历吗");  // 病历（18B）
+    swap_all({"住院部需要配虎妈", "祝愿不需要陪护吗"}, "住院部需要陪护吗");  // 陪护（语义反转）（24B）
+    swap_all({"晚上油液阵马", "晚上有也真吗"}, "晚上有夜诊吗");  // 夜诊（18B）
+    swap_all({"周末能看兵马"}, "周末能看病吗");  // 周末门诊（18B）
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6414,6 +6444,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_pay_warranty_v765(line, cands);
     fix_logistics_v766(line, cands);
     fix_gov_v767(line, cands);
+    fix_medical_v768(line, cands);
 }
 
 

@@ -3025,6 +3025,15 @@ check "v0.9.767 规则函数在位且已接进链（fix_gov_v767）" \
 check "v0.9.767 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.767：政务办事域" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.768 就诊流程期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "yao ti qian gua hao ma" scripts/path_consistency_test.sh && grep -qF "要提前挂号吗" scripts/path_consistency_test.sh && grep -qF "chou xue yao kong fu ma" scripts/path_consistency_test.sh && grep -qF "抽血要空腹吗" scripts/path_consistency_test.sh && grep -qF "yao fang ji dian guan men" scripts/path_consistency_test.sh && grep -qF "药房几点关门" scripts/path_consistency_test.sh'
+check "v0.9.768 押金与陪护期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "zhu yuan yao jiao ya jin ma" scripts/path_consistency_test.sh && grep -qF "住院要交押金吗" scripts/path_consistency_test.sh && grep -qF "zhu yuan bu xu yao pei hu ma" scripts/path_consistency_test.sh && grep -qF "住院部需要陪护吗" scripts/path_consistency_test.sh'
+check "v0.9.768 规则函数在位且已接进链（fix_medical_v768）" \
+    bash -c 'grep -qF "inline void fix_medical_v768" cpp/pinyin_ime_cli.cpp && grep -qF "fix_medical_v768(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.768 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.768：医疗就诊流程域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

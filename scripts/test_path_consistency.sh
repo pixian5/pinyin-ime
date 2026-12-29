@@ -1810,6 +1810,31 @@ qin() {
         'ke yi dai ban ma') echo "可以代办吗" ;;
         'shou ji yu yue zen me gao') echo "手机预约怎么搞" ;;
         'zhi neng qu xian chang ban ma') echo "只能去现场办吗" ;;
+        'yao ti qian gua hao ma') echo "要提前挂号吗" ;;
+        'zhuan jia men zhen ji dian kai shi') echo "专家门诊几点开始" ;;
+        'pu tong hao duo shao qian') echo "普通号多少钱" ;;
+        'zhuan jia hao duo shao qian') echo "专家号多少钱" ;;
+        'yao kong fu ma') echo "要空腹吗" ;;
+        'chou xue yao kong fu ma') echo "抽血要空腹吗" ;;
+        'cai chao yao yu yue ma') echo "彩超要预约吗" ;;
+        'hua yan dan ji tian chu') echo "化验单几天出" ;;
+        'na yao yao dai shen me') echo "拿药要带什么" ;;
+        'fu zhen yao chong xin gua hao ma') echo "复诊要重新挂号吗" ;;
+        'yi bao neng bao duo shao') echo "医保能报多少" ;;
+        'zi fei yao duo shao qian') echo "自费要多少钱" ;;
+        'zhu yuan yao jiao ya jin ma') echo "住院要交押金吗" ;;
+        'chu yuan hou ji tian fu cha') echo "出院后几天复查" ;;
+        'yao fang ji dian guan men') echo "药房几点关门" ;;
+        'jia hao zai na li qu') echo "加号在哪里取" ;;
+        'er ke men zhen zai ji lou') echo "儿科门诊在几楼" ;;
+        'ti jian yao kong fu ma') echo "体检要空腹吗" ;;
+        'yu yue dan hao zai na li cha') echo "预约单号在哪里查" ;;
+        'bao gao ji tian neng na') echo "报告几天能拿" ;;
+        'ke yi dai bing li ma') echo "可以带病历吗" ;;
+        'zhu yuan bu xu yao pei hu ma') echo "住院部需要陪护吗" ;;
+        'wan shang you ye zhen ma') echo "晚上有夜诊吗" ;;
+        'zhou mo neng kan bing ma') echo "周末能看病吗" ;;
+        'gua hao fei neng tui ma') echo "挂号费能退吗" ;;
         *) return 1 ;;
     esac
 }

@@ -1922,6 +1922,31 @@ hao ma guo qi le ma	号码过期了吗
 ke yi dai ban ma	可以代办吗
 shou ji yu yue zen me gao	手机预约怎么搞
 zhi neng qu xian chang ban ma	只能去现场办吗
+yao ti qian gua hao ma	要提前挂号吗
+zhuan jia men zhen ji dian kai shi	专家门诊几点开始
+pu tong hao duo shao qian	普通号多少钱
+zhuan jia hao duo shao qian	专家号多少钱
+yao kong fu ma	要空腹吗
+chou xue yao kong fu ma	抽血要空腹吗
+cai chao yao yu yue ma	彩超要预约吗
+hua yan dan ji tian chu	化验单几天出
+na yao yao dai shen me	拿药要带什么
+fu zhen yao chong xin gua hao ma	复诊要重新挂号吗
+yi bao neng bao duo shao	医保能报多少
+zi fei yao duo shao qian	自费要多少钱
+zhu yuan yao jiao ya jin ma	住院要交押金吗
+chu yuan hou ji tian fu cha	出院后几天复查
+yao fang ji dian guan men	药房几点关门
+jia hao zai na li qu	加号在哪里取
+er ke men zhen zai ji lou	儿科门诊在几楼
+ti jian yao kong fu ma	体检要空腹吗
+yu yue dan hao zai na li cha	预约单号在哪里查
+bao gao ji tian neng na	报告几天能拿
+ke yi dai bing li ma	可以带病历吗
+zhu yuan bu xu yao pei hu ma	住院部需要陪护吗
+wan shang you ye zhen ma	晚上有夜诊吗
+zhou mo neng kan bing ma	周末能看病吗
+gua hao fei neng tui ma	挂号费能退吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
