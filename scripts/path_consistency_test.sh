@@ -1822,6 +1822,31 @@ fa piao hao ma shi er shi wei	发票号码是二十位
 she bei bian hao shi qi wei	设备编号是七位
 bao xiu dan hao shi shi wei	保修单号是十位
 kai piao xin xi qing he dui	开票信息请核对
+xing hao qing xie zai bao zhuang shang	型号请写在包装上
+chang jia bian hao bu neng que	厂家编号不能缺
+qing bao cun hao dan hao	请保存好单号
+xing hao yu dan hao yao yi zhi	型号与单号要一致
+bian hao dai gang hao jie shu	编号带刚好结束
+ding dan hao zhong jian you heng gang	订单号中间有横杠
+kuai di dan hao shi chun shu zi	快递单号是纯数字
+xing hao hou zhui bu neng que	型号后缀不能缺
+bian hao qing yong ban jiao zi mu	编号请用半角字母
+shu liang shi san tai shi er hao	数量是三台十二号
+ding liang shi wu tai shi ba hao	定量是五台十八号
+ku cun you si shi er jian	库存有四十二件
+bao zhuang you liu xiang	包装有六项
+san tai yi qi fa huo	三台一起发货
+wu jian tong yi dan hao	五件统一单号
+liang ge bian hao he bing	两个编号合并
+bian hao chong fu le ma	编号重复了吗
+dan hao neng fou gai ma	单号能否改吗
+bian hao xie cuo le	编号写错了
+qing he dui bian hao	请核对编号
+bian hao yi bei an	编号已备案
+dan hao yi guo qi	单号已过期
+bian hao dai shu zi hou zhui	编号带数字后缀
+dan hao yao xie zai bao zhuang shang	单号要写在包装上
+bian hao qing wu xie cuo	编号请勿写错
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

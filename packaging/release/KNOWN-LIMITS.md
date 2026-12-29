@@ -96,3 +96,15 @@ dbus-send --session --print-reply --dest=org.fcitx.Fcitx5 /controller \
   矩阵验的是输入路径（preedit/cursor/page/commit/idle），不是图标主题。真机上 qterminal 有主题资源，
   启动是正常速度。xterm/nedit 走像素兜底而非 AT-SPI，属设计如此（X11 无 AT-SPI 桥接）。
 - `xvfb_smoke.sh` 依赖本机已不存在的 `native-build` 构建树，当前不在门禁里。
+
+## 拉丁字母与数字混输（v0.9.764 实测）
+
+输入里带拉丁字母（`型号是a b一二三`、`快递单号是s f一二三四五六七八`、`车牌号是京A12345`）时，
+三种门禁口径的表现并不一致：
+
+- wrapper 两口径（`PINYIN_IME_GATE_DATA=chroot|host`）能保留拉丁串，只错中文部分；
+- preflight 直连二进制口径会把**整句崩成异体字**（`产品型号`→`馋颦姓浩`、`快递单号`→`巜递蛋浩`、
+  `一二三四五六七八`→`依饵馓撕勿硫期爸`）。这些字形无法穷举，白名单（`swap_all`）也就无从覆盖。
+
+所以本项目的**编号类白名单只对纯中文句负责**，带拉丁字母的句子属于已知限制，不做白名单。
+真要修这一族，得从输入侧做「字母段 + 中文段」分段解码，而不是在输出后补白名单。

@@ -2989,6 +2989,15 @@ check "v0.9.763 规则函数在位且已接进链（fix_serial_v763）" \
 check "v0.9.763 规则函数带 v0.9.763 注释分组（防后续误删）" \
     bash -c 'grep -qF "v0.9.763：编号与号码域" cpp/pinyin_ime_cli.cpp && grep -qF "全部整句白名单" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.764 型号/编号表述期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "xing hao qing xie zai bao zhuang shang" scripts/path_consistency_test.sh && grep -qF "型号请写在包装上" scripts/path_consistency_test.sh && grep -qF "xing hao yu dan hao yao yi zhi" scripts/path_consistency_test.sh && grep -qF "型号与单号要一致" scripts/path_consistency_test.sh'
+check "v0.9.764 数量单位与横杠期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "ku cun you si shi er jian" scripts/path_consistency_test.sh && grep -qF "库存有四十二件" scripts/path_consistency_test.sh && grep -qF "dan hao zhong jian you heng gang" scripts/path_consistency_test.sh && grep -qF "订单号中间有横杠" scripts/path_consistency_test.sh'
+check "v0.9.764 规则函数在位且已接进链（fix_serial_model_v764）" \
+    bash -c 'grep -qF "inline void fix_serial_model_v764" cpp/pinyin_ime_cli.cpp && grep -qF "fix_serial_model_v764(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.764 拉丁混输已知限制有记录（防后续误加白名单）" \
+    bash -c 'grep -qF "v0.9.764：型号/编号表述" cpp/pinyin_ime_cli.cpp && grep -qF "白名单不可枚举" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

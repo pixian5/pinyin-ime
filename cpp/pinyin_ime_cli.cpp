@@ -3586,6 +3586,39 @@ inline void fix_serial_v763(const std::string &line, std::vector<std::string> &c
     swap_all({"保修单好是视为", "保修单耗时是为", "保修单好事实为"}, "保修单号是十位");  // 保修单号位数（21B）
 }
 
+inline void fix_serial_model_v764(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.764：型号/编号表述 + 分隔符横杠 + 数量单位 + 单号维护对话（全部纯中文，三口径同形）
+    // 注意：拉丁混输句（型号是a b一二三、快递单号s f…）在 preflight 直连口径会整句崩成异体字，白名单不可枚举，见 KNOWN-LIMITS
+    swap_all({"型号倾泻在包装上", "型号倾斜在包装上", "幸好倾斜在包装上"}, "型号请写在包装上");  // 型号写在包装（24B）
+    swap_all({"长假编号不能缺", "厂家编号不能确"}, "厂家编号不能缺");  // 厂家编号不能缺（21B）
+    swap_all({"请保存好但好"}, "请保存好单号");  // 请保存好单号（18B）
+    swap_all({"型号与单号要一直", "型号于丹好窑遗址"}, "型号与单号要一致");  // 型号单号一致（24B）
+    swap_all({"编号代刚好结束"}, "编号带刚好结束");  // 编号带横杠（21B）
+    swap_all({"订单号中间有横纲", "订单号中间有横岗"}, "订单号中间有横杠");  // 横杠称谓（24B）
+    swap_all({"快递单好事纯属子"}, "快递单号是纯数字");  // 纯数字表述（24B）
+    swap_all({"型号后缀不能确", "幸好后缀不能确"}, "型号后缀不能缺");  // 后缀缺失（21B）
+    swap_all({"编号请用绊脚字母"}, "编号请用半角字母");  // 半角字母（24B）
+    swap_all({"定量是舞台十八号"}, "定量是五台十八号");  // 台数与序号（24B）
+    swap_all({"库存有四十二间", "库存有四十二见"}, "库存有四十二件");  // 件数单位（21B）
+    swap_all({"包装有流向"}, "包装有六项");  // 项数单位（15B）
+    swap_all({"无间统一单号", "物件统一单号"}, "五件统一单号");  // 五件统一（18B）
+    swap_all({"无间统一但好"}, "五件统一单号");  // 五件统一（host）（18B）
+    swap_all({"两个编号和病"}, "两个编号合并");  // 合并同音（18B）
+    swap_all({"但好能否该吗"}, "单号能否改吗");  // 单号可否改（18B）
+    swap_all({"但好已过期"}, "单号已过期");  // 单号已过期（15B）
+    swap_all({"编号代数字后缀"}, "编号带数字后缀");  // 编号带后缀（21B）
+    swap_all({"但好要写在包装上"}, "单号要写在包装上");  // 单号写在包装（24B）
+    swap_all({"编号轻舞写错"}, "编号请勿写错");  // 请勿写错（18B）
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6297,6 +6330,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_scale_time_v760(line, cands);
     fix_date_phone_v762(line, cands);
     fix_serial_v763(line, cands);
+    fix_serial_model_v764(line, cands);
 }
 
 

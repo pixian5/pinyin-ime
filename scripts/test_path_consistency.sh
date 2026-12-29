@@ -1710,6 +1710,31 @@ qin() {
         'she bei bian hao shi qi wei') echo "设备编号是七位" ;;
         'bao xiu dan hao shi shi wei') echo "保修单号是十位" ;;
         'kai piao xin xi qing he dui') echo "开票信息请核对" ;;
+        'xing hao qing xie zai bao zhuang shang') echo "型号请写在包装上" ;;
+        'chang jia bian hao bu neng que') echo "厂家编号不能缺" ;;
+        'qing bao cun hao dan hao') echo "请保存好单号" ;;
+        'xing hao yu dan hao yao yi zhi') echo "型号与单号要一致" ;;
+        'bian hao dai gang hao jie shu') echo "编号带刚好结束" ;;
+        'ding dan hao zhong jian you heng gang') echo "订单号中间有横杠" ;;
+        'kuai di dan hao shi chun shu zi') echo "快递单号是纯数字" ;;
+        'xing hao hou zhui bu neng que') echo "型号后缀不能缺" ;;
+        'bian hao qing yong ban jiao zi mu') echo "编号请用半角字母" ;;
+        'shu liang shi san tai shi er hao') echo "数量是三台十二号" ;;
+        'ding liang shi wu tai shi ba hao') echo "定量是五台十八号" ;;
+        'ku cun you si shi er jian') echo "库存有四十二件" ;;
+        'bao zhuang you liu xiang') echo "包装有六项" ;;
+        'san tai yi qi fa huo') echo "三台一起发货" ;;
+        'wu jian tong yi dan hao') echo "五件统一单号" ;;
+        'liang ge bian hao he bing') echo "两个编号合并" ;;
+        'bian hao chong fu le ma') echo "编号重复了吗" ;;
+        'dan hao neng fou gai ma') echo "单号能否改吗" ;;
+        'bian hao xie cuo le') echo "编号写错了" ;;
+        'qing he dui bian hao') echo "请核对编号" ;;
+        'bian hao yi bei an') echo "编号已备案" ;;
+        'dan hao yi guo qi') echo "单号已过期" ;;
+        'bian hao dai shu zi hou zhui') echo "编号带数字后缀" ;;
+        'dan hao yao xie zai bao zhuang shang') echo "单号要写在包装上" ;;
+        'bian hao qing wu xie cuo') echo "编号请勿写错" ;;
         *) return 1 ;;
     esac
 }
