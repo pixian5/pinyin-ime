@@ -2838,6 +2838,14 @@ check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）
     bash -c 'grep -qF "科目二不靠" cpp/pinyin_ime_cli.cpp && grep -qF "情节要自己" cpp/pinyin_ime_cli.cpp && grep -qF "上门服饰" cpp/pinyin_ime_cli.cpp'
 check "v746 整句 1:1（擦玻璃留水印 / 保养家具）" \
     bash -c 'grep -qF "擦玻璃会不会流水因" cpp/pinyin_ime_cli.cpp && grep -qF "保养家具腰带材料吗" cpp/pinyin_ime_cli.cpp'
+check "v754 虚词/数字/加价 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_particle_number_v754" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_particle_number_v754(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v754 整句 1:1（呢/吧/呀 尾字三组）" \
+    bash -c 'grep -qF "修片要价钱满额" cpp/pinyin_ime_cli.cpp && grep -qF "定金可以退吗把" cpp/pinyin_ime_cli.cpp && grep -qF "赠送相册玛雅" cpp/pinyin_ime_cli.cpp'
+check "v754 整句 1:1（数字量词 / 加价词族）" \
+    bash -c 'grep -qF "相册有二十张吗" cpp/pinyin_ime_cli.cpp && grep -qF "粮食一厅的房子漏水了" cpp/pinyin_ime_cli.cpp && grep -qF "价钱和佳佳有什么区别" cpp/pinyin_ime_cli.cpp && grep -qF "补差价可以换套餐吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.754 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "xiu pian yao jia qian ma ne" scripts/path_consistency_test.sh && grep -qF "修片要加钱吗呢" scripts/path_consistency_test.sh && grep -qF "huan san ge shui long tou duo shao qian" scripts/path_consistency_test.sh && grep -qF "换三个水龙头多少钱" scripts/path_consistency_test.sh && grep -qF "wai jing jia jia bao han fu zhuang ma" scripts/path_consistency_test.sh && grep -qF "外景加价包含服装吗" scripts/path_consistency_test.sh && grep -qF "ying lou ke yi kai fa piao ma ya" scripts/path_consistency_test.sh && grep -qF "影楼可以开发票吗呀" scripts/path_consistency_test.sh'
 check "v753 边界/尾啊 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_warranty_boundary_v753" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_warranty_boundary_v753(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "inline void fix_tail_ah_v753" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_tail_ah_v753(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v753 整句 1:1（保内换件 / 上门费单独算 / 瓦工批刮）" \
