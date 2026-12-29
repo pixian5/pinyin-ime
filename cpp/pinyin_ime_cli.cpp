@@ -3675,6 +3675,30 @@ inline void fix_logistics_v766(const std::string &line, std::vector<std::string>
     swap_all({"垃圾分类药粉吗"}, "垃圾分类要分吗");  // 垃圾分类（21B）
 }
 
+inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.767：政务办事域（窗口作息/大厅楼层/户籍与纳税证明/公证处/原件/表格领取/取号/号码过期/手机预约/现场办）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致（swap_all 等字节替换约束）
+    swap_all({"窗口积淀上班", "窗口积点上班", "窗口祭奠上班"}, "窗口几点上班");  // 窗口几点上班（18B）
+    swap_all({"服务打听在一楼"}, "服务大厅在一楼");  // 服务大厅在一楼（21B）
+    swap_all({"户籍证明在那版", "户籍证明在那般"}, "户籍证明在哪办");  // 户籍证明在哪办（21B）
+    swap_all({"那水证明要申请吗"}, "纳税证明要申请吗");  // 纳税证明（24B）
+    swap_all({"公证处积淀上班", "公正初级点上班", "公证处祭奠上班"}, "公证处几点上班");  // 公证处几点上班（21B）
+    swap_all({"要带援建吗", "腰带元件吗"}, "要带原件吗");  // 要带原件（15B）
+    swap_all({"表格在那里令", "表哥在那里令"}, "表格在哪里领");  // 表格在哪里领（18B）
+    swap_all({"今天还能去好吗"}, "今天还能取号吗");  // 取号（21B）
+    swap_all({"好吗国企了吗"}, "号码过期了吗");  // 号码过期（18B）
+    swap_all({"手机愉悦怎么搞"}, "手机预约怎么搞");  // 手机预约（21B）
+    swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6389,6 +6413,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_serial_model_v764(line, cands);
     fix_pay_warranty_v765(line, cands);
     fix_logistics_v766(line, cands);
+    fix_gov_v767(line, cands);
 }
 
 

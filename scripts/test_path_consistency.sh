@@ -1785,6 +1785,31 @@ qin() {
         'la ji fen lei yao fen ma') echo "垃圾分类要分吗" ;;
         'kuai di dian ji dian guan men') echo "快递点几点关门" ;;
         'song huo di zhi xie cuo le') echo "送货地址写错了" ;;
+        'ban li shen fen zheng yao dai shen me') echo "办理身份证要带什么" ;;
+        'xu yao ti qian yu yue ma') echo "需要提前预约吗" ;;
+        'chuang kou ji dian shang ban') echo "窗口几点上班" ;;
+        'fu wu da ting zai yi lou') echo "服务大厅在一楼" ;;
+        'yao jiao ji zhang zhao pian') echo "要交几张照片" ;;
+        'fu yin jian yao ji fen') echo "复印件要几份" ;;
+        'shou xu fei duo shao qian') echo "手续费多少钱" ;;
+        'zheng ming ji tian neng kai') echo "证明几天能开" ;;
+        'neng fou dai ban') echo "能否代办" ;;
+        'yao bu yao ben ren qu') echo "要不要本人去" ;;
+        'wang shang neng ban li ma') echo "网上能办理吗" ;;
+        'xu yao she bao ji lu ma') echo "需要社保记录吗" ;;
+        'gong zuo zheng ming zen me kai') echo "工作证明怎么开" ;;
+        'hu ji zheng ming zai na ban') echo "户籍证明在哪办" ;;
+        'na shui zheng ming yao shen qing ma') echo "纳税证明要申请吗" ;;
+        'cun dang zheng ming you xiao qi duo jiu') echo "存档证明有效期多久" ;;
+        'gong zheng chu ji dian shang ban') echo "公证处几点上班" ;;
+        'yao dai yuan jian ma') echo "要带原件吗" ;;
+        'biao ge zai na li ling') echo "表格在哪里领" ;;
+        'pai dui yao duo jiu') echo "排队要多久" ;;
+        'jin tian hai neng qu hao ma') echo "今天还能取号吗" ;;
+        'hao ma guo qi le ma') echo "号码过期了吗" ;;
+        'ke yi dai ban ma') echo "可以代办吗" ;;
+        'shou ji yu yue zen me gao') echo "手机预约怎么搞" ;;
+        'zhi neng qu xian chang ban ma') echo "只能去现场办吗" ;;
         *) return 1 ;;
     esac
 }

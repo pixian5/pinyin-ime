@@ -1897,6 +1897,31 @@ ting che fei yi tian duo shao	停车费一天多少
 la ji fen lei yao fen ma	垃圾分类要分吗
 kuai di dian ji dian guan men	快递点几点关门
 song huo di zhi xie cuo le	送货地址写错了
+ban li shen fen zheng yao dai shen me	办理身份证要带什么
+xu yao ti qian yu yue ma	需要提前预约吗
+chuang kou ji dian shang ban	窗口几点上班
+fu wu da ting zai yi lou	服务大厅在一楼
+yao jiao ji zhang zhao pian	要交几张照片
+fu yin jian yao ji fen	复印件要几份
+shou xu fei duo shao qian	手续费多少钱
+zheng ming ji tian neng kai	证明几天能开
+neng fou dai ban	能否代办
+yao bu yao ben ren qu	要不要本人去
+wang shang neng ban li ma	网上能办理吗
+xu yao she bao ji lu ma	需要社保记录吗
+gong zuo zheng ming zen me kai	工作证明怎么开
+hu ji zheng ming zai na ban	户籍证明在哪办
+na shui zheng ming yao shen qing ma	纳税证明要申请吗
+cun dang zheng ming you xiao qi duo jiu	存档证明有效期多久
+gong zheng chu ji dian shang ban	公证处几点上班
+yao dai yuan jian ma	要带原件吗
+biao ge zai na li ling	表格在哪里领
+pai dui yao duo jiu	排队要多久
+jin tian hai neng qu hao ma	今天还能取号吗
+hao ma guo qi le ma	号码过期了吗
+ke yi dai ban ma	可以代办吗
+shou ji yu yue zen me gao	手机预约怎么搞
+zhi neng qu xian chang ban ma	只能去现场办吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

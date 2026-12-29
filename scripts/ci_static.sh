@@ -3016,6 +3016,15 @@ check "v0.9.766 规则函数在位且已接进链（fix_logistics_v766）" \
 check "v0.9.766 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.766：物流与物业域" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.767 政务办事期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "chuang kou ji dian shang ban" scripts/path_consistency_test.sh && grep -qF "窗口几点上班" scripts/path_consistency_test.sh && grep -qF "hu ji zheng ming zai na ban" scripts/path_consistency_test.sh && grep -qF "户籍证明在哪办" scripts/path_consistency_test.sh && grep -qF "na shui zheng ming yao shen qing ma" scripts/path_consistency_test.sh && grep -qF "纳税证明要申请吗" scripts/path_consistency_test.sh'
+check "v0.9.767 取号与表格期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "biao ge zai na li ling" scripts/path_consistency_test.sh && grep -qF "表格在哪里领" scripts/path_consistency_test.sh && grep -qF "jin tian hai neng qu hao ma" scripts/path_consistency_test.sh && grep -qF "今天还能取号吗" scripts/path_consistency_test.sh'
+check "v0.9.767 规则函数在位且已接进链（fix_gov_v767）" \
+    bash -c 'grep -qF "inline void fix_gov_v767" cpp/pinyin_ime_cli.cpp && grep -qF "fix_gov_v767(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.767 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.767：政务办事域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
