@@ -1947,6 +1947,31 @@ zhu yuan bu xu yao pei hu ma	住院部需要陪护吗
 wan shang you ye zhen ma	晚上有夜诊吗
 zhou mo neng kan bing ma	周末能看病吗
 gua hao fei neng tui ma	挂号费能退吗
+wai mai duo jiu neng song dao	外卖多久能送到
+song can fei duo shao	送餐费多少
+qi song ma	起送吗
+ke yi bei zhu ma	可以备注吗
+you mei you can ju	有没有餐具
+neng bu neng shao la	能不能少辣
+bu yao cong jiang suan	不要葱姜蒜
+jia yi ge dan	加一个蛋
+yao liang fen mi fan	要两份米饭
+da bao dai zou ma	打包带走吗
+dian nei neng chi ma	店内能吃吗
+xu yao yu yue ma	需要预约吗
+qing wen ji wei	请问几位
+duo ren zhuo you ma	多人桌有吗
+hai you bao jian ma	还有包间吗
+jin tian you shen me te jia	今天有什么特价
+you hui juan ma	优惠券吗
+ke yi kai fa piao ma	可以开发票吗
+duo jiu shang cai	多久上菜
+cai liang da ma	菜量大吗
+you bu la de ma	有不辣的吗
+qing bang wo jia dian la jiao	请帮我加点辣椒
+yao yi bei re shui	要一杯热水
+neng fou fen kai zhuang	能否分开装
+da bao he yao qian ma	打包盒要钱吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

@@ -1835,6 +1835,31 @@ qin() {
         'wan shang you ye zhen ma') echo "晚上有夜诊吗" ;;
         'zhou mo neng kan bing ma') echo "周末能看病吗" ;;
         'gua hao fei neng tui ma') echo "挂号费能退吗" ;;
+        'wai mai duo jiu neng song dao') echo "外卖多久能送到" ;;
+        'song can fei duo shao') echo "送餐费多少" ;;
+        'qi song ma') echo "起送吗" ;;
+        'ke yi bei zhu ma') echo "可以备注吗" ;;
+        'you mei you can ju') echo "有没有餐具" ;;
+        'neng bu neng shao la') echo "能不能少辣" ;;
+        'bu yao cong jiang suan') echo "不要葱姜蒜" ;;
+        'jia yi ge dan') echo "加一个蛋" ;;
+        'yao liang fen mi fan') echo "要两份米饭" ;;
+        'da bao dai zou ma') echo "打包带走吗" ;;
+        'dian nei neng chi ma') echo "店内能吃吗" ;;
+        'xu yao yu yue ma') echo "需要预约吗" ;;
+        'qing wen ji wei') echo "请问几位" ;;
+        'duo ren zhuo you ma') echo "多人桌有吗" ;;
+        'hai you bao jian ma') echo "还有包间吗" ;;
+        'jin tian you shen me te jia') echo "今天有什么特价" ;;
+        'you hui juan ma') echo "优惠券吗" ;;
+        'ke yi kai fa piao ma') echo "可以开发票吗" ;;
+        'duo jiu shang cai') echo "多久上菜" ;;
+        'cai liang da ma') echo "菜量大吗" ;;
+        'you bu la de ma') echo "有不辣的吗" ;;
+        'qing bang wo jia dian la jiao') echo "请帮我加点辣椒" ;;
+        'yao yi bei re shui') echo "要一杯热水" ;;
+        'neng fou fen kai zhuang') echo "能否分开装" ;;
+        'da bao he yao qian ma') echo "打包盒要钱吗" ;;
         *) return 1 ;;
     esac
 }

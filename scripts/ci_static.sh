@@ -3034,6 +3034,15 @@ check "v0.9.768 规则函数在位且已接进链（fix_medical_v768）" \
 check "v0.9.768 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.768：医疗就诊流程域" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.769 餐饮外卖期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "wai mai duo jiu neng song dao" scripts/path_consistency_test.sh && grep -qF "外卖多久能送到" scripts/path_consistency_test.sh && grep -qF "song can fei duo shao" scripts/path_consistency_test.sh && grep -qF "送餐费多少" scripts/path_consistency_test.sh && grep -qF "bu yao cong jiang suan" scripts/path_consistency_test.sh && grep -qF "不要葱姜蒜" scripts/path_consistency_test.sh'
+check "v0.9.769 辣度与打包盒期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "you bu la de ma" scripts/path_consistency_test.sh && grep -qF "有不辣的吗" scripts/path_consistency_test.sh && grep -qF "da bao he yao qian ma" scripts/path_consistency_test.sh && grep -qF "打包盒要钱吗" scripts/path_consistency_test.sh'
+check "v0.9.769 规则函数在位且已接进链（fix_catering_v769）" \
+    bash -c 'grep -qF "inline void fix_catering_v769" cpp/pinyin_ime_cli.cpp && grep -qF "fix_catering_v769(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.769 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.769：餐饮与外卖域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

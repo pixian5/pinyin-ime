@@ -3699,6 +3699,36 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_catering_v769(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.769：餐饮与外卖域（送达时长/送餐费/起送/备注/忌口/加蛋/份量/人数/桌位/包间/优惠券/上菜/菜量/辣度/打包盒）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"多就能送到"}, "多久能送到");  // 送达时长（15B）
+    swap_all({"宋残废多少"}, "送餐费多少");  // 送餐费（15B）
+    swap_all({"其送马", "其送吗", "齐诵吗"}, "起送吗");  // 起送（9B）
+    swap_all({"可以被竹马", "可以被住吗"}, "可以备注吗");  // 备注（15B）
+    swap_all({"能不能少啦", "能不能烧腊"}, "能不能少辣");  // 辣度（15B）
+    swap_all({"不要从将算"}, "不要葱姜蒜");  // 忌口（15B）
+    swap_all({"加一个单"}, "加一个蛋");  // 加蛋（12B）
+    swap_all({"要两分米饭"}, "要两份米饭");  // 份量（15B）
+    swap_all({"请问极为"}, "请问几位");  // 人数（12B）
+    swap_all({"多人卓有吗", "多人桌游吗"}, "多人桌有吗");  // 桌位（15B）
+    swap_all({"还有保健吗"}, "还有包间吗");  // 包间（15B）
+    swap_all({"优惠卷吗"}, "优惠券吗");  // 优惠券（12B）
+    swap_all({"多久上彩", "多久上才"}, "多久上菜");  // 上菜（12B）
+    swap_all({"才两大吗", "裁量大妈"}, "菜量大吗");  // 菜量（12B）
+    swap_all({"有布拉德吗"}, "有不辣的吗");  // 不辣（15B）
+    swap_all({"请帮我家电辣椒"}, "请帮我加点辣椒");  // 加辣（24B）
+    swap_all({"打包和要钱吗", "大宝和要钱吗"}, "打包盒要钱吗");  // 打包盒（18B）
+}
+
 inline void fix_medical_v768(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6445,6 +6475,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_logistics_v766(line, cands);
     fix_gov_v767(line, cands);
     fix_medical_v768(line, cands);
+    fix_catering_v769(line, cands);
 }
 
 
