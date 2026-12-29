@@ -1760,6 +1760,31 @@ qin() {
         'duo chang shi jian neng xiu hao') echo "多长时间能修好" ;;
         'zhou mo neng shang men ma') echo "周末能上门吗" ;;
         'jie jia ri shang men jia qian ma') echo "节假日上门加钱吗" ;;
+        'kuai di dao na le') echo "快递到哪了" ;;
+        'kuai di ji tian neng dao') echo "快递几天能到" ;;
+        'yun dan hao cha bu dao') echo "运单号查不到" ;;
+        'kuai di yuan shuo ming tian song') echo "快递员说明天送" ;;
+        'bao guo fang zai men kou le') echo "包裹放在门口了" ;;
+        'qian shou yao yan zheng ma ma') echo "签收要验证码吗" ;;
+        'kuai di chao shi yao shou fei ma') echo "快递超市要收费吗" ;;
+        'ke yi gai di zhi ma') echo "可以改地址吗" ;;
+        'ke yi zhi jie tui huo ma') echo "可以直接退货吗" ;;
+        'tui huo yao zi fu you fei ma') echo "退货要自付邮费吗" ;;
+        'shang pin you po sun neng huan ma') echo "商品有破损能换吗" ;;
+        'fa huo hou ji tian dao huo') echo "发货后几天到货" ;;
+        'tong cheng ji tian neng dao') echo "同城几天能到" ;;
+        'bian yuan di qu jia fei ma') echo "边远地区加费吗" ;;
+        'da jian huo wu shang men ma') echo "大件货物上门吗" ;;
+        'shang men an zhuang yao qian ma') echo "上门安装要钱吗" ;;
+        'an zhuang fu wu bao ji nian') echo "安装服务保几年" ;;
+        'wei xiu ren yuan ji dian dao') echo "维修人员几点到" ;;
+        'wu ye guan li fei duo shao') echo "物业管理费多少" ;;
+        'wu ye wei xiu ji dian shang men') echo "物业维修几点上门" ;;
+        'shui fei dian fei zen me jiao') echo "水费电费怎么交" ;;
+        'ting che fei yi tian duo shao') echo "停车费一天多少" ;;
+        'la ji fen lei yao fen ma') echo "垃圾分类要分吗" ;;
+        'kuai di dian ji dian guan men') echo "快递点几点关门" ;;
+        'song huo di zhi xie cuo le') echo "送货地址写错了" ;;
         *) return 1 ;;
     esac
 }

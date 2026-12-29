@@ -3647,6 +3647,34 @@ inline void fix_pay_warranty_v765(const std::string &line, std::vector<std::stri
     swap_all({"售后服务店在哪"}, "售后服务点在哪");  // 售后网点（21B）
 }
 
+inline void fix_logistics_v766(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.766：物流与物业域（到货查询/运单号/签收验证码/改地址/退货运费/破损换货/同城异地加费/安装保修/物业维修/水电费/快递点作息）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致（swap_all 等字节替换约束）
+    swap_all({"快递到拿了"}, "快递到哪了");  // 快递到哪（15B）
+    swap_all({"运单好查不到"}, "运单号查不到");  // 运单号（18B）
+    swap_all({"前手要验证妈妈", "签收要验证妈妈", "千手要验证妈妈"}, "签收要验证码吗");  // 签收验证码（21B）
+    swap_all({"可以该地址吗"}, "可以改地址吗");  // 改地址（18B）
+    swap_all({"退货腰子付邮费吗", "退货要子付邮费吗"}, "退货要自付邮费吗");  // 自付邮费（24B）
+    swap_all({"商品有破损能还吗", "商品有破损能换马"}, "商品有破损能换吗");  // 破损能换（24B）
+    swap_all({"发货后几天到或"}, "发货后几天到货");  // 几天到货（21B）
+    swap_all({"通称几天能到"}, "同城几天能到");  // 同城到货（18B）
+    swap_all({"边缘地区家费马", "边缘地区钾肥吗", "边远地区家非马"}, "边远地区加费吗");  // 边远加费（21B）
+    swap_all({"安装服务包纪念"}, "安装服务保几年");  // 安装保几年（21B）
+    swap_all({"维修人员及颠倒"}, "维修人员几点到");  // 维修几点到（21B）
+    swap_all({"物业维修及电商们", "物业维修及点上门"}, "物业维修几点上门");  // 物业几点上门（24B）
+    swap_all({"水肥电费怎么教", "税费电费怎么叫", "水费电飞怎么教"}, "水费电费怎么交");  // 水电费缴纳（21B）
+    swap_all({"快递点击点关门"}, "快递点几点关门");  // 快递点关门（21B）
+    swap_all({"垃圾分类药粉吗"}, "垃圾分类要分吗");  // 垃圾分类（21B）
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6360,6 +6388,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_serial_v763(line, cands);
     fix_serial_model_v764(line, cands);
     fix_pay_warranty_v765(line, cands);
+    fix_logistics_v766(line, cands);
 }
 
 

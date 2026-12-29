@@ -3007,6 +3007,15 @@ check "v0.9.765 规则函数在位且已接进链（fix_pay_warranty_v765）" \
 check "v0.9.765 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.765：保修与支付域" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.766 物流期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "kuai di dao na le" scripts/path_consistency_test.sh && grep -qF "快递到哪了" scripts/path_consistency_test.sh && grep -qF "qian shou yao yan zheng ma ma" scripts/path_consistency_test.sh && grep -qF "签收要验证码吗" scripts/path_consistency_test.sh && grep -qF "yun dan hao cha bu dao" scripts/path_consistency_test.sh && grep -qF "运单号查不到" scripts/path_consistency_test.sh'
+check "v0.9.766 物业/水电期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "wu ye wei xiu ji dian shang men" scripts/path_consistency_test.sh && grep -qF "物业维修几点上门" scripts/path_consistency_test.sh && grep -qF "shui fei dian fei zen me jiao" scripts/path_consistency_test.sh && grep -qF "水费电费怎么交" scripts/path_consistency_test.sh'
+check "v0.9.766 规则函数在位且已接进链（fix_logistics_v766）" \
+    bash -c 'grep -qF "inline void fix_logistics_v766" cpp/pinyin_ime_cli.cpp && grep -qF "fix_logistics_v766(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.766 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.766：物流与物业域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
