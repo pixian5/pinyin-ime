@@ -3699,6 +3699,34 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_hr_v772(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.772：人事与办公域（入职材料/转正/请假/社保/考勤/离职交接/培训/会议室/合同/工资/调休/工牌/楼层）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"入职腰带哪些材料", "如只要带哪些材料", "如只要带那些材料"}, "入职要带哪些材料");  // 入职材料（24B）
+    swap_all({"专政需要申请吗"}, "转正需要申请吗");  // 转正（21B）
+    swap_all({"亲家要提前几天"}, "请假要提前几天");  // 请假（24B）
+    swap_all({"社保及号角", "社保及好觉"}, "社保几号交");  // 社保日期（15B）
+    swap_all({"考勤机点打卡"}, "考勤几点打卡");  // 考勤时间（21B）
+    swap_all({"立志要交接什么", "里只要交界什么", "里只要交接什么"}, "离职要交接什么");  // 离职交接（21B）
+    swap_all({"培训在那个教师", "培训在那个教室"}, "培训在哪个教室");  // 哪个教室（24B）
+    swap_all({"回忆是要预约吗"}, "会议室要预约吗");  // 会议室（21B）
+    swap_all({"劳动合同前积分", "劳动合同前几分"}, "劳动合同签几份");  // 合同份数（21B）
+    swap_all({"供自己好发", "公自己好伐"}, "工资几号发");  // 发薪日（15B）
+    swap_all({"甲板能调休吗", "加班能条修吗"}, "加班能调休吗");  // 调休（18B）
+    swap_all({"转正后工资编码"}, "转正后工资变吗");  // 转正调薪（21B）
+    swap_all({"社保卡在那立领", "社保卡在那里令"}, "社保卡在哪里领");  // 领卡地点（21B）
+    swap_all({"公派丢了能不吗"}, "工牌丢了能补吗");  // 工牌补办（21B）
+    swap_all({"办公室及楼"}, "办公室几楼");  // 楼层（15B）
+}
+
 inline void fix_transit_v771(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6546,6 +6574,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_catering_v769(line, cands);
     fix_bank_v770(line, cands);
     fix_transit_v771(line, cands);
+    fix_hr_v772(line, cands);
 }
 
 

@@ -2022,6 +2022,31 @@ gao tie zhan ji dian kai men	高铁站几点开门
 di tie mo ban che ji dian	地铁末班车几点
 chu zu che qi bu jia duo shao	出租车起步价多少
 ting che chang shou fei biao zhun	停车场收费标准
+ru zhi yao dai na xie cai liao	入职要带哪些材料
+shi xi qi duo jiu	实习期多久
+zhuan zheng xu yao shen qing ma	转正需要申请吗
+qing jia yao ti qian ji tian	请假要提前几天
+bao xiao yao kai fa piao ma	报销要开发票吗
+jia ban fei zen me suan	加班费怎么算
+she bao ji hao jiao	社保几号交
+gong ji jin bi li duo shao	公积金比例多少
+kao qin ji dian da ka	考勤几点打卡
+nian jia hai you ji tian	年假还有几天
+diao xiu neng lei ji ma	调休能累计吗
+li zhi yao jiao jie shen me	离职要交接什么
+pei xun zai na ge jiao shi	培训在哪个教室
+hui yi shi yao yu yue ma	会议室要预约吗
+lao dong he tong qian ji fen	劳动合同签几份
+gong zi ji hao fa	工资几号发
+chu chai bu tie duo shao	出差补贴多少
+jia ban neng tiao xiu ma	加班能调休吗
+kao he ji ge yue yi ci	考核几个月一次
+zhuan zheng hou gong zi bian ma	转正后工资变吗
+she bao ka zai na li ling	社保卡在哪里领
+ru zhi ti jian yao qu na li	入职体检要去哪里
+gong pai diu le neng bu ma	工牌丢了能补吗
+ban gong shi ji lou	办公室几楼
+zai zhi zheng ming zen me kai	在职证明怎么开
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

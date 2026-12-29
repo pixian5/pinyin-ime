@@ -3065,6 +3065,19 @@ check "v0.9.771 规则函数在位且已接进链（fix_transit_v771）" \
 check "v0.9.771 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.771：公共交通与出行域" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.772 人事办公期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "ru zhi yao dai na xie cai liao" scripts/path_consistency_test.sh && grep -qF "入职要带哪些材料" scripts/path_consistency_test.sh && grep -qF "she bao ji hao jiao" scripts/path_consistency_test.sh && grep -qF "社保几号交" scripts/path_consistency_test.sh && grep -qF "gong zi ji hao fa" scripts/path_consistency_test.sh && grep -qF "工资几号发" scripts/path_consistency_test.sh'
+check "v0.9.772 交接与工牌期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "li zhi yao jiao jie shen me" scripts/path_consistency_test.sh && grep -qF "离职要交接什么" scripts/path_consistency_test.sh && grep -qF "gong pai diu le neng bu ma" scripts/path_consistency_test.sh && grep -qF "工牌丢了能补吗" scripts/path_consistency_test.sh'
+check "v0.9.772 规则函数在位且已接进链（fix_hr_v772）" \
+    bash -c 'grep -qF "inline void fix_hr_v772" cpp/pinyin_ime_cli.cpp && grep -qF "fix_hr_v772(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.772 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.772：人事与办公域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.772 三口径采集脚本在位可跑（collect_3way.sh）" \
+    bash -c 'bash -n scripts/collect_3way.sh && [ -x scripts/collect_3way.sh ] && grep -qF "COLLECT 3WAY" scripts/collect_3way.sh'
+check "v0.9.772 采集脚本带三口径与期望对比（防退化成单口径）" \
+    bash -c 'grep -qF "GATE_DATA=chroot" scripts/collect_3way.sh && grep -qF "GATE_DATA=host" scripts/collect_3way.sh && grep -qF "aligned.tsv" scripts/collect_3way.sh'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

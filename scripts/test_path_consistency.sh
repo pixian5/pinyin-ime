@@ -1910,6 +1910,31 @@ qin() {
         'di tie mo ban che ji dian') echo "地铁末班车几点" ;;
         'chu zu che qi bu jia duo shao') echo "出租车起步价多少" ;;
         'ting che chang shou fei biao zhun') echo "停车场收费标准" ;;
+        'ru zhi yao dai na xie cai liao') echo "入职要带哪些材料" ;;
+        'shi xi qi duo jiu') echo "实习期多久" ;;
+        'zhuan zheng xu yao shen qing ma') echo "转正需要申请吗" ;;
+        'qing jia yao ti qian ji tian') echo "请假要提前几天" ;;
+        'bao xiao yao kai fa piao ma') echo "报销要开发票吗" ;;
+        'jia ban fei zen me suan') echo "加班费怎么算" ;;
+        'she bao ji hao jiao') echo "社保几号交" ;;
+        'gong ji jin bi li duo shao') echo "公积金比例多少" ;;
+        'kao qin ji dian da ka') echo "考勤几点打卡" ;;
+        'nian jia hai you ji tian') echo "年假还有几天" ;;
+        'diao xiu neng lei ji ma') echo "调休能累计吗" ;;
+        'li zhi yao jiao jie shen me') echo "离职要交接什么" ;;
+        'pei xun zai na ge jiao shi') echo "培训在哪个教室" ;;
+        'hui yi shi yao yu yue ma') echo "会议室要预约吗" ;;
+        'lao dong he tong qian ji fen') echo "劳动合同签几份" ;;
+        'gong zi ji hao fa') echo "工资几号发" ;;
+        'chu chai bu tie duo shao') echo "出差补贴多少" ;;
+        'jia ban neng tiao xiu ma') echo "加班能调休吗" ;;
+        'kao he ji ge yue yi ci') echo "考核几个月一次" ;;
+        'zhuan zheng hou gong zi bian ma') echo "转正后工资变吗" ;;
+        'she bao ka zai na li ling') echo "社保卡在哪里领" ;;
+        'ru zhi ti jian yao qu na li') echo "入职体检要去哪里" ;;
+        'gong pai diu le neng bu ma') echo "工牌丢了能补吗" ;;
+        'ban gong shi ji lou') echo "办公室几楼" ;;
+        'zai zhi zheng ming zen me kai') echo "在职证明怎么开" ;;
         *) return 1 ;;
     esac
 }
