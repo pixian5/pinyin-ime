@@ -2838,6 +2838,14 @@ check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）
     bash -c 'grep -qF "科目二不靠" cpp/pinyin_ime_cli.cpp && grep -qF "情节要自己" cpp/pinyin_ime_cli.cpp && grep -qF "上门服饰" cpp/pinyin_ime_cli.cpp'
 check "v746 整句 1:1（擦玻璃留水印 / 保养家具）" \
     bash -c 'grep -qF "擦玻璃会不会流水因" cpp/pinyin_ime_cli.cpp && grep -qF "保养家具腰带材料吗" cpp/pinyin_ime_cli.cpp'
+check "v753 边界/尾啊 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_warranty_boundary_v753" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_warranty_boundary_v753(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "inline void fix_tail_ah_v753" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_tail_ah_v753(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v753 整句 1:1（保内换件 / 上门费单独算 / 瓦工批刮）" \
+    bash -c 'grep -qF "保修期内环简要牵马" cpp/pinyin_ime_cli.cpp && grep -qF "上门费时不是单独算" cpp/pinyin_ime_cli.cpp && grep -qF "装修瓦直接被惯性吗" cpp/pinyin_ime_cli.cpp'
+check "v753 尾啊 1:1（修片荨麻啊 / 相册马啊）" \
+    bash -c 'grep -qF "修片要加荨麻啊" cpp/pinyin_ime_cli.cpp && grep -qF "相册是木板的马啊" cpp/pinyin_ime_cli.cpp'
+check "v0.9.753 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "bao xiu qi nei huan jian yao qian ma" scripts/path_consistency_test.sh && grep -qF "保修期内换件要钱吗" scripts/path_consistency_test.sh && grep -qF "jia ji qu pian yao duo shao qian" scripts/path_consistency_test.sh && grep -qF "加急取片要多少钱" scripts/path_consistency_test.sh && grep -qF "hai zi pa sheng zen me ban" scripts/path_consistency_test.sh && grep -qF "孩子怕生怎么办" scripts/path_consistency_test.sh && grep -qF "xiang ce shi mu ban de ma a" scripts/path_consistency_test.sh && grep -qF "相册是木板的吗啊" scripts/path_consistency_test.sh'
 check "v752 维修/摄影 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_repairstudy_photo_v752" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_repairstudy_photo_v752(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v752 整句 1:1（漏水报修 / 师傅上门 / 上门费）" \

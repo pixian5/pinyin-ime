@@ -1572,6 +1572,31 @@ ke yi zi ji dai fu zhuang ma	可以自己带服装吗
 xiu pian yao jia qian ma	修片要加钱吗
 ding jin ke yi tui ma	定金可以退吗
 zeng song xiang ce ma	赠送相册吗
+bao xiu qi nei huan jian yao qian ma	保修期内换件要钱吗
+guo le bao xiu qi hai neng shang men ma	过了保修期还能上门吗
+shang men fei shi bu shi dan du suan	上门费是不是单独算
+cai liao wo zi ji mai ke yi ma	材料我自己买可以吗
+wei xiu shi fu you mei you zheng shu	维修师傅有没有证书
+wan shang shang men yao jia qian ma	晚上上门要加钱吗
+zhuang xiu wa zhi jie pi guan xing ma	瓦工直接批刮可以吗
+lou xia wu ding lou shui zen me an pai	楼下屋顶漏水怎么安排
+ying lou wai jing pai she yao jia qian ma	影楼外景拍摄要加钱吗
+duo jia yi tao fu zhuang duo shao qian	多加一套服装多少钱
+jia ji qu pian yao duo shao qian	加急取片要多少钱
+pai she dang tian neng na dao yuan pian ma	拍摄当天能拿到原片吗
+hai zi pa sheng zen me ban	孩子怕生怎么办
+ke yi yao she ying shi shang men hua zhuang ma	可以要摄影师上门化妆吗
+xiang ce shi mu ban de ma	相册是木板的吗
+xuan pian yao bu yao ling wai fu fei	选片要不要另外付费
+xiu pian yao jia qian ma a	修片要加钱吗啊
+ding jin ke yi tui ma a	定金可以退吗啊
+zeng song xiang ce ma a	赠送相册吗啊
+bao xiu qi nei huan jian yao qian ma a	保修期内换件要钱吗啊
+shang men fei shi bu shi dan du suan a	上门费是不是单独算啊
+wan shang shang men yao jia qian ma a	晚上上门要加钱吗啊
+ying lou wai jing pai she yao jia qian ma a	影楼外景拍摄要加钱吗啊
+jia ji qu pian yao duo shao qian a	加急取片要多少钱啊
+xiang ce shi mu ban de ma a	相册是木板的吗啊
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

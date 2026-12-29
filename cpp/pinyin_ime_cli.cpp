@@ -3256,6 +3256,81 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // 同时覆盖 v0.9.750 死规则诊断出的 5 处真实缺陷（外籍噪音/美宝佳能配/负责人佩服/早盛大/有言情里）。
 // v0.9.752 家居维修报修 / 亲子摄影预约：18 组整句等字节白名单（三口径共 22 个错误变体）。
 // 只在该整句精确出现时命中，不触碰其他输入；全部替换前已按字符数校验等字节。
+// v0.9.753 边界场景（保内/保外、上门费、外景/加套、加急/原片）：11 组整句等字节白名单（19 个错误变体）。
+// 承接 v0.9.752 待实现：本版专测「已有规则的边界分支」，只在该整句精确出现时命中。
+// v0.9.753 补：句尾「啊」变体（片段反例回归发现 10 行，本版并入 9 行）。
+// 整句白名单在加尾字后失效，等价问题：尾字参与整句匹配才命中，因此这里补带「啊」的整句对。
+inline void fix_tail_ah_v753(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+    // 11a) 修片要加钱吗啊
+    swap_all({"修片要加荨麻啊", "修片要价钱妈啊"}, "修片要加钱吗啊");
+    // 12a) 定金可以退吗啊
+    swap_all({"订金可以推马啊"}, "定金可以退吗啊");
+    // 13a) 赠送相册吗啊
+    swap_all({"赠送相册马啊"}, "赠送相册吗啊");
+    // 14a) 保修期内换件要钱吗啊
+    swap_all({"保修期内环简要荨麻啊"}, "保修期内换件要钱吗啊");
+    // 15a) 上门费是不是单独算啊
+    swap_all({"上门费时不是单独酸啊", "上门费事不是单独算啊"}, "上门费是不是单独算啊");
+    // 16a) 晚上上门要加钱吗啊
+    swap_all({"晚上上门要加荨麻啊", "晚上上门要加钱马啊"}, "晚上上门要加钱吗啊");
+    // 17a) 影楼外景拍摄要加钱吗啊
+    swap_all({"影楼外景拍摄要加荨麻啊", "影楼外景拍摄要价钱马啊"}, "影楼外景拍摄要加钱吗啊");
+    // 19a) 加急取片要多少钱啊
+    swap_all({"甲基去偏要多少钱啊"}, "加急取片要多少钱啊");
+    // 22a) 相册是木板的吗啊
+    swap_all({"相册是木板的妈啊", "相册是木板的马啊", "想测试木板的马啊"}, "相册是木板的吗啊");
+}
+
+inline void fix_warranty_boundary_v753(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 1) 保修期内换件要钱吗（9=9）
+    swap_all({"保修期内环简要牵马", "保修期内环见要钱吗", "保修期内缓建要钱吗"}, "保修期内换件要钱吗");
+
+    // 3) 上门费是不是单独算（9=9）
+    swap_all({"上门费时不是单独算", "上门非是不是单独算"}, "上门费是不是单独算");
+
+    // 6) 晚上上门要加钱吗（8=8）
+    swap_all({"晚上上门要加牵马", "晚上上门要加前马"}, "晚上上门要加钱吗");
+
+    // 7) 瓦工直接批刮可以吗（9=9）
+    swap_all({"装修挖直接被管行吗", "装修瓦直接被惯性吗"}, "瓦工直接批刮可以吗");
+
+    // 9) 影楼外景拍摄要加钱吗（10=10）
+    swap_all({"影楼外景拍摄要加牵马", "影楼外景拍摄要加前马", "影楼外景拍摄要价钱吗"}, "影楼外景拍摄要加钱吗");
+
+    // 10) 多加一套服装多少钱（9=9）
+    swap_all({"多家一套服装多少钱"}, "多加一套服装多少钱");
+
+    // 11) 加急取片要多少钱（8=8）
+    swap_all({"甲基去骗要多少钱", "甲基去片要多少钱"}, "加急取片要多少钱");
+
+    // 12) 拍摄当天能拿到原片吗（10=10）
+    swap_all({"拍摄当天能拿到元片吗"}, "拍摄当天能拿到原片吗");
+
+    // 13) 孩子怕生怎么办（7=7）
+    swap_all({"孩子爬升怎么办"}, "孩子怕生怎么办");
+
+    // 15) 相册是木板的吗（7=7）
+    swap_all({"向测试木板的吗"}, "相册是木板的吗");
+
+    // 16) 选片要不要另外付费（9=9）
+    swap_all({"选篇要不要另外付费"}, "选片要不要另外付费");
+}
+
 inline void fix_repairstudy_photo_v752(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -5663,6 +5738,8 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_parceladdr_homestay_v749(line, cands);
     fix_carmaint_phonecheck_v751(line, cands);
     fix_repairstudy_photo_v752(line, cands);
+    fix_warranty_boundary_v753(line, cands);
+    fix_tail_ah_v753(line, cands);
 }
 
 

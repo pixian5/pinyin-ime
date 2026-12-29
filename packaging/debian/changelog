@@ -1,3 +1,9 @@
+pinyin-ime (0.9.753-1) unstable; urgency=medium
+
+  * v0.9.753: 边界场景 11 组 + 句尾「啊」变体 9 组整句等字节白名单，期望表 1385。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 08:55:00 +0800
+
 pinyin-ime (0.9.752-1) unstable; urgency=medium
 
   * v0.9.752: 家居维修报修 / 亲子摄影预约 18 组整句等字节白名单，期望表 1360。
