@@ -2944,7 +2944,7 @@ check "v0.9.758 数字规整离线原型脚本可用（无参数打印用法且�
 check "v0.9.758 数字规整原型含 2→两 量词修正（防回退）" \
     bash -c 'grep -qF "量词前口语读" scripts/digit_norm_probe.py && grep -qF "\"liang\"" scripts/digit_norm_probe.py'
 
-check "规则表等字节护栏（check_swap_len.py 未超基线 14）" \
+check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
     bash scripts/test_swap_len.sh

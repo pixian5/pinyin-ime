@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """规则表等字节自查：扫描 cpp/pinyin_ime_cli.cpp 里 swap_all / replace_first_v708 的字面量对，
-校验「错形」与「正确形」的**字符数**相等（不是字节数）。
+校验「错形」与「正确形」的 **UTF-8 字节数**相等（与 `replace_first_v708` 的判等口径一致）。
+
+v0.9.758 修正：早期版本比对的是**字符数**，与 `replace_first_v708` 实际按 `std::string::size()`
+（字节数）判等不一致，导致「字符数相等但字节数不等」的规则被漏检 —— 典型如一边写半角数字
+「换5个水龙头」、另一边写「换五个水龙头」，两者都是 5 个字，但字节数 13 vs 15，规则静默失效。
 
 已知基线：v0.9.749 首次扫描出 14 条历史遗留「不等长」规则（v739–v746 期间写入），均从未生效；
 v0.9.750 已全部删除（删除前后三口径全表与单测逐项一致，确认零行为变化），基线降为 **0**——
@@ -27,6 +31,11 @@ CALL = re.compile(r'(?:swap_all|replace_first_v708)\s*\(\s*(\{[^}]*\}|"[^"]*")\s
 STR = re.compile(r'"([^"]*)"')
 
 
+def u8len(s: str) -> int:
+    """UTF-8 字节长度（与 std::string::size() 口径一致）。"""
+    return len(s.encode("utf-8"))
+
+
 def scan(path: Path) -> tuple[list[tuple[int, str, str, int, int]], int]:
     bad: list[tuple[int, str, str, int, int]] = []
     naive = 0
@@ -44,13 +53,14 @@ def scan(path: Path) -> tuple[list[tuple[int, str, str, int, int]], int]:
             naive += 1
             continue
         for w in wrongs:
-            if len(w) != len(right):
-                bad.append((lineno, w, right, len(w), len(right)))
+            # 按字节数判等（v0.9.758 起：与 replace_first_v708 同口径）
+            if u8len(w) != u8len(right):
+                bad.append((lineno, w, right, u8len(w), u8len(right)))
     return bad, naive
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="规则表等字节自查（字数相等，只读）")
+    ap = argparse.ArgumentParser(description="规则表等字节自查（UTF-8 字节数相等，只读）")
     ap.add_argument("--repo", default=str(REPO), help="仓库根（自测用）")
     ap.add_argument("--warn-only", action="store_true", help="发现不等长也只报不判（exit 0）")
     ap.add_argument("--max", type=int, default=0,
@@ -63,9 +73,9 @@ def main(argv: list[str] | None = None) -> int:
     bad, naive = scan(src)
     print(f"SWAP LEN | 扫描 {src.name} | 不等长 {len(bad)} 条 | 跳过未解析 {naive} 行")
     for lineno, w, r, lw, lr in bad[:20]:
-        print(f"  !! L{lineno} 错形「{w}」{lw} 字 vs 正确形「{r}」{lr} 字")
+        print(f"  !! L{lineno} 错形「{w}」{lw} 字节 / {len(w)} 字 vs 正确形「{r}」{lr} 字节 / {len(r)} 字")
     if bad:
-        print("SWAP LEN | 存在字数不等的规则（会被 replace_first_v708 静默丢弃）", file=sys.stderr)
+        print("SWAP LEN | 存在字节数不等的规则（会被 replace_first_v708 静默丢弃）", file=sys.stderr)
         if args.warn_only:
             return 0
         if len(bad) > args.max:

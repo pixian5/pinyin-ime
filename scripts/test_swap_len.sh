@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check_swap_len.py 自测：等长通过 / 超基线失败 / 未超基线通过（三例）
+# check_swap_len.py 自测：等长通过 / 超基线失败 / 未超基线通过 / 字数相等但字节不等须判红（四例）
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PY=${PYTHON:-python3}
@@ -32,6 +32,11 @@ grep -q "超过基线" "$TMP/o2.txt" || { fail=$((fail+1)); echo "  ❌ 缺少�
 mk few 'swap_all({"错形甲", "错形乙", "错源丙"}, "对");'
 "$PY" scripts/check_swap_len.py --repo "$TMP/few" --max 3 >"$TMP/o3.txt" 2>&1; ck "显式放宽基线后通过" 0 $?
 "$PY" scripts/check_swap_len.py --repo "$TMP/few" >"$TMP/o3b.txt" 2>&1; ck "默认基线 0 判失败" 1 $?
+
+# 4) v0.9.758 口径：字符数相等但 UTF-8 字节数不等（半角数字 vs 汉字）必须判红
+mk bytelen 'swap_all({"换5个水龙"}, "换五个水龙");'
+"$PY" scripts/check_swap_len.py --repo "$TMP/bytelen" >"$TMP/o4.txt" 2>&1; ck "字数相等字节不等判失败" 1 $?
+grep -q "字节" "$TMP/o4.txt" || { fail=$((fail+1)); echo "  ❌ 缺少字节数报告"; }
 
 echo "SWAP_LEN_TEST: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
