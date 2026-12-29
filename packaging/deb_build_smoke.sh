@@ -75,7 +75,10 @@ if [ "$REUSE" -eq 0 ]; then
 # 1) 同步源码（不含 .git 与构建缓存），debian/ 以 symlink 指向 packaging/debian
 $SUDO rm -rf "$CHROOT$WORK" "$CHROOT$OUT"
 $SUDO mkdir -p "$CHROOT$WORK" "$CHROOT$OUT"
+# v0.9.758：必须排除 release/ 与 dist/。历史安装包累计 5.2G，不排除时每次构建前
+# 都要白拷 5G+ 进 chroot（实测 rsync 卡 3 分钟以上，用户感知为「构建很慢」）。
 $SUDO rsync -a --exclude='.git' --exclude='cpp/build' --exclude='fcitx5-addon/build' \
+    --exclude='release' --exclude='dist' --exclude='*.deb' --exclude='*.rpm' --exclude='*.tar.gz' \
     "$ROOT/" "$CHROOT$WORK/"
 $SUDO bash -c "cd '$CHROOT$WORK' && ln -sfn packaging/debian debian && chmod +x debian/rules"
 
