@@ -1747,6 +1747,31 @@ shang men fei bao bu bao lu fei	上门费包不包路费
 ying lou li wo jia duo yuan	影楼离我家多远
 xiu pian yao ji tian	修片要几天
 yao bu yao ti gong fa piao	要不要提供发票
+yi qian kuai gou ma	一千块够吗
+liang qian wu gou ma	两千五够吗
+san qian kuai gou ma	三千块够吗
+yi qian er bai yuan ma	一千二百元吗
+wu qian kuai gou ma	五千块够吗
+bai fen zhi wu de ding jin	百分之五的定金
+da ba zhe duo shao	打八折多少
+zhang bai fen zhi shi	涨百分之十
+jiang jia bai fen zhi er shi	降价百分之二十
+san dian ban neng shang men	三点半能上门
+wu dian er shi neng dao	五点二十能到
+shang wu shi dian kai men	上午十点开门
+xia wu liang dian guan men	下午两点关门
+wan shang qi dian hai zai ma	晚上七点还在吗
+jiu dian zhi qian neng dao ma	九点之前能到吗
+si shi jiu kuai jiu	四十九块九
+yi bai er shi kuai wu	一百二十块五
+san shi ba kuai ba	三十八块吧
+liu shi liu kuai liu	六十六块六
+ji dian neng shang men	几点能上门
+ni ji dian neng lai	你几点能来
+xiu pian yao ji dian	修片要几点
+neng ji dian shang men	能几点上门
+dao di ji dian kai men	到底几点开门
+ying lou ji dian kai men	影楼几点开门
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

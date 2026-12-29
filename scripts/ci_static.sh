@@ -2953,6 +2953,15 @@ check "v0.9.759 规则函数已接入链尾且被调用" \
 check "v0.9.759 几十分钟/离我家多远期望在表内（4 条抽样）" \
     bash -c 'grep -qF "pai she yao ji shi fen zhong" scripts/path_consistency_test.sh && grep -qF "拍摄要几十分钟" scripts/path_consistency_test.sh && grep -qF "ying lou li wo jia duo yuan" scripts/path_consistency_test.sh && grep -qF "影楼离我家多远" scripts/path_consistency_test.sh'
 
+check "v0.9.760 千位金额期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "yi qian kuai gou ma" scripts/path_consistency_test.sh && grep -qF "一千块够吗" scripts/path_consistency_test.sh && grep -qF "wu qian kuai gou ma" scripts/path_consistency_test.sh && grep -qF "五千块够吗" scripts/path_consistency_test.sh && grep -qF "yi qian er bai yuan ma" scripts/path_consistency_test.sh'
+check "v0.9.760 钟点时间期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "san dian ban neng shang men" scripts/path_consistency_test.sh && grep -qF "三点半能上门" scripts/path_consistency_test.sh && grep -qF "shang wu shi dian kai men" scripts/path_consistency_test.sh && grep -qF "上午十点开门" scripts/path_consistency_test.sh && grep -qF "jiu dian zhi qian neng dao ma" scripts/path_consistency_test.sh && grep -qF "九点之前能到吗" scripts/path_consistency_test.sh'
+check "v0.9.760 「几点」位置矩阵期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "ji dian neng shang men" scripts/path_consistency_test.sh && grep -qF "ni ji dian neng lai" scripts/path_consistency_test.sh && grep -qF "你几点能来" scripts/path_consistency_test.sh && grep -qF "dao di ji dian kai men" scripts/path_consistency_test.sh && grep -qF "到底几点开门" scripts/path_consistency_test.sh'
+check "v0.9.760 规则函数已接入链尾且被调用" \
+    bash -c 'grep -qF "inline void fix_scale_time_v760" cpp/pinyin_ime_cli.cpp && grep -qF "fix_scale_time_v760(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "v0.9.760" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

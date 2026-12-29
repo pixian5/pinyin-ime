@@ -1635,6 +1635,31 @@ qin() {
         'ying lou li wo jia duo yuan') echo "影楼离我家多远" ;;
         'xiu pian yao ji tian') echo "修片要几天" ;;
         'yao bu yao ti gong fa piao') echo "要不要提供发票" ;;
+        'yi qian kuai gou ma') echo "一千块够吗" ;;
+        'liang qian wu gou ma') echo "两千五够吗" ;;
+        'san qian kuai gou ma') echo "三千块够吗" ;;
+        'yi qian er bai yuan ma') echo "一千二百元吗" ;;
+        'wu qian kuai gou ma') echo "五千块够吗" ;;
+        'bai fen zhi wu de ding jin') echo "百分之五的定金" ;;
+        'da ba zhe duo shao') echo "打八折多少" ;;
+        'zhang bai fen zhi shi') echo "涨百分之十" ;;
+        'jiang jia bai fen zhi er shi') echo "降价百分之二十" ;;
+        'san dian ban neng shang men') echo "三点半能上门" ;;
+        'wu dian er shi neng dao') echo "五点二十能到" ;;
+        'shang wu shi dian kai men') echo "上午十点开门" ;;
+        'xia wu liang dian guan men') echo "下午两点关门" ;;
+        'wan shang qi dian hai zai ma') echo "晚上七点还在吗" ;;
+        'jiu dian zhi qian neng dao ma') echo "九点之前能到吗" ;;
+        'si shi jiu kuai jiu') echo "四十九块九" ;;
+        'yi bai er shi kuai wu') echo "一百二十块五" ;;
+        'san shi ba kuai ba') echo "三十八块吧" ;;
+        'liu shi liu kuai liu') echo "六十六块六" ;;
+        'ji dian neng shang men') echo "几点能上门" ;;
+        'ni ji dian neng lai') echo "你几点能来" ;;
+        'xiu pian yao ji dian') echo "修片要几点" ;;
+        'neng ji dian shang men') echo "能几点上门" ;;
+        'dao di ji dian kai men') echo "到底几点开门" ;;
+        'ying lou ji dian kai men') echo "影楼几点开门" ;;
         *) return 1 ;;
     esac
 }

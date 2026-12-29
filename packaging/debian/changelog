@@ -1,3 +1,9 @@
+pinyin-ime (0.9.760-1) unstable; urgency=medium
+
+  * v0.9.760: 千位金额 + 折扣百分比 + 钟点时间 + 小数金额 + 「几点」位置矩阵 20 组整句等字节白名单，期望表 1561。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 15:25:00 +0800
+
 pinyin-ime (0.9.759-1) unstable; urgency=medium
 
   * v0.9.759: 百位以上数字（一百五/一百二/两百/三百五）+ 几十分钟族 + 反问与费用口径 18 组整句等字节白名单，期望表 1536。

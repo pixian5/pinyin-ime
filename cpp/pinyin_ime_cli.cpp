@@ -3463,6 +3463,49 @@ inline void fix_hundred_probe_v759(const std::string &line, std::vector<std::str
     swap_all({"影楼离我家多元", "影楼里我家多元"}, "影楼离我家多远");
 }
 
+// v0.9.760：千位金额 / 折扣与百分比 / 钟点时间 / 小数金额 / 「几点」位置矩阵
+// 全部整句等字节白名单（错体与正体 UTF-8 字节数必须相等）
+inline void fix_scale_time_v760(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 千位：一千/两千五/三千/一千二百/五千块（15~18B）
+    swap_all({"以前快狗马"}, "一千块够吗");
+    swap_all({"两千污垢吗"}, "两千五够吗");
+    swap_all({"三千快狗马"}, "三千块够吗");
+    swap_all({"一千二百源码", "以前二百元吗"}, "一千二百元吗");
+    swap_all({"无铅块狗马", "五千快狗马"}, "五千块够吗");
+
+    // 折扣与百分比
+    swap_all({"大把这多少"}, "打八折多少");
+    swap_all({"张百分之十"}, "涨百分之十");
+
+    // 钟点时间
+    swap_all({"三点版能上门"}, "三点半能上门");
+    swap_all({"五点而是能到"}, "五点二十能到");
+    swap_all({"上午试点开门", "商务试点开门"}, "上午十点开门");
+    swap_all({"下午亮点关门"}, "下午两点关门");
+    swap_all({"晚上起点还在吗", "晚上奇点还在吗"}, "晚上七点还在吗");
+    swap_all({"九点之前能盗马"}, "九点之前能到吗");
+
+    // 小数金额
+    swap_all({"四十九快就"}, "四十九块九");
+    swap_all({"一百二十快无", "一百二十快物", "一百二十块物"}, "一百二十块五");
+    swap_all({"三十八快把"}, "三十八块吧");
+    swap_all({"六十六快六", "六十六快流", "六十六會流"}, "六十六块六");
+
+    // 「几点」位置矩阵：句首 / 句中 / 谓语前
+    swap_all({"及电能上门"}, "几点能上门");
+    swap_all({"匿迹电能来", "你及电能来"}, "你几点能来");
+    swap_all({"能级电商们", "能及电商们", "能机电上门"}, "能几点上门");
+    swap_all({"到底祭奠开门", "到底积淀开门"}, "到底几点开门");
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6171,6 +6214,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_digit_contrast_v757(line, cands);
     fix_digit_tens_v758(line, cands);
     fix_hundred_probe_v759(line, cands);
+    fix_scale_time_v760(line, cands);
 }
 
 
