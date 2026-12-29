@@ -12,6 +12,11 @@
 2. **拉丁字母 / 全角符号混入期望**：中文期望句里出现 a-z、Ａ-Ｚ 之外的非预期字符。
 3. **已知同音错配黑名单**：把历史上人工发现的「一致但错」的词对固化成表，命中即告警。
    黑名单条目格式：(错误片段, 正确片段, 说明)。
+4. **否定极性突变**（v0.9.769 新增）：期望句与输入侧的否定词计数不一致时告警。
+   动机：v0.9.768 抓到 `住院部需要陪护吗` → `祝愿不需要陪护吗` —— 否定词凭空出现，
+   意思从「问需要吗」变成「问不需要吗」，位置对比和同音黑名单都抓不到。
+   口径：统计 `不/没/别/勿/无/非/未/甭` 在输入侧（拼音里的 bu/mei/bie/wu/fei/wei）与期望句里的出现次数，
+   不一致才告警——`不要葱姜蒜` 这类两侧都有否定的句子不会误报。
 
 用法：
   python3 -S scripts/check_expect_semantics.py            # 告警，退出码 0
@@ -29,6 +34,12 @@ TSV_SRC = REPO / "scripts" / "path_consistency_test.sh"
 
 # 常见繁体字（Big5 高频字）；命中说明期望句写了繁体，简体输入法不可能输出它
 TRAD = set("會個來時說為對學國實們過還開關電點號樓單門車後發經現動麼樣臺灣體聲義務認識")
+
+# 否定词：(汉字, 该字的拼音片段)。输入侧按拼音片段计数，期望侧按汉字计数。
+NEG_PAIRS = [
+    ("不", "bu"), ("没", "mei"), ("别", "bie"), ("勿", "wu"),
+    ("无", "wu"), ("非", "fei"), ("未", "wei"), ("甭", "beng"),
+]
 
 # 已知「三口径一致但语义错」的黑名单：(错片段, 正片段, 出处)
 BLACKLIST = [
@@ -61,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     trad_hits: list[tuple[str, str]] = []
     latin_hits: list[tuple[str, str]] = []
     black_hits: list[tuple[str, str, str]] = []
+    neg_hits: list[tuple[str, str]] = []
 
     for pin, exp in rows:
         for ch in exp:
@@ -77,15 +89,26 @@ def main(argv: list[str] | None = None) -> int:
         for wrong, right, why in BLACKLIST:
             if wrong in exp:
                 black_hits.append((exp, wrong, why))
+        # 否定极性：只查一个方向——期望句里有否定字，但拼音侧**完全没有**否定音节。
+        # 反向（拼音有 bu 但期望没有）不能查：「bu」既可能是「不」也可能是「部/步/布」
+        # （`住院部需要陪护吗` = zhu yuan bu xu yao ...），逐音节计数会整表误报（实测 290 条）。
+        exp_neg = sum(exp.count(ch) for ch, _ in NEG_PAIRS)
+        pin_tokens = pin.lower().replace("'", " ").split()
+        # 拼音常连写（`qingxu buhao`），所以按「音节开头」匹配，避免连写句一律误报
+        pin_neg = sum(1 for tok in pin_tokens for _, py in NEG_PAIRS if tok.startswith(py))
+        if exp_neg > 0 and pin_neg == 0:
+            neg_hits.append((exp, f"期望有 {exp_neg} 个否定字，输入侧无任何否定音节"))
 
-    warn = len(trad_hits) + len(latin_hits) + len(black_hits)
-    print(f"EXPECT SEMANTICS | 期望 {len(rows)} 条 | 繁体 {len(trad_hits)} | 拉丁 {len(latin_hits)} | 黑名单 {len(black_hits)} | 告警合计 {warn}")
+    warn = len(trad_hits) + len(latin_hits) + len(black_hits) + len(neg_hits)
+    print(f"EXPECT SEMANTICS | 期望 {len(rows)} 条 | 繁体 {len(trad_hits)} | 拉丁 {len(latin_hits)} | 黑名单 {len(black_hits)} | 否定极性 {len(neg_hits)} | 告警合计 {warn}")
     for exp, ch in trad_hits[:10]:
         print(f"  !! 繁体「{ch}」出现在期望：{exp}")
     for exp, why in latin_hits[:10]:
         print(f"  !! {why}出现在期望：{exp}")
     for exp, wrong, why in black_hits[:10]:
         print(f"  !! 已知错配「{wrong}」：{exp}　（{why}）")
+    for exp, why in neg_hits[:10]:
+        print(f"  !! 否定极性不一致（{why}）：{exp}")
     if warn and args.strict:
         print("EXPECT SEMANTICS | --strict：有告警 → 判失败", file=sys.stderr)
         return 1

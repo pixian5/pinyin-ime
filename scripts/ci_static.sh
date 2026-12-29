@@ -3042,6 +3042,10 @@ check "v0.9.769 规则函数在位且已接进链（fix_catering_v769）" \
     bash -c 'grep -qF "inline void fix_catering_v769" cpp/pinyin_ime_cli.cpp && grep -qF "fix_catering_v769(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v0.9.769 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.769：餐饮与外卖域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.769 语义检查器含否定极性规则（防回退）" \
+    bash -c 'grep -qF "NEG_PAIRS" scripts/check_expect_semantics.py && grep -qF "否定极性" scripts/check_expect_semantics.py'
+check "v0.9.769 否定极性规则在全表零假阳性（告警 0）" \
+    bash -c 'out=$(python3 -S scripts/check_expect_semantics.py 2>&1); echo "$out" | grep -qF "否定极性 0"'
 
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
