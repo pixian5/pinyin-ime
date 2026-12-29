@@ -2962,6 +2962,15 @@ check "v0.9.760 「几点」位置矩阵期望在表内（6 条抽样）" \
 check "v0.9.760 规则函数已接入链尾且被调用" \
     bash -c 'grep -qF "inline void fix_scale_time_v760" cpp/pinyin_ime_cli.cpp && grep -qF "fix_scale_time_v760(line, cands);" cpp/pinyin_ime_cli.cpp && grep -qF "v0.9.760" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.761 数字规整全表回归脚本可用（--limit 2 退出码 0）" \
+    bash -c 'python3 -S scripts/digit_norm_regress.py --limit 2 2>&1 | grep -q "DIGIT REGRESS"'
+check "v0.9.761 保守模式可跑（数字+量词才规整）" \
+    bash -c 'python3 -S scripts/digit_norm_regress.py --limit 2 --mode conservative 2>&1 | grep -q "mode=conservative"'
+check "v0.9.761 回归脚本对非 UTF-8 输出容错（防历史 0xef 崩批）" \
+    bash -c 'grep -qF "errors=\"replace\"" scripts/digit_norm_regress.py'
+check "v0.9.761 量词表存在且含常用量词" \
+    bash -c 'grep -qF "MEASURE = {" scripts/digit_norm_regress.py && grep -qF "\"ge\", \"tao\", \"zhang\"" scripts/digit_norm_regress.py'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

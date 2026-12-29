@@ -1,3 +1,9 @@
+pinyin-ime (0.9.761-1) unstable; urgency=medium
+
+  * v0.9.761: 数字规整从 5 行原型升级为全表回归脚本（scripts/digit_norm_regress.py），aggressive/conservative 两模式；实测 246 条含数字期望句中 aggressive 误伤 43、conservative 误伤 26，结论不接线。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 16:25:00 +0800
+
 pinyin-ime (0.9.760-1) unstable; urgency=medium
 
   * v0.9.760: 千位金额 + 折扣百分比 + 钟点时间 + 小数金额 + 「几点」位置矩阵 20 组整句等字节白名单，期望表 1561。
