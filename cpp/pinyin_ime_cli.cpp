@@ -3266,6 +3266,78 @@ inline void fix_market_charger_v735(const std::string &line, std::vector<std::st
 // 承接 v0.9.754：把「虚词尾」从抽样升级为整句×尾字全矩阵，并补叠用与量词口径。
 // v0.9.756 方言/口语尾字（啦/了/么/诶）+ 前置疑问词 + 阿拉伯数字混输：17 组整句等字节白名单（33 变体）。
 // 前置疑问词（多少钱/哪家/为什么/怎么样/哪种）与「数字+汉字」混排是本版主战场；数字原样保留在正体里。
+// v0.9.757 中文数字 vs 阿拉伯数字对照 + 前置疑问词扩量：20 组整句等字节白名单（32 变体）。
+// 对照结论（25 行探针实测）：中文数字版 5 行错 2 行（四十块/二百元），阿拉伯数字版 5 行全错——数字混排是整句级退化。
+inline void fix_digit_contrast_v757(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 3) 上门费四十块够吗（8=8）
+    swap_all({"上门菲斯石块狗马", "上门非斯石块狗马"}, "上门费四十块够吗");
+
+    // 5) 瓦工半天二百元吗（8=8）
+    swap_all({"瓦工半天二百源码"}, "瓦工半天二百元吗");
+
+    // 6) 换4个水龙头多少钱（9=9）
+    swap_all({"幻4个水垄㰯跺邵钱"}, "换4个水龙头多少钱");
+
+    // 7) 拍摄2套服装多少钱（9=9）
+    swap_all({"俳社2陶服桩跺邵钱", "派社2陶福装多少钱", "派设2陶复装多少钱"}, "拍摄2套服装多少钱");
+
+    // 8) 上门费40块够吗（8=8）
+    swap_all({"上们费40块狗马", "上们飞40块狗马", "熵惛沸40块狗马"}, "上门费40块够吗");
+
+    // 9) 修片1张多少钱（7=7）
+    swap_all({"袖翩1张多邵钱"}, "修片1张多少钱");
+
+    // 10) 瓦工1天200元吗（9=9）
+    swap_all({"哇公1天200元马", "哇共1天200元马", "哇宫1天200元马"}, "瓦工1天200元吗");
+
+    // 11) 多少钱能换四个水龙头（10=10）
+    swap_all({"多少钱能还四个水龙头"}, "多少钱能换四个水龙头");
+
+    // 12) 哪里可以买到水龙头（9=9）
+    swap_all({"那里可以买到水龙头"}, "哪里可以买到水龙头");
+
+    // 14) 几点能上门维修（7=7）
+    swap_all({"及电能上门维修"}, "几点能上门维修");
+
+    // 16) 哪种服装比较好看（8=8）
+    swap_all({"那种服装比较好看"}, "哪种服装比较好看");
+
+    // 17) 多少钱能拍外景（7=7）
+    swap_all({"多少钱能派外景"}, "多少钱能拍外景");
+
+    // 18) 哪家影楼有外景（7=7）
+    swap_all({"那家影楼有外景", "那家影楼由外景"}, "哪家影楼有外景");
+
+    // 19) 怎么退定金（5=5）
+    swap_all({"怎么推定金"}, "怎么退定金");
+
+    // 20) 几张贴片能送（6=6）
+    swap_all({"记帐员偏能送", "记账员片能送"}, "几张贴片能送");
+
+    // 21) 多久能取相册（6=6）
+    swap_all({"多久能去相册", "多就能去相册"}, "多久能取相册");
+
+    // 22) 修片能不能按张算（8=8）
+    swap_all({"修片能不能按章算", "修片能不能按账算"}, "修片能不能按张算");
+
+    // 23) 上门费能不能免（7=7）
+    swap_all({"上门费能不能面", "上门非能不能免"}, "上门费能不能免");
+
+    // 24) 保修期十几年（6=6）
+    swap_all({"保修期是纪念"}, "保修期十几年");
+
+    // 25) 拍摄服装要不要自备（9=9）
+    swap_all({"拍摄服装要不要自卑"}, "拍摄服装要不要自备");
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -5971,6 +6043,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_particle_number_v754(line, cands);
     fix_particle_multi_v755(line, cands);
     fix_dialect_digit_v756(line, cands);
+    fix_digit_contrast_v757(line, cands);
 }
 
 

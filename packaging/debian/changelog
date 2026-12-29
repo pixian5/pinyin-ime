@@ -1,3 +1,9 @@
+pinyin-ime (0.9.757-1) unstable; urgency=medium
+
+  * v0.9.757: 中文/阿拉伯数字对照实验 + 前置疑问词扩量 20 组整句等字节白名单，期望表 1485。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 12:00:00 +0800
+
 pinyin-ime (0.9.756-1) unstable; urgency=medium
 
   * v0.9.756: 方言尾字 + 前置疑问词 + 阿拉伯数字混输 17 组整句等字节白名单，期望表 1460。

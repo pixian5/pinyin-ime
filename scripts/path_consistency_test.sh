@@ -1672,6 +1672,31 @@ wa gong yi tian 300 yuan ma	瓦工一天300元吗
 bao xiu qi wai shang men yao qian ma	保修期外上门要钱吗
 xiu pian an zhang suan qian ma	修片按张算钱吗
 ying lou jia ji duo shao qian	影楼加急多少钱
+huan si ge shui long tou duo shao qian	换四个水龙头多少钱
+pai she liang tao fu zhuang duo shao qian	拍摄两套服装多少钱
+shang men fei si shi kuai gou ma	上门费四十块够吗
+xiu pian yi zhang duo shao qian	修片一张多少钱
+wa gong ban tian er bai yuan ma	瓦工半天二百元吗
+huan 4 ge shui long tou duo shao qian	换4个水龙头多少钱
+pai she 2 tao fu zhuang duo shao qian	拍摄2套服装多少钱
+shang men fei 40 kuai gou ma	上门费40块够吗
+xiu pian 1 zhang duo shao qian	修片1张多少钱
+wa gong 1 tian 200 yuan ma	瓦工1天200元吗
+duo shao qian neng huan si ge shui long tou	多少钱能换四个水龙头
+na li ke yi mai dao shui long tou	哪里可以买到水龙头
+zen me lian xi wei xiu shi fu	怎么联系维修师傅
+ji dian neng shang men wei xiu	几点能上门维修
+ji tian neng xiu hao	几天能修好
+na zhong fu zhuang bi jiao hao kan	哪种服装比较好看
+duo shao qian neng pai wai jing	多少钱能拍外景
+na jia ying lou you wai jing	哪家影楼有外景
+zen me tui ding jin	怎么退定金
+ji zhang yuan pian neng song	几张贴片能送
+duo jiu neng qu xiang ce	多久能取相册
+xiu pian neng bu neng an zhang suan	修片能不能按张算
+shang men fei neng bu neng mian	上门费能不能免
+bao xiu qi shi ji nian	保修期十几年
+pai she fu zhuang yao bu yao zi bei	拍摄服装要不要自备
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
