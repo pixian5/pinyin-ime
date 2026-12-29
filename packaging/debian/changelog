@@ -1,3 +1,9 @@
+pinyin-ime (0.9.755-1) unstable; urgency=medium
+
+  * v0.9.755: 五尾字全矩阵 + 语气词叠用 + 数字单位口径 24 组整句等字节白名单，期望表 1435。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 10:35:00 +0800
+
 pinyin-ime (0.9.754-1) unstable; urgency=medium
 
   * v0.9.754: 句尾虚词矩阵 + 数字混输 + 加价词族 23 组整句等字节白名单，期望表 1410。

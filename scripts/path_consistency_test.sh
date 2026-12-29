@@ -1622,6 +1622,31 @@ pai she dang tian neng na dao yuan pian ma a	拍摄当天能拿到原片吗啊
 bao xiu qi wai shang men yao qian ma ne	保修期外上门要钱吗呢
 shui long tou lou shui yao huan fa men ma ba	水龙头漏水要换阀门吗吧
 ying lou ke yi kai fa piao ma ya	影楼可以开发票吗呀
+xiang ce you er shi zhang ma a	相册有二十张吗啊
+xiang ce you er shi zhang ma ne	相册有二十张吗呢
+xiang ce you er shi zhang ma ba	相册有二十张吗吧
+xiang ce you er shi zhang ma ya	相册有二十张吗呀
+xiang ce you er shi zhang ma o	相册有二十张吗
+shang men fei san shi kuai gou ma a	上门费三十块够吗啊
+shang men fei san shi kuai gou ma ne	上门费三十块够吗呢
+shang men fei san shi kuai gou ma ba	上门费三十块够吗吧
+shang men fei san shi kuai gou ma ya	上门费三十块够吗呀
+shang men fei san shi kuai gou ma o	上门费三十块够吗
+jia ji yao duo shou yi bai kuai ma a	加急要多收一百块吗啊
+jia ji yao duo shou yi bai kuai ma ne	加急要多收一百块吗呢
+jia ji yao duo shou yi bai kuai ma ba	加急要多收一百块吗吧
+jia ji yao duo shou yi bai kuai ma ya	加急要多收一百块吗呀
+jia ji yao duo shou yi bai kuai ma o	加急要多收一百块吗
+xiu pian yao jia qian ma ne a	修片要加钱吗呢啊
+ding jin ke yi tui ma ba ya	定金可以退吗吧呀
+zeng song xiang ce ma o a	赠送相册吗啊
+shang men fei san shi kuai gou ma ne a	上门费三十块够吗呢啊
+ying lou ke yi kai fa piao ma ba a	影楼可以开发票吗吧啊
+zhuang xiu da ba zhe shi duo shao qian	装修打八折是多少钱
+wei xiu liang ge xiao shi duo shao qian	维修两个小时多少钱
+lou xia san ceng lou shui le	楼下三层漏水了
+pai she an xiao shi shou fei ma	拍摄按小时收费吗
+xiang ce an zhang shou fei ma	相册按张收费吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

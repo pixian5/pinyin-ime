@@ -2838,6 +2838,14 @@ check "v746 合法词带左窗（科目二补考/清洁要自己/上门服务）
     bash -c 'grep -qF "科目二不靠" cpp/pinyin_ime_cli.cpp && grep -qF "情节要自己" cpp/pinyin_ime_cli.cpp && grep -qF "上门服饰" cpp/pinyin_ime_cli.cpp'
 check "v746 整句 1:1（擦玻璃留水印 / 保养家具）" \
     bash -c 'grep -qF "擦玻璃会不会流水因" cpp/pinyin_ime_cli.cpp && grep -qF "保养家具腰带材料吗" cpp/pinyin_ime_cli.cpp'
+check "v755 尾字矩阵/叠用/单位 规则挂链尾" \
+    bash -c 'grep -qF "inline void fix_particle_multi_v755" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_particle_multi_v755(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v755 尾字全矩阵 1:1（啊/呢/吧/呀 各一条）" \
+    bash -c 'grep -qF "相册有二十张马啊" cpp/pinyin_ime_cli.cpp && grep -qF "相册有二十张马呢" cpp/pinyin_ime_cli.cpp && grep -qF "相册有二十张马吧" cpp/pinyin_ime_cli.cpp && grep -qF "相册有二十张妈呀" cpp/pinyin_ime_cli.cpp'
+check "v755 单位口径 1:1（八折 / 小时 / 层 / 张）" \
+    bash -c 'grep -qF "装修大把这是多少钱" cpp/pinyin_ime_cli.cpp && grep -qF "维修两个消失多少钱" cpp/pinyin_ime_cli.cpp && grep -qF "楼下三层楼睡了" cpp/pinyin_ime_cli.cpp && grep -qF "相册按章收费吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.755 期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "xiang ce you er shi zhang ma a" scripts/path_consistency_test.sh && grep -qF "相册有二十张吗啊" scripts/path_consistency_test.sh && grep -qF "wei xiu liang ge xiao shi duo shao qian" scripts/path_consistency_test.sh && grep -qF "维修两个小时多少钱" scripts/path_consistency_test.sh && grep -qF "xiang ce an zhang shou fei ma" scripts/path_consistency_test.sh && grep -qF "相册按张收费吗" scripts/path_consistency_test.sh && grep -qF "ding jin ke yi tui ma ba ya" scripts/path_consistency_test.sh && grep -qF "定金可以退吗吧呀" scripts/path_consistency_test.sh'
 check "v754 虚词/数字/加价 规则挂链尾" \
     bash -c 'grep -qF "inline void fix_particle_number_v754" cpp/pinyin_ime_cli.cpp && grep -qF "    fix_particle_number_v754(line, cands);" cpp/pinyin_ime_cli.cpp'
 check "v754 整句 1:1（呢/吧/呀 尾字三组）" \
