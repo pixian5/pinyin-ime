@@ -1772,6 +1772,31 @@ xiu pian yao ji dian	修片要几点
 neng ji dian shang men	能几点上门
 dao di ji dian kai men	到底几点开门
 ying lou ji dian kai men	影楼几点开门
+san yue shi wu hao neng pai she ma	三月十五号能拍摄吗
+shi er yue san shi yi hao guan men	十二月三十一号关门
+ji hao neng an pai wai jing	几号能安排外景
+xia ge yue chu neng yue ma	下个月初能约吗
+zhe zhou liu you kong ma	这周六有空吗
+wo de dian hua shi yi san ba ling qi er wu liu	我的电话是一三八零七二五六
+ji hao lou ji dan yuan	几号楼几单元
+san dan yuan er ling yi shi	三单元二零一室
+shi qi lou san ling er	十七楼三零二
+men pai hao shi duo shao	门牌号是多少
+yi bai er shi ping fang mi	一百二十平方米
+san shi ping fang mi gou ma	三十平方米够吗
+liang ge xiao shi nei shang men	两个小时内上门
+si ge xiao shi yi hou	四个小时以后
+ban ge xiao shi neng dao ma	半个小时能到吗
+shi wu fen zhong jiu dao	十五分钟就到
+shi fen zhong nei hui fu	十分钟内回复
+er shi fen zhong hou zai da	二十分钟后再打
+yi zhou neng lai ji ci	一周能来几次
+liang zhou yi ci	两周一次
+mei yue shou duo shao	每月收多少
+yi nian si ci	一年四次
+ji nian bao xiu	几年保修
+bao xiu liang nian	保修两年
+yan qi yao duo shao qian	延期要多少钱
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

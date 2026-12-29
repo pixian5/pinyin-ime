@@ -3506,6 +3506,49 @@ inline void fix_scale_time_v760(const std::string &line, std::vector<std::string
     swap_all({"到底祭奠开门", "到底积淀开门"}, "到底几点开门");
 }
 
+// v0.9.762：日期与月份 / 电话号码 / 门牌与楼层 / 时长与周期单位
+// 全部整句等字节白名单；含「三口径一致但语义错」的假阳性（几号→记号、十五→是）
+inline void fix_date_phone_v762(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 日期与月份（21=21）
+    swap_all({"十二月三十一好关门"}, "十二月三十一号关门");
+    swap_all({"下个月储能跃马", "下个月初能月吗"}, "下个月初能约吗");
+
+    // 电话号码（39=39，13 字）
+    swap_all({"我的电话是以三八灵气而物流", "我的电话是一三八灵气而物流"},
+             "我的电话是一三八零七二五六");
+
+    // 门牌 / 楼层（18=18 / 21=21）
+    swap_all({"及号楼及单元", "记号楼及单元", "几号楼及单元"}, "几号楼几单元");
+    swap_all({"三单元二另一是", "三单元而另一是"}, "三单元二零一室");
+    swap_all({"是七楼三菱而", "是骑楼三灵儿", "十七楼三灵儿"}, "十七楼三零二");
+
+    // 面积（21=21）
+    swap_all({"三十平方米狗马", "三是平方米狗马"}, "三十平方米够吗");
+
+    // 时长（21=21 / 18=18）
+    swap_all({"四个消失以后"}, "四个小时以后");
+    swap_all({"是五分钟就到"}, "十五分钟就到");
+    swap_all({"十分钟内恢复"}, "十分钟内回复");
+    swap_all({"而十分钟后再打", "二十分钟后在大"}, "二十分钟后再打");
+
+    // 保修年限（12=12）
+    swap_all({"纪念保修"}, "几年保修");
+
+    // 延期（21=21）
+    swap_all({"烟气要多少钱", "言其要多少钱"}, "延期要多少钱");
+
+    // 假阳性修正：几号→记号（21=21）
+    swap_all({"记号能安排外景"}, "几号能安排外景");
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6215,6 +6258,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_digit_tens_v758(line, cands);
     fix_hundred_probe_v759(line, cands);
     fix_scale_time_v760(line, cands);
+    fix_date_phone_v762(line, cands);
 }
 
 

@@ -2971,6 +2971,15 @@ check "v0.9.761 回归脚本对非 UTF-8 输出容错（防历史 0xef 崩批）
 check "v0.9.761 量词表存在且含常用量词" \
     bash -c 'grep -qF "MEASURE = {" scripts/digit_norm_regress.py && grep -qF "\"ge\", \"tao\", \"zhang\"" scripts/digit_norm_regress.py'
 
+check "v0.9.762 日期/电话/门牌期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "shi er yue san shi yi hao guan men" scripts/path_consistency_test.sh && grep -qF "十二月三十一号关门" scripts/path_consistency_test.sh && grep -qF "wo de dian hua shi yi san ba ling qi er wu liu" scripts/path_consistency_test.sh && grep -qF "我的电话是一三八零七二五六" scripts/path_consistency_test.sh && grep -qF "ji hao lou ji dan yuan" scripts/path_consistency_test.sh && grep -qF "几号楼几单元" scripts/path_consistency_test.sh'
+check "v0.9.762 时长/周期单位期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "shi wu fen zhong jiu dao" scripts/path_consistency_test.sh && grep -qF "十五分钟就到" scripts/path_consistency_test.sh && grep -qF "er shi fen zhong hou zai da" scripts/path_consistency_test.sh && grep -qF "二十分钟后再打" scripts/path_consistency_test.sh'
+check "v0.9.762 语义假阳性检查器可跑（warn-only 退出码 0）" \
+    bash -c 'out=$(python3 -S scripts/check_expect_semantics.py 2>&1); rc=$?; [ "$rc" = "0" ] && echo "$out" | grep -qF "EXPECT SEMANTICS"'
+check "v0.9.762 语义检查器黑名单含已知错配（防回退）" \
+    bash -c 'grep -qF "记号能" scripts/check_expect_semantics.py && grep -qF "张百分之" scripts/check_expect_semantics.py'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
