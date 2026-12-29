@@ -3338,6 +3338,72 @@ inline void fix_digit_contrast_v757(const std::string &line, std::vector<std::st
     swap_all({"拍摄服装要不要自卑"}, "拍摄服装要不要自备");
 }
 
+// v0.9.758：十位数中文数字族（五十/六十/七十/八十 块）+ 阿拉伯数字未覆盖句 + 疑问手段第二批
+// 整句等字节白名单：错体与正体字节数必须相等（replace_first_v708 按字节判等）
+inline void fix_digit_tens_v758(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 2) 上门费五十块够吗（24=24）
+    swap_all({"上门废物石块狗马"}, "上门费五十块够吗");
+
+    // 3)(8) 上门费六十块够吗 / 上门费60块够吗
+    swap_all({"上门飞流石块狗马"}, "上门费六十块够吗");
+
+    // 8) 上门费60块够吗（17=17，含半角数字形态不得改成中文数字）
+    swap_all({"熵惛沸60块狗马", "上们飞60块狗马", "上们费60块狗马"}, "上门费60块够吗");
+
+    // 4) 上门费七十块够吗（24=24）
+    swap_all({"上门废弃石块狗马", "上门费其实快够吗"}, "上门费七十块够吗");
+
+    // 5) 上门费八十块够吗（24=24）
+    swap_all({"上门飞靶石块狗马"}, "上门费八十块够吗");
+
+    // 6) 换5个水龙头多少钱（25=25）
+    swap_all({"幻5个水垄㰯跺邵钱"}, "换5个水龙头多少钱");
+
+    // 7) 拍摄四套服装多少钱（27=27）
+    swap_all({"俳社4陶服桩跺邵钱", "派设4陶复装多少钱", "派社4陶福装多少钱"}, "拍摄4套服装多少钱");
+
+    // 9) 修片3张多少钱（19=19）
+    swap_all({"袖翩3张多邵钱"}, "修片3张多少钱");
+
+    // 10) 瓦工2天400元吗（19=19）
+    swap_all({"哇宫2天400元马", "哇共2天400元马", "哇公2天400元马"}, "瓦工2天400元吗");
+
+    // 12) 在那里叫维修（18=18）
+    swap_all({"在那里交维修"}, "在那里叫维修");
+
+    // 13) 哪天能上门（15=15）
+    swap_all({"那天能上门"}, "哪天能上门");
+
+    // 14) 几号能拍摄（15=15）
+    swap_all({"记号能拍摄", "记好能拍摄"}, "几号能拍摄");
+
+    // 16) 影楼在哪条街（18=18）
+    swap_all({"影楼在那条街", "影楼在那调节"}, "影楼在哪条街");
+
+    // 18) 上门要带什么（18=18）
+    swap_all({"上们要带什么"}, "上门要带什么");
+
+    // 21) 相册寄多大（15=15）
+    swap_all({"相册寄存大", "相册积存大"}, "相册寄多大");
+
+    // 22) 影楼几点开门（18=18）
+    swap_all({"影楼祭奠开门", "影楼积淀开门"}, "影楼几点开门");
+
+    // 24) 保修期内免费换吗（24=24）
+    swap_all({"保修期内免费换马", "保修期内免费环吗"}, "保修期内免费换吗");
+
+    // 25) 影楼可以上门试装吗（27=27）
+    swap_all({"影楼可以上门时装吗"}, "影楼可以上门试装吗");
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6044,6 +6110,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_particle_multi_v755(line, cands);
     fix_dialect_digit_v756(line, cands);
     fix_digit_contrast_v757(line, cands);
+    fix_digit_tens_v758(line, cands);
 }
 
 

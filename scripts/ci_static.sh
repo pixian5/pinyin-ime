@@ -2935,6 +2935,15 @@ check "v0.9.733 期望在表内（11 条抽样）" \
 check "v0.9.732 期望与反例在表内" \
     bash -c 'grep -qF "qiang shang kai cao yao bao bei ma" scripts/path_consistency_test.sh && grep -qF "墙上开槽要报备吗" scripts/path_consistency_test.sh && grep -qF "yi zhan zi ji cheng zhong ji jian ma" scripts/path_consistency_test.sh && grep -qF "驿站自己称重寄件吗" scripts/path_consistency_test.sh'
 
+check "v0.9.758 十位数数字族期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "shang men fei wu shi kuai gou ma" scripts/path_consistency_test.sh && grep -qF "上门费五十块够吗" scripts/path_consistency_test.sh && grep -qF "shang men fei ba shi kuai gou ma" scripts/path_consistency_test.sh && grep -qF "上门费八十块够吗" scripts/path_consistency_test.sh && grep -qF "ying lou zai na tiao jie" scripts/path_consistency_test.sh && grep -qF "影楼在哪条街" scripts/path_consistency_test.sh && grep -qF "ying lou ke yi shang men shi zhuang ma" scripts/path_consistency_test.sh && grep -qF "影楼可以上门试装吗" scripts/path_consistency_test.sh'
+check "v0.9.758 阿拉伯数字混合句期望在表内（4 条抽样）" \
+    bash -c 'grep -qF "huan 5 ge shui long tou duo shao qian" scripts/path_consistency_test.sh && grep -qF "换5个水龙头多少钱" scripts/path_consistency_test.sh && grep -qF "shang men fei 60 kuai gou ma" scripts/path_consistency_test.sh && grep -qF "上门费60块够吗" scripts/path_consistency_test.sh'
+check "v0.9.758 数字规整离线原型脚本可用（无参数打印用法且退出码 2）" \
+    bash -c 'out=$(python3 -S scripts/digit_norm_probe.py 2>&1); rc=$?; [ "$rc" = "2" ] && echo "$out" | grep -qF "digit_norm_probe.py"'
+check "v0.9.758 数字规整原型含 2→两 量词修正（防回退）" \
+    bash -c 'grep -qF "量词前口语读" scripts/digit_norm_probe.py && grep -qF "\"liang\"" scripts/digit_norm_probe.py'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 14）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
