@@ -1997,6 +1997,31 @@ zhuan zhang dao zhang yao duo jiu	转账到账要多久
 wang dian ji dian guan men	网点几点关门
 pai dui qu hao zai na li	排队取号在哪里
 zhang hu ming cheng shi shen me	账户名称是什么
+di tie ji hao xian dao huo che zhan	地铁几号线到火车站
+gong jiao ji dian mo ban che	公交几点末班车
+da che duo shao qian	打车多少钱
+wang yue che duo jiu neng dao	网约车多久能到
+huo che piao zai na li qu	火车票在哪里取
+huan cheng yao chu zhan ma	换乘要出站吗
+gao tie neng dai jiu jing ma	高铁能带酒精吗
+huo che piao neng gai qian ma	火车票能改签吗
+di tie an jian yao tuo bao ma	地铁安检要脱包吗
+gong jiao che ji fen zhong yi tang	公交车几分钟一趟
+wang yue che ke yi xuan che xing ma	网约车可以选车型吗
+zhan tai zai ji hao chu kou	站台在几号出口
+di tie neng dai zi xing che ma	地铁能带自行车吗
+chang tu qi che zhan ji dian fa che	长途汽车站几点发车
+ting che shi chang shou fei ma	停车时长收费吗
+qu piao yao shen fen zheng ma	取票要身份证吗
+di tie piao neng tui ma	地铁票能退吗
+gong jiao che neng shua shou ji ma	公交车能刷手机吗
+gao tie zhan you ting che chang ma	高铁站有停车场吗
+da che neng kai fa piao ma	打车能开发票吗
+di tie shou piao shi jian ji dian	地铁售票时间几点
+gao tie zhan ji dian kai men	高铁站几点开门
+di tie mo ban che ji dian	地铁末班车几点
+chu zu che qi bu jia duo shao	出租车起步价多少
+ting che chang shou fei biao zhun	停车场收费标准
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

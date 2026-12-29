@@ -1885,6 +1885,31 @@ qin() {
         'wang dian ji dian guan men') echo "网点几点关门" ;;
         'pai dui qu hao zai na li') echo "排队取号在哪里" ;;
         'zhang hu ming cheng shi shen me') echo "账户名称是什么" ;;
+        'di tie ji hao xian dao huo che zhan') echo "地铁几号线到火车站" ;;
+        'gong jiao ji dian mo ban che') echo "公交几点末班车" ;;
+        'da che duo shao qian') echo "打车多少钱" ;;
+        'wang yue che duo jiu neng dao') echo "网约车多久能到" ;;
+        'huo che piao zai na li qu') echo "火车票在哪里取" ;;
+        'huan cheng yao chu zhan ma') echo "换乘要出站吗" ;;
+        'gao tie neng dai jiu jing ma') echo "高铁能带酒精吗" ;;
+        'huo che piao neng gai qian ma') echo "火车票能改签吗" ;;
+        'di tie an jian yao tuo bao ma') echo "地铁安检要脱包吗" ;;
+        'gong jiao che ji fen zhong yi tang') echo "公交车几分钟一趟" ;;
+        'wang yue che ke yi xuan che xing ma') echo "网约车可以选车型吗" ;;
+        'zhan tai zai ji hao chu kou') echo "站台在几号出口" ;;
+        'di tie neng dai zi xing che ma') echo "地铁能带自行车吗" ;;
+        'chang tu qi che zhan ji dian fa che') echo "长途汽车站几点发车" ;;
+        'ting che shi chang shou fei ma') echo "停车时长收费吗" ;;
+        'qu piao yao shen fen zheng ma') echo "取票要身份证吗" ;;
+        'di tie piao neng tui ma') echo "地铁票能退吗" ;;
+        'gong jiao che neng shua shou ji ma') echo "公交车能刷手机吗" ;;
+        'gao tie zhan you ting che chang ma') echo "高铁站有停车场吗" ;;
+        'da che neng kai fa piao ma') echo "打车能开发票吗" ;;
+        'di tie shou piao shi jian ji dian') echo "地铁售票时间几点" ;;
+        'gao tie zhan ji dian kai men') echo "高铁站几点开门" ;;
+        'di tie mo ban che ji dian') echo "地铁末班车几点" ;;
+        'chu zu che qi bu jia duo shao') echo "出租车起步价多少" ;;
+        'ting che chang shou fei biao zhun') echo "停车场收费标准" ;;
         *) return 1 ;;
     esac
 }

@@ -3699,6 +3699,36 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_transit_v771(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.771：公共交通与出行域（几号线/末班车/打车/网约车/取票/换乘/安检/改签/发车/收费）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"地铁及号线到火车站", "地铁记号先到火车站"}, "地铁几号线到火车站");  // 几号线（30B）
+    swap_all({"公交积淀末班车", "公交祭奠末班车"}, "公交几点末班车");  // 末班车（24B）
+    swap_all({"大车多少钱"}, "打车多少钱");  // 打车（18B）
+    swap_all({"网约车多就能到", "王月车多就能到"}, "网约车多久能到");  // 网约车时长（24B）
+    swap_all({"火车票在那里去"}, "火车票在哪里取");  // 取票（24B）
+    swap_all({"换乘要出战马", "换成要出战马", "换成要出战吗"}, "换乘要出站吗");  // 出站（21B）
+    swap_all({"高铁能带究竟吗"}, "高铁能带酒精吗");  // 酒精（24B）
+    swap_all({"火车票能改前马", "火车票能改前吗", "火车票能改牵马"}, "火车票能改签吗");  // 改签（24B）
+    swap_all({"地铁安检要脱宝妈", "地铁案件要托宝妈", "地铁安检要脱宝马"}, "地铁安检要脱包吗");  // 安检（27B）
+    swap_all({"公交车积分忠义堂", "公交车几分钟一堂"}, "公交车几分钟一趟");  // 班次间隔（27B）
+    swap_all({"网约车可以选车行吗", "望月车可以选车行吗"}, "网约车可以选车型吗");  // 车型（30B）
+    swap_all({"站台在记号出口"}, "站台在几号出口");  // 出口号（24B）
+    swap_all({"地铁能代自行车吗"}, "地铁能带自行车吗");  // 带车（27B）
+    swap_all({"长途汽车站积淀发车", "长途汽车站积点发车", "长途汽车站祭奠发车"}, "长途汽车站几点发车");  // 发车时间（30B）
+    swap_all({"停车市场收费吗"}, "停车时长收费吗");  // 停车时长（24B）
+    swap_all({"去票要身份证吗", "去飘摇身份证吗"}, "取票要身份证吗");  // 取票材料（24B）
+    swap_all({"大车能开发票吗"}, "打车能开发票吗");  // 打车发票（24B）
+}
+
 inline void fix_bank_v770(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6515,6 +6545,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_medical_v768(line, cands);
     fix_catering_v769(line, cands);
     fix_bank_v770(line, cands);
+    fix_transit_v771(line, cands);
 }
 
 

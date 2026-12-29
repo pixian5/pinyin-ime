@@ -3056,6 +3056,15 @@ check "v0.9.770 规则函数在位且已接进链（fix_bank_v770）" \
 check "v0.9.770 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.770：银行网点与办理域" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.771 公共交通期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "di tie ji hao xian dao huo che zhan" scripts/path_consistency_test.sh && grep -qF "地铁几号线到火车站" scripts/path_consistency_test.sh && grep -qF "gong jiao che ji fen zhong yi tang" scripts/path_consistency_test.sh && grep -qF "公交车几分钟一趟" scripts/path_consistency_test.sh && grep -qF "di tie an jian yao tuo bao ma" scripts/path_consistency_test.sh && grep -qF "地铁安检要脱包吗" scripts/path_consistency_test.sh'
+check "v0.9.771 改签与取票期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "huo che piao neng gai qian ma" scripts/path_consistency_test.sh && grep -qF "火车票能改签吗" scripts/path_consistency_test.sh && grep -qF "qu piao yao shen fen zheng ma" scripts/path_consistency_test.sh && grep -qF "取票要身份证吗" scripts/path_consistency_test.sh'
+check "v0.9.771 规则函数在位且已接进链（fix_transit_v771）" \
+    bash -c 'grep -qF "inline void fix_transit_v771" cpp/pinyin_ime_cli.cpp && grep -qF "fix_transit_v771(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.771 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.771：公共交通与出行域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
