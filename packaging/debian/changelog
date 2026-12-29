@@ -1,3 +1,9 @@
+pinyin-ime (0.9.763-1) unstable; urgency=medium
+
+  * v0.9.763: 编号与号码域（工号/订单号/验证码/邮编/区号/税务/发票/序列位数/保修单号）24 组整句等字节白名单，期望表 1611。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Tue, 29 Dec 2026 19:05:00 +0800
+
 pinyin-ime (0.9.762-1) unstable; urgency=medium
 
   * v0.9.762: 日期与月份 + 电话号码 + 门牌楼层 + 时长周期单位 14 组整句等字节白名单，期望表 1586；新增语义假阳性检查器 scripts/check_expect_semantics.py（warn-only）。

@@ -1797,6 +1797,31 @@ yi nian si ci	一年四次
 ji nian bao xiu	几年保修
 bao xiu liang nian	保修两年
 yan qi yao duo shao qian	延期要多少钱
+dian hua qu hao shi ling wu san yi	电话区号是零五三一
+you zheng bian ma shi er wu ling ling ling yi	邮政编码是二五零零零一
+wo de gong hao shi yi er san si wu liu	我的工号是一二三四五六
+ding dan hao shi yi er san si liu qi ba	订单号是一二三四六七八
+zhang dan bian hao qing bao cun hao	账单编号请保存好
+hui yuan ka hao shi ba wei shu	会员卡号是八位数
+yan zheng ma shi si wei shu	验证码是四位数
+liu shui zhang hao shi shi er wei	流水账号是十二位
+fa piao tai tou xie gong si ming cheng	发票抬头写公司名称
+shui wu hao shi yi qi wei shu	税务号是十七位数
+tiao xing ma shi shi san wei	条形码是十三位
+ku cun bian hao shi liu wei shu	库存编号是六位数
+guo ji bian ma shi shi er wei	国际编码是十二位
+bao zhuang hao shi san wei shu	包装号是三位数
+shen fen zheng hao ma shi shi ba wei	身份证号码是十八位
+dan hao shi shi liu wei	单号是十六位
+bian hao shi si wei shu	编号是四位数
+ka hao shi ba wei	卡号是八位
+shou ji hao shi shi yi wei	手机号是十一位
+yin xing ka hao shi shi jiu wei	银行卡号是十九位
+ke hu bian hao shi wu wei	客户编号是五位
+fa piao hao ma shi er shi wei	发票号码是二十位
+she bei bian hao shi qi wei	设备编号是七位
+bao xiu dan hao shi shi wei	保修单号是十位
+kai piao xin xi qing he dui	开票信息请核对
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

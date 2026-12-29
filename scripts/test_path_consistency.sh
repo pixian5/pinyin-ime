@@ -1685,6 +1685,31 @@ qin() {
         'neng ji dian shang men') echo "能几点上门" ;;
         'dao di ji dian kai men') echo "到底几点开门" ;;
         'ying lou ji dian kai men') echo "影楼几点开门" ;;
+        'dian hua qu hao shi ling wu san yi') echo "电话区号是零五三一" ;;
+        'you zheng bian ma shi er wu ling ling ling yi') echo "邮政编码是二五零零零一" ;;
+        'wo de gong hao shi yi er san si wu liu') echo "我的工号是一二三四五六" ;;
+        'ding dan hao shi yi er san si liu qi ba') echo "订单号是一二三四六七八" ;;
+        'zhang dan bian hao qing bao cun hao') echo "账单编号请保存好" ;;
+        'hui yuan ka hao shi ba wei shu') echo "会员卡号是八位数" ;;
+        'yan zheng ma shi si wei shu') echo "验证码是四位数" ;;
+        'liu shui zhang hao shi shi er wei') echo "流水账号是十二位" ;;
+        'fa piao tai tou xie gong si ming cheng') echo "发票抬头写公司名称" ;;
+        'shui wu hao shi yi qi wei shu') echo "税务号是十七位数" ;;
+        'tiao xing ma shi shi san wei') echo "条形码是十三位" ;;
+        'ku cun bian hao shi liu wei shu') echo "库存编号是六位数" ;;
+        'guo ji bian ma shi shi er wei') echo "国际编码是十二位" ;;
+        'bao zhuang hao shi san wei shu') echo "包装号是三位数" ;;
+        'shen fen zheng hao ma shi shi ba wei') echo "身份证号码是十八位" ;;
+        'dan hao shi shi liu wei') echo "单号是十六位" ;;
+        'bian hao shi si wei shu') echo "编号是四位数" ;;
+        'ka hao shi ba wei') echo "卡号是八位" ;;
+        'shou ji hao shi shi yi wei') echo "手机号是十一位" ;;
+        'yin xing ka hao shi shi jiu wei') echo "银行卡号是十九位" ;;
+        'ke hu bian hao shi wu wei') echo "客户编号是五位" ;;
+        'fa piao hao ma shi er shi wei') echo "发票号码是二十位" ;;
+        'she bei bian hao shi qi wei') echo "设备编号是七位" ;;
+        'bao xiu dan hao shi shi wei') echo "保修单号是十位" ;;
+        'kai piao xin xi qing he dui') echo "开票信息请核对" ;;
         *) return 1 ;;
     esac
 }

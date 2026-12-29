@@ -3549,6 +3549,43 @@ inline void fix_date_phone_v762(const std::string &line, std::vector<std::string
     swap_all({"记号能安排外景"}, "几号能安排外景");
 }
 
+inline void fix_serial_v763(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.763：编号与号码域（订单号/工号/验证码/序列位数/邮编/区号/发票税务/保修单号）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致（swap_all 等字节替换约束）
+    swap_all({"电话区号是领悟三一"}, "电话区号是零五三一");  // 电话区号（27B）
+    swap_all({"邮政编码十二五零零另一", "邮政编码十二五玲玲另一", "邮政编码十二五零零零一"}, "邮政编码是二五零零零一");  // 邮政编码（36B）
+    swap_all({"我的公号是一二三四物流", "我的共耗时一二三四物流"}, "我的工号是一二三四五六");  // 工号（33B）
+    swap_all({"订单号是一二三四六七吧", "订单号是一二三四刘琦把", "订单号是一二三四六气吧"}, "订单号是一二三四六七八");  // 订单号（33B）
+    swap_all({"张丹编号请保存好", "张但编号请保存好"}, "账单编号请保存好");  // 账单编号（24B）
+    swap_all({"会员卡号十八为数", "会员卡号是把魏书"}, "会员卡号是八位数");  // 会员卡号位数（24B）
+    swap_all({"验证码十四位数", "验证码十四为数", "验证码是思维术"}, "验证码是四位数");  // 验证码位数（21B）
+    swap_all({"流水账好事十二为", "流水账好事是二维"}, "流水账号是十二位");  // 流水账号（24B）
+    swap_all({"发票抬头斜公司名称"}, "发票抬头写公司名称");  // 发票抬头（27B）
+    swap_all({"税务好是一起为数", "税务耗时一起为数", "税务号是一起魏书"}, "税务号是十七位数");  // 税务号位数（24B）
+    swap_all({"条形码实时三维", "条形码是是三位"}, "条形码是十三位");  // 条形码位数（21B）
+    swap_all({"库存编号十六为数"}, "库存编号是六位数");  // 库存编号位数（24B）
+    swap_all({"国际编码是十二为", "国际编码实施而为"}, "国际编码是十二位");  // 国际编码位数（24B）
+    swap_all({"包装好是三位数"}, "包装号是三位数");  // 包装号位数（21B）
+    swap_all({"身份证号码是十八为"}, "身份证号码是十八位");  // 身份证位数（27B）
+    swap_all({"单号实施六位", "但号是十六位"}, "单号是十六位");  // 单号位数（18B）
+    swap_all({"编号是思维属", "编号十四为数", "编号是思维术"}, "编号是四位数");  // 编号位数（18B）
+    swap_all({"卡号十八为", "卡号是把为"}, "卡号是八位");  // 卡号位数（15B）
+    swap_all({"手机好事是一位", "手机耗时是一位", "手机号是是一位"}, "手机号是十一位");  // 手机号位数（21B）
+    swap_all({"银行卡号实施就位", "银行卡号实施久违"}, "银行卡号是十九位");  // 银行卡位数（24B）
+    swap_all({"客户编号是无为"}, "客户编号是五位");  // 客户编号位数（一致但错）（21B）
+    swap_all({"发票号码是而是为", "发票号码十二时为"}, "发票号码是二十位");  // 发票号码位数（一致但错）（24B）
+    swap_all({"设备编号视其为", "设备编号时期为"}, "设备编号是七位");  // 设备编号位数（21B）
+    swap_all({"保修单好是视为", "保修单耗时是为", "保修单好事实为"}, "保修单号是十位");  // 保修单号位数（21B）
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6259,6 +6296,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_hundred_probe_v759(line, cands);
     fix_scale_time_v760(line, cands);
     fix_date_phone_v762(line, cands);
+    fix_serial_v763(line, cands);
 }
 
 

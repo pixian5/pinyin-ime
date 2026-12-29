@@ -2980,6 +2980,15 @@ check "v0.9.762 语义假阳性检查器可跑（warn-only 退出码 0）" \
 check "v0.9.762 语义检查器黑名单含已知错配（防回退）" \
     bash -c 'grep -qF "记号能" scripts/check_expect_semantics.py && grep -qF "张百分之" scripts/check_expect_semantics.py'
 
+check "v0.9.763 编号/号码域期望在表内（8 条抽样）" \
+    bash -c 'grep -qF "wo de gong hao shi yi er san si wu liu" scripts/path_consistency_test.sh && grep -qF "我的工号是一二三四五六" scripts/path_consistency_test.sh && grep -qF "yan zheng ma shi si wei shu" scripts/path_consistency_test.sh && grep -qF "验证码是四位数" scripts/path_consistency_test.sh && grep -qF "shui wu hao shi yi qi wei shu" scripts/path_consistency_test.sh && grep -qF "税务号是十七位数" scripts/path_consistency_test.sh'
+check "v0.9.763 区号/邮编/卡号期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "dian hua qu hao shi ling wu san yi" scripts/path_consistency_test.sh && grep -qF "电话区号是零五三一" scripts/path_consistency_test.sh && grep -qF "you zheng bian ma shi er wu ling ling ling yi" scripts/path_consistency_test.sh && grep -qF "邮政编码是二五零零零一" scripts/path_consistency_test.sh'
+check "v0.9.763 规则函数在位且已接进链（fix_serial_v763）" \
+    bash -c 'grep -qF "inline void fix_serial_v763" cpp/pinyin_ime_cli.cpp && grep -qF "fix_serial_v763(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.763 规则函数带 v0.9.763 注释分组（防后续误删）" \
+    bash -c 'grep -qF "v0.9.763：编号与号码域" cpp/pinyin_ime_cli.cpp && grep -qF "全部整句白名单" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
