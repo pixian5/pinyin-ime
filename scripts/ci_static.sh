@@ -2998,6 +2998,15 @@ check "v0.9.764 规则函数在位且已接进链（fix_serial_model_v764）" \
 check "v0.9.764 拉丁混输已知限制有记录（防后续误加白名单）" \
     bash -c 'grep -qF "v0.9.764：型号/编号表述" cpp/pinyin_ime_cli.cpp && grep -qF "白名单不可枚举" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.765 保修与支付期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "bao xiu qi nei mian fei huan jian" scripts/path_consistency_test.sh && grep -qF "保修期内免费换件" scripts/path_consistency_test.sh && grep -qF "xu yao ti qian fu ding jin ma" scripts/path_consistency_test.sh && grep -qF "需要提前付定金吗" scripts/path_consistency_test.sh && grep -qF "fa piao kai ju yao shui hao" scripts/path_consistency_test.sh && grep -qF "发票开具要税号" scripts/path_consistency_test.sh'
+check "v0.9.765 预付款/积分/加急期望在表内（6 条抽样）" \
+    bash -c 'grep -qF "wei yu kuan neng tui ma" scripts/path_consistency_test.sh && grep -qF "预付款能退吗" scripts/path_consistency_test.sh && grep -qF "hui yuan ji fen neng di kou ma" scripts/path_consistency_test.sh && grep -qF "会员积分能抵扣吗" scripts/path_consistency_test.sh'
+check "v0.9.765 规则函数在位且已接进链（fix_pay_warranty_v765）" \
+    bash -c 'grep -qF "inline void fix_pay_warranty_v765" cpp/pinyin_ime_cli.cpp && grep -qF "fix_pay_warranty_v765(line, cands);" cpp/pinyin_ime_cli.cpp'
+check "v0.9.765 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.765：保修与支付域" cpp/pinyin_ime_cli.cpp'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

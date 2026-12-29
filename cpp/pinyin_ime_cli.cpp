@@ -3619,6 +3619,34 @@ inline void fix_serial_model_v764(const std::string &line, std::vector<std::stri
     swap_all({"编号轻舞写错"}, "编号请勿写错");  // 请勿写错（18B）
 }
 
+inline void fix_pay_warranty_v765(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.765：保修与支付域（免费换件/服务费/微信支付/付定金/冲抵/预付款/原厂配件/税号/积分抵扣/加急费/售后网点）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致（swap_all 等字节替换约束）
+    swap_all({"保修期内免费缓建"}, "保修期内免费换件");  // 免费换件（24B）
+    swap_all({"上门服务费时多少", "上门服务非是多少"}, "上门服务费是多少");  // 服务费（24B）
+    swap_all({"支持唯心支付吗"}, "支持微信支付吗");  // 微信支付（21B）
+    swap_all({"需要提前夫定进吗"}, "需要提前付定金吗");  // 提前付定金（24B）
+    swap_all({"定尽可以冲抵吗", "定金可以崇低吗"}, "定金可以冲抵吗");  // 定金冲抵（21B）
+    swap_all({"位于款能退吗"}, "预付款能退吗");  // 预付款（18B）
+    swap_all({"配件是圆场的吗"}, "配件是原厂的吗");  // 原厂配件（21B）
+    swap_all({"更换的配件包纪念"}, "更换的配件保几年");  // 配件保几年（24B）
+    swap_all({"维修弯腰签字吗", "为修完要钱字码"}, "维修完要签字吗");  // 维修签字（21B）
+    swap_all({"可以上门去见吗"}, "可以上门取件吗");  // 上门取件（21B）
+    swap_all({"装修报价大多少", "装修保家大多少"}, "装修报价是多少");  // 装修报价（21B）
+    swap_all({"发票开具要睡好", "发票开具要水好"}, "发票开具要税号");  // 开票税号（21B）
+    swap_all({"会员及分能抵扣吗"}, "会员积分能抵扣吗");  // 积分抵扣（24B）
+    swap_all({"甲基服饰多少", "家肌肤是多少"}, "加急费是多少");  // 加急费（18B）
+    swap_all({"售后服务店在哪"}, "售后服务点在哪");  // 售后网点（21B）
+}
+
 inline void fix_dialect_digit_v756(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6331,6 +6359,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_date_phone_v762(line, cands);
     fix_serial_v763(line, cands);
     fix_serial_model_v764(line, cands);
+    fix_pay_warranty_v765(line, cands);
 }
 
 

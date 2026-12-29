@@ -1847,6 +1847,31 @@ dan hao yi guo qi	单号已过期
 bian hao dai shu zi hou zhui	编号带数字后缀
 dan hao yao xie zai bao zhuang shang	单号要写在包装上
 bian hao qing wu xie cuo	编号请勿写错
+bao xiu qi nei mian fei huan jian	保修期内免费换件
+shang men fu wu fei shi duo shao	上门服务费是多少
+zhi chi wei xin zhi fu ma	支持微信支付吗
+xu yao ti qian fu ding jin ma	需要提前付定金吗
+ding jin ke yi chong di ma	定金可以冲抵吗
+wei yu kuan neng tui ma	预付款能退吗
+pei jian shi yuan chang de ma	配件是原厂的吗
+geng huan de pei jian bao ji nian	更换的配件保几年
+wei xiu wan yao qian zi ma	维修完要签字吗
+ke yi shang men qu jian ma	可以上门取件吗
+zhuang xiu bao jia da duo shao	装修报价是多少
+fa piao kai ju yao shui hao	发票开具要税号
+hui yuan ji fen neng di kou ma	会员积分能抵扣吗
+jia ji fu shi duo shao	加急费是多少
+ke yi kai ju fa piao ma	可以开具发票吗
+fa piao yao ji tian neng kai hao	发票要几天能开好
+zhi chi zhi fu bao ma	支持支付宝吗
+ke yi shua ka ma	可以刷卡吗
+xian jin hai shi zhuan zhang	现金还是转账
+shou hou fu wu dian zai na	售后服务点在哪
+bao xiu ka yao dai shen me	保修卡要带什么
+wei xiu ji lu yao bao cun ma	维修记录要保存吗
+duo chang shi jian neng xiu hao	多长时间能修好
+zhou mo neng shang men ma	周末能上门吗
+jie jia ri shang men jia qian ma	节假日上门加钱吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

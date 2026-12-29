@@ -1,3 +1,9 @@
+pinyin-ime (0.9.765-1) unstable; urgency=medium
+
+  * v0.9.765: 保修与支付域（免费换件/服务费/微信支付/付定金/冲抵/预付款/原厂配件/税号/积分抵扣/加急费/售后网点）15 组整句等字节白名单，期望表 1661。
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 30 Dec 2026 21:45:00 +0800
+
 pinyin-ime (0.9.764-1) unstable; urgency=medium
 
   * v0.9.764: 型号/编号表述 + 横杠分隔符 + 数量单位 + 单号维护对话 20 组整句等字节白名单，期望表 1636；记录拉丁混输在直连口径整句崩的已知限制。
