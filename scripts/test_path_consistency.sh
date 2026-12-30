@@ -2200,6 +2200,31 @@ qin() {
         'wu zheng jia shi chu shi hou bao xian pei ma') echo "无证驾驶出事后保险赔吗" ;;
         'che liang di ya qi jian chu shi neng pei ma') echo "车辆抵押期间出事能赔吗" ;;
         'pei chang xie yi bu qian zi neng na qian ma') echo "赔偿协议不签字能拿钱吗" ;;
+        'mai che xian yao xuan na xie xian zhong') echo "买车险要选哪些险种" ;;
+        'san zhe xian bao duo shao wan he shi') echo "三者险保多少万合适" ;;
+        'che sun xian you mei you mian pei e') echo "车损险有没有免赔额" ;;
+        'ru shi gao zhi xu yao gao zhi shen me') echo "如实告知需要告知什么" ;;
+        'you yu qi tui bao neng tui duo shao') echo "犹豫期退保能退多少" ;;
+        'che xian xu bao ke yi ti qian duo jiu') echo "车险续保可以提前多久" ;;
+        'chu xian hou di er nian bao fei hui zhang ma') echo "出险后第二年保费会涨吗" ;;
+        'bo li dan du po sun pei ma') echo "玻璃单独破损赔吗" ;;
+        'che shang ren yuan ze ren xian yao mai ma') echo "车上人员责任险要买吗" ;;
+        'bu ji mian pei te yue tiao kuan shi shen me') echo "不计免赔特约条款是什么" ;;
+        'xin che shou nian bao fei zen me suan') echo "新车首年保费怎么算" ;;
+        'che xian wu pei chang you hui ma') echo "车险无赔款优待吗" ;;
+        'zi ran zai hai xian bao kuo di zhen ma') echo "自然灾害险包括地震吗" ;;
+        'che liang zeng jia she bei xian yao ling mai ma') echo "车辆增加设备险要另买吗" ;;
+        'che xian tui bao xu yao shen me shou xu') echo "车险退保需要什么手续" ;;
+        'tou bao ren he bei bao ren ke yi bu tong ma') echo "投保人和被保人可以不同吗" ;;
+        'che xian pi dan duo jiu neng chu') echo "车险批单多久能出" ;;
+        'xu bao wei an shi jiao fei hui zen me yang') echo "续保未按时缴费会怎么样" ;;
+        'che xian bao fei ke yi fen qi ma') echo "车险保费可以分期吗" ;;
+        'she shui che neng tou bao ma') echo "涉水车能投保吗" ;;
+        'che xian pei fu xu yao duo shao tian') echo "车险赔付需要多少天" ;;
+        'wu pei chang you hui dui lai nian bao fei ying xiang duo da') echo "无赔款优待对来年保费影响多大" ;;
+        'che xian dian zi bao dan zen me cha') echo "车险电子保单怎么查" ;;
+        'wei shang che liang neng mai che sun xian ma') echo "未上牌车能买车损险吗" ;;
+        'che xian dai kuan gou mai xu yao shen me tiao jian') echo "车险贷款购买需要什么条件" ;;
         *) return 1 ;;
     esac
 }

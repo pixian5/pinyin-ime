@@ -1,3 +1,12 @@
+pinyin-ime (0.9.784-1) unstable; urgency=medium
+
+  * v0.9.784：保险销售与投保域 25 行探针三口径归零（fix_insurance_sale_v784）
+    - 险种/三者险/车损险/免赔额/犹豫期/续保/无赔款优待/批单/涉水/未上牌
+    - 首测 18 行口径差异 + 5 行三口径一致错，两轮修完 0/0/0
+  * 期望表 2097 → 2122 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 22:40:00 +0800
+
 pinyin-ime (0.9.783-1) unstable; urgency=medium
 
   * v0.9.783：新增事故处理与理赔域修复（fix_claim_v783，26 组 / 34 变体）

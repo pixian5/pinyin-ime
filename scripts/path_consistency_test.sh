@@ -2308,6 +2308,32 @@ bao an dian hua shi duo shao hao	报案电话是多少号
 wu zheng jia shi chu shi hou bao xian pei ma	无证驾驶出事后保险赔吗
 che liang di ya qi jian chu shi neng pei ma	车辆抵押期间出事能赔吗
 pei chang xie yi bu qian zi neng na qian ma	赔偿协议不签字能拿钱吗
+mai che xian yao xuan na xie xian zhong	买车险要选哪些险种
+san zhe xian bao duo shao wan he shi	三者险保多少万合适
+che sun xian you mei you mian pei e	车损险有没有免赔额
+ru shi gao zhi xu yao gao zhi shen me	如实告知需要告知什么
+you yu qi tui bao neng tui duo shao	犹豫期退保能退多少
+che xian xu bao ke yi ti qian duo jiu	车险续保可以提前多久
+chu xian hou di er nian bao fei hui zhang ma	出险后第二年保费会涨吗
+bo li dan du po sun pei ma	玻璃单独破损赔吗
+che shang ren yuan ze ren xian yao mai ma	车上人员责任险要买吗
+bu ji mian pei te yue tiao kuan shi shen me	不计免赔特约条款是什么
+xin che shou nian bao fei zen me suan	新车首年保费怎么算
+che xian wu pei chang you hui ma	车险无赔款优待吗
+zi ran zai hai xian bao kuo di zhen ma	自然灾害险包括地震吗
+che liang zeng jia she bei xian yao ling mai ma	车辆增加设备险要另买吗
+che xian tui bao xu yao shen me shou xu	车险退保需要什么手续
+tou bao ren he bei bao ren ke yi bu tong ma	投保人和被保人可以不同吗
+che xian pi dan duo jiu neng chu	车险批单多久能出
+xu bao wei an shi jiao fei hui zen me yang	续保未按时缴费会怎么样
+che xian bao fei ke yi fen qi ma	车险保费可以分期吗
+she shui che neng tou bao ma	涉水车能投保吗
+che xian pei fu xu yao duo shao tian	车险赔付需要多少天
+wu pei chang you hui dui lai nian bao fei ying xiang duo da	无赔款优待对来年保费影响多大
+che xian dian zi bao dan zen me cha	车险电子保单怎么查
+wei shang che liang neng mai che sun xian ma	未上牌车能买车损险吗
+che xian dai kuan gou mai xu yao shen me tiao jian	车险贷款购买需要什么条件
+
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

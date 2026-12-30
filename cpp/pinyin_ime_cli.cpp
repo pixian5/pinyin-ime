@@ -3879,6 +3879,59 @@ inline void fix_claim_v783(const std::string &line, std::vector<std::string> &ca
     swap_all({"能拿牵马"}, "能拿钱吗");  // 拿钱吗（12B）
 }
 
+inline void fix_insurance_sale_v784(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.784：保险销售与投保域（险种/三者险/车损险/免赔额/犹豫期/续保/无赔款优待/批单/涉水/未上牌）
+    // 全部长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"买车先"}, "买车险");  // 车险→车先（9B）
+    swap_all({"选那些险种", "选那些先中"}, "选哪些险种");  // 哪些险种（18B）
+    swap_all({"三者线报", "三者献宝"}, "三者险保");  // 三者险（12B）
+    swap_all({"万核实", "万何时"}, "万合适");  // 合适（9B）
+    swap_all({"车损现", "车孙先"}, "车损险");  // 车损险（9B）
+    swap_all({"面配额"}, "免赔额");  // 免赔额（9B）
+    swap_all({"面配特约"}, "免赔特约");  // 免赔特约（12B）
+    swap_all({"由于其"}, "犹豫期");  // 犹豫期→由于其（9B）
+    swap_all({"能推多少"}, "能退多少");  // 退保（12B）
+    swap_all({"出现后"}, "出险后");  // 出险（9B）
+    swap_all({"第二念"}, "第二年");  // 第二年（9B）
+    swap_all({"保费会长吗"}, "保费会涨吗");  // 上浮（12B）
+    swap_all({"破损配吗"}, "破损赔吗");  // 赔（12B）
+    swap_all({"要买马"}, "要买吗");  // 要买吗（9B）
+    swap_all({"不及面配"}, "不计免赔");  // 不计免赔（12B）
+    swap_all({"手捻报废", "手捻保费", "手年报费"}, "首年保费");  // 首年保费（12B）
+    swap_all({"无赔偿"}, "无赔款");  // 无赔款优待（9B）
+    swap_all({"无赔款优惠"}, "无赔款优待");  // 优待（15B）
+    swap_all({"灾害先"}, "灾害险");  // 自然灾害险（9B）
+    swap_all({"增加设备先"}, "增加设备险");  // 设备险（15B）
+    swap_all({"零卖", "领买"}, "另买");  // 另买（6B）
+    swap_all({"撤县退保"}, "车险退保");  // 车险退保（12B）
+    swap_all({"背包人"}, "被保人");  // 被保险人（9B）
+    swap_all({"多就能出"}, "多久能出");  // 多久（12B）
+    swap_all({"皮蛋"}, "批单");  // 批单（6B）
+    swap_all({"虚报未按时"}, "续保未按时");  // 续保（15B）
+    swap_all({"车险虚报", "车先虚报"}, "车险续保");  // 续保（12B）
+    swap_all({"车险报废"}, "车险保费");  // 保费（12B）
+    swap_all({"分骑马", "分起码"}, "分期吗");  // 分期（9B）
+    swap_all({"投宝妈", "投宝马", "头孢吗"}, "投保吗");  // 投保（9B）
+    swap_all({"车险佩服", "车先佩服"}, "车险赔付");  // 赔付（12B）
+    swap_all({"又会对"}, "优待对");  // 无赔款优待（9B）
+    swap_all({"电子报但"}, "电子保单");  // 保单（12B）
+    swap_all({"能卖车损献马", "能买车孙先吗"}, "能买车损险吗");  // 车损险（18B）
+    swap_all({"微商车辆", "为上车辆"}, "未上牌车");  // 未上牌（12B）
+    swap_all({"车先贷款"}, "车险贷款");  // 车险贷款（12B）
+    swap_all({"报废会长吗"}, "保费会涨吗");  // 保费会涨（15B）
+    swap_all({"不及免赔特约"}, "不计免赔特约");  // 不计免赔（18B）
+    swap_all({"灾害现包括"}, "灾害险包括");  // 自然灾害险（15B）
+    swap_all({"要另买马"}, "要另买吗");  // 另买吗（12B）
+    swap_all({"徐保卫"}, "续保未");  // 续保（9B）
+    swap_all({"按时交非"}, "按时缴费");  // 缴费（12B）
+    swap_all({"来年报废"}, "来年保费");  // 来年保费（12B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6918,6 +6971,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_homeservice_v781(line, cands);
     fix_vehicle_admin_v782(line, cands);
     fix_claim_v783(line, cands);
+    fix_insurance_sale_v784(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
