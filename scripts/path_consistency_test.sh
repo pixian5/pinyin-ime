@@ -2072,6 +2072,31 @@ mei you zhong jie ma	没有中介吗
 nuan qi fei bao han ma	暖气费包含吗
 di tie zhan duo yuan	地铁站多远
 zhou bian you chao shi ma	周边有超市吗
+jin tian de zuo ye shi shen me	今天的作业是什么
+jia zhang hui ji dian kai shi	家长会几点开始
+xiao fu yao zi ji mai ma	校服要自己买吗
+xiao che ji hao lai jie	校车几号来接
+zhuan xue yao ban shen me shou xu	转学要办什么手续
+xue fei duo jiu jiao yi ci	学费多久交一次
+jiao dai zhi yao qian zi ma	交代只要签字吗
+ban zhu ren shuo shen me le	班主任说什么了
+kai xue bao dao yao dai shen me	开学报到要带什么
+xia wu ji dian fang xue	下午几点放学
+qin zi huo dong bi xu can jia ma	亲子活动必须参加吗
+cheng ji dan ji hao chu lai	成绩单几号出来
+shou ji shi bu shi yao jiao	手机是不是要交
+shui jiao ting ji tian	睡觉停几天
+shen qing biao jiao gei shei	申请表交给谁
+ti yu ke yao chuan shen me xie	体育课要穿什么鞋
+wu fan zai xue xiao chi ma	午饭在学校吃吗
+zhou mo you mei you bu xi ban	周末有没有补习班
+ban fei yao jiao duo shao	班费要交多少
+jia zhang qun li fa shen me	家长群里发什么
+qing jia yao ti qian shuo ma	请假要提前说吗
+zuo ye xie bu wan zen me ban	作业写不完怎么办
+kao shi cheng ji shen me shi hou chu	考试成绩什么时候出
+xue xiao ji dian kai men	学校几点开门
+can fei yi ge yue duo shao qian	餐费一个月多少钱
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

@@ -3087,6 +3087,21 @@ check "v0.9.773 规则函数在位且已接进链（fix_rent_v773）" \
 check "v0.9.773 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.773：租房与居住域" cpp/pinyin_ime_cli.cpp'
 
+check "v0.9.774 领域词表在位且不少于 13 词（domain_lexicon.h）" \
+    bash -c 'test -f cpp/domain_lexicon.h && [ "$(grep -cE "^    \{\"" cpp/domain_lexicon.h)" -ge 13 ]'
+check "v0.9.774 领域词表已被主编译单元引入（防只放文件不接线）" \
+    bash -c 'grep -qF "#include \"domain_lexicon.h\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.774 领域词表带首次崩坏版本记录与静态断言（防退化成裸词表）" \
+    bash -c 'grep -qF "first_seen" cpp/domain_lexicon.h && grep -qF "static_assert(kCount >= 13" cpp/domain_lexicon.h && grep -qF "不接解码链" cpp/domain_lexicon.h'
+check "v0.9.774 规则函数在位并已接线（fix_school_v774 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_school_v774" cpp/pinyin_ime_cli.cpp && grep -qF "fix_school_v774(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.774 域抽样 6 条错形→正确形在位（校服/几号/几点/签字/班费/餐费）" \
+    bash -c 'grep -qF "小腹要自己买马" cpp/pinyin_ime_cli.cpp && grep -qF "校车记号来接" cpp/pinyin_ime_cli.cpp && grep -qF "下午积点放学" cpp/pinyin_ime_cli.cpp && grep -qF "交代只要铅字吗" cpp/pinyin_ime_cli.cpp && grep -qF "半非要交多少" cpp/pinyin_ime_cli.cpp && grep -qF "餐费一个约多少钱" cpp/pinyin_ime_cli.cpp'
+check "v0.9.774 规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.774：学校与家校沟通域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.774 三口径采集脚本冒烟可跑且三口径一致（collect_3way.sh 三行）" \
+    bash -c 'tmp=$(mktemp -d); printf "ni hao\njin tian tian qi hen hao\nwai mai duo jiu neng song dao\n" > "$tmp/in.txt"; printf "你好\n今天天气很好\n外卖多久能送到\n" > "$tmp/ex.txt"; bash scripts/collect_3way.sh -i "$tmp/in.txt" -e "$tmp/ex.txt" -o "$tmp/o" 2>&1 | grep -qF "三口径有差异 0 行"; rc=$?; rm -rf "$tmp"; exit $rc'
+
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

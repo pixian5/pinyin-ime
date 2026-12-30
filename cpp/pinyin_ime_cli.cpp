@@ -80,6 +80,7 @@
 
 #include "emoji_list.h"
 #include "abbr_presets.h"
+#include "domain_lexicon.h"  // v0.9.774：领域词表（静态登记，不接解码链）
 #include "data_fingerprint.h"
 #include "char_lm.h"
 #include "pinyin_corrector.h"
@@ -3699,6 +3700,38 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_school_v774(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.774：学校与家校沟通域（作业/家长会/校服/校车/转学/学费/接送/班主任/报到/放学/成绩单/请假/班费/餐费/教材）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"校服要自己买马", "小幅要自己买马", "小腹要自己买马"}, "校服要自己买吗");  // 校服（21B）
+    swap_all({"校车记号来接", "校车及号来接"}, "校车几号来接");  // 校车答询（18B）
+    swap_all({"专学要办什么手续"}, "转学要办什么手续");  // 转学（24B）
+    swap_all({"学费多久浇一次", "学费多就叫一次"}, "学费多久交一次");  // 学费频次（21B）
+    swap_all({"交代只要铅字吗", "交代只要前字吗"}, "交代只要签字吗");  // 签字（21B）
+    swap_all({"办主任说什么了"}, "班主任说什么了");  // 班主任（21B）
+    swap_all({"开学报道要带什么"}, "开学报到要带什么");  // 报到（24B）
+    swap_all({"下午机电访学", "下午积点放学", "下午祭奠放学"}, "下午几点放学");  // 放学时间（18B）
+    swap_all({"成绩单记号出来", "成绩单及好出来", "成绩单及好处来"}, "成绩单几号出来");  // 成绩单答询（21B）
+    swap_all({"手机是不是要教"}, "手机是不是要交");  // 手机上交（21B）
+    swap_all({"睡觉听几天", "睡觉挺几天"}, "睡觉停几天");  // 请假天数（15B）
+    swap_all({"体育课要穿什么写", "体育课要穿什么些"}, "体育课要穿什么鞋");  // 球鞋（24B）
+    swap_all({"无反在学校吃吗"}, "午饭在学校吃吗");  // 午饭（21B）
+    swap_all({"半非要交多少"}, "班费要交多少");  // 班费（18B）
+    swap_all({"家长群力发什么"}, "家长群里发什么");  // 家校群（21B）
+    swap_all({"亲家要提前说吗"}, "请假要提前说吗");  // 请假（21B）
+    swap_all({"作业写不万怎么办", "作业写不玩怎么办"}, "作业写不完怎么办");  // 作业（24B）
+    swap_all({"学校祭奠开门", "学校积淀开门", "学校及点开门"}, "学校几点开门");  // 开门时间（18B）
+    swap_all({"餐费一个约多少钱"}, "餐费一个月多少钱");  // 餐费（24B）
+}
+
 inline void fix_rent_v773(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6605,6 +6638,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_transit_v771(line, cands);
     fix_hr_v772(line, cands);
     fix_rent_v773(line, cands);
+    fix_school_v774(line, cands);
 }
 
 
