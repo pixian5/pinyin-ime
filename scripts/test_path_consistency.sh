@@ -2125,6 +2125,31 @@ qin() {
         'na shui xin yong deng ji zen me ti sheng') echo "纳税信用等级怎么提升" ;;
         'she bao wa duan le neng bu jiao ma') echo "社保挖断了能不交吗" ;;
         'gong zi tiao zheng hou she bao ji shu hui bian ma') echo "工资调整后社保基数会变吗" ;;
+        'jia zheng bao yue zen me shou fei') echo "家政包月怎么收费" ;;
+        'yue sao xu yao ti jian na xie xiang mu') echo "月嫂需要体检哪些项目" ;;
+        'niao bu shi yao ling wai jia qian ma') echo "尿不湿要另外加钱吗" ;;
+        'jia zheng gong si neng kai fa piao ma') echo "家政公司能开发票吗" ;;
+        'zhong tu tui ding yue neng tui duo shao') echo "中途退订能退多少钱" ;;
+        'jia zheng bao chi fan ma') echo "家政包吃饭吗" ;;
+        'qing jie yi ci duo shao qian') echo "清洁一次多少钱" ;;
+        'yue sao zhu jia xu yao ji tian') echo "月嫂住家需要几天" ;;
+        'jia zheng ren yuan you mei you jian kang zheng') echo "家政人员有没有健康证" ;;
+        'bao jie he bao mu you shen me qu bie') echo "保洁和保姆有什么区别" ;;
+        'jia dian qing xi shou fei biao zhun') echo "家电清洗收费标准" ;;
+        'jia zheng he tong yao zhu yi shen me') echo "家政合同要注意什么" ;;
+        'zhu jia yue sao wan shang neng bu neng xiu xi') echo "住家月嫂晚上能不能休息" ;;
+        'jia zheng fu wu fan wei bao kuo na xie') echo "家政服务范围包括哪些" ;;
+        'yu ding jia zheng yao ti qian duo jiu') echo "预定家政要提前多久" ;;
+        'chong wu zhao gu fu wu you ma') echo "宠物照顾服务有吗" ;;
+        'jia zheng shang men fu wu fan wei') echo "家政上门服务范围" ;;
+        'lao ren hu li xu yao shen me zi zhi') echo "老人护理需要什么资质" ;;
+        'jia zheng bao jie yi ge yue duo shao qian') echo "家政保洁一个月多少钱" ;;
+        'xia wu san dian jia zheng guo lai ma') echo "下午三点家政过来吗" ;;
+        'jia zheng a yi shen fen zheng yao he shi ma') echo "家政阿姨身份证要核实吗" ;;
+        'yue sao jian kang zheng you xiao qi duo jiu') echo "月嫂健康证有效期多久" ;;
+        'bao jie mei zhou lai ji ci') echo "保洁每周来几次" ;;
+        'jia zheng gong si yao qiu qian he tong ma') echo "家政公司要求签合同吗" ;;
+        'qing wen jia zheng neng bu neng kai zhuan piao') echo "请问家政能不能开专票" ;;
         *) return 1 ;;
     esac
 }

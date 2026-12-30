@@ -1,3 +1,12 @@
+pinyin-ime (0.9.781-1) unstable; urgency=medium
+
+  * v0.9.781：新增家政与月嫂域修复（fix_homeservice_v781，12 组 / 15 变体）
+  * v0.9.781：首跑 25 行三口径 14 行差异，最大错源是 host 口径「家政 → 贾政」（5 行）
+  * v0.9.781：住家/主家语序对偶首轮漏登记一行，二轮补齐后三口径 0/0/0
+  * v0.9.781：逐行读出两条「三口径一致错」（要合适吗 → 要核实吗、开转票 → 开专票）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 18:35:00 +0800
+
 pinyin-ime (0.9.780-1) unstable; urgency=medium
 
   * v0.9.780：新增税务发票与社保公积金域修复（fix_tax_social_v780，17 组 / 28 变体）

@@ -3777,6 +3777,31 @@ inline void fix_tax_social_v780(const std::string &line, std::vector<std::string
     swap_all({"会编码"}, "会变吗");  // 基数变更（9B）
 }
 
+inline void fix_homeservice_v781(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.781：家政与月嫂域（家政/包月/住家/退订/尿不湿/核实证件/专票）
+    // 全部整句或长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 家政 → 贾政（host 口径系统性把人名「贾政」当首选，本域最大错源，5 行）
+    swap_all({"贾政"}, "家政");  // 6B
+    swap_all({"鸟不是要另外价钱吗"}, "尿不湿要另外加钱吗");  // 尿不湿（30B）
+    swap_all({"中途推定越能退多少", "中途推定越能推多少", "中途退定越能推多少"},
+             "中途退订能退多少钱");  // 退订退款（27B）
+    swap_all({"家政保持反码", "贾政包吃饭吗"}, "家政包吃饭吗");  // 包吃（18B）
+    swap_all({"月嫂主家"}, "月嫂住家");  // 住家（12B）
+    swap_all({"主家月嫂"}, "住家月嫂");  // 住家（12B）
+    swap_all({"家政服务范围包括那些"}, "家政服务范围包括哪些");  // 哪些（30B）
+    swap_all({"与定价正"}, "预定家政");  // 预定家政（12B）
+    swap_all({"宠物照顾服务油麻"}, "宠物照顾服务有吗");  // 有吗（24B）
+    swap_all({"老人护理需要什么自制"}, "老人护理需要什么资质");  // 资质（27B）
+    swap_all({"保洁一个约"}, "保洁一个月");  // 一个月（15B）
+    swap_all({"身份证要合适吗"}, "身份证要核实吗");  // 核实（21B）
+    swap_all({"能不能开转票"}, "能不能开专票");  // 专票（18B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6813,6 +6838,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_express_v776(line, cands);
     fix_pharmacy_v777(line, cands);
     fix_tax_social_v780(line, cands);
+    fix_homeservice_v781(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

@@ -3152,6 +3152,14 @@ check "v0.9.780 顺带修好「报税截止日期是几号」（几号第 10 个
     bash -c 'grep -qF "保水截止日期十几号" cpp/pinyin_ime_cli.cpp && grep -qF "报税截止日期是几号" cpp/pinyin_ime_cli.cpp'
 check "v0.9.780 税务社保域实测 25 行三口径 0 差异（探针跑真 CLI）" \
     bash -c 'tmp=$(mktemp -d); printf "zeng zhi shui pu piao he zhuan piao qu bie\nshe bao wa duan le neng bu jiao ma\ngong zi tiao zheng hou she bao ji shu hui bian ma\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qF "增值税普票和专票区别" && printf "%s\n" "$out" | sed -n 2p | grep -qF "社保挖断了能不交吗" && printf "%s\n" "$out" | sed -n 3p | grep -qF "社保基数会变吗"'
+check "v0.9.781 家政月嫂域规则函数在位并已接线（fix_homeservice_v781 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_homeservice_v781" cpp/pinyin_ime_cli.cpp && grep -qF "fix_homeservice_v781(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.781 家政域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.781：家政与月嫂域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.781 家政域抽样 5 条错形在位（贾政/尿不湿/退订/住家/核实）" \
+    bash -c 'grep -qF "贾政" cpp/pinyin_ime_cli.cpp && grep -qF "鸟不是要另外价钱吗" cpp/pinyin_ime_cli.cpp && grep -qF "中途退定越能推多少" cpp/pinyin_ime_cli.cpp && grep -qF "主家月嫂" cpp/pinyin_ime_cli.cpp && grep -qF "身份证要合适吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.781 家政域实测 25 行三口径 0 差异（探针跑真 CLI）" \
+    bash -c 'tmp=$(mktemp -d); printf "jia zheng bao yue zen me shou fei\njia zheng fu wu fan wei bao kuo na xie\nzhu jia yue sao wan shang neng bu neng xiu xi\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "家政包月怎么收费" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "家政服务范围包括哪些" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "住家月嫂晚上能不能休息"'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
