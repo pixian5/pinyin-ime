@@ -2208,6 +2208,31 @@ duo da le	多大了
 mo ban che ne	末班车呢
 gai qian ma	改签吗
 mian mi a	免密啊
+zeng zhi shui zhuan yong fa piao zen me kai	增值税专用发票怎么开
+fa piao tai tou xie cuo le neng chong kai ma	发票抬头写错了能重开吗
+ge ren suo de shui hui suan zen me tui shui	个人所得税汇算怎么退税
+zhe zhang fa piao neng di kou ma	这张发票能抵扣吗
+bao shui jie zhi ri qi shi ji hao	报税截止日期是几号
+xiao gui mo na shui ren you shen me you hui	小规模纳税人有什么优惠
+jin xiang shui e zen me ji suan	进项税额怎么计算
+fu kuan fang he kai piao fang bu yi zhi	付款方和开票方不一致
+dian zi fa piao ru he xia zai	电子发票如何下载
+lan fa piao yao jiao duo shao shui	蓝发票要交多少税
+zeng zhi shui pu piao he zhuan piao qu bie	增值税普票和专票区别
+sui wu ju ban li xu yao na xie cai liao	税务局办理需要哪些材料
+she bao jiao fei ji shu zen me cha	社保缴费基数怎么查
+gong ji jin ti qu tiao jian shi shen me	公积金提取条件是什么
+ge ren yang lao jin zhang hu zen me zhuan yi	个人养老金账户怎么转移
+yi liao bao xiao qi fu xian shi duo shao	医疗报销起付线是多少
+sheng yu jin tie fa fang biao zhun	生育津贴发放标准
+shi ye bao xian jin shen qing liu cheng	失业保险金申请流程
+ling qu fa piao hou duo jiu yao ru zhang	领取发票后多久要入账
+kuai ji fen lu zen me xuan	会计分录怎么选
+qi ye suo de shui hui suan qing jiao	企业所得税汇算清缴
+zhuan piao ren zheng ping tai deng lu bu liao	专票认证平台登录不了
+na shui xin yong deng ji zen me ti sheng	纳税信用等级怎么提升
+she bao wa duan le neng bu jiao ma	社保挖断了能不交吗
+gong zi tiao zheng hou she bao ji shu hui bian ma	工资调整后社保基数会变吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

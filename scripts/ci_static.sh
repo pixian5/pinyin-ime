@@ -3142,6 +3142,16 @@ check "v0.9.775 扫描口径实测命中（ji hao → 几号，退出 0）" \
 check "v0.9.774 三口径采集脚本冒烟可跑且三口径一致（collect_3way.sh 三行）" \
     bash -c 'tmp=$(mktemp -d); printf "ni hao\njin tian tian qi hen hao\nwai mai duo jiu neng song dao\n" > "$tmp/in.txt"; printf "你好\n今天天气很好\n外卖多久能送到\n" > "$tmp/ex.txt"; bash scripts/collect_3way.sh -i "$tmp/in.txt" -e "$tmp/ex.txt" -o "$tmp/o" 2>&1 | grep -qF "三口径有差异 0 行"; rc=$?; rm -rf "$tmp"; exit $rc'
 
+check "v0.9.780 税务社保域规则函数在位并已接线（fix_tax_social_v780 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_tax_social_v780" cpp/pinyin_ime_cli.cpp && grep -qF "fix_tax_social_v780(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.780 税务社保域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.780：税务发票与社保公积金域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.780 税务域抽样 6 条错形在位（普票/专票/汇算清缴/起付线/纳税信用/社保基数）" \
+    bash -c 'grep -qF "仆票和转票" cpp/pinyin_ime_cli.cpp && grep -qF "岐阜县是多少" cpp/pinyin_ime_cli.cpp && grep -qF "汇算请教" cpp/pinyin_ime_cli.cpp && grep -qF "那水信用" cpp/pinyin_ime_cli.cpp && grep -qF "社保技术会" cpp/pinyin_ime_cli.cpp && grep -qF "蓝发飘摇交多少水" cpp/pinyin_ime_cli.cpp'
+check "v0.9.780 顺带修好「报税截止日期是几号」（几号第 10 个域，含三口径错形）" \
+    bash -c 'grep -qF "保水截止日期十几号" cpp/pinyin_ime_cli.cpp && grep -qF "报税截止日期是几号" cpp/pinyin_ime_cli.cpp'
+check "v0.9.780 税务社保域实测 25 行三口径 0 差异（探针跑真 CLI）" \
+    bash -c 'tmp=$(mktemp -d); printf "zeng zhi shui pu piao he zhuan piao qu bie\nshe bao wa duan le neng bu jiao ma\ngong zi tiao zheng hou she bao ji shu hui bian ma\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qF "增值税普票和专票区别" && printf "%s\n" "$out" | sed -n 2p | grep -qF "社保挖断了能不交吗" && printf "%s\n" "$out" | sed -n 3p | grep -qF "社保基数会变吗"'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

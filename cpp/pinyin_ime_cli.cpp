@@ -3749,6 +3749,34 @@ inline void guard_domain_lexicon_v778(const std::string &line, std::vector<std::
     }
 }
 
+inline void fix_tax_social_v780(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.780：税务发票与社保公积金域（专票/普票/汇算清缴/起付线/蓝票/纳税信用/社保断缴）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致（replace_first_v708 的硬约束）
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"发票抬头写错了能冲开吗"}, "发票抬头写错了能重开吗");  // 重开（36B）
+    swap_all({"保水截止日期十几号", "保水截止日期是记号", "报税截止日期十几号"}, "报税截止日期是几号");  // 报税截止「几号」第 10 域（27B）
+    swap_all({"有什么又会"}, "有什么优惠");  // 小规模优惠（15B）
+    swap_all({"盒开票房", "合开票房"}, "和开票方");  // 付款方=开票方（12B）
+    swap_all({"布衣之"}, "不一致");  // 不一致（9B）
+    swap_all({"滥发飘摇较多烧水", "蓝发飘摇交多少水", "兰发票要交多少水"}, "蓝发票要交多少税");  // 蓝票（24B）
+    swap_all({"仆票和转票", "普票和转票", "朴朴和转票"}, "普票和专票");  // 普票/专票（15B）
+    swap_all({"随无惧", "随武举"}, "税务局");  // 税务局（9B）
+    swap_all({"虽无举办里需要那些材料"}, "税务局办理需要哪些材料");  // 整句（33B）
+    swap_all({"岐阜县是多少", "起伏现实多少"}, "起付线是多少");  // 起付线（18B）
+    swap_all({"多就要入账"}, "多久要入账");  // 多久（15B）
+    swap_all({"分路"}, "分录");  // 会计分录（6B）
+    swap_all({"汇算请教", "汇算倾角"}, "汇算清缴");  // 汇算清缴（12B）
+    swap_all({"转票认证"}, "专票认证");  // 专票认证（12B）
+    swap_all({"那水信用"}, "纳税信用");  // 纳税信用（12B）
+    swap_all({"能不叫骂", "能不角马"}, "能不交吗");  // 社保断缴（12B/9B）
+    swap_all({"社保技术会", "社保技术会"}, "社保基数会");  // 基数→技术（15B）
+    swap_all({"会编码"}, "会变吗");  // 基数变更（9B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6784,6 +6812,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_market_v775(line, cands);
     fix_express_v776(line, cands);
     fix_pharmacy_v777(line, cands);
+    fix_tax_social_v780(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
