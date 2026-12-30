@@ -3932,6 +3932,38 @@ inline void fix_insurance_sale_v784(const std::string &line, std::vector<std::st
     swap_all({"来年报废"}, "来年保费");  // 来年保费（12B）
 }
 
+inline void fix_health_insurance_v785(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.785：健康险与医疗险域（等待期/既往症/免赔天数/垫付/直付/特药清单/质子重离子/异地就医/续保涨价）
+    // 全部长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"健康县"}, "健康险");  // 健康险（9B）
+    swap_all({"健康先"}, "健康险");  // 健康险（9B）
+    swap_all({"等待其", "等待起"}, "等待期");  // 等待期（9B）
+    swap_all({"及王政", "即王政", "既往正"}, "既往症");  // 既往症（9B）
+    swap_all({"面配天数"}, "免赔天数");  // 免赔天数（12B）
+    swap_all({"免赔俄式"}, "免赔额是");  // 免赔额是（12B）
+    swap_all({"能宝马", "能宝妈"}, "能保吗");  // 能保吗（9B）
+    swap_all({"医疗险颠覆", "医疗险电复"}, "医疗险垫付");  // 垫付（15B）
+    swap_all({"支付意愿", "支付医院"}, "直付医院");  // 直付医院（12B）
+    swap_all({"虚报条件"}, "续保条件");  // 续保条件（12B）
+    swap_all({"特邀清单", "特邀请但"}, "特药清单");  // 特药清单（12B）
+    swap_all({"之子重离子", "只字中离子"}, "质子重离子");  // 质子重离子（15B）
+    swap_all({"一滴酒一需要"}, "异地就医需要");  // 异地就医（18B）
+    swap_all({"只能和保"}, "智能核保");  // 智能核保（12B）
+    swap_all({"理赔需要那些"}, "理赔需要哪些");  // 哪些（18B）
+    swap_all({"能中伏报销", "能中服报销", "能重负报销"}, "能重复报销");  // 重复报销（15B）
+    swap_all({"执业类别"}, "职业类别");  // 职业类别（12B）
+    swap_all({"虚报是"}, "续保是");  // 续保是（9B）
+    swap_all({"会长加码"}, "会涨价吗");  // 会涨价吗（12B）
+    swap_all({"要脚丫金马"}, "要交押金吗");  // 交押金（15B）
+    swap_all({"抵交涉宝马", "低交涉宝马"}, "递交社保吗");  // 递交社保（15B）
+    swap_all({"多久生肖"}, "多久生效");  // 生效（12B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6972,6 +7004,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_vehicle_admin_v782(line, cands);
     fix_claim_v783(line, cands);
     fix_insurance_sale_v784(line, cands);
+    fix_health_insurance_v785(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

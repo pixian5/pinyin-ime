@@ -1,3 +1,12 @@
+pinyin-ime (0.9.785-1) unstable; urgency=medium
+
+  * v0.9.785：健康险与医疗险域 25 行探针一轮三口径归零（fix_health_insurance_v785）
+    - 等待期/既往症/免赔天数/垫付/直付/特药清单/质子重离子/异地就医/续保涨价
+    - 首测 20 行差异（80%，近五版最高），一轮修完 0/0/0
+  * 期望表 2122 → 2147 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 23:20:00 +0800
+
 pinyin-ime (0.9.784-1) unstable; urgency=medium
 
   * v0.9.784：保险销售与投保域 25 行探针三口径归零（fix_insurance_sale_v784）

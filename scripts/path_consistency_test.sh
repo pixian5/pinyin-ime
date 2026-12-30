@@ -2333,6 +2333,31 @@ wu pei chang you hui dui lai nian bao fei ying xiang duo da	无赔款优待对�
 che xian dian zi bao dan zen me cha	车险电子保单怎么查
 wei shang che liang neng mai che sun xian ma	未上牌车能买车损险吗
 che xian dai kuan gou mai xu yao shen me tiao jian	车险贷款购买需要什么条件
+jian kang xian you duo chang deng dai qi	健康险有多长等待期
+ji wang zheng neng fou tou bao	既往症能否投保
+zhu yuan yi liao xian mian pei tian shu shi duo shao	住院医疗险免赔天数是多少
+zhu yuan bao xiao bi li shi duo shao	住院报销比例是多少
+men zhen fei yong neng bao ma	门诊费用能保吗
+she bao wai yong yao neng bao ma	社保外用药能保吗
+yi liao xian dian fu xu yao shen me tiao jian	医疗险垫付需要什么条件
+zhi fu yi yuan xu yao shen me shou xu	直付医院需要什么手续
+bai wan yi liao xian xu bao tiao jian	百万医疗险续保条件
+te yao qing dan ru he shen qing	特药清单如何申请
+zhi zi zhong li zi neng bao ma	质子重离子能保吗
+yi di jiu yi xu yao bei an ma	异地就医需要备案吗
+jian kang gao zhi yao gao zhi shen me	健康告知要告知什么
+zhi neng he bao duo jiu neng chu jie guo	智能核保多久能出结果
+yi liao xian you yu qi duo chang	医疗险犹豫期多长
+li pei xu yao na xie cai liao	理赔需要哪些材料
+liang jia gong si neng zhong fu bao xiao ma	两家公司能重复报销吗
+zhi ye lei bie ying xiang tou bao ma	职业类别影响投保吗
+nian ling xian zhi shi duo shao sui	年龄限制是多少岁
+xu bao shi hui zhang jia ma	续保是会涨价吗
+mian pei e shi nian du lei ji ma	免赔额是年度累计吗
+zhu yuan qian yao jiao ya jin ma	住院前要交押金吗
+shou shu fei yong zai bao xiao fan wei ma	手术费用在报销范围吗
+jian kang xian neng di jiao she bao ma	健康险能递交社保吗
+tou bao hou duo jiu sheng xiao	投保后多久生效
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
