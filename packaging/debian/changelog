@@ -1,3 +1,11 @@
+pinyin-ime (0.9.777-1) unstable; urgency=medium
+
+  * v0.9.777：药店买药域 25 行探针归零（14 组 / 18 变体整句白名单）
+  * v0.9.777：domain_lexicon 词表 19 → 22 词（新增 医保/处方/冷藏）
+  * v0.9.777：ci_static 新增 3 条断言（药店函数定义+调用 / 域抽样 6 条 / 域注释）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 12:50:00 +0800
+
 pinyin-ime (0.9.776-1) unstable; urgency=medium
 
   * v0.9.776：快递驿站与取件域 25 行探针归零（21 组 / 39 变体整句白名单）

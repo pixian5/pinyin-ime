@@ -34,8 +34,8 @@ struct Entry {
     const char *first_seen;
 };
 
-// 19 词：前 13 词有 ≥2 个域的复现记录；v0.9.775/776 新增 6 词来自菜市场与快递两域实测（见文件头注释）
-inline constexpr std::array<Entry, 19> kEntries{{
+// 22 词：前 13 词有 ≥2 个域的复现记录；v0.9.775–777 新增 9 词来自菜市场 / 快递 / 药店三域实测（见文件头注释）
+inline constexpr std::array<Entry, 22> kEntries{{
     {"几号", "ji hao", "v0.9.762"},
     {"几点", "ji dian", "v0.9.767"},
     {"多少", "duo shao", "v0.9.769"},
@@ -55,11 +55,14 @@ inline constexpr std::array<Entry, 19> kEntries{{
     {"超重", "chao zhong", "v0.9.776"},
     {"单号", "dan hao", "v0.9.776"},
     {"取件", "qu jian", "v0.9.776"},
+    {"医保", "yi bao", "v0.9.777"},
+    {"处方", "chu fang", "v0.9.777"},
+    {"冷藏", "leng cang", "v0.9.777"},
 }};
 
 inline constexpr std::size_t kCount = kEntries.size();
 // 词表只允许增不允许减：低于 13 说明有人删了已验证过的词
-static_assert(kCount >= 19, "domain_lexicon 词表不得少于 19 词（已被 14 个版本的实测支撑）");
+static_assert(kCount >= 22, "domain_lexicon 词表不得少于 22 词（已被 15 个版本的实测支撑）");
 
 // 判定某串是否整体等于词表中的一个词（后续接入解码链时复用；当前仅由测试/静态检查调用）
 inline bool contains(std::string_view w) {

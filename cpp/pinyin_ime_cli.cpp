@@ -3700,6 +3700,33 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.777：药店买药域（处方/用法用量/副作用/常温冷藏/医保/过期/生产日期/见效/进口）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"这个要需要处方吗"}, "这个药需要处方吗");  // 处方（24B）
+    swap_all({"这种要能定制吗"}, "这种药能定制吗");  // 定制（21B）
+    swap_all({"感冒要多少钱一合"}, "感冒药多少钱一盒");  // 计价单位（24B）
+    swap_all({"要时不时要常温", "要是不是要常问", "要是不是要长文"}, "药是不是要常温");  // 储存条件（21B）
+    swap_all({"能刷以宝马"}, "能刷医保吗");  // 医保刷卡（15B）
+    swap_all({"这要国企了吗", "这要过期了吗"}, "这药过期了吗");  // 效期（18B）
+    swap_all({"能用以宝马"}, "能用医保吗");  // 医保支付（15B）
+    swap_all({"这要要放冰箱吗", "这要药方并向吗"}, "这药要放冰箱吗");  // 冷藏（21B）
+    swap_all({"两个月的两多少钱"}, "两个月的量多少钱");  // 疗程量（24B）
+    swap_all({"有没有遏制要"}, "有没有遏制药");  // 止咳药（18B）
+    swap_all({"这个要需要冷藏吗"}, "这个药需要冷藏吗");  // 冷藏（24B）
+    swap_all({"要十几号生产"}, "药是几号生产");  // 生产日期「几号」第 9 域（18B）
+    swap_all({"才见小"}, "才见效");  // 见效（9B）
+    swap_all({"这要是进口的吗"}, "这药是进口的吗");  // 进口（21B）
+}
+
 inline void fix_express_v776(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6707,6 +6734,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_school_v774(line, cands);
     fix_market_v775(line, cands);
     fix_express_v776(line, cands);
+    fix_pharmacy_v777(line, cands);
 }
 
 

@@ -2147,6 +2147,31 @@ neng gai shou huo di zhi ma	能改收货地址吗
 pai jian yuan ji dian lai	派件员几点来
 yao qian shou ma	要签收吗
 chao zhong le yao jia qian ma	超重了要加钱吗
+zhe ge yao xu yao chu fang ma	这个药需要处方吗
+yi tian chi ji ci	一天吃几次
+fan qian chi hai shi fan hou chi	饭前吃还是饭后吃
+you mei you fu zuo yong	有没有副作用
+zhe zhong yao neng ding zhi ma	这种药能定制吗
+gan mao yao duo shao qian yi he	感冒药多少钱一盒
+yao shi bu shi yao chang wen	药是不是要常温
+neng shua yi bao ma	能刷医保吗
+zhe yao guo qi le ma	这药过期了吗
+yi ci chi ji pian	一次吃几片
+shui qian chi xing ma	睡前吃行吗
+yun fu neng chi ma	孕妇能吃吗
+xiao hai zi chi duo shao	小孩子吃多少
+yao fang ji dian guan men	药房几点关门
+neng yong yi bao ma	能用医保吗
+zhe yao yao fang bing xiang ma	这药要放冰箱吗
+liang ge yue de liang duo shao qian	两个月的量多少钱
+you mei you e zhi yao	有没有遏制药
+chi wan yao neng he jiu ma	吃完药能喝酒吗
+zhe ge yao xu yao leng cang ma	这个药需要冷藏吗
+yao shi ji hao sheng chan	药是几号生产
+neng kai fa piao ma	能开发票吗
+yao chi duo jiu cai jian xiao	要吃多久才见效
+fu yao hou e xin zheng chang ma	服药后恶心正常吗
+zhe yao shi jin kou de ma	这药是进口的吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
