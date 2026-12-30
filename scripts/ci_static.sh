@@ -3200,6 +3200,8 @@ check "v0.9.786 意外险寿险域抽样 5 条错形在位（首先身故/深谷
     bash -c 'grep -qF "首先身故" cpp/pinyin_ime_cli.cpp && grep -qF "深谷手艺人" cpp/pinyin_ime_cli.cpp && grep -qF "报社内涉外" cpp/pinyin_ime_cli.cpp && grep -qF "见面体检药茶" cpp/pinyin_ime_cli.cpp && grep -qF "包但是小时间" cpp/pinyin_ime_cli.cpp'
 check "v0.9.786 意外险寿险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
     bash -c 'tmp=$(mktemp -d); printf "shou xian tui bao neng tui duo shao\nyi wai xian bao she nei she wai ma\nbao dan shi xiao shi jian shi duo chang\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "寿险退保能退多少" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "意外险保社内社外吗" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "保单失效时间是多长"'
+check "v0.9.786 反例：游泳池不被「有用」规则误伤（曾用宽规则 游泳→有用 打坏）" \
+    bash -c 'tmp=$(mktemp -d); printf "you yong chi ji dian kai men\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "游泳池几点开门"'
 check "v0.9.784 采集脚本报「三口径一致但≠期望」（一致错抓得到）" \
     bash -c 'tmp=$(mktemp -d); printf "ni hao\njin tian tian qi hen hao\n" > "$tmp/i"; printf "你好\n今天天气很坏\n" > "$tmp/e"; bash scripts/collect_3way.sh -i "$tmp/i" -e "$tmp/e" -o "$tmp/o" >/dev/null 2>&1; rc=0; grep -qF "三口径一致但≠期望 1 行" "$tmp/o/summary.txt" || rc=1; grep -qF "（三口径一致错）" "$tmp/o/summary.txt" || rc=1; rm -rf "$tmp"; exit $rc'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
