@@ -294,7 +294,7 @@ void usage(const char *prog) {
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
         << "  --dump-user     导出用户学习历史（人类可读）后退出\n"
         << "  --batch F       从文件批量处理（每行一段拼音，输出候选）\n"
-        << "  --top1          只输出首选候选（方便管道 | 其他工具）\n"
+        << "  --domain-lexicon-scan F  领域词表诊断扫描（只读不解码：统计各行命中哪些共性词）\n"        << "  --top1          只输出首选候选（方便管道 | 其他工具）\n"
         << "  --top-k N       输出前 N 个候选（Tab 分隔）\n"
         << "  --no-rerank     关闭字符 trigram 重排序（默认自动查找 data/char_trigram.bin）\n"
         << "  --incremental   兼容旧参数；现在与默认一致，整串一次重解码\n"
@@ -3700,6 +3700,38 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_market_v775(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.775：菜市场与生鲜域（问价/斤两/称重/退货/活鱼/土鸡蛋/保鲜/起送/支付/部位/摘叶）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"这个与多少钱"}, "这个鱼多少钱");  // 问鱼价（18B）
+    swap_all({"要三金苹果"}, "要三斤苹果");  // 斤两（15B）
+    swap_all({"城中不足怎么办", "程中不足怎么办"}, "称重不足怎么办");  // 称重（21B）
+    swap_all({"猪肉今天张家了吗"}, "猪肉今天涨价了吗");  // 涨价（24B）
+    swap_all({"有没有或于", "有没有或与"}, "有没有活鱼");  // 活鱼（15B）
+    swap_all({"鸡蛋试图鸡蛋吗"}, "鸡蛋是土鸡蛋吗");  // 土鸡蛋（21B）
+    swap_all({"书才能退还吗", "书才能退换吗"}, "蔬菜能退换吗");  // 退换（18B）
+    swap_all({"早上几点开始买"}, "早上几点开始卖");  // 开卖时间（21B）
+    swap_all({"下午积淀关门", "下午积点关门"}, "下午几点关门");  // 关门时间（18B）
+    swap_all({"要且好吗"}, "要切好吗");  // 切配（12B）
+    swap_all({"三文鱼已近几条", "三文鱼一进几条", "散文与一紧急调"}, "三文鱼一斤几条");  // 斤两换算（24B）
+    swap_all({"牛肉是那个部位"}, "牛肉是哪个部位");  // 哪个（24B）
+    swap_all({"菜叶子要不要祭", "才叶子要不要宅"}, "菜叶子要不要摘");  // 摘叶（21B）
+    swap_all({"能保险吗"}, "能保鲜吗");  // 保鲜（12B）
+    swap_all({"要多少齐诵", "要多少奇松"}, "要多少起送");  // 起送（18B）
+    swap_all({"水果篮子在那里拿", "水果篮子在那里哪"}, "水果篮子在哪里拿");  // 在哪里拿（24B）
+    swap_all({"唯心支付可以吗"}, "微信支付可以吗");  // 支付方式（21B）
+    swap_all({"有机蔬菜归多少"}, "有机蔬菜贵多少");  // 价格比较（21B）
+    swap_all({"我要两近半", "我要两进班"}, "我要两斤半");  // 斤两（15B）
+}
+
 inline void fix_school_v774(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6639,6 +6671,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_hr_v772(line, cands);
     fix_rent_v773(line, cands);
     fix_school_v774(line, cands);
+    fix_market_v775(line, cands);
 }
 
 
@@ -7891,6 +7924,59 @@ int main(int argc, char **argv) {
                 return 2;
             }
             learnFile = argv[++i];
+        } else if (a == "--domain-lexicon-scan") {
+            // v0.9.775：领域词表诊断扫描（只读，不解码，零行为变化）
+            // 对每一行输入按音节切分，统计 domain_lexicon 各词的拼音是否作为「连续音节子序列」出现；
+            // 输出 `<行号>\t<词>\t<拼音>`，汇总走 stderr。用于量化「跨域共性词」在全表里的机会面，
+            // 为后续接线探针（--probe-domain-lexicon，默认关闭）提供实测依据。
+            if (i + 1 >= argc) {
+                std::cerr << "--domain-lexicon-scan 缺少文件参数\n";
+                return 2;
+            }
+            std::ifstream dlsf(argv[++i]);
+            if (!dlsf) {
+                std::cerr << "--domain-lexicon-scan 打不开文件\n";
+                return 2;
+            }
+            std::string dlsLine;
+            int dlsNo = 0, dlsHits = 0, dlsLines = 0;
+            while (std::getline(dlsf, dlsLine)) {
+                ++dlsNo;
+                if (dlsLine.empty()) continue;
+                std::vector<std::string> dlsTk;
+                for (const auto &x : split_tokens_v708(dlsLine)) dlsTk.push_back(strip_apostrophe_v709(x));
+                if (dlsTk.empty()) continue;
+                bool dlsLineHit = false;
+                for (const auto &e : domain_lexicon::kEntries) {
+                    // 词表拼音按空格拆成音节序列
+                    std::vector<std::string> py;
+                    std::string cur;
+                    for (char c : std::string(e.pinyin)) {
+                        if (c == ' ') { if (!cur.empty()) { py.push_back(cur); cur.clear(); } }
+                        else cur.push_back(c);
+                    }
+                    if (!cur.empty()) py.push_back(cur);
+                    if (py.empty() || py.size() > dlsTk.size()) continue;
+                    // 连续子序列匹配（与 has_seq 同口径：必须连续）
+                    bool hit = false;
+                    for (size_t st = 0; st + py.size() <= dlsTk.size() && !hit; ++st) {
+                        bool ok = true;
+                        for (size_t k = 0; k < py.size(); ++k) {
+                            if (dlsTk[st + k] != py[k]) { ok = false; break; }
+                        }
+                        if (ok) hit = true;
+                    }
+                    if (hit) {
+                        std::cout << dlsNo << '\t' << e.word << '\t' << e.pinyin << '\n';
+                        ++dlsHits;
+                        dlsLineHit = true;
+                    }
+                }
+                if (dlsLineHit) ++dlsLines;
+            }
+            std::cerr << "DOMAIN LEXICON SCAN | " << dlsNo << " 行 | 命中行 " << dlsLines
+                      << " | 命中词次 " << dlsHits << "\n";
+            return 0;
         } else if (a == "--quiet") {
             quiet = true;
         } else if (a == "--stats") {

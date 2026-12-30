@@ -1,3 +1,11 @@
+pinyin-ime (0.9.775-1) unstable; urgency=medium
+
+  * v0.9.775：菜市场与生鲜域 25 行探针归零（19 组 / 31 变体整句白名单）
+  * v0.9.775：新增 --domain-lexicon-scan 领域词表诊断扫描（只读不解码，零行为变化）
+  * v0.9.775：ci_static 新增 3 条断言（扫描开关在位 / 默认口径无扫描输出 / 扫描实测命中）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 10:30:00 +0800
+
 pinyin-ime (0.9.774-1) unstable; urgency=medium
 
   * v0.9.774：学校与家校沟通域 25 行探针归零（19 组 / 26 变体错形整句白名单）

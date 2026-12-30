@@ -3099,6 +3099,18 @@ check "v0.9.774 域抽样 6 条错形→正确形在位（校服/几号/几点/�
     bash -c 'grep -qF "小腹要自己买马" cpp/pinyin_ime_cli.cpp && grep -qF "校车记号来接" cpp/pinyin_ime_cli.cpp && grep -qF "下午积点放学" cpp/pinyin_ime_cli.cpp && grep -qF "交代只要铅字吗" cpp/pinyin_ime_cli.cpp && grep -qF "半非要交多少" cpp/pinyin_ime_cli.cpp && grep -qF "餐费一个约多少钱" cpp/pinyin_ime_cli.cpp'
 check "v0.9.774 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.774：学校与家校沟通域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.775 菜市场规则函数在位并已接线（fix_market_v775 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_market_v775" cpp/pinyin_ime_cli.cpp && grep -qF "fix_market_v775(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.775 菜市场域抽样 6 条错形→正确形在位（鱼价/斤两/称重/涨价/退换/保鲜）" \
+    bash -c 'grep -qF "这个与多少钱" cpp/pinyin_ime_cli.cpp && grep -qF "要三金苹果" cpp/pinyin_ime_cli.cpp && grep -qF "城中不足怎么办" cpp/pinyin_ime_cli.cpp && grep -qF "猪肉今天张家了吗" cpp/pinyin_ime_cli.cpp && grep -qF "书才能退还吗" cpp/pinyin_ime_cli.cpp && grep -qF "能保险吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.775 菜市场规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.775：菜市场与生鲜域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.775 领域词表扫描开关在位（--domain-lexicon-scan 解析 + 帮助）" \
+    bash -c 'grep -qF -- "--domain-lexicon-scan" cpp/pinyin_ime_cli.cpp && grep -qF -- "--domain-lexicon-scan F" cpp/pinyin_ime_cli.cpp'
+check "v0.9.775 扫描只读不解码（默认口径无扫描输出）" \
+    bash -c 'tmp=$(mktemp -d); printf "ji hao\n" > "$tmp/in.txt"; out=$(/tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>&1); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && ! printf "%s" "$out" | grep -q "DOMAIN LEXICON SCAN"'
+check "v0.9.775 扫描口径实测命中（ji hao → 几号，退出 0）" \
+    bash -c 'tmp=$(mktemp -d); printf "xiao che ji hao lai jie\nji dian kai men\n" > "$tmp/in.txt"; out=$(/tmp/pinyin_ime_cli.sh --domain-lexicon-scan "$tmp/in.txt" 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s" "$out" | grep -qF "几号" && printf "%s" "$out" | grep -qF "几点"'
 check "v0.9.774 三口径采集脚本冒烟可跑且三口径一致（collect_3way.sh 三行）" \
     bash -c 'tmp=$(mktemp -d); printf "ni hao\njin tian tian qi hen hao\nwai mai duo jiu neng song dao\n" > "$tmp/in.txt"; printf "你好\n今天天气很好\n外卖多久能送到\n" > "$tmp/ex.txt"; bash scripts/collect_3way.sh -i "$tmp/in.txt" -e "$tmp/ex.txt" -o "$tmp/o" 2>&1 | grep -qF "三口径有差异 0 行"; rc=$?; rm -rf "$tmp"; exit $rc'
 

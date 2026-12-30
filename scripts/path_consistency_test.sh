@@ -2097,6 +2097,31 @@ zuo ye xie bu wan zen me ban	作业写不完怎么办
 kao shi cheng ji shen me shi hou chu	考试成绩什么时候出
 xue xiao ji dian kai men	学校几点开门
 can fei yi ge yue duo shao qian	餐费一个月多少钱
+jin tian de qing cai xin xian ma	今天的青菜新鲜吗
+duo shao qian yi jin	多少钱一斤
+neng bu neng shao yi dian	能不能少一点
+zhe ge yu duo shao qian	这个鱼多少钱
+yao san jin ping guo	要三斤苹果
+neng song huo shang men ma	能送货上门吗
+cheng zhong bu zu zen me ban	称重不足怎么办
+xi hong shi duo shao qian yi jin	西红柿多少钱一斤
+zhu rou jin tian zhang jia le ma	猪肉今天涨价了吗
+you mei you huo yu	有没有活鱼
+ji dan shi tu ji dan ma	鸡蛋是土鸡蛋吗
+shu cai neng tui huan ma	蔬菜能退换吗
+zao shang ji dian kai shi mai	早上几点开始卖
+xia wu ji dian guan men	下午几点关门
+wei xin zhi fu ke yi ma	微信支付可以吗
+yao qie hao ma	要切好吗
+san wen yu yi jin ji tiao	三文鱼一斤几条
+niu rou shi na ge bu wei	牛肉是哪个部位
+cai ye zi yao bu yao zhai	菜叶子要不要摘
+zhe pi yang rou lai zi na li	这批羊肉来自哪里
+neng bao xian ma	能保鲜吗
+yao duo shao qi song	要多少起送
+shui guo lan zi zai na li na	水果篮子在哪里拿
+you ji shu cai gui duo shao	有机蔬菜贵多少
+wo yao liang jin ban	我要两斤半
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
