@@ -3192,6 +3192,14 @@ check "v0.9.785 健康险医疗险域抽样 5 条错形在位（等待其/及王
     bash -c 'grep -qF "等待其" cpp/pinyin_ime_cli.cpp && grep -qF "及王政" cpp/pinyin_ime_cli.cpp && grep -qF "医疗险颠覆" cpp/pinyin_ime_cli.cpp && grep -qF "之子重离子" cpp/pinyin_ime_cli.cpp && grep -qF "要脚丫金马" cpp/pinyin_ime_cli.cpp'
 check "v0.9.785 健康险医疗险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
     bash -c 'tmp=$(mktemp -d); printf "jian kang xian you duo chang deng dai qi\nji wang zheng neng fou tou bao\nzhi zi zhong li zi neng bao ma\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "健康险有多长等待期" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "既往症能否投保" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "质子重离子能保吗"'
+check "v0.9.786 意外险寿险域规则函数在位并已接线（fix_accident_life_v786 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_accident_life_v786" cpp/pinyin_ime_cli.cpp && grep -qF "fix_accident_life_v786(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.786 意外险寿险域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.786：意外险与寿险域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.786 意外险寿险域抽样 5 条错形在位（首先身故/深谷手艺人/报社内涉外/见面体检药茶/包但是小时间）" \
+    bash -c 'grep -qF "首先身故" cpp/pinyin_ime_cli.cpp && grep -qF "深谷手艺人" cpp/pinyin_ime_cli.cpp && grep -qF "报社内涉外" cpp/pinyin_ime_cli.cpp && grep -qF "见面体检药茶" cpp/pinyin_ime_cli.cpp && grep -qF "包但是小时间" cpp/pinyin_ime_cli.cpp'
+check "v0.9.786 意外险寿险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "shou xian tui bao neng tui duo shao\nyi wai xian bao she nei she wai ma\nbao dan shi xiao shi jian shi duo chang\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "寿险退保能退多少" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "意外险保社内社外吗" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "保单失效时间是多长"'
 check "v0.9.784 采集脚本报「三口径一致但≠期望」（一致错抓得到）" \
     bash -c 'tmp=$(mktemp -d); printf "ni hao\njin tian tian qi hen hao\n" > "$tmp/i"; printf "你好\n今天天气很坏\n" > "$tmp/e"; bash scripts/collect_3way.sh -i "$tmp/i" -e "$tmp/e" -o "$tmp/o" >/dev/null 2>&1; rc=0; grep -qF "三口径一致但≠期望 1 行" "$tmp/o/summary.txt" || rc=1; grep -qF "（三口径一致错）" "$tmp/o/summary.txt" || rc=1; rm -rf "$tmp"; exit $rc'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \

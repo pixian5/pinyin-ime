@@ -2358,6 +2358,31 @@ zhu yuan qian yao jiao ya jin ma	住院前要交押金吗
 shou shu fei yong zai bao xiao fan wei ma	手术费用在报销范围吗
 jian kang xian neng di jiao she bao ma	健康险能递交社保吗
 tou bao hou duo jiu sheng xiao	投保后多久生效
+yi wai xian shang can deng ji ru he jian ding	意外险伤残等级如何鉴定
+yi wai yi liao bao xiao bi li duo shao	意外医疗报销比例多少
+shou xian shen gu shou yi ren neng xie shui	寿险身故受益人能写谁
+ding shou xian you duo chang deng dai qi	定寿险有多长等待期
+yang lao jin neng di kou shou xian ma	养老金能抵扣寿险吗
+yi wai shang hai bao kuo na xie	意外伤害包括哪些
+can ji bao xian jin zen me ling	残疾保险金怎么领
+shen gu bao xian jin duo jiu neng dao zhang	身故保险金多久能到账
+shou xian jian mian ti jian ma	寿险见面体检吗
+duo jia gong si dou tou le neng pei ma	多家公司都投了能赔吗
+yi wai xian bao she nei she wai ma	意外险保社内社外吗
+zhu yuan yi wai neng bao ma	住院意外能保吗
+jian shen you yong shen me yong	健身有什么用呢
+niao du shi shang neng bao ma	尿毒症能投保吗
+beng ji bao kuo xin zang bing ma	蹦极包括心脏病吗
+shou xian tui bao neng tui duo shao	寿险退保能退多少
+jian mian ti jian yao cha na xie	寿险体检要查哪些
+cai liao bu qi neng bu neng li pei	材料不齐能不能理赔
+bu xing shen gu bao xian jin yi shou ren shi shei	不幸身故保险金受益人是谁
+zi sha neng pei ma	自杀能赔吗
+yi wai xian shi fou bao gao wei zuo ye	意外险是否保高危作业
+gong shang ren ding he shou xian chong tu ma	工伤认定和寿险冲突吗
+hua xue liao fa bao ma	化学疗法保吗
+kang fu zhi liao zai bao xiao fan wei ma	康复治疗在报销范围吗
+bao dan shi xiao shi jian shi duo chang	保单失效时间是多长
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

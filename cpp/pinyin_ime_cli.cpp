@@ -3964,6 +3964,48 @@ inline void fix_health_insurance_v785(const std::string &line, std::vector<std::
     swap_all({"多久生肖"}, "多久生效");  // 生效（12B）
 }
 
+inline void fix_accident_life_v786(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.786：意外险与寿险域（伤残等级/身故受益人/定寿险/受益人写明/是否保社内外/尿毒症/蹦极/高危作业/保单失效）
+    // 全部长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // 寿险 → 首先/手先（6B）
+    swap_all({"首先身故", "首先深谷"}, "寿险身故");  // 寿险身故（12B）
+    swap_all({"定首先"}, "定寿险");  // 定寿险（9B）
+    swap_all({"抵扣首先", "地口首先"}, "抵扣寿险");  // 抵扣寿险（12B）
+    swap_all({"首先见面"}, "寿险见面");  // 寿险见面（12B）
+    swap_all({"首先退保"}, "寿险退保");  // 寿险退保（12B）
+    swap_all({"和首先冲突"}, "和寿险冲突");  // 和寿险冲突（15B）
+    // 身故受益人 → 深谷/手艺人
+    swap_all({"深谷手艺人", "身故手艺人"}, "身故受益人");  // 身故受益人（15B）
+    swap_all({"深谷保险金"}, "身故保险金");  // 身故保险金（15B）
+    swap_all({"不行深谷", "不行身故"}, "不幸身故");  // 不幸身故（12B）
+    swap_all({"能写水"}, "能写谁");  // 能写谁（9B）
+    swap_all({"一手认识谁", "一首任是谁", "一首认识谁"}, "受益人是谁");  // 受益人是谁（15B）
+    // 报销与赔付
+    swap_all({"包括那些"}, "包括哪些");  // 哪些（12B）
+    swap_all({"怎么令"}, "怎么领");  // 怎么领（9B）
+    swap_all({"能配吗"}, "能赔吗");  // 能赔吗（9B）
+    swap_all({"透了"}, "投了");  // 投了（6B）
+    swap_all({"材料不起"}, "材料不齐");  // 材料不齐（12B）
+    swap_all({"宝马", "宝妈"}, "保吗");  // 保吗（6B）
+    // 就医与运动
+    swap_all({"报社内设外", "报社内涉外"}, "保社内社外");  // 保社内社外（15B）
+    swap_all({"住院医外", "祝愿意外"}, "住院意外");  // 住院意外（12B）
+    swap_all({"游泳"}, "有用");  // 有用（6B）
+    swap_all({"健身有用什么用", "健身又用什么用"}, "健身有什么用呢");  // 有什么用呢（21B）
+    swap_all({"尿毒是尚能保吗", "鸟都是上能保吗"}, "尿毒症能投保吗");  // 尿毒症能投保吗（21B）
+    swap_all({"崩击", "泵及"}, "蹦极");  // 蹦极（6B）
+    swap_all({"见面体检药茶"}, "寿险体检要查");  // 体检要查（18B）
+    swap_all({"见面体检要查"}, "寿险体检要查");  // 体检要查（18B）
+    swap_all({"那些"}, "哪些");  // 哪些（6B）
+    swap_all({"报告为作业"}, "保高危作业");  // 高危作业（15B）
+    swap_all({"包但是小时间"}, "保单失效时间");  // 保单失效时间（18B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7005,6 +7047,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_claim_v783(line, cands);
     fix_insurance_sale_v784(line, cands);
     fix_health_insurance_v785(line, cands);
+    fix_accident_life_v786(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

@@ -1,3 +1,12 @@
+pinyin-ime (0.9.786-1) unstable; urgency=medium
+
+  * v0.9.786：意外险与寿险域 25 行探针三口径归零（fix_accident_life_v786）
+    - 寿险→首先系统性塌陷、身故受益人、伤残等级、社内社外、尿毒症、蹦极、高危作业、保单失效
+    - 首测 17 行差异，一轮修完 0/0/0；短词等字节困境改用整句替换
+  * 期望表 2147 → 2172 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 03:00:00 +0800
+
 pinyin-ime (0.9.785-1) unstable; urgency=medium
 
   * v0.9.785：健康险与医疗险域 25 行探针一轮三口径归零（fix_health_insurance_v785）
