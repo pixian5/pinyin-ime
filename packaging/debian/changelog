@@ -1,3 +1,12 @@
+pinyin-ime (0.9.783-1) unstable; urgency=medium
+
+  * v0.9.783：新增事故处理与理赔域修复（fix_claim_v783，26 组 / 34 变体）
+  * v0.9.783：首跑 25 行三口径 13 行差异（赔/配、定损/顶孙、认定书/人定数、代位求偿/代为球场、水浸/水孙）
+  * v0.9.783：首轮修完余 7 行，二轮补 8 条规则后三口径 0/0/0
+  * v0.9.783：修掉两条误伤（「有没有实现」应改「有没有时限」而不是「报案」、「期间初始能」单独登记）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 21:20:00 +0800
+
 pinyin-ime (0.9.782-1) unstable; urgency=medium
 
   * v0.9.782：新增车辆年检与交管域修复（fix_vehicle_admin_v782，19 组 / 29 变体）

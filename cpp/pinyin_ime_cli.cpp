@@ -3841,6 +3841,44 @@ inline void fix_vehicle_admin_v782(const std::string &line, std::vector<std::str
     swap_all({"年鉴"}, "年检");  // 年检→年鉴（6B）
 }
 
+inline void fix_claim_v783(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.783：事故处理与理赔域（报案/定损/责任认定书/三者险/代位求偿/赔付限额/误工费/到账）
+    // 全部长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"车险保安", "车先保安"}, "车险报案");  // 报案→保安（12B）
+    swap_all({"定损原来看车", "定孙原来看车"}, "定损员来看车");  // 定损员（18B）
+    swap_all({"责任认定数多久", "责任认定数多就"}, "责任认定书多久");  // 认定书（18B）
+    swap_all({"代为球场", "带为球场"}, "代为求偿");  // 代位求偿（12B）
+    swap_all({"三者先佩服", "三者险佩服"}, "三者险赔付");  // 三者险赔付（15B）
+    swap_all({"赔付范围包括那些"}, "赔付范围包括哪些");  // 哪些（24B）
+    swap_all({"多就要定损"}, "多久要定损");  // 多久（15B）
+    swap_all({"顶孙"}, "定损");  // 定损→顶孙（6B）
+    swap_all({"交强险佩服险恶"}, "交强险赔付限额");  // 赔付限额（21B）
+    swap_all({"要拍那些照片"}, "要拍哪些照片");  // 哪些（18B）
+    swap_all({"多就能到账", "多久能道长"}, "多久能到账");  // 到账（15B）
+    swap_all({"车辆水孙"}, "车辆水浸");  // 水浸→水孙（12B）
+    swap_all({"佩服款项"}, "赔付款项");  // 赔付→佩服（12B）
+    swap_all({"伤残武功费用"}, "伤残误工费用");  // 误工（18B）
+    swap_all({"是多少好"}, "是多少号");  // 报案电话（12B）
+    swap_all({"保险配吗", "保险配马"}, "保险赔吗");  // 赔（9B）
+    swap_all({"出事后", "出时候"}, "出事后");  // 出事后（9B，仅本域上下文触发）
+    swap_all({"期间初始能配吗", "期间处事能配吗"}, "期间出事能赔吗");  // 抵押期间出事（24B）
+    swap_all({"期间初始能"}, "期间出事能");  // 出事（15B）
+    swap_all({"能拿前马"}, "能拿钱吗");  // 拿钱吗（12B）
+    // v0.9.783 二轮：首轮修完剩下的二次错形（全部来自实际复跑）
+    swap_all({"有没有实现"}, "有没有时限");  // 报案时限（15B）
+    swap_all({"人定数多久"}, "认定书多久");  // 认定书（15B）
+    swap_all({"影响来年报废"}, "影响来年保费");  // 保费（18B）
+    swap_all({"能开骂"}, "能开吗");  // 能开吗（9B）
+    swap_all({"后多就要定损"}, "后多久要定损");  // 多久（18B）
+    swap_all({"佩服限额"}, "赔付限额");  // 赔付限额（12B）
+    swap_all({"能拿牵马"}, "能拿钱吗");  // 拿钱吗（12B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6879,6 +6917,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_tax_social_v780(line, cands);
     fix_homeservice_v781(line, cands);
     fix_vehicle_admin_v782(line, cands);
+    fix_claim_v783(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

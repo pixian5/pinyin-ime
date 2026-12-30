@@ -2283,6 +2283,31 @@ nian jian he huan zheng neng yi qi ban ma	年检和换证能一起办吗
 jia shi zheng ji fen zhou qi duo chang	驾驶证记分周期多长
 che liang bei tao pai zen me chu li	车辆被套牌怎么处理
 xin neng yuan che shang pai you shen me bu tong	新能源车上牌有什么不同
+fa sheng che huo hou zen me bao an	发生车祸后怎么报案
+che xian bao an you mei you shi xian	车险报案有没有时限
+ding sun yuan lai kan che yao ti qian ma	定损员来看车要提前吗
+ze ren ren ding shu duo jiu neng chu	责任认定书多久能出
+kuai su li pei shi yong tiao jian	快速理赔使用条件
+dai wei qiu chang xu yao shen me cai liao	代为求偿需要什么材料
+wu ze ren pei fu ying xiang lai nian bao fei ma	无责任赔付影响来年保费吗
+che huo shou shang yi liao fei zen me bao	车祸受伤医疗费怎么报
+san zhe xian pei fu fan wei bao kuo na xie	三者险赔付范围包括哪些
+che liang wei xiu qi jian neng kai ma	车辆维修期间能开吗
+bao an hou duo jiu yao ding sun	报案后多久要定损
+ze ren ren ding you yi yi zen me ban	责任认定有意义怎么办
+si wang shang can pei chang biao zhun	死亡伤残赔偿标准
+jiao qiang xian pei fu xian e shi duo shao	交强险赔付限额是多少
+che huo xian chang yao pai na xie zhao pian	车祸现场要拍哪些照片
+bao fei bu tie duo jiu neng dao zhang	报废补贴多久能到账
+di san zhe ze ren xian pei fu bi li	第三者责任险赔付比例
+che liang shui sun ru he li pei	车辆水浸如何理赔
+pei fu kuan xiang duo jiu dao zhang	赔付款项多久到账
+shang can wu gong fei yong zen me suan	伤残误工费用怎么算
+che huo an jian chu li qi xian duo chang	车祸案件处理期限多长
+bao an dian hua shi duo shao hao	报案电话是多少号
+wu zheng jia shi chu shi hou bao xian pei ma	无证驾驶出事后保险赔吗
+che liang di ya qi jian chu shi neng pei ma	车辆抵押期间出事能赔吗
+pei chang xie yi bu qian zi neng na qian ma	赔偿协议不签字能拿钱吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

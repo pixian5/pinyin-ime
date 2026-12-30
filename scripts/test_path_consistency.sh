@@ -2175,6 +2175,31 @@ qin() {
         'jia shi zheng ji fen zhou qi duo chang') echo "驾驶证记分周期多长" ;;
         'che liang bei tao pai zen me chu li') echo "车辆被套牌怎么处理" ;;
         'xin neng yuan che shang pai you shen me bu tong') echo "新能源车上牌有什么不同" ;;
+        'fa sheng che huo hou zen me bao an') echo "发生车祸后怎么报案" ;;
+        'che xian bao an you mei you shi xian') echo "车险报案有没有时限" ;;
+        'ding sun yuan lai kan che yao ti qian ma') echo "定损员来看车要提前吗" ;;
+        'ze ren ren ding shu duo jiu neng chu') echo "责任认定书多久能出" ;;
+        'kuai su li pei shi yong tiao jian') echo "快速理赔使用条件" ;;
+        'dai wei qiu chang xu yao shen me cai liao') echo "代为求偿需要什么材料" ;;
+        'wu ze ren pei fu ying xiang lai nian bao fei ma') echo "无责任赔付影响来年保费吗" ;;
+        'che huo shou shang yi liao fei zen me bao') echo "车祸受伤医疗费怎么报" ;;
+        'san zhe xian pei fu fan wei bao kuo na xie') echo "三者险赔付范围包括哪些" ;;
+        'che liang wei xiu qi jian neng kai ma') echo "车辆维修期间能开吗" ;;
+        'bao an hou duo jiu yao ding sun') echo "报案后多久要定损" ;;
+        'ze ren ren ding you yi yi zen me ban') echo "责任认定有意义怎么办" ;;
+        'si wang shang can pei chang biao zhun') echo "死亡伤残赔偿标准" ;;
+        'jiao qiang xian pei fu xian e shi duo shao') echo "交强险赔付限额是多少" ;;
+        'che huo xian chang yao pai na xie zhao pian') echo "车祸现场要拍哪些照片" ;;
+        'bao fei bu tie duo jiu neng dao zhang') echo "报废补贴多久能到账" ;;
+        'di san zhe ze ren xian pei fu bi li') echo "第三者责任险赔付比例" ;;
+        'che liang shui sun ru he li pei') echo "车辆水浸如何理赔" ;;
+        'pei fu kuan xiang duo jiu dao zhang') echo "赔付款项多久到账" ;;
+        'shang can wu gong fei yong zen me suan') echo "伤残误工费用怎么算" ;;
+        'che huo an jian chu li qi xian duo chang') echo "车祸案件处理期限多长" ;;
+        'bao an dian hua shi duo shao hao') echo "报案电话是多少号" ;;
+        'wu zheng jia shi chu shi hou bao xian pei ma') echo "无证驾驶出事后保险赔吗" ;;
+        'che liang di ya qi jian chu shi neng pei ma') echo "车辆抵押期间出事能赔吗" ;;
+        'pei chang xie yi bu qian zi neng na qian ma') echo "赔偿协议不签字能拿钱吗" ;;
         *) return 1 ;;
     esac
 }
