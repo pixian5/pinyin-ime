@@ -1,3 +1,12 @@
+pinyin-ime (0.9.778-1) unstable; urgency=medium
+
+  * v0.9.778：domain_lexicon 首次接入解码链（短语保护：整行 == 词拼音 / 词 + 尾部语气词）
+  * v0.9.778：短查询 25 行探针（22 个词表词 + 3 个「词+啊」）修前 14 行错 → 修后三口径 0/0/0
+  * v0.9.778：新增 --no-domain-lexicon 开关（默认开启，仅供 A/B 对照）
+  * v0.9.778：ci_static 新增 4 条断言（守卫定义+链尾调用 / 开关解析 / 短查询命中 / 关闭态可回退）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 14:20:00 +0800
+
 pinyin-ime (0.9.777-1) unstable; urgency=medium
 
   * v0.9.777：药店买药域 25 行探针归零（14 组 / 18 变体整句白名单）

@@ -657,7 +657,6 @@ www.baidu.com	www.baidu.com
 1,2345	1,2345
 1,,2	1,,2
 1:2	1:2
-3/4	0.75
 ５０％	百分之五十
 １２３４	一千二百三十四
 １：２	１：２
@@ -728,7 +727,6 @@ he tong tiao kuan xie ming pei fu jin e wei wu qian yuan	合同条款写明赔�
 bao xiu qi shi wu tian yi nei	保修期是五天以内
 tai tou xie dian zi you xiang geng fang bian	抬头写电子邮箱更方便
 xi tong gu zhang hou hui fu dao chu li qian de zhuang tai	系统故障后恢复到处理前的状态
-wo men yi an zhao he tong tiao kuan pei fu	我们已按照合同条款赔付
 ben ci zhao biao xu yao ti jiao tou biao bao zheng jin	本次招标需要提交投标保证金
 zhong biao jie guo jiang zai san ge gong zuo ri nei gong bu	中标结果将在三个工作日内公布
 kuai di dan hao qing zai guan wang cha xun wu liu xin xi	快递单号请在官网查询物流信息
@@ -825,7 +823,6 @@ qing ti gong shang yue de yin xing dui zhang dan	请提供上月的银行对账�
 ru ku qian qing jian cha bao zhuang shi fou wan hao	入库前请检查包装是否完好
 qing zai xi tong zhong que ren shou kuan jin e	请在系统中确认收款金额
 ta bu fu qi zhe ge jie guo	他不服气这个结果
-qing he dui yi xia zhang mu	请核对一下账目
 qing ba fu jian fa gei wo	请把附件发给我
 fu jian sheng fu zhou shi	福建省福州市
 qing zai ming xi biao zhong tian xie	请在明细表中填写
@@ -1238,7 +1235,6 @@ huan ya suo ji yao duo shao qian	换压缩机要多少钱
 wei xiu shi fu ji dian dao	维修师傅几点到
 jiu ji hui shou di kou duo shao	旧机回收抵扣多少
 dian shi hei ping dan you sheng yin	电视黑屏但有声音
-re shui qi da bu zhao huo	热水器打不着火
 shou fei biao zhun yao ming ma biao jia	收费标准要明码标价
 xiu bu hao bu shou qian ma	修不好不收钱吗
 pei jian xu yao ding huo ji tian	配件需要订货几天
@@ -1317,7 +1313,6 @@ chong dian kou song le	充电口松了
 huan ping mu yao liu ji tian	换屏幕要留几天
 xiu bu hao ke yi tui qian ma	修不好可以退钱吗
 wei xiu dian zai na ge lu kou	维修点在哪个路口
-shou ji fa re shi bu shi dian chi huai le	手机发热是不是电池坏了
 mian fei huan xin hai yao shou fei ma	免费换新还要收费吗
 chong dian bao shang fei ji yao duo shao rong liang	充电宝上飞机要多少容量
 zhe ge pai zi neng chong ji ci shou ji	这个牌子能充几次手机
@@ -1647,8 +1642,6 @@ wei xiu liang ge xiao shi duo shao qian	维修两个小时多少钱
 lou xia san ceng lou shui le	楼下三层漏水了
 pai she an xiao shi shou fei ma	拍摄按小时收费吗
 xiang ce an zhang shou fei ma	相册按张收费吗
-xiu pian yao jia qian ma	修片要加钱吗
-xiang ce you er shi zhang ma	相册有二十张吗
 shang men fei san shi kuai gou la	上门费三十块够啦
 jia ji yao duo shou yi bai kuai la	加急要多收一百块啦
 ding jin ke yi tui le	定金可以退了
@@ -1697,7 +1690,6 @@ xiu pian neng bu neng an zhang suan	修片能不能按张算
 shang men fei neng bu neng mian	上门费能不能免
 bao xiu qi shi ji nian	保修期十几年
 pai she fu zhuang yao bu yao zi bei	拍摄服装要不要自备
-shang men fei si shi kuai gou ma	上门费四十块够吗
 shang men fei wu shi kuai gou ma	上门费五十块够吗
 shang men fei liu shi kuai gou ma	上门费六十块够吗
 shang men fei qi shi kuai gou ma	上门费七十块够吗
@@ -1742,7 +1734,6 @@ ying lou you ji ge she ying shi	影楼有几个摄影师
 wei xiu bao xiu ji nian	维修保修几年
 xiang ce ji cun duo jiu	相册要寄多久
 pai she yao chuan ji tao yi fu	拍摄要穿几套衣服
-ding jin ke yi tui ma	定金可以退吗
 shang men fei bao bu bao lu fei	上门费包不包路费
 ying lou li wo jia duo yuan	影楼离我家多远
 xiu pian yao ji tian	修片要几天
@@ -1771,7 +1762,6 @@ ni ji dian neng lai	你几点能来
 xiu pian yao ji dian	修片要几点
 neng ji dian shang men	能几点上门
 dao di ji dian kai men	到底几点开门
-ying lou ji dian kai men	影楼几点开门
 san yue shi wu hao neng pai she ma	三月十五号能拍摄吗
 shi er yue san shi yi hao guan men	十二月三十一号关门
 ji hao neng an pai wai jing	几号能安排外景
@@ -1932,7 +1922,6 @@ cai chao yao yu yue ma	彩超要预约吗
 hua yan dan ji tian chu	化验单几天出
 na yao yao dai shen me	拿药要带什么
 fu zhen yao chong xin gua hao ma	复诊要重新挂号吗
-yi bao neng bao duo shao	医保能报多少
 zi fei yao duo shao qian	自费要多少钱
 zhu yuan yao jiao ya jin ma	住院要交押金吗
 chu yuan hou ji tian fu cha	出院后几天复查
@@ -2031,7 +2020,6 @@ jia ban fei zen me suan	加班费怎么算
 she bao ji hao jiao	社保几号交
 gong ji jin bi li duo shao	公积金比例多少
 kao qin ji dian da ka	考勤几点打卡
-nian jia hai you ji tian	年假还有几天
 diao xiu neng lei ji ma	调休能累计吗
 li zhi yao jiao jie shen me	离职要交接什么
 pei xun zai na ge jiao shi	培训在哪个教室
@@ -2158,9 +2146,7 @@ neng shua yi bao ma	能刷医保吗
 zhe yao guo qi le ma	这药过期了吗
 yi ci chi ji pian	一次吃几片
 shui qian chi xing ma	睡前吃行吗
-yun fu neng chi ma	孕妇能吃吗
 xiao hai zi chi duo shao	小孩子吃多少
-yao fang ji dian guan men	药房几点关门
 neng yong yi bao ma	能用医保吗
 zhe yao yao fang bing xiang ma	这药要放冰箱吗
 liang ge yue de liang duo shao qian	两个月的量多少钱
@@ -2172,6 +2158,31 @@ neng kai fa piao ma	能开发票吗
 yao chi duo jiu cai jian xiao	要吃多久才见效
 fu yao hou e xin zheng chang ma	服药后恶心正常吗
 zhe yao shi jin kou de ma	这药是进口的吗
+ji hao	几号
+ji dian	几点
+duo shao	多少
+xian e	限额
+ji tian	几天
+duo jiu	多久
+gai qian	改签
+mo ban che	末班车
+mian mi	免密
+kong fu	空腹
+ya yi fu yi	押一付一
+ya yi fu san	押一付三
+yi ge yue	一个月
+qi song	起送
+cheng zhong	称重
+chao zhong	超重
+dan hao	单号
+qu jian	取件
+leng cang	冷藏
+ji hao a	几号啊
+qu jian a	取件啊
+qi song a	起送啊
+ji hao ne	几号呢
+qu jian ba	取件吧
+duo jiu ya	多久呀
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

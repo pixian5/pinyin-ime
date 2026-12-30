@@ -32,32 +32,35 @@ struct Entry {
     std::string_view word;
     std::string_view pinyin;
     const char *first_seen;
+    // 短查询是否安全：整行只有这段拼音时，强制成该词是否会压掉更常见的同音词。
+    // true = 可作为短查询兜底（如 ji hao → 几号）；false = 歧义（如 bao xian 更像保险、chu fang 更像厨房）
+    bool short_safe;
 };
 
 // 22 词：前 13 词有 ≥2 个域的复现记录；v0.9.775–777 新增 9 词来自菜市场 / 快递 / 药店三域实测（见文件头注释）
 inline constexpr std::array<Entry, 22> kEntries{{
-    {"几号", "ji hao", "v0.9.762"},
-    {"几点", "ji dian", "v0.9.767"},
-    {"多少", "duo shao", "v0.9.769"},
-    {"限额", "xian e", "v0.9.770"},
-    {"几天", "ji tian", "v0.9.768"},
-    {"多久", "duo jiu", "v0.9.769"},
-    {"改签", "gai qian", "v0.9.771"},
-    {"末班车", "mo ban che", "v0.9.771"},
-    {"免密", "mian mi", "v0.9.770"},
-    {"空腹", "kong fu", "v0.9.768"},
-    {"押一付一", "ya yi fu yi", "v0.9.773"},
-    {"押一付三", "ya yi fu san", "v0.9.773"},
-    {"一个月", "yi ge yue", "v0.9.773"},
-    {"起送", "qi song", "v0.9.775"},
-    {"保鲜", "bao xian", "v0.9.775"},
-    {"称重", "cheng zhong", "v0.9.775"},
-    {"超重", "chao zhong", "v0.9.776"},
-    {"单号", "dan hao", "v0.9.776"},
-    {"取件", "qu jian", "v0.9.776"},
-    {"医保", "yi bao", "v0.9.777"},
-    {"处方", "chu fang", "v0.9.777"},
-    {"冷藏", "leng cang", "v0.9.777"},
+    {"几号", "ji hao", "v0.9.762", true},
+    {"几点", "ji dian", "v0.9.767", true},
+    {"多少", "duo shao", "v0.9.769", true},
+    {"限额", "xian e", "v0.9.770", true},
+    {"几天", "ji tian", "v0.9.768", true},
+    {"多久", "duo jiu", "v0.9.769", true},
+    {"改签", "gai qian", "v0.9.771", true},
+    {"末班车", "mo ban che", "v0.9.771", true},
+    {"免密", "mian mi", "v0.9.770", true},
+    {"空腹", "kong fu", "v0.9.768", true},
+    {"押一付一", "ya yi fu yi", "v0.9.773", true},
+    {"押一付三", "ya yi fu san", "v0.9.773", true},
+    {"一个月", "yi ge yue", "v0.9.773", true},
+    {"起送", "qi song", "v0.9.775", true},
+    {"保鲜", "bao xian", "v0.9.775", false},
+    {"称重", "cheng zhong", "v0.9.775", true},
+    {"超重", "chao zhong", "v0.9.776", true},
+    {"单号", "dan hao", "v0.9.776", true},
+    {"取件", "qu jian", "v0.9.776", true},
+    {"医保", "yi bao", "v0.9.777", false},
+    {"处方", "chu fang", "v0.9.777", false},
+    {"冷藏", "leng cang", "v0.9.777", true},
 }};
 
 inline constexpr std::size_t kCount = kEntries.size();

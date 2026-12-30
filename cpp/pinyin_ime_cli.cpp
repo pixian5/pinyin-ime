@@ -294,7 +294,8 @@ void usage(const char *prog) {
         << "  --learn-file F  批量学习：每行 拼音<TAB>中文，训练用户语言模型\n"
         << "  --dump-user     导出用户学习历史（人类可读）后退出\n"
         << "  --batch F       从文件批量处理（每行一段拼音，输出候选）\n"
-        << "  --domain-lexicon-scan F  领域词表诊断扫描（只读不解码：统计各行命中哪些共性词）\n"        << "  --top1          只输出首选候选（方便管道 | 其他工具）\n"
+        << "  --domain-lexicon-scan F  领域词表诊断扫描（只读不解码：统计各行命中哪些共性词）\n"
+        << "  --no-domain-lexicon      关闭领域词表短语保护（短查询专用兜底，默认开启）"        << "  --top1          只输出首选候选（方便管道 | 其他工具）\n"
         << "  --top-k N       输出前 N 个候选（Tab 分隔）\n"
         << "  --no-rerank     关闭字符 trigram 重排序（默认自动查找 data/char_trigram.bin）\n"
         << "  --incremental   兼容旧参数；现在与默认一致，整串一次重解码\n"
@@ -3700,6 +3701,54 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+// v0.9.778：领域词表短语保护开关（默认开启；--no-domain-lexicon 可关闭做 A/B 对照）
+static bool g_domain_lexicon_enabled = true;
+
+// v0.9.778：领域词表短语保护（domain_lexicon 首次接入解码链）
+// 只处理**最高置信度**的两种输入形态：
+//   1) 整行拼音恰好等于词表某词的拼音（ji hao → 几号）
+//   2) 词拼音 + 一个尾部语气词（ji hao a → 几号啊）
+// 其余形态一律不动（不做子串/句中替换，避免位移与二次错形）。命中则直接把首选候选置为该词，
+// 不做字节替换（赋值不参与 replace_first_v708 的等字节约束）。
+inline void guard_domain_lexicon_v778(const std::string &line, std::vector<std::string> &cands) {
+    if (!g_domain_lexicon_enabled || cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+
+    // 尾部语气词（拼音 → 汉字）
+    static const struct { const char *py; const char *ch; } kTails[] = {
+        {"a", "啊"}, {"ya", "呀"}, {"ma", "吗"}, {"ne", "呢"}, {"ba", "吧"},
+    };
+    std::string tailCh;
+    std::vector<std::string> core = tk;
+    for (const auto &t : kTails) {
+        if (!core.empty() && core.back() == t.py) {
+            tailCh = t.ch;
+            core.pop_back();
+            break;
+        }
+    }
+    if (core.empty()) return;
+
+    for (const auto &e : domain_lexicon::kEntries) {
+        // 歧义词（short_safe=false）不参与整词兜底：bare "bao xian" 更像「保险」、'chu fang' 更像「厨房」，
+        // 强行压成词表词等于用错误答案替换正确答案
+        if (!e.short_safe) continue;
+        std::vector<std::string> py;
+        std::string cur;
+        for (char c : std::string(e.pinyin)) {
+            if (c == ' ') { if (!cur.empty()) { py.push_back(cur); cur.clear(); } }
+            else cur.push_back(c);
+        }
+        if (!cur.empty()) py.push_back(cur);
+        if (py != core) continue;
+        std::string want = std::string(e.word) + tailCh;
+        if (cands[0] != want) cands[0] = want;
+        return;
+    }
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6735,6 +6784,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_market_v775(line, cands);
     fix_express_v776(line, cands);
     fix_pharmacy_v777(line, cands);
+    guard_domain_lexicon_v778(line, cands);
 }
 
 
@@ -8040,6 +8090,9 @@ int main(int argc, char **argv) {
             std::cerr << "DOMAIN LEXICON SCAN | " << dlsNo << " 行 | 命中行 " << dlsLines
                       << " | 命中词次 " << dlsHits << "\n";
             return 0;
+        } else if (a == "--no-domain-lexicon") {
+            // v0.9.778：关闭领域词表短语保护（仅用于 A/B 对照，正常输入不需要）
+            g_domain_lexicon_enabled = false;
         } else if (a == "--quiet") {
             quiet = true;
         } else if (a == "--stats") {

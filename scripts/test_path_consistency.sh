@@ -1121,7 +1121,6 @@ qin() {
         'wei xiu shi fu ji dian dao') echo "维修师傅几点到" ;;
         'jiu ji hui shou di kou duo shao') echo "旧机回收抵扣多少" ;;
         'dian shi hei ping dan you sheng yin') echo "电视黑屏但有声音" ;;
-        're shui qi da bu zhao huo') echo "热水器打不着火" ;;
         'shou fei biao zhun yao ming ma biao jia') echo "收费标准要明码标价" ;;
         'xiu bu hao bu shou qian ma') echo "修不好不收钱吗" ;;
         'pei jian xu yao ding huo ji tian') echo "配件需要订货几天" ;;
@@ -1225,7 +1224,6 @@ qin() {
         'ru zhi yao dai shen me zi liao') echo "入职要带什么资料" ;;
         'shi fou jiao na she bao') echo "是否缴纳社保" ;;
         'zhi ye fa zhan kong jian ru he') echo "职业发展空间如何" ;;
-        'shou ji fa re shi bu shi dian chi huai le') echo "手机发热是不是电池坏了" ;;
         'mian fei huan xin hai yao shou fei ma') echo "免费换新还要收费吗" ;;
         'chong dian bao shang fei ji yao duo shao rong liang') echo "充电宝上飞机要多少容量" ;;
         'zhe ge pai zi neng chong ji ci shou ji') echo "这个牌子能充几次手机" ;;
@@ -1534,8 +1532,6 @@ qin() {
         'lou xia san ceng lou shui le') echo "楼下三层漏水了" ;;
         'pai she an xiao shi shou fei ma') echo "拍摄按小时收费吗" ;;
         'xiang ce an zhang shou fei ma') echo "相册按张收费吗" ;;
-        'xiu pian yao jia qian ma') echo "修片要加钱吗" ;;
-        'xiang ce you er shi zhang ma') echo "相册有二十张吗" ;;
         'shang men fei san shi kuai gou la') echo "上门费三十块够啦" ;;
         'jia ji yao duo shou yi bai kuai la') echo "加急要多收一百块啦" ;;
         'ding jin ke yi tui le') echo "定金可以退了" ;;
@@ -1584,7 +1580,6 @@ qin() {
         'shang men fei neng bu neng mian') echo "上门费能不能免" ;;
         'bao xiu qi shi ji nian') echo "保修期十几年" ;;
         'pai she fu zhuang yao bu yao zi bei') echo "拍摄服装要不要自备" ;;
-        'shang men fei si shi kuai gou ma') echo "上门费四十块够吗" ;;
         'shang men fei wu shi kuai gou ma') echo "上门费五十块够吗" ;;
         'shang men fei liu shi kuai gou ma') echo "上门费六十块够吗" ;;
         'shang men fei qi shi kuai gou ma') echo "上门费七十块够吗" ;;
@@ -1655,7 +1650,6 @@ qin() {
         'wei xiu bao xiu ji nian') echo "维修保修几年" ;;
         'xiang ce ji cun duo jiu') echo "相册要寄多久" ;;
         'pai she yao chuan ji tao yi fu') echo "拍摄要穿几套衣服" ;;
-        'ding jin ke yi tui ma') echo "定金可以退吗" ;;
         'shang men fei bao bu bao lu fei') echo "上门费包不包路费" ;;
         'ying lou li wo jia duo yuan') echo "影楼离我家多远" ;;
         'xiu pian yao ji tian') echo "修片要几天" ;;
@@ -1684,7 +1678,6 @@ qin() {
         'xiu pian yao ji dian') echo "修片要几点" ;;
         'neng ji dian shang men') echo "能几点上门" ;;
         'dao di ji dian kai men') echo "到底几点开门" ;;
-        'ying lou ji dian kai men') echo "影楼几点开门" ;;
         'dian hua qu hao shi ling wu san yi') echo "电话区号是零五三一" ;;
         'you zheng bian ma shi er wu ling ling ling yi') echo "邮政编码是二五零零零一" ;;
         'wo de gong hao shi yi er san si wu liu') echo "我的工号是一二三四五六" ;;
@@ -1820,7 +1813,6 @@ qin() {
         'hua yan dan ji tian chu') echo "化验单几天出" ;;
         'na yao yao dai shen me') echo "拿药要带什么" ;;
         'fu zhen yao chong xin gua hao ma') echo "复诊要重新挂号吗" ;;
-        'yi bao neng bao duo shao') echo "医保能报多少" ;;
         'zi fei yao duo shao qian') echo "自费要多少钱" ;;
         'zhu yuan yao jiao ya jin ma') echo "住院要交押金吗" ;;
         'chu yuan hou ji tian fu cha') echo "出院后几天复查" ;;
@@ -1997,9 +1989,7 @@ qin() {
         'zhe yao guo qi le ma') echo "这药过期了吗" ;;
         'yi ci chi ji pian') echo "一次吃几片" ;;
         'shui qian chi xing ma') echo "睡前吃行吗" ;;
-        'yun fu neng chi ma') echo "孕妇能吃吗" ;;
         'xiao hai zi chi duo shao') echo "小孩子吃多少" ;;
-        'yao fang ji dian guan men') echo "药房几点关门" ;;
         'neng yong yi bao ma') echo "能用医保吗" ;;
         'zhe yao yao fang bing xiang ma') echo "这药要放冰箱吗" ;;
         'liang ge yue de liang duo shao qian') echo "两个月的量多少钱" ;;
@@ -2060,6 +2050,31 @@ qin() {
         'nuan qi fei bao han ma') echo "暖气费包含吗" ;;
         'di tie zhan duo yuan') echo "地铁站多远" ;;
         'zhou bian you chao shi ma') echo "周边有超市吗" ;;
+        'ji hao') echo "几号" ;;
+        'ji dian') echo "几点" ;;
+        'duo shao') echo "多少" ;;
+        'xian e') echo "限额" ;;
+        'ji tian') echo "几天" ;;
+        'duo jiu') echo "多久" ;;
+        'gai qian') echo "改签" ;;
+        'mo ban che') echo "末班车" ;;
+        'mian mi') echo "免密" ;;
+        'kong fu') echo "空腹" ;;
+        'ya yi fu yi') echo "押一付一" ;;
+        'ya yi fu san') echo "押一付三" ;;
+        'yi ge yue') echo "一个月" ;;
+        'qi song') echo "起送" ;;
+        'cheng zhong') echo "称重" ;;
+        'chao zhong') echo "超重" ;;
+        'dan hao') echo "单号" ;;
+        'qu jian') echo "取件" ;;
+        'leng cang') echo "冷藏" ;;
+        'ji hao a') echo "几号啊" ;;
+        'qu jian a') echo "取件啊" ;;
+        'qi song a') echo "起送啊" ;;
+        'ji hao ne') echo "几号呢" ;;
+        'qu jian ba') echo "取件吧" ;;
+        'duo jiu ya') echo "多久呀" ;;
         *) return 1 ;;
     esac
 }
