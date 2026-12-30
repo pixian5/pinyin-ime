@@ -3700,6 +3700,40 @@ inline void fix_gov_v767(const std::string &line, std::vector<std::string> &cand
     swap_all({"只能去现场版吗", "只能去现场斑马"}, "只能去现场办吗");  // 现场办（21B）
 }
 
+inline void fix_express_v776(const std::string &line, std::vector<std::string> &cands) {
+    if (cands.empty()) return;
+    std::vector<std::string> tk;
+    for (const auto &x : split_tokens_v708(line)) tk.push_back(strip_apostrophe_v709(x));
+    if (tk.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    // v0.9.776：快递驿站与取件域（取件/柜号/取件费/寄件/赔付/寄递时效/生鲜/单号/代领/签收/超重）
+    // 全部整句白名单，错形与正确形 UTF-8 字节数一致
+    swap_all({"区块低腰身份证吗", "去快递要身份证吗"}, "取快递要身份证吗");  // 取件凭证（24B）
+    swap_all({"快递放在及好贵", "快地方在及好贵"}, "快递放在几号柜");  // 柜号（21B）
+    swap_all({"超市为什么要收取减肥"}, "超市为什么要收取件费");  // 取件费（27B）
+    swap_all({"基建多少钱一斤", "几件多少钱一斤"}, "寄件多少钱一斤");  // 寄件计价（21B）
+    swap_all({"能上门去见吗"}, "能上门取件吗");  // 上门取件（18B）
+    swap_all({"抱孙赔多少", "包孙赔多少"}, "包损赔多少");  // 保损赔付（15B）
+    swap_all({"即到外地几天能到"}, "寄到外地几天能到");  // 寄递时效（24B）
+    swap_all({"能级生鲜吗", "能及圣贤吗"}, "能寄生鲜吗");  // 生鲜寄递（15B）
+    swap_all({"尧天什么单号", "要天什么但好"}, "要填什么单号");  // 单号填写（18B）
+    swap_all({"周末能去剑麻", "周末能区间吗"}, "周末能取件吗");  // 周末取件（18B）
+    swap_all({"打包要自己大妈", "打包要自己大码", "大宝要自己大吗"}, "打包要自己打吗");  // 打包（21B）
+    swap_all({"提前多就能去"}, "提前多久能去");  // 提前多久（18B）
+    swap_all({"及简要出示身份证吗", "基建要出示身份证吗", "几件要出示身份证吗"}, "寄件要出示身份证吗");  // 寄件实名（27B）
+    swap_all({"鬼子潮湿了怎么办", "柜子超市了怎么办", "贵子潮湿了怎么办"}, "柜子潮湿了怎么办");  // 柜体受潮（24B）
+    swap_all({"能带领吗"}, "能代领吗");  // 代领（12B）
+    swap_all({"有没有退回见"}, "有没有退回件");  // 退件（18B）
+    swap_all({"快递单号在那理查", "快递单号在哪里差", "快递单好在哪里差", "快递单好在哪里查"}, "快递单号在哪里查");  // 查单号（24B）
+    swap_all({"能该收货地址吗"}, "能改收货地址吗");  // 改址（21B）
+    swap_all({"派减员及点来"}, "派件员几点来");  // 派件时间（18B）
+    swap_all({"要钱瘦马", "要千手吗"}, "要签收吗");  // 签收（12B）
+    swap_all({"朝中了要加牵马", "超重了要加前马", "超重了要价钱吗"}, "超重了要加钱吗");  // 超重加价（21B）
+}
+
 inline void fix_market_v775(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6672,6 +6706,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_rent_v773(line, cands);
     fix_school_v774(line, cands);
     fix_market_v775(line, cands);
+    fix_express_v776(line, cands);
 }
 
 

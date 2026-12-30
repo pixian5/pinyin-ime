@@ -2122,6 +2122,31 @@ yao duo shao qi song	要多少起送
 shui guo lan zi zai na li na	水果篮子在哪里拿
 you ji shu cai gui duo shao	有机蔬菜贵多少
 wo yao liang jin ban	我要两斤半
+kuai di dao le mei you	快递到了没有
+qu kuai di yao shen fen zheng ma	取快递要身份证吗
+kuai di fang zai ji hao gui	快递放在几号柜
+chao shi wei shen me yao shou qu jian fei	超市为什么要收取件费
+ji jian duo shao qian yi jin	寄件多少钱一斤
+neng shang men qu jian ma	能上门取件吗
+kuai di diu le zen me ban	快递丢了怎么办
+bao sun pei duo shao	包损赔多少
+ji dao wai di ji tian neng dao	寄到外地几天能到
+neng ji sheng xian ma	能寄生鲜吗
+yao tian shen me dan hao	要填什么单号
+kuai di yuan ji dian xia ban	快递员几点下班
+zhou mo neng qu jian ma	周末能取件吗
+da bao yao zi ji da ma	打包要自己打吗
+ti qian duo jiu neng qu	提前多久能去
+ji jian yao chu shi shen fen zheng ma	寄件要出示身份证吗
+gui zi chao shi le zen me ban	柜子潮湿了怎么办
+neng dai ling ma	能代领吗
+shun feng kuai di duo shao qian	顺丰快递多少钱
+you mei you tui hui jian	有没有退回件
+kuai di dan hao zai na li cha	快递单号在哪里查
+neng gai shou huo di zhi ma	能改收货地址吗
+pai jian yuan ji dian lai	派件员几点来
+yao qian shou ma	要签收吗
+chao zhong le yao jia qian ma	超重了要加钱吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
