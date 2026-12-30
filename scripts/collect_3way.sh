@@ -82,6 +82,16 @@ for i in range(n):
     rows.append(f"{i+1}\t{ins[i]}\t{vals[0]}\t{vals[1]}\t{vals[2]}\t{tag}")
 (out / "aligned.tsv").write_text("\n".join(rows) + "\n", encoding="utf-8")
 lines = [f"COLLECT 3WAY | {n} 行 | 三口径有差异 {diff_lines} 行"]
+# v0.9.784：给期望时额外统计「三口径一致但与期望不同」的行（一致错，差异计数抓不到，只能人读）
+consensus_bad = []
+if exp:
+    for i in range(min(n, len(exp))):
+        cols = rows[i].split("\t")
+        if cols[5] == "=" and cols[2] != exp[i]:
+            consensus_bad.append((i + 1, exp[i], cols[2]))
+    lines.append(f"  三口径一致但≠期望 {len(consensus_bad)} 行")
+    for no, want, got in consensus_bad[:20]:
+        lines.append(f"    {no} {want!r} <- {got!r}（三口径一致错）")
 for name, col in (("pf", 0), ("chroot", 1), ("host", 2)):
     if exp:
         bad = sum(1 for i in range(min(n, len(exp))) if rows and (rows[i].split("\t")[2 + col] != exp[i]))

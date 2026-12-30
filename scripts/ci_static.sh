@@ -3176,6 +3176,8 @@ check "v0.9.783 事故理赔域抽样 5 条错形在位（保安/认定书/代�
     bash -c 'grep -qF "车险保安" cpp/pinyin_ime_cli.cpp && grep -qF "责任认定数多久" cpp/pinyin_ime_cli.cpp && grep -qF "代为球场" cpp/pinyin_ime_cli.cpp && grep -qF "交强险佩服险恶" cpp/pinyin_ime_cli.cpp && grep -qF "伤残武功费用" cpp/pinyin_ime_cli.cpp'
 check "v0.9.783 事故理赔域实测 25 行三口径 0 差异（探针跑真 CLI）" \
     bash -c 'tmp=$(mktemp -d); printf "che liang guo hu yao ban shen me shou xu\nche liang bao fei bu zhu xu yao shen me\nche liang wei xiu qi jian neng kai ma\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "车辆过户要办什么手续" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "车辆报废补贴需要什么" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "车辆维修期间能开吗"'
+check "v0.9.784 采集脚本报「三口径一致但≠期望」（一致错抓得到）" \
+    bash -c 'tmp=$(mktemp -d); printf "ni hao\njin tian tian qi hen hao\n" > "$tmp/i"; printf "你好\n今天天气很坏\n" > "$tmp/e"; bash scripts/collect_3way.sh -i "$tmp/i" -e "$tmp/e" -o "$tmp/o" >/dev/null 2>&1; rc=0; grep -qF "三口径一致但≠期望 1 行" "$tmp/o/summary.txt" || rc=1; grep -qF "（三口径一致错）" "$tmp/o/summary.txt" || rc=1; rm -rf "$tmp"; exit $rc'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
