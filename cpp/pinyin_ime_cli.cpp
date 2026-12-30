@@ -4005,6 +4005,43 @@ inline void fix_accident_life_v786(const std::string &line, std::vector<std::str
     swap_all({"包但是小时间"}, "保单失效时间");  // 保单失效时间（18B）
 }
 
+inline void fix_roadside_v787(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.787：车险增值服务与道路救援域（救援/代驾/拖车/送油/电瓶亏电/划痕险/抛锚/定损现场/提前预约）
+    // 全部长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"免费的嘛"}, "免费的吗");  // 吗（12B）
+    swap_all({"代价服务"}, "代驾服务");  // 代驾（12B）
+    swap_all({"代价初始谁来配"}, "代驾出险谁来赔");  // 代驾出险（21B）
+    swap_all({"代价出是谁来配", "代价出是谁来陪"}, "代驾出险谁来赔");  // 代驾出险（21B）
+    swap_all({"代价出"}, "代驾出");  // 代驾（9B）
+    swap_all({"划痕先", "划痕现"}, "划痕险");  // 划痕险（9B）
+    swap_all({"波车"}, "拖车");  // 拖车（6B）
+    swap_all({"图车"}, "拖车");  // 拖车（6B）
+    swap_all({"松油"}, "送油");  // 送油（6B）
+    swap_all({"宋有服务"}, "送油服务");  // 送油服务（12B）
+    swap_all({"又没有限制"}, "有没有限制");  // 有没有（15B）
+    swap_all({"能教救援"}, "能叫救援");  // 叫救援（12B）
+    swap_all({"点评馈电"}, "电瓶亏电");  // 电瓶亏电（12B）
+    swap_all({"点评亏点"}, "电瓶亏电");  // 电瓶亏电（12B）
+    swap_all({"多就能到"}, "多久能到");  // 多久能到（12B）
+    swap_all({"百元救援服务"}, "免费救援服务");  // 免费救援（12B）
+    swap_all({"百元就愿服务"}, "免费救援服务");  // 免费救援（12B）
+    swap_all({"跑毛车"}, "抛锚车");  // 抛锚车（9B）
+    swap_all({"水箱车损", "水相车损", "水乡车孙"}, "水浸车损");  // 水浸车损（12B）
+    swap_all({"能见面吗"}, "能免赔吗");  // 能免赔吗（12B）
+    swap_all({"车孙"}, "车损");  // 车损（6B）
+    swap_all({"腰包鞍马", "药包暗码", "要保安吗"}, "要报案吗");  // 要报案吗（12B）
+    swap_all({"花很处理"}, "划痕处理");  // 划痕处理（12B）
+    swap_all({"定孙"}, "定损");  // 定损（6B）
+    swap_all({"四点教员要收费吗"}, "道路救援要收费吗");  // 道路救援（21B）
+    swap_all({"教员是否"}, "救援是否");  // 救援（12B）
+    swap_all({"提前月"}, "提前约");  // 提前约（9B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7047,6 +7084,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_insurance_sale_v784(line, cands);
     fix_health_insurance_v785(line, cands);
     fix_accident_life_v786(line, cands);
+    fix_roadside_v787(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

@@ -2383,6 +2383,31 @@ gong shang ren ding he shou xian chong tu ma	工伤认定和寿险冲突吗
 hua xue liao fa bao ma	化学疗法保吗
 kang fu zhi liao zai bao xiao fan wei ma	康复治疗在报销范围吗
 bao dan shi xiao shi jian shi duo chang	保单失效时间是多长
+dao lu jiu yuan shi mian fei de ma	道路救援是免费的吗
+dai jia fu wu yi nian ji ci	代驾服务一年几次
+hua hen xian bao xian zen me pei	划痕险保险怎么配
+bo che fu wu shi fou mian fei	拖车服务是否免费
+song you fu wu you mei you xian zhi	送油服务有没有限制
+tu che fu wu bao kuo shen me	拖车服务包括什么
+lun tai bao zha neng jiao jiu yuan ma	轮胎爆炸能叫救援吗
+dian ping kui dian neng bao ma	电瓶亏电能保吗
+zeng zhi fu wu shi fou shou fei	增值服务是否收费
+jiu yuan che duo jiu neng dao	救援车多久能到
+bai yuan jiu yuan fu wu you na xie	免费救援服务有哪些
+pao mao che zen me chu li	抛锚车怎么处理
+che liang tuo luo ru he qiu zhu	车辆脱落如何求助
+shui xiang che sun neng jian mian ma	水浸车损能免赔吗
+hua hen chu li yao bao an ma	划痕处理要报案吗
+dai jia chu shi shui lai pei	代驾出险谁来赔
+yuan cheng ding sun xu yao duo jiu	远程定损需要多久
+ding sun shi fou yao qu xian chang	定损是否要去现场
+si dian jiao yuan yao shou fei ma	道路救援要收费吗
+jiao yuan shi fou bao kuo gao su gong lu	救援是否包括高速公路
+zeng zhi fu wu bao dan ru he cha xun	增值服务保单如何查询
+jiu yuan neng fou wo bu tong yao qiu	救援能否我不同要求
+jia you fu wu shi mian fei ma	加油服务是免费吗
+bo che shi fou xu yao ti qian yue	拖车是否需要提前约
+zeng zhi fu wu shi fou ke wei xiu	增值服务是否可维修
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

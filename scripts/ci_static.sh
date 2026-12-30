@@ -3200,6 +3200,16 @@ check "v0.9.786 意外险寿险域抽样 5 条错形在位（首先身故/深谷
     bash -c 'grep -qF "首先身故" cpp/pinyin_ime_cli.cpp && grep -qF "深谷手艺人" cpp/pinyin_ime_cli.cpp && grep -qF "报社内涉外" cpp/pinyin_ime_cli.cpp && grep -qF "见面体检药茶" cpp/pinyin_ime_cli.cpp && grep -qF "包但是小时间" cpp/pinyin_ime_cli.cpp'
 check "v0.9.786 意外险寿险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
     bash -c 'tmp=$(mktemp -d); printf "shou xian tui bao neng tui duo shao\nyi wai xian bao she nei she wai ma\nbao dan shi xiao shi jian shi duo chang\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "寿险退保能退多少" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "意外险保社内社外吗" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "保单失效时间是多长"'
+check "v0.9.787 道路救援域规则函数在位并已接线（fix_roadside_v787 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_roadside_v787" cpp/pinyin_ime_cli.cpp && grep -qF "fix_roadside_v787(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.787 道路救援域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.787：车险增值服务与道路救援域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.787 道路救援域抽样 5 条错形在位（波车/松油/点评馈电/跑毛车/腰包鞍马）" \
+    bash -c 'grep -qF "波车" cpp/pinyin_ime_cli.cpp && grep -qF "松油" cpp/pinyin_ime_cli.cpp && grep -qF "点评馈电" cpp/pinyin_ime_cli.cpp && grep -qF "跑毛车" cpp/pinyin_ime_cli.cpp && grep -qF "腰包鞍马" cpp/pinyin_ime_cli.cpp'
+check "v0.9.787 道路救援域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "dao lu jiu yuan shi mian fei de ma\ndai jia fu wu yi nian ji ci\nding sun shi fou yao qu xian chang\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "道路救援是免费的吗" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "代驾服务一年几次" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "定损是否要去现场"'
+check "v0.9.787 反例：教员（教师义）不被「救援」规则误伤（规则只认『教员是否』搭配）" \
+    bash -c 'grep -qF "教员是否" cpp/pinyin_ime_cli.cpp && ! grep -qF "{\"教员\"}, \"救援\"" cpp/pinyin_ime_cli.cpp'
 check "v0.9.786 反例：游泳池不被「有用」规则误伤（曾用宽规则 游泳→有用 打坏）" \
     bash -c 'tmp=$(mktemp -d); printf "you yong chi ji dian kai men\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "游泳池几点开门"'
 check "v0.9.784 采集脚本报「三口径一致但≠期望」（一致错抓得到）" \

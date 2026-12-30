@@ -1,3 +1,12 @@
+pinyin-ime (0.9.787-1) unstable; urgency=medium
+
+  * v0.9.787：车险增值服务与道路救援域 25 行探针一轮三口径归零（fix_roadside_v787）
+    - 拖车/代驾/送油/电瓶亏电/划痕险/抛锚/定损现场/提前预约
+    - 首测 13 行差异，一轮修完 0/0/0；宽规则改用搭配式并加反例断言
+  * 期望表 2172 → 2197 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 06:05:00 +0800
+
 pinyin-ime (0.9.786-1) unstable; urgency=medium
 
   * v0.9.786：意外险与寿险域 25 行探针三口径归零（fix_accident_life_v786）
