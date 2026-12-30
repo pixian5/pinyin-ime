@@ -3160,6 +3160,14 @@ check "v0.9.781 家政域抽样 5 条错形在位（贾政/尿不湿/退订/住�
     bash -c 'grep -qF "贾政" cpp/pinyin_ime_cli.cpp && grep -qF "鸟不是要另外价钱吗" cpp/pinyin_ime_cli.cpp && grep -qF "中途退定越能推多少" cpp/pinyin_ime_cli.cpp && grep -qF "主家月嫂" cpp/pinyin_ime_cli.cpp && grep -qF "身份证要合适吗" cpp/pinyin_ime_cli.cpp'
 check "v0.9.781 家政域实测 25 行三口径 0 差异（探针跑真 CLI）" \
     bash -c 'tmp=$(mktemp -d); printf "jia zheng bao yue zen me shou fei\njia zheng fu wu fan wei bao kuo na xie\nzhu jia yue sao wan shang neng bu neng xiu xi\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "家政包月怎么收费" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "家政服务范围包括哪些" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "住家月嫂晚上能不能休息"'
+check "v0.9.782 车检交管域规则函数在位并已接线（fix_vehicle_admin_v782 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_vehicle_admin_v782" cpp/pinyin_ime_cli.cpp && grep -qF "fix_vehicle_admin_v782(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.782 车检交管域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.782：车辆年检与交管域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.782 车检交管域抽样 5 条错形在位（交强险/发动机号/放号/报废补贴/免检）" \
+    bash -c 'grep -qF "较强先多就要" cpp/pinyin_ime_cli.cpp && grep -qF "好在哪里看" cpp/pinyin_ime_cli.cpp && grep -qF "什么时候放好" cpp/pinyin_ime_cli.cpp && grep -qF "报废不住" cpp/pinyin_ime_cli.cpp && grep -qF "面见车型" cpp/pinyin_ime_cli.cpp'
+check "v0.9.782 车检交管域实测 25 行三口径 0 差异（探针跑真 CLI）" \
+    bash -c 'tmp=$(mktemp -d); printf "che liang guo hu yao ban shen me shou xu\nche liang bao fei bu zhu xu yao shen me\nmian jian che xing you na xie\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "车辆过户要办什么手续" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "车辆报废补贴需要什么" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "免检车型有哪些"'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

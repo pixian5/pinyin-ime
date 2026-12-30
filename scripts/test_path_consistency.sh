@@ -2150,6 +2150,31 @@ qin() {
         'bao jie mei zhou lai ji ci') echo "保洁每周来几次" ;;
         'jia zheng gong si yao qiu qian he tong ma') echo "家政公司要求签合同吗" ;;
         'qing wen jia zheng neng bu neng kai zhuan piao') echo "请问家政能不能开专票" ;;
+        'che liang nian jian xu yao dai shen me cai liao') echo "车辆年检需要带什么材料" ;;
+        'nian jian guo qi le neng shang lu ma') echo "年检过期了能上路吗" ;;
+        'jiao qiang xian duo jiu yao mai yi ci') echo "交强险多久要买一次" ;;
+        'jia zhao kou fen zen me cha') echo "驾照扣分怎么查" ;;
+        'che liang guo hu yao ban shen me shou xu') echo "车辆过户要办什么手续" ;;
+        'nian shen ke yi ti qian duo jiu ban li') echo "年审可以提前多久办理" ;;
+        'fa dong ji hao zai na li kan') echo "发动机号在哪里看" ;;
+        'zhi jia zheng guo qi neng huan zheng ma') echo "驾照过期还能换证吗" ;;
+        'che pai zhi biao shen me shi hou fang hao') echo "车牌指标什么时候放号" ;;
+        'wei zhang chu li yao qu na li ban') echo "违章处理要去哪里办" ;;
+        'xin che shang pai xu yao na xie zi liao') echo "新车上牌需要哪些资料" ;;
+        'jiao tong shi gu ze ren zen me ren ding') echo "交通事故责任怎么认定" ;;
+        'che liang bao fei bu zhu xu yao shen me') echo "车辆报废补贴需要什么" ;;
+        'mian jian che xing you na xie') echo "免检车型有哪些" ;;
+        'nian jian fei yong shi duo shao qian') echo "年检费用是多少钱" ;;
+        'che liang wei zhang ji lu zen me xiao chu') echo "车辆违章记录怎么消除" ;;
+        'huan jia zhao xu yao ti jian ma') echo "换驾照需要体检吗" ;;
+        'che liang di ya jie chu yao dai shen me') echo "车辆抵押解除要带什么" ;;
+        'lu kou jian kong wei zhang ru he shen su') echo "路口监控违章如何申诉" ;;
+        'ji dong che jiao qiang xian pei fu biao zhun') echo "机动车交强险赔付标准" ;;
+        'che liang guo hu fei yong duo shao') echo "车辆过户费用多少" ;;
+        'nian jian he huan zheng neng yi qi ban ma') echo "年检和换证能一起办吗" ;;
+        'jia shi zheng ji fen zhou qi duo chang') echo "驾驶证记分周期多长" ;;
+        'che liang bei tao pai zen me chu li') echo "车辆被套牌怎么处理" ;;
+        'xin neng yuan che shang pai you shen me bu tong') echo "新能源车上牌有什么不同" ;;
         *) return 1 ;;
     esac
 }

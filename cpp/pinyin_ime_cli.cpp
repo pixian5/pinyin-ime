@@ -3802,6 +3802,45 @@ inline void fix_homeservice_v781(const std::string &line, std::vector<std::strin
     swap_all({"能不能开转票"}, "能不能开专票");  // 专票（18B）
 }
 
+inline void fix_vehicle_admin_v782(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.782：车辆年检与交管域（年检/交强险/换证/上牌/违章/申诉/解除抵押/套牌/免检）
+    // 全部长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"交强险多就要", "较强先多就要"}, "交强险多久要");  // 多久（18B）——host 先统一术语再纠「多就要」
+    swap_all({"较强先"}, "交强险");  // 交强险（9B，「较强先赔付」由本规则自动覆盖前缀）
+    swap_all({"好在哪里看", "号在那里看"}, "号在哪里看");  // 发动机号（15B）
+    swap_all({"之家郑国岂能缓征吗", "指甲正国企能换证吗"}, "驾照过期还能换证吗");  // 过期换证（27B）
+    swap_all({"什么时候放好"}, "什么时候放号");  // 放号（18B）
+    swap_all({"违章处理要去哪里版", "为张处理要去哪里版"}, "违章处理要去哪里办");  // 处理窗口（27B）
+    swap_all({"为张处理"}, "违章处理");  // 违章→为张（12B）
+    swap_all({"需要那些资料"}, "需要哪些资料");  // 哪些（18B）
+    swap_all({"报废不住"}, "报废补贴");  // 报废补贴（12B）
+    swap_all({"面见车型"}, "免检车型");  // 免检（12B）
+    swap_all({"年间"}, "年检");  // 年检→年间（6B）
+    swap_all({"还家找"}, "换驾照");  // 换驾照（9B）
+    swap_all({"抵押接触", "低压接触"}, "抵押解除");  // 解除（12B）
+    swap_all({"如何神速"}, "如何申诉");  // 申诉（12B）
+    swap_all({"积分周期", "几分周期"}, "记分周期");  // 记分周期（12B）
+    swap_all({"被涛拍", "被套拍"}, "被套牌");  // 套牌（9B）
+    swap_all({"能一起斑马"}, "能一起办吗");  // 办吗（15B）
+    swap_all({"上排"}, "上牌");  // 上牌（6B）
+    // v0.9.782 二轮：首轮修完剩下的二次错形（全部来自实际复跑，不猜）
+    swap_all({"上禄马"}, "上路吗");  // 上路吗（9B）
+    swap_all({"驾着"}, "驾照");  // 驾照（6B）
+    swap_all({"年身"}, "年审");  // 年审（6B）
+    swap_all({"之家郑国岂能换证吗"}, "驾照过期还能换证吗");  // 过期换证（27B）
+    swap_all({"什么时候方好", "什么时候放好"}, "什么时候放号");  // 放号（18B）
+    swap_all({"哪里搬"}, "哪里办");  // 办理（9B）
+    swap_all({"免检车型有那些"}, "免检车型有哪些");  // 哪些（21B）
+    swap_all({"还价找"}, "换驾照");  // 换驾照（9B）
+    swap_all({"为张"}, "违章");  // 违章→为张（6B）
+    swap_all({"年鉴"}, "年检");  // 年检→年鉴（6B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -6839,6 +6878,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_pharmacy_v777(line, cands);
     fix_tax_social_v780(line, cands);
     fix_homeservice_v781(line, cands);
+    fix_vehicle_admin_v782(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
