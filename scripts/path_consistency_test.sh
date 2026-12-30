@@ -2183,6 +2183,31 @@ qi song a	起送啊
 ji hao ne	几号呢
 qu jian ba	取件吧
 duo jiu ya	多久呀
+ji gong jin	几公斤
+ji zhou	几周
+ji bian	几遍
+ji yue	几月
+ji tang	几趟
+ji hao le	几号了
+ji dian le	几点了
+xian e ne	限额呢
+qu jian ma	取件吗
+cheng zhong ne	称重呢
+chao zhong le	超重了
+dan hao ne	单号呢
+qi song ma	起送吗
+duo jiu le	多久了
+ji tian le	几天了
+ji sui le	几岁了
+ji lou ne	几楼呢
+duo gao ne	多高呢
+duo chang ma	多长吗
+ji ci le	几次了
+ji nian le	几年了
+duo da le	多大了
+mo ban che ne	末班车呢
+gai qian ma	改签吗
+mian mi a	免密啊
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

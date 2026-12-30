@@ -3718,7 +3718,7 @@ inline void guard_domain_lexicon_v778(const std::string &line, std::vector<std::
 
     // 尾部语气词（拼音 → 汉字）
     static const struct { const char *py; const char *ch; } kTails[] = {
-        {"a", "啊"}, {"ya", "呀"}, {"ma", "吗"}, {"ne", "呢"}, {"ba", "吧"},
+        {"a", "啊"}, {"ya", "呀"}, {"ma", "吗"}, {"ne", "呢"}, {"ba", "吧"}, {"le", "了"},
     };
     std::string tailCh;
     std::vector<std::string> core = tk;

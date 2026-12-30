@@ -3087,12 +3087,12 @@ check "v0.9.773 规则函数在位且已接进链（fix_rent_v773）" \
 check "v0.9.773 规则函数带域注释（防后续误删）" \
     bash -c 'grep -qF "v0.9.773：租房与居住域" cpp/pinyin_ime_cli.cpp'
 
-check "v0.9.775+ 领域词表在位且不少于 22 词（domain_lexicon.h）" \
-    bash -c 'test -f cpp/domain_lexicon.h && [ "$(grep -cE "^    \{\"" cpp/domain_lexicon.h)" -ge 22 ]'
+check "v0.9.775+ 领域词表在位且不少于 29 词（domain_lexicon.h）" \
+    bash -c 'test -f cpp/domain_lexicon.h && [ "$(grep -cE "^    \{\"" cpp/domain_lexicon.h)" -ge 29 ]'
 check "v0.9.774 领域词表已被主编译单元引入（防只放文件不接线）" \
     bash -c 'grep -qF "#include \"domain_lexicon.h\"" cpp/pinyin_ime_cli.cpp'
 check "v0.9.774 领域词表带首次崩坏版本记录与静态断言（防退化成裸词表）" \
-    bash -c 'grep -qF "first_seen" cpp/domain_lexicon.h && grep -qF "static_assert(kCount >= 22" cpp/domain_lexicon.h && grep -qF "不接解码链" cpp/domain_lexicon.h'
+    bash -c 'grep -qF "first_seen" cpp/domain_lexicon.h && grep -qF "static_assert(kCount >= 29" cpp/domain_lexicon.h && grep -qF "不接解码链" cpp/domain_lexicon.h'
 check "v0.9.774 规则函数在位并已接线（fix_school_v774 定义 + 调用）" \
     bash -c 'grep -qF "inline void fix_school_v774" cpp/pinyin_ime_cli.cpp && grep -qF "fix_school_v774(line, cands)" cpp/pinyin_ime_cli.cpp'
 check "v0.9.774 域抽样 6 条错形→正确形在位（校服/几号/几点/签字/班费/餐费）" \
@@ -3105,6 +3105,12 @@ check "v0.9.778 词表短语保护开关在位（--no-domain-lexicon 解析 + �
     bash -c 'grep -qF -- "--no-domain-lexicon" cpp/pinyin_ime_cli.cpp && grep -qF "g_domain_lexicon_enabled = false" cpp/pinyin_ime_cli.cpp'
 check "v0.9.778 短查询命中（ji hao → 几号，三口径一致）" \
     bash -c 'tmp=$(mktemp -d); printf "ji hao\nxian e\nqi song a\n" > "$tmp/in.txt"; /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet > "$tmp/on.txt" 2>/dev/null; /tmp/pinyin_ime_cli.sh --no-domain-lexicon --batch "$tmp/in.txt" --top1 --quiet > "$tmp/off.txt" 2>/dev/null; ok=1; grep -qx "几号" "$tmp/on.txt" || ok=0; grep -qx "限额" "$tmp/on.txt" || ok=0; grep -qx "起送啊" "$tmp/on.txt" || ok=0; grep -qx "记号" "$tmp/off.txt" || ok=0; rm -rf "$tmp"; [ $ok -eq 1 ]'
+check "v0.9.779 尾部语气词含「了」（几号了/几点了/超重了）" \
+    bash -c 'grep -qF "le\", \"了\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.779 新词裸查命中（ji gong jin → 几公斤、ji bian → 几遍、ji sui le → 几岁了）" \
+    bash -c 'tmp=$(mktemp -d); printf "ji gong jin\nji bian\nji sui le\n" > "$tmp/in.txt"; /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet > "$tmp/o.txt" 2>/dev/null; ok=1; grep -qx "几公斤" "$tmp/o.txt" || ok=0; grep -qx "几遍" "$tmp/o.txt" || ok=0; grep -qx "几岁了" "$tmp/o.txt" || ok=0; rm -rf "$tmp"; [ $ok -eq 1 ]'
+check "v0.9.779 歧义词 几路 不参与兜底（ji lu 仍为记录）" \
+    bash -c 'tmp=$(mktemp -d); printf "ji lu\n" > "$tmp/in.txt"; /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet > "$tmp/o.txt" 2>/dev/null; grep -qx "记录" "$tmp/o.txt"; rc=$?; rm -rf "$tmp"; exit $rc'
 check "v0.9.778 词表短语保护只处理整词/词+语气词（不做句中替换）" \
     bash -c 'grep -qF "if (py != core) continue;" cpp/pinyin_ime_cli.cpp && grep -qF "kTails" cpp/pinyin_ime_cli.cpp'
 check "v0.9.778 歧义词不参与整词兜底（short_safe=false：保险/厨房/一包不被覆盖）" \

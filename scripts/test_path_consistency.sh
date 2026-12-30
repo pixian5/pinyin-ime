@@ -2075,6 +2075,31 @@ qin() {
         'ji hao ne') echo "几号呢" ;;
         'qu jian ba') echo "取件吧" ;;
         'duo jiu ya') echo "多久呀" ;;
+        'ji gong jin') echo "几公斤" ;;
+        'ji zhou') echo "几周" ;;
+        'ji bian') echo "几遍" ;;
+        'ji yue') echo "几月" ;;
+        'ji tang') echo "几趟" ;;
+        'ji hao le') echo "几号了" ;;
+        'ji dian le') echo "几点了" ;;
+        'xian e ne') echo "限额呢" ;;
+        'qu jian ma') echo "取件吗" ;;
+        'cheng zhong ne') echo "称重呢" ;;
+        'chao zhong le') echo "超重了" ;;
+        'dan hao ne') echo "单号呢" ;;
+        'qi song ma') echo "起送吗" ;;
+        'duo jiu le') echo "多久了" ;;
+        'ji tian le') echo "几天了" ;;
+        'ji sui le') echo "几岁了" ;;
+        'ji lou ne') echo "几楼呢" ;;
+        'duo gao ne') echo "多高呢" ;;
+        'duo chang ma') echo "多长吗" ;;
+        'ji ci le') echo "几次了" ;;
+        'ji nian le') echo "几年了" ;;
+        'duo da le') echo "多大了" ;;
+        'mo ban che ne') echo "末班车呢" ;;
+        'gai qian ma') echo "改签吗" ;;
+        'mian mi a') echo "免密啊" ;;
         *) return 1 ;;
     esac
 }

@@ -1,3 +1,12 @@
+pinyin-ime (0.9.779-1) unstable; urgency=medium
+
+  * v0.9.779：词表 22 → 29 词（几公斤/几周/几遍/几月/几趟/几岁；几路标记 short_safe=false）
+  * v0.9.779：尾部语气词新增「了」，覆盖「几号了 / 几点了 / 超重了」一类高频短句
+  * v0.9.779：短查询探针 25 行（5 个新词裸查 + 20 个「词+语气词」），三口径 0/0/0
+  * v0.9.779：ci_static 新增 3 条断言（词表 ≥29 / 了 语气词 / 新词裸查命中）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Wed, 31 Dec 2026 15:20:00 +0800
+
 pinyin-ime (0.9.778-1) unstable; urgency=medium
 
   * v0.9.778：domain_lexicon 首次接入解码链（短语保护：整行 == 词拼音 / 词 + 尾部语气词）
