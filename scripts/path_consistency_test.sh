@@ -2433,6 +2433,31 @@ gu zhu ze ren xian he tong zen me qian	雇主责任险合同怎么签
 yuan gong ti jian fei yong neng bao ma	员工体检费用能保吗
 tuan xian bao dan neng fou zhuan rang	团险保单能否转让
 yuan gong ci zhi hou pei fu zen me ban	员工辞职后赔付怎么办
+jia cai xian neng bao na xie	家财险能保哪些
+shui nuan guan bao lie suan yi wai ma	水暖管爆裂算意外吗
+jia ting cai chan xian pei chang fan wei	家庭财产险赔偿范围
+ru shi dao qie neng pei ma	入室盗窃能赔吗
+di san zhe ze ren xian bao shen me	第三者责任险保什么
+li pei kan cha yuan duo jiu shang men	理赔勘查员多久上门
+ding sun yuan zen me ding sun	定损员怎么定损
+pi gai bao dan xu yao shen me	批改保单需要什么
+mian pei e he mian pei lv qu bie	免赔额和免赔率区别
+huo zai bao xian pei fu biao zhun	火灾保险赔付标准
+jia cai xian shi fou bao di zhen	家财险是否保地震
+tai feng zao cheng sun shi pei ma	台风造成损失赔吗
+shui jin di ban ru he ding sun	水浸地板如何定损
+jia yong dian qi duan lu pei ma	家用电器短路赔吗
+bao dan pi gai zeng jia cheng yuan	保单批改增加成员
+cai chan xian xu bao you you hui ma	财产险续保有优惠吗
+cai chan sun shi ru he li pei	财产损失如何理赔
+jia cai xian mian ze tiao kuan	家财险免责条款
+bao xian biao de di zhi bian geng	保险标的地址变更
+sun shi ping gu xu yao fa piao ma	损失评估需要发票吗
+bao xian jin e he bao e qu bie	保险金额和保额区别
+zu fang lou shui pei ma	租房漏水赔吗
+zhuang xiu sun shi neng bao ma	装修损失能保吗
+jia cai xian duo jiu pei fu	家财险多久赔付
+cai chan bao xian zhong zhi tiao jian	财产保险终止条件
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

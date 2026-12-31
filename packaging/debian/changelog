@@ -1,3 +1,12 @@
+pinyin-ime (0.9.789-1) unstable; urgency=medium
+
+  * v0.9.789：财产险与家财险域 25 行探针三口径归零（fix_property_home_v789）
+    - 家财险/水暖管爆裂/入室盗抢/第三者责任/勘查定损/批改/免赔率/水浸/免责条款/标的
+    - 首测 18 行差异，两轮修完 0/0/0；3 行三口径一致错由采集脚本报出并整句登记
+  * 期望表 2222 → 2247 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 10:20:00 +0800
+
 pinyin-ime (0.9.788-1) unstable; urgency=medium
 
   * v0.9.788：雇主责任险与团体险域 25 行探针三口径归零（fix_employer_group_v788）

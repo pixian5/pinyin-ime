@@ -4074,6 +4074,40 @@ inline void fix_employer_group_v788(const std::string &line, std::vector<std::st
     swap_all({"辞职后佩服"}, "辞职后赔付");  // 赔付（15B）
 }
 
+inline void fix_property_home_v789(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.789：财产险与家财险域（家财险/水暖管爆裂/盗抢/第三者责任/勘查定损/批改/免赔率/水浸/免责条款/标的）
+    // 全部整句或搭配白名单替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"家财贤", "家财先", "家财线", "家财现", "家踩线"}, "家财险");  // 家财险（9B）
+    swap_all({"水暖观", "水暖关"}, "水暖管");  // 水暖管（9B）
+    swap_all({"家庭财产先", "家庭财产线"}, "家庭财产险");  // 家庭财产险（15B）
+    swap_all({"第三者责任险抱什么", "第三者责任险报什么", "第三者责任险包什么"}, "第三者责任险保什么");  // 保什么（27B）
+    swap_all({"理赔看茶园", "理赔看察院", "理赔勘察院"}, "理赔勘查员");  // 勘查员（15B）
+    swap_all({"定损原", "定损元"}, "定损员");  // 定损员（9B）
+    swap_all({"怎么定孙"}, "怎么定损");  // 定损（12B）
+    swap_all({"批改包但"}, "批改保单");  // 批改保单（12B）
+    swap_all({"面赔率"}, "免赔率");  // 免赔率（9B）
+    swap_all({"或在保险"}, "火灾保险");  // 火灾保险（12B）
+    swap_all({"是否包地震", "是否报地震"}, "是否保地震");  // 保地震（15B）
+    swap_all({"损失配吗"}, "损失赔吗");  // 赔吗（12B）
+    swap_all({"税金地板", "水金地板"}, "水浸地板");  // 水浸地板（12B）
+    swap_all({"家用电器断路", "家用电器段路"}, "家用电器短路");  // 短路（18B）
+    swap_all({"面则条款"}, "免责条款");  // 免责条款（12B）
+    swap_all({"保险标得", "保险表的"}, "保险标的");  // 保险标的（12B）
+    swap_all({"地质变更"}, "地址变更");  // 地址变更（12B）
+    swap_all({"租房漏税", "足防漏税"}, "租房漏水");  // 漏水（12B）
+    swap_all({"租房漏水配吗"}, "租房漏水赔吗");  // 漏水赔吗（18B，三口径一致错）
+    swap_all({"多久佩服"}, "多久赔付");  // 赔付（12B）
+    swap_all({"种植条件"}, "终止条件");  // 终止条件（12B）
+    swap_all({"财产先", "财产现"}, "财产险");  // 财产险（9B）
+    swap_all({"家财险能包哪些"}, "家财险能保哪些");  // 保哪些（24B，三口径一致错）
+    swap_all({"家用电器短路配吗"}, "家用电器短路赔吗");  // 短路赔吗（24B，三口径一致错）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7118,6 +7152,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_accident_life_v786(line, cands);
     fix_roadside_v787(line, cands);
     fix_employer_group_v788(line, cands);
+    fix_property_home_v789(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
