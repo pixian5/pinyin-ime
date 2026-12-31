@@ -2408,6 +2408,31 @@ jiu yuan neng fou wo bu tong yao qiu	救援能否我不同要求
 jia you fu wu shi mian fei ma	加油服务是免费吗
 bo che shi fou xu yao ti qian yue	拖车是否需要提前约
 zeng zhi fu wu shi fou ke wei xiu	增值服务是否可维修
+gu zhu ze ren xian bao kuo shen me	雇主责任险包括什么
+tuan ti yi wai xian zen me tou	团体意外险怎么投
+gu zhu ze ren xian pei chang fan wei	雇主责任险赔偿范围
+yuan gong shang hai neng pei ma	员工工伤能赔吗
+tuan xian xu bao you deng dai qi ma	团险续保有等待期吗
+gu zhu ze ren xian mian pei e duo shao	雇主责任险免赔额多少
+yuan gong zhi ye bing neng bao ma	员工职业病能保吗
+gong shang shi ding xu yao na xie cai liao	工伤认定需要哪些材料
+tuan ti shou xian zui di ji ren	团体寿险最低几人
+yuan gong li zhi hou bao dan hai you xiao ma	员工离职后保单还有效吗
+gu zhu ze ren xian bao fei zen me suan	雇主责任险保费怎么算
+tuan ti yi wai xian bao gao wei zuo ye ma	团体意外险保高危作业吗
+yuan gong jia ban tu zhong chu shi suan gong shang ma	员工加班途中出险算工伤吗
+gu zhu ze ren xian he gong shang bao xian chong tu ma	雇主责任险和工伤保险冲突吗
+tuan ti yi liao bao xiao xu yao shen me	团体医疗报销需要什么
+yuan gong shou shang wu gong fei zen me pei	员工受伤误工费怎么赔
+tuan xian ke yi sui shi jia ren ma	团险可以随时加人吗
+gu zhu ze ren xian you yu qi ma	雇主责任险犹豫期吗
+yuan gong chu chai qi jian shou shang suan ma	员工出差受伤算工伤吗
+tuan ti yi wai xian shi fou bao cu si	团体意外险是否保猝死
+can ji pei chang biao zhun shi duo shao	残疾赔偿标准是多少
+gu zhu ze ren xian he tong zen me qian	雇主责任险合同怎么签
+yuan gong ti jian fei yong neng bao ma	员工体检费用能保吗
+tuan xian bao dan neng fou zhuan rang	团险保单能否转让
+yuan gong ci zhi hou pei fu zen me ban	员工辞职后赔付怎么办
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

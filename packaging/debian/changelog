@@ -1,3 +1,12 @@
+pinyin-ime (0.9.788-1) unstable; urgency=medium
+
+  * v0.9.788：雇主责任险与团体险域 25 行探针三口径归零（fix_employer_group_v788）
+    - 责任险/团险/工伤认定/职业病/误工费/猝死/保单转让/续保等待期
+    - 首测 16 行差异，一轮修完 0/0/0；修复规则顺序依赖（务工→误工 先于 怎么配→怎么赔）
+  * 期望表 2197 → 2222 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 08:00:00 +0800
+
 pinyin-ime (0.9.787-1) unstable; urgency=medium
 
   * v0.9.787：车险增值服务与道路救援域 25 行探针一轮三口径归零（fix_roadside_v787）

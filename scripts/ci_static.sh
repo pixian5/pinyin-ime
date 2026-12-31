@@ -3200,6 +3200,16 @@ check "v0.9.786 意外险寿险域抽样 5 条错形在位（首先身故/深谷
     bash -c 'grep -qF "首先身故" cpp/pinyin_ime_cli.cpp && grep -qF "深谷手艺人" cpp/pinyin_ime_cli.cpp && grep -qF "报社内涉外" cpp/pinyin_ime_cli.cpp && grep -qF "见面体检药茶" cpp/pinyin_ime_cli.cpp && grep -qF "包但是小时间" cpp/pinyin_ime_cli.cpp'
 check "v0.9.786 意外险寿险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
     bash -c 'tmp=$(mktemp -d); printf "shou xian tui bao neng tui duo shao\nyi wai xian bao she nei she wai ma\nbao dan shi xiao shi jian shi duo chang\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "寿险退保能退多少" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "意外险保社内社外吗" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "保单失效时间是多长"'
+check "v0.9.788 雇主责任险团险域规则函数在位并已接线（fix_employer_group_v788 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_employer_group_v788" cpp/pinyin_ime_cli.cpp && grep -qF "fix_employer_group_v788(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.788 雇主责任险团险域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.788：雇主责任险与团体险域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.788 雇主责任险团险域抽样 5 条错形在位（雇主责任先/工商是定/团体首先/是否爆粗四/团线报但）" \
+    bash -c 'grep -qF "雇主责任先" cpp/pinyin_ime_cli.cpp && grep -qF "工商是定" cpp/pinyin_ime_cli.cpp && grep -qF "团体首先" cpp/pinyin_ime_cli.cpp && grep -qF "是否爆粗四" cpp/pinyin_ime_cli.cpp && grep -qF "团线报但" cpp/pinyin_ime_cli.cpp'
+check "v0.9.788 雇主责任险团险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "gu zhu ze ren xian bao kuo shen me\ntuan ti shou xian zui di ji ren\nyuan gong ci zhi hou pei fu zen me ban\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "雇主责任险包括什么" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "团体寿险最低几人" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "员工辞职后赔付怎么办"'
+check "v0.9.788 规则顺序：务工→误工 必须先于 怎么配→怎么赔（否则 host 口径匹配不到）" \
+    bash -c 'awk "/inline void fix_employer_group_v788/,/^}/" cpp/pinyin_ime_cli.cpp | grep -n "务工费\|怎么配" | head -2 | sed -n 1p | grep -q "务工费"'
 check "v0.9.787 道路救援域规则函数在位并已接线（fix_roadside_v787 定义 + 调用）" \
     bash -c 'grep -qF "inline void fix_roadside_v787" cpp/pinyin_ime_cli.cpp && grep -qF "fix_roadside_v787(line, cands)" cpp/pinyin_ime_cli.cpp'
 check "v0.9.787 道路救援域规则函数带域注释（防后续误删）" \

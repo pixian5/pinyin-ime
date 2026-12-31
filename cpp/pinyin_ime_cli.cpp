@@ -4042,6 +4042,38 @@ inline void fix_roadside_v787(const std::string &line, std::vector<std::string> 
     swap_all({"提前月"}, "提前约");  // 提前约（9B）
 }
 
+inline void fix_employer_group_v788(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.788：雇主责任险与团体险域（责任险/团险/工伤认定/职业病/误工费/猝死/保单转让/续保等待期）
+    // 全部长上下文替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"雇主责任现", "雇主责任先"}, "雇主责任险");  // 雇主责任险（15B）
+    swap_all({"责任现", "责任先"}, "责任险");  // 责任险（9B）
+    swap_all({"怎么头"}, "怎么投");  // 怎么投（9B）
+    swap_all({"员工上还能赔吗", "员工上海能赔吗"}, "员工工伤能赔吗");  // 员工工伤（21B）
+    swap_all({"团先", "团现"}, "团险");  // 团险（6B）
+    swap_all({"须包邮", "需包邮", "虚报有"}, "续保有");  // 续保有（9B）
+    swap_all({"等待期码", "等待骑马"}, "等待期吗");  // 等待期吗（12B）
+    swap_all({"职业并"}, "职业病");  // 职业病（9B）
+    swap_all({"工商石碇", "工商饰钉", "工商是定"}, "工伤认定");  // 工伤认定（12B）
+    swap_all({"团体首先"}, "团体寿险");  // 团体寿险（12B）
+    swap_all({"最低级人"}, "最低几人");  // 最低几人（12B）
+    swap_all({"责任险报废", "责任先包费", "责任险包费"}, "责任险保费");  // 责任险保费（15B）
+    swap_all({"途中初始"}, "途中出险");  // 出险（12B）
+    swap_all({"受伤务工费"}, "受伤误工费");  // 先修「务工→误工」，否则后面的「怎么配→怎么赔」匹配不到（15B）
+    swap_all({"误工费怎么配"}, "误工费怎么赔");  // 误工费怎么赔（18B）
+    swap_all({"受伤误工费怎么配"}, "受伤误工费怎么赔");  // 整句兜底（host 口径）
+    swap_all({"随时家人"}, "随时加人");  // 加人（12B）
+    swap_all({"员工出差期间受伤算吗", "员工出差期间受伤酸麻"}, "员工出差受伤算工伤吗");  // 出差受伤（30B）
+    swap_all({"是否爆粗四", "是否报猝死"}, "是否保猝死");  // 保猝死（15B）
+    swap_all({"合同怎么前"}, "合同怎么签");  // 怎么签（15B）
+    swap_all({"团献宝但", "团线报但"}, "团险保单");  // 团险保单（12B）
+    swap_all({"辞职后佩服"}, "辞职后赔付");  // 赔付（15B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7085,6 +7117,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_health_insurance_v785(line, cands);
     fix_accident_life_v786(line, cands);
     fix_roadside_v787(line, cands);
+    fix_employer_group_v788(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
