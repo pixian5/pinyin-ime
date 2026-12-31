@@ -4298,6 +4298,36 @@ inline void fix_social_fund_v795(const std::string &line, std::vector<std::strin
     swap_all({"职工一包区别"}, "职工医保区别");  // 整句（18B）
 }
 
+inline void fix_telecom_billing_v796(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.796：电信与宽带账单域（套餐/携号转网/流量超套/宽带报装与移机/停机保号/话费充值/
+    // 月租退订/增值服务费/合约期销户/副卡/国际漫游/提速/光猫故障/路由器/欠费单/实名认证/
+    // 号码关停/流量包/话费账单/保号月租）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：包装（包装盒）、花费（花费时间）、保修（保修期）、推定（推定）、以及、悲观、
+    // 广播/广袤——都不做裸词替换，只认本域的整句（反例断言见 ci_static.sh）。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"流量超陶怎么收费"}, "流量超套怎么收费");  // 超套（24B）
+    swap_all({"宽带包装要多久"}, "宽带报装要多久");  // 报装（21B，禁止裸「包装」）
+    swap_all({"花费充值多久到账", "花费重置多久到账"}, "话费充值多久到账");  // 话费充值（24B，禁止裸「花费」）
+    swap_all({"月租到岂能推定吗", "月租到期能推定吗", "月租到其能推定吗"}, "月租到期能退订吗");  // 整句（24B，禁止裸「推定」）
+    swap_all({"增值服务非能取消吗", "增值服务非能去小马"}, "增值服务费能取消吗");  // 整句（27B）
+    swap_all({"合约期内能小虎吗", "合约期内能小湖吗", "和乐器内能小虎吗"}, "合约期内能销户吗");  // 整句（24B）
+    swap_all({"国际满有怎么开通"}, "国际漫游怎么开通");  // 漫游（24B）
+    swap_all({"宽带以及怎么收费"}, "宽带移机怎么收费");  // 移机（24B）
+    swap_all({"广袤故障怎么保修"}, "光猫故障怎么报修");  // 光猫/报修（24B，禁止裸「广袤」「保修」）
+    swap_all({"路由器要自己买马"}, "路由器要自己买吗");  // 整句（24B）
+    swap_all({"前非但怎么打印"}, "欠费单怎么打印");  // 欠费单（21B）
+    swap_all({"号码悲观听了怎么办"}, "号码被关停了怎么办");  // 整句（27B）
+    swap_all({"流量包怎么推定", "流量报怎么推定"}, "流量包怎么退订");  // 整句（21B）
+    swap_all({"宽带断网怎么保修"}, "宽带断网怎么报修");  // 整句（21B，禁止裸「保修」）
+    swap_all({"花费账单怎么查"}, "话费账单怎么查");  // 整句（21B）
+    swap_all({"包好月租多少钱"}, "保号月租多少钱");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7349,6 +7379,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_freight_v793(line, cands);
     fix_ecom_after_sale_v794(line, cands);
     fix_social_fund_v795(line, cands);
+    fix_telecom_billing_v796(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

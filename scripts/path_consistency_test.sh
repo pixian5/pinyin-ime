@@ -2608,6 +2608,31 @@ she bao ka diu le zen me bu ban	社保卡丢了怎么补办
 yi bao ding dian yi yuan zen me gai	医保定点医院怎么改
 zhi gong yi bao zen me jiao	职工医保怎么交
 ju min yi bao he zhi gong yi bao qu bie	居民医保和职工医保区别
+tao can zen me geng gai	套餐怎么更改
+xie hao zhuan wang zen me ban li	携号转网怎么办理
+liu liang chao tao zen me shou fei	流量超套怎么收费
+kuan dai bao zhuang yao duo jiu	宽带报装要多久
+ting ji bao hao zen me ban li	停机保号怎么办理
+hua fei chong zhi duo jiu dao zhang	话费充值多久到账
+yue zu dao qi neng tui ding ma	月租到期能退订吗
+zeng zhi fu wu fei neng qu xiao ma	增值服务费能取消吗
+he yue qi nei neng xiao hu ma	合约期内能销户吗
+wei yue jin zen me suan	违约金怎么算
+fu ka zen me ban li	副卡怎么办理
+guo ji man you zen me kai tong	国际漫游怎么开通
+kuan dai ti su zen me shen qing	宽带提速怎么申请
+kuan dai yi ji zen me shou fei	宽带移机怎么收费
+guang mao gu zhang zen me bao xiu	光猫故障怎么报修
+lu you qi yao zi ji mai ma	路由器要自己买吗
+shang men an zhuang shou fei ma	上门安装收费吗
+qian fei dan zen me da yin	欠费单怎么打印
+shi ming ren zheng zen me gai	实名认证怎么改
+hao ma bei guan ting le zen me ban	号码被关停了怎么办
+liu liang bao zen me tui ding	流量包怎么退订
+xin hao bu hao zen me tou su	信号不好怎么投诉
+kuan dai duan wang zen me bao xiu	宽带断网怎么报修
+hua fei zhang dan zen me cha	话费账单怎么查
+bao hao yue zu duo shao qian	保号月租多少钱
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
