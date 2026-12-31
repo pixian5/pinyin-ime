@@ -1,3 +1,13 @@
+pinyin-ime (0.9.790-1) unstable; urgency=medium
+
+  * v0.9.790：农业险与种植养殖险域 25 行探针三口径归零（fix_agri_insurance_v790）
+    - 农业保险/育肥猪/能繁母猪/政策补贴/受灾报案/查勘定损/旱涝病虫害/投保面积
+    - 协保员/报案时效/区域产量险/收入险/天气指数险/出栏量/保费出资
+    - 首测 17 行差异，两轮修完 0/0/0；修复规则顺序依赖（手在→受灾 先于 如何保安→如何报案）
+  * 期望表 2247 → 2272 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 13:40:00 +0800
+
 pinyin-ime (0.9.789-1) unstable; urgency=medium
 
   * v0.9.789：财产险与家财险域 25 行探针三口径归零（fix_property_home_v789）

@@ -2458,6 +2458,31 @@ zu fang lou shui pei ma	租房漏水赔吗
 zhuang xiu sun shi neng bao ma	装修损失能保吗
 jia cai xian duo jiu pei fu	家财险多久赔付
 cai chan bao xian zhong zhi tiao jian	财产保险终止条件
+nong ye bao xian neng bao na xie	农业保险能保哪些
+yu fei zhu bao xian pei fu biao zhun	育肥猪保险赔付标准
+neng fan mu zhu neng bao ma	能繁母猪能保吗
+zheng ce xing nong ye bao xian bu tie duo shao	政策性农业保险补贴多少
+nong zuo wu shou zai ru he bao an	农作物受灾如何报案
+jue shou neng pei duo shao	绝收能赔多少
+cha kan ding sun duo jiu shang men	查勘定损多久上门
+han zai nong tian sun shi pei ma	旱灾农田损失赔吗
+lao zai shui jin pei fu biao zhun	涝灾水浸赔付标准
+bing chong hai neng bao ma	病虫害能保吗
+tou bao mian ji zen me suan	投保面积怎么算
+xiao nong hu neng tou bao ma	小农户能投保吗
+xie bao yuan fu ze shen me	协保员负责什么
+bao an shi xiao duo jiu	报案时效多久
+ding sun biao zhun shi shen me	定损标准是什么
+pei fu bi li duo shao	赔付比例多少
+bao dan lu ru cuo wu zen me ban	保单录入错误怎么办
+qu yu chan liang xian shi shen me	区域产量险是什么
+shou ru xian neng bao ma	收入险能保吗
+tian qi zhi shu xian pei fu	天气指数险赔付
+li pei cai liao xu yao na xie	理赔材料需要哪些
+yang zhi xian bao si wang ma	养殖险保死亡吗
+chu lan liang zen me que ren	出栏量怎么确认
+nong xian bao fei shui chu	农险保费谁出
+shou zai mian ji he shi	受灾面积核实
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

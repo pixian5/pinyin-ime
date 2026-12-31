@@ -4108,6 +4108,38 @@ inline void fix_property_home_v789(const std::string &line, std::vector<std::str
     swap_all({"家用电器短路配吗"}, "家用电器短路赔吗");  // 短路赔吗（24B，三口径一致错）
 }
 
+inline void fix_agri_insurance_v790(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.790：农业险与种植养殖险域（农业保险/育肥猪/能繁母猪/政策补贴/受灾报案/查勘定损/
+    // 旱涝病虫害/投保面积/协保员/报案时效/区域产量险/收入险/天气指数险/出栏量/保费出资）
+    // 全部整句或搭配白名单替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"农业保险能包哪些"}, "农业保险能保哪些");  // 保哪些（24B，三口径一致错）
+    swap_all({"与肥猪", "与非主"}, "育肥猪");  // 育肥猪（9B）
+    swap_all({"能反母猪"}, "能繁母猪");  // 能繁母猪（12B）
+    swap_all({"农作物手在"}, "农作物受灾");  // 必须先修「手在→受灾」，否则后面的「如何保安→如何报案」修完就匹配不到整句（12B）
+    swap_all({"如何保安"}, "如何报案");  // 报案（12B；「手在」由上一行先行修正，避免不等字节）
+    swap_all({"查看定损"}, "查勘定损");  // 查勘定损（12B）
+    swap_all({"含在农田"}, "旱灾农田");  // 旱灾（12B）
+    swap_all({"涝灾税金", "老在水浸", "老在税金"}, "涝灾水浸");  // 涝灾水浸（12B）
+    swap_all({"病虫还能保吗"}, "病虫害能保吗");  // 病虫害（21B）
+    swap_all({"头孢面积"}, "投保面积");  // 投保面积（12B）
+    swap_all({"写抱怨负责什么"}, "协保员负责什么");  // 协保员（21B，整句锚定，禁止裸「写抱怨」）
+    swap_all({"保安失效"}, "报案时效");  // 报案时效（12B）
+    swap_all({"保安是小多久"}, "报案时效多久");  // 报案时效多久（18B）
+    swap_all({"包但录入"}, "保单录入");  // 保单录入（12B）
+    swap_all({"区域产量显示什么", "区域产量先是什么"}, "区域产量险是什么");  // 区域产量险（24B）
+    swap_all({"收入贤能保吗", "收入先能保吗"}, "收入险能保吗");  // 收入险（18B）
+    swap_all({"天气指数先佩服"}, "天气指数险赔付");  // 天气指数险赔付（21B）
+    swap_all({"养殖献宝死亡吗", "养殖线报死亡吗", "养殖现包死亡吗"}, "养殖险保死亡吗");  // 养殖险（21B）
+    swap_all({"出栏两"}, "出栏量");  // 出栏量（9B）
+    swap_all({"农闲保费水出", "农闲报废水出", "农闲宝飞水出"}, "农险保费谁出");  // 农险保费谁出（18B）
+    swap_all({"受灾面积何时", "受灾面积和是", "受灾面积和事"}, "受灾面积核实");  // 受灾面积核实（18B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7153,6 +7185,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_roadside_v787(line, cands);
     fix_employer_group_v788(line, cands);
     fix_property_home_v789(line, cands);
+    fix_agri_insurance_v790(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

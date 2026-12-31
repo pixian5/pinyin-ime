@@ -3236,6 +3236,18 @@ check "v0.9.789 反例：漏税（税务义）不被「租房漏水」规则误�
     bash -c 'grep -qF "租房漏税" cpp/pinyin_ime_cli.cpp && ! grep -qF "{\"漏税\"}, \"漏水\"" cpp/pinyin_ime_cli.cpp'
 check "v0.9.789 反例：标的（裸词）不进兜底（规则只认保险标得/保险表的搭配）" \
     bash -c '! grep -qF "{\"标得\"}, \"标的\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.790 农业险种植养殖域规则函数在位并已接线（fix_agri_insurance_v790 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_agri_insurance_v790" cpp/pinyin_ime_cli.cpp && grep -qF "fix_agri_insurance_v790(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.790 农业险种植养殖域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.790：农业险与种植养殖险域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.790 农业险种植养殖域抽样 5 条错形在位（与肥猪/能反母猪/查看定损/头孢面积/农闲报废水出）" \
+    bash -c 'grep -qF "与肥猪" cpp/pinyin_ime_cli.cpp && grep -qF "能反母猪" cpp/pinyin_ime_cli.cpp && grep -qF "查看定损" cpp/pinyin_ime_cli.cpp && grep -qF "头孢面积" cpp/pinyin_ime_cli.cpp && grep -qF "农闲报废水出" cpp/pinyin_ime_cli.cpp'
+check "v0.9.790 农业险种植养殖域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "nong zuo wu shou zai ru he bao an\ntian qi zhi shu xian pei fu\nshou zai mian ji he shi\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "农作物受灾如何报案" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "天气指数险赔付" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "受灾面积核实"'
+check "v0.9.790 规则顺序：农作物手在→农作物受灾 必须先于 如何保安→如何报案（否则 host 匹配不到整句）" \
+    bash -c 'awk "/inline void fix_agri_insurance_v790/,/^}/" cpp/pinyin_ime_cli.cpp | grep -n "手在\|如何保安" | head -2 | sed -n 1p | grep -q "农作物手在"'
+check "v0.9.790 反例：写抱怨（抱怨义）不进兜底（规则只认『写抱怨负责什么』整句）" \
+    bash -c '! grep -qF "{\"写抱怨\"}, \"协保员\"" cpp/pinyin_ime_cli.cpp'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
