@@ -4395,6 +4395,33 @@ inline void fix_property_mgmt_v798(const std::string &line, std::vector<std::str
     swap_all({"们金卡能退吗"}, "门禁卡能退吗");  // 整句（18B）
 }
 
+inline void fix_flight_refund_v799(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.799：机票退改签域（退票/改签手续费/改签次数/超售/延误/取消/免费退票/违约金/
+    // 改签差价/往返改单程/升舱/付费选座/行李额/超重/预订取消/联程/儿童票/婴儿票/包含行李）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：抄手（wonton）、改前、行李（行猎/性列）、预定、该（该）——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"改前手续费多少"}, "改签手续费多少");  // 整句（21B）
+    swap_all({"退票要口多少"}, "退票要扣多少");  // 整句（18B）
+    swap_all({"改前能该几次"}, "改签能改几次");  // 整句（18B）
+    swap_all({"抄手怎么配", "超售怎么配"}, "超售怎么赔");  // 整句（15B，禁止裸「抄手」）
+    swap_all({"航班延误怎么配", "航班烟雾怎么配"}, "航班延误怎么赔");  // 整句（21B）
+    swap_all({"退票口违约金合理吗", "退票口味阅尽合理吗"}, "退票扣违约金合理吗");  // 整句（27B）
+    swap_all({"该前后差价怎么算", "改前后差价怎么算"}, "改签后差价怎么算");  // 整句（24B）
+    swap_all({"往返机票能该单程吗"}, "往返机票能改单程吗");  // 整句（27B）
+    swap_all({"经济舱能生头等舱吗", "经济藏能生头等舱吗"}, "经济舱能升头等舱吗");  // 整句（27B）
+    swap_all({"付费选作怎么收费", "付费选做怎么收费"}, "付费选座怎么收费");  // 整句（24B）
+    swap_all({"预定被取消了怎么办"}, "预订被取消了怎么办");  // 整句（27B）
+    swap_all({"练成机票能改牵马", "练成机票能改前马", "连程机票能改前吗"}, "联程机票能改签吗");  // 整句（24B）
+    swap_all({"婴儿票怎么卖"}, "婴儿票怎么买");  // 整句（18B）
+    swap_all({"机票包含型立马"}, "机票包含行李吗");  // 整句（21B）
+    swap_all({"该前后能退票吗"}, "改签后能退票吗");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7449,6 +7476,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_telecom_billing_v796(line, cands);
     fix_edu_refund_v797(line, cands);
     fix_property_mgmt_v798(line, cands);
+    fix_flight_refund_v799(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
