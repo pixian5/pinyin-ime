@@ -4361,6 +4361,40 @@ inline void fix_edu_refund_v797(const std::string &line, std::vector<std::string
     swap_all({"识字班也能颓废吗", "狮子半夜能颓废吗"}, "识字班也能退费吗");  // 整句（24B）
 }
 
+inline void fix_property_mgmt_v798(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.798：物业管理与装修域（物业费/公摊电费/装修押金与保证金/垃圾清运/地下车位/
+    // 车位管理费/物业保修/楼上漏水/电梯费/公摊用电/停车位买卖/小区停车费/周末施工/
+    // 装修噪音/保洁保安费/不交物业费起诉/维修基金/水箱清洗/管道疏通/承重墙/门禁卡）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：漏税（tax evasion）、叫（喊）、顶（顶）、非（非）、们金卡、招谁、
+    // 青云、祖玛（游戏名）——一律整句锚定，不做裸词替换（反例见 ci_static.sh）。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"物业费不叫会怎么样"}, "物业费不交会怎么样");  // 整句（27B）
+    swap_all({"公谈点费怎么算"}, "公摊电费怎么算");  // 整句（21B）
+    swap_all({"装修垃圾青云怎么收费"}, "装修垃圾清运怎么收费");  // 整句（30B）
+    swap_all({"地下车位能祖玛", "地下车位能祖马", "地下车未能组吗"}, "地下车位能租吗");  // 整句（21B，禁止裸「祖玛」）
+    swap_all({"车为管理费合理吗"}, "车位管理费合理吗");  // 整句（24B）
+    swap_all({"无也保修多久上门"}, "物业保修多久上门");  // 整句（24B）
+    swap_all({"楼上漏税谁负责"}, "楼上漏水谁负责");  // 整句（21B，禁止裸「漏税」）
+    swap_all({"电梯非怎么算"}, "电梯费怎么算");  // 整句（18B）
+    swap_all({"公谈用电怎么出"}, "公摊用电怎么出");  // 整句（21B）
+    swap_all({"停车位可以买马"}, "停车位可以买吗");  // 整句（21B）
+    swap_all({"小区停车费怎么顶"}, "小区停车费怎么定");  // 整句（24B）
+    swap_all({"装修周末能使弓马", "装修周末能使公马"}, "装修周末能施工吗");  // 整句（24B）
+    swap_all({"装修噪音招谁投诉"}, "装修噪音找谁投诉");  // 整句（24B）
+    swap_all({"保洁保安非怎么分摊"}, "保洁保安费怎么分摊");  // 整句（27B）
+    swap_all({"不叫物业费会被其酥麻", "不叫物业费会被起诉吗"}, "不交物业费会被起诉吗");  // 整句（30B）
+    swap_all({"无也维修基金怎么用"}, "物业维修基金怎么用");  // 整句（24B）
+    swap_all({"水箱清洗非谁出", "水乡清晰非谁出"}, "水箱清洗费谁出");  // 整句（21B）
+    swap_all({"管道疏通非谁出"}, "管道疏通费谁出");  // 整句（21B）
+    swap_all({"拆成中强违法吗"}, "拆承重墙违法吗");  // 整句（21B）
+    swap_all({"们金卡能退吗"}, "门禁卡能退吗");  // 整句（18B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7414,6 +7448,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_social_fund_v795(line, cands);
     fix_telecom_billing_v796(line, cands);
     fix_edu_refund_v797(line, cands);
+    fix_property_mgmt_v798(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

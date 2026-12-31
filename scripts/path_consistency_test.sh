@@ -2658,6 +2658,31 @@ jia zhang zen me wei quan	家长怎么维权
 jiao yu ju tou su zen me ban	教育局投诉怎么办
 pei xun fei bao han jiao cai ma	培训费包含教材吗
 shi zi ban ye neng tui fei ma	识字班也能退费吗
+wu ye fei zen me suan	物业费怎么算
+wu ye fei bu jiao hui zen me yang	物业费不交会怎么样
+gong tan dian fei zen me suan	公摊电费怎么算
+zhuang xiu ya jin shen me shi hou tui	装修押金什么时候退
+zhuang xiu yao jiao bao zheng jin ma	装修要交保证金吗
+zhuang xiu la ji qing yun zen me shou fei	装修垃圾清运怎么收费
+di xia che wei neng zu ma	地下车位能租吗
+che wei guan li fei he li ma	车位管理费合理吗
+wu ye bao xiu duo jiu shang men	物业保修多久上门
+dian ti huai le shei fu ze	电梯坏了谁负责
+lou shang lou shui shei fu ze	楼上漏水谁负责
+dian ti fei zen me suan	电梯费怎么算
+gong tan yong dian zen me chu	公摊用电怎么出
+ting che wei ke yi mai ma	停车位可以买吗
+xiao qu ting che fei zen me ding	小区停车费怎么定
+zhuang xiu zhou mo neng shi gong ma	装修周末能施工吗
+zhuang xiu zao yin zhao shei tou su	装修噪音找谁投诉
+bao jie bao an fei zen me fen tan	保洁保安费怎么分摊
+bu jiao wu ye fei hui bei qi su ma	不交物业费会被起诉吗
+wu ye wei xiu ji jin zen me yong	物业维修基金怎么用
+shui xiang qing xi fei shei chu	水箱清洗费谁出
+guan dao shu tong fei shei chu	管道疏通费谁出
+chai cheng zhong qiang wei fa ma	拆承重墙违法吗
+zhuang xiu bao zheng jin bu tui he li ma	装修保证金不退合理吗
+men jin ka neng tui ma	门禁卡能退吗
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
