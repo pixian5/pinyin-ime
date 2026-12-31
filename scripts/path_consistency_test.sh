@@ -2633,6 +2633,31 @@ xin hao bu hao zen me tou su	信号不好怎么投诉
 kuan dai duan wang zen me bao xiu	宽带断网怎么报修
 hua fei zhang dan zen me cha	话费账单怎么查
 bao hao yue zu duo shao qian	保号月租多少钱
+pei xun ban tui fei zen me suan	培训班退费怎么算
+ke shi fei neng tui ma	课时费能退吗
+bao ming fei neng tui ma	报名费能退吗
+kai ke qian tui fei quan tui ma	开课前退费全退吗
+shang le ji jie ke hou neng tui ma	上了几节课后能退吗
+zhuan ban yao shou shou xu fei ma	转班要收手续费吗
+shi ting ke shou fei ma	试听课收费吗
+pei xun he tong zen me jie chu	培训合同怎么解除
+tui fei shen qing duo jiu dao zhang	退费申请多久到账
+piao ju diu le neng tui fei ma	票据丢了能退费吗
+an ke shi shou fei he li ma	按课时收费合理吗
+sheng xue bu tui fei he li ma	升学不退费合理吗
+fu dao ban ke yi shun yan ma	辅导班可以顺延吗
+xian shang ke cheng neng tui kuan ma	线上课程能退款吗
+pei xun ji gou pao lu zen me ban	培训机构跑路怎么办
+yu fu fei you shen me feng xian	预付费有什么风险
+qian le xie yi hai neng tui ma	签了协议还能退吗
+ke shi you xiao qi duo jiu	课时有效期多久
+tui fei kou chu duo shao	退费扣除多少
+yan shi tui fei yao kou wei yue jin ma	延期退费要扣违约金吗
+yi dui yi bu ke neng tui ma	一对一补课能退吗
+jia zhang zen me wei quan	家长怎么维权
+jiao yu ju tou su zen me ban	教育局投诉怎么办
+pei xun fei bao han jiao cai ma	培训费包含教材吗
+shi zi ban ye neng tui fei ma	识字班也能退费吗
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

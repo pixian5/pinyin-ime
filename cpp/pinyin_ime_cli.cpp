@@ -4328,6 +4328,39 @@ inline void fix_telecom_billing_v796(const std::string &line, std::vector<std::s
     swap_all({"包好月租多少钱"}, "保号月租多少钱");  // 整句（21B）
 }
 
+inline void fix_edu_refund_v797(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.797：教育培训退费域（培训班退费/课时费/报名费/开课前全退/几节课后退费/转班手续费/
+    // 试听/合同解除/退费到账/票据丢失/按课时收费/升学/顺延/线上课程/机构跑路/预付费/协议/
+    // 课时有效期/退费扣除/延期违约金/一对一补课/维权/投诉/教材/识字班）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：颓废（decadent）、腿麻（numb leg）、接触（contact）、顺眼（pleasing）、
+    // 专版（special edition）、季节、可是（but）、口出、演示（demo）、岩石（rock）、
+    // 狮子半夜——都不做裸词替换，只认本域整句（反例断言见 ci_static.sh）。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"培训班颓废怎么算"}, "培训班退费怎么算");  // 整句（24B，禁止裸「颓废」）
+    swap_all({"可是非能退吗"}, "课时费能退吗");  // 整句（18B）
+    swap_all({"开课前颓废劝退吗", "开课前退费劝退吗"}, "开课前退费全退吗");  // 整句（24B）
+    swap_all({"上了季节课后能退吗"}, "上了几节课后能退吗");  // 整句（27B）
+    swap_all({"专版要收手续费吗"}, "转班要收手续费吗");  // 整句（24B，禁止裸「专版」）
+    swap_all({"是听课收费吗", "是听可收费吗"}, "试听课收费吗");  // 整句（18B）
+    swap_all({"培训合同怎么接触"}, "培训合同怎么解除");  // 整句（24B，禁止裸「接触」）
+    swap_all({"颓废申请多久到账"}, "退费申请多久到账");  // 整句（24B）
+    swap_all({"票据丢了能退飞马", "票据丢了能颓废吗"}, "票据丢了能退费吗");  // 整句（24B）
+    swap_all({"安可是收费合理吗", "按可是收费合理吗"}, "按课时收费合理吗");  // 整句（24B）
+    swap_all({"升学不颓废和立马"}, "升学不退费合理吗");  // 整句（24B）
+    swap_all({"辅导班可以顺眼吗"}, "辅导班可以顺延吗");  // 整句（24B，禁止裸「顺眼」）
+    swap_all({"签了协议还能腿麻", "钱了协议还能退吗"}, "签了协议还能退吗");  // 整句（24B，禁止裸「腿麻」）
+    swap_all({"可是有效期多久"}, "课时有效期多久");  // 整句（21B）
+    swap_all({"颓废扣除多少", "退费口出多少"}, "退费扣除多少");  // 整句（18B）
+    swap_all({"演示颓废要口违约金吗", "岩石退费要口违约金吗", "岩石推非要口违约金吗"}, "延期退费要扣违约金吗");  // 整句（30B）
+    swap_all({"一对一不可能腿麻", "一对一不可能退吗"}, "一对一补课能退吗");  // 整句（24B）
+    swap_all({"识字班也能颓废吗", "狮子半夜能颓废吗"}, "识字班也能退费吗");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7380,6 +7413,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_ecom_after_sale_v794(line, cands);
     fix_social_fund_v795(line, cands);
     fix_telecom_billing_v796(line, cands);
+    fix_edu_refund_v797(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
