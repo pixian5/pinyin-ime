@@ -3298,6 +3298,8 @@ check "v0.9.794 反例：失效（保单失效义）不进兜底（规则只认�
     bash -c '! grep -qF "{\"失效\"}, \"时效\"" cpp/pinyin_ime_cli.cpp'
 check "v0.9.794 反例：接入（接入 API 义）不进兜底（规则只认『平台接入怎么申请』整句）" \
     bash -c '! grep -qF "{\"接入\"}, \"介入\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.794 反例：超市为什么不被「超时未」规则误伤（全表实测抓到过回归，规则只认『订单超市为』）" \
+    bash -c 'tmp=$(mktemp -d); printf "chao shi wei shen me yao shou qu jian fei\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "超市为什么要收取件费"'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \
