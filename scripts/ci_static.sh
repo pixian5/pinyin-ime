@@ -3260,6 +3260,16 @@ check "v0.9.791 反例：简报（briefing 义）不进兜底（规则只认『�
     bash -c '! grep -qF "{\"简报\"}, \"减保\"" cpp/pinyin_ime_cli.cpp'
 check "v0.9.791 反例：受益（受益人义）不进兜底（规则只认整句『增额首先受益』）" \
     bash -c '! grep -qF "{\"受益\"}, \"收益\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.792 公众与产品责任险域规则函数在位并已接线（fix_liability_v792 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_liability_v792" cpp/pinyin_ime_cli.cpp && grep -qF "fix_liability_v792(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.792 公众与产品责任险域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.792：公众责任险与产品责任险域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.792 公众与产品责任险域抽样 5 条错形在位（追偿全/公元六并/滑到/中大国是/缺陷配吗）" \
+    bash -c 'grep -qF "追偿全" cpp/pinyin_ime_cli.cpp && grep -qF "公元六并" cpp/pinyin_ime_cli.cpp && grep -qF "滑到" cpp/pinyin_ime_cli.cpp && grep -qF "中大国是" cpp/pinyin_ime_cli.cpp && grep -qF "缺陷配吗" cpp/pinyin_ime_cli.cpp'
+check "v0.9.792 公众与产品责任险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "gong zhong ze ren xian bao shen me\nzhui chang quan zen me xing shi\ngong yuan liu bing hua dao pei ma\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "公众责任险保什么" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "追偿权怎么行使" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "公园溜冰滑倒赔吗"'
+check "v0.9.792 反例：佩服（admire 义）不进兜底（规则只认『餐饮场所事故(是古)佩服』整句）" \
+    bash -c '! grep -qF "{\"佩服\"}, \"赔付\"" cpp/pinyin_ime_cli.cpp'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

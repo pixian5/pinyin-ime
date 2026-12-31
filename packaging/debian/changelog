@@ -1,3 +1,13 @@
+pinyin-ime (0.9.792-1) unstable; urgency=medium
+
+  * v0.9.792：公众责任险与产品责任险域 25 行探针一轮三口径归零（fix_liability_v792）
+    - 场所责任/第三人伤害/产品缺陷/追偿权/滑倒事故/召回费用/鉴定报告
+    - 故意行为与重大过失/间接损失/承包商与景区学校责任
+    - 首测仅 5 行差异，一轮修完 0/0/0（本系列首次一轮零残留）
+  * 期望表 2297 → 2322 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 16:40:00 +0800
+
 pinyin-ime (0.9.791-1) unstable; urgency=medium
 
   * v0.9.791：银保与理财型产品域 25 行探针三口径归零（fix_bancassurance_v791）

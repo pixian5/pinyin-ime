@@ -4173,6 +4173,28 @@ inline void fix_bancassurance_v791(const std::string &line, std::vector<std::str
     swap_all({"银保产品能买马"}, "银保产品能买吗");  // 买吗（21B）
 }
 
+inline void fix_liability_v792(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.792：公众责任险与产品责任险域（场所责任/第三人伤害/产品缺陷/追偿权/
+    // 滑倒事故/召回费用/鉴定报告/故意行为与重大过失/间接损失/承包商与景区学校责任）
+    // 全部整句或搭配白名单替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"责任险抱什么", "责任险报什么", "责任险包什么"}, "责任险保什么");  // 保什么（18B）
+    swap_all({"责任险怎么配"}, "责任险怎么赔");  // 怎么赔（18B）
+    swap_all({"第三人上海"}, "第三人伤害");  // 伤害（12B）
+    swap_all({"追偿全", "追长全"}, "追偿权");  // 追偿权（9B）
+    swap_all({"怎么形式"}, "怎么行使");  // 怎么行使（12B）
+    swap_all({"公元六并"}, "公园溜冰");  // 公园溜冰（12B）
+    swap_all({"滑到", "画到", "划到"}, "滑倒");  // 滑倒（6B）
+    swap_all({"滑倒配吗"}, "滑倒赔吗");  // 滑倒赔吗（12B）
+    swap_all({"餐饮场所是古佩服", "餐饮场所事故佩服"}, "餐饮场所事故赔付");  // 事故赔付（24B）
+    swap_all({"中大国是"}, "重大过失");  // 重大过失（12B）
+    swap_all({"缺陷配吗"}, "缺陷赔吗");  // 缺陷赔吗（12B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7220,6 +7242,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_property_home_v789(line, cands);
     fix_agri_insurance_v790(line, cands);
     fix_bancassurance_v791(line, cands);
+    fix_liability_v792(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

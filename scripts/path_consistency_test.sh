@@ -2508,6 +2508,31 @@ yin hang dai li bao dan an quan ma	银行代理保单安全吗
 fen hong shi fou bao zheng	分红是否保证
 tui bao hou duo jiu dao zhang	退保后多久到账
 fu li jin e ru he ji suan	复利金额如何计算
+gong zhong ze ren xian bao shen me	公众责任险保什么
+chan pin ze ren xian zen me pei	产品责任险怎么赔
+chang suo ze ren neng bao ma	场所责任能保吗
+di san ren shang hai ru he li pei	第三人伤害如何理赔
+chan pin que xian zao cheng sun shi	产品缺陷造成损失
+zhui chang quan zen me xing shi	追偿权怎么行使
+gong zhong ze ren xian mian ze	公众责任险免责
+jing ying chang suo xu yao tou bao ma	经营场所需要投保吗
+gong yuan liu bing hua dao pei ma	公园溜冰滑倒赔吗
+can yin chang suo shi gu pei fu	餐饮场所事故赔付
+chan pin zhao hui fei yong shei chu	产品召回费用谁出
+mian pei e shi duo shao	免赔额是多少
+bao xian qi jian ru he ji suan	保险期间如何计算
+li pei xu yao jian ding bao gao ma	理赔需要鉴定报告吗
+gu yi xing wei neng pei ma	故意行为能赔吗
+zhong da guo shi mian ze	重大过失免责
+di san zhe cai chan sun shi pei ma	第三者财产损失赔吗
+zhi jie sun shi he jian jie sun shi	直接损失和间接损失
+cheng bao shang xu yao tou bao ma	承包商需要投保吗
+gong cheng shi gong ze ren xian	工程施工责任险
+lv you jing qu ze ren xian	旅游景区责任险
+xue xiao zu zhi huo dong ze ren	学校组织活动责任
+chan pin bao zhuang que xian pei ma	产品包装缺陷赔吗
+an quan biao zhun shi fou man zu	安全标准是否满足
+bao dan shi xiao shi jian duo chang	保单失效时间多长
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
