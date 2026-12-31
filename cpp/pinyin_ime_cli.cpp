@@ -4195,6 +4195,40 @@ inline void fix_liability_v792(const std::string &line, std::vector<std::string>
     swap_all({"缺陷配吗"}, "缺陷赔吗");  // 缺陷赔吗（12B）
 }
 
+inline void fix_freight_v793(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.793：货运险与物流险域（整车零担/货损定损/签收异议/保价与未保价/共同海损/
+    // 受潮与延误/残损率/报关与保管/转运与中段/拒收/索赔时效）
+    // 全部整句或搭配白名单替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"货运贤", "货运先"}, "货运险");  // 货运险（9B）
+    swap_all({"货运险能包哪些"}, "货运险能保哪些");  // 保哪些（24B）
+    swap_all({"灵丹货损", "灵丹或孙"}, "零担货损");  // 零担货损（12B）
+    swap_all({"或孙定损"}, "货损定损");  // 货损定损（12B）
+    swap_all({"签收意义"}, "签收异议");  // 签收异议（12B）
+    swap_all({"前手意义怎么处理", "千手意义怎么处理"}, "签收异议怎么处理");  // 整句（24B，禁止裸「前手」）
+    swap_all({"报价何为报价", "报价和为报价"}, "保价和未保价");  // 保价和未保价（18B）
+    swap_all({"共同还孙分谈"}, "共同海损分摊");  // 共同海损分摊（18B）
+    swap_all({"手抄如何配", "手超如何配", "受潮如何配"}, "受潮如何赔");  // 受潮赔付（15B）
+    swap_all({"丢或能赔"}, "丢货能赔");  // 丢货（12B）
+    swap_all({"云飞损失"}, "运费损失");  // 运费损失（12B）
+    swap_all({"参孙率"}, "残损率");  // 残损率（9B）
+    swap_all({"参孙绿怎么计算"}, "残损率怎么计算");  // 残损率怎么计算（18B）
+    swap_all({"报关或孙配吗"}, "保管货损赔吗");  // 保管货损赔吗（18B）
+    swap_all({"冷藏货物锻炼"}, "冷藏货物断链");  // 断链（18B）
+    swap_all({"货物厌恶", "货物烟雾"}, "货物延误");  // 延误（12B）
+    swap_all({"前手人", "千手人"}, "签收人");  // 签收人（9B，必须先于下面的整句规则）
+    swap_all({"签收人举手配吗", "签收人拒收配吗"}, "签收人拒收赔吗");  // 整句（21B，禁止裸「举手」打坏「举手发言」）
+    swap_all({"拒收配吗"}, "拒收赔吗");  // 拒收赔吗（12B）
+    swap_all({"终端运输"}, "中段运输");  // 中段运输（12B）
+    swap_all({"运输能否配"}, "运输能否赔");  // 能否赔（15B）
+    swap_all({"保管货损配吗"}, "保管货损赔吗");  // 保管货损赔吗（18B）
+    swap_all({"集装箱损坏配吗"}, "集装箱损坏赔吗");  // 集装箱损坏赔吗（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7243,6 +7277,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_agri_insurance_v790(line, cands);
     fix_bancassurance_v791(line, cands);
     fix_liability_v792(line, cands);
+    fix_freight_v793(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

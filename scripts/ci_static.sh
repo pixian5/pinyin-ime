@@ -3270,6 +3270,20 @@ check "v0.9.792 公众与产品责任险域实测 3 行三口径 0 差异（探�
     bash -c 'tmp=$(mktemp -d); printf "gong zhong ze ren xian bao shen me\nzhui chang quan zen me xing shi\ngong yuan liu bing hua dao pei ma\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "公众责任险保什么" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "追偿权怎么行使" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "公园溜冰滑倒赔吗"'
 check "v0.9.792 反例：佩服（admire 义）不进兜底（规则只认『餐饮场所事故(是古)佩服』整句）" \
     bash -c '! grep -qF "{\"佩服\"}, \"赔付\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.793 货运物流险域规则函数在位并已接线（fix_freight_v793 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_freight_v793" cpp/pinyin_ime_cli.cpp && grep -qF "fix_freight_v793(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.793 货运物流险域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.793：货运险与物流险域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.793 货运物流险域抽样 5 条错形在位（灵丹货损/签收意义/共同还孙分谈/云飞损失/冷藏货物锻炼）" \
+    bash -c 'grep -qF "灵丹货损" cpp/pinyin_ime_cli.cpp && grep -qF "签收意义" cpp/pinyin_ime_cli.cpp && grep -qF "共同还孙分谈" cpp/pinyin_ime_cli.cpp && grep -qF "云飞损失" cpp/pinyin_ime_cli.cpp && grep -qF "冷藏货物锻炼" cpp/pinyin_ime_cli.cpp'
+check "v0.9.793 货运物流险域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "huo yun xian neng bao na xie\nqian shou yi yi zen me chu li\ncheng yun ren ze ren xian\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "货运险能保哪些" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "签收异议怎么处理" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "承运人责任险"'
+check "v0.9.793 反例：举手（raise hand 义）不进兜底（规则只认『签收人举手配吗』整句，另加举手表决反例）" \
+    bash -c '! grep -qF "{\"举手\"}, \"拒收\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.793 反例：举手表决不被打成拒收表决（真跑 CLI）" \
+    bash -c 'tmp=$(mktemp -d); printf "ju shou biao jue tong guo\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && ! printf "%s\n" "$out" | grep -qF "拒收"'
+check "v0.9.793 反例：前手（票据义）不进兜底（规则只认「前手意义怎么处理」整句）" \
+    bash -c '! grep -qF "{\"前手\"}, \"签收\"" cpp/pinyin_ime_cli.cpp'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

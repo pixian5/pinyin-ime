@@ -2533,6 +2533,31 @@ xue xiao zu zhi huo dong ze ren	学校组织活动责任
 chan pin bao zhuang que xian pei ma	产品包装缺陷赔吗
 an quan biao zhun shi fou man zu	安全标准是否满足
 bao dan shi xiao shi jian duo chang	保单失效时间多长
+huo yun xian neng bao na xie	货运险能保哪些
+ling dan huo sun ru he li pei	零担货损如何理赔
+zheng che fa yun pei fu biao zhun	整车发运赔付标准
+cheng yun ren ze ren xian	承运人责任险
+huo sun ding sun xu yao shen me	货损定损需要什么
+qian shou yi yi zen me chu li	签收异议怎么处理
+bao jia he wei bao jia qu bie	保价和未保价区别
+gong tong hai sun fen tan	共同海损分摊
+huo wu shou chao ru he pei	货物受潮如何赔
+diu huo neng pei duo shao	丢货能赔多少
+jiu yuan fei yong shei cheng dan	救援费用谁承担
+yun fei sun shi pei ma	运费损失赔吗
+can sun lv zen me ji suan	残损率怎么计算
+bao guan huo sun pei ma	保管货损赔吗
+wei xian pin yun shu neng bao ma	危险品运输能保吗
+leng cang huo wu duan lian	冷藏货物断链
+ji zhuang xiang sun huai pei ma	集装箱损坏赔吗
+ti dan xu yao shen me	提单需要什么
+huo wu yan wu ru he chu li	货物延误如何处理
+tuo yun fei yong zen me suan	托运费用怎么算
+bao xian jin e ru he que ding	保险金额如何确定
+sun shi qing dan xu yao shen me	损失清单需要什么
+qian shou ren ju shou pei ma	签收人拒收赔吗
+zhong duan yun shu neng fou pei	中段运输能否赔
+suo pei xu yao duo jiu dao zhang	索赔需要多久到账
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

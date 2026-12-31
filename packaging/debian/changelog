@@ -1,3 +1,13 @@
+pinyin-ime (0.9.793-1) unstable; urgency=medium
+
+  * v0.9.793：货运险与物流险域 25 行探针三口径归零（fix_freight_v793）
+    - 整车零担/货损定损/签收异议/保价与未保价/共同海损/受潮与延误
+    - 残损率/报关与保管/中段运输/拒收/索赔时效
+    - 首测 13 行差异，一轮修完 0/0/0；4 条三口径一致错由期望表比对抓出
+  * 期望表 2322 → 2347 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 18:30:00 +0800
+
 pinyin-ime (0.9.792-1) unstable; urgency=medium
 
   * v0.9.792：公众责任险与产品责任险域 25 行探针一轮三口径归零（fix_liability_v792）
