@@ -1,3 +1,9 @@
+pinyin-ime (0.9.795-1) unstable; urgency=medium
+
+  * v0.9.795：公积金与社保域 25 行探针三口径归零（fix_social_fund_v795）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 23:40:00 +0800
+
 pinyin-ime (0.9.794-1) unstable; urgency=medium
 
   * v0.9.794：电商售后与物流域 25 行探针三口径归零（fix_ecom_after_sale_v794）

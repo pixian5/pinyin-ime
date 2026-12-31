@@ -3298,6 +3298,18 @@ check "v0.9.794 反例：失效（保单失效义）不进兜底（规则只认�
     bash -c '! grep -qF "{\"失效\"}, \"时效\"" cpp/pinyin_ime_cli.cpp'
 check "v0.9.794 反例：接入（接入 API 义）不进兜底（规则只认『平台接入怎么申请』整句）" \
     bash -c '! grep -qF "{\"接入\"}, \"介入\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.795 反例：网盘「提取码」不被「提取码→提取吗」规则误伤（规则只认『公积金能提取码』整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "wang pan ti qu ma shi shen me\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "网盘提取码是什么"'
+check "v0.9.795 反例：「技术」不被「缴存技术」规则误伤（规则只认『缴存/交存/脚村技术怎么算』整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "ji shu zhi chi shi shen me\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "技术支持是什么"'
+check "v0.9.795 反例：「一包烟」不被「一包报销/一包定点」规则误伤" \
+    bash -c 'tmp=$(mktemp -d); printf "yi bao yan duo shao qian\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "一包烟多少钱"'
+check "v0.9.795 反例：「断交」不被「社保断交」规则误伤（断绝交往义）" \
+    bash -c 'tmp=$(mktemp -d); printf "liang guo duan jiao le\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "两国断交了"'
+check "v0.9.795 反例：「教数学」不被「就业教社保/医保怎么教」规则误伤" \
+    bash -c 'tmp=$(mktemp -d); printf "lao shi jiao shu xue\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "老师教数学"'
+check "v0.9.795 反例：「屋顶」不被「额度怎么顶」规则误伤" \
+    bash -c 'tmp=$(mktemp -d); printf "wu ding lou shui zen me xiu\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "屋顶漏水怎么修"'
 check "v0.9.794 反例：超市为什么不被「超时未」规则误伤（全表实测抓到过回归，规则只认『订单超市为』）" \
     bash -c 'tmp=$(mktemp -d); printf "chao shi wei shen me yao shou qu jian fei\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "超市为什么要收取件费"'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \

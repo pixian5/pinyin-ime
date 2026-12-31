@@ -2583,6 +2583,31 @@ dai shou dian bu gei qu	代收点不给取
 fa piao neng bu kai ma	发票能补开吗
 zhi liang wen ti tui huo ru he shen qing	质量问题退货如何申请
 ping tai jie ru zen me shen qing	平台介入怎么申请
+gong ji jin neng ti qu ma	公积金能提取吗
+gong ji jin neng bu neng ti qu	公积金能不能提取
+zu fang ti qu yao shen me cai liao	租房提取要什么材料
+jiao cun ji shu zen me suan	缴存基数怎么算
+she bao ka neng yi di shi yong ma	社保卡能异地使用吗
+yi di zhuan yi zen me ban li	异地转移怎么办理
+yi di zhuan yi yao duo jiu	异地转移要多久
+ling huo jiu ye ren yuan zen me can bao	灵活就业人员怎么参保
+ling huo jiu ye jiao she bao hua suan ma	灵活就业交社保划算吗
+sheng yu jin tie duo jiu dao zhang	生育津贴多久到账
+yi bao bao xiao bi li shi duo shao	医保报销比例是多少
+men zhen bao xiao zen me ban	门诊报销怎么办
+she bao duan jiao you shen me ying xiang	社保断缴有什么影响
+bu jiao she bao yao duo jiu	补缴社保要多久
+shi ye jin zen me shen ling	失业金怎么申领
+gong shang ren ding shui lai shen qing	工伤认定谁来申请
+yang lao jin ji fa yue shu shi shen me yi si	养老金计发月数是什么意思
+gong ji jin dai kuan e du zen me ding	公积金贷款额度怎么定
+zu he dai yao xian hai na ge	组合贷要先还哪个
+ti qian huan kuan you wei yue jin ma	提前还款有违约金吗
+zheng xin bao gao zai na li da	征信报告在哪里打
+she bao ka diu le zen me bu ban	社保卡丢了怎么补办
+yi bao ding dian yi yuan zen me gai	医保定点医院怎么改
+zhi gong yi bao zen me jiao	职工医保怎么交
+ju min yi bao he zhi gong yi bao qu bie	居民医保和职工医保区别
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

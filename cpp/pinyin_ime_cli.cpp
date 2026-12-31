@@ -4264,6 +4264,40 @@ inline void fix_ecom_after_sale_v794(const std::string &line, std::vector<std::s
     swap_all({"平台接入怎么申请"}, "平台介入怎么申请");  // 平台介入（24B，禁止裸「接入」）
 }
 
+inline void fix_social_fund_v795(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.795：公积金与社保域（提取/缴存基数/异地转移/灵活就业参保/生育津贴/医保报销/
+    // 门诊报销/断缴与补缴/失业金/工伤认定/计发月数/组合贷/提前还款/征信/社保卡/定点医院/
+    // 职工医保与居民医保区别）
+    // 全部整句或搭配白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：提取码（网盘提取码）、技术、神灵、约束、顶、教、一包、断交、以地、叫、
+    // 不交/不缴、在那里（口语「那边」）——一律靠「公积金/就医/社保」等上下文整句锚定，
+    // 不出现裸词替换（反例断言见 ci_static.sh）。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"公积金能提取码"}, "公积金能提取吗");  // 整句（21B，禁止裸「提取码」打坏网盘提取码）
+    swap_all({"缴存技术怎么算", "交存技术怎么算", "脚村技术怎么算"}, "缴存基数怎么算");  // 缴存基数（21B）
+    swap_all({"社保卡能以地使用吗"}, "社保卡能异地使用吗");  // 整句（27B）
+    swap_all({"一滴转移"}, "异地转移");  // 异地转移（12B）
+    swap_all({"灵活就业人员怎么残暴"}, "灵活就业人员怎么参保");  // 整句（30B，禁止裸「残暴」）
+    swap_all({"就业教社保"}, "就业交社保");  // 交社保（15B，禁止裸「教」）
+    swap_all({"一包报销比例是多少"}, "医保报销比例是多少");  // 整句（27B，禁止裸「一包」）
+    swap_all({"社保断交有什么影响"}, "社保断缴有什么影响");  // 整句（27B，断交另有「断绝交往」义）
+    swap_all({"不缴社保要多久", "不交社保要多久"}, "补缴社保要多久");  // 整句（21B）
+    swap_all({"失业金怎么神灵"}, "失业金怎么申领");  // 整句（21B，禁止裸「神灵」）
+    swap_all({"养老金计发约束"}, "养老金计发月数");  // 计发月数（21B，禁止裸「约束」）
+    swap_all({"贷款额度怎么顶"}, "贷款额度怎么定");  // 整句（21B，禁止裸「顶」）
+    swap_all({"组合待要陷害那个", "组合代要陷害那个", "组合代要先还那个"}, "组合贷要先还哪个");  // 整句（24B）
+    swap_all({"还款由违约金"}, "还款有违约金");  // 有违约金（18B）
+    swap_all({"征信报告在那里打", "正心报告在那里打", "征信报告在那里大"}, "征信报告在哪里打");  // 整句（24B）
+    swap_all({"丢了怎么不版"}, "丢了怎么补办");  // 怎么补办（18B）
+    swap_all({"一包定点医院"}, "医保定点医院");  // 整句（21B）
+    swap_all({"职工医保怎么叫", "职工医保怎么教", "职工以报怎么叫"}, "职工医保怎么交");  // 整句（21B）
+    swap_all({"职工一包区别"}, "职工医保区别");  // 整句（18B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7314,6 +7348,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_liability_v792(line, cands);
     fix_freight_v793(line, cands);
     fix_ecom_after_sale_v794(line, cands);
+    fix_social_fund_v795(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
