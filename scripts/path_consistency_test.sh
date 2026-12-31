@@ -2683,31 +2683,31 @@ guan dao shu tong fei shei chu	管道疏通费谁出
 chai cheng zhong qiang wei fa ma	拆承重墙违法吗
 zhuang xiu bao zheng jin bu tui he li ma	装修保证金不退合理吗
 men jin ka neng tui ma	门禁卡能退吗
-ji piao neng tui piao ma	['机票能退票吗']
-gai qian shou xu fei duo shao	['改签手续费多少']
-qi fei qian duo jiu neng tui	['起飞前多久能退']
-te jia ji piao neng tui ma	['特价机票能退吗']
-tui piao yao kou duo shao	['退票要扣多少']
-gai qian neng gai ji ci	['改签能改几次']
-chao shou zen me pei	['超售怎么赔']
-hang ban yan wu zen me pei	['航班延误怎么赔']
-hang ban qu xiao zen me ban	['航班取消怎么办']
-mian fei tui piao tiao jian	['免费退票条件']
-guo ji ji piao neng tui ma	['国际机票能退吗']
-tui piao kou wei yue jin he li ma	['退票扣违约金合理吗']
-gai qian hou cha jia zen me suan	['改签后差价怎么算']
-wang fan ji piao neng gai dan cheng ma	['往返机票能改单程吗']
-jing ji cang neng sheng tou deng cang ma	['经济舱能升头等舱吗']
-fu fei xuan zuo zen me shou fei	['付费选座怎么收费']
-hang kong gong si tui piao gui ze	['航空公司退票规则']
-xing li chao zhong zen me shou fei	['行李超重怎么收费']
-yu ding bei qu xiao le zen me ban	['预订被取消了怎么办']
-lian cheng ji piao neng gai qian ma	['联程机票能改签吗']
-er tong ji piao zen me shou fei	['儿童机票怎么收费']
-ying er piao zen me mai	['婴儿票怎么买']
-ji piao bao han xing li ma	['机票包含行李吗']
-tui piao shou xu fei zen me suan	['退票手续费怎么算']
-gai qian hou neng tui piao ma	['改签后能退票吗']
+ji piao neng tui piao ma	机票能退票吗
+gai qian shou xu fei duo shao	改签手续费多少
+qi fei qian duo jiu neng tui	起飞前多久能退
+te jia ji piao neng tui ma	特价机票能退吗
+tui piao yao kou duo shao	退票要扣多少
+gai qian neng gai ji ci	改签能改几次
+chao shou zen me pei	超售怎么赔
+hang ban yan wu zen me pei	航班延误怎么赔
+hang ban qu xiao zen me ban	航班取消怎么办
+mian fei tui piao tiao jian	免费退票条件
+guo ji ji piao neng tui ma	国际机票能退吗
+tui piao kou wei yue jin he li ma	退票扣违约金合理吗
+gai qian hou cha jia zen me suan	改签后差价怎么算
+wang fan ji piao neng gai dan cheng ma	往返机票能改单程吗
+jing ji cang neng sheng tou deng cang ma	经济舱能升头等舱吗
+fu fei xuan zuo zen me shou fei	付费选座怎么收费
+hang kong gong si tui piao gui ze	航空公司退票规则
+xing li chao zhong zen me shou fei	行李超重怎么收费
+yu ding bei qu xiao le zen me ban	预订被取消了怎么办
+lian cheng ji piao neng gai qian ma	联程机票能改签吗
+er tong ji piao zen me shou fei	儿童机票怎么收费
+ying er piao zen me mai	婴儿票怎么买
+ji piao bao han xing li ma	机票包含行李吗
+tui piao shou xu fei zen me suan	退票手续费怎么算
+gai qian hou neng tui piao ma	改签后能退票吗
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
