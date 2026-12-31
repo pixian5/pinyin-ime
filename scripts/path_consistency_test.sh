@@ -2483,6 +2483,31 @@ yang zhi xian bao si wang ma	养殖险保死亡吗
 chu lan liang zen me que ren	出栏量怎么确认
 nong xian bao fei shui chu	农险保费谁出
 shou zai mian ji he shi	受灾面积核实
+fen hong xian shi shen me	分红险是什么
+wan neng zhang hu jie suan li lv	万能账户结算利率
+xian jin jia zhi zen me suan	现金价值怎么算
+you yu qi tui bao kou qian ma	犹豫期退保扣钱吗
+jian bao xu yao shen me	减保需要什么
+bao di li lv shi duo shao	保底利率是多少
+yin bao chan pin neng mai ma	银保产品能买吗
+li cai xing bao xian feng xian da ma	理财型保险风险大吗
+zeng e shou xian shou yi	增额寿险收益
+nian jin bao xian duo jiu ling	年金保险多久领
+jiao fei fang shi you na xie	缴费方式有哪些
+jiao fei qi xian duo chang	缴费期限多长
+sheng cun jin shen me shi hou ling	生存金什么时候领
+shen gu bao xian jin zen me ling	身故保险金怎么领
+bao zhang cheng ben duo shao	保障成本多少
+wan neng xian xian jin jia zhi	万能险现金价值
+jie suan li lv hui bian ma	结算利率会变吗
+zhong zhi bao dan sun shi duo shao	终止保单损失多少
+jian bao neng hou hui ma	减保能后悔吗
+tou bao ren he bei bao xian ren qu bie	投保人和被保险人区别
+shou yi ren bian geng xu yao shen me	受益人变更需要什么
+yin hang dai li bao dan an quan ma	银行代理保单安全吗
+fen hong shi fou bao zheng	分红是否保证
+tui bao hou duo jiu dao zhang	退保后多久到账
+fu li jin e ru he ji suan	复利金额如何计算
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

@@ -3248,6 +3248,18 @@ check "v0.9.790 规则顺序：农作物手在→农作物受灾 必须先于 �
     bash -c 'awk "/inline void fix_agri_insurance_v790/,/^}/" cpp/pinyin_ime_cli.cpp | grep -n "手在\|如何保安" | head -2 | sed -n 1p | grep -q "农作物手在"'
 check "v0.9.790 反例：写抱怨（抱怨义）不进兜底（规则只认『写抱怨负责什么』整句）" \
     bash -c '! grep -qF "{\"写抱怨\"}, \"协保员\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.791 银保理财域规则函数在位并已接线（fix_bancassurance_v791 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_bancassurance_v791" cpp/pinyin_ime_cli.cpp && grep -qF "fix_bancassurance_v791(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.791 银保理财域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.791：银保与理财型产品域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.791 银保理财域抽样 5 条错形在位（引爆产品/理财性保险/剿匪期限/手艺人变更/福利金额）" \
+    bash -c 'grep -qF "引爆产品" cpp/pinyin_ime_cli.cpp && grep -qF "理财性保险" cpp/pinyin_ime_cli.cpp && grep -qF "剿匪期限" cpp/pinyin_ime_cli.cpp && grep -qF "手艺人变更" cpp/pinyin_ime_cli.cpp && grep -qF "福利金额" cpp/pinyin_ime_cli.cpp'
+check "v0.9.791 银保理财域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "fen hong xian shi shen me\nyin bao chan pin neng mai ma\nfu li jin e ru he ji suan\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "分红险是什么" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "银保产品能买吗" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "复利金额如何计算"'
+check "v0.9.791 反例：简报（briefing 义）不进兜底（规则只认『简报需要什么/简报能后悔吗』整句）" \
+    bash -c '! grep -qF "{\"简报\"}, \"减保\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.791 反例：受益（受益人义）不进兜底（规则只认整句『增额首先受益』）" \
+    bash -c '! grep -qF "{\"受益\"}, \"收益\"" cpp/pinyin_ime_cli.cpp'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

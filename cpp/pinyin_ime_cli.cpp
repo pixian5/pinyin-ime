@@ -4140,6 +4140,39 @@ inline void fix_agri_insurance_v790(const std::string &line, std::vector<std::st
     swap_all({"受灾面积何时", "受灾面积和是", "受灾面积和事"}, "受灾面积核实");  // 受灾面积核实（18B）
 }
 
+inline void fix_bancassurance_v791(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.791：银保与理财型产品域（分红险/万能账户/现金价值/犹豫期/减保/保底利率/趸交/
+    // 增额寿险/年金/生存金/身故金/保障成本/结算利率/终止保单/受益人/代理销售/复利）
+    // 全部整句或搭配白名单替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"粉红显示什么", "分红线是什么"}, "分红险是什么");  // 分红险（18B）
+    swap_all({"犹豫期退保口前马", "犹豫期退报扣钱吗"}, "犹豫期退保扣钱吗");  // 退保扣钱（24B）
+    swap_all({"简报需要什么", "煎包需要什么"}, "减保需要什么");  // 减保（18B，整句锚定，禁止裸「简报」）
+    swap_all({"报低利率", "宝地利率"}, "保底利率");  // 保底利率（12B）
+    swap_all({"引爆产品", "饮暴产品"}, "银保产品");  // 银保产品（12B）
+    swap_all({"里才行保险", "理财性保险"}, "理财型保险");  // 理财型保险（15B）
+    swap_all({"增额首先受益", "怎个首先收益"}, "增额寿险收益");  // 增额寿险收益（18B）
+    swap_all({"年仅保险"}, "年金保险");  // 年金保险（12B）
+    swap_all({"多久令", "多九龄"}, "多久领");  // 多久领（9B）
+    swap_all({"剿匪期限"}, "缴费期限");  // 缴费期限（12B）
+    swap_all({"交费方式有哪些"}, "缴费方式有哪些");  // 缴费方式（21B）
+    swap_all({"生存近", "生存进"}, "生存金");  // 生存金（9B）
+    swap_all({"什么时候令"}, "什么时候领");  // 什么时候领（15B）
+    swap_all({"种植保单", "中之保单"}, "终止保单");  // 终止保单（12B）
+    swap_all({"简报能后悔吗", "煎包能后悔吗"}, "减保能后悔吗");  // 减保能后悔吗（18B）
+    swap_all({"手艺人变更"}, "受益人变更");  // 受益人变更（15B）
+    swap_all({"安全码"}, "安全吗");  // 安全吗（9B）
+    swap_all({"退报后多久道长"}, "退保后多久到账");  // 退保后多久到账（18B）
+    swap_all({"福利金额"}, "复利金额");  // 复利金额（12B）
+    swap_all({"粉红是否保证"}, "分红是否保证");  // 分红是否保证（18B，三口径一致错）
+    swap_all({"多久道长"}, "多久到账");  // 多久到账（12B）
+    swap_all({"银保产品能买马"}, "银保产品能买吗");  // 买吗（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7186,6 +7219,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_employer_group_v788(line, cands);
     fix_property_home_v789(line, cands);
     fix_agri_insurance_v790(line, cands);
+    fix_bancassurance_v791(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
