@@ -3284,6 +3284,20 @@ check "v0.9.793 反例：举手表决不被打成拒收表决（真跑 CLI）" \
     bash -c 'tmp=$(mktemp -d); printf "ju shou biao jue tong guo\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && ! printf "%s\n" "$out" | grep -qF "拒收"'
 check "v0.9.793 反例：前手（票据义）不进兜底（规则只认「前手意义怎么处理」整句）" \
     bash -c '! grep -qF "{\"前手\"}, \"签收\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.794 电商售后物流域规则函数在位并已接线（fix_ecom_after_sale_v794 定义 + 调用）" \
+    bash -c 'grep -qF "inline void fix_ecom_after_sale_v794" cpp/pinyin_ime_cli.cpp && grep -qF "fix_ecom_after_sale_v794(line, cands)" cpp/pinyin_ime_cli.cpp'
+check "v0.9.794 电商售后物流域规则函数带域注释（防后续误删）" \
+    bash -c 'grep -qF "v0.9.794：电商售后与物流域" cpp/pinyin_ime_cli.cpp'
+check "v0.9.794 电商售后物流域抽样 5 条错形在位（近退款/云飞先/上家具发货/丢见/代售点）" \
+    bash -c 'grep -qF "近退款" cpp/pinyin_ime_cli.cpp && grep -qF "云飞先" cpp/pinyin_ime_cli.cpp && grep -qF "上家具发货怎么办" cpp/pinyin_ime_cli.cpp && grep -qF "丢见" cpp/pinyin_ime_cli.cpp && grep -qF "代售点" cpp/pinyin_ime_cli.cpp'
+check "v0.9.794 电商售后物流域实测 3 行三口径 0 差异（探针跑真 CLI，单跑批量都稳定）" \
+    bash -c 'tmp=$(mktemp -d); printf "qi tian wu li you zen me tui\nyun fei xian zen me pei\nyi zhan dai shou zen me qu\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | sed -n 1p | grep -qxF "七天无理由怎么退" && printf "%s\n" "$out" | sed -n 2p | grep -qxF "运费险怎么赔" && printf "%s\n" "$out" | sed -n 3p | grep -qxF "驿站代收怎么取"'
+check "v0.9.794 反例：保有（保有量义）不进兜底（规则只认『满减多少保有』整句）" \
+    bash -c '! grep -qF "{\"保有\"}, \"包邮\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.794 反例：失效（保单失效义）不进兜底（规则只认『售后失效』搭配）" \
+    bash -c '! grep -qF "{\"失效\"}, \"时效\"" cpp/pinyin_ime_cli.cpp'
+check "v0.9.794 反例：接入（接入 API 义）不进兜底（规则只认『平台接入怎么申请』整句）" \
+    bash -c '! grep -qF "{\"接入\"}, \"介入\"" cpp/pinyin_ime_cli.cpp'
 check "规则表等字节护栏（check_swap_len.py 未超基线 0，按 UTF-8 字节判等）" \
     python3 -S scripts/check_swap_len.py
 check "规则表等字节护栏自测（3 例）" \

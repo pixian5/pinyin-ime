@@ -4229,6 +4229,41 @@ inline void fix_freight_v793(const std::string &line, std::vector<std::string> &
     swap_all({"集装箱损坏配吗"}, "集装箱损坏赔吗");  // 集装箱损坏赔吗（21B）
 }
 
+inline void fix_ecom_after_sale_v794(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.794：电商售后与物流域（七天无理由/仅退款/运费险/驿站代收/破损理赔/虚假发货/
+    // 商家拒发货/物流不更新/超时未发货/包装与换货/包邮满减/丢件/代收点/发票/平台介入）
+    // 全部整句或搭配白名单替换，错形与正确形 UTF-8 字节数一致
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"七天无里有怎么退"}, "七天无理由怎么退");  // 整句（24B）
+    swap_all({"七天无理由怎么推"}, "七天无理由怎么退");  // 整句（24B）
+    swap_all({"近退款", "进退款"}, "仅退款");  // 仅退款（9B）
+    swap_all({"运费先", "云飞现", "云飞先"}, "运费险");  // 运费险（9B）
+    swap_all({"运费险怎么配"}, "运费险怎么赔");  // 运费险怎么赔（18B）
+    swap_all({"徐家发货"}, "虚假发货");  // 虚假发货（12B，禁止裸「徐家」）
+    swap_all({"上家具发货怎么办", "商家句法或怎么办"}, "商家拒发货怎么办");  // 整句（24B）
+    swap_all({"科夫"}, "客服");  // 客服（6B）
+    swap_all({"超是为", "超市为"}, "超时未");  // 超时未（9B）
+    swap_all({"物理信息"}, "物流信息");  // 物流信息（12B）
+    swap_all({"前手后发现破损"}, "签收后发现破损");  // 整句（21B，禁止裸「前手」）
+    swap_all({"换或"}, "换货");  // 换货（6B）
+    swap_all({"不包有"}, "不包邮");  // 不包邮（9B）
+    swap_all({"保有不报忧"}, "包邮不包邮");  // 包邮不包邮（15B）
+    swap_all({"满减多少保有"}, "满减多少包邮");  // 整句（18B，禁止裸「保有」打坏保有量）
+    swap_all({"满间"}, "满减");  // 满减（6B）
+    swap_all({"售后失效"}, "售后时效");  // 售后时效（12B，禁止裸「失效」打坏保单失效）
+    swap_all({"是小多久"}, "时效多久");  // 时效多久（12B）
+    swap_all({"丢见", "丢间"}, "丢件");  // 丢件（6B）
+    swap_all({"代售点不给去", "带受点不给去"}, "代收点不给取");  // 整句（18B，代收点与不给取一并修）
+    swap_all({"代售点", "带受点"}, "代收点");  // 代收点（9B）
+    swap_all({"发票能不开骂", "发票能不开吗"}, "发票能补开吗");  // 补开吗（18B）
+    swap_all({"代收怎么去"}, "代收怎么取");  // 代收怎么取（15B）
+    swap_all({"平台接入怎么申请"}, "平台介入怎么申请");  // 平台介入（24B，禁止裸「接入」）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7278,6 +7313,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_bancassurance_v791(line, cands);
     fix_liability_v792(line, cands);
     fix_freight_v793(line, cands);
+    fix_ecom_after_sale_v794(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

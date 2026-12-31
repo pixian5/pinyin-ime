@@ -1,3 +1,13 @@
+pinyin-ime (0.9.794-1) unstable; urgency=medium
+
+  * v0.9.794：电商售后与物流域 25 行探针三口径归零（fix_ecom_after_sale_v794）
+    - 七天无理由/仅退款/运费险/驿站代收/破损理赔/虚假发货/商家拒发货
+    - 物流信息/超时未发货/换货包装/包邮满减/丢件/代收点/发票/平台介入
+    - 首测 15 行差异，两轮修完 0/0/0；首版把「怎么推」误并入宽规则，已改为整句
+  * 期望表 2347 → 2372 条
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Thu, 31 Dec 2026 20:00:00 +0800
+
 pinyin-ime (0.9.793-1) unstable; urgency=medium
 
   * v0.9.793：货运险与物流险域 25 行探针三口径归零（fix_freight_v793）

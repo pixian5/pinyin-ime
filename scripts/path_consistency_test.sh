@@ -2558,6 +2558,31 @@ sun shi qing dan xu yao shen me	损失清单需要什么
 qian shou ren ju shou pei ma	签收人拒收赔吗
 zhong duan yun shu neng fou pei	中段运输能否赔
 suo pei xu yao duo jiu dao zhang	索赔需要多久到账
+qi tian wu li you zen me tui	七天无理由怎么退
+jin tui kuan shen me yi si	仅退款什么意思
+yun fei xian zen me pei	运费险怎么赔
+yi zhan dai shou zen me qu	驿站代收怎么取
+po sun li pei xu yao shen me	破损理赔需要什么
+xu jia fa huo neng tou su ma	虚假发货能投诉吗
+tui huo yun fei shei chu	退货运费谁出
+shang jia ju fa huo zen me ban	商家拒发货怎么办
+ping tai ke fu ru he lian xi	平台客服如何联系
+ding dan chao shi wei fa huo	订单超时未发货
+wu li xin xi bu geng xin	物流信息不更新
+qian shou hou fa xian po sun	签收后发现破损
+tui kuan duo jiu dao zhang	退款多久到账
+huan huo xu yao bao zhuang ma	换货需要包装吗
+zhi liang wen ti zen me zheng ming	质量问题怎么证明
+bao you bu bao you qu bie	包邮不包邮区别
+man jian duo shao bao you	满减多少包邮
+you hui quan zen me yong	优惠券怎么用
+ding dan bei qu xiao le	订单被取消了
+shou hou shi xiao duo jiu	售后时效多久
+kuai di diu jian zen me ban	快递丢件怎么办
+dai shou dian bu gei qu	代收点不给取
+fa piao neng bu kai ma	发票能补开吗
+zhi liang wen ti tui huo ru he shen qing	质量问题退货如何申请
+ping tai jie ru zen me shen qing	平台介入怎么申请
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
