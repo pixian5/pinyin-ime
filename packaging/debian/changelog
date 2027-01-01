@@ -1,3 +1,9 @@
+pinyin-ime (0.9.805-1) unstable; urgency=medium
+
+  * v0.9.805：健身与运动域 25 行探针三口径归零（fix_fitness_card_v805）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Fri, 01 Jan 2027 17:00:00 +0800
+
 pinyin-ime (0.9.804-1) unstable; urgency=medium
 
   * v0.9.804：驾校与学车域 25 行探针三口径归零（fix_driving_school_v804）

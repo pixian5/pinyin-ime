@@ -2833,6 +2833,31 @@ jia xiao shang ke yao da ka ma	驾校上课要打卡吗
 xue shi neng dai shua ma	学时能代刷吗
 hu ji di kao shi xu yao ju zhu zheng ma	户籍地考试需要居住证吗
 ju zhu zheng neng kao jia zhao ma	居住证能考驾照吗
+jian shen nian ka neng tui ma	健身年卡能退吗
+nian ka bu qu ke yi ting ma	年卡不去可以停吗
+nian ka neng zhuan rang ma	年卡能转让吗
+zhuan ka yao shou xu fei ma	转卡要手续费吗
+tuan ke neng tui fei ma	团课能退费吗
+si jiao ke neng tui ma	私教课能退吗
+si jiao ke duo shao qian yi jie	私教课多少钱一节
+yu jia ke zhou ka duo shao qian	瑜伽课周卡多少钱
+yu jia guan nian ka neng tui ma	瑜伽馆年卡能退吗
+you yong guan ban ka duo shao qian	游泳馆办卡多少钱
+jian shen fang pao lu le zen me ban	健身房跑路了怎么办
+nian ka guo qi neng yan qi ma	年卡过期能延期吗
+ting ka yao shou qian ma	停卡要收钱吗
+tui ka yao kou duo shao	退卡要扣多少
+jian shen jiao lian you zheng ma	健身教练有证吗
+si jiao ke neng gai qi ma	私教课能改期吗
+tuan ke yue bu shang zen me ban	团课约不上怎么办
+you yong guan yao bu yao dai yong mao	游泳馆要不要戴泳帽
+ban ka qian yao qian he tong ma	办卡前要签合同吗
+nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜
+tui ka yao dai shen fen zheng ma	退卡要带身份证吗
+si jiao ke neng zhuan gei bie ren ma	私教课能转给别人吗
+tuan ke ke yi yue duo jiu hou de	团课可以约多久后的
+jian shen nian ka neng yan qi ma	健身年卡能延期吗
+yu jia ke neng yan qi ma	瑜伽课能延期吗
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

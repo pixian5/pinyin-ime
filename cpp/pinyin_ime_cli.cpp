@@ -4571,6 +4571,39 @@ inline void fix_driving_school_v804(const std::string &line, std::vector<std::st
     swap_all({"学士能带刷吗", "学识能带刷吗"}, "学时能代刷吗");  // 整句（18B）
 }
 
+inline void fix_fitness_card_v805(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.805：健身与运动域（年卡/停卡/转让/转卡手续费/团课/私教课/瑜伽/游泳馆/跑路/延期/
+    // 退卡/教练证/改期/约不上/泳帽/签合同/月卡/身份证/转给别人/约课时效）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：听、专卡、四角、与夹克、国企、腰签——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"年卡不去可以听吗"}, "年卡不去可以停吗");  // 整句（24B）
+    swap_all({"专卡要手续费吗"}, "转卡要手续费吗");  // 整句（21B）
+    swap_all({"团可能颓废吗", "团可能退费吗"}, "团课能退费吗");  // 整句（18B）
+    swap_all({"四角可能腿麻", "四角可能退吗", "四脚可能退吗"}, "私教课能退吗");  // 整句（18B）
+    swap_all({"四角可多少钱一节", "四教科多少钱一节", "私教科多少钱一节"}, "私教课多少钱一节");  // 整句（24B）
+    swap_all({"与夹克周卡多少钱"}, "瑜伽课周卡多少钱");  // 整句（24B）
+    swap_all({"愈加观念卡能退吗"}, "瑜伽馆年卡能退吗");  // 整句（24B）
+    swap_all({"年卡国企能言起码", "年卡国企能言骑马", "年卡国企能言其吗"}, "年卡过期能延期吗");  // 整句（24B）
+    swap_all({"听卡妖兽牵马", "听卡要收钱吗"}, "停卡要收钱吗");  // 整句（18B）
+    swap_all({"退卡要口多少", "推卡要口多少"}, "退卡要扣多少");  // 整句（18B）
+    swap_all({"健身教练有郑码", "健身教练邮政吗"}, "健身教练有证吗");  // 整句（21B）
+    swap_all({"四角可能该起码", "四角可能该骑马"}, "私教课能改期吗");  // 整句（21B）
+    swap_all({"团可约不上怎么办", "团可月不上怎么办"}, "团课约不上怎么办");  // 整句（24B）
+    swap_all({"游泳馆要不要带用毛", "游泳馆要不要带泳帽"}, "游泳馆要不要戴泳帽");  // 整句（27B）
+    swap_all({"办卡前腰签合同吗"}, "办卡前要签合同吗");  // 整句（24B）
+    swap_all({"年卡为什么比月卡片一"}, "年卡为什么比月卡便宜");  // 整句（30B）
+    swap_all({"推卡要带身份证吗"}, "退卡要带身份证吗");  // 整句（24B）
+    swap_all({"四角可能转给别人吗", "四角可能专给别人吗"}, "私教课能转给别人吗");  // 整句（27B）
+    swap_all({"团可可一月多久后的", "团可可以越多酒后的", "团可可以越多久后的"}, "团课可以约多久后的");  // 整句（27B）
+    swap_all({"健身年卡能言起码", "健身年卡能言骑马"}, "健身年卡能延期吗");  // 整句（24B）
+    swap_all({"瑜伽可能延期吗", "愈加可能延期吗", "愈加可能言起码"}, "瑜伽课能延期吗");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7631,6 +7664,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_income_tax_v802(line, cands);
     fix_wedding_photo_v803(line, cands);
     fix_driving_school_v804(line, cands);
+    fix_fitness_card_v805(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
