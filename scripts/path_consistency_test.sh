@@ -2875,6 +2875,31 @@ xi yi ji tuo shui shi bai zen me ban	洗衣机脱水失败怎么办
 xi yi ji bu pai shui zen me ban	洗衣机不排水怎么办
 jia dian jiu huan xin zhe jie duo shao	家电旧换新折价多少
 jia dian wei xiu dian na li zhao	家电维修点哪里找
+yue sao duo shao qian yi ge yue	月嫂多少钱一个月
+zhu jia yue sao he bu zhu jia qu bie	住家月嫂和不住家区别
+yue sao yao ti qian duo jiu ding	月嫂要提前多久定
+yue sao zheng zen me cha	月嫂证怎么查
+bao mu gong zi yi ban duo shao	保姆工资一般多少
+zhong dian gong duo shao qian yi xiao shi	钟点工多少钱一小时
+bao jie da sao duo shao qian yi ci	保洁打扫多少钱一次
+kai huang bao jie zen me shou fei	开荒保洁怎么收费
+yu er sao he bao mu qu bie	育儿嫂和保姆区别
+yu ying shi yao kao zheng ma	育婴师要考证吗
+cui ru shi duo shao qian yi ci	催乳师多少钱一次
+chan hou kang fu shi zen me shou fei	产后康复师怎么收费
+hu gong yi tian duo shao qian	护工一天多少钱
+zhao bao mu yao qu na li	找保姆要去哪里
+jia zheng gong si zheng gui ma	家政公司正规吗
+jia zheng gong si yao kan shen me zheng	家政公司要看什么证
+bao mu bu man yi neng huan ma	保姆不满意能换吗
+ding yue sao yao qian he tong ma	定月嫂要签合同吗
+yue sao wei shen me bi bao mu gui	月嫂为什么比保姆贵
+bao jie ca bo li zen me shou fei	保洁擦玻璃怎么收费
+jia zheng fu wu you zhong jie fei ma	家政服务有中介费吗
+zhao gu lao ren bao mu duo shao qian	照顾老人保姆多少钱
+bao mu zhu jia hai shi bu zhu jia hao	保姆住家还是不住家好
+yue sao fu wu bao kuo na xie	月嫂服务包括哪些
+jia zheng bao jie yao dai gong ju ma	家政保洁要带工具吗
 kong tiao an zhuang fei duo shao qian	空调安装费多少钱
 ban ka qian yao qian he tong ma	办卡前要签合同吗
 nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜

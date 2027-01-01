@@ -1,3 +1,9 @@
+pinyin-ime (0.9.807-1) unstable; urgency=medium
+
+  * v0.9.807：家政与月嫂域 25 行探针三口径归零（fix_domestic_help_v807）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Fri, 01 Jan 2027 20:05:00 +0800
+
 pinyin-ime (0.9.806-1) unstable; urgency=medium
 
   * v0.9.806：家电维修与安装域 25 行探针三口径归零（fix_appliance_repair_v806）

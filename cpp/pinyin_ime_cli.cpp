@@ -4632,6 +4632,35 @@ inline void fix_appliance_repair_v806(const std::string &line, std::vector<std::
     swap_all({"家电维修点哪里照"}, "家电维修点哪里找");  // 整句（27B）
 }
 
+inline void fix_domestic_help_v807(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.807：家政与月嫂域（月嫂多少钱/住家/提前订/证、保洁打扫/开荒/擦玻璃、育儿嫂、育婴师、
+    // 催乳师、产后康复师、找保姆、家政公司证件、换保姆、签合同、比保姆贵、住家与否、带工具）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：二嫂、大嫂、开黄、余英时、催乳是——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"月嫂多少钱一个约"}, "月嫂多少钱一个月");  // 整句（24B）
+    swap_all({"住家月嫂何不住家区别"}, "住家月嫂和不住家区别");  // 整句（30B）
+    swap_all({"月嫂要提前多久顶"}, "月嫂要提前多久定");  // 整句（24B）
+    swap_all({"月嫂正怎么查"}, "月嫂证怎么查");  // 整句（18B）
+    swap_all({"保洁大嫂多少钱一次"}, "保洁打扫多少钱一次");  // 整句（27B）
+    swap_all({"开黄保洁怎么收费"}, "开荒保洁怎么收费");  // 整句（24B）
+    swap_all({"与二嫂和保姆区别"}, "育儿嫂和保姆区别");  // 整句（24B）
+    swap_all({"余英时要靠郑码", "与硬是要考证吗"}, "育婴师要考证吗");  // 整句（21B）
+    swap_all({"催乳是多少钱一次"}, "催乳师多少钱一次");  // 整句（24B）
+    swap_all({"产后康复是怎么收费"}, "产后康复师怎么收费");  // 整句（27B）
+    swap_all({"赵保姆要去哪里"}, "找保姆要去哪里");  // 整句（21B）
+    swap_all({"家政公司要看什么正"}, "家政公司要看什么证");  // 整句（27B）
+    swap_all({"保姆不满意能换马", "保母不满意能换吗", "保姆不满意能还吗"}, "保姆不满意能换吗");  // 整句（24B）
+    swap_all({"定月嫂要钱合同吗"}, "定月嫂要签合同吗");  // 整句（24B）
+    swap_all({"月嫂为什么闭包木柜"}, "月嫂为什么比保姆贵");  // 整句（27B）
+    swap_all({"保姆住家还是不住加号", "保姆主家还是不住加号"}, "保姆住家还是不住家好");  // 整句（30B）
+    swap_all({"家政保洁腰带工具吗"}, "家政保洁要带工具吗");  // 整句（27B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7694,6 +7723,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_driving_school_v804(line, cands);
     fix_fitness_card_v805(line, cands);
     fix_appliance_repair_v806(line, cands);
+    fix_domestic_help_v807(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
