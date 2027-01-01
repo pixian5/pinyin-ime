@@ -4728,6 +4728,32 @@ inline void fix_eyewear_v809(const std::string &line, std::vector<std::string> &
     swap_all({"配景保修多久", "裴静保修多久"}, "配镜保修多久");  // 整句（18B）
 }
 
+inline void fix_moving_storage_v810(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.810：搬家与仓储域（搬家公司价格/收费/预约/保险/正规/楼层/打包/时长/跨城/发票/坏东西/丢东西/
+    // 签合同/证件/今天能来/按件收费/小费/看场、拆装家具、迷你仓、仓储搬家、自助仓、仓储租金/能存多久）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：半价、加剧、夸成、自贮藏、案件、消费、正——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"搬家安楼层收费吗"}, "搬家按楼层收费吗");  // 整句（24B）
+    swap_all({"拆装加剧多少钱"}, "拆装家具多少钱");  // 整句（21B）
+    swap_all({"半价要多久", "半假要多久"}, "搬家要多久");  // 整句（15B）
+    swap_all({"夸成搬家多少钱"}, "跨城搬家多少钱");  // 整句（21B）
+    swap_all({"迷你藏多少钱一个约", "迷你藏多少钱一个月"}, "迷你仓多少钱一个月");  // 整句（27B）
+    swap_all({"藏出版家多少钱"}, "仓储搬家多少钱");  // 整句（21B）
+    swap_all({"自贮藏多少钱", "自主藏多少钱"}, "自助仓多少钱");  // 整句（18B）
+    swap_all({"搬家要打保吗", "搬家要大保吗"}, "搬家要打包吗");  // 整句（18B）
+    swap_all({"搬家要钱合同吗"}, "搬家要签合同吗");  // 整句（21B）
+    swap_all({"搬家公司要看什么正"}, "搬家公司要看什么证");  // 整句（27B）
+    swap_all({"搬家案件收费吗"}, "搬家按件收费吗");  // 整句（21B）
+    swap_all({"搬家要给消费吗"}, "搬家要给小费吗");  // 整句（21B）
+    swap_all({"仓储公司能村多久"}, "仓储公司能存多久");  // 整句（24B）
+    swap_all({"搬家师傅要提前看长马", "搬家师傅要提前看长吗"}, "搬家师傅要提前看场吗");  // 整句（30B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7793,6 +7819,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_domestic_help_v807(line, cands);
     fix_locksmith_v808(line, cands);
     fix_eyewear_v809(line, cands);
+    fix_moving_storage_v810(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

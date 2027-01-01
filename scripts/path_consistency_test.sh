@@ -2950,6 +2950,31 @@ lao hua yan jing yao dai ma	老花眼镜要戴吗
 zhe jia yan jing dian zheng gui ma	这家眼镜店正规吗
 yan jing dai jiu le hui jia shen du shu ma	眼镜戴久了会加深度数吗
 pei jing bao xiu duo jiu	配镜保修多久
+ban jia gong si duo shao qian	搬家公司多少钱
+ban jia zen me shou fei	搬家怎么收费
+ban jia yao ti qian yu yue ma	搬家要提前预约吗
+ban jia yao mai bao xian ma	搬家要买保险吗
+ban jia gong si zheng gui ma	搬家公司正规吗
+ban jia an lou ceng shou fei ma	搬家按楼层收费吗
+ban jia da bao duo shao qian	搬家打包多少钱
+chai zhuang jia ju duo shao qian	拆装家具多少钱
+ban jia yao duo jiu	搬家要多久
+kua cheng ban jia duo shao qian	跨城搬家多少钱
+ban jia yao kai fa piao ma	搬家要开发票吗
+ban jia dong xi huai le zen me ban	搬家东西坏了怎么办
+ban jia diu le dong xi zen me ban	搬家丢了东西怎么办
+mi ni cang duo shao qian yi ge yue	迷你仓多少钱一个月
+cang chu ban jia duo shao qian	仓储搬家多少钱
+zi zhu cang duo shao qian	自助仓多少钱
+cang chu zu jin zen me suan	仓储租金怎么算
+ban jia yao da bao ma	搬家要打包吗
+ban jia yao qian he tong ma	搬家要签合同吗
+ban jia gong si yao kan shen me zheng	搬家公司要看什么证
+ban jia jin tian neng lai ma	搬家今天能来吗
+ban jia an jian shou fei ma	搬家按件收费吗
+ban jia yao gei xiao fei ma	搬家要给小费吗
+cang chu gong si neng cun duo jiu	仓储公司能存多久
+ban jia shi fu yao ti qian kan chang ma	搬家师傅要提前看场吗
 kong tiao an zhuang fei duo shao qian	空调安装费多少钱
 ban ka qian yao qian he tong ma	办卡前要签合同吗
 nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜

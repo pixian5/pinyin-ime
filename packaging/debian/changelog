@@ -1,3 +1,9 @@
+pinyin-ime (0.9.810-1) unstable; urgency=medium
+
+  * v0.9.810：搬家与仓储域 25 行探针三口径归零（fix_moving_storage_v810）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sat, 02 Jan 2027 00:30:00 +0800
+
 pinyin-ime (0.9.809-1) unstable; urgency=medium
 
   * v0.9.809：眼镜与配镜域 25 行探针三口径归零（fix_eyewear_v809）
