@@ -2851,6 +2851,31 @@ jian shen jiao lian you zheng ma	健身教练有证吗
 si jiao ke neng gai qi ma	私教课能改期吗
 tuan ke yue bu shang zen me ban	团课约不上怎么办
 you yong guan yao bu yao dai yong mao	游泳馆要不要戴泳帽
+xi yi ji bu zhuan le zen me xiu	洗衣机不转了怎么修
+xi yi ji lou shui zen me ban	洗衣机漏水怎么办
+xi yi ji qing xi duo shao qian	洗衣机清洗多少钱
+xi yi ji bao xiu ji nian	洗衣机保修几年
+bing xiang bu zhi leng zen me xiu	冰箱不制冷怎么修
+bing xiang chu shuang zen me ban	冰箱除霜怎么办
+kong tiao jia fu duo shao qian	空调加氟多少钱
+kong tiao qing xi duo shao qian	空调清洗多少钱
+re shui qi da bu zhao huo zen me ban	热水器打不着火怎么办
+you yan ji bu xi yan zen me xiu	油烟机不吸烟怎么修
+jia dian wei xiu shang men fei duo shao	家电维修上门费多少
+jia dian bao xiu qi duo jiu	家电保修期多久
+bao xiu qi nei wei xiu shou qian ma	保修期内维修收钱吗
+jia dian wei xiu yao fa piao ma	家电维修要发票吗
+wei bo lu bu jia re zen me xiu	微波炉不加热怎么修
+dian fan guo bu tiao zen me ban	电饭锅不跳怎么办
+xiao du gui bu gong zuo zen me ban	消毒柜不工作怎么办
+jing hua qi huan lv xin duo shao qian	净化器换滤芯多少钱
+kong tiao wai ji zao yin da zen me ban	空调外机噪音大怎么办
+kong tiao bu zhi re zen me hui shi	空调不制热怎么回事
+xi yi ji tuo shui shi bai zen me ban	洗衣机脱水失败怎么办
+xi yi ji bu pai shui zen me ban	洗衣机不排水怎么办
+jia dian jiu huan xin zhe jie duo shao	家电旧换新折价多少
+jia dian wei xiu dian na li zhao	家电维修点哪里找
+kong tiao an zhuang fei duo shao qian	空调安装费多少钱
 ban ka qian yao qian he tong ma	办卡前要签合同吗
 nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜
 tui ka yao dai shen fen zheng ma	退卡要带身份证吗

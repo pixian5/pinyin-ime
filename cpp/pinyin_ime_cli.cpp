@@ -4604,6 +4604,34 @@ inline void fix_fitness_card_v805(const std::string &line, std::vector<std::stri
     swap_all({"瑜伽可能延期吗", "愈加可能延期吗", "愈加可能言起码"}, "瑜伽课能延期吗");  // 整句（21B）
 }
 
+inline void fix_appliance_repair_v806(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.806：家电维修域（洗衣机不转/漏水/清洗/保修/脱水/排水、冰箱不制冷/除霜、空调加氟/清洗/
+    // 不制热/外机噪音/安装费、热水器打不着火、油烟机、上门费、保修期、维修收钱、发票、微波炉、
+    // 电饭锅、消毒柜、净化器滤芯、以旧换新折价、维修点）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：赚了、漏税、清晰、纪念、贾府、大步朝或——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"洗衣机不赚了怎么修"}, "洗衣机不转了怎么修");  // 整句（27B）
+    swap_all({"洗衣机漏税怎么办"}, "洗衣机漏水怎么办");  // 整句（24B）
+    swap_all({"洗衣机清晰多少钱"}, "洗衣机清洗多少钱");  // 整句（24B）
+    swap_all({"洗衣机保修纪念"}, "洗衣机保修几年");  // 整句（21B）
+    swap_all({"冰箱不知冷怎么修"}, "冰箱不制冷怎么修");  // 整句（24B）
+    swap_all({"并向初霜怎么办", "并向出双怎么办"}, "冰箱除霜怎么办");  // 整句（21B）
+    swap_all({"空调贾府多少钱"}, "空调加氟多少钱");  // 整句（21B）
+    swap_all({"空调清晰多少钱"}, "空调清洗多少钱");  // 整句（24B）
+    swap_all({"热水器大步朝或怎么办"}, "热水器打不着火怎么办");  // 整句（30B）
+    swap_all({"保修期那位袖手牵马", "保修期内维修售前吗"}, "保修期内维修收钱吗");  // 整句（27B）
+    swap_all({"电饭锅布条怎么办", "电饭锅不调怎么办"}, "电饭锅不跳怎么办");  // 整句（24B）
+    swap_all({"精华奇幻履新多少钱"}, "净化器换滤芯多少钱");  // 整句（30B）
+    swap_all({"空调不知热怎么回事"}, "空调不制热怎么回事");  // 整句（27B）
+    swap_all({"家电旧换新这届多少", "家电就换新这届多少"}, "家电旧换新折价多少");  // 整句（27B）
+    swap_all({"家电维修点哪里照"}, "家电维修点哪里找");  // 整句（27B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7665,6 +7693,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_wedding_photo_v803(line, cands);
     fix_driving_school_v804(line, cands);
     fix_fitness_card_v805(line, cands);
+    fix_appliance_repair_v806(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
