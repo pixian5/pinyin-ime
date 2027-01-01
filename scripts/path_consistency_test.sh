@@ -2758,6 +2758,31 @@ gong shang ren ding zen me ban	工伤认定怎么办
 gong shang pei chang zen me suan	工伤赔偿怎么算
 gong shang ren ding yao duo jiu	工伤认定要多久
 jia ban fei bu gei zen me ban	加班费不给怎么办
+ge shui zhuan xiang fu jia kou chu zen me bao	个税专项附加扣除怎么报
+zhuan xiang fu jia kou chu you na ji xiang	专项附加扣除有哪几项
+fang dai li xi neng kou duo shao	房贷利息能扣多少
+zhu fang zu jin neng kou duo shao	住房租金能扣多少
+shan yang lao ren neng kou duo shao	赡养老人能扣多少
+ji xu jiao yu neng kou duo shao	继续教育能扣多少
+da bing yi liao zen me kou	大病医疗怎么扣
+nian zhong jiang zen me suan shui	年终奖怎么算税
+nian zhong jiang dan du ji shui ma	年终奖单独计税吗
+ge shui qi zheng dian shi duo shao	个税起征点是多少
+ge shui hui suan qing jiao zen me ban	个税汇算清缴怎么办
+tui shui zen me shen qing	退税怎么申请
+bu shui yao jiao zhi na jin ma	补税要交滞纳金吗
+ge ren suo de shui zen me suan	个人所得税怎么算
+wu xian yi jin neng kou shui ma	五险一金能扣税吗
+zhuan xiang kou chu zen me tian bao	专项扣除怎么填报
+ge shui ruan jian zen me tui shui	个税软件怎么退税
+nian zhong jiang fa duo shao ge shui	年终奖发多少个税
+ying you er zhao gu kou chu duo shao	婴幼儿照护扣除多少
+zi nv jiao yu kou chu duo shao	子女教育扣除多少
+nian zhong jiang he bing ji shui he suan ma	年终奖合并计税合算吗
+ge shui duo jiao le zen me tui	个税多交了怎么退
+ge shui shen bao bu dui zen me ban	个税申报不对怎么办
+ge shui na shui ren shi shen me	个税纳税人是什么
+ge shui zhuan xiang kou chu yao fa piao ma	个税专项扣除要发票吗
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

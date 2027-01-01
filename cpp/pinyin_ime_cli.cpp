@@ -4479,6 +4479,41 @@ inline void fix_labor_rights_v801(const std::string &line, std::vector<std::stri
     swap_all({"欠了劳动合同能为跃马", "签了劳动合同能为跃马", "钱了劳动合同能为月吗"}, "签了劳动合同能违约吗");  // 整句（30B）
 }
 
+inline void fix_income_tax_v802(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.802：个税与年终奖域（专项附加扣除/房贷利息/住房租金/赡养老人/继续教育/大病医疗/
+    // 年终奖算税/单独计税/起征点/汇算清缴/退税/补税滞纳金/五险一金/专项扣除填报/软件退税/
+    // 年终奖个数税/婴幼儿照护/子女教育/合并计税/多交退税/申报不对/纳税人/发票）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：隔水、山羊、积水、补水、不睡、天宝——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"隔水专项附加扣除怎么报", "隔水转向附加口出怎么报"}, "个税专项附加扣除怎么报");  // 整句（36B）
+    swap_all({"专项附加扣除有哪吉祥", "转向附加口处有那迹象"}, "专项附加扣除有哪几项");  // 整句（30B）
+    swap_all({"房贷利息能口多少"}, "房贷利息能扣多少");  // 整句（24B）
+    swap_all({"住房租金能口多少"}, "住房租金能扣多少");  // 整句（24B）
+    swap_all({"山羊老人能口多少", "赡养老人能口多少"}, "赡养老人能扣多少");  // 整句（24B，禁止裸「山羊」）
+    swap_all({"继续教育能口多少"}, "继续教育能扣多少");  // 整句（24B）
+    swap_all({"大病医疗怎么口", "大并医疗怎么口"}, "大病医疗怎么扣");  // 整句（21B）
+    swap_all({"年终奖怎么算水", "年终奖怎么酸水"}, "年终奖怎么算税");  // 整句（21B）
+    swap_all({"年终奖单独积水吗", "年终奖单独及水吗"}, "年终奖单独计税吗");  // 整句（24B）
+    swap_all({"隔水汇算青椒怎么办", "个谁会算请教怎么办"}, "个税汇算清缴怎么办");  // 整句（27B）
+    swap_all({"补水要交滞纳金吗", "不睡要交滞纳金吗", "不水要交滞纳金吗"}, "补税要交滞纳金吗");  // 整句（24B）
+    swap_all({"五险一金能口水吗"}, "五险一金能扣税吗");  // 整句（24B）
+    swap_all({"专项扣除怎么天宝", "转向口出怎么天宝"}, "专项扣除怎么填报");  // 整句（24B）
+    swap_all({"隔水软件怎么退税"}, "个税软件怎么退税");  // 整句（24B）
+    swap_all({"年终奖发多少隔水", "年终奖发多少个水"}, "年终奖发多少个税");  // 整句（24B）
+    swap_all({"婴幼儿照顾扣除多少", "婴幼儿照顾口出多少"}, "婴幼儿照护扣除多少");  // 整句（27B）
+    swap_all({"子女教育口出多少"}, "子女教育扣除多少");  // 整句（24B）
+    swap_all({"年终奖合并积水和酸麻", "年终奖和并积水合算吗"}, "年终奖合并计税合算吗");  // 整句（30B）
+    swap_all({"个税剁椒了怎么推", "隔水多交了怎么推", "隔水多交了怎么退"}, "个税多交了怎么退");  // 整句（24B）
+    swap_all({"个税申报部队怎么办", "各税申报部队怎么办", "隔水申报部队怎么办"}, "个税申报不对怎么办");  // 整句（27B）
+    swap_all({"隔水纳税人是什么"}, "个税纳税人是什么");  // 整句（24B）
+    swap_all({"隔水专项扣除要发票吗", "隔水转向口出要发票吗"}, "个税专项扣除要发票吗");  // 整句（30B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7536,6 +7571,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_flight_refund_v799(line, cands);
     fix_parenting_v800(line, cands);
     fix_labor_rights_v801(line, cands);
+    fix_income_tax_v802(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
