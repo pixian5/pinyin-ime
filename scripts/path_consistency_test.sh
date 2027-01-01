@@ -2734,6 +2734,31 @@ bao bao duo da neng chi yan	宝宝多大能吃盐
 bao bao chang ya zen me ban	宝宝长牙怎么办
 bao bao da yi miao fa shao zen me ban	宝宝打疫苗发烧怎么办
 
+bing jia you xin shui ma	病假有薪水吗
+bing jia gong zi zen me suan	病假工资怎么算
+chan jia duo shao tian	产假多少天
+pei chan jia duo shao tian	陪产假多少天
+jia ban fei zen me suan	加班费怎么算
+zhou mo jia ban ji bei	周末加班几倍
+fa ding jie jia ri jia ban ji bei	法定节假日加班几倍
+nian jia mei xiu wan zen me ban	年假没休完怎么办
+nian jia bu xiu neng zhe xian ma	年假不休能折现吗
+tiao xiu neng yong duo jiu	调休能用多久
+li zhi zheng ming zen me kai	离职证明怎么开
+jing ji bu chang zen me suan	经济补偿怎么算
+shi yong qi neng yan chang duo jiu	试用期能延长多久
+shi yong qi gong zi duo shao	试用期工资多少
+bei jie gu le zen me ban	被解雇了怎么办
+qing bing jia yao kou qian ma	请病假要扣钱吗
+hun jia you ji tian	婚假有几天
+sang jia you ji tian	丧假有几天
+bu ru qi neng ci tui ma	哺乳期能辞退吗
+qian le lao dong he tong neng wei yue ma	签了劳动合同能违约吗
+lao dong zhong cai zen me shen qing	劳动仲裁怎么申请
+gong shang ren ding zen me ban	工伤认定怎么办
+gong shang pei chang zen me suan	工伤赔偿怎么算
+gong shang ren ding yao duo jiu	工伤认定要多久
+jia ban fei bu gei zen me ban	加班费不给怎么办
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

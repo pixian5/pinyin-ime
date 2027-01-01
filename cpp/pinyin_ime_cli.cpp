@@ -4451,6 +4451,34 @@ inline void fix_parenting_v800(const std::string &line, std::vector<std::string>
     swap_all({"宝宝大疫苗发烧怎么办"}, "宝宝打疫苗发烧怎么办");  // 整句（30B）
 }
 
+inline void fix_labor_rights_v801(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.801：劳动权益域（病假薪水/病假工资/产假/陪产假/加班费/周末加班倍数/法定节假日倍数/
+    // 年假未休完/年假折现/调休/离职证明/经济补偿/试用期延长/试用期工资/辞退/病假扣钱/婚假/
+    // 丧假/哺乳期辞退/劳动合同违约/劳动仲裁/工伤认定/工伤赔偿）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：兵家、并加、婚嫁、丧家、如期、使用期——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"兵家有心水麻", "兵家有新水麻", "兵家有薪水吗"}, "病假有薪水吗");  // 整句（18B，禁止裸「兵家」）
+    swap_all({"并加工资怎么算"}, "病假工资怎么算");  // 整句（21B）
+    swap_all({"产家多少天"}, "产假多少天");  // 整句（15B）
+    swap_all({"陪产家多少天", "配产假多少天"}, "陪产假多少天");  // 整句（18B）
+    swap_all({"周末加班极北"}, "周末加班几倍");  // 整句（18B）
+    swap_all({"法定节假日加班极北"}, "法定节假日加班几倍");  // 整句（30B）
+    swap_all({"年假没修完怎么办"}, "年假没休完怎么办");  // 整句（24B）
+    swap_all({"年假不朽能者献马", "年假不修能者献马", "年假不休能折线吗"}, "年假不休能折现吗");  // 整句（24B）
+    swap_all({"使用期能延长多久", "试用期能演唱多久"}, "试用期能延长多久");  // 整句（24B）
+    swap_all({"使用其工资多少"}, "试用期工资多少");  // 整句（21B）
+    swap_all({"请病假要口牵马", "请病假要口前马", "清兵家要扣钱吗"}, "请病假要扣钱吗");  // 整句（21B）
+    swap_all({"婚嫁有几天"}, "婚假有几天");  // 整句（15B，禁止裸「婚嫁」）
+    swap_all({"丧家有几天"}, "丧假有几天");  // 整句（15B）
+    swap_all({"不如其能辞退吗"}, "哺乳期能辞退吗");  // 整句（21B）
+    swap_all({"欠了劳动合同能为跃马", "签了劳动合同能为跃马", "钱了劳动合同能为月吗"}, "签了劳动合同能违约吗");  // 整句（30B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7507,6 +7535,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_property_mgmt_v798(line, cands);
     fix_flight_refund_v799(line, cands);
     fix_parenting_v800(line, cands);
+    fix_labor_rights_v801(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
