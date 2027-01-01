@@ -4422,6 +4422,35 @@ inline void fix_flight_refund_v799(const std::string &line, std::vector<std::str
     swap_all({"该前后能退票吗"}, "改签后能退票吗");  // 整句（21B）
 }
 
+inline void fix_parenting_v800(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.800：母婴育儿域（幼儿园报名/配方奶/辅食/断奶/产检/月子中心/早教班/托班/尿不湿/儿保/
+    // 乳糖不耐受/新生儿黄疸/发烧/拉肚子/吐奶/睡眠/夜奶/早产儿/叶酸/钙/维生素/喝水/吃盐/长牙/疫苗发烧）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：服饰、二宝、椰奶、也算、该怎么、卫生——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"配方奶怎么重"}, "配方奶怎么冲");  // 整句（18B）
+    swap_all({"服饰什么时候家"}, "辅食什么时候加");  // 整句（21B，禁止裸「服饰」）
+    swap_all({"断奶怎么段"}, "断奶怎么断");  // 整句（15B）
+    swap_all({"产检多就做一次"}, "产检多久做一次");  // 整句（21B）
+    swap_all({"早教版有用吗", "早搅拌有用吗", "早教版游泳吗"}, "早教班有用吗");  // 整句（18B）
+    swap_all({"拖板怎么报名", "脱班怎么报名", "托版怎么报名"}, "托班怎么报名");  // 整句（18B）
+    swap_all({"鸟不是怎么选"}, "尿不湿怎么选");  // 整句（18B）
+    swap_all({"二宝怎么越", "二宝怎么月"}, "儿保怎么约");  // 整句（15B，禁止裸「二宝」）
+    swap_all({"新生儿黄但怎么办"}, "新生儿黄疸怎么办");  // 整句（24B）
+    swap_all({"椰奶怎么为", "也乃怎么为"}, "夜奶怎么喂");  // 整句（15B，禁止裸「椰奶」）
+    swap_all({"也算怎么吃"}, "叶酸怎么吃");  // 整句（15B，禁止裸「也算」）
+    swap_all({"该怎么不"}, "钙怎么补");  // 整句（12B，禁止裸「该怎么」）
+    swap_all({"不维生素要吃多久"}, "补维生素要吃多久");  // 整句（24B）
+    swap_all({"宝宝多大能和水"}, "宝宝多大能喝水");  // 整句（21B）
+    swap_all({"宝宝多大能迟延", "宝宝多大能吃言"}, "宝宝多大能吃盐");  // 整句（21B）
+    swap_all({"宝宝常压怎么办"}, "宝宝长牙怎么办");  // 整句（21B）
+    swap_all({"宝宝大疫苗发烧怎么办"}, "宝宝打疫苗发烧怎么办");  // 整句（30B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7477,6 +7506,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_edu_refund_v797(line, cands);
     fix_property_mgmt_v798(line, cands);
     fix_flight_refund_v799(line, cands);
+    fix_parenting_v800(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

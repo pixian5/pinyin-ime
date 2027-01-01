@@ -2708,6 +2708,32 @@ ying er piao zen me mai	婴儿票怎么买
 ji piao bao han xing li ma	机票包含行李吗
 tui piao shou xu fei zen me suan	退票手续费怎么算
 gai qian hou neng tui piao ma	改签后能退票吗
+you er yuan bao ming yao shen me cai liao	幼儿园报名要什么材料
+pei fang nai zen me chong	配方奶怎么冲
+fu shi shen me shi hou jia	辅食什么时候加
+duan nai zen me duan	断奶怎么断
+chan jian duo jiu zuo yi ci	产检多久做一次
+yue zi zhong xin duo shao qian	月子中心多少钱
+zao jiao ban you yong ma	早教班有用吗
+tuo ban zen me bao ming	托班怎么报名
+niao bu shi zen me xuan	尿不湿怎么选
+er bao zen me yue	儿保怎么约
+ru tang bu nai shou zen me ban	乳糖不耐受怎么办
+xin sheng er huang dan zen me ban	新生儿黄疸怎么办
+bao bao fa shao zen me ban	宝宝发烧怎么办
+bao bao la du zi zen me ban	宝宝拉肚子怎么办
+bao bao tu nai zen me ban	宝宝吐奶怎么办
+bao bao shui mian shi jian duo jiu	宝宝睡眠时间多久
+ye nai zen me wei	夜奶怎么喂
+zao chan er zen me zhao gu	早产儿怎么照顾
+ye suan zen me chi	叶酸怎么吃
+gai zen me bu	钙怎么补
+bu wei sheng su yao chi duo jiu	补维生素要吃多久
+bao bao duo da neng he shui	宝宝多大能喝水
+bao bao duo da neng chi yan	宝宝多大能吃盐
+bao bao chang ya zen me ban	宝宝长牙怎么办
+bao bao da yi miao fa shao zen me ban	宝宝打疫苗发烧怎么办
+
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
