@@ -3000,6 +3000,31 @@ mao bu chi dong xi zen me ban	猫不吃东西怎么办
 gou la xi zen me ban	狗拉稀怎么办
 mao da pen ti zen me ban	猫打喷嚏怎么办
 chong wu da zhen duo shao qian	宠物打针多少钱
+li fa duo shao qian	理发多少钱
+jian tou fa duo shao qian	剪头发多少钱
+tang tou fa duo shao qian	烫头发多少钱
+ran tou fa duo shao qian	染头发多少钱
+li fa dian na jia hao	理发店哪家好
+xi jian duo shao qian	洗剪多少钱
+xi jian chui duo shao qian	洗剪吹多少钱
+la zhi duo shao qian	拉直多少钱
+li fa yao yu yue ma	理发要预约吗
+ran fa duo shao qian	染发多少钱
+tang fa duo shao qian	烫发多少钱
+ran fa hou duo jiu bu neng xi tou	染发后多久不能洗头
+tang fa hou neng bao chi duo jiu	烫发后能保持多久
+li fa dian shua ka hua suan ma	理发店刷卡划算吗
+jian fa duo shao qian	剪发多少钱
+liu hai jian duo shao qian	刘海剪多少钱
+li fa neng shua yi bao ka ma	理发能刷医保卡吗
+ran fa hui ci ji tou pi ma	染发会刺激头皮吗
+tang fa shang tou fa ma	烫发伤头发吗
+li fa dian ban ka hua suan ma	理发店办卡划算吗
+jian tou fa yao xi tou ma	剪头发要洗头吗
+li fa dian ji dian guan men	理发店几点关门
+xiao hai li fa duo shao qian	小孩理发多少钱
+ju you duo shao qian	焗油多少钱
+li fa qian yao xi tou ma	理发前要洗头吗
 kong tiao an zhuang fei duo shao qian	空调安装费多少钱
 ban ka qian yao qian he tong ma	办卡前要签合同吗
 nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜

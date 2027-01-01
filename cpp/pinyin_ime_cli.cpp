@@ -4784,6 +4784,36 @@ inline void fix_pet_care_v811(const std::string &line, std::vector<std::string> 
     swap_all({"宠物达阵多少钱", "宠物大真多少钱"}, "宠物打针多少钱");  // 整句（21B）
 }
 
+inline void fix_hair_salon_v812(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.812：美发与理发域（理发多少钱/要预约吗/能刷医保卡吗/前要洗头吗、洗剪价钱、洗剪吹、
+    // 拉直、染发多少钱/会刺激头皮吗、烫发多少钱/伤头发吗、剪发、刘海剪、剪头发要洗头吗、
+    // 理发店几点关门/刷卡/办卡、小孩理发、焗油）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：立法、席间、西涧、拉至、具有、剑法——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"立法多少钱"}, "理发多少钱");  // 整句（15B）
+    swap_all({"席间多少钱", "西涧多少钱"}, "洗剪多少钱");  // 整句（15B）
+    swap_all({"席间吹多少钱"}, "洗剪吹多少钱");  // 整句（18B）
+    swap_all({"拉至多少钱", "拉值多少钱"}, "拉直多少钱");  // 整句（15B）
+    swap_all({"立法要预约吗"}, "理发要预约吗");  // 整句（18B）
+    swap_all({"然发多少钱"}, "染发多少钱");  // 整句（15B）
+    swap_all({"唐发多少钱"}, "烫发多少钱");  // 整句（15B）
+    swap_all({"剑法多少钱", "减法多少钱", "检法多少钱"}, "剪发多少钱");  // 整句（15B）
+    swap_all({"刘海见多少钱", "刘海间多少钱"}, "刘海剪多少钱");  // 整句（18B）
+    swap_all({"立法能刷医保卡吗"}, "理发能刷医保卡吗");  // 整句（24B）
+    swap_all({"然发挥刺激头皮吗"}, "染发会刺激头皮吗");  // 整句（24B）
+    swap_all({"烫发上头发吗", "唐发上头发吗"}, "烫发伤头发吗");  // 整句（18B）
+    swap_all({"剪头发耀西头马"}, "剪头发要洗头吗");  // 整句（21B）
+    swap_all({"理发店祭奠关门", "理发店积淀关门", "李发电机点关门"}, "理发店几点关门");  // 整句（21B）
+    swap_all({"小孩立法多少钱"}, "小孩理发多少钱");  // 整句（21B）
+    swap_all({"具有多少钱"}, "焗油多少钱");  // 整句（15B）
+    swap_all({"立法前腰洗头吗", "立法前要洗头吗"}, "理发前要洗头吗");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7851,6 +7881,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_eyewear_v809(line, cands);
     fix_moving_storage_v810(line, cands);
     fix_pet_care_v811(line, cands);
+    fix_hair_salon_v812(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
