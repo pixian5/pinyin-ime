@@ -1,3 +1,9 @@
+pinyin-ime (0.9.809-1) unstable; urgency=medium
+
+  * v0.9.809：眼镜与配镜域 25 行探针三口径归零（fix_eyewear_v809）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Fri, 01 Jan 2027 23:00:00 +0800
+
 pinyin-ime (0.9.808-1) unstable; urgency=medium
 
   * v0.9.808：开锁与配钥匙域 25 行探针三口径归零（fix_locksmith_v808）

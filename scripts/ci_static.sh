@@ -3474,6 +3474,22 @@ check "v0.9.808 反例：「我要开发票」不被「开所要开发票吗」�
     bash -c 'tmp=$(mktemp -d); printf "wo yao kai fa piao\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "我要开发票"'
 check "v0.9.808 反例：「这个门锁很结实」不被「宦门所多少钱」规则误伤（规则只认整句）" \
     bash -c 'tmp=$(mktemp -d); printf "zhe ge men suo hen jie shi\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "这个门锁很结实"'
+check "v0.9.809 反例：「他的眼光很准」不被「眼光要多少钱」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "ta de yan guang hen zhun\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "他的眼光很准"'
+check "v0.9.809 反例：「境况不错」不被「境况还是镜片贵」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "jing kuang bu cuo\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "境况不错"'
+check "v0.9.809 反例：「这件衣服很贵」不被「配镜多少钱衣服」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "zhe jian yi fu hen gui\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "这件衣服很贵"'
+check "v0.9.809 反例：「这家眼镜店很大」不被「眼睛电能刷医保卡吗」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "zhe jia yan jing dian hen da\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "这家眼镜店很大"'
+check "v0.9.809 反例：「数码产品很贵」不被「眼睛待久了回家深度数码」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "shu ma chan pin hen gui\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "数码产品很贵"'
+check "v0.9.809 反例：「代码错了」不被「老花眼镜要代码」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "dai ma cuo le\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "代码错了"'
+check "v0.9.809 反例：「我在读书」不被「眼睛读书怎么算」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "wo zai du shu\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "我在读书"'
+check "v0.9.809 反例：「戴眼镜很麻烦」不被「眼睛读书怎么算」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "dai yan jing hen ma fan\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "戴眼镜很麻烦"'
 check "v0.9.797 反例：「颓废」不被「培训班颓废怎么算」规则误伤" \
     bash -c 'tmp=$(mktemp -d); printf "ta zui jin hen tui fei\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "他最近很颓废"'
 check "v0.9.797 反例：「腿麻」不被「签了协议还能腿麻」规则误伤" \

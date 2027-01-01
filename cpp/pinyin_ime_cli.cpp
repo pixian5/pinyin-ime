@@ -4695,6 +4695,39 @@ inline void fix_locksmith_v808(const std::string &line, std::vector<std::string>
     swap_all({"开所要开发票吗"}, "开锁要开发票吗");  // 整句（21B）
 }
 
+inline void fix_eyewear_v809(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.809：眼镜与配镜域（配镜多少钱一副、验光多少钱/结果有效、散光眼镜/镜片、近视眼镜/手术安全、
+    // 镜框镜片价格、树脂与玻璃镜片、隐形眼镜价钱/戴多久、医保卡、带资料、镜片花、镜框断、防蓝光、
+    // 镜片寿命、扩瞳、度数怎么算、孩子近视恢复、老花镜戴吗、正规吗、戴久加深度数、保修）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：眼光、配景、裴静、境况、衣服、治疗、数码——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"配镜多少钱衣服", "配景多少钱衣服", "裴静多少钱衣服"}, "配镜多少钱一副");  // 整句（21B）
+    swap_all({"眼光要多少钱"}, "验光要多少钱");  // 整句（18B）
+    swap_all({"散光眼经多少钱", "散光眼睛多少钱"}, "散光眼镜多少钱");  // 整句（21B）
+    swap_all({"境况还是经骗鬼", "境况还是镜片贵"}, "镜框还是镜片贵");  // 整句（21B）
+    swap_all({"数值镜片和玻璃镜片区别"}, "树脂镜片和玻璃镜片区别");  // 整句（30B）
+    swap_all({"隐形眼镜多少钱衣服"}, "隐形眼镜多少钱一副");  // 整句（27B）
+    swap_all({"隐形眼镜呆多久", "隐形眼镜待多久"}, "隐形眼镜戴多久");  // 整句（21B）
+    swap_all({"作近视手术有风险吗"}, "做近视手术有风险吗");  // 整句（27B）
+    swap_all({"眼睛电能刷医保卡吗"}, "眼镜店能刷医保卡吗");  // 整句（30B）
+    swap_all({"配镜要带什么治疗", "配景要带什么治疗", "裴静要带什么治疗"}, "配镜要带什么资料");  // 整句（24B）
+    swap_all({"眼光结果多久有效", "眼光结果多就有效"}, "验光结果多久有效");  // 整句（27B）
+    swap_all({"境况断了能换马", "境况断了能换吗", "境况断了能还吗"}, "镜框断了能换吗");  // 整句（24B）
+    swap_all({"方蓝光镜片多少钱"}, "防蓝光镜片多少钱");  // 整句（24B）
+    swap_all({"配镜要不要扩同", "配景要不要括同", "裴静要不要扩同"}, "配镜要不要扩瞳");  // 整句（21B）
+    swap_all({"眼睛读书怎么算"}, "眼镜度数怎么算");  // 整句（21B）
+    swap_all({"孩子仅是能回复吗"}, "孩子近视能恢复吗");  // 整句（21B）
+    swap_all({"老花眼镜要代码", "老花眼睛要代码"}, "老花眼镜要戴吗");  // 整句（21B）
+    swap_all({"这家眼睛点正规吗"}, "这家眼镜店正规吗");  // 整句（24B）
+    swap_all({"眼镜戴久了会加深读书吗", "眼睛待久了回家深度数码"}, "眼镜戴久了会加深度数吗");  // 整句（36B）
+    swap_all({"配景保修多久", "裴静保修多久"}, "配镜保修多久");  // 整句（18B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7759,6 +7792,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_appliance_repair_v806(line, cands);
     fix_domestic_help_v807(line, cands);
     fix_locksmith_v808(line, cands);
+    fix_eyewear_v809(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

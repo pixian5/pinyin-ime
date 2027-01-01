@@ -2925,6 +2925,31 @@ zhi wen suo duo shao qian yi ge	指纹锁多少钱一个
 kai suo wei xiu bao xiu ma	开锁维修保修吗
 huan men suo duo shao qian	换门锁多少钱
 kai suo yao kai fa piao ma	开锁要开发票吗
+pei jing duo shao qian yi fu	配镜多少钱一副
+yan guang yao duo shao qian	验光要多少钱
+san guang yan jing duo shao qian	散光眼镜多少钱
+san guang jing pian duo shao qian	散光镜片多少钱
+jin shi yan jing duo shao qian	近视眼镜多少钱
+jing kuang hai shi jing pian gui	镜框还是镜片贵
+shu zhi jing pian he bo li jing pian qu bie	树脂镜片和玻璃镜片区别
+yin xing yan jing duo shao qian yi fu	隐形眼镜多少钱一副
+yin xing yan jing dai duo jiu	隐形眼镜戴多久
+jin shi shou shu duo shao qian	近视手术多少钱
+zuo jin shi shou shu you feng xian ma	做近视手术有风险吗
+yan jing dian neng shua yi bao ka ma	眼镜店能刷医保卡吗
+pei jing yao dai shen me zhi liao	配镜要带什么资料
+yan guang jie guo duo jiu you xiao	验光结果多久有效
+jing pian hua le zen me ban	镜片花了怎么办
+jing kuang duan le neng huan ma	镜框断了能换吗
+fang lan guang jing pian duo shao qian	防蓝光镜片多少钱
+jing pian shou ming duo jiu	镜片寿命多久
+pei jing yao bu yao kuo tong	配镜要不要扩瞳
+yan jing du shu zen me suan	眼镜度数怎么算
+hai zi jin shi neng hui fu ma	孩子近视能恢复吗
+lao hua yan jing yao dai ma	老花眼镜要戴吗
+zhe jia yan jing dian zheng gui ma	这家眼镜店正规吗
+yan jing dai jiu le hui jia shen du shu ma	眼镜戴久了会加深度数吗
+pei jing bao xiu duo jiu	配镜保修多久
 kong tiao an zhuang fei duo shao qian	空调安装费多少钱
 ban ka qian yao qian he tong ma	办卡前要签合同吗
 nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜
