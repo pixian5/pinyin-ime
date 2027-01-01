@@ -2975,6 +2975,31 @@ ban jia an jian shou fei ma	搬家按件收费吗
 ban jia yao gei xiao fei ma	搬家要给小费吗
 cang chu gong si neng cun duo jiu	仓储公司能存多久
 ban jia shi fu yao ti qian kan chang ma	搬家师傅要提前看场吗
+mao liang duo shao qian yi dai	猫粮多少钱一袋
+gou liang duo shao qian yi dai	狗粮多少钱一袋
+mao sha duo shao qian yi bao	猫砂多少钱一包
+gei mao xi zao duo shao qian	给猫洗澡多少钱
+gei gou xi zao duo shao qian	给狗洗澡多少钱
+chong wu mei rong duo shao qian	宠物美容多少钱
+chong wu ji yang duo shao qian yi tian	宠物寄养多少钱一天
+chong wu qu chong duo shao qian	宠物驱虫多少钱
+chong wu da yi miao duo shao qian	宠物打疫苗多少钱
+chong wu jue yu duo shao qian	宠物绝育多少钱
+mao jue yu duo shao qian	猫绝育多少钱
+gou jue yu duo shao qian	狗绝育多少钱
+chong wu yi yuan wan shang kai men ma	宠物医院晚上开门吗
+chong wu yi yuan neng kan mao ma	宠物医院能看猫吗
+chong wu yi yuan xu yao yu yue ma	宠物医院需要预约吗
+mao mi duo shao qian yi zhi	猫咪多少钱一只
+gou gou duo shao qian yi zhi	狗狗多少钱一只
+chong wu mei rong yao duo jiu	宠物美容要多久
+mao sha zen me xuan	猫砂怎么选
+mao liang zen me xuan	猫粮怎么选
+gou liang zen me xuan	狗粮怎么选
+mao bu chi dong xi zen me ban	猫不吃东西怎么办
+gou la xi zen me ban	狗拉稀怎么办
+mao da pen ti zen me ban	猫打喷嚏怎么办
+chong wu da zhen duo shao qian	宠物打针多少钱
 kong tiao an zhuang fei duo shao qian	空调安装费多少钱
 ban ka qian yao qian he tong ma	办卡前要签合同吗
 nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜
