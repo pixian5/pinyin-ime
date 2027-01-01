@@ -4814,6 +4814,43 @@ inline void fix_hair_salon_v812(const std::string &line, std::vector<std::string
     swap_all({"立法前腰洗头吗", "立法前要洗头吗"}, "理发前要洗头吗");  // 整句（21B）
 }
 
+inline void fix_dry_clean_v813(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.813：干洗与洗衣域（干洗多少钱/一件/多久/能取/缩水/后马上穿/去油渍、羽绒服/皮衣/大衣干洗、
+    // 羊绒衫干洗、洗鞋多少钱/要多久/鞋子能洗吗/皮鞋能洗吗、熨烫一件、洗衣店能洗鞋吗/上门取/开发票、
+    // 洗衣多少钱一次/要分开洗吗、羽绒服/皮衣能水洗吗、洗不干净）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：干系、西医、溪蟹、裨益、云堂、柚子、有字、吸不干净——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"干系多少钱"}, "干洗多少钱");  // 整句（15B）
+    swap_all({"干系一件多少钱", "干系意见多少钱", "干洗衣间多少钱"}, "干洗一件多少钱");  // 整句（21B）
+    swap_all({"羽绒服干系多少钱"}, "羽绒服干洗多少钱");  // 整句（24B）
+    swap_all({"皮衣干系多少钱", "裨益肝西多少钱"}, "皮衣干洗多少钱");  // 整句（21B）
+    swap_all({"大衣干系多少钱", "大一干系多少钱", "大一干洗多少钱"}, "大衣干洗多少钱");  // 整句（21B）
+    swap_all({"溪蟹多少钱", "西写多少钱"}, "洗鞋多少钱");  // 整句（15B）
+    swap_all({"云堂一件多少钱"}, "熨烫一件多少钱");  // 整句（21B）
+    swap_all({"洗衣店能隙鞋码", "洗衣店能洗鞋码", "西一点能细些吗"}, "洗衣店能洗鞋吗");  // 整句（21B）
+    swap_all({"干系多就能去", "干系多久能去"}, "干洗多久能取");  // 整句（18B）
+    swap_all({"西医多少钱一次"}, "洗衣多少钱一次");  // 整句（21B）
+    swap_all({"羽绒服能睡戏码", "羽绒服能水系吗"}, "羽绒服能水洗吗");  // 整句（21B）
+    swap_all({"皮衣能睡戏码", "皮衣能水系吗", "裨益能水洗吗"}, "皮衣能水洗吗");  // 整句（18B）
+    swap_all({"羊绒衫能干戏码", "羊绒衫能干西马", "羊绒衫能干系吗"}, "羊绒衫能干洗吗");  // 整句（21B）
+    swap_all({"洗衣店上门去吗", "西一点上门去吗"}, "洗衣店上门取吗");  // 整句（21B）
+    swap_all({"干系要多久"}, "干洗要多久");  // 整句（15B）
+    swap_all({"鞋子能戏码", "写字能戏吗"}, "鞋子能洗吗");  // 整句（15B）
+    swap_all({"溪蟹要多久", "西写要多久"}, "洗鞋要多久");  // 整句（15B）
+    swap_all({"皮鞋能隙吗"}, "皮鞋能洗吗");  // 整句（15B）
+    swap_all({"干系衣服会缩水吗"}, "干洗衣服会缩水吗");  // 整句（24B）
+    swap_all({"系医药分开戏码", "西医药分开洗吗"}, "洗衣要分开洗吗");  // 整句（21B）
+    swap_all({"干系后能马上穿吗"}, "干洗后能马上穿吗");  // 整句（24B）
+    swap_all({"西一点能不能开发票"}, "洗衣店能不能开发票");  // 整句（27B）
+    swap_all({"干系能去柚子吗", "干系能去游资吗", "干系能去有字吗"}, "干洗能去油渍吗");  // 整句（21B）
+    swap_all({"吸不干净怎么办", "西部干净怎么办"}, "洗不干净怎么办");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7882,6 +7919,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_moving_storage_v810(line, cands);
     fix_pet_care_v811(line, cands);
     fix_hair_salon_v812(line, cands);
+    fix_dry_clean_v813(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

@@ -3000,6 +3000,31 @@ mao bu chi dong xi zen me ban	猫不吃东西怎么办
 gou la xi zen me ban	狗拉稀怎么办
 mao da pen ti zen me ban	猫打喷嚏怎么办
 chong wu da zhen duo shao qian	宠物打针多少钱
+gan xi duo shao qian	干洗多少钱
+gan xi yi jian duo shao qian	干洗一件多少钱
+yu rong fu gan xi duo shao qian	羽绒服干洗多少钱
+pi yi gan xi duo shao qian	皮衣干洗多少钱
+da yi gan xi duo shao qian	大衣干洗多少钱
+xi xie duo shao qian	洗鞋多少钱
+yun tang yi jian duo shao qian	熨烫一件多少钱
+gan xi dian na jia hao	干洗店哪家好
+xi yi dian neng xi xie ma	洗衣店能洗鞋吗
+gan xi duo jiu neng qu	干洗多久能取
+xi yi duo shao qian yi ci	洗衣多少钱一次
+yu rong fu neng shui xi ma	羽绒服能水洗吗
+pi yi neng shui xi ma	皮衣能水洗吗
+yang rong shan neng gan xi ma	羊绒衫能干洗吗
+xi yi dian shang men qu ma	洗衣店上门取吗
+gan xi yao duo jiu	干洗要多久
+xie zi neng xi ma	鞋子能洗吗
+xi xie yao duo jiu	洗鞋要多久
+pi xie neng xi ma	皮鞋能洗吗
+gan xi yi fu hui suo shui ma	干洗衣服会缩水吗
+xi yi yao fen kai xi ma	洗衣要分开洗吗
+gan xi hou neng ma shang chuan ma	干洗后能马上穿吗
+xi yi dian neng bu neng kai fa piao	洗衣店能不能开发票
+gan xi neng qu you zi ma	干洗能去油渍吗
+xi bu gan jing zen me ban	洗不干净怎么办
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱

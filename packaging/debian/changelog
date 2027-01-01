@@ -1,3 +1,9 @@
+pinyin-ime (0.9.813-1) unstable; urgency=medium
+
+  * v0.9.813：干洗与洗衣域 25 行探针三口径归零（fix_dry_clean_v813）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sat, 02 Jan 2027 07:13:00 +0800
+
 pinyin-ime (0.9.812-1) unstable; urgency=medium
 
   * v0.9.812：美发与理发域 25 行探针三口径归零（fix_hair_salon_v812）
