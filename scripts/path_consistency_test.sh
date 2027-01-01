@@ -2808,6 +2808,31 @@ xiang ce zhi liang bu hao zen me ban	相册质量不好怎么办
 zhao pian diu le zen me ban	照片丢了怎么办
 tao can li bao han shen me	套餐里包含什么
 hua zhuang shi fu gen pai ma	化妆师会跟拍吗
+jia xiao bao ming fei duo shao	驾校报名费多少
+jia xiao tui fei zen me tui	驾校退费怎么退
+ke mu er bu kao yao duo shao qian	科目二补考要多少钱
+ke mu san yao lian duo jiu	科目三要练多久
+kao shi bu guo zen me ban	考试不过怎么办
+bu kao fei duo shao	补考费多少
+lian che duo shao qian yi xiao shi	练车多少钱一小时
+jia xiao neng gai shi jian ma	驾校能改时间吗
+kao yi ban neng huan jia xiao ma	考一半能换驾校吗
+jia zhao kao shi you ji ci ji hui	驾照考试有几次机会
+ke mu yi bu guo zen me ban	科目一不过怎么办
+jia xiao tuo zhe bu an pai zen me ban	驾校拖着不安排怎么办
+jia xiao tui fei kou duo shao	驾校退费扣多少
+shen ti jian cha fei shei chu	身体检查费谁出
+jia zhao guo qi zen me huan	驾照过期怎么换
+jia zhao diu le zen me bu	驾照丢了怎么补
+jia zhao fen shu zen me cha	驾照分数怎么查
+ke mu si kao shen me	科目四考什么
+lu kao an pai duo jiu	路考安排多久
+jia xiao bao guo ma	驾校包过吗
+bao guo fei neng tui ma	包过费能退吗
+jia xiao shang ke yao da ka ma	驾校上课要打卡吗
+xue shi neng dai shua ma	学时能代刷吗
+hu ji di kao shi xu yao ju zhu zheng ma	户籍地考试需要居住证吗
+ju zhu zheng neng kao jia zhao ma	居住证能考驾照吗
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"

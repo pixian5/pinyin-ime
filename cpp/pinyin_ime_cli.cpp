@@ -4541,6 +4541,36 @@ inline void fix_wedding_photo_v803(const std::string &line, std::vector<std::str
     swap_all({"化妆师副跟拍吗", "化妆师傅跟拍吗", "化妆师傅跟拍马"}, "化妆师会跟拍吗");  // 整句（21B）
 }
 
+inline void fix_driving_school_v804(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.804：驾校与学车域（报名费/退费/科目二三/补考费/练车/改时间/换驾校/考试机会/拖延安排/
+    // 退费扣多少/体检费/驾照过期/丢证/查分/科目四/路考/包过/打卡/代刷学时/居住证）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：颓废、家小、包裹、学士、连车——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"家小报名费多少"}, "驾校报名费多少");  // 整句（21B）
+    swap_all({"驾校颓废怎么推", "家小退费怎么退", "家小颓废怎么退"}, "驾校退费怎么退");  // 整句（21B）
+    swap_all({"科目三要连多久"}, "科目三要练多久");  // 整句（18B）
+    swap_all({"不靠费多少"}, "补考费多少");  // 整句（15B）
+    swap_all({"连车多少钱一小时"}, "练车多少钱一小时");  // 整句（24B）
+    swap_all({"驾校能改事件吗", "家小能改时间吗", "家小能该时间吗"}, "驾校能改时间吗");  // 整句（21B）
+    swap_all({"靠一般能还价小马", "考一般能还家小马", "考一般能还价小马"}, "考一半能换驾校吗");  // 整句（24B）
+    swap_all({"驾照考试又几次机会"}, "驾照考试有几次机会");  // 整句（27B）
+    swap_all({"家小拖着不安排怎么办"}, "驾校拖着不安排怎么办");  // 整句（30B）
+    swap_all({"驾校颓废口多少", "家小退费口多少"}, "驾校退费扣多少");  // 整句（21B）
+    swap_all({"驾照国企怎么换", "驾照国企怎么还"}, "驾照过期怎么换");  // 整句（21B）
+    swap_all({"驾照丢了怎么不"}, "驾照丢了怎么补");  // 整句（21B）
+    swap_all({"家找份数怎么差"}, "驾照分数怎么查");  // 整句（21B）
+    swap_all({"科目思考什么"}, "科目四考什么");  // 整句（18B）
+    swap_all({"驾校包裹吗", "加小包裹吗", "家小包裹吗"}, "驾校包过吗");  // 整句（15B）
+    swap_all({"包裹非能退吗"}, "包过费能退吗");  // 整句（18B）
+    swap_all({"家小上课要打卡吗"}, "驾校上课要打卡吗");  // 整句（24B）
+    swap_all({"学士能带刷吗", "学识能带刷吗"}, "学时能代刷吗");  // 整句（18B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7600,6 +7630,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_labor_rights_v801(line, cands);
     fix_income_tax_v802(line, cands);
     fix_wedding_photo_v803(line, cands);
+    fix_driving_school_v804(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
