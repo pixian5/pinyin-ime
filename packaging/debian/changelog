@@ -1,3 +1,9 @@
+pinyin-ime (0.9.803-1) unstable; urgency=medium
+
+  * v0.9.803：婚纱摄影域 25 行探针三口径归零（fix_wedding_photo_v803）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Fri, 01 Jan 2027 14:00:00 +0800
+
 pinyin-ime (0.9.802-1) unstable; urgency=medium
 
   * v0.9.802：个税与年终奖域 25 行探针三口径归零（fix_income_tax_v802）

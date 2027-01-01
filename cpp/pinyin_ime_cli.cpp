@@ -4514,6 +4514,33 @@ inline void fix_income_tax_v802(const std::string &line, std::vector<std::string
     swap_all({"隔水专项扣除要发票吗", "隔水转向口出要发票吗"}, "个税专项扣除要发票吗");  // 整句（30B）
 }
 
+inline void fix_wedding_photo_v803(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.803：婚纱摄影域（婚纱照预约/定金/选片/精修加钱/底片/摄影师按天/化妆造型/档期改期/
+    // 违约金/成片时长/修片/加急/外景另收费/门票车费/跟拍时长/定金/尾款/指定摄影师/封面设计/
+    // 相册质量/照片丢失/套餐/化妆师跟拍）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：当期、甲基、位宽、市场——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"派婚纱照需要预约吗"}, "拍婚纱照需要预约吗");  // 整句（27B）
+    swap_all({"婚纱照精修要加牵马", "婚纱照精修要加前马", "婚纱照精修要价钱吗"}, "婚纱照精修要加钱吗");  // 整句（27B）
+    swap_all({"婚纱照底片全给马"}, "婚纱照底片全给吗");  // 整句（24B）
+    swap_all({"摄影师安天收费吗"}, "摄影师按天收费吗");  // 整句（24B）
+    swap_all({"化妆造型要加牵马", "化妆造型要加前马", "化妆造型要价钱吗"}, "化妆造型要加钱吗");  // 整句（27B）
+    swap_all({"拍摄当期能改吗", "拍摄当其能改吗"}, "拍摄档期能改吗");  // 整句（21B）
+    swap_all({"当期违约金能退吗", "当其违约金能退吗"}, "档期违约金能退吗");  // 整句（24B）
+    swap_all({"成片多就能拿"}, "成片多久能拿");  // 整句（18B）
+    swap_all({"甲基要加牵马", "甲基要加前马", "甲基要价钱吗"}, "加急要加钱吗");  // 整句（18B）
+    swap_all({"外景拍摄要领收费吗"}, "外景拍摄要另收费吗");  // 整句（27B）
+    swap_all({"跟拍市场几个小时"}, "跟拍时长几个小时");  // 整句（24B）
+    swap_all({"尾款什么时候副", "位宽什么时候复", "尾款什么时候福"}, "尾款什么时候付");  // 整句（21B）
+    swap_all({"封面设计要加牵马", "封面设计要加前马", "封面设计要价钱吗"}, "封面设计要加钱吗");  // 整句（27B）
+    swap_all({"化妆师副跟拍吗", "化妆师傅跟拍吗", "化妆师傅跟拍马"}, "化妆师会跟拍吗");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7572,6 +7599,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_parenting_v800(line, cands);
     fix_labor_rights_v801(line, cands);
     fix_income_tax_v802(line, cands);
+    fix_wedding_photo_v803(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

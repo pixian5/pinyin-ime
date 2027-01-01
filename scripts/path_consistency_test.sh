@@ -2783,6 +2783,31 @@ ge shui duo jiao le zen me tui	个税多交了怎么退
 ge shui shen bao bu dui zen me ban	个税申报不对怎么办
 ge shui na shui ren shi shen me	个税纳税人是什么
 ge shui zhuan xiang kou chu yao fa piao ma	个税专项扣除要发票吗
+hun sha zhao she ying duo shao qian	婚纱照摄影多少钱
+pai hun sha zhao xu yao yu yue ma	拍婚纱照需要预约吗
+hun sha zhao ding jin neng tui ma	婚纱照定金能退吗
+hun sha zhao xuan pian yao duo jiu	婚纱照选片要多久
+hun sha zhao jing xiu yao jia qian ma	婚纱照精修要加钱吗
+hun sha zhao di pian quan gei ma	婚纱照底片全给吗
+she ying shi an tian shou fei ma	摄影师按天收费吗
+hua zhuang zao xing yao jia qian ma	化妆造型要加钱吗
+pai she dang qi neng gai ma	拍摄档期能改吗
+dang qi wei yue jin neng tui ma	档期违约金能退吗
+cheng pian duo jiu neng na	成片多久能拿
+xiu pian yao duo jiu	修片要多久
+jia ji yao jia qian ma	加急要加钱吗
+wai jing pai she yao ling shou fei ma	外景拍摄要另收费吗
+men piao he che fei shei chu	门票和车费谁出
+jie hun dang tian gen pai duo shao qian	结婚当天跟拍多少钱
+gen pai shi chang ji ge xiao shi	跟拍时长几个小时
+ding jin jiao duo shao	定金交多少
+wei kuan shen me shi hou fu	尾款什么时候付
+she ying shi ke yi zhi ding ma	摄影师可以指定吗
+feng mian she ji yao jia qian ma	封面设计要加钱吗
+xiang ce zhi liang bu hao zen me ban	相册质量不好怎么办
+zhao pian diu le zen me ban	照片丢了怎么办
+tao can li bao han shen me	套餐里包含什么
+hua zhuang shi fu gen pai ma	化妆师会跟拍吗
 
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
