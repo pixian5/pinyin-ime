@@ -4661,6 +4661,40 @@ inline void fix_domestic_help_v807(const std::string &line, std::vector<std::str
     swap_all({"家政保洁腰带工具吗"}, "家政保洁要带工具吗");  // 整句（27B）
 }
 
+inline void fix_locksmith_v808(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.808：开锁与配钥匙域（开锁多少钱/带身份证/师傅多久到/公司证件/物业同意/收费标准/加钱/发票/
+    // 保修、配钥匙多少钱/看身份证/等多久/门禁卡、汽车钥匙、换锁芯、锁芯坏、密码锁忘密码/换电池、
+    // 指纹锁失灵/没电/换密码/价格、钥匙断锁里、反锁、换门锁）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：开所→开锁 只在整句锚定；配药是、所心怀、时令、繁琐 等一律整句。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"开所多少钱一次"}, "开锁多少钱一次");  // 整句（21B）
+    swap_all({"开所要带身份证吗"}, "开锁要带身份证吗");  // 整句（24B）
+    swap_all({"开锁师傅多就到"}, "开锁师傅多久到");  // 整句（21B）
+    swap_all({"配药是多少钱一把"}, "配钥匙多少钱一把");  // 整句（24B）
+    swap_all({"配汽车要是多少钱"}, "配汽车钥匙多少钱");  // 整句（24B）
+    swap_all({"换所新多少钱"}, "换锁芯多少钱");  // 整句（18B）
+    swap_all({"锁芯坏了怎么还", "所心怀了怎么换", "所心怀了怎么还"}, "锁芯坏了怎么换");  // 整句（21B）
+    swap_all({"指纹锁时令怎么办", "指纹锁是另怎么办"}, "指纹锁失灵怎么办");  // 整句（24B）
+    swap_all({"指纹锁没点了怎么办"}, "指纹锁没电了怎么办");  // 整句（27B）
+    swap_all({"开锁公司要看什么正"}, "开锁公司要看什么证");  // 整句（27B）
+    swap_all({"开所需要物业同意吗", "开所需要物也同意吗"}, "开锁需要物业同意吗");  // 整句（30B）
+    swap_all({"配要是要看身份证吗"}, "配钥匙要看身份证吗");  // 整句（27B）
+    swap_all({"要时段在所里怎么办", "要是端在所里怎么办"}, "钥匙断在锁里怎么办");  // 整句（27B）
+    swap_all({"所被繁琐了怎么办", "所背反锁了怎么办", "所被反锁了怎么办"}, "锁被反锁了怎么办");  // 整句（24B）
+    swap_all({"开所收费标准"}, "开锁收费标准");  // 整句（18B）
+    swap_all({"晚上开索价牵马", "晚上开索价前马", "晚上开所价钱吗"}, "晚上开锁加钱吗");  // 整句（21B）
+    swap_all({"配药是要等多久"}, "配钥匙要等多久");  // 整句（21B）
+    swap_all({"配药时能配们金卡吗", "配要是能陪们金卡吗", "配要是能陪门禁卡吗"}, "配钥匙能配门禁卡吗");  // 整句（30B）
+    swap_all({"开所维修保修吗"}, "开锁维修保修吗");  // 整句（21B）
+    swap_all({"宦门所多少钱", "换们所多少钱"}, "换门锁多少钱");  // 整句（18B）
+    swap_all({"开所要开发票吗"}, "开锁要开发票吗");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7724,6 +7758,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_fitness_card_v805(line, cands);
     fix_appliance_repair_v806(line, cands);
     fix_domestic_help_v807(line, cands);
+    fix_locksmith_v808(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

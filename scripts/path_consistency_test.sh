@@ -2900,6 +2900,31 @@ zhao gu lao ren bao mu duo shao qian	照顾老人保姆多少钱
 bao mu zhu jia hai shi bu zhu jia hao	保姆住家还是不住家好
 yue sao fu wu bao kuo na xie	月嫂服务包括哪些
 jia zheng bao jie yao dai gong ju ma	家政保洁要带工具吗
+kai suo duo shao qian yi ci	开锁多少钱一次
+kai suo yao dai shen fen zheng ma	开锁要带身份证吗
+kai suo shi fu duo jiu dao	开锁师傅多久到
+pei yao shi duo shao qian yi ba	配钥匙多少钱一把
+pei qi che yao shi duo shao qian	配汽车钥匙多少钱
+huan suo xin duo shao qian	换锁芯多少钱
+suo xin huai le zen me huan	锁芯坏了怎么换
+mi ma suo wang ji mi ma zen me ban	密码锁忘记密码怎么办
+zhi wen suo shi ling zen me ban	指纹锁失灵怎么办
+zhi wen suo mei dian le zen me ban	指纹锁没电了怎么办
+kai suo gong si yao kan shen me zheng	开锁公司要看什么证
+kai suo xu yao wu ye tong yi ma	开锁需要物业同意吗
+pei yao shi yao kan shen fen zheng ma	配钥匙要看身份证吗
+yao shi duan zai suo li zen me ban	钥匙断在锁里怎么办
+suo bei fan suo le zen me ban	锁被反锁了怎么办
+zhi wen suo ke yi huan mi ma ma	指纹锁可以换密码吗
+mi ma suo huan dian chi duo jiu	密码锁换电池多久
+kai suo shou fei biao zhun	开锁收费标准
+wan shang kai suo jia qian ma	晚上开锁加钱吗
+pei yao shi yao deng duo jiu	配钥匙要等多久
+pei yao shi neng pei men jin ka ma	配钥匙能配门禁卡吗
+zhi wen suo duo shao qian yi ge	指纹锁多少钱一个
+kai suo wei xiu bao xiu ma	开锁维修保修吗
+huan men suo duo shao qian	换门锁多少钱
+kai suo yao kai fa piao ma	开锁要开发票吗
 kong tiao an zhuang fei duo shao qian	空调安装费多少钱
 ban ka qian yao qian he tong ma	办卡前要签合同吗
 nian ka wei shen me bi yue ka pian yi	年卡为什么比月卡便宜
