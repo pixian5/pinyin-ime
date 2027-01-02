@@ -3383,6 +3383,31 @@ di di zen me yu yue da che	滴滴怎么预约打车
 dai jia duo shao qian yi ci	代驾多少钱一次
 dai jia ba che gua le zen me ban	代驾把车刮了怎么办
 zu che gong si na ge hao	租车公司哪个好
+chong wu ji yang yi tian duo shao qian	宠物寄养一天多少钱
+chong wu ji yang yao da yi miao ma	宠物寄养要打疫苗吗
+chong wu ji yang xu yao dai shen me	宠物寄养需要带什么
+chong wu ji yang zen me shou fei	宠物寄养怎么收费
+mao mi ji yang duo shao qian yi tian	猫咪寄养多少钱一天
+gou gou ji yang duo shao qian yi tian	狗狗寄养多少钱一天
+gou gou ji yang xu yao yi miao ben ma	狗狗寄养需要疫苗本吗
+chong wu yi yuan jue yu duo shao qian	宠物医院绝育多少钱
+mao mi jue yu duo shao qian	猫咪绝育多少钱
+gou gou jue yu yao duo shao qian	狗狗绝育要多少钱
+mao san lian yi miao duo shao qian	猫三联疫苗多少钱
+kuang quan yi miao duo shao qian yi zhen	狂犬疫苗多少钱一针
+chong wu qu chong duo jiu yi ci	宠物驱虫多久一次
+mao mi qu chong duo shao qian	猫咪驱虫多少钱
+chong wu xi zao duo shao qian yi ci	宠物洗澡多少钱一次
+chong wu jian mao duo shao qian	宠物剪毛多少钱
+mao xian zen me zhi	猫藓怎么治
+gou gou xi xiao zen me zhi	狗狗细小怎么治
+chong wu yi miao duo jiu da yi ci	宠物疫苗多久打一次
+chong wu tuo yun zen me ban li	宠物托运怎么办理
+chong wu kong yun duo shao qian	宠物空运多少钱
+chong wu bin zang duo shao qian	宠物殡葬多少钱
+chong wu huo hua duo shao qian yi ci	宠物火化多少钱一次
+mao mi ou tu zen me ban	猫咪呕吐怎么办
+gou gou bu chi fan zen me ban	狗狗不吃饭怎么办
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

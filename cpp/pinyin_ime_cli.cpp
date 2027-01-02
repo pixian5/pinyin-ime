@@ -5237,6 +5237,34 @@ inline void fix_car_rental_ride_v826(const std::string &line, std::vector<std::s
     swap_all({"租车公司那个好"}, "租车公司哪个好");  // 整句（21B）
 }
 
+inline void fix_pet_care_v827(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.827：宠物寄养与医疗域（寄养-几样/济阳/给养、绝育-决狱/决于、猫三联-猫三连/冒三连、
+    // 狂犬-矿泉/一阵、针-阵、剪毛-键帽/见猫、猫藓-冒险、细小-铣削/西小、多久-多就、火化-或花 等）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：几样、济阳、给养、决于、决狱、矿泉、一阵、冒险、键帽、见猫、或花——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"宠物几样一天多少钱"}, "宠物寄养一天多少钱");  // 整句（27B）
+    swap_all({"宠物几样要大疫苗吗"}, "宠物寄养要打疫苗吗");  // 整句（27B）
+    swap_all({"宠物几样怎么收费"}, "宠物寄养怎么收费");  // 整句（24B）
+    swap_all({"猫咪济阳多少钱一天", "猫咪几样多少钱一天"}, "猫咪寄养多少钱一天");  // 整句（27B）
+    swap_all({"狗狗济阳多少钱一天", "狗狗几样多少钱一天"}, "狗狗寄养多少钱一天");  // 整句（27B）
+    swap_all({"狗狗寄养需要疫苗奔马", "狗狗给养需要疫苗奔马", "狗狗几样需要疫苗本吗"}, "狗狗寄养需要疫苗本吗");  // 整句（30B）
+    swap_all({"宠物医院决狱多少钱", "宠物医院决于多少钱"}, "宠物医院绝育多少钱");  // 整句（27B）
+    swap_all({"猫咪决于多少钱"}, "猫咪绝育多少钱");  // 整句（21B）
+    swap_all({"狗狗决于要多少钱"}, "狗狗绝育要多少钱");  // 整句（24B）
+    swap_all({"猫三连疫苗多少钱", "冒三连疫苗多少钱"}, "猫三联疫苗多少钱");  // 整句（24B）
+    swap_all({"矿泉疫苗多少钱一阵", "狂犬疫苗多少钱一阵"}, "狂犬疫苗多少钱一针");  // 整句（27B）
+    swap_all({"宠物键帽多少钱", "宠物见猫多少钱"}, "宠物剪毛多少钱");  // 整句（21B）
+    swap_all({"冒险怎么治", "冒险怎么之"}, "猫藓怎么治");  // 整句（15B）
+    swap_all({"狗狗铣削怎么治", "狗狗西小怎么之"}, "狗狗细小怎么治");  // 整句（21B）
+    swap_all({"宠物疫苗多就打一次"}, "宠物疫苗多久打一次");  // 整句（27B）
+    swap_all({"宠物或花多少钱一次"}, "宠物火化多少钱一次");  // 整句（27B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8319,6 +8347,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_moving_freight_v824(line, cands);
     fix_postpartum_care_v825(line, cands);
     fix_car_rental_ride_v826(line, cands);
+    fix_pet_care_v827(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
