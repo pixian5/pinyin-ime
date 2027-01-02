@@ -3199,6 +3199,31 @@ ke mu yi gua ke yao deng duo jiu	科目一挂科要等多久
 ke mu si neng bu kao ma	科目四能补考吗
 kao shi fei duo shao qian yi ci	考试费多少钱一次
 xue shi bu gou neng yue kao ma	学时不够能约考吗
+kai huang bao jie duo shao qian	开荒保洁多少钱
+kai huang bao jie zen me shou fei	开荒保洁怎么收费
+kai huang bao jie bao kuo na xie	开荒保洁包括哪些
+xin fang kai huang bao jie yao duo jiu	新房开荒保洁要多久
+kai huang bao jie yi tian neng wan cheng ma	开荒保洁一天能完成吗
+kai huang bao jie an mian ji suan ma	开荒保洁按面积算吗
+kai huang bao jie xu yao ji tian	开荒保洁需要几天
+kai huang bao jie yao ti qian yu yue ma	开荒保洁要提前预约吗
+kai huang bao jie xu yao ye zhu zai chang ma	开荒保洁需要业主在场吗
+kai huang bao jie he pu tong bao jie qu bie	开荒保洁和普通保洁区别
+kai huang bao jie yao zi bei shen me	开荒保洁要自备什么
+kai huang bao jie zai jia ju jin chang qian zuo ma	开荒保洁在家具进场前做吗
+kai huang bao jie bao han ca bo li ma	开荒保洁包含擦玻璃吗
+kai huang bao jie bao han xi kong tiao ma	开荒保洁包含洗空调吗
+zhuang xiu hou bao jie duo shao qian	装修后保洁多少钱
+kai huang bao jie you mei you bi yao	开荒保洁有没有必要
+kai huang bao jie jia ge duo shao	开荒保洁价格多少
+kai huang bao jie zen me tiao	开荒保洁怎么挑
+kai huang bao jie hou xu yao tong feng ma	开荒保洁后需要通风吗
+kai huang bao jie bao han qing yun zhuang xiu la ji ma	开荒保洁包含清运装修垃圾吗
+kai huang bao jie neng qu jia quan ma	开荒保洁能去甲醛吗
+kai huang bao jie yao duo shao tian	开荒保洁要多少天
+kai huang bao jie zen me shou fei biao zhun	开荒保洁怎么收费标准
+kai huang bao jie han bu han ca chuang hu	开荒保洁含不含擦窗户
+kai huang bao jie yao qian he tong ma	开荒保洁要签合同吗
 jiao lian tai du cha zen me tou su	教练态度差怎么投诉
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱

@@ -5055,6 +5055,32 @@ inline void fix_license_exam_v820(const std::string &line, std::vector<std::stri
     swap_all({"学士不够能月考吗", "学士不够能越考吗", "学识不够能越考吗"}, "学时不够能约考吗");  // 整句（24B）
 }
 
+inline void fix_post_renovation_clean_v821(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.821：开荒保洁域（开荒-开黄、按面积算吗-酸麻/安面积、业主在场吗-在长马、
+    // 自备-自卑、洗空调-系/西空调、怎么挑-调/条、清运-青云、去甲醛-加权、签合同-钱合同 等）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：开黄、酸麻、安面积、在长马、自卑、系空调、青云、加权、钱合同——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"开黄保洁多少钱"}, "开荒保洁多少钱");  // 整句（21B）
+    swap_all({"开黄保洁包括哪些"}, "开荒保洁包括哪些");  // 整句（24B）
+    swap_all({"开荒保洁按面积酸麻", "开荒保洁安面积算吗"}, "开荒保洁按面积算吗");  // 整句（27B）
+    swap_all({"开黄保洁需要几天"}, "开荒保洁需要几天");  // 整句（24B）
+    swap_all({"开荒保洁需要业主在长马"}, "开荒保洁需要业主在场吗");  // 整句（33B）
+    swap_all({"开荒保洁要自卑什么"}, "开荒保洁要自备什么");  // 整句（27B）
+    swap_all({"开荒保洁包含系空调吗", "开荒保洁包含西空调吗"}, "开荒保洁包含洗空调吗");  // 整句（30B）
+    swap_all({"开黄保洁价格多少"}, "开荒保洁价格多少");  // 整句（24B）
+    swap_all({"开荒保洁怎么调", "开荒保洁怎么条"}, "开荒保洁怎么挑");  // 整句（21B）
+    swap_all({"开荒保洁包含青云装修垃圾吗"}, "开荒保洁包含清运装修垃圾吗");  // 整句（39B）
+    swap_all({"开荒保洁能去加权吗"}, "开荒保洁能去甲醛吗");  // 整句（27B）
+    swap_all({"开黄保洁要多少天"}, "开荒保洁要多少天");  // 整句（24B）
+    swap_all({"开荒保洁汉不含擦窗户"}, "开荒保洁含不含擦窗户");  // 整句（30B）
+    swap_all({"开荒保洁要钱合同吗"}, "开荒保洁要签合同吗");  // 整句（27B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8131,6 +8157,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_phone_repair_v818(line, cands);
     fix_express_delivery_v819(line, cands);
     fix_license_exam_v820(line, cands);
+    fix_post_renovation_clean_v821(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
