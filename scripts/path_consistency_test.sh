@@ -3283,7 +3283,6 @@ si jiao ke neng zhuan gei bie ren ma	私教课能转给别人吗
 tuan ke ke yi yue duo jiu hou de	团课可以约多久后的
 jian shen nian ka neng yan qi ma	健身年卡能延期吗
 yu jia ke neng yan qi ma	瑜伽课能延期吗
-
 wu ye bao xiu dian hua shi duo shao	物业报修电话是多少
 wu ye bao xiu yao shou fei ma	物业报修要收费吗
 wu ye bao xiu zen me tian	物业报修怎么填
