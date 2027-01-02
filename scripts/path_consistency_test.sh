@@ -3224,6 +3224,31 @@ kai huang bao jie yao duo shao tian	开荒保洁要多少天
 kai huang bao jie zen me shou fei biao zhun	开荒保洁怎么收费标准
 kai huang bao jie han bu han ca chuang hu	开荒保洁含不含擦窗户
 kai huang bao jie yao qian he tong ma	开荒保洁要签合同吗
+kuan dai bao zhuang yao duo shao qian	宽带报装要多少钱
+kuan dai bao zhuang yao duo jiu	宽带报装要多久
+kuan dai bao zhuang zen me ban li	宽带报装怎么办理
+kuan dai bao zhuang xu yao shen me zheng jian	宽带报装需要什么证件
+kuan dai bao zhuang yao ben ren qu ma	宽带报装要本人去吗
+kuan dai bao zhuang ke yi wang shang ban ma	宽带报装可以网上办吗
+kuan dai bao zhuang yao ji tian	宽带报装要几天
+kuan dai an zhuang fei duo shao qian	宽带安装费多少钱
+kuan dai yi ji zen me ban li	宽带移机怎么办理
+kuan dai yi ji yao duo shao qian	宽带移机要多少钱
+kuan dai huai le zen me bao xiu	宽带坏了怎么报修
+kuan dai duan wang zen me bao xiu	宽带断网怎么报修
+kuan dai duan wang le zen me ban	宽带断网了怎么办
+kuan dai wang su man zen me ban	宽带网速慢怎么办
+kuan dai wang su man zhao shui xiu	宽带网速慢找谁修
+kuan dai tou su dian hua shi duo shao	宽带投诉电话是多少
+kuan dai tui ding zen me ban li	宽带退订怎么办理
+kuan dai dao qi zen me xu fei	宽带到期怎么续费
+kuan dai xu fei duo shao qian	宽带续费多少钱
+kuan dai zhu xiao yao dai shen me	宽带注销要带什么
+lu you qi huai le zhao shui xiu	路由器坏了找谁修
+guang mao huai le shui fu ze	光猫坏了谁负责
+kuan dai bao xiu duo jiu shang men	宽带报修多久上门
+kuan dai wei xiu yao shou fei ma	宽带维修要收费吗
+kuan dai wei xiu dian hua shi duo shao	宽带维修电话是多少
 jiao lian tai du cha zen me tou su	教练态度差怎么投诉
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱

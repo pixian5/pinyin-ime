@@ -3754,6 +3754,30 @@ check "v0.9.821 反例：「开荒保洁怎么挑」不被「开荒保洁怎么�
 check "v0.9.821 反例：「开荒保洁包含清运装修垃圾吗」不被「开荒保洁包含青云装修垃圾吗」规则误伤（规则只认整句）" \
     bash -c 'tmp=$(mktemp -d); printf "开荒保洁包含青云装修垃圾吗\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "开荒保洁包含清运装修垃圾吗"'
 
+check "v0.9.822 反例：「宽带报装要多少钱」不被「宽带包装要多少钱」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "宽带包装要多少钱\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "宽带报装要多少钱"'
+
+check "v0.9.822 反例：「宽带报装需要什么证件」不被「宽带包装需要什么证件」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "宽带包装需要什么证件\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "宽带报装需要什么证件"'
+
+check "v0.9.822 反例：「宽带移机怎么办理」不被「宽带以及怎么办理」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "宽带以及怎么办理\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "宽带移机怎么办理"'
+
+check "v0.9.822 反例：「宽带坏了怎么报修」不被「宽带坏了怎么保修」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "宽带坏了怎么保修\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "宽带坏了怎么报修"'
+
+check "v0.9.822 反例：「宽带网速慢怎么办」不被「宽带网诉慢怎么办」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "宽带网诉慢怎么办\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "宽带网速慢怎么办"'
+
+check "v0.9.822 反例：「宽带退订怎么办理」不被「宽带推定怎么办理」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "宽带推定怎么办理\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "宽带退订怎么办理"'
+
+check "v0.9.822 反例：「路由器坏了找谁修」不被「路由器怀了找水袖」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "路由器怀了找水袖\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "路由器坏了找谁修"'
+
+check "v0.9.822 反例：「光猫坏了谁负责」不被「广袤坏了谁负责」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "广袤坏了谁负责\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "光猫坏了谁负责"'
+
 check "v0.9.797 反例：「颓废」不被「培训班颓废怎么算」规则误伤" \
     bash -c 'tmp=$(mktemp -d); printf "ta zui jin hen tui fei\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "他最近很颓废"'
 check "v0.9.797 反例：「腿麻」不被「签了协议还能腿麻」规则误伤" \

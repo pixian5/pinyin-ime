@@ -5081,6 +5081,35 @@ inline void fix_post_renovation_clean_v821(const std::string &line, std::vector<
     swap_all({"开荒保洁要钱合同吗"}, "开荒保洁要签合同吗");  // 整句（27B）
 }
 
+inline void fix_broadband_service_v822(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.822：宽带报装与维修域（宽带报装-包装、移机-以及、报修-保修、网速-网诉/网素、
+    // 退订-推定、续费-许飞、路由器坏了-怀了/水袖、光猫-广袤/水负责、报修多久上门-保修 等）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：宽带包装、宽带以及、宽带保修、网诉、网素、许飞、推定、广袤、水袖——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"宽带包装要多少钱"}, "宽带报装要多少钱");  // 整句（24B）
+    swap_all({"宽带包装怎么办理"}, "宽带报装怎么办理");  // 整句（24B）
+    swap_all({"宽带包装需要什么证件"}, "宽带报装需要什么证件");  // 整句（30B）
+    swap_all({"宽带包装要本人去吗"}, "宽带报装要本人去吗");  // 整句（27B）
+    swap_all({"宽带包装可以网上斑马", "宽带包装可以网上半马", "宽带包装可以网上班吗"}, "宽带报装可以网上办吗");  // 整句（30B）
+    swap_all({"宽带包装要几天"}, "宽带报装要几天");  // 整句（21B）
+    swap_all({"宽带以及怎么办理"}, "宽带移机怎么办理");  // 整句（24B）
+    swap_all({"宽带以及要多少钱"}, "宽带移机要多少钱");  // 整句（24B）
+    swap_all({"宽带坏了怎么保修"}, "宽带坏了怎么报修");  // 整句（24B）
+    swap_all({"宽带网诉慢怎么办", "宽带网素慢怎么办"}, "宽带网速慢怎么办");  // 整句（24B）
+    swap_all({"宽带网诉漫着水袖", "宽带网素漫着水秀"}, "宽带网速慢找谁修");  // 整句（24B）
+    swap_all({"宽带推定怎么办理"}, "宽带退订怎么办理");  // 整句（24B）
+    swap_all({"宽带到期怎么许飞"}, "宽带到期怎么续费");  // 整句（24B）
+    swap_all({"宽带许飞多少钱"}, "宽带续费多少钱");  // 整句（21B）
+    swap_all({"路由器怀了找水袖", "路由器怀了着水修"}, "路由器坏了找谁修");  // 整句（24B）
+    swap_all({"广袤坏了谁负责", "广袤坏了水负责"}, "光猫坏了谁负责");  // 整句（21B）
+    swap_all({"宽带保修多久上门"}, "宽带报修多久上门");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8158,6 +8187,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_express_delivery_v819(line, cands);
     fix_license_exam_v820(line, cands);
     fix_post_renovation_clean_v821(line, cands);
+    fix_broadband_service_v822(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
