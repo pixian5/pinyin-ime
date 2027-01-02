@@ -3050,6 +3050,31 @@ zu fang zhong jie fei ke yi tan ma	租房中介费可以谈吗
 fang dong xiu shui guan yao duo jiu	房东修水管要多久
 he tong li yao xie qing chu na xie	合同里要写清楚哪些
 zhong jie pao lu le zen me ban	中介跑路了怎么办
+che xian li pei yi ban duo jiu	车险理赔一般多久
+li pei duo jiu dao zhang	理赔多久到账
+chu xian hou duo jiu yao bao an	出险后多久要报案
+li pei xu yao na xie cai liao	理赔需要哪些材料
+che xian ding sun yao duo jiu	车险定损要多久
+xiao gua ceng yao zou bao xian ma	小刮蹭要走保险吗
+bao an hou duo jiu you ding sun yuan	报案后多久有定损员
+li pei kuan duo jiu neng dao zhang	理赔款多久能到账
+yi liao xian li pei yao fa piao ma	医疗险理赔要发票吗
+yi wai xian li pei duo jiu	意外险理赔多久
+zhong ji xian li pei liu cheng	重疾险理赔流程
+bao xian gong si ju pei zen me ban	保险公司拒赔怎么办
+li pei bei ju neng tou su ma	理赔被拒能投诉吗
+ding sun jin e bu man yi zen me ban	定损金额不满意怎么办
+che xian li pei ying xiang ming nian bao fei ma	车险理赔影响明年保费吗
+bao xian bao an dian hua shi duo shao	保险报案电话是多少
+li pei cai liao ke yi bu jiao ma	理赔材料可以不交吗
+shi gu ren ding shu diu le zen me ban	事故认定书丢了怎么办
+zhu yuan li pei yao chu yuan xiao jie ma	住院理赔要出院小结吗
+yi bao bao xiao hou hai neng li pei ma	医保报销后还能理赔吗
+cu si yi wai xian pei ma	猝死意外险赔吗
+bao xian deng dai qi sheng bing neng pei ma	保险等待期生病能赔吗
+li pei jin du zen me cha xun	理赔进度怎么查询
+li pei xu yao ben ren qu ma	理赔需要本人去吗
+dian zi bao dan zen me li pei	电子保单怎么理赔
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱

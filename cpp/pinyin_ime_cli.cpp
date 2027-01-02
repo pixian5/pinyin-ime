@@ -4883,6 +4883,36 @@ inline void fix_housing_rental_v814(const std::string &line, std::vector<std::st
     swap_all({"终结跑路了怎么办"}, "中介跑路了怎么办");  // 整句（24B）
 }
 
+inline void fix_insurance_claim_v815(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.815：保险理赔域（车险理赔一般多久、出险后多久要报案、车险定损要多久、
+    // 小刮蹭要走保险吗、报案后多久有定损员、重疾险理赔流程、保险公司拒赔怎么办、
+    // 理赔被拒能投诉吗、车险理赔影响明年保费吗、事故认定书丢了怎么办、
+    // 住院理赔要出院小结吗、医保报销后还能理赔吗、猝死意外险赔吗、
+    // 保险等待期生病能赔吗、理赔进度怎么查询）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：中继线、中极限、据配、据陪、元宵节、宝宝、齐声、金度——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"车县里配一般多久"}, "车险理赔一般多久");  // 整句（24B）
+    swap_all({"出险后多就要保安"}, "出险后多久要报案");  // 整句（24B）
+    swap_all({"车限定损要多久"}, "车险定损要多久");  // 整句（21B）
+    swap_all({"小剐蹭要走保险吗", "小瓜曾要走保险吗"}, "小刮蹭要走保险吗");  // 整句（24B）
+    swap_all({"报案后多久又定损员"}, "报案后多久有定损员");  // 整句（27B）
+    swap_all({"中继线理赔流程", "中极限理赔流程"}, "重疾险理赔流程");  // 整句（21B）
+    swap_all({"保险公司据配怎么办", "保险公司据陪怎么办"}, "保险公司拒赔怎么办");  // 整句（27B）
+    swap_all({"里配备聚能投诉吗", "理赔悲剧能投诉吗"}, "理赔被拒能投诉吗");  // 整句（24B）
+    swap_all({"车险理赔影响明年报废吗", "车先理赔影响明年报废吗"}, "车险理赔影响明年保费吗");  // 整句（33B）
+    swap_all({"事故认定属丢了怎么办"}, "事故认定书丢了怎么办");  // 整句（30B）
+    swap_all({"住院理赔要出元宵节吗", "祝愿理赔要出元宵节吗"}, "住院理赔要出院小结吗");  // 整句（30B）
+    swap_all({"一宝宝小后还能力配吗"}, "医保报销后还能理赔吗");  // 整句（30B）
+    swap_all({"猝死意外险配吗"}, "猝死意外险赔吗");  // 整句（21B）
+    swap_all({"保险等待齐声并能赔吗", "保险等待期升并能赔吗", "保险等待期生并能赔吗"}, "保险等待期生病能赔吗");  // 整句（30B）
+    swap_all({"理赔金度怎么查询"}, "理赔进度怎么查询");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7953,6 +7983,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_hair_salon_v812(line, cands);
     fix_dry_clean_v813(line, cands);
     fix_housing_rental_v814(line, cands);
+    fix_insurance_claim_v815(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

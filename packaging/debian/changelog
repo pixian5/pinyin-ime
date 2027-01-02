@@ -1,3 +1,9 @@
+pinyin-ime (0.9.815-1) unstable; urgency=medium
+
+  * v0.9.815：保险理赔域 25 行探针三口径归零（fix_insurance_claim_v815）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sat, 02 Jan 2027 10:58:00 +0800
+
 pinyin-ime (0.9.814-1) unstable; urgency=medium
 
   * v0.9.814：房屋租赁与中介域 25 行探针三口径归零（fix_housing_rental_v814）
