@@ -3075,6 +3075,31 @@ bao xian deng dai qi sheng bing neng pei ma	保险等待期生病能赔吗
 li pei jin du zen me cha xun	理赔进度怎么查询
 li pei xu yao ben ren qu ma	理赔需要本人去吗
 dian zi bao dan zen me li pei	电子保单怎么理赔
+che liang nian jian duo jiu yi ci	车辆年检多久一次
+xin che ji nian mian jian	新车几年免检
+nian jian yao dai shen me cai liao	年检要带什么材料
+nian jian duo shao qian yi ci	年检多少钱一次
+nian jian ke yi ti qian duo jiu	年检可以提前多久
+nian jian guo qi le zen me ban	年检过期了怎么办
+nian jian yao yu yue ma	年检要预约吗
+shang xian jian ce shi shen me yi si	上线检测是什么意思
+xin che shang pai yao duo jiu	新车上牌要多久
+shang pai xu yao shen me zheng jian	上牌需要什么证件
+shang pai ke yi dai ban ma	上牌可以代办吗
+che pai duo jiu neng na dao	车牌多久能拿到
+jiao qiang xian zai na li mai	交强险在哪里买
+che chuan shui yi nian duo shao qian	车船税一年多少钱
+nian jian biao zhi hai yao tie ma	年检标志还要贴吗
+yi di nian jian zen me ban	异地年检怎么办
+xing shi zheng diu le zen me bu	行驶证丢了怎么补
+che liang guo hu yao duo shao qian	车辆过户要多少钱
+er shou che guo hu liu cheng	二手车过户流程
+lin shi pai zhao neng kai ji tian	临时牌照能开几天
+nian jian bu he ge zen me ban	年检不合格怎么办
+qi che nian jian yao duo shao qian	汽车年检要多少钱
+shang pai yao hao zen me shen qing	上牌摇号怎么申请
+xin neng yuan che mian nian jian ma	新能源车免年检吗
+che liang nian shen zai na li ban	车辆年审在哪里办
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱

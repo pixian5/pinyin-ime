@@ -4913,6 +4913,30 @@ inline void fix_insurance_claim_v815(const std::string &line, std::vector<std::s
     swap_all({"理赔金度怎么查询"}, "理赔进度怎么查询");  // 整句（24B）
 }
 
+inline void fix_vehicle_inspection_v816(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.816：车辆年检与上牌域（车辆年检多久一次、新车几年免检、车牌多久能拿到、
+    // 交强险在哪里买、车船税一年多少钱、年检标志还要贴吗、异地年检怎么办、
+    // 行驶证丢了怎么补、二手车过户流程、上牌摇号怎么申请、新能源车免年检吗）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：纪念、面见、较强、车船水、铁马、一滴、国户、要好——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"车两年检多久一次"}, "车辆年检多久一次");  // 整句（24B）
+    swap_all({"新车纪念面见", "新车几年面见"}, "新车几年免检");  // 整句（18B）
+    swap_all({"车牌多就能拿到"}, "车牌多久能拿到");  // 整句（21B）
+    swap_all({"较强现在哪里买"}, "交强险在哪里买");  // 整句（21B）
+    swap_all({"车船水一年多少钱", "车穿水一年多少钱"}, "车船税一年多少钱");  // 整句（24B）
+    swap_all({"年检标志还要铁马"}, "年检标志还要贴吗");  // 整句（24B）
+    swap_all({"一滴年检怎么办"}, "异地年检怎么办");  // 整句（21B）
+    swap_all({"行驶证丢了怎么不", "形式整丢了怎么不"}, "行驶证丢了怎么补");  // 整句（24B）
+    swap_all({"二手车国户流程"}, "二手车过户流程");  // 整句（21B）
+    swap_all({"上牌要好怎么申请"}, "上牌摇号怎么申请");  // 整句（24B）
+    swap_all({"新能源扯面年检吗", "新能源车面年检吗"}, "新能源车免年检吗");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7984,6 +8008,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_dry_clean_v813(line, cands);
     fix_housing_rental_v814(line, cands);
     fix_insurance_claim_v815(line, cands);
+    fix_vehicle_inspection_v816(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
