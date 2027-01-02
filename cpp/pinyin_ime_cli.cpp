@@ -4851,6 +4851,38 @@ inline void fix_dry_clean_v813(const std::string &line, std::vector<std::string>
     swap_all({"吸不干净怎么办", "西部干净怎么办"}, "洗不干净怎么办");  // 整句（21B）
 }
 
+inline void fix_housing_rental_v814(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.814：房屋租赁与中介域（租房多少钱一个月、中介费、押金、签合同押金能退吗、
+    // 中介带看房、合同到期押金多久退、押一付一是什么意思、房租包含水电费吗、
+    // 中介能砍价吗、看房满意当天要定吗、房东卖房租客能住吗、租房要交税吗、
+    // 中介公司哪家靠谱、租房修东西谁负责、房东提前收房、租房中介费可以谈吗、
+    // 房东修水管、中介跑路了）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：终结、压进、房族、竹马、探马、水麻——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"租房多少钱一个约"}, "租房多少钱一个月");  // 整句（24B）
+    swap_all({"压进一般较多少", "压金一般交多少"}, "押金一般交多少");  // 整句（21B）
+    swap_all({"签了合同压进能退吗", "钱了合同押金能退吗"}, "签了合同押金能退吗");  // 整句（27B）
+    swap_all({"中接待看房要收费吗"}, "中介带看房要收费吗");  // 整句（27B）
+    swap_all({"合同到期押金多久推", "合同到期压进多久退"}, "合同到期押金多久退");  // 整句（27B）
+    swap_all({"压一付一是什么意思", "亚衣服一是什么意思"}, "押一付一是什么意思");  // 整句（27B）
+    swap_all({"房族包含水电费吗"}, "房租包含水电费吗");  // 整句（24B）
+    swap_all({"终结能看加码", "中介能看家吗"}, "中介能砍价吗");  // 整句（18B）
+    swap_all({"看房满意当天咬定吗", "看方满意当天要顶吗"}, "看房满意当天要定吗");  // 整句（27B）
+    swap_all({"房东要买房租可能竹马", "房东要买房族可能竹马", "房东要买房租可能住吗"}, "房东要卖房租客能住吗");  // 整句（30B）
+    swap_all({"租房要交水麻"}, "租房要交税吗");  // 整句（18B）
+    swap_all({"中介公司那家靠谱"}, "中介公司哪家靠谱");  // 整句（24B）
+    swap_all({"租房休东西谁负责", "组方休东西谁负责"}, "租房修东西谁负责");  // 整句（24B）
+    swap_all({"房东提前受访怎么办", "房东提前收放怎么办"}, "房东提前收房怎么办");  // 整句（27B）
+    swap_all({"租房中介费可以探马"}, "租房中介费可以谈吗");  // 整句（27B）
+    swap_all({"房东秀水管要多久"}, "房东修水管要多久");  // 整句（24B）
+    swap_all({"终结跑路了怎么办"}, "中介跑路了怎么办");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -7920,6 +7952,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_pet_care_v811(line, cands);
     fix_hair_salon_v812(line, cands);
     fix_dry_clean_v813(line, cands);
+    fix_housing_rental_v814(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

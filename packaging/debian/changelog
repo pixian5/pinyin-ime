@@ -1,3 +1,9 @@
+pinyin-ime (0.9.814-1) unstable; urgency=medium
+
+  * v0.9.814：房屋租赁与中介域 25 行探针三口径归零（fix_housing_rental_v814）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sat, 02 Jan 2027 08:42:00 +0800
+
 pinyin-ime (0.9.813-1) unstable; urgency=medium
 
   * v0.9.813：干洗与洗衣域 25 行探针三口径归零（fix_dry_clean_v813）

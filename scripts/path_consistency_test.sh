@@ -3025,6 +3025,31 @@ gan xi hou neng ma shang chuan ma	干洗后能马上穿吗
 xi yi dian neng bu neng kai fa piao	洗衣店能不能开发票
 gan xi neng qu you zi ma	干洗能去油渍吗
 xi bu gan jing zen me ban	洗不干净怎么办
+zu fang duo shao qian yi ge yue	租房多少钱一个月
+zhong jie fei yi ban duo shao	中介费一般多少
+ya jin yi ban jiao duo shao	押金一般交多少
+qian le he tong ya jin neng tui ma	签了合同押金能退吗
+zu fang yao kan shen me zheng jian	租房要看什么证件
+zhong jie dai kan fang yao shou fei ma	中介带看房要收费吗
+he tong dao qi ya jin duo jiu tui	合同到期押金多久退
+fang dong bu tui ya jin zen me ban	房东不退押金怎么办
+zu fang he tong zen me qian	租房合同怎么签
+ya yi fu yi shi shen me yi si	押一付一是什么意思
+fang zu bao han shui dian fei ma	房租包含水电费吗
+zhong jie neng kan jia ma	中介能砍价吗
+kan fang man yi dang tian yao ding ma	看房满意当天要定吗
+fang dong yao mai fang zu ke neng zhu ma	房东要卖房租客能住吗
+zu fang yao jiao shui ma	租房要交税吗
+kan fang yao yu yue ma	看房要预约吗
+zhong jie gong si na jia kao pu	中介公司哪家靠谱
+zu fang xiu dong xi shei fu ze	租房修东西谁负责
+fang dong ti qian shou fang zen me ban	房东提前收房怎么办
+qian he tong yao dai shen fen zheng ma	签合同要带身份证吗
+fang dong bu gei tui ya jin ke yi bao jing ma	房东不给退押金可以报警吗
+zu fang zhong jie fei ke yi tan ma	租房中介费可以谈吗
+fang dong xiu shui guan yao duo jiu	房东修水管要多久
+he tong li yao xie qing chu na xie	合同里要写清楚哪些
+zhong jie pao lu le zen me ban	中介跑路了怎么办
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱
