@@ -3308,6 +3308,31 @@ zhuang xiu ya jin wu ye bu tui zen me ban	装修押金物业不退怎么办
 wu ye shang men wei xiu shou fei ma	物业上门维修收费吗
 xia shui dao du le wu ye guan ma	下水道堵了物业管吗
 wu ye wei xiu ji jin zen me shen qing	物业维修基金怎么申请
+ban jia duo shao qian yi ci	搬家多少钱一次
+ban jia gong si zen me shou fei	搬家公司怎么收费
+ban jia xu yao duo shao qian	搬家需要多少钱
+ban jia lou ceng fei zen me suan	搬家楼层费怎么算
+ban jia you dian ti hai shou fei ma	搬家有电梯还收费吗
+ban jia qian yao zheng li dong xi ma	搬家前要整理东西吗
+ban jia ke yi ti gong zhi xiang ma	搬家可以提供纸箱吗
+ban jia gang qin zen me shou fei	搬家钢琴怎么收费
+ban jia shi fu hui chai jia ju ma	搬家师傅会拆家具吗
+ban jia dang tian yao zhun bei shen me	搬家当天要准备什么
+kua cheng ban jia zen me shou fei	跨城搬家怎么收费
+kua sheng ban jia duo shao qian	跨省搬家多少钱
+huo la la zen me shou fei	货拉拉怎么收费
+huo la la ban jia duo shao qian	货拉拉搬家多少钱
+huo la la neng ban gang qin ma	货拉拉能搬钢琴吗
+la huo zen me shou fei	拉货怎么收费
+tong cheng huo yun duo shao qian	同城货运多少钱
+ban jia sun huai dong xi zen me pei	搬家损坏东西怎么赔
+ban jia gong si na ge hao	搬家公司哪个好
+ban jia he tong yao zhu yi shen me	搬家合同要注意什么
+ban jia ke yi kai fa piao ma	搬家可以开发票吗
+chang tu ban jia zen me shou fei	长途搬家怎么收费
+mian bao che ban jia duo shao qian	面包车搬家多少钱
+ban jia gui zhong wu pin zen me bao jia	搬家贵重物品怎么保价
+ban jia jiu jia ju zen me chu li	搬家旧家具怎么处理
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件

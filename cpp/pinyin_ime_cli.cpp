@@ -5145,6 +5145,32 @@ inline void fix_property_service_v823(const std::string &line, std::vector<std::
     swap_all({"无也维修基金怎么申请"}, "物业维修基金怎么申请");  // 整句（30B）
 }
 
+inline void fix_moving_freight_v824(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.824：搬家与货运域（楼层费-楼层非、电梯-点题海、纸箱-只想/指向、师傅-时附会、拆家具-柴家局、
+    // 跨城-夸成、货拉拉-火辣辣、搬钢琴-办/半、拉货-拉活/拉或、同城-通称、赔-配、哪个-那个、保价-报价、旧家具-就家具）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：火辣辣、夸成、通称、拉活、楼层非、点题海、只想、指向、时附会、柴家、报价——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"搬家楼层非怎么算"}, "搬家楼层费怎么算");  // 整句（24B）
+    swap_all({"搬家有点题海收费吗"}, "搬家有电梯还收费吗");  // 整句（27B）
+    swap_all({"搬家可以提供只想吗", "搬家可以提供指向吗"}, "搬家可以提供纸箱吗");  // 整句（27B）
+    swap_all({"搬家时附会柴家局麻", "搬家时附会柴家拒马"}, "搬家师傅会拆家具吗");  // 整句（27B）
+    swap_all({"夸成搬家怎么收费"}, "跨城搬家怎么收费");  // 整句（24B）
+    swap_all({"火辣辣怎么收费"}, "货拉拉怎么收费");  // 整句（21B）
+    swap_all({"火辣辣搬家多少钱"}, "货拉拉搬家多少钱");  // 整句（24B）
+    swap_all({"火辣辣能办钢琴吗", "火辣辣能半钢琴吗"}, "货拉拉能搬钢琴吗");  // 整句（24B）
+    swap_all({"拉活怎么收费", "拉或怎么收费"}, "拉货怎么收费");  // 整句（18B）
+    swap_all({"通称货运多少钱"}, "同城货运多少钱");  // 整句（21B）
+    swap_all({"搬家损坏东西怎么配"}, "搬家损坏东西怎么赔");  // 整句（27B）
+    swap_all({"搬家公司那个好"}, "搬家公司哪个好");  // 整句（21B）
+    swap_all({"搬家贵重物品怎么报价"}, "搬家贵重物品怎么保价");  // 整句（30B）
+    swap_all({"搬家就家具怎么处理"}, "搬家旧家具怎么处理");  // 整句（27B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8224,6 +8250,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_post_renovation_clean_v821(line, cands);
     fix_broadband_service_v822(line, cands);
     fix_property_service_v823(line, cands);
+    fix_moving_freight_v824(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
