@@ -3100,6 +3100,31 @@ qi che nian jian yao duo shao qian	汽车年检要多少钱
 shang pai yao hao zen me shen qing	上牌摇号怎么申请
 xin neng yuan che mian nian jian ma	新能源车免年检吗
 che liang nian shen zai na li ban	车辆年审在哪里办
+shou biao huan dian chi duo shao qian	手表换电池多少钱
+huan biao dai duo shao qian	换表带多少钱
+shou biao huan dian chi yao duo jiu	手表换电池要多久
+xiu biao qu na li xiu	修表去哪里修
+shou biao jin shui le zen me ban	手表进水了怎么办
+ji xie biao duo jiu bao yang yi ci	机械表多久保养一次
+shou biao zou kuai le zen me ban	手表走快了怎么办
+shou biao zou man le zen me ban	手表走慢了怎么办
+shou biao jing mian hua hen neng xiu ma	手表镜面划痕能修吗
+shou biao huan dian chi qu na li	手表换电池去哪里
+shou biao wei xiu yi ban duo shao qian	手表维修一般多少钱
+ming biao bao yang fei yong duo shao	名表保养费用多少
+biao dai duan le neng xiu ma	表带断了能修吗
+shou biao bu zou le zen me hui shi	手表不走了怎么回事
+shi ying biao duo jiu huan dian chi	石英表多久换电池
+shou biao fang shui quan yao huan ma	手表防水圈要换吗
+xiu biao dian ji dian guan men	修表店几点关门
+shou biao biao meng sui le zen me ban	手表表蒙碎了怎么办
+shou biao shou ci le zen me chu li	手表受磁了怎么处理
+shou biao shang xian yao duo jiu	手表上弦要多久
+shou biao huan dian chi duo shao qian yi ci	手表换电池多少钱一次
+xiu biao yao dai shen me	修表要带什么
+lao shou biao neng xiu ma	老手表能修吗
+shou biao qing xi you si duo shao qian	手表清洗油丝多少钱
+zhong biao wei xiu zai na zhao	钟表维修在哪找
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱

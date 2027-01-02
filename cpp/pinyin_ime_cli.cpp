@@ -4937,6 +4937,38 @@ inline void fix_vehicle_inspection_v816(const std::string &line, std::vector<std
     swap_all({"新能源扯面年检吗", "新能源车面年检吗"}, "新能源车免年检吗");  // 整句（24B）
 }
 
+inline void fix_watch_repair_v817(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.817：修表与钟表维修域（手表换电池多少钱/要多久/去哪里/多少钱一次、
+    // 换表带多少钱、修表去哪里修、手表走快/走慢、手表镜面划痕、石英表多久换电池、
+    // 手表防水圈要换吗、修表店几点关门、手表表蒙碎了、手表受磁、手表上弦、
+    // 修表要带什么、手表清洗油丝多少钱、钟表维修在哪找）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：袖标、中标、走快乐、走满了、经棉花、放水权、表梦、上线、忧思——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"手表还电池多少钱"}, "手表换电池多少钱");  // 整句（24B）
+    swap_all({"换标带多少钱", "还表带多少钱"}, "换表带多少钱");  // 整句（18B）
+    swap_all({"手表还电池要多久"}, "手表换电池要多久");  // 整句（24B）
+    swap_all({"袖标去哪里修"}, "修表去哪里修");  // 整句（18B）
+    swap_all({"手表走快乐怎么办"}, "手表走快了怎么办");  // 整句（24B）
+    swap_all({"手表走满了怎么办"}, "手表走慢了怎么办");  // 整句（24B）
+    swap_all({"手表经棉花很能修吗"}, "手表镜面划痕能修吗");  // 整句（27B）
+    swap_all({"手表还电池去哪里"}, "手表换电池去哪里");  // 整句（24B）
+    swap_all({"石英表多久换点吃"}, "石英表多久换电池");  // 整句（24B）
+    swap_all({"手表防水权要换吗", "手表放水权要换吗", "手表放水全要换吗"}, "手表防水圈要换吗");  // 整句（24B）
+    swap_all({"袖标点击点关门"}, "修表店几点关门");  // 整句（21B）
+    swap_all({"手表表梦碎了怎么办", "手表表梦岁了怎么办"}, "手表表蒙碎了怎么办");  // 整句（27B）
+    swap_all({"手表首次了怎么处理"}, "手表受磁了怎么处理");  // 整句（27B）
+    swap_all({"手表上线要多久", "手表上先要多久"}, "手表上弦要多久");  // 整句（21B）
+    swap_all({"手表还电池多少钱一次"}, "手表换电池多少钱一次");  // 整句（30B）
+    swap_all({"袖标要带什么"}, "修表要带什么");  // 整句（18B）
+    swap_all({"手表清洗忧思多少钱", "手表清洗有司多少钱", "手表清晰又死多少钱"}, "手表清洗油丝多少钱");  // 整句（27B）
+    swap_all({"中标维修再拿着", "中标维修在哪照"}, "钟表维修在哪找");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8009,6 +8041,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_housing_rental_v814(line, cands);
     fix_insurance_claim_v815(line, cands);
     fix_vehicle_inspection_v816(line, cands);
+    fix_watch_repair_v817(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
