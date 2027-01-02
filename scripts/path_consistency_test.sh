@@ -3125,6 +3125,31 @@ xiu biao yao dai shen me	修表要带什么
 lao shou biao neng xiu ma	老手表能修吗
 shou biao qing xi you si duo shao qian	手表清洗油丝多少钱
 zhong biao wei xiu zai na zhao	钟表维修在哪找
+shou ji huan ping mu duo shao qian	手机换屏幕多少钱
+huan ge shou ji ping mu duo shao qian	换个手机屏幕多少钱
+shou ji ping mu sui le neng xiu ma	手机屏幕碎了能修吗
+shou ji huan dian chi yao duo jiu	手机换电池要多久
+shou ji huan dian chi duo shao qian	手机换电池多少钱
+shou ji wei xiu qu na li	手机维修去哪里
+shou ji jin shui le zen me ban	手机进水了怎么办
+shou ji huan ping yao duo jiu	手机换屏要多久
+shou ji huan ping qu na li	手机换屏去哪里
+shou ji wei xiu yao duo shao qian	手机维修要多少钱
+shou ji huan wai ping duo shao qian	手机换外屏多少钱
+shou ji ping mu shi ling zen me ban	手机屏幕失灵怎么办
+shou ji huan ping mu yao duo jiu	手机换屏幕要多久
+xiu shou ji dian chi duo shao qian	修手机电池多少钱
+shou ji wei xiu dian zai na li	手机维修店在哪里
+shou ji huan ping mu duo shao qian yi ci	手机换屏幕多少钱一次
+shou ji zhu ban huai le neng xiu ma	手机主板坏了能修吗
+shou ji xiu bu hao yao shou fei ma	手机修不好要收费吗
+shou ji huan ping mu qu na li	手机换屏幕去哪里
+shou ji chong dian kou huai le zen me ban	手机充电口坏了怎么办
+shou ji wei xiu yi ban duo shao qian	手机维修一般多少钱
+shou ji huan nei ping duo shao qian	手机换内屏多少钱
+shou ji wei xiu zheng gui dian zai na	手机维修正规店在哪
+shou ji huan ping you mei you bao xiu	手机换屏有没有保修
+shou ji ping mu lie le zen me ban	手机屏幕裂了怎么办
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱

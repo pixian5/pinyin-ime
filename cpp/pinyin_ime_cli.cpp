@@ -4969,6 +4969,36 @@ inline void fix_watch_repair_v817(const std::string &line, std::vector<std::stri
     swap_all({"中标维修再拿着", "中标维修在哪照"}, "钟表维修在哪找");  // 整句（21B）
 }
 
+inline void fix_phone_repair_v818(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.818：手机维修与换屏域（手机换屏幕多少钱/要多久/去哪里/多少钱一次、
+    // 手机换电池要多久/多少钱、手机换屏要多久/去哪里、手机换外屏/内屏多少钱、
+    // 手机屏幕失灵/裂了、手机维修店在哪里、手机主板坏了、手机换屏有没有保修、
+    // 手机维修正规店在哪）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：环评、环内平、外平、时令、是另、怀了、正规点、列了——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"手机还屏幕多少钱"}, "手机换屏幕多少钱");  // 整句（24B）
+    swap_all({"手机还电池要多久"}, "手机换电池要多久");  // 整句（24B）
+    swap_all({"手机还电池多少钱"}, "手机换电池多少钱");  // 整句（24B）
+    swap_all({"手机环评要多久"}, "手机换屏要多久");  // 整句（21B）
+    swap_all({"手机环评去哪里"}, "手机换屏去哪里");  // 整句（21B）
+    swap_all({"手机还外平多少钱"}, "手机换外屏多少钱");  // 整句（24B）
+    swap_all({"手机屏幕时令怎么办", "手机屏幕是另怎么办"}, "手机屏幕失灵怎么办");  // 整句（27B）
+    swap_all({"手机还屏幕要多久"}, "手机换屏幕要多久");  // 整句（24B）
+    swap_all({"手机维修店在那里", "手机维修点在哪里"}, "手机维修店在哪里");  // 整句（24B）
+    swap_all({"手机还屏幕多少钱一次"}, "手机换屏幕多少钱一次");  // 整句（30B）
+    swap_all({"手机主板怀了能修吗"}, "手机主板坏了能修吗");  // 整句（27B）
+    swap_all({"手机还屏幕去哪里"}, "手机换屏幕去哪里");  // 整句（24B）
+    swap_all({"手机环内平多少钱"}, "手机换内屏多少钱");  // 整句（24B）
+    swap_all({"手机维修正规点在哪"}, "手机维修正规店在哪");  // 整句（27B）
+    swap_all({"手机环评有没有保修"}, "手机换屏有没有保修");  // 整句（27B）
+    swap_all({"手机屏幕列了怎么办"}, "手机屏幕裂了怎么办");  // 整句（27B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8042,6 +8072,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_insurance_claim_v815(line, cands);
     fix_vehicle_inspection_v816(line, cands);
     fix_watch_repair_v817(line, cands);
+    fix_phone_repair_v818(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

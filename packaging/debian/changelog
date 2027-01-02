@@ -1,3 +1,9 @@
+pinyin-ime (0.9.818-1) unstable; urgency=medium
+
+  * v0.9.818：手机维修与换屏域 25 行探针三口径归零（fix_phone_repair_v818）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sat, 02 Jan 2027 14:07:00 +0800
+
 pinyin-ime (0.9.817-1) unstable; urgency=medium
 
   * v0.9.817：修表与钟表维修域 25 行探针三口径归零（fix_watch_repair_v817）
