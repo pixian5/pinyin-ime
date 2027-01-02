@@ -3150,6 +3150,31 @@ shou ji huan nei ping duo shao qian	手机换内屏多少钱
 shou ji wei xiu zheng gui dian zai na	手机维修正规店在哪
 shou ji huan ping you mei you bao xiu	手机换屏有没有保修
 shou ji ping mu lie le zen me ban	手机屏幕裂了怎么办
+ji kuai di duo shao qian	寄快递多少钱
+ji kuai di yao shen fen zheng ma	寄快递要身份证吗
+kuai di diu le zen me ban	快递丢了怎么办
+kuai di diu jian zen me pei chang	快递丢件怎么赔偿
+kuai di ji tian neng dao	快递几天能到
+kuai di ke yi song dao jia ma	快递可以送到家吗
+kuai di shen me shi hou dao	快递什么时候到
+ji kuai di zen me shou fei	寄快递怎么收费
+tong cheng kuai di duo shao qian	同城快递多少钱
+kuai di chao zhong yao jia qian ma	快递超重要加钱吗
+kuai di bao jia zen me shou fei	快递保价怎么收费
+kuai di sun huai le zen me pei	快递损坏了怎么赔
+kuai di ju shou yao yun fei ma	快递拒收要运费吗
+kuai di gai di zhi zen me nong	快递改地址怎么弄
+ji kuai di yao yu yue ma	寄快递要预约吗
+tao bao tui huo zen me ji	淘宝退货怎么寄
+kuai di qian shou le hai neng tui ma	快递签收了还能退吗
+kuai di zhi liu zen me ban	快递滞留怎么办
+kuai di fang yi zhan shou fei ma	快递放驿站收费吗
+shun feng kuai di duo shao qian	顺丰快递多少钱
+ji da jian zen me shou fei	寄大件怎么收费
+kuai di neng ji ye ti ma	快递能寄液体吗
+kuai di mei song dao zen me tou su	快递没送到怎么投诉
+kuai di yan wu zen me pei chang	快递延误怎么赔偿
+cai niao yi zhan ji dian kai men	菜鸟驿站几点开门
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱

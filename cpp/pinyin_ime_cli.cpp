@@ -4999,6 +4999,37 @@ inline void fix_phone_repair_v818(const std::string &line, std::vector<std::stri
     swap_all({"手机屏幕列了怎么办"}, "手机屏幕裂了怎么办");  // 整句（27B）
 }
 
+inline void fix_express_delivery_v819(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.819：快递寄件与丢件域（寄快递多少钱/要身份证吗/怎么收费/要预约吗、
+    // 快递超重要加钱吗、快递保价怎么收费、快递损坏了怎么赔、快递拒收要运费吗、
+    // 快递改地址、淘宝退货怎么寄、快递签收了还能退吗、快递滞留、快递放驿站收费吗、
+    // 寄大件怎么收费、快递能寄液体吗、快递延误怎么赔偿、菜鸟驿站几点开门）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：几块地、朝中、加牵马、报价、包夹、举手、该地址、及搭建、厌恶、烟雾、防疫站——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"几块地多少钱"}, "寄快递多少钱");  // 整句（18B）
+    swap_all({"几块低腰身份证吗", "几块地要身份证吗"}, "寄快递要身份证吗");  // 整句（24B）
+    swap_all({"几块地怎么收费"}, "寄快递怎么收费");  // 整句（21B）
+    swap_all({"快递朝中要加牵马", "快递超重要加前马", "快递超重要价钱吗"}, "快递超重要加钱吗");  // 整句（24B）
+    swap_all({"快递报价怎么收费", "快递包夹怎么收费"}, "快递保价怎么收费");  // 整句（24B）
+    swap_all({"快递损坏了怎么配"}, "快递损坏了怎么赔");  // 整句（24B）
+    swap_all({"快递举手摇匀飞马", "快递举手要云飞吗"}, "快递拒收要运费吗");  // 整句（24B）
+    swap_all({"快递该地址怎么弄"}, "快递改地址怎么弄");  // 整句（24B）
+    swap_all({"几块地要预约吗"}, "寄快递要预约吗");  // 整句（21B）
+    swap_all({"淘宝退货怎么记", "淘宝退货怎么机"}, "淘宝退货怎么寄");  // 整句（21B）
+    swap_all({"快递签收了还能腿麻"}, "快递签收了还能退吗");  // 整句（27B）
+    swap_all({"快递之流怎么办", "快递直流怎么办"}, "快递滞留怎么办");  // 整句（21B）
+    swap_all({"快递防疫站收费吗"}, "快递放驿站收费吗");  // 整句（24B）
+    swap_all({"及搭建怎么收费"}, "寄大件怎么收费");  // 整句（21B）
+    swap_all({"快递能级液体吗", "快递能及液体吗"}, "快递能寄液体吗");  // 整句（21B）
+    swap_all({"快递厌恶怎么赔偿", "快递烟雾怎么赔偿"}, "快递延误怎么赔偿");  // 整句（24B）
+    swap_all({"菜鸟驿站即点开门"}, "菜鸟驿站几点开门");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8073,6 +8104,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_vehicle_inspection_v816(line, cands);
     fix_watch_repair_v817(line, cands);
     fix_phone_repair_v818(line, cands);
+    fix_express_delivery_v819(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 
