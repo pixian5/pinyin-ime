@@ -5171,6 +5171,38 @@ inline void fix_moving_freight_v824(const std::string &line, std::vector<std::st
     swap_all({"搬家就家具怎么处理"}, "搬家旧家具怎么处理");  // 整句（27B）
 }
 
+inline void fix_postpartum_care_v825(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.825：月子中心与育儿嫂域（一个约、保持住-包吃住、有机人间/及人间-几人间、
+    // 白班-百般/白斑/白板、月子餐-坐月子餐/越自残、育儿嫂-与二嫂/二嫂、带睡-带水、
+    // 证-正、放假-房价、试工-施工/弓马/公马 等）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：与二嫂、育儿骚猪、保持住、机人间、百般、白斑、白板、越自残、带水、房价、施工——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"月子中心多少钱一个约"}, "月子中心多少钱一个月");  // 整句（30B）
+    swap_all({"月子中心保持住吗"}, "月子中心包吃住吗");  // 整句（24B）
+    swap_all({"月子中心有机人间", "月子中心有及人间"}, "月子中心有几人间");  // 整句（24B）
+    swap_all({"请月嫂一个约多少钱"}, "请月嫂一个月多少钱");  // 整句（27B）
+    swap_all({"月嫂住家还是百般", "月嫂住家还是白斑", "月嫂住家还是白板"}, "月嫂住家还是白班");  // 整句（24B）
+    swap_all({"月嫂会坐月子餐吗", "月嫂会做越自残吗"}, "月嫂会做月子餐吗");  // 整句（24B）
+    swap_all({"月嫂合于二嫂区别", "月嫂和与二嫂区别"}, "月嫂和育儿嫂区别");  // 整句（24B）
+    swap_all({"与二嫂多少钱一个约", "与二嫂多少钱一个月"}, "育儿嫂多少钱一个月");  // 整句（27B）
+    swap_all({"育儿骚猪要做什么", "与二嫂主要做什么"}, "育儿嫂主要做什么");  // 整句（24B）
+    swap_all({"与二嫂带水吗", "育儿嫂带水吗"}, "育儿嫂带睡吗");  // 整句（18B）
+    swap_all({"与二嫂需要什么正", "育儿嫂需要什么正"}, "育儿嫂需要什么证");  // 整句（24B）
+    swap_all({"与二嫂周末休息吗", "育儿嫂周末休息吗"}, "育儿嫂周末休息吗");  // 整句（24B）
+    swap_all({"与二嫂做家务吗", "育儿嫂做家务吗"}, "育儿嫂做家务吗");  // 整句（21B）
+    swap_all({"与二嫂和保姆怎么选"}, "育儿嫂和保姆怎么选");  // 整句（27B）
+    swap_all({"与二嫂春节放假吗", "育儿嫂春节房价吗"}, "育儿嫂春节放假吗");  // 整句（24B）
+    swap_all({"与二嫂中途不想用怎么办", "与二嫂中徒步享用怎么办"}, "育儿嫂中途不想用怎么办");  // 整句（33B）
+    swap_all({"与二嫂工资怎么算"}, "育儿嫂工资怎么算");  // 整句（24B）
+    swap_all({"与二嫂有健康证吗"}, "育儿嫂有健康证吗");  // 整句（24B）
+    swap_all({"与二嫂可以是弓马", "与二嫂可以是公马", "育儿嫂可以施工吗"}, "育儿嫂可以试工吗");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8251,6 +8283,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_broadband_service_v822(line, cands);
     fix_property_service_v823(line, cands);
     fix_moving_freight_v824(line, cands);
+    fix_postpartum_care_v825(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

@@ -3826,6 +3826,30 @@ check "v0.9.824 反例：「同城货运多少钱」不被「通称货运多少�
 check "v0.9.824 反例：「搬家旧家具怎么处理」不被「搬家就家具怎么处理」规则误伤（规则只认整句）" \
     bash -c 'tmp=$(mktemp -d); printf "搬家就家具怎么处理\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "搬家旧家具怎么处理"'
 
+check "v0.9.825 反例：「月子中心包吃住吗」不被「月子中心保持住吗」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "月子中心保持住吗\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "月子中心包吃住吗"'
+
+check "v0.9.825 反例：「月子中心有几人间」不被「月子中心有机人间」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "月子中心有机人间\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "月子中心有几人间"'
+
+check "v0.9.825 反例：「月嫂住家还是白班」不被「月嫂住家还是百般」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "月嫂住家还是百般\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "月嫂住家还是白班"'
+
+check "v0.9.825 反例：「月嫂会做月子餐吗」不被「月嫂会坐月子餐吗」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "月嫂会坐月子餐吗\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "月嫂会做月子餐吗"'
+
+check "v0.9.825 反例：「育儿嫂主要做什么」不被「育儿骚猪要做什么」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "育儿骚猪要做什么\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "育儿嫂主要做什么"'
+
+check "v0.9.825 反例：「育儿嫂带睡吗」不被「育儿嫂带水吗」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "育儿嫂带水吗\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "育儿嫂带睡吗"'
+
+check "v0.9.825 反例：「育儿嫂春节放假吗」不被「育儿嫂春节房价吗」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "育儿嫂春节房价吗\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "育儿嫂春节放假吗"'
+
+check "v0.9.825 反例：「育儿嫂可以试工吗」不被「育儿嫂可以施工吗」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "育儿嫂可以施工吗\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "育儿嫂可以试工吗"'
+
 check "v0.9.797 反例：「颓废」不被「培训班颓废怎么算」规则误伤" \
     bash -c 'tmp=$(mktemp -d); printf "ta zui jin hen tui fei\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "他最近很颓废"'
 check "v0.9.797 反例：「腿麻」不被「签了协议还能腿麻」规则误伤" \

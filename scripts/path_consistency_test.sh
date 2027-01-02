@@ -3333,6 +3333,31 @@ chang tu ban jia zen me shou fei	长途搬家怎么收费
 mian bao che ban jia duo shao qian	面包车搬家多少钱
 ban jia gui zhong wu pin zen me bao jia	搬家贵重物品怎么保价
 ban jia jiu jia ju zen me chu li	搬家旧家具怎么处理
+yue zi zhong xin duo shao qian yi ge yue	月子中心多少钱一个月
+yue zi zhong xin zen me xuan	月子中心怎么选
+yue zi zhong xin bao chi zhu ma	月子中心包吃住吗
+yue zi zhong xin you bi yao qu ma	月子中心有必要去吗
+yue zi zhong xin you ji ren jian	月子中心有几人间
+yue zi zhong xin yue sao yi dui yi ma	月子中心月嫂一对一吗
+yue zi zhong xin ke yi bao xiao ma	月子中心可以报销吗
+qing yue sao yi ge yue duo shao qian	请月嫂一个月多少钱
+yue sao zen me shou fei	月嫂怎么收费
+yue sao zhu jia hai shi bai ban	月嫂住家还是白班
+yue sao hui zuo yue zi can ma	月嫂会做月子餐吗
+yue sao xu yao qing duo jiu	月嫂需要请多久
+yue sao he yu er sao qu bie	月嫂和育儿嫂区别
+yu er sao duo shao qian yi ge yue	育儿嫂多少钱一个月
+yu er sao zhu yao zuo shen me	育儿嫂主要做什么
+yu er sao dai shui ma	育儿嫂带睡吗
+yu er sao xu yao shen me zheng	育儿嫂需要什么证
+yu er sao zhou mo xiu xi ma	育儿嫂周末休息吗
+yu er sao zuo jia wu ma	育儿嫂做家务吗
+yu er sao he bao mu zen me xuan	育儿嫂和保姆怎么选
+yu er sao chun jie fang jia ma	育儿嫂春节放假吗
+yu er sao zhong tu bu xiang yong zen me ban	育儿嫂中途不想用怎么办
+yu er sao gong zi zen me suan	育儿嫂工资怎么算
+yu er sao you jian kang zheng ma	育儿嫂有健康证吗
+yu er sao ke yi shi gong ma	育儿嫂可以试工吗
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
