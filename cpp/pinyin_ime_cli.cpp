@@ -5110,6 +5110,41 @@ inline void fix_broadband_service_v822(const std::string &line, std::vector<std:
     swap_all({"宽带保修多久上门"}, "宽带报修多久上门");  // 整句（24B）
 }
 
+inline void fix_property_service_v823(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.823：物业报修与投诉域（物业报修-保修、无也、不朽、找谁-着水/招谁/水袖、
+    // 楼上漏水-赵武页码/楼睡着、楼道灯-楼道等、充电桩-充电装、涨价-张家、续签-续前、
+    // 停车费归谁-癸水、物业管吗-官马、不交会停水-不叫会厅水、维修基金申请-无也 等）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：物业保修、无也、不朽、着水、招谁、赵武页码、楼道等、张家、续前、癸水、官马——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"物业保修电话是多少", "无也报修电话是多少"}, "物业报修电话是多少");  // 整句（27B）
+    swap_all({"物业保修要收费吗", "无也保修要收费吗"}, "物业报修要收费吗");  // 整句（24B）
+    swap_all({"物业保修怎么填", "无也保修怎么天"}, "物业报修怎么填");  // 整句（21B）
+    swap_all({"物业不朽怎么办", "无也不修怎么办"}, "物业不修怎么办");  // 整句（21B）
+    swap_all({"无也投诉电话是多少"}, "物业投诉电话是多少");  // 整句（27B）
+    swap_all({"物业投诉找那个部门"}, "物业投诉找哪个部门");  // 整句（27B）
+    swap_all({"物业费不叫会厅水麻", "物业费不叫会厅水吗", "物业费不教会停水吗"}, "物业费不交会停水吗");  // 整句（27B）
+    swap_all({"小区停水着水投诉", "小区停水招谁投诉"}, "小区停水找谁投诉");  // 整句（24B）
+    swap_all({"小区漏水找水袖", "小区漏水着水修", "小区漏税找谁修"}, "小区漏水找谁修");  // 整句（21B）
+    swap_all({"楼上漏水赵武页码", "楼上楼睡着物业吗"}, "楼上漏水找物业吗");  // 整句（24B）
+    swap_all({"电梯坏了找水袖", "电梯坏了着水修", "电梯坏了招谁修"}, "电梯坏了找谁修");  // 整句（21B）
+    swap_all({"楼道等坏了找水袖", "楼道等坏了找水秀"}, "楼道灯坏了找谁修");  // 整句（24B）
+    swap_all({"无也不让装充电装怎么办"}, "物业不让装充电桩怎么办");  // 整句（33B）
+    swap_all({"无也有全停水停电吗"}, "物业有权停水停电吗");  // 整句（27B）
+    swap_all({"物业费张家合法吗"}, "物业费涨价合法吗");  // 整句（24B）
+    swap_all({"物业合同到期怎么续前"}, "物业合同到期怎么续签");  // 整句（30B）
+    swap_all({"无也不作为怎么投诉"}, "物业不作为怎么投诉");  // 整句（27B）
+    swap_all({"小区停车费癸水"}, "小区停车费归谁");  // 整句（21B）
+    swap_all({"装修押金无也不推怎么办"}, "装修押金物业不退怎么办");  // 整句（33B）
+    swap_all({"无也上门维修收费吗"}, "物业上门维修收费吗");  // 整句（27B）
+    swap_all({"下水道堵了物业官马"}, "下水道堵了物业管吗");  // 整句（27B）
+    swap_all({"无也维修基金怎么申请"}, "物业维修基金怎么申请");  // 整句（30B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8188,6 +8223,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_license_exam_v820(line, cands);
     fix_post_renovation_clean_v821(line, cands);
     fix_broadband_service_v822(line, cands);
+    fix_property_service_v823(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

@@ -3284,6 +3284,31 @@ tuan ke ke yi yue duo jiu hou de	团课可以约多久后的
 jian shen nian ka neng yan qi ma	健身年卡能延期吗
 yu jia ke neng yan qi ma	瑜伽课能延期吗
 
+wu ye bao xiu dian hua shi duo shao	物业报修电话是多少
+wu ye bao xiu yao shou fei ma	物业报修要收费吗
+wu ye bao xiu zen me tian	物业报修怎么填
+wu ye bu xiu zen me ban	物业不修怎么办
+wu ye tou su dian hua shi duo shao	物业投诉电话是多少
+wu ye tou su zhao na ge bu men	物业投诉找哪个部门
+wu ye fei bu jiao hui ting shui ma	物业费不交会停水吗
+wu ye fei duo shao qian yi ping	物业费多少钱一平
+wu ye fei bao kuo na xie fu wu	物业费包括哪些服务
+xiao qu ting shui zhao shui tou su	小区停水找谁投诉
+xiao qu lou shui zhao shui xiu	小区漏水找谁修
+lou shang lou shui zhao wu ye ma	楼上漏水找物业吗
+dian ti huai le zhao shui xiu	电梯坏了找谁修
+lou dao deng huai le zhao shui xiu	楼道灯坏了找谁修
+wu ye bu rang zhuang chong dian zhuang zen me ban	物业不让装充电桩怎么办
+wu ye you quan ting shui ting dian ma	物业有权停水停电吗
+wu ye fei zhang jia he fa ma	物业费涨价合法吗
+ye zhu wei yuan hui zen me cheng li	业主委员会怎么成立
+wu ye he tong dao qi zen me xu qian	物业合同到期怎么续签
+wu ye bu zuo wei zen me tou su	物业不作为怎么投诉
+xiao qu ting che fei gui shui	小区停车费归谁
+zhuang xiu ya jin wu ye bu tui zen me ban	装修押金物业不退怎么办
+wu ye shang men wei xiu shou fei ma	物业上门维修收费吗
+xia shui dao du le wu ye guan ma	下水道堵了物业管吗
+wu ye wei xiu ji jin zen me shen qing	物业维修基金怎么申请
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
