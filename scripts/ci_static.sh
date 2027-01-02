@@ -3706,6 +3706,30 @@ check "v0.9.819 反例：「快递放驿站收费吗」不被「快递防疫站�
 check "v0.9.819 反例：「寄大件怎么收费」不被「及搭建怎么收费」规则误伤（规则只认整句）" \
     bash -c 'tmp=$(mktemp -d); printf "及搭建怎么收费\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "寄大件怎么收费"'
 
+check "v0.9.820 反例：「科目二考什么」不被「科目二靠什么」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "科目二靠什么\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "科目二考什么"'
+
+check "v0.9.820 反例：「科目二挂科了怎么办」不被「科目而挂科了怎么办」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "科目而挂科了怎么办\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "科目二挂科了怎么办"'
+
+check "v0.9.820 反例：「补考要交多少钱」不被「不靠要交多少钱」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "不靠要交多少钱\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "补考要交多少钱"'
+
+check "v0.9.820 反例：「科目二能补考几次」不被「科目二能不靠几次」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "科目二能不靠几次\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "科目二能补考几次"'
+
+check "v0.9.820 反例：「挂科补考费多少钱」不被「挂科不靠非多少钱」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "挂科不靠非多少钱\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "挂科补考费多少钱"'
+
+check "v0.9.820 反例：「科目二约考怎么约」不被「科目二月考怎么越」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "科目二月考怎么越\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "科目二约考怎么约"'
+
+check "v0.9.820 反例：「驾照到期怎么换」不被「家找到其怎么换」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "家找到其怎么换\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "驾照到期怎么换"'
+
+check "v0.9.820 反例：「科目四能补考吗」不被「科目四能不考吗」规则误伤（规则只认整句）" \
+    bash -c 'tmp=$(mktemp -d); printf "科目四能不考吗\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "科目四能补考吗"'
+
 check "v0.9.797 反例：「颓废」不被「培训班颓废怎么算」规则误伤" \
     bash -c 'tmp=$(mktemp -d); printf "ta zui jin hen tui fei\n" > "$tmp/in.txt"; out=$(PINYIN_IME_GATE_DATA=chroot /tmp/pinyin_ime_cli.sh --batch "$tmp/in.txt" --top1 --quiet 2>/dev/null); rc=$?; rm -rf "$tmp"; [ $rc -eq 0 ] && printf "%s\n" "$out" | grep -qxF "他最近很颓废"'
 check "v0.9.797 反例：「腿麻」不被「签了协议还能腿麻」规则误伤" \

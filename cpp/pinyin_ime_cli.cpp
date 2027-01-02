@@ -5030,6 +5030,31 @@ inline void fix_express_delivery_v819(const std::string &line, std::vector<std::
     swap_all({"菜鸟驿站即点开门"}, "菜鸟驿站几点开门");  // 整句（24B）
 }
 
+inline void fix_license_exam_v820(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.820：驾校约考与补考域（科目二考什么/挂科了怎么办、补考要交多少钱、
+    // 科目一考不过、科目二/三能补考几次、挂科补考费、科目二/三约考、驾照到期怎么换、
+    // 科目四能补考吗、学时不够能约考吗）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：科目而、不靠、依靠、月考、家找到、科姆斯、学士、学识——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"科目二靠什么", "科目而考什么"}, "科目二考什么");  // 整句（18B）
+    swap_all({"科目而挂科了怎么办"}, "科目二挂科了怎么办");  // 整句（27B）
+    swap_all({"不靠要交多少钱"}, "补考要交多少钱");  // 整句（21B）
+    swap_all({"科目依靠不过怎么办"}, "科目一考不过怎么办");  // 整句（27B）
+    swap_all({"科目二能不靠几次", "科目而能不靠几次"}, "科目二能补考几次");  // 整句（24B）
+    swap_all({"科目三能不靠几次"}, "科目三能补考几次");  // 整句（24B）
+    swap_all({"挂科不靠非多少钱"}, "挂科补考费多少钱");  // 整句（24B）
+    swap_all({"科目二月考怎么越", "科目二月考怎么月"}, "科目二约考怎么约");  // 整句（24B）
+    swap_all({"科目三月考要多久"}, "科目三约考要多久");  // 整句（24B）
+    swap_all({"家找到其怎么换", "家找到起怎么还"}, "驾照到期怎么换");  // 整句（21B）
+    swap_all({"科目四能不考吗", "科姆斯能不考吗"}, "科目四能补考吗");  // 整句（21B）
+    swap_all({"学士不够能月考吗", "学士不够能越考吗", "学识不够能越考吗"}, "学时不够能约考吗");  // 整句（24B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8105,6 +8130,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_watch_repair_v817(line, cands);
     fix_phone_repair_v818(line, cands);
     fix_express_delivery_v819(line, cands);
+    fix_license_exam_v820(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

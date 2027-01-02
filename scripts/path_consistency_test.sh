@@ -3175,6 +3175,31 @@ kuai di neng ji ye ti ma	快递能寄液体吗
 kuai di mei song dao zen me tou su	快递没送到怎么投诉
 kuai di yan wu zen me pei chang	快递延误怎么赔偿
 cai niao yi zhan ji dian kai men	菜鸟驿站几点开门
+jia xiao bao ming duo shao qian	驾校报名多少钱
+ke mu yi yao shua duo shao ti	科目一要刷多少题
+ke mu er kao shen me	科目二考什么
+ke mu san kao shen me	科目三考什么
+ke mu si kao shen me	科目四考什么
+ke mu er gua ke le zen me ban	科目二挂科了怎么办
+ke mu san gua ke le zen me ban	科目三挂科了怎么办
+bu kao yao jiao duo shao qian	补考要交多少钱
+jia zhao kao shi ke yi yi di kao ma	驾照考试可以异地考吗
+ke mu yi kao bu guo zen me ban	科目一考不过怎么办
+ke mu er neng bu kao ji ci	科目二能补考几次
+ke mu san neng bu kao ji ci	科目三能补考几次
+xue che yao duo jiu	学车要多久
+kao jia zhao yao duo jiu	考驾照要多久
+gua ke bu kao fei duo shao qian	挂科补考费多少钱
+ke mu er yue kao zen me yue	科目二约考怎么约
+ke mu san yue kao yao duo jiu	科目三约考要多久
+jia zhao duo jiu huan zheng	驾照多久换证
+jia zhao dao qi zen me huan	驾照到期怎么换
+jia xiao tui fei zen me tui	驾校退费怎么退
+ke mu yi gua ke yao deng duo jiu	科目一挂科要等多久
+ke mu si neng bu kao ma	科目四能补考吗
+kao shi fei duo shao qian yi ci	考试费多少钱一次
+xue shi bu gou neng yue kao ma	学时不够能约考吗
+jiao lian tai du cha zen me tou su	教练态度差怎么投诉
 li fa duo shao qian	理发多少钱
 jian tou fa duo shao qian	剪头发多少钱
 tang tou fa duo shao qian	烫头发多少钱
