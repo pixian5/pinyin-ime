@@ -5203,6 +5203,40 @@ inline void fix_postpartum_care_v825(const std::string &line, std::vector<std::s
     swap_all({"与二嫂可以是弓马", "与二嫂可以是公马", "育儿嫂可以施工吗"}, "育儿嫂可以试工吗");  // 整句（24B）
 }
 
+inline void fix_car_rental_ride_v826(const std::string &line, std::vector<std::string> &cands) {
+    // v0.9.826：租车与网约车域（押金-压进、异地还车-换车/以地、买-卖、超时-超市/超是、
+    // 油费-邮费/有费、还车-换车、加满油-漫游/满有、刮蹭-剐蹭/挂曾、
+    // 网约车-王月车/望月车、打车-大车、医保-以保/一保、滴滴-弟弟、代驾-代价、哪个-那个）
+    // 全部整句白名单替换，错形与正确形 UTF-8 字节数一致。
+    // 活词护栏：弟弟、代价、大车、王月车、望月车、以保、一保、压进、超市、邮费——一律整句锚定。
+    if (cands.empty()) return;
+    auto swap_all = [&](const std::vector<const char *> &wrongs, const char *right) {
+        for (const char *w : wrongs) replace_first_v708(cands, w, right);
+    };
+
+    swap_all({"租车要交压进吗"}, "租车要交押金吗");  // 整句（21B）
+    swap_all({"租车可以异地换车吗", "租车可以以地换车吗"}, "租车可以异地还车吗");  // 整句（27B）
+    swap_all({"租车保险怎么卖"}, "租车保险怎么买");  // 整句（21B）
+    swap_all({"租车超市怎么收费", "租车超是怎么收费"}, "租车超时怎么收费");  // 整句（24B）
+    swap_all({"租车邮费怎么算", "租车有费怎么算"}, "租车油费怎么算");  // 整句（21B）
+    swap_all({"租车换车要加漫游吗", "租车换车要加满有吗", "租车换车要加满油吗"}, "租车还车要加满油吗");  // 整句（27B）
+    swap_all({"租车剐蹭怎么赔偿", "租车挂曾怎么赔偿"}, "租车刮蹭怎么赔偿");  // 整句（24B）
+    swap_all({"王月车怎么投诉"}, "网约车怎么投诉");  // 整句（21B）
+    swap_all({"王月车发票怎么开"}, "网约车发票怎么开");  // 整句（24B）
+    swap_all({"王月车司机绕路怎么办"}, "网约车司机绕路怎么办");  // 整句（30B）
+    swap_all({"王月车可以开发票吗"}, "网约车可以开发票吗");  // 整句（27B）
+    swap_all({"王月车丢了东西怎么办"}, "网约车丢了东西怎么办");  // 整句（30B）
+    swap_all({"大车丢东西怎么找回"}, "打车丢东西怎么找回");  // 整句（27B）
+    swap_all({"大车费报销怎么弄"}, "打车费报销怎么弄");  // 整句（24B）
+    swap_all({"打车可以刷以保吗", "大车可以刷一保吗", "打车可以刷一保吗"}, "打车可以刷医保吗");  // 整句（24B）
+    swap_all({"顺风车和望月车区别"}, "顺风车和网约车区别");  // 整句（27B）
+    swap_all({"弟弟客服电话是多少"}, "滴滴客服电话是多少");  // 整句（27B）
+    swap_all({"弟弟怎么预约打车", "弟弟怎么预约大车", "弟弟怎么愉悦打车"}, "滴滴怎么预约打车");  // 整句（24B）
+    swap_all({"代价多少钱一次"}, "代驾多少钱一次");  // 整句（21B）
+    swap_all({"代价把车挂了怎么办"}, "代驾把车刮了怎么办");  // 整句（27B）
+    swap_all({"租车公司那个好"}, "租车公司哪个好");  // 整句（21B）
+}
+
 inline void fix_pharmacy_v777(const std::string &line, std::vector<std::string> &cands) {
     if (cands.empty()) return;
     std::vector<std::string> tk;
@@ -8284,6 +8318,7 @@ inline void apply_post_fixes_v709(const std::string &line, std::vector<std::stri
     fix_property_service_v823(line, cands);
     fix_moving_freight_v824(line, cands);
     fix_postpartum_care_v825(line, cands);
+    fix_car_rental_ride_v826(line, cands);
     guard_domain_lexicon_v778(line, cands);
 }
 

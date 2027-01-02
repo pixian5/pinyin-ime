@@ -1,3 +1,9 @@
+pinyin-ime (0.9.826-1) unstable; urgency=medium
+
+  * v0.9.826：租车与网约车域 25 行探针三口径归零（fix_car_rental_ride_v826）
+
+ -- pixian5 <pixian5@users.noreply.github.com>  Sat, 02 Jan 2027 22:37:00 +0800
+
 pinyin-ime (0.9.825-1) unstable; urgency=medium
 
   * v0.9.825：月子中心与育儿嫂域 25 行探针三口径归零（fix_postpartum_care_v825）

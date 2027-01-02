@@ -3358,6 +3358,31 @@ yu er sao zhong tu bu xiang yong zen me ban	育儿嫂中途不想用怎么办
 yu er sao gong zi zen me suan	育儿嫂工资怎么算
 yu er sao you jian kang zheng ma	育儿嫂有健康证吗
 yu er sao ke yi shi gong ma	育儿嫂可以试工吗
+zu che duo shao qian yi tian	租车多少钱一天
+zu che yao shen me zheng jian	租车要什么证件
+zu che yao jiao ya jin ma	租车要交押金吗
+zu che ke yi yi di huan che ma	租车可以异地还车吗
+zu che bao xian zen me mai	租车保险怎么买
+zu che chao shi zen me shou fei	租车超时怎么收费
+zu che you fei zen me suan	租车油费怎么算
+zu che huan che yao jia man you ma	租车还车要加满油吗
+zu che xu yao xin yong ka ma	租车需要信用卡吗
+zu che gua ceng zen me pei chang	租车刮蹭怎么赔偿
+wang yue che zen me tou su	网约车怎么投诉
+wang yue che fa piao zen me kai	网约车发票怎么开
+wang yue che si ji rao lu zen me ban	网约车司机绕路怎么办
+wang yue che ke yi kai fa piao ma	网约车可以开发票吗
+wang yue che diu le dong xi zen me ban	网约车丢了东西怎么办
+da che diu dong xi zen me zhao hui	打车丢东西怎么找回
+da che fei bao xiao zen me nong	打车费报销怎么弄
+da che ke yi shua yi bao ma	打车可以刷医保吗
+shun feng che zen me shou fei	顺风车怎么收费
+shun feng che he wang yue che qu bie	顺风车和网约车区别
+di di ke fu dian hua shi duo shao	滴滴客服电话是多少
+di di zen me yu yue da che	滴滴怎么预约打车
+dai jia duo shao qian yi ci	代驾多少钱一次
+dai jia ba che gua le zen me ban	代驾把车刮了怎么办
+zu che gong si na ge hao	租车公司哪个好
 TSV
 cut -f1 "$EXPECT_DIR/expect.tsv" > "$EXPECT_DIR/in.txt"
 run_expect() { # $1=batch|stdin $2=输出文件
